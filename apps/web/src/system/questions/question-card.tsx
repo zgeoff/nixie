@@ -12,6 +12,7 @@ import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
+import { buildErasedDescription } from './build-erased-description.ts';
 import { canHaveRun } from './can-have-run.ts';
 import { CardFieldList } from './card-field-list.tsx';
 import { CardIntro } from './card-intro.tsx';
@@ -48,6 +49,7 @@ import { useCardNames } from './use-card-names.ts';
 import { useCardOffers } from './use-card-offers.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useFollowedFields } from './use-followed-fields.ts';
+import { useForgottenAction } from './use-forgotten-action.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
@@ -170,6 +172,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const queryClient = useQueryClient();
   const modules = useWebModules();
   const ruleParts = useRuleCardParts();
+  const isForgotten = useForgottenAction(question.actionID);
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
@@ -280,10 +283,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isApproved = isApprovedOutcome(outcome);
 
-  // The words the card drew are words the forget erased.
+  // The words the card drew are words that a forget erased.
   const erased =
-    drawn !== null && isErasing && canHaveRun(outcome)
-      ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
+    drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
+      ? buildErasedDescription(drawn, question.operation, isForgotten)
       : null;
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });
@@ -383,7 +386,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ) : null}
         </>
       ) : null}
-      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
+      {outcome === null ? null : (
+        <CardOutcomeText actionID={question.actionID} outcome={outcome} questionID={question.id} />
+      )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
       {question.operation === ruleParts?.grantOperation ? (

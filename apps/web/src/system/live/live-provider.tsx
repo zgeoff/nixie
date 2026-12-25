@@ -33,17 +33,19 @@ export interface LiveProviderProps {
 }
 
 // The system views' own reads. A held approval that nixie drops asks its question again, and every
-// action writes an event, so activity changes with any.
+// action writes an event, so activity changes with any. A pause holds sends and its end lets them go,
+// which their results say.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
-  { eventKindPrefix: 'kernel.held', operations: ['kernel.status'] },
-  { eventKindPrefix: 'kernel.released', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.held', operations: ['kernel.status', 'kernel.result'] },
+  { eventKindPrefix: 'kernel.released', operations: ['kernel.status', 'kernel.result'] },
   { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.worker-recovered', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
+  { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
   { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];

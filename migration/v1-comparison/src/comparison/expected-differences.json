@@ -1788,7 +1788,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e074be414729",
+          "digest": "b96bbd642e0c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1809,7 +1809,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "4a4b611a9d5c",
+          "digest": "9de64134c86f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1846,7 +1846,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "b75506977859",
+          "digest": "04bdb6aec955",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1867,7 +1867,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "35df264bd4ae",
+          "digest": "bb8f23be6da1",
           "steps": [6]
         },
         {
@@ -2064,7 +2064,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "6003fff660dc",
+          "digest": "21b08421cef4",
           "steps": [6]
         },
         {

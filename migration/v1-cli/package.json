@@ -33,6 +33,7 @@
     "@heynixie/v1-screens": "workspace:*",
     "@heynixie/v1-spending": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*",
+    "@heynixie/v1-texts": "workspace:*",
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {

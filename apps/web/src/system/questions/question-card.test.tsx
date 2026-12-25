@@ -893,3 +893,45 @@ test('it keeps the card open and says why when nixie refuses what the card offer
     canApprove: false,
   });
 });
+
+test('it takes the words off a card whose action you forget while the card follows its send', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'the record was forgotten' },
+    input: { kind: 'forgotten' },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+        },
+      }}
+      question={buildMockQuestion({
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Send the seed order to Ola',
+            approveLabel: 'Order the beans',
+            fields: [{ label: 'Order', value: 'two bags of beans' }],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(rendered.container).not.toHaveTextContent(/Ola|beans/u);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Approved. nixie is sending it.');
+});

@@ -8493,6 +8493,44 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Connects the assistant's own phone number with an API key of its provider, so the assistant can send and read texts. The number that is connected already takes the new key.
+    // effects: texts.connect
+    readonly 'texts.connect': {
+      readonly input: {
+        readonly number: string;
+        readonly accountID: string;
+        readonly keyID: string;
+        readonly keySecret: string;
+      };
+      readonly output: {
+        readonly number: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-number';
+        readonly number: string;
+      };
+    };
+
+    // Disconnects the assistant's phone number, and erases its key. The texts that arrived stay.
+    // effects: texts.disconnect
+    readonly 'texts.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-number';
+      };
+    };
+
+    // Returns the assistant's own phone number, or null while none is connected.
+    // effects: texts.read-number
+    readonly 'texts.read-number': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly number: string;
+      } | null;
+      readonly refusal: never;
+    };
+
     // Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.
     // effects: threads.list-waits
     readonly 'threads.list-waits': {
