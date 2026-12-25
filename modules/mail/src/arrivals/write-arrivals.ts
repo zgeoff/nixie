@@ -8,6 +8,7 @@ import {
   MAILBOX_SUBJECT_TYPE,
   MAIL_KINDS,
   MAIL_SUBJECT_TYPE,
+  MOST_LISTED,
 } from '../constants.ts';
 import type { ReceivedPayload } from '../state/parse-mail-event.ts';
 import { readAnsweredThread } from '../state/read-answered-thread.ts';
@@ -113,9 +114,6 @@ async function readNewMails(
 
   return [...fresh.values()];
 }
-
-// A mail lists this many addresses and attachments, and says how many it had.
-const MOST_LISTED = 50;
 
 // The most bytes of attachments that nixie keeps of one mail.
 const KEPT_ATTACHMENT_BYTES = 25 * 1024 * 1024;

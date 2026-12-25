@@ -1135,7 +1135,7 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and brings a v1 ask on sends over to the mail that nixie sends', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
@@ -1148,11 +1148,13 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
   const rules = ctx.outcome.manifest.conversions['rules'];
 
   expect({
+    applied: rules?.applied.map((item) => item.what),
     pending: rules?.pending.map((item) => item.what),
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
+    applied: expect.toIncludeAllMembers(['v1 rule ask-sends']),
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: [],
   });
 });
 
@@ -1193,6 +1195,7 @@ test.each([
     'schedule',
     ['reminders.cancel', 'reminders.set'],
   ],
+  ['a deny on sends holds a mail', 'deny' as const, 'send', ['mail.send']],
   [
     'a deny on policy_widen holds a proposal of places and tasks.create',
     'deny' as const,
@@ -1233,6 +1236,10 @@ test.each([
     'read',
     [
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'threads.list-waits',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1253,6 +1260,9 @@ test.each([
     'read',
     [
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
       'memory.recall',
       'notebook.find',
       'notebook.read',
@@ -1466,7 +1476,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
+test.each(['fetch'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1556,9 +1566,12 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     ),
   );
 
-  expect(
-    [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
-  ).toStrictEqual([
+  // A reply is held as a send, by the one effect that both have.
+  const missed = [...installed].filter(([operation, declared]) =>
+    [operation, ...declared].every((name) => !held.has(name)),
+  );
+
+  expect(missed.map(([operation]) => operation).toSorted()).toStrictEqual([
     'agent.interrupt',
     'agent.read-results',
     'agent.transcript',
@@ -1601,6 +1614,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mail.connect',
+    'mail.disconnect',
+    'mail.forget',
+    'mail.read-mailbox',
     'memory.context',
     'memory.forget',
     'memory.notices',
@@ -1635,11 +1652,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
-    'threads.list-waits',
     'threads.read',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',

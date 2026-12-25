@@ -24,6 +24,9 @@ export const MAIL_KINDS = {
   opened: 'mail.opened',
 } as const;
 
+// A mail lists this many addresses and attachments, and says how many it had.
+export const MOST_LISTED = 50;
+
 // The rules know a mail and a reply by this one effect.
 export const SEND_EFFECT = 'mail.send';
 
