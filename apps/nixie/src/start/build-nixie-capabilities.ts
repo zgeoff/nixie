@@ -163,7 +163,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
-    'spending.show-in': ['you'],
     'notifications.read': ['you'],
     'notifications.turn-on': ['you'],
     'notifications.turn-off': ['you'],

@@ -68,22 +68,24 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       await start();
     },
 
-    // Stops nixie, damages the newest charge in its store for good, and starts it again.
-    loseCharge: async () => {
+    // Stops nixie, damages the newest allowance in its store for good, and starts it again.
+    damageAllowance: async () => {
       await readNixie().stop({ graceMs: 0 });
 
       const opened = await openSqliteStore(files.dataPath, { log: throwHookFailure });
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
-      await seedDamagedEvent(opened.store, { kind: 'spending.charged', projection: 'charges' });
+      await seedDamagedEvent(opened.store, {
+        kind: 'spending.settings-changed',
+        projection: 'settings-settings',
+      });
 
       await opened.store.close();
 
       await start();
     },
-    advance: clock.advance,
-    setAllowance: (period: 'day' | 'week' | 'month', dollars: number | null) =>
+    setAllowance: (period: 'day' | 'week' | 'month', dollars: number) =>
       readNixie().you.act('spending.set-allowance', { tool: 'web.search', period, dollars }),
     runSearch: () => readNixie().you.actByName('stall.search', { word: 'plums' }),
     readSpending: async () => {
@@ -129,39 +131,17 @@ test("it stops the assistant's paid tool at its allowance, and lets it go once y
 
   expect({ first, stopped, raised }).toStrictEqual({
     first: expect.stringContaining('Three stalls sell plums.'),
-    stopped: expect.stringContaining(
-      'Web search has stopped until 5 November, because of its allowance for the day. The Spending page says more.',
-    ),
+    stopped: expect.stringContaining('budget reached: web.search-day. Resets at midnight.'),
     raised: expect.stringContaining('Three stalls sell pears.'),
   });
 });
 
-test("it says that no new day helps when one search costs more than the day's allowance", async () => {
-  const ctx = await setupTest();
-
-  await ctx.setAllowance('day', 1);
-
-  const stopped = await ctx.runSearch();
-
-  await ctx.setAllowance('day', 2);
-
-  const raised = await ctx.runSearch();
-
-  expect([stopped, raised]).toMatchObject([
-    {
-      kind: 'refused',
-      sentence:
-        "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.",
-    },
-    { kind: 'done' },
-  ]);
-});
-
 test.each([
-  ['day', { day: 3, week: null, month: null }, '5 November'],
-  ['week', { day: null, week: 3, month: null }, '11 November'],
-  ['month', { day: null, week: null, month: 3 }, '1 December'],
-] as const)('it names the allowance for a %s that a search used up', async (period, set, until) => {
+  [{ day: 3, week: 90, month: 90 }, 'budget reached: web.search-day. Resets at midnight.'],
+  [{ day: 90, week: 3, month: 90 }, 'budget reached: web.search-week. Resets on Monday.'],
+  [{ day: 90, week: 90, month: 3 }, 'budget reached: web.search-month. Resets on December 1.'],
+  [{ day: 3, week: 3, month: 3 }, 'budget reached: web.search-day. Resets at midnight.'],
+])('it names the shortest allowance that a search used up, of %p', async (set, sentence) => {
   const ctx = await setupTest();
 
   await ctx.setAllowance('day', set.day);
@@ -171,54 +151,21 @@ test.each([
 
   const stopped = await ctx.runSearch();
 
-  expect(stopped).toMatchObject({
-    kind: 'refused',
-    sentence: `Web search has stopped until ${until}, because of its allowance for the ${period}. The Spending page says more.`,
-  });
+  expect(stopped).toMatchObject({ kind: 'refused', sentence });
 });
 
-test('it names the year of a day that falls in the next one', async () => {
+test("it sends you to the Spending page when nixie can't read the allowance", async () => {
   const ctx = await setupTest();
 
-  ctx.advance(40 * 24 * 60 * 60_000);
-
-  await ctx.setAllowance('day', null);
-  await ctx.setAllowance('month', 3);
-  await ctx.runSearch();
+  await ctx.setAllowance('day', 3);
+  await ctx.damageAllowance();
 
   const stopped = await ctx.runSearch();
 
   expect(stopped).toMatchObject({
-    sentence:
-      'Web search has stopped until 1 January 2031, because of its allowance for the month. The Spending page says more.',
+    kind: 'refused',
+    sentence: "nixie can't read the allowance of web.search. The Spending page says what to do.",
   });
-});
-
-test('it says that a tool has stopped, and never that its allowance is used, while it waits after a lost charge', async () => {
-  const ctx = await setupTest();
-
-  await ctx.runSearch();
-  await ctx.loseCharge();
-  await ctx.setAllowance('day', 5);
-
-  const month = await ctx.runSearch();
-
-  await ctx.setAllowance('month', null);
-
-  const day = await ctx.runSearch();
-
-  expect([month, day]).toMatchObject([
-    {
-      kind: 'refused',
-      sentence:
-        'Web search has stopped until 1 December, because of its allowance for the month. The Spending page says more.',
-    },
-    {
-      kind: 'refused',
-      sentence:
-        'Web search has stopped until 8 November, because of its allowance for the day. The Spending page says more.',
-    },
-  ]);
 });
 
 test('it stops at the same place after a restart', async () => {

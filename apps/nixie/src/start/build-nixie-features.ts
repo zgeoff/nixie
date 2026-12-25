@@ -11,6 +11,7 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
+import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -30,11 +31,10 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
+  DEFAULT_RATES_URL,
   MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
   SUGGEST_RULES,
   WEB_TRANSPORT,
 } from './constants.ts';
@@ -138,21 +138,23 @@ export function buildNixieFeatures(
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
     allowances: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
+    show:
+      parts.displayCurrency === undefined
+        ? null
+        : {
+            currency: parts.displayCurrency,
+            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+          },
   });
 
   const assistant = buildNixieAssistant(actors, parts, {

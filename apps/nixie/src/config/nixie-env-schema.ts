@@ -7,6 +7,7 @@ import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
+import { parseHomeModels } from './parse-home-models.ts';
 import { parseOrigin } from './parse-origin.ts';
 
 const text = z.string().optional();
@@ -44,6 +45,53 @@ const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
 
+const share = buildSetting('must be a share above 0 and up to 1, such as 0.8', (value) =>
+  parseDecimal(value, (parsed) => parsed > 0 && parsed <= 1),
+);
+
+const summaryTokens = buildSetting('must be a whole number of tokens from 100 up', (value) =>
+  parseWholeNumber(value, 100, Number.MAX_SAFE_INTEGER),
+);
+
+const tokens = buildSetting('must be a whole number of tokens, or 0', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const count = buildSetting('must be a whole number above 0', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const days = buildSetting('must be a number of days, or 0', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
+);
+
+const alwaysOrOff = buildSetting('must be always or off', (value) =>
+  value === 'always' || value === 'off' ? value : null,
+);
+
+const copiesDays = buildSetting('must be 3, 7 or 30', (value) =>
+  value === '3' || value === '7' || value === '30' ? Number(value) : null,
+);
+
+const bytes = buildSetting('must be a whole number of bytes above 0', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const homeModels = z
+  .string()
+  .transform((value, ctx) => {
+    const parsed = parseHomeModels(value);
+
+    if (parsed.kind === 'invalid') {
+      ctx.issues.push({ code: 'custom', input: value, message: parsed.issue });
+
+      return z.NEVER;
+    }
+
+    return parsed.models;
+  })
+  .optional();
+
 const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
   isOneOf(value, LOG_LEVELS) ? value : null,
 );
@@ -58,6 +106,16 @@ const network = buildSetting('must be one network, such as 192.168.1.20/32', par
 const localOrigins = buildSetting(
   'must hold origins, such as http://localhost:11434, split on commas or spaces',
   parseLocalOrigins,
+);
+
+const displayCurrency = buildSetting(
+  'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
+);
+
+const ratesURL = buildSetting(
+  'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
 export const nixieEnvSchema = z.object({
@@ -76,6 +134,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_FILES_DIR: text,
   NIXIE_BACKUP_DIR: text,
   NIXIE_BACKUP_EVERY: durationOrOff,
+  NIXIE_REQUEST_COPIES: alwaysOrOff,
+  NIXIE_REQUEST_COPIES_DAYS: copiesDays,
+  NIXIE_REQUEST_COPIES_BYTES: bytes,
   NIXIE_REQUEST_COPIES_DIR: text,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
@@ -86,6 +147,14 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
   NIXIE_MODEL_WITHIN: network,
   NIXIE_MODEL_SEES_PICTURES: yesOrNo,
+  NIXIE_HOME_MODELS: homeModels,
+  NIXIE_KEY_WARN_DAYS: days,
+  NIXIE_COMPACTION_THRESHOLD: share,
+  NIXIE_COMPACTION_HEADS_UP: share,
+  NIXIE_COMPACTION_SUMMARY_TOKENS: summaryTokens,
+  NIXIE_COMPACTION_RECENT_TOKENS: tokens,
+  NIXIE_MODEL_CALLS_PER_TURN: count,
+  NIXIE_UNANSWERED_REQUESTS: count,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
@@ -93,6 +162,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_DISPLAY_CURRENCY: displayCurrency,
+  NIXIE_RATES_URL: ratesURL,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the
@@ -119,4 +190,11 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
   const parsed = Number(value);
 
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
+// Digits with at most one point, because Number() reads hex and exponents too.
+function parseDecimal(value: string, isInRange: (parsed: number) => boolean): number | null {
+  const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
+
+  return isInRange(parsed) ? parsed : null;
 }

@@ -6,12 +6,9 @@ import { READS_MODELS } from '../constants.ts';
 import { findKeyWarning } from '../providers/find-key-warning.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import type { ModelsDeps, ModelsScope } from '../types.ts';
+import { warningOutput } from './warning-output.ts';
 
 const warningInput = z.strictObject({});
-
-export const warningOutput = z.object({
-  warning: z.string().nullable().describe('What to tell the user of the key, or null.'),
-});
 
 // Reads whether the key that the conversation runs on ends soon.
 export function buildReadWarning<Profile>(

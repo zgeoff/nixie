@@ -3,7 +3,7 @@ import type { ShownProvider } from './types.ts';
 
 type ProviderStanding = Pick<
   ShownProvider,
-  'state' | 'connect' | 'account' | 'fingerprint' | 'lastDay' | 'cap'
+  'state' | 'connect' | 'account' | 'fingerprint' | 'lastDay'
 >;
 
 // How the provider stands, in one line under its name.
@@ -18,19 +18,10 @@ export function formatProviderState(provider: ProviderStanding): string {
 
   return [
     state,
-    formatCap(provider.cap),
     provider.account,
     provider.fingerprint === null ? null : `key ${provider.fingerprint}`,
     provider.lastDay === null ? null : `works until ${provider.lastDay}`,
   ]
     .filter((part) => part !== null)
     .join(' · ');
-}
-
-function formatCap(cap: ShownProvider['cap']): string | null {
-  return match(cap)
-    .with('billing', () => 'No credit left')
-    .with('quota', () => 'Your plan is used up')
-    .with(null, () => null)
-    .exhaustive();
 }

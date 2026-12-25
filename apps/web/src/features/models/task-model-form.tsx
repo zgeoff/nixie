@@ -27,7 +27,6 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
   const [name, setName] = useState(props.named?.name ?? '');
   const [choice, setChoice] = useState(saved?.choice ?? null);
   const [about, setAbout] = useState(saved?.about ?? '');
-  const [asksFirst, setAsksFirst] = useState(saved?.asksFirst ?? false);
   const saving = useModelsChange('models.choose', models, props.onClose);
   const isTaken = props.named === null && Object.hasOwn(models.taskModels, name);
 
@@ -39,7 +38,7 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
         event.preventDefault();
 
         if (choice !== null) {
-          saving.mutate({ taskModels: { [name]: { choice, about, asksFirst } } });
+          saving.mutate({ taskModels: { [name]: { choice, about } } });
         }
       }}
     >
@@ -88,16 +87,6 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
           The assistant reads this to pick a model.
         </p>
       </div>
-      <label className={pageStyles.check}>
-        <input
-          checked={asksFirst}
-          onChange={(event) => {
-            setAsksFirst(event.target.checked);
-          }}
-          type="checkbox"
-        />
-        Ask me before a task uses it
-      </label>
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}

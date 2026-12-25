@@ -1,7 +1,9 @@
+import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { findListedModel } from '../find-listed-model.ts';
 import { pickProfileChoice } from '../pick-profile-choice.ts';
 import type { ModelChange } from '../types.ts';
+import { MOST_PICTURE_BYTES } from './constants.ts';
 import { hasOnePrice } from './has-one-price.ts';
 import { pickOwnModel } from './pick-own-model.ts';
 import { renderProfilePrices } from './render-profile-prices.ts';
@@ -11,6 +13,8 @@ type V1Profile = Readonly<Record<string, unknown>>;
 interface OwnModel {
   readonly provider: string;
   readonly id: string;
+
+  // The first of its profiles, by its v1 key.
   readonly what: string;
   readonly profiles: readonly [V1Profile, ...V1Profile[]];
 
@@ -38,7 +42,7 @@ export function collectOwnModels(profiles: V1Profile): readonly ModelChange[] {
       own.set(key, {
         provider: picked.provider,
         id,
-        what: known?.what ?? `models.profiles.${profileID}.model`,
+        what: known?.what ?? `models.profiles.${profileID}`,
         profiles: known === undefined ? [profile] : [...known.profiles, profile],
         prices: [...(known?.prices ?? []), renderProfilePrices(profileID, profile)],
       });
@@ -49,15 +53,36 @@ export function collectOwnModels(profiles: V1Profile): readonly ModelChange[] {
 }
 
 function buildSetModel(model: OwnModel): ModelChange {
-  const detail = pickPriceNote(model);
-  const what = model.what.replace(/model$/u, 'prices');
+  const note = pickNote(model);
 
   return {
-    what: model.what,
+    what: `${model.what}.model`,
     operation: 'models.set-model',
     input: { provider: model.provider, id: model.id, model: pickOwnModel(model.profiles) },
     provider: model.provider,
-    ...(detail === null ? {} : { note: { what, detail } }),
+    ...(note === null ? {} : { note }),
+  };
+}
+
+const FEWER_BYTES =
+  'v1 let a request carry more than 24 MiB of pictures, the most that v2 sends, so 24 MiB came over';
+
+// A change carries one note, so one that says both names the price, which the user has to set.
+function pickNote(model: OwnModel): ConversionItem | null {
+  const price = pickPriceNote(model);
+
+  const hasFewerBytes = model.profiles.every(
+    (profile) =>
+      isRecord(profile['images']) && Number(profile['images']['bytes']) > MOST_PICTURE_BYTES,
+  );
+
+  if (price === null) {
+    return hasFewerBytes ? { what: `${model.what}.images`, detail: FEWER_BYTES } : null;
+  }
+
+  return {
+    what: `${model.what}.prices`,
+    detail: hasFewerBytes ? `${price}. ${FEWER_BYTES}` : price,
   };
 }
 
@@ -65,7 +90,7 @@ const SET_ONE = 'Set one in the app, because until then no task with a dollar li
 
 function pickPriceNote(model: OwnModel): string | null {
   if (!hasOnePrice(model.profiles)) {
-    return `v1's profiles of ${model.id} don't share one price, and v2 keeps one for a model. For a million tokens, v1 had ${model.prices.join('; ')}. ${SET_ONE}`;
+    return `v1's profiles of this model don't share one price, and v2 keeps one for a model. For a million tokens, v1 had ${model.prices.join('; ')}. ${SET_ONE}`;
   }
 
   return model.profiles.some((profile) => isRecord(profile['prices']))

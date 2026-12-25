@@ -1,41 +1,45 @@
 import { expect, test } from 'bun:test';
+import { buildEmptyModelDraft } from './build-empty-model-draft.ts';
 import { parseOwnModelDraft } from './parse-own-model-draft.ts';
-import { buildMockModel } from './test-utils/build-mock-model.ts';
-import { toOwnModelDraft } from './to-own-model-draft.ts';
 import type { OwnModelDraft } from './types.ts';
 
 function setupTest() {
-  const draft = { ...toOwnModelDraft(null), contextWindow: '256000' };
+  const draft = { ...buildEmptyModelDraft(), contextWindow: '256000' };
 
   return { parse: (fields: Partial<OwnModelDraft>) => parseOwnModelDraft({ ...draft, ...fields }) };
 }
 
-test('it loses nothing that the list knows when you save a listed model unchanged', () => {
-  const known = {
-    contextWindow: 400_000,
-    efforts: ['medium' as const, 'low' as const, 'high' as const],
-    prices: {
-      input: 2,
-      output: 10,
-      cachedInput: 0.2,
-      cacheWrite: 2.5,
-      cacheWrite1h: 4,
-      longPrompt: {
-        input: 4,
-        output: 15,
-        cachedInput: 0.4,
-        cacheWrite: 5,
-        cacheWrite1h: 8,
-        overTokens: 200_000,
-      },
-    },
-    pictures: { count: 20, bytes: 10_485_761 },
+test('it reads every field, with the usual effort first', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    efforts: ['low', 'medium', 'high'],
+    usual: 'medium',
+    rates: { input: '2', output: '10', cachedInput: '0.2', cacheWrite: '2.5', cacheWrite1h: '4' },
+    longRates: { input: '4', output: '15', cachedInput: '', cacheWrite: '', cacheWrite1h: '' },
+    overTokens: '200000',
+    pictures: 'some',
+    pictureCount: '20',
+    pictureMebibytes: '10',
     canLoadTools: true,
-  };
+  });
 
-  const saved = parseOwnModelDraft(toOwnModelDraft(buildMockModel(known)));
-
-  expect(saved).toStrictEqual({ model: known });
+  expect(parsed).toStrictEqual({
+    model: {
+      contextWindow: 256_000,
+      efforts: ['medium', 'low', 'high'],
+      prices: {
+        input: 2,
+        output: 10,
+        cachedInput: 0.2,
+        cacheWrite: 2.5,
+        cacheWrite1h: 4,
+        longPrompt: { input: 4, output: 15, overTokens: 200_000 },
+      },
+      pictures: { count: 20, bytes: 10_485_760 },
+      canLoadTools: true,
+    },
+  });
 });
 
 test('it leaves out what you left empty', () => {
@@ -91,6 +95,16 @@ test.each([
     title: 'more pictures than nixie holds',
     fields: { pictures: 'some' as const, pictureCount: '5', pictureMebibytes: '25' },
     issue: /24 MiB/u,
+  },
+  {
+    title: 'pictures of less than a byte',
+    fields: { pictures: 'some' as const, pictureCount: '5', pictureMebibytes: '0.0000001' },
+    issue: /24 MiB/u,
+  },
+  {
+    title: 'a window past what a number holds',
+    fields: { contextWindow: '9007199254740993' },
+    issue: /context window/u,
   },
 ])('it asks you to put $title right', (row) => {
   const ctx = setupTest();

@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { findKeyWarning } from './find-key-warning.ts';
 
 test.each([
-  { title: '15 days before', now: '2027-02-28T23:59:59Z', warning: null },
+  { title: '4 days before', now: '2027-03-11T23:59:59Z', warning: null },
   {
-    title: '14 days before',
-    now: '2027-03-01T00:00:00Z',
+    title: '3 days before',
+    now: '2027-03-12T00:00:00Z',
     warning: 'The key of The orchard works until 2027-03-15. Connect a new one before then.',
   },
   {
@@ -20,7 +20,7 @@ test.each([
   },
 ])('it says of a key $title: $warning', (row) => {
   const warning = findKeyWarning(
-    { name: 'The orchard', state: 'connected', lastDay: '2027-03-15', warnDays: 14 },
+    { name: 'The orchard', state: 'connected', lastDay: '2027-03-15', warnDays: 3 },
     Date.parse(row.now),
   );
 
@@ -32,7 +32,7 @@ test.each([
   { title: 'a key that was refused already', state: 'key-refused', lastDay: '2027-03-15' },
 ] as const)('it reports nothing for $title', (row) => {
   const warning = findKeyWarning(
-    { name: 'The orchard', state: row.state, lastDay: row.lastDay, warnDays: 14 },
+    { name: 'The orchard', state: row.state, lastDay: row.lastDay, warnDays: 3 },
     Date.parse('2027-03-14T00:00:00Z'),
   );
 

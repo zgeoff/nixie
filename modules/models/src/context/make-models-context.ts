@@ -1,5 +1,5 @@
 import type { ContextSource } from '@heynixie/agent';
-import { warningOutput } from '../operations/build-read-warning.ts';
+import { warningOutput } from '../operations/warning-output.ts';
 
 export interface ModelsContextOptions {
   // The user's configured name.

@@ -714,7 +714,7 @@
       ]
     },
     {
-      "what": "v1's model_list also lists the models that draw pictures, and v2's models_list_for_tasks also says which model asks the user first",
+      "what": "v1's model_list also lists the models that draw pictures, and v2 lists the models for tasks alone, in a tool with another name",
       "why": {
         "kind": "feature",
         "feature": "choosing a task's model"
@@ -731,7 +731,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool models_list_for_tasks",
-          "digest": "bf116f8e8ef6",
+          "digest": "2b813b9dd3b8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

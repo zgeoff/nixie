@@ -11,7 +11,7 @@ const PROVIDERS = [createAnthropicKey(), createClaudePlan(), createOpenaiKey(), 
 export function findListedModel(
   provider: string,
   model: string,
-): { readonly contextWindow: number } | null {
+): { readonly contextWindow: number; readonly efforts: readonly string[] } | null {
   const source = PROVIDERS.find((candidate) => candidate.id === provider);
 
   return source?.models.find((candidate) => candidate.id === model) ?? null;

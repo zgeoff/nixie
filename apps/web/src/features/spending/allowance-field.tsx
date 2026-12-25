@@ -32,7 +32,8 @@ const styles = {
   }),
 };
 
-// What a tool used of one allowance, with the field that changes it.
+// What a tool used of one allowance, with the field that changes it. An empty field goes back to the
+// amount that the app starts the tool with.
 export function AllowanceField(props: AllowanceFieldProps): ReactNode {
   const tool = props.tool;
   const used = tool.used[props.period];
@@ -41,11 +42,7 @@ export function AllowanceField(props: AllowanceFieldProps): ReactNode {
   const id = useId();
   const [draft, setDraft] = useState(saved);
   const [isRefused, setRefused] = useState(false);
-  const saving = useSpendingChange('spending.set-allowance', allowance);
-
-  const runChange = (dollars: number | null) => {
-    saving.mutate({ tool: tool.tool, period: props.period, dollars });
-  };
+  const saving = useSpendingChange(allowance);
 
   return (
     <form
@@ -54,12 +51,23 @@ export function AllowanceField(props: AllowanceFieldProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        const dollars = parseDollars(draft);
+        const isEmpty = draft.trim() === '';
+        const dollars = isEmpty ? null : parseDollars(draft);
 
-        setRefused(dollars === null);
+        setRefused(!isEmpty && dollars === null);
 
-        if (dollars !== null) {
-          runChange(dollars);
+        if (isEmpty || dollars !== null) {
+          saving.mutate(
+            { tool: tool.tool, period: props.period, dollars },
+            {
+              // An allowance that was the app's already stays the same, so the field shows it again.
+              onSuccess: () => {
+                if (isEmpty) {
+                  setDraft(saved);
+                }
+              },
+            },
+          );
         }
       }}
     >
@@ -67,7 +75,7 @@ export function AllowanceField(props: AllowanceFieldProps): ReactNode {
         {props.label}: {formatAmount(used, props.shown)}
         {allowance === null ? ', no limit' : ` of ${formatAmount(allowance, props.shown)}`}
       </p>
-      {allowance === null || allowance === 0 ? null : (
+      {allowance === null ? null : (
         <meter
           aria-label={`${tool.label}, ${props.label.toLowerCase()}`}
           className={styles.bar}
@@ -94,21 +102,12 @@ export function AllowanceField(props: AllowanceFieldProps): ReactNode {
         <button className={pageStyles.button} disabled={saving.isPending} type="submit">
           Save
         </button>
-        {allowance === null ? null : (
-          <button
-            className={pageStyles.button}
-            disabled={saving.isPending}
-            onClick={() => {
-              runChange(null);
-            }}
-            type="button"
-          >
-            No limit
-          </button>
-        )}
       </div>
       {isRefused ? (
-        <p role="alert">Write an amount in dollars, such as 12.50. 0 turns the tool off.</p>
+        <p role="alert">
+          Write an amount above 0 in dollars, such as 12.50. Leave the field empty to go back to
+          what this app came with.
+        </p>
       ) : null}
       <PressWait press={saving.press} />
       {saving.error === null ? null : (

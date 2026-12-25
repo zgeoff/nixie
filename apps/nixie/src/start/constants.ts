@@ -65,15 +65,14 @@ export const PAID_TOOLS = {
   'calls.minute': { label: 'Calls', day: 5, month: 50 },
 } as const;
 
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
+
 // The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;
 
 // Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
 export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
-
-// How long a copy of a model request stays, and the room all of them may take.
-export const REQUEST_COPY_DAYS = 7;
-export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
 
 // A change to what the assistant knows or may do waits two weeks for your answer.
 export const LONG_QUESTION_OPERATIONS = [
