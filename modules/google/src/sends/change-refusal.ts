@@ -9,6 +9,10 @@ export const itemRefusal = z.object({
     'no-organizer',
     'unwritable-guest',
     'nothing-to-change',
+    'shared-file',
+    'trashed-file',
+    'unwritable-file',
+    'untrashable-file',
   ]),
 });
 

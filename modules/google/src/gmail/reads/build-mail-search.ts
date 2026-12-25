@@ -6,10 +6,10 @@ import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import type { GmailMessage } from '../../wire/gmail/parse-gmail-message.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
+import { toShown } from '../../words/to-shown.ts';
 import { MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { buildMailFacts } from '../mail/build-mail-facts.ts';
 import { writeSeenMail } from '../mail/write-seen-mail.ts';
-import { toShown } from '../words/to-shown.ts';
 import { buildGmailRead } from './build-gmail-read.ts';
 import type { GmailReadDeps } from './build-gmail-read.ts';
 

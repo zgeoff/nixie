@@ -34,5 +34,21 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
       'nothing-to-change',
       () => 'It already stands as you asked, so there is nothing to change.',
     )
+    .with(
+      'shared-file',
+      () =>
+        'The file is shared, or sits in a shared drive, and a change would reach everyone who can read it. When that is no longer so, read the file again with drive_read, then ask again.',
+    )
+    .with(
+      'trashed-file',
+      () =>
+        'The file is in the trash. When it is out again, read it with drive_read, then ask again.',
+    )
+    .with('unwritable-file', () => 'Only a Google Doc and a text file take new content.')
+    .with(
+      'untrashable-file',
+      () =>
+        'nixie moves only a private file of this account in My Drive to the trash, and no folder. Google also has to let the account move it.',
+    )
     .exhaustive();
 }

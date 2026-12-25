@@ -2,7 +2,7 @@
   "name": "@heynixie/google",
   "version": "0.0.0",
   "private": true,
-  "description": "the user's Google accounts: the sign-ins, which account an action uses, the news of one that breaks, and the tools for Gmail and Google Calendar",
+  "description": "the user's Google accounts: the sign-ins, which account an action uses, the news of one that breaks, and the tools for Gmail, Google Calendar and Google Drive",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
