@@ -1189,6 +1189,7 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "verify": {
