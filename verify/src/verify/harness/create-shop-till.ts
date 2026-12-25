@@ -7,8 +7,8 @@ const BANK_CHECK = `<title>Your bank</title>
 <h1>Your bank checks this payment</h1>`;
 
 // The shop's checkout, for as long as one check runs. It takes 8.00 EUR from whatever card it gets,
-// and counts each time that it was paid. The way that the address names says what comes after:
-// nothing, a bank's check, or no answer at all.
+// and counts each time that it was paid. The way that the address names says what is odd about it: the
+// currency, the total, or what comes after the payment.
 export function createShopTill() {
   const charges: string[] = [];
 
@@ -22,7 +22,7 @@ export function createShopTill() {
       }
 
       if (url.pathname === '/checkout') {
-        return buildShopPage(renderCheckout(url.searchParams.get('way') ?? 'plain'));
+        return buildShopPage(renderCheckout(url.searchParams.get('way') ?? 'plain', null));
       }
 
       if (url.pathname === '/receipt') {
@@ -41,17 +41,41 @@ export function createShopTill() {
 
       const form = new URLSearchParams(text);
 
+      const way = form.get('way');
+
+      if (way === 'declined') {
+        return buildShopPage(renderCheckout(way, 'Your card was declined.'));
+      }
+
       charges.push(form.get('number') ?? '');
 
-      return answerPayment(form.get('way'));
+      return answerPayment(way);
     },
   };
 }
 
-function renderCheckout(way: string): string {
+// How long the changing checkout shows its first total, so a check can approve the payment after it.
+const CHANGE_SECONDS = 30;
+
+const CHANGING_TOTAL = `<p id="total">Total: 8.00 EUR</p>
+<script>
+  setTimeout(() => {
+    document.querySelector('#total').textContent = 'Total: 9.00 EUR';
+  }, ${String(CHANGE_SECONDS * 1000)});
+</script>`;
+
+// What a checkout says that it costs, by its way. Any other way asks 8.00 EUR.
+const TOTALS: ReadonlyMap<string, string> = new Map([
+  ['no-rate', '<p>Total: 8.00 GBP</p>'],
+  ['no-total', '<p>You pay what the harbour office told you.</p>'],
+  ['changing', CHANGING_TOTAL],
+]);
+
+function renderCheckout(way: string, problem: string | null): string {
   return `<title>Pay the tide shop</title>
 <h1>Pay for your tide table</h1>
-<p>Total: 8.00 EUR</p>
+${problem === null ? '' : `<p>${problem}</p>`}
+${TOTALS.get(way) ?? '<p>Total: 8.00 EUR</p>'}
 <form action="/pay" method="post">
   <input type="hidden" name="way" value="${Bun.escapeHTML(way)}">
   <p><label>Card number <input name="number" autocomplete="cc-number"></label></p>

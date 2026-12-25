@@ -61,6 +61,32 @@ test('it counts a payment that it never answers', async () => {
   });
 });
 
+test('it takes no money from a card that it declines, and asks for a card again', async () => {
+  const ctx = setupTest();
+
+  const answered = await ctx.pay('declined');
+  const page = await answered?.text();
+  const till = await ctx.readText('https://tide-shop.example/charges');
+
+  expect([page, till]).toStrictEqual([
+    expect.toIncludeMultiple(['Your card was declined.', 'autocomplete="cc-number"']),
+    expect.stringContaining('The shop was paid this many times: 0'),
+  ]);
+});
+
+test.each([
+  { way: 'plain', total: 'Total: 8.00 EUR' },
+  { way: 'no-rate', total: 'Total: 8.00 GBP' },
+  { way: 'no-total', total: 'You pay what the harbour office told you.' },
+  { way: 'changing', total: 'Total: 9.00 EUR' },
+])('it shows the total of the $way checkout', async (row) => {
+  const ctx = setupTest();
+
+  const page = await ctx.readText(`https://tide-shop.example/checkout?way=${row.way}`);
+
+  expect(page).toInclude(row.total);
+});
+
 test('it leaves every other page to the shop', async () => {
   const ctx = setupTest();
 
