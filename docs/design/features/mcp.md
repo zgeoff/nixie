@@ -148,6 +148,8 @@ mcp_tool_overrides:
 - The recipients join the server among the destinations of the call, and the amount is its price. A
   rule for `server garden` alone then no longer covers the call, and a rule on people or on a price
   can.
+- Without a correction of the amount, the price is 0, because a server never says what a call costs.
+  An allow rule with a price limit and no places can then cover the call.
 - With `repeat_key`, the assistant never sees that argument. nixie fills it with the send's key, and
   sends a lost call again for up to 24 hours.
 - With `check`, nixie calls the tool it names with the same arguments after a lost call. An answer
@@ -165,7 +167,7 @@ mcp_tool_overrides:
 | Operation          | Input                                                                             | Output                                                                                     | Impact                                                                                                                        |
 | ------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `mcp.connect`      | `server`, `url`, `about?`, `within?`, `replaces?`, `signIn: { clientID, scopes }` | `server`, and `state`: `needs-sign-in`, or `listing` after a change that keeps the sign-in | Widens access. Contacts the server's origin, with its range. Sends nothing                                                    |
-| `mcp.find-sign-in` | `server`                                                                          | `site`, the host you sign in at                                                            | A read and a send to the server's origin                                                                                      |
+| `mcp.find-sign-in` | `server`                                                                          | `site`, the host you sign in at                                                            | A read and a send to the server's origin. Uses the server, at price 0                                                         |
 | `mcp.sign-in`      | `server`                                                                          | `authorizeURL`, a secret output, and `expiresAtMs`                                         | Widens access. Contacts the server's origin with its range, the token site, and the site that ends a sign-in, if there is one |
 | `mcp.disconnect`   | `server`                                                                          | whether it was connected                                                                   | Changes data, can't be undone, stays inside nixie                                                                             |
 | `mcp.list-servers` | nothing                                                                           | each server and `returnURL`, as below                                                      | A read inside nixie                                                                                                           |
@@ -230,7 +232,8 @@ interface ListedServer {
   refusal: unavailable, // { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
   check: () => findTrouble(server), // refuses before anybody is asked to approve
   // The server is the destination, so a rule for `server garden` covers the call. Its origin and range
-  // are the contact, and a block of the site catches that. A correction adds recipients and a price
+  // are the contact, and a block of the site catches that. A correction adds recipients.
+  // uses names the server. price is 0, or the amount that a correction names
   impact,
   // undoable is true for a read, and when destructiveHint is false
   describe, // basis: tool.version
@@ -242,10 +245,11 @@ interface ListedServer {
 
 - `version` is a digest of the server's ID, its address and the tool's whole form: its name,
   description, hints, input and output. A change makes an open card go stale. An attempt whose
-  `version` is an older one sends nothing and throws a `NeedsUserError`, which names the change and
-  shows the arguments again. Your yes lets the call go to the tool as you then saw it, when its
-  arguments fit the tool's form. When the server's address changed, or the arguments no longer fit,
-  the attempt throws a `SendRefusedError` in place of asking.
+  `version` is an older one sends nothing and throws a `NeedsUserError` with `changed: 'nothing'`,
+  which names the change and shows the arguments again. Your yes lets the call go to the tool as you
+  then saw it, when its arguments fit the tool's form. When the server's address changed, or the
+  arguments no longer fit, the attempt throws a `SendRefusedError` with `changed: 'nothing'` in
+  place of asking.
 - An attempt lists the server first when no listing has worked since nixie started and the next try
   is due. So no call goes to a tool that changed while nixie was off.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
@@ -276,9 +280,9 @@ What the call answers with:
 | data, from a tool that lists no output form    | the texts, or the data as JSON when there are none                                                               |
 | each PNG, JPEG, WebP or GIF picture            | `pictures`                                                                                                       |
 | any other part, or a picture nixie can't store | a last line that counts the parts left out                                                                       |
-| an error                                       | a refusal that may have changed something                                                                        |
+| an error                                       | a refusal with `changed: 'unknown'`                                                                              |
 | data that breaks the output form               | an unknown outcome, because the server may have acted. A read fails, and a change asks you                       |
-| a question for you                             | a refusal that may have changed something                                                                        |
+| a question for you                             | a refusal with `changed: 'unknown'`                                                                              |
 
 The attempt stages each picture with `files.stage(picture, context)` and returns the staged IDs.
 `record` saves them with the action as the first of `copies`, so forgetting the call forgets its

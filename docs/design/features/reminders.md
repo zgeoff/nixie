@@ -145,7 +145,7 @@ await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   dueAtMs: due.dueAtMs,
 });
 
-await tx.append({ kind: 'reminders.delivered', subject: reminder, copies: [], payload: {} });
+await tx.append({ kind: 'reminders.delivered', subject: reminder });
 ```
 
 ### Wiring
