@@ -13,8 +13,8 @@ Aim every design, build and review decision at these goals:
   nothing they did not ask for.
 - The assistant can tell the user what nixie did and why, and the client shows the user the same
   with no model in between.
-- The user sets a limit once, such as a list of people nixie may email or a price above which a
-  payment asks, and nixie asks the user only when nixie needs to go past one.
+- The user sets a limit once, such as a list of people nixie may email, and nixie asks the user only
+  when nixie needs to go past one.
 - The user's data stays on hardware the user controls, even when that makes a feature harder to set
   up.
 - nixie decides each action by the user's rules, so the same action in the same context always gets
