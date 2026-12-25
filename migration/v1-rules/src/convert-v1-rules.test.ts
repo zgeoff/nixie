@@ -387,13 +387,13 @@ test('it asks for a look at the argument names of every deny that reads them', (
 
 test('it moves a deny whose pattern covers gone tools to the operations v2 does their work with', () => {
   const source = buildMockV1RuleSource([
-    { id: 'no-reminder-moves', outcome: 'deny', tools: ['reminder.*'] },
+    { id: 'no-unpins', outcome: 'deny', tools: ['memory.un*'] },
   ]);
 
-  const context = buildMockConversionContext({ effects: new Map([['reminders.reschedule', []]]) });
+  const context = buildMockConversionContext({ effects: new Map([['memory.pin', []]]) });
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
-    { input: { body: { ruling: 'deny', effects: ['reminders.reschedule'] } } },
+    { input: { body: { ruling: 'deny', effects: ['memory.pin'] } } },
   ]);
 });
 

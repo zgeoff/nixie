@@ -27,9 +27,9 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-reminder-cancel',
       ruling: 'allow',
-      effects: ['reminders.cancel'],
+      effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
       impact: { destinations: 'none' },
-      note: "Cancelling a reminder never asks, though it can't be undone.",
+      note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
     },
     {
       name: 'allow-sign-in',

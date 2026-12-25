@@ -14,7 +14,7 @@ import type { Actor, Feature, Log, SubjectRef, WiredRead, WiredTx } from '@heyni
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
-import { createReminders } from '@heynixie/reminders';
+import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -173,7 +173,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    seesAll: isOwner,
+    minGapMinutes: parts.remindersMinGapMinutes ?? DEFAULT_MIN_GAP_MINUTES,
+    ...carrying,
   });
 
   const coding = buildCodeFeature({
@@ -305,7 +306,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       instructing.feature,
       telling.feature,
       reminding.feature,
-      coding,
+      coding.feature,
       execute.feature,
       tasked.feature,
     ] as const,

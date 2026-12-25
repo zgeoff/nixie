@@ -11,7 +11,15 @@ export interface SubjectRef {
 }
 
 // The core features whose names any module may use. Add one here once a module watches it.
-type CoreFeature = 'agent' | 'devices' | 'events' | 'files' | 'kernel' | 'secrets' | 'threads';
+type CoreFeature =
+  | 'agent'
+  | 'devices'
+  | 'events'
+  | 'files'
+  | 'kernel'
+  | 'secrets'
+  | 'threads'
+  | 'timers';
 
 // The names that a feature may use: its own and core's.
 type NameFor<Feature extends string> = `${CoreFeature | Feature}.${string}`;
@@ -140,6 +148,13 @@ export interface WebModule<Feature extends string> {
 
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
+
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  readonly markFiles?: (
+    files: readonly ListedFile[],
+    read: ReadAct,
+  ) => Promise<ReadonlyMap<string, string>>;
 
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;

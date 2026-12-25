@@ -22,7 +22,7 @@ function setupTest() {
       throw new Error('the real model answers nixie');
     },
     postMessage: () => note('postMessage', { messageID: 'message-1' }),
-    advanceClock: (advance) => note('advanceClock', advance),
+    advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
     modelReceived: () => note('modelReceived', { requests: 0 }),

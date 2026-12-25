@@ -281,7 +281,7 @@ test('it answers a new passkey with the refusals the test gives', async () => {
 });
 
 test('it keeps the text of each request that carried input', async () => {
-  const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } });
+  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } });
 
   await stub.nixie.client.act('reminders.cancel', { reminderID: 'reminder-1' });
 

@@ -25,6 +25,9 @@ export interface ControlParts {
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
   readonly readSession: () => AppSession;
+
+  // stops nixie, and starts it on the same store once its clock has moved
+  readonly runOff: (skipMs: number) => Promise<void>;
   readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
 }
 
@@ -60,8 +63,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
     postMessage: async (message) => ({
       messageID: await parts.readSession().app.writeMessage(message.text),
     }),
-    advanceClock: (advance) => {
-      nixie.advanceClock(advance.minutes * 60_000);
+    advanceClock: async (advance) => {
+      const skipMs = advance.minutes * 60_000;
+
+      if (advance.off === true) {
+        await parts.runOff(skipMs);
+      } else {
+        nixie.advanceClock(skipMs);
+      }
 
       return { minutes: advance.minutes };
     },
