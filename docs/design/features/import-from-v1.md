@@ -67,8 +67,10 @@ These are easy to overlook, and today's importers leave most of them out:
   change to its two block rules. Each block comes over as an entry in [places](places.md), and a
   forget of that entry couldn't reach those lists. So each record keeps who changed the rule, when,
   and whether a place was added or removed, and loses the list. The history then no longer says
-  which place you once unblocked. Any other rule keeps its sentence, so a place that it names stays
-  in the history when you forget the entry.
+  which place you once unblocked. The old records of a place that has no entry here lose their words
+  too. A place can still stand in the answer to a call that one of the two rules stopped, until you
+  forget that conversation. The report says so. Any other rule keeps its sentence, so a place that
+  it names stays in the history when you forget the entry.
 
 Each one stays in the report with its count of rows and this reason.
 
