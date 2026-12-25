@@ -24,7 +24,8 @@ export const verifyFeatures = [
   },
   {
     name: 'tasks',
-    summary: 'Create a task, change it, and see it ask, hold at its limit and report',
+    summary:
+      'Create a task, answer its card, and see it ask, start another, hold at its limit and report',
     area: 'Work',
   },
   {

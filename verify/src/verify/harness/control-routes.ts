@@ -29,7 +29,7 @@ const startedTaskSchema = z.strictObject({
 
   // a task that stays open after its report, and the only tools it may use
   ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).min(1).optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);

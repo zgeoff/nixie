@@ -20,7 +20,7 @@ Queue the task with the reply of its first run. Then send a message as the
 [chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'I will write them every hour.' --task '{"name":"Harbour log","brief":"Write down the tides.","reply":"Tides noted.","when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}'
+bun verify action script-reply --text 'I will write them every hour.' --task '{"name":"Harbour log","brief":"Write down the tides.","reply":"Tides noted.","actions":[],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}'
 ```
 
 Once the model has created the task, move the clock to the task's next time, and read what it did:
@@ -40,7 +40,8 @@ For the other triggers, change `when` in the JSON of `--task`:
 - For one time, use `{"on":"time.at","match":{"at":"<time>"}}`, with an ISO 8601 time ahead of
   nixie's clock, because nixie refuses a time that has passed.
 - For a quiet conversation, use
-  `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`.
+  `{"on":"conversation.quiet","match":{"from":"00:00","to":"23:59","quietMinutes":30}}`, and put
+  `"conversation.quiet"` in `actions`.
 
 ## Gotchas
 

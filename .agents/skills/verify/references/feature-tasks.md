@@ -14,6 +14,13 @@ user can read, message, change, limit and stop it on its own page.
   skipped.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
+- card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
+  again. Its starts wait for the answer. After a no, "Show me the card again" on its page opens the
+  card once more.
+- waiting-change: a change that gives a task more waits for a yes on a card, and the task goes on as
+  it was until then.
+- starting: a task starts another task, reads its report and goes on. The other's page says "Started
+  by" with a link.
 - asking: a task asks another task, waits, and goes on with the answer, which can be a message or
   the last words of the other's run. Its page marks a message that did not wake its reader.
 - limits: a task run holds at its limit until the user raises the limit.
@@ -42,7 +49,7 @@ Queue a reply that creates two tasks, an ongoing one and an hourly one with a li
 send a message as the [chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'Both are set.' --calls '[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","limits":{"turns":2},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]'
+bun verify action script-reply --text 'Both are set.' --calls '[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":2},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]'
 ```
 
 A task writes to another by its ID, so read both IDs from `data.task.taskID`:
@@ -68,6 +75,28 @@ bun verify browser snapshot --until-text 'paused at its limit'
 Type a higher number into "New limit of turns", and press "Raise and go on". The task then reads the
 answer and reports.
 
+For the card, queue a task that names a tool, send a message, and move the clock before you answer:
+
+```wringer
+bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","actions":["notebook_forget"],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}' --text 'It waits for your yes.'
+bun verify browser snapshot --until-text 'It waits for your yes.'
+bun verify action advance-clock --minutes 60
+bun verify browser goto /tasks
+bun verify browser snapshot --until-text 'what it may do without asking'
+```
+
+Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
+takes a tap. Press "Approve" on the card in `/approvals`. The run that waited then works and
+reports. For a change that waits, open "Change" on the task's page, type a higher number into "Most
+turns for each run", and add a tool.
+
+For a task that starts another, give the first `"actions":["tasks_create"]`, and queue its
+`tasks_create` call with `--as` and its name:
+
+```wringer
+bun verify action script-reply --as 'Garden round' --text 'It counts.' --calls '[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]'
+```
+
 - For a one-off that starts now, leave `when` out, or use `--task` as the
   [triggers map](feature-triggers.md) does. For a task with no persona, add `"persona":"none"` to
   the JSON of `--task`.
@@ -83,6 +112,8 @@ bun verify action advance-to-task --name 'Harbour log'
 
 ## Gotchas
 
+- A task on a trigger, and an ongoing one, has to name its tools in `actions`. `[]` names none, and
+  needs no card.
 - The limit on turns counts each request to the model, so a reply with `--calls` uses two.
 - Give each `script-reply` a `--text`, also beside `--calls`, because the command refuses one
   without.
