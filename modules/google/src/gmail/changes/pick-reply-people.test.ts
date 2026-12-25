@@ -28,6 +28,24 @@ test.each([
     { to: ['orders@example.org'], cc: [] },
   ],
   [
+    'the first of several Reply-To addresses',
+    { replyTo: ['orders@example.org', 'archive@example.org'] },
+    false,
+    { to: ['orders@example.org'], cc: [] },
+  ],
+  [
+    'everyone but an address of one machine alone',
+    { to: ['robin@library.example', 'root@localhost'], cc: ['shelf@library.example'] },
+    true,
+    { to: ['sam@example.org'], cc: ['shelf@library.example'] },
+  ],
+  [
+    'the sender when the Reply-To is an address of one machine alone',
+    { replyTo: ['root@localhost'] },
+    false,
+    { to: ['sam@example.org'], cc: [] },
+  ],
+  [
     'the people of a mail of its own',
     { fromAddress: 'ROBIN@library.example' },
     false,
