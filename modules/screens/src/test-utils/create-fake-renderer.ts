@@ -110,7 +110,7 @@ export function createFakeRenderer(): FakeRenderer {
     commands: [],
     draw: () => Promise.resolve({ kind: 'drawn', errors: [] }),
     picture: PNG,
-    unpack: () => ({ reply: { kind: 'refused', reason: 'the test unpacks nothing' } }),
+    unpack: () => ({ reply: { kind: 'refused', reason: 'not-a-tarball' } }),
     runtime: {
       ...fake.runtime,
       create: async (...args) => {

@@ -2,6 +2,7 @@ import type { PrepareContext } from '@heynixie/kernel';
 import type { ScreensScope } from '../types.ts';
 import type { ProjectFile } from '../widgets/constants.ts';
 import { readDigest } from './read-digest.ts';
+import { readHeldID } from './read-held-id.ts';
 import { stageCopy } from './stage-copy.ts';
 import type { EditFile, ProjectParts, StagedCopy } from './types.ts';
 
@@ -27,8 +28,8 @@ export async function stageFiles(
     }
 
     const digest = await readDigest(context, file);
+    const stored = await readHeldID(context, widgetID, digest);
 
-    const stored = widgetID === null ? null : await readHeldID(context, widgetID, digest);
     const heldID = added.find((copy) => copy.digest === digest)?.fileID ?? stored;
     let fileID = heldID;
 
@@ -51,21 +52,4 @@ export async function stageFiles(
   }
 
   return { files: placed, added };
-}
-
-async function readHeldID(
-  context: PrepareContext<ScreensScope>,
-  widgetID: string,
-  digest: string,
-): Promise<string | null> {
-  const row = await context.read((tx) =>
-    tx.db
-      .selectFrom('screens_widget_files')
-      .select('file_id')
-      .where('widget_id', '=', widgetID)
-      .where('digest', '=', digest)
-      .executeTakeFirst(),
-  );
-
-  return row?.file_id ?? null;
 }

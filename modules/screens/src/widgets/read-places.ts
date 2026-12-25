@@ -5,6 +5,7 @@ import { readScreenRow } from '../state/read-screen-row.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 
 export interface Place {
+  readonly kind: 'screen' | 'layout';
   readonly instanceID: string;
   readonly screenID: string;
 
@@ -30,17 +31,23 @@ export async function readPlaces(
   const places: Place[] = [];
 
   for (const region of regions) {
-    const words = `on the screen ${await readName(region.screen_id)}`;
+    const screenID = region.screen_id;
+    const words = `on the screen ${await readName(screenID)}`;
     const ids = listRegionContents(region, tx.nowMs).map((content) => content.instanceID);
 
-    places.push(...ids.map((instanceID) => ({ instanceID, screenID: region.screen_id, words })));
+    places.push(
+      ...ids.map((instanceID) => ({ kind: 'screen' as const, instanceID, screenID, words })),
+    );
   }
 
   for (const layout of layouts) {
-    const words = `in the saved layout ${layout.name} of ${await readName(layout.screenID)}`;
+    const screenID = layout.screenID;
+    const words = `in the saved layout ${layout.name} of ${await readName(screenID)}`;
     const ids = layout.instances.flatMap((entry) => entry.instanceID ?? []);
 
-    places.push(...ids.map((instanceID) => ({ instanceID, screenID: layout.screenID, words })));
+    places.push(
+      ...ids.map((instanceID) => ({ kind: 'layout' as const, instanceID, screenID, words })),
+    );
   }
 
   return places;

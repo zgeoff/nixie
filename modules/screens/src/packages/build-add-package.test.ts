@@ -6,6 +6,9 @@ interface TestPackage {
   readonly integrity?: string;
   readonly unpackedSize?: number;
   readonly version?: string;
+
+  // what the registry sends as the tarball, in place of the one it lists
+  readonly sent?: Uint8Array<ArrayBuffer>;
 }
 
 async function setupTest() {
@@ -33,7 +36,7 @@ async function setupTest() {
 
       ctx.outside.answers.set('https://registry.npmjs.org', () =>
         ctx.outside.requests.at(-1)?.endsWith('.tgz') === true
-          ? new Response(tarball)
+          ? new Response(changes.sent ?? tarball)
           : Response.json(document),
       );
 
@@ -220,6 +223,40 @@ test.each([
   expect({ added, asked: ctx.outside.requests.length }).toMatchObject({
     added: { kind: 'refused', refusal: { kind } },
     asked: 1,
+  });
+});
+
+test('it refuses a tarball of more than 5 MiB as too big', async () => {
+  const ctx = await setupTest();
+
+  ctx.publish({}, { sent: new Uint8Array(5 * 1024 * 1024 + 1) });
+
+  const added = await ctx.conversation.act('screens.add-package', {
+    name: 'ink',
+    version: '1.0.0',
+  });
+
+  expect(added).toMatchObject({ kind: 'refused', refusal: { kind: 'too-big' } });
+});
+
+test('it says in words of its own why the sandbox gave no files', async () => {
+  const ctx = await setupTest();
+
+  ctx.publish({});
+
+  ctx.renderer.unpack = () => ({ reply: { kind: 'refused', reason: 'odd-entry' } });
+
+  const added = await ctx.conversation.act('screens.add-package', {
+    name: 'ink',
+    version: '1.0.0',
+  });
+
+  expect(added).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-package',
+      reason: 'it holds a link, or another entry that is no file',
+    },
   });
 });
 

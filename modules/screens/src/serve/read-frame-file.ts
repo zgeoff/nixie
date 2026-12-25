@@ -3,6 +3,7 @@ import { buildPageDocument, parsePackageBundle } from '@heynixie/screen-page';
 import { readPackages } from '../packages/read-packages.ts';
 import { pickMediaType } from '../project/pick-media-type.ts';
 import type { ScreensParts } from '../types.ts';
+import { PICTURES } from '../widgets/constants.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
 import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
@@ -23,7 +24,6 @@ export interface PageSource {
   readonly readInputs: () => Promise<Readonly<Record<string, unknown>> | null>;
 }
 
-export const PICTURES = 'pictures/';
 export const PACKAGES = 'packages/';
 
 // One file that the page of a widget may load: the widget's own first, then a declared picture, then a

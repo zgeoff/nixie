@@ -1,4 +1,5 @@
 import { buildValueProblems } from '@heynixie/screen-page';
+import { WIDGET_LIMITS } from '../constants.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensRead } from '../types.ts';
 import type { WidgetManifest } from '../widgets/constants.ts';
@@ -27,7 +28,11 @@ export async function readInstanceRefusal(
     return { kind: 'name-taken', name: write.name };
   }
 
-  const problems = buildValueProblems(manifest.inputs ?? {}, write.inputs, 'inputs');
+  const isTooBig = Buffer.byteLength(JSON.stringify(write.inputs)) > WIDGET_LIMITS.inputBytes;
+
+  const problems = isTooBig
+    ? ['The inputs are larger than 16 KiB.']
+    : buildValueProblems(manifest.inputs ?? {}, write.inputs, 'inputs');
 
   return problems.length === 0
     ? null

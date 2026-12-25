@@ -6,7 +6,8 @@ import { instanceIDField, refusals } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts } from '../types.ts';
-import { readShownIDs } from './read-shown-ids.ts';
+import { readOpenViews } from './read-open-views.ts';
+import { readPlacements } from './read-placements.ts';
 
 const input = z.strictObject({
   instanceID: instanceIDField,
@@ -41,21 +42,18 @@ export function buildSendToPage(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'no-instance' });
       }
 
-      const shownIDs = await readShownIDs(tx, given.instanceID);
-
-      const sent = shownIDs.flatMap((shownID) => parts.live.listViews(shownID, tx.nowMs)).length;
-
-      const screens = await tx.db.selectFrom('screens_screens').select('screen_id').execute();
+      const placements = await readPlacements(tx, given.instanceID);
+      const views = await readOpenViews(tx, parts, given.instanceID);
 
       tx.afterCommit(() => {
-        for (const tab of screens.flatMap((row) => parts.live.listTabs(row.screen_id))) {
-          for (const shownID of shownIDs) {
-            tab.send({ kind: 'message', shownID, data: given.data });
+        for (const placed of placements) {
+          for (const tab of parts.live.listTabs(placed.screenID)) {
+            tab.send({ kind: 'message', shownID: placed.shownID, data: given.data });
           }
         }
       });
 
-      return done({ sent });
+      return done({ sent: views.length });
     },
   });
 }

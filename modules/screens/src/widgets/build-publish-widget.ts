@@ -17,6 +17,8 @@ import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from './describe-sources.ts';
 import { findSecretSource } from './find-secret-source.ts';
 import { listContacts } from './list-contacts.ts';
+import { readPlaces } from './read-places.ts';
+import type { Place } from './read-places.ts';
 import { readRevision } from './read-revision.ts';
 import { readWidgetProblems } from './read-widget-problems.ts';
 
@@ -44,7 +46,7 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     const secret = findSecretSource(manifest, parts.options.scanText);
 
     if (secret !== null) {
-      return refuse({ kind: 'has-secret', url: secret });
+      return refuse({ kind: 'has-secret', site: secret });
     }
 
     const instances = await readInstanceRows(tx, { widgetID: given.widgetID });
@@ -95,6 +97,7 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     describe: async (given, tx) => {
       const found = await readRevision(tx, parts.versions, given.widgetID, given.revision);
       const instances = await readInstanceRows(tx, { widgetID: given.widgetID });
+      const places = await readPlaces(tx, parts);
 
       const manifests = found === null ? [] : [found.body.manifest];
 
@@ -103,7 +106,10 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
         fields: [
           ...instances
             .filter((instance) => !instance.isRetired)
-            .map((instance) => ({ label: 'Changes', value: instance.name })),
+            .map((instance) => ({
+              label: 'Changes',
+              value: [instance.name, ...listScreenWords(places, instance.instanceID)].join(', '),
+            })),
           ...describeSources(manifests),
         ],
         approveLabel: 'Publish',
@@ -154,4 +160,13 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
       });
     },
   });
+}
+
+// The screens that have the instance, each once, such as on the screen Hallway tablet.
+function listScreenWords(places: readonly Place[], instanceID: string): readonly string[] {
+  const words = places
+    .filter((place) => place.kind === 'screen' && place.instanceID === instanceID)
+    .map((place) => place.words);
+
+  return [...new Set(words)];
 }

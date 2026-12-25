@@ -45,7 +45,7 @@ export function buildPageDataWorker(kit: ScreensKit, parts: ScreensParts) {
 
       dropGone(parts, schedules, targets);
 
-      schedules.round = targets.filter((target) => isDue(schedules, target, tx.nowMs));
+      schedules.round = pickRound(targets.filter((target) => isDue(schedules, target, tx.nowMs)));
 
       return schedules.round.map((target) => ({
         origin: new URL(target.url).origin,
@@ -90,6 +90,20 @@ function dropGone(
 // Another place or publish makes another key, so a source that was refused is tried again after it.
 function buildKey(target: PageSourceTarget): string {
   return JSON.stringify([target.shownID, target.url, target.coveredBy]);
+}
+
+// A round reaches each site on the word of one action. So of two pages of one site that different
+// actions put there, the second waits for the next round.
+function pickRound(due: readonly PageSourceTarget[]): readonly PageSourceTarget[] {
+  const coveredBy = new Map<string, string>();
+
+  for (const target of due) {
+    const site = new URL(target.url).origin;
+
+    coveredBy.set(site, coveredBy.get(site) ?? target.coveredBy);
+  }
+
+  return due.filter((target) => coveredBy.get(new URL(target.url).origin) === target.coveredBy);
 }
 
 function isDue(schedules: Schedules, target: PageSourceTarget, nowMs: number): boolean {

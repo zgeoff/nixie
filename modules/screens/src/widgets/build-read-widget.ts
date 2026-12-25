@@ -2,8 +2,9 @@ import { done, field, invalid, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
 import { INSTANCE_TYPE, READ_IMPACT, WIDGET_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
+import { buildInputKey } from '../instances/build-input-key.ts';
 import { readOpenViews } from '../instances/read-open-views.ts';
-import { readShownIDs } from '../instances/read-shown-ids.ts';
+import { readPlacements } from '../instances/read-placements.ts';
 import { instanceIDField, refusals, widgetIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readProjectFile } from '../project/read-project-file.ts';
@@ -108,16 +109,17 @@ export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
         }
 
         const views = await readOpenViews(tx, parts, instance.instanceID);
-        const shownIDs = await readShownIDs(tx, instance.instanceID);
+        const placements = await readPlacements(tx, instance.instanceID);
 
-        const errors = shownIDs.flatMap((shownID) => parts.live.listErrors(shownID));
+        const errors = placements.flatMap((placed) => parts.live.listErrors(placed.shownID));
+        const inputKey = buildInputKey(instance.inputs);
 
         return done({
           kind: 'instance',
           name: instance.name,
           inputs: instance.inputs,
           pages: views.map((view) => ({
-            isCurrent: view.inputKey === instance.eventID,
+            isCurrent: view.inputKey === inputKey,
             handlers: view.handlers,
           })),
           errors,

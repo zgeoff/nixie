@@ -97,12 +97,6 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       note: 'Changing what your screens show never asks.',
     },
     {
-      name: 'allow-package-installs',
-      ruling: 'allow',
-      effects: ['screens.add-package'],
-      note: 'nixie installs an exact version and checks its hash against the registry.',
-    },
-    {
       name: 'allow-notebook',
       ruling: 'allow',
       effects: ['notebook.link', 'notebook.retire'],

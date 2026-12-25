@@ -1,3 +1,4 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -25,7 +26,7 @@ interface NixieServeSettings {
 
 // These reach the host plan under the plan's own names. Each is left out when unset, and an install
 // leaves them all out.
-type PlanSettings = Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs' | 'remindersMinGapMinutes'>;
+type PlanSettings = Omit<NixiePlanOptions, 'homeZone'>;
 
 export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
@@ -125,7 +126,6 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
-  const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
@@ -145,7 +145,12 @@ export function pickNixieSettings(
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
-      ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...toExactOptional({
+        remindersMinGapMinutes: settings.NIXIE_REMINDERS_MIN_GAP_MINUTES,
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }

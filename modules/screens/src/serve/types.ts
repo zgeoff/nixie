@@ -30,8 +30,19 @@ export type TicketTarget =
       readonly instanceID: string;
       readonly widgetID: string;
       readonly revision: number;
+
+      // The files of the revision that were forgotten. One more gives the page another address, so a
+      // browser that holds the file loads the page again without it.
+      readonly forgottenIDs: readonly string[];
     }
-  | { readonly kind: 'picture'; readonly shownID: string; readonly fileID: string };
+  | {
+      readonly kind: 'picture';
+      readonly shownID: string;
+      readonly fileID: string;
+
+      // the file that it was copied from
+      readonly originalID: string;
+    };
 
 // What one address below /rpc/pages/screens/ opens, and for whose browser.
 export interface Ticket {

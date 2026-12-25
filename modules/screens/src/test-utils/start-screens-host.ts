@@ -20,7 +20,7 @@ import { MIB } from '../constants.ts';
 import { createScreens } from '../create-screens.ts';
 import type { DrawingOptions } from '../draw/types.ts';
 import { viewOutput } from '../operations/build-view.ts';
-import type { ScreensLimits, SessionEnd } from '../types.ts';
+import type { ScreensLimits, ScreensRead, SessionEnd } from '../types.ts';
 import { createFakeRenderer } from './create-fake-renderer.ts';
 
 const painted = z.object({ picture: z.string() });
@@ -172,6 +172,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
                 options.realRenderer?.readPage ??
                 (() => Promise.resolve({ script: 'draw()', styles: 'p {}' })),
             },
+      packageRegistry: 'https://registry.npmjs.org',
       limits: options.limits ?? { projectBytes: 64 * MIB, totalBytes: 256 * MIB },
 
       // Stands in for the secrets service, which reads an address in its coded form too.
@@ -329,6 +330,10 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       running.host.clock.advance(durationMs);
     },
     runWorker: (name: string) => running.host.runWorker(name),
+
+    // Reads the store as the feature does.
+    read: <T>(work: (tx: ScreensRead) => Promise<T>): Promise<T> =>
+      running.host.read(running.parts.screens.feature, work),
 
     // One request of a frame, as the web server passes it on.
     readFrame: (path: string) =>

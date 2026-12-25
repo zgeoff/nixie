@@ -7,7 +7,6 @@ type ViewReport = Extract<PageMessage, { readonly kind: 'views' }>['views'][numb
 // One open tab.
 export interface LiveTab {
   readonly screenID: string;
-  readonly sessionID: string;
   readonly send: (message: ScreenMessage) => void;
 }
 
@@ -22,13 +21,15 @@ export interface LiveView extends ViewReport {
 
 // What nixie knows of the open tabs, which it holds in memory alone.
 export interface LiveScreens {
+  // Counts the screen as online from now, for a tab that is about to open.
+  readonly expectTab: (screenID: string, nowMs: number) => void;
   readonly addTab: (tab: LiveTab) => void;
   readonly removeTab: (tab: LiveTab, nowMs: number) => void;
   readonly listTabs: (screenID: string) => readonly LiveTab[];
   readonly isOnline: (screenID: string, nowMs: number) => boolean;
 
-  // whether a tab of the screen was open since nixie started
-  readonly wasSeen: (screenID: string) => boolean;
+  // When the last tab of the screen closed, or null for one that had none since nixie started.
+  readonly pickClosedAtMs: (screenID: string) => number | null;
 
   // The latest from a tab that draws the screen, or else from any.
   readonly pickSize: (screenID: string) => SizeReport | null;
@@ -42,6 +43,10 @@ export interface LiveScreens {
 
   // Forgets what a removed screen left.
   readonly removeScreen: (screenID: string) => void;
+
+  // Keeps that a file was forgotten, so a page that holds it is loaded again without it.
+  readonly addForgottenFile: (fileID: string) => void;
+  readonly isForgottenFile: (fileID: string) => boolean;
 
   // Runs once something of any screen may have changed, until the returned function is called.
   readonly subscribe: (onChange: () => void) => () => void;

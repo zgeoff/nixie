@@ -44,7 +44,6 @@ interface ScreensOwnTables {
   screens_regions: {
     screen_id: string;
     region_id: string;
-    place: number;
 
     // What was placed there, newest first, as a JSON list. Each one below shows once those above it
     // have ended.
@@ -62,7 +61,6 @@ interface ScreensOwnTables {
   screens_widgets: {
     widget_id: string;
     revision: number;
-    event_id: string;
     action_id: string;
 
     // the log's place of its newest publish
@@ -82,16 +80,13 @@ interface ScreensOwnTables {
     // holds the name and the inputs
     event_id: string;
     is_retired: number;
-    changed_seq: number;
   };
   screens_packages: {
     package_id: string;
-    event_id: string;
 
     // finds one by its name and version, which its event holds sealed
     digest: string;
     file_id: string;
-    bytes: number;
 
     // the paths of its files, as a JSON list
     paths: string;
@@ -172,6 +167,9 @@ export interface ScreensOptions {
 
   // Null in a nixie that draws no previews, which takes no packages either.
   readonly drawing: DrawingOptions | null;
+
+  // the https address of the npm registry that packages come from
+  readonly packageRegistry: string;
 
   // Finds a secret in an address, or null.
   readonly scanText: (text: string, scan: SecretScan) => unknown;

@@ -5,7 +5,6 @@ import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
-import { REGISTRY } from './constants.ts';
 import { parsePackageSpec } from './parse-package-spec.ts';
 import { readPackages } from './read-packages.ts';
 import { runPackageDownload } from './run-package-download.ts';
@@ -24,6 +23,8 @@ const input = z.strictObject({
 const intent = z.object({ name: z.string(), version: z.string() });
 
 export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
+  const registry = parts.options.packageRegistry;
+
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
     const spec = parsePackageSpec(`${given.name}@${given.version}`);
 
@@ -65,12 +66,17 @@ export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
 
       return step.kind === 'refused' ? step : undefined;
     },
-    impact: () => ({ ...CHANGE_IMPACT, contacts: [REGISTRY], uses: [], price: 0 }),
+    impact: () => ({
+      ...CHANGE_IMPACT,
+      contacts: [new URL(registry).origin],
+      uses: [],
+      price: 0,
+    }),
     describe: (given) => ({
       sentence: `Add the package ${given.name}`,
       fields: [
         { label: 'Version', value: given.version },
-        { label: 'From', value: REGISTRY },
+        { label: 'From', value: registry },
         { label: 'Runs', value: "only inside a widget's frame, with no access to nixie" },
       ],
       approveLabel: 'Add',
@@ -92,7 +98,7 @@ export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
         }
 
         try {
-          const download = await runPackageDownload(drawing, context, spec);
+          const download = await runPackageDownload({ drawing, registry }, context, spec);
 
           if (download.kind !== 'downloaded') {
             return download;

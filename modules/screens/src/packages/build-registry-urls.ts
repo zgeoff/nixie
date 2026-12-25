@@ -1,4 +1,3 @@
-import { REGISTRY } from './constants.ts';
 import type { PackageSpec } from './parse-package-spec.ts';
 
 export interface RegistryURLs {
@@ -9,11 +8,12 @@ export interface RegistryURLs {
   readonly tarball: string;
 }
 
-export function buildRegistryURLs(spec: PackageSpec): RegistryURLs {
+export function buildRegistryURLs(registry: string, spec: PackageSpec): RegistryURLs {
+  const root = registry.replace(/\/+$/u, '');
   const base = spec.name.split('/').at(-1) ?? spec.name;
 
   return {
-    document: `${REGISTRY}/${spec.name.replace('/', '%2F')}/${spec.version}`,
-    tarball: `${REGISTRY}/${spec.name}/-/${base}-${spec.version}.tgz`,
+    document: `${root}/${spec.name.replace('/', '%2F')}/${spec.version}`,
+    tarball: `${root}/${spec.name}/-/${base}-${spec.version}.tgz`,
   };
 }

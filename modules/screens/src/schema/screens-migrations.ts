@@ -25,7 +25,6 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE screens_regions (
         screen_id TEXT NOT NULL,
         region_id TEXT NOT NULL,
-        place INTEGER NOT NULL,
         contents TEXT NOT NULL,
         PRIMARY KEY (screen_id, region_id)) STRICT`.execute(db);
 
@@ -41,7 +40,6 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE screens_widgets (
         widget_id TEXT PRIMARY KEY,
         revision INTEGER NOT NULL,
-        event_id TEXT NOT NULL,
         action_id TEXT NOT NULL,
         seq INTEGER NOT NULL) STRICT`.execute(db);
 
@@ -57,17 +55,14 @@ export const SCREENS_MIGRATIONS: readonly Migration[] = [
         instance_id TEXT PRIMARY KEY,
         widget_id TEXT NOT NULL,
         event_id TEXT NOT NULL,
-        is_retired INTEGER NOT NULL,
-        changed_seq INTEGER NOT NULL) STRICT`.execute(db);
+        is_retired INTEGER NOT NULL) STRICT`.execute(db);
 
       await sql`CREATE INDEX screens_instances_widget ON screens_instances (widget_id)`.execute(db);
 
       await sql`CREATE TABLE screens_packages (
         package_id TEXT PRIMARY KEY,
-        event_id TEXT NOT NULL,
         digest TEXT NOT NULL UNIQUE,
         file_id TEXT NOT NULL,
-        bytes INTEGER NOT NULL,
         paths TEXT NOT NULL) STRICT`.execute(db);
     },
   },

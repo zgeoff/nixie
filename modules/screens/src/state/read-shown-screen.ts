@@ -20,15 +20,22 @@ interface ShownLayout extends Pick<GridPayload, 'columns' | 'rows'> {
   readonly regions: readonly ShownRegion[];
 }
 
+type PictureBlock = Extract<Block, { readonly kind: 'picture' }>;
+
+// A picture with the file that it was copied from.
+export type ShownBlock =
+  | Exclude<Block, PictureBlock>
+  | (PictureBlock & { readonly originalID: string });
+
 export interface ShownScreen {
   readonly row: ScreenRow;
   readonly show: {
     readonly shownID: string;
-    readonly block: Block;
+    readonly block: ShownBlock;
     readonly endsAtMs: number | null;
   } | null;
   readonly layout: ShownLayout | null;
-  readonly idle: { readonly shownID: string; readonly blocks: readonly Block[] } | null;
+  readonly idle: { readonly shownID: string; readonly blocks: readonly ShownBlock[] } | null;
 
   // when something on it ends by itself next, or null
   readonly nextEndAtMs: number | null;
@@ -70,15 +77,22 @@ export async function readShownScreen(
 }
 
 // The blocks whose pictures were not forgotten.
-async function readBlocks(tx: ScreensRead, blocks: readonly Block[]): Promise<readonly Block[]> {
-  const kept: Block[] = [];
+async function readBlocks(
+  tx: ScreensRead,
+  blocks: readonly Block[],
+): Promise<readonly ShownBlock[]> {
+  const kept: ShownBlock[] = [];
 
   for (const block of blocks) {
-    const words =
-      block.kind === 'markdown' ? block : await readWords(tx, pictureKeptPayload, block.keptID);
+    if (block.kind === 'markdown') {
+      kept.push(block);
+      continue;
+    }
+
+    const words = await readWords(tx, pictureKeptPayload, block.keptID);
 
     if (words !== null) {
-      kept.push(block);
+      kept.push({ ...block, originalID: words.originalID });
     }
   }
 

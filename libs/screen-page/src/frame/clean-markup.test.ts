@@ -11,6 +11,9 @@ test.each([
   ['<svg:LiNk>', '<span>'],
   ['<!-- <embed> -->', '<!-- <span> -->'],
   ['<object><frame></object>', '<span><span></object>'],
+  ['<<link rel="icon">', '<<span rel="icon">'],
+  ['5<3<link rel="icon">', '5<3<span rel="icon">'],
+  ['<1<iframe srcdoc="x">', '<1<span srcdoc="x">'],
 ])('it turns the blocked tag of %j into a span', (markup, cleaned) => {
   expect(cleanMarkup(markup)).toBe(cleaned);
 });

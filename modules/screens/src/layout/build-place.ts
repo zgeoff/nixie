@@ -86,7 +86,7 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
 
     return secret === null
       ? ({ kind: 'ready', row: found.row, region, page } as const)
-      : refuse({ kind: 'has-secret', url: secret });
+      : refuse({ kind: 'has-secret', site: secret });
   };
 
   return kit.operation({

@@ -67,6 +67,17 @@ test('it gives a tap on a wall screen to the conversation, as from the screen, a
   ]);
 });
 
+test('it refuses a tap on a screen that is switched off', async () => {
+  const ctx = await setupTest();
+  const shown = await ctx.showWidget('ses-hall');
+
+  await ctx.hall.run('screens.switch', { isOn: false });
+
+  const result = await shown.tap();
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'not-shown-now' } });
+});
+
 test("it never gives a tap in your own browser as your message, but as the page's", async () => {
   const ctx = await setupTest();
   const shown = await ctx.showWidget('ses-desk');

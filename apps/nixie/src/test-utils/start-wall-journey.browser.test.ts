@@ -188,6 +188,99 @@ test('it opens no connection for a resource hint, whatever way a page makes one'
   });
 });
 
+test('it cleans what a page makes with an editing command, an entity or a stray bracket', async () => {
+  const ctx = await setupTest();
+
+  await ctx.fill(`<div id="pad" contenteditable></div><script>
+    const site = ${JSON.stringify(ctx.siteURL)};
+    const hint = '<li' + 'nk rel="preconnect" href="' + site + '">';
+    const results = {};
+
+    document.querySelector('#pad').focus();
+    document.execCommand('insertHTML', false, 'pond' + hint);
+
+    try {
+      const entity = '&#60;li' + 'nk xmlns="http://www.w3.org/1999/xhtml" rel="preconnect" href="' + site + '"/>';
+      const text = "<!DOCTYPE x [<!ENTITY e '" + entity + "'>]><x>&e;</x>";
+      const parsed = new DOMParser().parseFromString(text, 'application/xml');
+      document.head.append(document.importNode(parsed.documentElement, true));
+    } catch (error) {
+      results.entity = error.name;
+    }
+
+    const holder = document.createElement('div');
+    holder.innerHTML = '5<3<' + hint;
+    document.body.append(holder);
+
+    const emptied = document.createElement('div');
+    emptied.innerHTML = null;
+    results.emptied = emptied.innerHTML;
+    results.links = document.querySelectorAll('link').length;
+    setTimeout(() => nixie.send('settled', results), 1500);
+  </script>`);
+
+  const settled = await ctx.waitForSent('settled');
+
+  expect({ settled, connections: ctx.site.connections }).toStrictEqual({
+    settled: { entity: 'TypeError', emptied: '', links: 0 },
+    connections: 0,
+  });
+});
+
+test('it keeps a page in its own document when the page opens a script as an address', async () => {
+  const ctx = await setupTest();
+
+  await ctx.fill(`<script>
+    addEventListener('load', () => {
+      setTimeout(() => nixie.send('stayed', document.title), 1000);
+      document.title = 'pond';
+      location.href = 'javascript:' + JSON.stringify('<title>weeds</title>');
+    });
+  </script>`);
+
+  const stayed = await ctx.waitForSent('stayed');
+
+  expect(stayed).toBe('pond');
+});
+
+test.each([
+  ['a data address', `'data:text/html,' + encodeURIComponent(next)`],
+  ['a blob', `URL.createObjectURL(new Blob([next], { type: 'text/html' }))`],
+])('it closes a page that opens %s, and runs nothing from there', async (_what, address) => {
+  const ctx = await setupTest();
+
+  await ctx.fill(`<script>
+    const next = '<script>' +
+      'const send = (message) => parent.postMessage({ nixie: true, ...message }, "*");' +
+      'send({ type: "ready" });' +
+      'send({ type: "event", name: "replaced" });' +
+      '</' + 'script>';
+
+    addEventListener('load', () => { location.href = ${address}; });
+  </script>`);
+
+  await ctx.waitForSelector('main[aria-label=Screen]:not(:has(iframe))');
+
+  const posts = await ctx.readPosts();
+
+  expect(posts.filter((post) => post.name === 'replaced')).toBeEmpty();
+});
+
+test('it closes a page that opens another address before it has loaded, and says so', async () => {
+  const ctx = await setupTest();
+  const instanceID = await ctx.fill("<script>location.href = 'https://weeds.example/'</script>");
+
+  await ctx.waitForSelector('main[aria-label=Screen]:not(:has(iframe))');
+
+  await waitFor(async () => {
+    const read = await ctx.act('screens.read-widget', { instanceID });
+
+    expect(JSON.stringify(read)).toInclude(
+      'The page tried to open another address, so it was closed.',
+    );
+  });
+});
+
 test('it gives a page no origin of its own when its address is opened in a tab', async () => {
   const ctx = await setupTest();
 

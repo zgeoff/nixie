@@ -23,7 +23,7 @@ export { type DrawReply, drawReply } from './draw/draw-reply.ts';
 export { type DrawRequest, drawRequest } from './draw/draw-request.ts';
 export { type Drawing, drawing } from './draw/drawing.ts';
 export { type DrawnPageError, drawnPageErrors } from './draw/drawn-page-errors.ts';
-export { type UnpackReply, unpackReply } from './draw/unpack-reply.ts';
+export { type UnpackRefusal, type UnpackReply, unpackReply } from './draw/unpack-reply.ts';
 export { type BundledFile, parsePackageBundle } from './draw/parse-package-bundle.ts';
 export { formatScriptJSON } from './frame/format-script-json.ts';
 export { buildPageDocument, type PageDocument } from './frame/build-page-document.ts';

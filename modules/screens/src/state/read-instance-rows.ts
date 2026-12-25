@@ -8,9 +8,6 @@ export interface InstanceRow extends InstanceWords {
   readonly instanceID: string;
   readonly widgetID: string;
   readonly isRetired: boolean;
-
-  // Changes when its name or its inputs do.
-  readonly eventID: string;
 }
 
 export type InstanceFilter =
@@ -43,7 +40,6 @@ export async function readInstanceRows(
         instanceID: row.instance_id,
         widgetID: row.widget_id,
         isRetired: row.is_retired === 1,
-        eventID: row.event_id,
       });
     }
   }

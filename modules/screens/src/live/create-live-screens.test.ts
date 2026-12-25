@@ -5,7 +5,7 @@ function setupTest() {
   const live = createLiveScreens();
 
   const openTab = (screenID = 'scn-hall') => {
-    const tab = { screenID, sessionID: 'ses-hall', send: () => {} };
+    const tab = { screenID, send: () => {} };
 
     live.addTab(tab);
 

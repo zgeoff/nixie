@@ -166,6 +166,15 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // The npm registry that the packages of widgets come from. Left out, it is the public one.
+  readonly screensPackageRegistry?: string;
+
+  // The bytes that every revision of one widget may take. Left out, it is 256 MiB.
+  readonly projectsProjectBytes?: number;
+
+  // The same of all widgets together. Left out, it is 4 GiB.
+  readonly projectsTotalBytes?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

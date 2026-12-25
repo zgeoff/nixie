@@ -21,7 +21,7 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with({ kind: 'retired' }, () => 'It is retired. Restore it first.')
     .with(
       { kind: 'has-secret' },
-      (it) => `The address ${it.url} holds a secret, so no page may fetch it.`,
+      (it) => `An address at ${it.site} holds a secret, so no page may fetch it.`,
     )
     .with(
       { kind: 'stale' },
@@ -44,7 +44,10 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
         .flatMap((instance) => instance.problems.map((problem) => `${instance.name}: ${problem}`))
         .join('\n'),
     )
-    .with({ kind: 'in-use' }, (it) => `It is still in use: ${it.places.join('; ')}.`)
+    .with(
+      { kind: 'in-use' },
+      () => 'It is still on a screen or in a saved layout. Take it out of each place first.',
+    )
     .with({ kind: 'list-changed' }, () => 'The widget changed since you looked. Look again.')
     .with({ kind: 'not-shown-now' }, () => 'The screen shows something else by now.')
     .with({ kind: 'too-many' }, () => 'The page sent too many events.')

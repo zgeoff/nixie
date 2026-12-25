@@ -5076,7 +5076,7 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
-            readonly url: string;
+            readonly site: string;
           };
     };
 
@@ -5171,7 +5171,7 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
-            readonly url: string;
+            readonly site: string;
           }
         | {
             readonly kind: 'bad-widget';
@@ -5374,7 +5374,7 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
-            readonly url: string;
+            readonly site: string;
           };
     };
 

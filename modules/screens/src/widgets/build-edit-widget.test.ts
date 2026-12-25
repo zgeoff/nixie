@@ -160,6 +160,21 @@ test('it copies a file that you can open, and loses the copy when you forget the
   ]);
 });
 
+test('it adds no revision for an edit that puts back the same files and pictures', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint();
+
+  const changes = [{ put: { path: 'pond.png', fileID } }, { manifest: { images: [fileID] } }];
+
+  const first = await ctx.edit(1, ...changes);
+  const second = await ctx.edit(2, ...changes);
+
+  expect([first, second]).toMatchObject([
+    { kind: 'done', value: { revision: 2 } },
+    { kind: 'done', value: { revision: 2 } },
+  ]);
+});
+
 test('it refuses a name that another widget has', async () => {
   const ctx = await setupTest();
 

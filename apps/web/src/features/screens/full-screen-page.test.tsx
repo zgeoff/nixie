@@ -1,7 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, jest, onTestFinished, test } from 'bun:test';
 import type { ScreenMessage } from '@heynixie/screen-page';
 import { ORPCError } from '@orpc/client';
-import { act, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { SignOutContext } from '../../system/session/sign-out-context.ts';
@@ -96,6 +96,33 @@ test('it hides its buttons until a pointer moves', () => {
     isHidden,
     buttons: shown.rendered.getAllByRole('button').map((button) => button.textContent),
   }).toStrictEqual({ isHidden: true, buttons: ['Close', 'Switch off screen', 'Sign out'] });
+});
+
+test('it keeps showing that the screen did not switch once its buttons would hide', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show();
+
+  ctx.stub.updateResult('screens.switch', { kind: 'invalid', issues: [] });
+  shown.open({ kind: 'scene', scene: buildMockScene() });
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  act(() => {
+    globalThis.dispatchEvent(new Event('pointermove'));
+  });
+
+  fireEvent.click(shown.rendered.getByRole('button', { name: 'Switch off screen' }));
+
+  await shown.rendered.findByRole('alert');
+
+  act(() => {
+    jest.advanceTimersByTime(4100);
+  });
+
+  expect(shown.rendered.getByRole('alert').textContent).toStartWith('The screen did not switch.');
 });
 
 test('it says that the screen is still signed in when the sign-out failed', async () => {

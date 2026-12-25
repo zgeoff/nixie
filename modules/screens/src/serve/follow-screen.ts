@@ -26,7 +26,7 @@ export function followScreen(
     socket.send(JSON.stringify(message));
   };
 
-  const tab: LiveTab = { screenID, sessionID: socket.sessionID, send };
+  const tab: LiveTab = { screenID, send };
 
   // what the browser was last sent, and as text
   const last: { scene: Scene | null; text: string } = { scene: null, text: '' };

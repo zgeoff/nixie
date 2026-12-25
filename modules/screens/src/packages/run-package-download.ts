@@ -6,7 +6,8 @@ import {
   parsePackageBundle,
   unpackReply,
 } from '@heynixie/screen-page';
-import type { BundledFile } from '@heynixie/screen-page';
+import type { BundledFile, UnpackRefusal } from '@heynixie/screen-page';
+import { match } from 'ts-pattern';
 import { runGuest } from '../draw/run-guest.ts';
 import type { DrawingParts } from '../draw/types.ts';
 import { isValidPath } from '../project/is-valid-path.ts';
@@ -14,6 +15,7 @@ import type { ScreensScope } from '../types.ts';
 import { buildRegistryURLs } from './build-registry-urls.ts';
 import { parsePackageDocument } from './parse-package-document.ts';
 import type { PackageSpec } from './parse-package-spec.ts';
+import { readCappedBytes } from './read-capped-bytes.ts';
 
 export type PackageDownload =
   | {
@@ -28,6 +30,8 @@ export type PackageDownload =
     }
   | { readonly kind: 'missing' }
   | { readonly kind: 'too-big' }
+
+  // the reason in nixie's own words, and none of the package's
   | { readonly kind: 'bad-package'; readonly reason: string }
   | { readonly kind: 'registry-unavailable' };
 
@@ -35,14 +39,21 @@ const DOCUMENT_BYTES = 2 * 1024 * 1024;
 
 type Attempt = Pick<AttemptContext<ScreensScope>, 'network' | 'signal'>;
 
+export interface DownloadParts {
+  readonly drawing: Pick<DrawingParts, 'sandboxes' | 'clock'>;
+
+  // the address of the registry
+  readonly registry: string;
+}
+
 // Reads what the registry says of one version, takes its tarball, checks its hash, and has a sandbox
 // unpack it. Nothing of the package runs.
 export async function runPackageDownload(
-  drawing: Pick<DrawingParts, 'sandboxes' | 'clock'>,
+  parts: DownloadParts,
   attempt: Attempt,
   spec: PackageSpec,
 ): Promise<PackageDownload> {
-  const urls = buildRegistryURLs(spec);
+  const urls = buildRegistryURLs(parts.registry, spec);
 
   const documented = await attempt.network.fetch(urls.document, {
     maxBytes: DOCUMENT_BYTES,
@@ -65,11 +76,7 @@ export async function runPackageDownload(
     return { kind: 'too-big' };
   }
 
-  // A tarball is smaller than its files, so a larger one holds too much.
-  const reply = await attempt.network.fetch(urls.tarball, {
-    maxBytes: PACKAGE_LIMITS.bytes,
-    signal: attempt.signal,
-  });
+  const reply = await attempt.network.fetch(urls.tarball, { signal: attempt.signal });
 
   if (reply.status !== 200) {
     await reply.body?.cancel();
@@ -77,16 +84,20 @@ export async function runPackageDownload(
     return { kind: 'registry-unavailable' };
   }
 
-  const body = await reply.arrayBuffer();
+  // A tarball is smaller than its files, so a larger one holds too much.
+  const tarball = await readCappedBytes(reply, PACKAGE_LIMITS.bytes);
 
-  const tarball = new Uint8Array(body);
+  if (tarball === null) {
+    return { kind: 'too-big' };
+  }
+
   const sum = new Bun.CryptoHasher('sha512').update(tarball).digest('base64');
 
   if (`sha512-${sum}` !== document.integrity) {
     return { kind: 'bad-package', reason: 'its hash is not the one that the registry lists' };
   }
 
-  const unpacked = await runUnpack(drawing, tarball, attempt.signal);
+  const unpacked = await runUnpack(parts.drawing, tarball, attempt.signal);
 
   return unpacked.kind === 'unpacked'
     ? {
@@ -98,12 +109,12 @@ export async function runPackageDownload(
     : unpacked;
 }
 
-type Unpacked =
-  | { readonly kind: 'unpacked'; readonly files: readonly BundledFile[] }
-  | { readonly kind: 'bad-package'; readonly reason: string };
+type Refused = Extract<PackageDownload, { readonly kind: 'bad-package' | 'too-big' }>;
+
+type Unpacked = { readonly kind: 'unpacked'; readonly files: readonly BundledFile[] } | Refused;
 
 async function runUnpack(
-  drawing: Pick<DrawingParts, 'sandboxes' | 'clock'>,
+  drawing: DownloadParts['drawing'],
   tarball: Uint8Array<ArrayBuffer>,
   signal: AbortSignal,
 ): Promise<Unpacked> {
@@ -123,7 +134,7 @@ async function runUnpack(
   }
 
   if (run.reply.kind === 'refused') {
-    return { kind: 'bad-package', reason: run.reply.reason };
+    return toRefused(run.reply.reason);
   }
 
   const files = run.output === null ? null : parsePackageBundle(run.output);
@@ -131,6 +142,22 @@ async function runUnpack(
   return files !== null && isWithinLimits(files)
     ? { kind: 'unpacked', files }
     : { kind: 'bad-package', reason: 'the sandbox gave back no files that nixie takes' };
+}
+
+function toRefused(refusal: UnpackRefusal): Refused {
+  if (refusal === 'too-big') {
+    return { kind: 'too-big' };
+  }
+
+  const reason = match(refusal)
+    .with('too-many-files', () => `it holds more than ${String(PACKAGE_LIMITS.files)} files`)
+    .with('not-a-tarball', () => 'its tarball does not open')
+    .with('odd-entry', () => 'it holds a link, or another entry that is no file')
+    .with('odd-path', () => 'a file of it has a path that is too long or leaves it')
+    .with('repeated-path', () => 'it holds two files at one path')
+    .exhaustive();
+
+  return { kind: 'bad-package', reason };
 }
 
 // The sandbox read what a stranger wrote, so nixie checks what comes back.

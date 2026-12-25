@@ -276,6 +276,34 @@ test('it drops what it fetched once the page is gone from the screen', async () 
   expect(gone.end).toStrictEqual({ kind: 'refused', code: 'NOT_DECLARED' });
 });
 
+test('it fetches the pages of one site that two actions placed, in rounds of their own', async () => {
+  const ctx = await setupTest();
+
+  await ctx.showSources({ url: 'https://tides.example/a' });
+
+  const hall = await ctx.openTab('ses-hall');
+
+  await ctx.hall.run('screens.switch', { isOn: true });
+
+  const other = await ctx.addWidget({
+    name: 'Moon',
+    manifest: { sources: [{ url: 'https://tides.example/b' }] },
+  });
+
+  await ctx.fillScreen(hall.screenID, other.instanceID);
+  await hall.waitForScene((scene) => (scene.layout?.regions[0]?.page ?? null) !== null);
+  await ctx.runFetches();
+
+  const first = [...ctx.outside.requests];
+
+  await ctx.runFetches();
+
+  expect([first, ctx.outside.requests.toSorted()]).toStrictEqual([
+    [expect.stringMatching(/^https:\/\/tides\.example\/[ab]$/u)],
+    ['https://tides.example/a', 'https://tides.example/b'],
+  ]);
+});
+
 test('it sends a large body in parts that add up to it', async () => {
   const ctx = await setupTest();
 

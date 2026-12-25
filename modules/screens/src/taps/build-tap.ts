@@ -55,7 +55,8 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
     apply: async (tx, given) => {
       const row = await readOwnScreen(tx, parts.options, tx.action);
 
-      const shown = row === null ? null : await readShownScreen(tx, row, tx.nowMs);
+      const shown =
+        row === null || row.is_on === 0 ? null : await readShownScreen(tx, row, tx.nowMs);
 
       const region = shown?.layout?.regions.find(
         (one) => one.region === given.region && one.page?.shownID === given.shownID,

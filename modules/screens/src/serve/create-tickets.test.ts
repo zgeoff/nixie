@@ -8,7 +8,7 @@ function setupTest() {
   const toTicket = (sessionID: string, fileID: string) => ({
     sessionID,
     screenID,
-    target: { kind: 'picture', shownID: 'shown-1', fileID } as const,
+    target: { kind: 'picture', shownID: 'shown-1', fileID, originalID: fileID } as const,
   });
 
   return { tickets, toTicket };

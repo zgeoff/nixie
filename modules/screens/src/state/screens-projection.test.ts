@@ -90,8 +90,8 @@ test('it builds the same screen, regions and saved layouts live and after a rebu
       }),
     ],
     regions: [
-      expect.objectContaining({ region_id: 'left', place: 0 }),
-      { screen_id: 'hall', region_id: 'right', place: 1, contents: '[]' },
+      expect.objectContaining({ region_id: 'left' }),
+      { screen_id: 'hall', region_id: 'right', contents: '[]' },
     ],
     layouts: [expect.objectContaining({ layout_id: 'evening', saved_at_ms: 6000 })],
   };

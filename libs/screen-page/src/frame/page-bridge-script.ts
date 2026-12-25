@@ -94,8 +94,27 @@ export const PAGE_BRIDGE_SCRIPT = `(function () {
     throw new TypeErrorType('a page cannot write into its document');
   }
 
-  // Each place that turns a string into markup cleans it first. No policy of the browser's does this
-  // for a frame, so the setters are always wrapped.
+  // The document's own policy has the browser ask here before it turns any string into markup or a
+  // script. A script in an address would give the frame a new document with none of these guards.
+  if (window.trustedTypes) {
+    window.trustedTypes.createPolicy('default', {
+      createHTML: function (markup) {
+        return clean(markup);
+      },
+      createScript: function (script, type, sink) {
+        if (apply(indexOf, '' + sink, ['Location']) === 0) {
+          throw new TypeErrorType('a page cannot open a script as an address');
+        }
+        return script;
+      },
+      createScriptURL: function () {
+        throw new TypeErrorType('a page cannot load a script by its address');
+      },
+    });
+  }
+
+  // Each place that turns a string into markup cleans it first. A browser without trusted types never
+  // asks the policy above, so the setters are always wrapped.
   function wrapSetter(prototype, property) {
     var descriptor = getOwnPropertyDescriptor(prototype, property);
     if (!descriptor || !descriptor.set) {
@@ -107,7 +126,7 @@ export const PAGE_BRIDGE_SCRIPT = `(function () {
       enumerable: descriptor.enumerable,
       get: descriptor.get,
       set: function (value) {
-        apply(set, this, [clean(value)]);
+        apply(set, this, [value === null ? '' : clean(value)]);
       },
     });
   }
@@ -144,8 +163,19 @@ export const PAGE_BRIDGE_SCRIPT = `(function () {
   wrapMethod(ShadowRoot.prototype, 'setHTML', 0, 0);
   wrapMethod(Document, 'parseHTMLUnsafe', 0, 0);
   wrapMethod(Document, 'parseHTML', 0, 0);
-  wrapMethod(DOMParser.prototype, 'parseFromString', 0, 0);
   wrapMethod(Range.prototype, 'createContextualFragment', 0, 0);
+  wrapMethod(Document.prototype, 'execCommand', 2, 2);
+
+  // An entity of an XML document can hold a tag in a form that no cleaning of the text sees.
+  var parseFromString = DOMParser.prototype.parseFromString;
+  DOMParser.prototype.parseFromString = function (markup, type) {
+    var text = '' + markup;
+    var kind = '' + type;
+    if (kind !== 'text/html' && apply(indexOf, apply(toLowerCase, text, []), ['<!entity']) !== -1) {
+      throw new TypeErrorType('a page cannot parse a document with entities');
+    }
+    return apply(parseFromString, this, [clean(text), kind]);
+  };
 
   var setAttribute = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function (name, value) {

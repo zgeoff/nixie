@@ -108,6 +108,18 @@ test('it serves a declared picture by the ID that the page names, until the orig
   expect([before?.mediaType, await ctx.readFrame(address)]).toStrictEqual(['image/png', null]);
 });
 
+test('it gives an open page a new address once a picture on it is forgotten', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint();
+  const shown = await ctx.showWidget({ manifest: { images: [fileID] } });
+
+  await ctx.forgetFile(fileID);
+
+  const scene = await ctx.tab.waitForScene((one) => pickPage(one).path !== shown.page.path);
+
+  expect(pickPage(scene).shownID).toBe(shown.page.shownID);
+});
+
 test('it blanks a forgotten picture of an idle screen, and keeps the rest of it', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();

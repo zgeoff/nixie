@@ -108,7 +108,7 @@ async function readListed(
     sessionID: isSignedIn ? row.session_id : null,
     isOn: row.is_on === 1,
     isOnline,
-    offlineSince: isOnline ? null : row.online_changed_at_ms,
+    offlineSince: isOnline ? null : pickOfflineSinceMs(parts, row),
     sentLastMessage: row.session_id === lastWriter,
     size:
       reported === null
@@ -149,6 +149,11 @@ async function readListedRegion(
     packages: [...(revision?.body.manifest.packages ?? [])],
     fetches: (revision?.body.manifest.sources ?? []).map((source) => source.url),
   };
+}
+
+// Null for a screen that closed while nixie was down, until a worker writes that it went.
+function pickOfflineSinceMs(parts: Pick<ScreensParts, 'live'>, row: ScreenRow): number | null {
+  return row.is_online === 1 ? parts.live.pickClosedAtMs(row.screen_id) : row.online_changed_at_ms;
 }
 
 type Showing = z.input<typeof showing>;

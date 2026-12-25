@@ -2,7 +2,7 @@ import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
-import { REVISION_IMPACT, SCREEN_TYPE, WIDGET_TYPE } from '../constants.ts';
+import { REVISION_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals, screenIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
@@ -12,8 +12,10 @@ import { readScene } from '../serve/read-scene.ts';
 import type { Ticket, TicketTarget } from '../serve/types.ts';
 import { readInstanceInputs } from '../state/read-instance-inputs.ts';
 import type { ScreensParts, ScreensScope } from '../types.ts';
+import { readRevision } from '../widgets/read-revision.ts';
 import { previewOutput } from './constants.ts';
 import type { DrawnError } from './constants.ts';
+import { listWidgetCopies } from './list-widget-copies.ts';
 import { readPageFiles } from './read-page-files.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
@@ -111,7 +113,8 @@ async function stageScreen(
   }
 
   const files: SceneFile[] = [];
-  const copies: SubjectRef[] = [];
+
+  const copies = new Map<string, SubjectRef>();
 
   for (const [index, target] of targets.entries()) {
     const isShown = target.kind === 'page' ? scene.layout !== null : true;
@@ -120,7 +123,10 @@ async function stageScreen(
       const made = await readTarget(parts, context, target, String(index));
 
       files.push(...made.files);
-      copies.push(made.copied);
+
+      for (const copied of made.copied) {
+        copies.set(`${copied.type}/${copied.id}`, copied);
+      }
     }
   }
 
@@ -130,13 +136,13 @@ async function stageScreen(
     files,
     size,
     errors,
-    copies: copies.length === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : copies,
+    copies: copies.size === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : [...copies.values()],
   });
 }
 
 interface ReadTarget {
   readonly files: readonly SceneFile[];
-  readonly copied: SubjectRef;
+  readonly copied: readonly SubjectRef[];
 }
 
 async function readTarget(
@@ -152,9 +158,13 @@ async function readTarget(
 
     return {
       files: answer === null ? [] : [{ path: folder, answer }],
-      copied: { type: FILE_SUBJECT_TYPE, id: target.fileID },
+      copied: [target.fileID, target.originalID].map((id) => ({ type: FILE_SUBJECT_TYPE, id })),
     };
   }
+
+  const revision = await context.read((tx) =>
+    readRevision(tx, parts.versions, target.widgetID, target.revision),
+  );
 
   return {
     files: await readPageFiles(
@@ -162,6 +172,6 @@ async function readTarget(
       { ...target, readInputs: () => readInstanceInputs(reading.read, target.instanceID) },
       folder,
     ),
-    copied: { type: WIDGET_TYPE, id: target.widgetID },
+    copied: revision === null ? [] : listWidgetCopies(revision),
   };
 }

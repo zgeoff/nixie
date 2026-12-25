@@ -30,8 +30,9 @@ export function buildView(kit: ScreensKit, parts: ScreensParts) {
           ? tx.newSubject(SCREEN_TYPE)
           : ({ type: SCREEN_TYPE, id: row.screen_id } as const);
 
-      // A screen that was open before nixie started is connected anew.
-      if (row === null || row.is_online === 0 || !parts.live.wasSeen(row.screen_id)) {
+      // The row still says online for a page that closed, until a worker writes that it went. A show
+      // that waits for the screen starts from this event.
+      if (row === null || row.is_online === 0 || !parts.live.isOnline(row.screen_id, tx.nowMs)) {
         await tx.append({
           kind: SCREEN_KINDS.connected,
           subject: screen,
@@ -42,6 +43,12 @@ export function buildView(kit: ScreensKit, parts: ScreensParts) {
       if (row === null || row.is_online === 0) {
         await writeOnline(tx, parts, { screenID: screen.id, sessionID, isOnline: true });
       }
+
+      const nowMs = tx.nowMs;
+
+      tx.afterCommit(() => {
+        parts.live.expectTab(screen.id, nowMs);
+      });
 
       return done({ screenID: field.id(SCREEN_TYPE).parse(screen.id) });
     },

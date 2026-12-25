@@ -18,10 +18,8 @@ export const packagesProjection: Projection<ScreensTables> = {
       .insertInto('screens_packages')
       .values({
         package_id: event.subject.id,
-        event_id: event.eventID,
         digest: clear.digest,
         file_id: clear.fileID,
-        bytes: clear.bytes,
         paths: JSON.stringify(clear.paths),
       })
       .execute();

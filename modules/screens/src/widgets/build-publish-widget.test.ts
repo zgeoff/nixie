@@ -91,7 +91,45 @@ test.each([
 
   const result = await ctx.publish(tides.widgetID, 2);
 
-  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'has-secret' } });
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'has-secret', site: 'https://tides.example' },
+  });
+});
+
+test('it takes a page that names a declared picture by its address', async () => {
+  const ctx = await setupTest();
+  const tides = await ctx.addWidget();
+  const fileID = await ctx.paint();
+
+  await ctx.edit(tides.widgetID, 1, { manifest: { images: [fileID] } });
+
+  await ctx.edit(tides.widgetID, 2, {
+    put: { path: 'index.html', text: `<img src="pictures/${fileID}">` },
+  });
+
+  const result = await ctx.publish(tides.widgetID, 3);
+
+  expect(result.kind).toBe('done');
+});
+
+test('it names a file that is gone since its original was forgotten', async () => {
+  const ctx = await setupTest();
+  const tides = await ctx.addWidget();
+  const fileID = await ctx.paint();
+
+  await ctx.edit(tides.widgetID, 1, { put: { path: 'pond.png', fileID } });
+  await ctx.forgetFile(fileID);
+
+  const result = await ctx.publish(tides.widgetID, 2);
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['The file pond.png is gone. Write it again, or remove it.'],
+    },
+  });
 });
 
 test('it names each site that the page fetches from as where the call reaches', async () => {

@@ -41,7 +41,13 @@ function buildKey(ticket: Ticket): string {
 
   const parts =
     target.kind === 'page'
-      ? [target.shownID, target.instanceID, target.widgetID, String(target.revision)]
+      ? [
+          target.shownID,
+          target.instanceID,
+          target.widgetID,
+          String(target.revision),
+          ...target.forgottenIDs,
+        ]
       : [target.shownID, target.fileID];
 
   return JSON.stringify([ticket.sessionID, ticket.screenID, target.kind, ...parts]);

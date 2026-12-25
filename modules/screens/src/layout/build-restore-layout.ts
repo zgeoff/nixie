@@ -43,7 +43,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
     return secret === null
       ? ({ kind: 'ready', row: found.row, restored } as const)
-      : refuse({ kind: 'has-secret', url: secret });
+      : refuse({ kind: 'has-secret', site: secret });
   };
 
   return kit.operation({

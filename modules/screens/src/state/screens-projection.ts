@@ -150,8 +150,6 @@ async function writeShown(db: ScreensDb, event: EventEnvelope): Promise<void> {
   });
 }
 
-const BLANK = { contents: '[]' } as const;
-
 // A region that the new grid keeps by its name keeps what it shows.
 async function writeLayoutSet(db: ScreensDb, event: EventEnvelope): Promise<void> {
   const clear = parseStored(event.kind, layoutSetClear, event.clear);
@@ -163,11 +161,11 @@ async function writeLayoutSet(db: ScreensDb, event: EventEnvelope): Promise<void
     .where('region_id', 'not in', kept)
     .execute();
 
-  for (const [place, region] of clear.regions.entries()) {
+  for (const region of clear.regions) {
     await db
       .insertInto('screens_regions')
-      .values({ ...BLANK, screen_id: event.subject.id, region_id: region.regionID, place })
-      .onConflict((conflict) => conflict.columns(['screen_id', 'region_id']).doUpdateSet({ place }))
+      .values({ screen_id: event.subject.id, region_id: region.regionID, contents: '[]' })
+      .onConflict((conflict) => conflict.doNothing())
       .execute();
   }
 
@@ -181,14 +179,12 @@ async function writeLayoutRestored(db: ScreensDb, event: EventEnvelope): Promise
 
   await db.deleteFrom('screens_regions').where('screen_id', '=', event.subject.id).execute();
 
-  for (const [place, region] of clear.regions.entries()) {
+  for (const region of clear.regions) {
     await db
       .insertInto('screens_regions')
       .values({
-        ...BLANK,
         screen_id: event.subject.id,
         region_id: region.regionID,
-        place,
         contents: formatContents(toRestored(region, clear.actionID, event.seq)),
       })
       .execute();

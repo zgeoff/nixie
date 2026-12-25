@@ -13,8 +13,8 @@ export type DrawnError = z.input<typeof drawnError>;
 export const previewOutput = z.object({
   picture: field.file().nullable(),
 
-  // why there is no picture, or null
-  reason: z.string().nullable(),
+  // Why there is no picture, or null. It may repeat what a page threw.
+  reason: field.outsideText().nullable(),
   width: z.int().nullable(),
   height: z.int().nullable(),
   pixelRatio: z.number().nullable(),

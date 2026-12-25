@@ -42,7 +42,7 @@ export const refusals = {
   missing: z.object({ kind: z.literal('missing') }),
   noInstance: z.object({ kind: z.literal('no-instance') }),
   retired: z.object({ kind: z.literal('retired') }),
-  hasSecret: z.object({ kind: z.literal('has-secret'), url: z.string() }),
+  hasSecret: z.object({ kind: z.literal('has-secret'), site: z.string() }),
   stale: z.object({ kind: z.literal('stale'), revision: z.int() }),
   nameTaken: z.object({ kind: z.literal('name-taken'), name: z.string() }),
   badWidget: z.object({ kind: z.literal('bad-widget'), problems: words }),
@@ -60,7 +60,12 @@ export const refusals = {
     kind: z.literal('inputs-do-not-fit'),
     instances: z.array(misfit).readonly(),
   }),
-  inUse: z.object({ kind: z.literal('in-use'), places: words }),
+  inUse: z.object({
+    kind: z.literal('in-use'),
+
+    // each names a screen, and somebody else may have named that
+    places: z.array(field.outsideText()).readonly(),
+  }),
   listChanged: z.object({ kind: z.literal('list-changed') }),
   notShownNow: z.object({ kind: z.literal('not-shown-now') }),
   tooMany: z.object({ kind: z.literal('too-many') }),

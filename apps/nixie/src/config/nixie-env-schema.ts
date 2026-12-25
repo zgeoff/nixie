@@ -64,6 +64,16 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const bytes = buildSetting(
+  'must be a whole number of bytes, 1 or more, such as 268435456',
+  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const registry = buildSetting(
+  'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  parseRegistry,
+);
+
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
@@ -99,6 +109,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
+  NIXIE_PROJECTS_PROJECT_BYTES: bytes,
+  NIXIE_PROJECTS_TOTAL_BYTES: bytes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the
@@ -125,4 +138,17 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
   const parsed = Number(value);
 
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
+// A registry may live below a path. One with a sign-in, a query or a fragment is refused, because nixie
+// shows the address on a card.
+function parseRegistry(value: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+
+  return url !== null &&
+    url.protocol === 'https:' &&
+    url.href === `${url.origin}${url.pathname}` &&
+    !/[?#]/u.test(value)
+    ? url.href.replace(/\/+$/u, '')
+    : null;
 }

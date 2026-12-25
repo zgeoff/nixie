@@ -23,6 +23,14 @@ test('it turns off early host lookups before anything of the page', () => {
   expect(document).toMatch(/x-dns-prefetch-control" content="off">.*<script>.*weeds\.example/su);
 });
 
+test('it asks the browser for trusted types before any script', () => {
+  const document = buildPageDocument({ html: '<p></p>', inputs: {}, pictures: {}, sources: [] });
+
+  expect(document).toStartWith(
+    `<!doctype html><html><head><meta http-equiv="content-security-policy" content="require-trusted-types-for 'script'; trusted-types default">`,
+  );
+});
+
 test('it keeps a closing script tag in the inputs and the pictures out of the markup', () => {
   const document = buildPageDocument({
     html: '<output></output>',

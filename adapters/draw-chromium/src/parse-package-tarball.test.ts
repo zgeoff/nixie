@@ -57,7 +57,7 @@ test('it refuses a package whose files pass the byte limit', () => {
 
   expect(parsePackageTarball(tarball)).toStrictEqual({
     kind: 'refused',
-    reason: 'the package unpacks past 5 MiB',
+    reason: 'too-big',
   });
 });
 
@@ -66,7 +66,7 @@ test('it refuses a gzip that unpacks far past the limit, before it holds the who
 
   expect(parsePackageTarball(bomb)).toStrictEqual({
     kind: 'refused',
-    reason: 'the tarball is not gzip, or it unpacks past the size limit',
+    reason: 'too-big',
   });
 });
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
 
 function setupTest() {
@@ -62,6 +63,21 @@ test('it lists what is wrong with the page beside its picture', async () => {
       errors: [{ region: null, message: expect.stringContaining('gone.js') }],
     },
   });
+});
+
+test('it forgets the drawing of a widget with the original of a picture in it', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint();
+  const widgetID = await ctx.addDraft({ manifest: { images: [fileID] } });
+  const drawn = await ctx.conversation.run('screens.preview-widget', { widgetID });
+
+  await ctx.forgetFile(fileID);
+
+  const opened = await ctx.desk.act('files.open', {
+    file: z.object({ picture: z.string() }).parse(drawn).picture,
+  });
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
 });
 
 test('it refuses inputs that the widget does not take', async () => {

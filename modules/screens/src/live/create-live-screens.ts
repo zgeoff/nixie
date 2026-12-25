@@ -16,6 +16,7 @@ export function createLiveScreens(): LiveScreens {
   // when the last tab of a screen closed
   const closedAtMs = new Map<string, number>();
   const errors = new Map<string, readonly PageError[]>();
+  const forgottenFiles = new Set<string>();
   const listeners = new Set<() => void>();
 
   const notify = () => {
@@ -36,6 +37,9 @@ export function createLiveScreens(): LiveScreens {
   };
 
   return {
+    expectTab: (screenID, nowMs) => {
+      closedAtMs.set(screenID, nowMs);
+    },
     addTab: (tab) => {
       tabs.set(tab, { size: null, views: [] });
 
@@ -56,7 +60,7 @@ export function createLiveScreens(): LiveScreens {
         listTabs(screenID).length > 0 || (closed !== undefined && nowMs - closed < ONLINE_GRACE_MS)
       );
     },
-    wasSeen: (screenID) => closedAtMs.has(screenID) || listTabs(screenID).length > 0,
+    pickClosedAtMs: (screenID) => closedAtMs.get(screenID) ?? null,
     pickSize: (screenID) => {
       const sizes = listTabs(screenID).flatMap((tab) => tabs.get(tab)?.size ?? []);
 
@@ -96,6 +100,10 @@ export function createLiveScreens(): LiveScreens {
 
       notify();
     },
+    addForgottenFile: (fileID) => {
+      forgottenFiles.add(fileID);
+    },
+    isForgottenFile: (fileID) => forgottenFiles.has(fileID),
     subscribe: (onChange) => {
       listeners.add(onChange);
 

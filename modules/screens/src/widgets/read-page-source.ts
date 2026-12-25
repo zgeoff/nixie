@@ -8,34 +8,45 @@ export interface PageText {
   // null when the widget has no page there
   readonly html: string | null;
   readonly files: readonly PageFile[];
+
+  // the paths of the files that no longer open, such as a copy of a file that was forgotten
+  readonly gone: readonly string[];
 }
 
 const CODE = /\.(?:m?js|cjs|css)$/iu;
 
 export const DEFAULT_ENTRY = 'index.html';
 
-// The texts of a revision that name other files: its page, its scripts and its styles.
+// Opens every file of a revision, and gives the texts of those that name other files: its page, its
+// scripts and its styles.
 export async function readPageSource(
   context: ProjectReader,
   parts: Pick<ProjectFileParts, 'files'>,
   body: WidgetBody,
 ): Promise<PageText> {
   const entry = body.manifest.entry ?? DEFAULT_ENTRY;
-
-  const readText = async (fileID: string): Promise<string | null> => {
-    const read = await parts.files.readOwn(context, fileID);
-
-    return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : null;
-  };
-
-  const page = body.files.find((file) => file.path === entry);
+  const page: { html: string | null } = { html: null };
   const files: PageFile[] = [];
+  const gone: string[] = [];
 
   for (const file of body.files) {
-    const text = CODE.test(file.path) ? await readText(file.fileID) : null;
+    const read = await parts.files.readOwn(context, file.fileID);
 
-    files.push({ path: file.path, text });
+    if (read.kind !== 'read') {
+      gone.push(file.path);
+    }
+
+    const text =
+      read.kind === 'read' && (CODE.test(file.path) || file.path === entry)
+        ? new TextDecoder().decode(read.bytes)
+        : null;
+
+    if (file.path === entry) {
+      page.html = text;
+    }
+
+    files.push({ path: file.path, text: CODE.test(file.path) ? text : null });
   }
 
-  return { entry, html: page === undefined ? null : await readText(page.fileID), files };
+  return { entry, html: page.html, files, gone };
 }

@@ -29,6 +29,7 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   MAX_MANDATE_HOURS,
+  PACKAGE_REGISTRY,
   READER_KIND,
   REQUEST_COPY_BYTES,
   REQUEST_COPY_DAYS,
@@ -171,7 +172,11 @@ export function buildNixieFeatures(
             clock: parts.clock,
             readPage: parts.readDrawingPage ?? (() => Promise.resolve(null)),
           },
-    limits: WIDGET_FILE_LIMITS,
+    limits: {
+      projectBytes: parts.projectsProjectBytes ?? WIDGET_FILE_LIMITS.projectBytes,
+      totalBytes: parts.projectsTotalBytes ?? WIDGET_FILE_LIMITS.totalBytes,
+    },
+    packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
   });
 

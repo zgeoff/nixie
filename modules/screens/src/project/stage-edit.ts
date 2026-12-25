@@ -47,6 +47,7 @@ export async function stageEdit(
   const written = await stageFiles(context, parts, widgetID, edited.files);
 
   const images = await stageImages(context, parts, {
+    widgetID,
     held: start.body.images,
     wanted: kept.manifest.images ?? [],
   });

@@ -41,7 +41,6 @@ async function writeEvent(db: Transaction<ScreensTables>, event: EventEnvelope):
 
     const values = {
       revision: clear.revision,
-      event_id: event.eventID,
       action_id: clear.actionID,
       seq: event.seq,
     };
@@ -53,7 +52,7 @@ async function writeEvent(db: Transaction<ScreensTables>, event: EventEnvelope):
       .execute();
   } else if (event.kind === INSTANCE_KINDS.changed) {
     const clear = parseStored(event.kind, instanceClear, event.clear);
-    const values = { event_id: event.eventID, changed_seq: event.seq };
+    const values = { event_id: event.eventID };
 
     await db
       .insertInto('screens_instances')
@@ -63,7 +62,7 @@ async function writeEvent(db: Transaction<ScreensTables>, event: EventEnvelope):
   } else if (event.subject.type === INSTANCE_TYPE) {
     await db
       .updateTable('screens_instances')
-      .set({ is_retired: event.kind === INSTANCE_KINDS.retired ? 1 : 0, changed_seq: event.seq })
+      .set({ is_retired: event.kind === INSTANCE_KINDS.retired ? 1 : 0 })
       .where('instance_id', '=', id)
       .execute();
   } else {

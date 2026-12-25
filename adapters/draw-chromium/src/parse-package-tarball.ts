@@ -1,10 +1,15 @@
 import { gunzipSync } from 'node:zlib';
 import { PACKAGE_LIMITS } from '@heynixie/screen-page';
-import type { PackageFile } from '@heynixie/screen-page';
+import type { PackageFile, UnpackRefusal } from '@heynixie/screen-page';
+
+interface RefusedPackage {
+  readonly kind: 'refused';
+  readonly reason: UnpackRefusal;
+}
 
 export type ParsedPackage =
   | { readonly kind: 'files'; readonly files: readonly PackageFile[] }
-  | { readonly kind: 'refused'; readonly reason: string };
+  | RefusedPackage;
 
 const BLOCK_BYTES = 512;
 
@@ -14,11 +19,13 @@ const OVERHEAD_BYTES = 4 * 1024 * 1024;
 // Unpacks the gzipped tar of an npm package into its files, with the package folder removed from
 // each path. One bad entry, or too much in it, refuses the package.
 export function parsePackageTarball(tarball: Uint8Array): ParsedPackage {
-  const archive = unzip(tarball, PACKAGE_LIMITS.bytes + OVERHEAD_BYTES);
+  const unzipped = unzip(tarball, PACKAGE_LIMITS.bytes + OVERHEAD_BYTES);
 
-  if (archive === null) {
-    return refuse('the tarball is not gzip, or it unpacks past the size limit');
+  if (unzipped.kind === 'refused') {
+    return unzipped;
   }
+
+  const archive = unzipped.archive;
 
   const files = new Map<string, Uint8Array>();
 
@@ -36,19 +43,13 @@ export function parsePackageTarball(tarball: Uint8Array): ParsedPackage {
     }
 
     const size = toOctal(header, 124, 12);
-
-    if (size === null) {
-      return refuse('the tarball holds an entry with no readable size');
-    }
-
     const start = state.offset + BLOCK_BYTES;
-    const end = start + size;
 
-    if (end > archive.byteLength) {
-      return refuse('the tarball ends inside an entry');
+    if (size === null || start + size > archive.byteLength) {
+      return refuse('not-a-tarball');
     }
 
-    const body = archive.subarray(start, end);
+    const body = archive.subarray(start, start + size);
 
     state.offset = start + Math.ceil(size / BLOCK_BYTES) * BLOCK_BYTES;
 
@@ -64,46 +65,44 @@ export function parsePackageTarball(tarball: Uint8Array): ParsedPackage {
     }
 
     if (type === '5') {
-      const directory = checkDirectory(state.name ?? pickEntryName(header));
+      const isInside = isPackageFolder(state.name ?? pickEntryName(header));
 
       state.name = null;
 
-      if (directory.kind === 'refused') {
-        return directory;
+      if (!isInside) {
+        return refuse('odd-path');
       }
 
       continue;
     }
 
     if (type !== '0' && type !== '\0') {
-      return refuse('the tarball holds a link or another entry that is not a file');
+      return refuse('odd-entry');
     }
 
-    const entryPath = state.name ?? pickEntryName(header);
+    const path = pickPackagePath(state.name ?? pickEntryName(header));
 
     state.name = null;
 
-    const relative = pickPackagePath(entryPath);
-
-    if (relative.kind === 'refused') {
-      return relative;
+    if (path === null) {
+      return refuse('odd-path');
     }
 
     state.total += size;
 
     if (state.total > PACKAGE_LIMITS.bytes) {
-      return refuse('the package unpacks past 5 MiB');
+      return refuse('too-big');
     }
 
-    if (files.has(relative.path)) {
-      return refuse(`the tarball holds ${relative.path} twice`);
+    if (files.has(path)) {
+      return refuse('repeated-path');
     }
 
     if (files.size >= PACKAGE_LIMITS.files) {
-      return refuse(`the package holds more than ${String(PACKAGE_LIMITS.files)} files`);
+      return refuse('too-many-files');
     }
 
-    files.set(relative.path, new Uint8Array(body));
+    files.set(path, new Uint8Array(body));
   }
 
   return {
@@ -112,15 +111,21 @@ export function parsePackageTarball(tarball: Uint8Array): ParsedPackage {
   };
 }
 
-function unzip(tarball: Uint8Array, limitBytes: number): Uint8Array | null {
+function unzip(
+  tarball: Uint8Array,
+  limitBytes: number,
+): { readonly kind: 'unzipped'; readonly archive: Uint8Array } | RefusedPackage {
   try {
-    return gunzipSync(tarball, { maxOutputLength: limitBytes });
-  } catch {
-    return null;
+    return { kind: 'unzipped', archive: gunzipSync(tarball, { maxOutputLength: limitBytes }) };
+  } catch (error) {
+    const isPastLimit =
+      error instanceof Error && 'code' in error && error.code === 'ERR_BUFFER_TOO_LARGE';
+
+    return isPastLimit ? refuse('too-big') : refuse('not-a-tarball');
   }
 }
 
-function refuse(reason: string): ParsedPackage {
+function refuse(reason: UnpackRefusal): RefusedPackage {
   return { kind: 'refused', reason };
 }
 
@@ -150,23 +155,14 @@ function pickLongName(type: string, body: Uint8Array): string | null {
 
 // A directory entry holds no file, but one that lies outside the package folder refuses the whole
 // archive as a file there does.
-function checkDirectory(entryPath: string): { readonly kind: 'ok' } | ParsedPackage {
+function isPackageFolder(entryPath: string): boolean {
   const path = entryPath.endsWith('/') ? entryPath.slice(0, -1) : entryPath;
 
-  if (path === 'package') {
-    return { kind: 'ok' };
-  }
-
-  const relative = pickPackagePath(path);
-
-  return relative.kind === 'refused' ? relative : { kind: 'ok' };
+  return path === 'package' || pickPackagePath(path) !== null;
 }
 
-function pickPackagePath(
-  entryPath: string,
-):
-  | { readonly kind: 'path'; readonly path: string }
-  | { readonly kind: 'refused'; readonly reason: string } {
+// The path below the package folder, or null for one that leaves it or is too long.
+function pickPackagePath(entryPath: string): string | null {
   const segments = entryPath.split('/');
 
   const isUnsafe =
@@ -175,27 +171,15 @@ function pickPackagePath(
     entryPath.includes('\0') ||
     segments.some((segment) => segment === '..' || segment === '.' || segment === '');
 
-  if (isUnsafe) {
-    return { kind: 'refused', reason: `the tarball holds the path ${JSON.stringify(entryPath)}` };
-  }
-
   const [folder, ...rest] = segments;
 
-  if (folder !== 'package' || rest.length === 0) {
-    return {
-      kind: 'refused',
-      reason: `the tarball holds ${JSON.stringify(entryPath)}, outside the package folder`,
-    };
+  if (isUnsafe || folder !== 'package' || rest.length === 0) {
+    return null;
   }
 
   const path = rest.join('/');
 
-  return path.length > PACKAGE_LIMITS.pathChars
-    ? {
-        kind: 'refused',
-        reason: `the tarball holds a path of over ${String(PACKAGE_LIMITS.pathChars)} characters`,
-      }
-    : { kind: 'path', path };
+  return path.length > PACKAGE_LIMITS.pathChars ? null : path;
 }
 
 // the ustar prefix and the name, which together are the path

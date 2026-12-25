@@ -1,9 +1,9 @@
 import type { Scene, SceneBlock, ScenePage, SceneRegion } from '@heynixie/screen-page';
-import type { Block } from '../events/constants.ts';
+import { buildInputKey } from '../instances/build-input-key.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
 import type { ScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
-import type { RegionPage } from '../state/read-shown-screen.ts';
+import type { RegionPage, ShownBlock } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
@@ -14,38 +14,35 @@ import type { TicketTarget } from './types.ts';
 export interface BuiltScene {
   readonly scene: Scene;
 
-  // the tickets that the scene names
-  readonly tickets: readonly string[];
-
   // when something on the screen ends by itself next, or null
   readonly nextEndAtMs: number | null;
 }
 
+type SceneParts = Pick<ScreensParts, 'live' | 'options' | 'versions'>;
+
 // Everything that one browser draws now, with an address for each of its pages and pictures.
 export async function readScene(
   tx: ScreensRead,
-  parts: Pick<ScreensParts, 'options' | 'versions'>,
+  parts: SceneParts,
   tickets: Pick<Tickets, 'issue'>,
   row: ScreenRow,
 ): Promise<BuiltScene> {
   const shown = await readShownScreen(tx, row, tx.nowMs);
 
-  const issued: string[] = [];
+  const issue = (target: TicketTarget): string =>
+    tickets.issue({ sessionID: row.session_id, screenID: row.screen_id, target });
 
-  const issue = (target: TicketTarget): string => {
-    const ticket = tickets.issue({ sessionID: row.session_id, screenID: row.screen_id, target });
-
-    issued.push(ticket);
-
-    return ticket;
-  };
-
-  const toBlock = (shownID: string, block: Block): SceneBlock =>
+  const toBlock = (shownID: string, block: ShownBlock): SceneBlock =>
     block.kind === 'markdown'
       ? block
       : {
           kind: 'picture',
-          path: issue({ kind: 'picture', shownID, fileID: block.fileID }),
+          path: issue({
+            kind: 'picture',
+            shownID,
+            fileID: block.fileID,
+            originalID: block.originalID,
+          }),
           fit: block.fit,
         };
 
@@ -74,14 +71,13 @@ export async function readScene(
           : { columns: [...shown.layout.columns], rows: [...shown.layout.rows], regions },
       idle: idle === null ? [] : idle.blocks.map((block) => toBlock(idle.shownID, block)),
     },
-    tickets: issued,
     nextEndAtMs: shown.nextEndAtMs,
   };
 }
 
 async function readPage(
   tx: ScreensRead,
-  parts: Pick<ScreensParts, 'versions'>,
+  parts: SceneParts,
   issue: (target: TicketTarget) => string,
   page: RegionPage,
 ): Promise<ScenePage | null> {
@@ -94,7 +90,8 @@ async function readPage(
     return null;
   }
 
-  const manifest = revision.body.manifest;
+  const body = revision.body;
+  const manifest = body.manifest;
 
   const ticket = issue({
     kind: 'page',
@@ -102,6 +99,11 @@ async function readPage(
     instanceID: instance.instanceID,
     widgetID,
     revision: instance.revision,
+    forgottenIDs: [...body.files, ...body.images]
+      .flatMap((file) =>
+        file.originalID === null ? [file.fileID] : [file.fileID, file.originalID],
+      )
+      .filter((fileID) => parts.live.isForgottenFile(fileID)),
   });
 
   return {
@@ -112,7 +114,7 @@ async function readPage(
     revision: instance.revision,
     path: buildFramePath(ticket, manifest.entry ?? DEFAULT_ENTRY),
     inputs: instance.inputs,
-    inputKey: instance.eventID,
+    inputKey: buildInputKey(instance.inputs),
     events: manifest.events ?? null,
     sources: (manifest.sources ?? []).map((source) => source.url),
   };

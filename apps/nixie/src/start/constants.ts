@@ -102,6 +102,9 @@ export const WIDGET_FILE_LIMITS = {
   totalBytes: 4 * 1024 ** 3,
 } as const;
 
+// Where the packages of widgets come from, unless a setting names another registry.
+export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
+
 // The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;
 

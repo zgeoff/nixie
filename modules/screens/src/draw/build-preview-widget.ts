@@ -3,7 +3,7 @@ import type { PrepareContext } from '@heynixie/kernel';
 import { buildValueProblems } from '@heynixie/screen-page';
 import type { Scene } from '@heynixie/screen-page';
 import { z } from 'zod';
-import { REVISION_IMPACT, WIDGET_LIMITS, WIDGET_TYPE } from '../constants.ts';
+import { REVISION_IMPACT, WIDGET_LIMITS } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { inputsField } from '../instances/inputs-field.ts';
 import { refusals } from '../operations/constants.ts';
@@ -17,6 +17,7 @@ import type { Revision } from '../widgets/read-revision.ts';
 import { readWidgetProblems } from '../widgets/read-widget-problems.ts';
 import { findTargetIssue, targetInput, toTargetSubject } from '../widgets/target-input.ts';
 import { previewOutput } from './constants.ts';
+import { listWidgetCopies } from './list-widget-copies.ts';
 import { readPageFiles } from './read-page-files.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
@@ -191,6 +192,6 @@ async function stageWidget(
     files,
     size,
     errors: problems.map((message) => ({ region: null, message })),
-    copies: [{ type: WIDGET_TYPE, id: revision.widgetID }],
+    copies: listWidgetCopies(revision),
   });
 }

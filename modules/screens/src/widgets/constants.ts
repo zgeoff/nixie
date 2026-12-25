@@ -2,6 +2,8 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { REFRESH_MINUTES, WIDGET_LIMITS } from '../constants.ts';
 
+// Where a page finds its declared pictures, each by the ID of the file that it was copied from.
+export const PICTURES = 'pictures/';
 const jsonSchema = z.record(z.string(), z.json());
 
 const refreshMinutes = z
