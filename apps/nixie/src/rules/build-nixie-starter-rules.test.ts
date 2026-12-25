@@ -687,7 +687,7 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
       kind: 'done',
       actionID: expect.any(String),
       value: { kind: 'applied', name: 'garden', version: expect.any(String) },
-      sources: [],
+      sources: [{ type: 'skills.skill', id: expect.any(String) }],
       changed: expect.any(String),
     },
     retired: {
@@ -967,8 +967,8 @@ test('it retires a skill of the assistant without asking, though that cannot be 
   expect(retired).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { kind: 'retired', name: 'garden' },
-    sources: [],
+    value: { name: 'garden', retired: true },
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
     changed: 'garden',
   });
 });

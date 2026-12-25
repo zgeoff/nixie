@@ -28,7 +28,18 @@ import { buildV1DefinitionsSQL } from './test-utils/build-v1-definitions-sql.ts'
 import type { V1DefinitionsRows } from './test-utils/build-v1-definitions-sql.ts';
 import { v1Definitions } from './v1-definitions.ts';
 
-async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly number[]) {
+async function setupTest(
+  rows: V1DefinitionsRows,
+  approvedSequences: readonly number[],
+  retiredApprovals: readonly string[] = [],
+) {
+  // The records of the assistant's retirements come after those of the approvals.
+  const retirements = retiredApprovals.map((approvalID, index) => ({
+    sequence: approvedSequences.length + 1 + index,
+    approvalID,
+  }));
+
+  const recordSequences = [...approvedSequences, ...retirements.map((entry) => entry.sequence)];
   const folder = mkdtempSync(join(tmpdir(), 'v1-definitions-'));
 
   onTestFinished(() => {
@@ -36,13 +47,22 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   });
 
   const opened = createV1TestSource({
-    records: recordSequences.map((sequence) =>
-      buildV1Record({
-        sequence,
-        kind: 'skills.write_approved',
-        payload: JSON.stringify({ proposalID: 'proposal-1', approvalID: 'approval-1' }),
-      }),
-    ),
+    records: [
+      ...approvedSequences.map((sequence) =>
+        buildV1Record({
+          sequence,
+          kind: 'skills.write_approved',
+          payload: JSON.stringify({ proposalID: 'proposal-1', approvalID: 'approval-1' }),
+        }),
+      ),
+      ...retirements.map((entry) =>
+        buildV1Record({
+          sequence: entry.sequence,
+          kind: 'skills.retired',
+          payload: JSON.stringify({ approvalID: entry.approvalID }),
+        }),
+      ),
+    ],
     extraSQL: buildV1DefinitionsSQL(rows),
   });
 
@@ -89,8 +109,8 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
   );
 
   const skilling = skills({
-    assistantActorID: 'assistant',
-    conversationThreadID: 'conversation',
+    isOwner: (actor) => actor.id === 'owner',
+    readListed: () => Promise.resolve('all'),
     renderOutsideText: (text) => text,
   });
 
@@ -181,8 +201,8 @@ async function setupTest(rows: V1DefinitionsRows, recordSequences: readonly numb
         build: (installed) => ({
           features: [
             skills({
-              assistantActorID: installed.assistant.id,
-              conversationThreadID: 'conversation',
+              isOwner: (actor) => actor.id === installed.owner.id,
+              readListed: () => Promise.resolve('all'),
               renderOutsideText: (text) => text,
             }).feature,
             instructions().feature,
@@ -256,6 +276,46 @@ test("it imports v1's written skills into the assistant's layer, a retired one r
     counts: { writtenSkills: 1, retiredSkills: 1 },
     mismatches: [],
   });
+});
+
+test.each([
+  ['the assistant, when the assistant retired it', ['approval-1'], 'assistant'],
+  ['the owner, when the undo of the owner retired it', [], 'owner'],
+])('it imports a retired skill as retired by %s', async (_case, retiredApprovals, actorID) => {
+  const ctx = await setupTest(
+    {
+      writtenSkills: [
+        {
+          approvalID: 'approval-1',
+          proposalID: 'proposal-1',
+          name: 'mulch',
+          skillHash: 'f57efd656649bbe7eff7c86beb4596ba027ea4a43389667c6b5f2c9a3877673f',
+          state: 'retired',
+          approvedAt: 2000,
+          updatedAt: 3000,
+          files: {
+            'SKILL.md':
+              '---\nname: mulch\ndescription: Covers the beds.\n---\nSpread it in autumn.\n',
+          },
+        },
+      ],
+      promptApprovals: [],
+      seeds: [],
+    },
+    [1],
+    retiredApprovals,
+  );
+
+  await v1Definitions({ definitionsDir: null }).run(ctx.source, ctx.staged);
+
+  const events = await ctx.staged.read((tx, log) => log.read(tx, { afterSeq: 0, limit: 50 }));
+
+  const written = events.filter((event) => event.kind.startsWith('skills.'));
+
+  expect(written.map((event) => [event.kind, event.actorID])).toStrictEqual([
+    ['skills.skill-written', 'assistant'],
+    ['skills.skill-retired', actorID],
+  ]);
 });
 
 test('it reports each planned written skill the staged store lacks', async () => {
@@ -386,6 +446,8 @@ test("it converts the owner's persona, session override and listed skill through
         { what: 'persona', detail: 'converted' },
         { what: 'prompt session', detail: 'converted' },
         { what: 'skill garden', detail: 'converted' },
+        { what: 'skill orchard', detail: 'converted' },
+        { what: 'skill orchard switched off', detail: 'converted' },
       ],
       pending: [],
       unrepresentable: [
@@ -398,11 +460,6 @@ test("it converts the owner's persona, session override and listed skill through
           what: 'skill garden covered tool wallet.pay',
           detail: 'this release has no tool for it, so the skill shows before no call of it',
         },
-        {
-          what: 'skill orchard',
-          detail:
-            "v1 kept it out of the conversation's skills in nixie.yaml, and this release gives the assistant every skill of yours, so the import leaves it out",
-        },
       ],
     },
     listed: {
@@ -411,11 +468,27 @@ test("it converts the owner's persona, session override and listed skill through
       value: {
         skills: [
           {
+            skillID: expect.any(String),
             name: 'garden',
-            layer: 'owner',
+            layer: 'yours',
+            state: 'in-force',
+            isOn: true,
             description: 'Plans a bed.',
             version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+            number: 1,
             coveredTools: ['notebook_write'],
+            files: [],
+          },
+          {
+            skillID: expect.any(String),
+            name: 'orchard',
+            layer: 'yours',
+            state: 'in-force',
+            isOn: false,
+            description: 'Prunes trees.',
+            version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+            number: 1,
+            coveredTools: [],
             files: [],
           },
         ],
@@ -544,11 +617,13 @@ test('it refuses a source whose written skill has no files row, in check and in 
   });
 });
 
-test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name", async () => {
+test("it gives the assistant v1's written skill in place of the owner's converted skill of the same name, beside the owner's others", async () => {
   const definitions = {
     'nixie.yaml': 'format: 4\n',
     'skills/compost/SKILL.md':
       '---\nname: compost\ndescription: Turns the heap from the folder.\n---\nTurn it monthly.\n',
+    'skills/orchard/SKILL.md':
+      '---\nname: orchard\ndescription: Prunes the trees.\n---\nPrune in July.\n',
   };
 
   const contentHash = buildV1ContentHash(
@@ -583,43 +658,30 @@ test("it gives the assistant v1's written skill in place of the owner's converte
 
   const imported = await ctx.importOnKernel(v1Definitions({ definitionsDir: ctx.definitionsDir }));
 
-  expect({ kind: imported.outcome.kind, listed: imported.listed }).toStrictEqual({
-    kind: 'imported',
-    listed: {
-      owner: {
-        kind: 'done',
-        actionID: expect.any(String),
-        value: {
-          skills: [
-            {
-              name: 'compost',
-              layer: 'owner',
-              description: 'Turns the heap from the folder.',
-              version: expect.stringMatching(/^[0-9a-f]{64}$/u),
-              coveredTools: [],
-              files: [],
-            },
-          ],
+  const listed = {
+    kind: 'done',
+    value: {
+      skills: [
+        {
+          name: 'compost',
+          layer: 'assistant',
+          state: 'in-force',
+          description: 'Turns the heap.',
+          version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
         },
-        sources: [],
-      },
-      assistant: {
-        kind: 'done',
-        actionID: expect.any(String),
-        value: {
-          skills: [
-            {
-              name: 'compost',
-              layer: 'assistant',
-              description: 'Turns the heap.',
-              version: '6731d8381d8dea0fcb1b7e7cab2d137769ac35e85ae6d252fae30691aa0ed8b1',
-              coveredTools: [],
-              files: [],
-            },
-          ],
+        {
+          name: 'compost',
+          layer: 'yours',
+          state: 'stood-in-for',
+          description: 'Turns the heap from the folder.',
         },
-        sources: [],
-      },
+        { name: 'orchard', layer: 'yours', state: 'in-force', isOn: true },
+      ],
     },
+  };
+
+  expect({ kind: imported.outcome.kind, listed: imported.listed }).toMatchObject({
+    kind: 'imported',
+    listed: { owner: listed, assistant: listed },
   });
 });
