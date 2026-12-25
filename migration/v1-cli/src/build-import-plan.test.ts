@@ -1697,7 +1697,7 @@ test('#convertV1Rules turns a deny on fetch into one on the page fetch, the web 
         name: 'no-web',
         ruling: 'deny',
         actors: ['assistant'],
-        effects: ['web.fetch', 'web.search', 'recordings.ask'],
+        effects: ['recordings.ask', 'web.fetch', 'web.search'],
       },
     },
   ]);

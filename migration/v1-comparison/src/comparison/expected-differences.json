@@ -1170,7 +1170,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "1e5d9966af5f",
+          "digest": "d17252224455",
           "steps": [6]
         }
       ]
@@ -1258,7 +1258,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b55b4ca30137",
+          "digest": "8b5e71eafe0c",
           "steps": [4]
         }
       ]
@@ -2069,7 +2069,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "2308f7e47e5c",
+          "digest": "2471c2f2d973",
           "steps": [6]
         },
         {
@@ -2278,7 +2278,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "399f5ec2ab85",
+          "digest": "1e1e07b9580c",
           "steps": [9]
         },
         {
@@ -2376,7 +2376,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0083a5f6d403",
+          "digest": "237fe579bda0",
           "steps": [10]
         }
       ]
