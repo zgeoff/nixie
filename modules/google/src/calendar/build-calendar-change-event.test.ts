@@ -241,7 +241,10 @@ test('it does not take a guest for gone when Google leaves some out of the event
 
   expect(changed).toMatchObject({
     kind: 'sent',
-    outcome: { kind: 'failed', reason: expect.not.stringContaining('already stands') },
+    outcome: {
+      kind: 'failed',
+      reason: expect.stringContaining('The people whom Google would email'),
+    },
   });
 
   expect(ctx.listWrites()).toStrictEqual([]);
