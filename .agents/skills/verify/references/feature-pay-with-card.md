@@ -67,7 +67,8 @@ For a locked card, set up locks and lock "Reef card" as the
 [locked-secrets map](feature-locked-secrets.md) says. Queue the payment, and a reply for the turn
 after your answer. Then approve the card, whose button is "Pay", with the passkey.
 
-Drive the unconfirmed payment last. Queue the same reply with the address
+Drive the unconfirmed payment last. Unlock "Reef card" on the "Vault" page first, because nixie asks
+before each payment with a locked card. Queue the same reply with the address
 `https://tide-shop.example/checkout?way=silent`, where the shop takes the payment and never answers.
 The payment ends as unconfirmed. To see that nixie doesn't try it again, have the assistant open
 `https://tide-shop.example/charges`, where the shop says how often it was paid. Then queue the first
