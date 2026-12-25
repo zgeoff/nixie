@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import { startMomentHost } from '../test-utils/start-moment-host.ts';
 
 test('it lists the newest first, a page at a time', async () => {
@@ -37,6 +38,63 @@ test('it searches titles, notes and reflections by words, and says that meaning 
     { moments: [{ momentID: pond.momentID }] },
     { moments: [] },
   ]);
+});
+
+test('it finds a moment by the meaning of its title and of a reflection, until each one goes', async () => {
+  // frost and icy mean one thing, frogs and pond another, and every other word means nothing
+  const meanings = [/frost|icy/u, /frog|pond/u];
+
+  const ctx = await startMomentHost({
+    encoder: {
+      id: 'meanings',
+      open: () =>
+        Promise.resolve({
+          encode: (texts) =>
+            Promise.resolve(
+              texts.map((text) =>
+                Float32Array.from({ length: 384 }, (_, index) =>
+                  meanings[Math.floor(index / 16)]?.test(text) === true ? 1 : 0,
+                ),
+              ),
+            ),
+          close: () => Promise.resolve(),
+        }),
+    },
+  });
+
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message, { title: 'The first frost' });
+
+  const momentID = kept.momentID;
+
+  await ctx.actAs('home', 'moments.reflect', { momentID, version: 1, text: 'Mind the frogs.' });
+
+  const readBoth = () =>
+    waitFor(async () => {
+      await ctx.host().runWorker('search.moments-encode-search');
+
+      const title = await ctx.readList({ query: 'icy' });
+      const reflection = await ctx.readList({ query: 'pond' });
+
+      expect([title.isMeaningReady, reflection.isMeaningReady]).toStrictEqual([true, true]);
+
+      return [title, reflection].map((found) => found.moments.map((moment) => moment.momentID));
+    });
+
+  const before = await readBoth();
+  const page = await ctx.read(momentID);
+
+  await ctx.you('moments.remove-reflection', {
+    momentID,
+    version: 2,
+    reflectionID: page.reflections[0]?.reflectionID,
+  });
+
+  await ctx.you('moments.edit', { momentID, version: 3, title: 'The dry bed' });
+
+  const after = await readBoth();
+
+  expect({ before, after }).toStrictEqual({ before: [[momentID], [momentID]], after: [[], []] });
 });
 
 test('it finds the moments of one thread, between two times, with the task that kept each', async () => {

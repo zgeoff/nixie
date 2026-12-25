@@ -357,6 +357,40 @@ test('it replaces your draft with the note another device wrote when you take th
   expect(rendered.queryByRole('group', { name: 'The moment changed' })).toBeNull();
 });
 
+test('it holds a title you are writing when another device renames the moment', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const rename = await rendered.findByRole('button', { name: 'Rename' });
+
+  await ctx.user.click(rename);
+
+  const title = rendered.getByRole('textbox', { name: 'Title' });
+
+  await ctx.user.clear(title);
+  await ctx.user.type(title, 'Ferns first');
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ version: 5, title: 'Roses first' }));
+
+  await ctx.pushEvent('moments.moment-edited');
+
+  const conflict = await rendered.findByRole('group', { name: 'The moment changed' });
+
+  const save = rendered.getByRole('button', { name: 'Save the title' });
+  const isHeld = save.hasAttribute('disabled');
+
+  await ctx.user.click(within(conflict).getByRole('button', { name: 'Keep my draft' }));
+  await ctx.user.click(save);
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.edit')).toStrictEqual([
+      { momentID: 'moment-1', version: 5, title: 'Ferns first' },
+    ]);
+  });
+
+  expect(isHeld).toBeTrue();
+});
+
 test('it lets your draft go on when another device changes another part of the moment', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
@@ -502,6 +536,26 @@ test('it links a memory that you pick from a search, and leaves out one already 
   expect(ctx.listInputs('moments.link')).toStrictEqual([
     { momentID: 'moment-1', itemID: { type: 'memory.item', id: 'item-2' } },
   ]);
+});
+
+test('it says that a search for a memory failed, and links nothing once you close the search', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const pick = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(pick);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Words in the memory' }), 'garden');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect(alert).toHaveTextContent('The search did not finish.');
+  expect(rendered.queryByRole('search', { name: 'Search memory' })).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Link a memory' })).toBeVisible();
+  expect(ctx.listInputs('moments.link')).toStrictEqual([]);
 });
 
 test('it shows a linked memory with its words and a link to it, and removes the link', async () => {

@@ -3,6 +3,7 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import type { ActionResult, Actor, Policy, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
+import type { Encoder } from '@heynixie/search';
 import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { findMessageType, threads } from '@heynixie/threads';
 import type { OverLimit, RecordedMessage, Step } from '@heynixie/threads';
@@ -23,6 +24,9 @@ type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
 export interface MomentHostOptions {
   readonly startMs?: number;
   readonly resultsKeptMs?: number;
+
+  // Reads what a text means. Left out, a search goes by words alone.
+  readonly encoder?: Encoder;
 }
 
 export type StepResult = ActionResult | OverLimit;
@@ -142,7 +146,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
     const searching = search.create({
       openKeywordIndex: buildFakeKeywordIndex,
-      encoder: null,
+      encoder: options.encoder ?? null,
       report: () => {},
     });
 

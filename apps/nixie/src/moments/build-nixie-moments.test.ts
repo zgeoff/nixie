@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -77,6 +78,32 @@ async function setupTest() {
       invariant(shortID !== undefined, 'the model read the ID of your message');
 
       return shortID;
+    },
+
+    // Uploads a picture and sends it with your words.
+    postPicture: async (text: string, reply: string) => {
+      const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+      const made = await you.act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
+
+      invariant(made.kind === 'done', `the upload ended ${made.kind}`);
+
+      const file = made.value.file;
+
+      await testHost.nixie.files.writeUpload(file, { name: 'shelf.png', bytes });
+
+      scripted.push({ text: reply });
+
+      const posted = await you.act('conversation.post', { text, files: [file] });
+
+      invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
+
+      await waitFor(async () => {
+        const read = await you.act('conversation.read', {});
+
+        const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+        expect(newest).toMatchObject({ state: 'present', text: reply });
+      });
     },
 
     // One turn: your words, a tool that the model uses, and its reply. Returns your message's ID.
@@ -234,6 +261,41 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
       { messageID, who: 'user', text: null },
       { name: 'memory_remember', outcome: 'done' },
     ],
+  });
+});
+
+test('it opens a photo of a kept moment by the ID that the model reads in the moment', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postPicture('This is the shelf.', 'Oak, I think.');
+  await ctx.turn('Find it.', { name: 'log_read', input: {} }, 'One moment.');
+
+  const [shelf = null] = ctx.readShown(
+    'log_read',
+    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"This is the shelf\./u,
+  );
+
+  await ctx.turn(
+    'Keep that.',
+    { name: 'moments_keep', input: { first: shelf, last: shelf, title: 'The shelf photo' } },
+    'Kept.',
+  );
+
+  const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+
+  await ctx.turn('Open it.', { name: 'moments_read', input: { momentID } }, 'Open.');
+
+  const [fileID = null] = ctx.readShown('moments_read', /"file":"(?<id>fle_[a-z0-9]{4})"/u);
+
+  await ctx.turn('Look again.', { name: 'files_look', input: { fileID } }, 'Still oak.');
+
+  const looked = ctx.scripted.requests
+    .flatMap((request) => request.messages)
+    .findLast((message) => message.role === 'result' && message.name === 'files_look');
+
+  expect(looked).toMatchObject({
+    isError: false,
+    pictures: [{ mediaType: 'image/png', data: expect.stringMatching(/^iVBORw0KGgo/u) }],
   });
 });
 
