@@ -444,6 +444,27 @@ test.each([
 });
 
 test.each([
+  ['takes the approval of an actor listed for it as a recent tap', 'recent', 'host', 'allow'],
+  ['never takes the approval of a listed actor as a fresh tap', 'every-time', 'host', 'deny'],
+  ['takes no recent tap from an actor that is not listed', 'recent', 'partner', 'deny'],
+] as const)('it %s', (_title, level, answererID, kind) => {
+  const ctx = setupTest();
+
+  const input = buildMockPolicyInput({
+    operation: 'desk.unlock',
+    effects: ['desk.unlock'],
+    check: { ...buildMockAnswerCheck({ id: answererID, label: answererID }), presence: null },
+  });
+
+  const ruling = ctx.pick(
+    { input },
+    { tapLevels: { 'desk.unlock': level }, recentWithoutTap: ['host'] },
+  );
+
+  expect(ruling.kind).toBe(kind);
+});
+
+test.each([
   ['a deny written after the answer refuses an attempt', buildMockAttemptCheck(9), 'deny', 'deny'],
   ['an ask written after the answer allows an attempt', buildMockAttemptCheck(9), 'ask', 'allow'],
   [

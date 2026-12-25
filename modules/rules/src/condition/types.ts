@@ -63,7 +63,13 @@ type ConditionFault =
   | 'condition_note_missing';
 
 export type ConditionCheck =
-  | { readonly ok: true; readonly view: ConditionView }
+  | {
+      readonly ok: true;
+      readonly view: ConditionView;
+
+      // each text with a capital that it compares with the destinations, which matches no address
+      readonly capitals: readonly string[];
+    }
 
   // detail: the construct or the type error
   | { readonly ok: false; readonly fault: ConditionFault; readonly detail: string };

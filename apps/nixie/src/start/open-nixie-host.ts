@@ -41,6 +41,7 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -105,8 +106,10 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, and ask for a backup.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
+  // export the log, ask for a backup, and read and answer what the rules hold.
+  readonly hostCommands: Capability<
+    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+  >;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.

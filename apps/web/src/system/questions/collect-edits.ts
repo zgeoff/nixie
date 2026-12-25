@@ -5,14 +5,14 @@ export interface FieldChange {
   readonly value: unknown;
 }
 
-// What the form of a line that isn't plain words says now, such as a time's.
+// What the form of a line that isn't plain words says now, such as a rule's or a time's.
 export type SchemaDraft =
   | {
       readonly kind: 'built';
       readonly value: unknown;
 
-      // the value as the card says it once you approve
-      readonly words: string;
+      // the value as the card says it once you approve, when the form can say it in a few words
+      readonly words?: string;
     }
   | { readonly kind: 'invalid'; readonly message: string };
 
@@ -28,7 +28,7 @@ export function collectEdits(
       return [];
     }
 
-    if (field.edit.kind === 'time') {
+    if (field.edit.kind === 'schema' || field.edit.kind === 'time') {
       const built = schemaDrafts.get(field.label);
 
       return built?.kind === 'built' ? [{ path: [...field.edit.path], value: built.value }] : [];

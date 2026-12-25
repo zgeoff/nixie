@@ -1,7 +1,44 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
+import { RULE_SETTINGS } from './constants.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
+
+test.each(['install', 'start'] as const)(
+  'it reads how nixie suggests rules, and how long mandates and cards last, for %s',
+  (command) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: '/data/nixie.db',
+        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+        NIXIE_PROPOSED_RULES_APPROVALS: '5',
+        NIXIE_PROPOSED_RULES_WINDOW_DAYS: '20',
+        NIXIE_PROPOSED_RULES_QUIET_DAYS: '40',
+        NIXIE_MANDATES_MAX_HOURS: '48',
+        NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: '90',
+        NIXIE_APPROVALS_DEFER_EVENING_AT: '19:30',
+        NIXIE_APPROVALS_DEFER_MORNING_AT: '07:15',
+        NIXIE_APPROVALS_LAPSE_DAYS_ACTION: '4',
+        NIXIE_APPROVALS_LAPSE_DAYS_SKILL: '10',
+        NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: '11',
+        NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: '12',
+      }).settings,
+      command,
+    );
+
+    expect(picked).toMatchObject({
+      kind: 'picked',
+      settings: {
+        ruleSettings: {
+          suggest: { approvals: 5, windowDays: 20, quietDays: 40 },
+          maxMandateHours: 48,
+          laterTimes: { afterMinutes: 90, eveningAt: '19:30', morningAt: '07:15' },
+          lapseDays: { action: 4, skill: 10, ruleChange: 11, prompt: 12 },
+        },
+      },
+    });
+  },
+);
 
 test.each([
   ['no data path', { NIXIE_ROOT_KEY_PATH: '/keys/root.key' }],
@@ -36,6 +73,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -67,6 +105,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -94,6 +133,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -147,6 +187,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       filesDir: '/data/files',
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -180,6 +221,7 @@ test("it reads what a start's network may reach", () => {
         deniedRanges: ['198.51.100.0/24'],
         localOrigins: ['http://localhost:11434'],
       },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -207,6 +249,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -299,6 +342,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -379,6 +423,7 @@ test('it installs with model and serve settings set, since install runs and serv
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -440,6 +485,7 @@ test.each([
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -483,6 +529,7 @@ test('it installs with a code image and no model, since install reads neither', 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });

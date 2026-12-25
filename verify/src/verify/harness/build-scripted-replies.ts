@@ -23,6 +23,11 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const backup =
@@ -36,6 +41,7 @@ export function buildScriptedReplies(
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
     ...buildSkillReplies(reply),
     ...backup,

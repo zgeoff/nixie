@@ -1,61 +1,70 @@
+import type { InputOf } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { parseRuleDraft } from './parse-rule-draft.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
 import { pickSaveOutcome } from './pick-save-outcome.ts';
+import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
+import { buildRuleBody } from './rule-form/build-rule-body.ts';
+import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
+import { RuleForm } from './rule-form/rule-form.tsx';
+import type { RuleBody } from './rule-form/types.ts';
 import { RuleTester } from './rule-tester.tsx';
-import type { ListedRule, RuleBody } from './types.ts';
+import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 interface RuleChange {
   readonly body: RuleBody;
   readonly base: number;
 }
 
-export interface RuleEditorProps {
-  readonly rule: ListedRule;
+export interface OpenedRule {
+  readonly rule: string;
+  readonly version: number;
   readonly body: RuleBody;
-  readonly names: ReadonlyMap<string, string>;
 }
 
-const draftBox = css({
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  padding: '2',
-  width: 'full',
-});
+export interface RuleEditorProps {
+  // the rule as it was when you opened it, or null for a new one
+  readonly opened: OpenedRule | null;
 
-// Edits a rule as JSON against the version the owner opened. A save after someone else changed
-// the rule comes back stale: the draft stays, and the owner saves again from the newer version.
+  // why the draft can't be saved now, such as a rule that was forgotten since
+  readonly blockedBy: string | null;
+  readonly names: ReadonlyMap<string, string>;
+
+  // the zone that the end is read in, which must not change while the draft is open
+  readonly zone: string;
+  readonly onSaved?: (rule: string) => void;
+}
+
+// Writes a rule, or edits one against the version you opened. A save after the rule changed comes back
+// stale: the draft stays, and you save again over the newer version.
 export function RuleEditor(props: RuleEditorProps): ReactNode {
+  const opened = props.opened;
   const queryClient = useQueryClient();
-  const [text, setText] = useState(() => JSON.stringify(props.body, null, 2));
-  const [base, setBase] = useState(props.rule.version);
+  const bareType = useBareSubjectType();
+
+  const [draft, setDraft] = useState(() =>
+    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone, bareType),
+  );
+
+  const [base, setBase] = useState(opened?.version ?? 0);
   const press = usePress('rules.change', base);
   const [saved, setSaved] = useState<number | null>(null);
-  const draft = parseRuleDraft(text);
+  const built = buildRuleBody(draft, props.zone, bareType);
 
   const save = useMutation({
-    mutationFn: (change: RuleChange) =>
-      runForValue(press, {
-        kind: 'edit',
-        rule: props.rule.rule,
-        base: change.base,
-        body: change.body,
-      }),
+    mutationFn: (change: RuleChange) => runForValue(press, buildChangeInput(opened, change)),
     onSuccess: (result) => {
       setBase(result.version);
       setSaved(result.version);
+      props.onSaved?.(result.rule);
     },
     onSettled: () =>
       Promise.all([
@@ -67,30 +76,37 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
   const outcome = save.isError ? pickSaveOutcome(save.error) : null;
 
   return (
-    <section aria-label="Edit the rule" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Edit</h2>
-      <p className={pageStyles.muted}>
-        Your draft changes version {base}. Test it before you save. A saved change can't be undone;
-        change the rule again instead.
-      </p>
-      <textarea
-        aria-label="Draft"
-        className={draftBox}
-        onChange={(event) => {
-          setText(event.target.value);
+    <section
+      aria-label={opened === null ? 'Write the rule' : 'Edit the rule'}
+      className={pageStyles.stack}
+    >
+      {opened === null ? null : (
+        <>
+          <h2 className={pageStyles.subheading}>Edit</h2>
+          <p className={pageStyles.muted}>
+            Your draft changes version {base}. Test it before you save.
+          </p>
+        </>
+      )}
+      <RuleForm
+        draft={draft}
+        isDisabled={save.isPending}
+        label="Draft"
+        onDraft={(next) => {
+          setDraft(next);
           setSaved(null);
         }}
-        rows={16}
-        value={text}
+        zone={props.zone}
       />
-      {draft.kind === 'invalid' ? <p role="alert">{draft.message}</p> : null}
-      <RuleTester draft={draft} names={props.names} rule={props.rule.rule} />
+      <RuleTester draft={built} names={props.names} rule={opened?.rule ?? null} />
+      {built.kind === 'invalid' ? <p className={pageStyles.muted}>{built.message}</p> : null}
+      {props.blockedBy === null ? null : <p role="alert">{props.blockedBy}</p>}
       <button
         className={pageStyles.button}
-        disabled={save.isPending || draft.kind === 'invalid'}
+        disabled={save.isPending || built.kind === 'invalid' || props.blockedBy !== null}
         onClick={() => {
-          if (draft.kind === 'parsed') {
-            save.mutate({ body: draft.body, base });
+          if (built.kind === 'built') {
+            save.mutate({ body: built.body, base });
           }
         }}
         type="button"
@@ -98,15 +114,15 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         {save.isPending ? 'Saving…' : 'Save'}
       </button>
       <PressWait press={press} />
-      {saved === null ? null : <p role="status">Saved as version {saved}.</p>}
+      {saved === null || save.isPending ? null : <p role="status">Saved as version {saved}.</p>}
       {outcome === null ? null : (
         <SaveProblem
           error={save.error}
           onSaveOver={(current) => {
             setBase(current);
 
-            if (draft.kind === 'parsed') {
-              save.mutate({ body: draft.body, base: current });
+            if (built.kind === 'built') {
+              save.mutate({ body: built.body, base: current });
             }
           }}
           outcome={outcome}
@@ -114,6 +130,12 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
       )}
     </section>
   );
+}
+
+function buildChangeInput(opened: OpenedRule | null, change: RuleChange): InputOf<'rules.change'> {
+  return opened === null
+    ? { kind: 'write', body: change.body }
+    : { kind: 'edit', rule: opened.rule, base: change.base, body: change.body };
 }
 
 interface SaveProblemProps {
@@ -128,7 +150,7 @@ function SaveProblem(props: SaveProblemProps): ReactNode {
       <div className={pageStyles.confirmation} role="alert">
         <span>
           The rule changed to version {stale.current} while you edited, so nothing was saved. Your
-          draft is kept. Check the newer version in History, then save your draft over it.
+          draft is kept. Read the newer version above, then save your draft over it.
         </span>
         <button
           onClick={() => {

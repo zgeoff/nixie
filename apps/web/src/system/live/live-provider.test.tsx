@@ -49,6 +49,12 @@ test('it still catches up when the end of your last answer replaces the read it 
     },
   );
 
+  const lines = await rendered.findAllByRole('button', { name: 'Water the tomato bed' });
+
+  for (const line of lines) {
+    await user.click(line);
+  }
+
   const prune = await rendered.findByRole('button', { name: 'Prune' });
 
   await waitFor(() => {
@@ -129,6 +135,10 @@ test('it keeps the buttons of an old approval off while the read of the approval
       },
     },
   );
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await userEvent.click(line);
 
   const water = await rendered.findByRole('button', { name: 'Water' });
 

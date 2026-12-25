@@ -245,6 +245,10 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
 
   await user.click(link);
 
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
+
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
   const isOffWhileLoading = approve.hasAttribute('disabled');
@@ -299,6 +303,10 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
   const link = await rendered.findByRole('link', { name: 'Approvals' });
 
   await user.click(link);
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 

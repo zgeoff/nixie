@@ -187,3 +187,45 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
     'it names the payment frame https://192.168.001.*:*, and an IP address with a * takes each part as a plain number, such as 192.168.1.*, so that name matches no frame',
   ]);
 });
+
+test.each([
+  "destinations.exists(place, place.startsWith('Sam'))",
+  "destinations.exists(place, place.endsWith('Sam'))",
+  "destinations.all(place, !place.contains('Sam'))",
+  "destinations.exists(place, place == 'Sam')",
+  "destinations[0] != 'Sam'",
+  "'Sam' in destinations",
+  "destinations[0] in ['kim', 'Sam']",
+  "args.to == 'Kim' && destinations[0].startsWith('Sam')",
+  "destinations[0].startsWith('Sam') == true",
+  String.raw`destinations[0].startsWith('S\x61m') || destinations[1].startsWith('Sam')`,
+])('it flags once a capital in a part of an address in %s', (condition) => {
+  const issues = collectRuleIssues(
+    { name: 'no mail to Sam', ruling: 'deny', condition, note: 'never to Sam' },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([
+    'its condition compares a place with "Sam", and nixie holds each address in lower case, so that text matches no address. Write "sam" instead',
+  ]);
+});
+
+test.each([
+  ['a part in lower case', "destinations[0].startsWith('sam')"],
+  [
+    'a whole address, which takes the form that nixie holds',
+    "destinations[0] == 'Sam@Shop.example'",
+  ],
+  ['a part with the @', "destinations[0].endsWith('@Shop.example')"],
+  ['a site', "destinations[0] == 'https://shop.example/Beds'"],
+  ['a text beside another argument', "args.to == 'Sam' && size(destinations) == 1"],
+  ['the name of an argument', "args['sentTo'] in destinations"],
+  ['a time zone', "now.getHours('Australia/Sydney') == size(destinations)"],
+])('it never flags the capitals of %s', (_name, condition) => {
+  const issues = collectRuleIssues(
+    { name: 'no mail to Sam', ruling: 'deny', condition, note: 'never to Sam' },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+  );
+
+  expect(issues).toStrictEqual([]);
+});
