@@ -19,7 +19,8 @@ files in the order of their paths. The user can filter, open, download and forge
 - empty: with no files, the page says "No files yet."
 - forget: "Forget" on a tile opens a question, "Keep" closes it, and "Forget for good" forgets the
   file. For a file that a code run wrote, the tile and the question name what goes with it, and
-  nixie forgets the whole code run. The mark goes with the file.
+  nixie forgets the whole code run. The tiles of what went leave the page at once. The mark goes
+  with the file.
 - uploads: a photo that the user sent in a message stays off the page. Can't be driven: the
   browser's own file picker chooses the photo.
 - task-link: a file that a task made links to the task. Can't be driven: `action script-reply` can't
