@@ -31,6 +31,8 @@ export function createPostOffice() {
           undoable: false,
           destinations: [{ kind: 'host', id: 'post.test' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `Post a parcel to ${input.to}.`, fields: [] }),
         apply: (tx, input) => tx.send(input),

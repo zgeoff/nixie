@@ -372,6 +372,13 @@
         "zod": "catalog:",
       },
     },
+    "libs/text-edit": {
+      "name": "@heynixie/text-edit",
+      "version": "0.0.0",
+      "dependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/wire": {
       "name": "@heynixie/wire",
       "version": "0.0.0",
@@ -561,12 +568,14 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
+        "@heynixie/v1-tasks": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/v1-tasks": "workspace:*",
-        "tiny-invariant": "catalog:",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "migration/v1-rules": {
@@ -977,6 +986,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1453,6 +1464,8 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 

@@ -18,7 +18,7 @@ export async function writeSaid(tx: WriteTx<ThreadsScope>, saying: Saying): Prom
     kind: THREAD_KINDS.said,
     subject: message,
     clear: { threadID: saying.threadID, sender: saying.sender },
-    references: (saying.said.copies ?? []).map((target) => ({ role: 'copies', target })),
+    copies: saying.said.copies ?? [],
     payload: {
       value: { text: saying.said.text },
       ...(saying.said.isCutShort === true ? { isCutShort: true } : {}),

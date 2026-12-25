@@ -24,6 +24,7 @@ export async function writeInterrupt(
   if (!turn.records.some((record) => record.kind === 'interrupt')) {
     await appendLoopEvent(tx, threadID, LOOP_KINDS.interrupt, {
       clear: { turnID: turn.turnID },
+      copies: [],
       payload: {},
     });
   }

@@ -88,6 +88,7 @@ export function createTestConversation(options: TestConversationOptions) {
     model: { readModel: () => Promise.resolve(modelRead) },
     scrubber: { scrubText: (text) => text, scanText: () => null },
     watchedThreadID: CONVERSATION_THREAD_ID,
+    startsLoaded: 'all',
     surfaces: options.surfaces ?? [],
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone, files: null }),

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -117,7 +117,7 @@ export function QuestionsPage(): ReactNode {
       {!isRead && !questions.isError ? <p className={muted}>Loading what waits for you…</p> : null}
       {questions.isError ? (
         <p role="alert">
-          What waits for you did not load. {describeCallError(questions.error)}{' '}
+          What waits for you did not load. {describeRequestError(questions.error)}{' '}
           <button
             onClick={() => {
               void questions.refetch();

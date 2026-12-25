@@ -1,5 +1,5 @@
 import { P, isMatching, match } from 'ts-pattern';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { formatClosedState } from './format-closed-state.ts';
 import { isBegunStop } from './is-begun-stop.ts';

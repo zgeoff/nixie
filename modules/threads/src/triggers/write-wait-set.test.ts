@@ -150,7 +150,7 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     forgetLetters: () => inPost((tx) => post.forgetLetters(tx)),
     readMayStop: (waitID: string, isHeld: boolean) =>
       host.read(post.feature, (tx) =>
-        post.mayStop(tx.wired, waitID, { actor: assistant, cause: [], holds: () => isHeld }),
+        post.mayStop(tx.wired, waitID, { actor: assistant, cause: [], mayUse: () => isHeld }),
       ),
     readHeard: async () => {
       await host.runWorker('threads.chores-1');

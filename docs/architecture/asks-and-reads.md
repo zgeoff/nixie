@@ -3,8 +3,9 @@
 A feature can ask a model one small question, such as for the line that says what the assistant is
 doing. It can read what a model did on any thread, and the assistant can read back the earlier tool
 results of its own thread. The agent layer owns all of these and knows no caller: the distribution
-hands each one to the features that need it. These words leave the thread they came from, so a
-forget and a secret must be caught again on the way.
+hands each one to the features that need it. In the standard distribution, threads read back their
+earlier results, and no feature asks a model or reads another thread yet. These words leave the
+thread they came from, so a forget and a secret must be caught again on the way.
 
 ```mermaid
 flowchart LR
@@ -41,9 +42,10 @@ that records its end. A forget in the last instant therefore still drops the ans
 second check out of the transaction would leave a gap that a forget fits in.
 
 The log holds that an ask began and ended, and never its words. The sandbox it used goes in the
-transaction that records the end, so a crash leaves both or neither. After a crash, the next start
-ends each ask that was left open. An ask that left counts its usage even when its answer was
-dropped, because the provider charges for it all the same.
+transaction that records the end, so a crash leaves both or neither. A sandbox that is still being
+made when the ask ends goes in a later transaction. After a crash, the next start ends each ask that
+was left open. An ask that left counts its usage even when its answer was dropped, because the
+provider charges for it all the same.
 
 A few asks run at once and the rest wait in order. The time limit starts when an ask gets its place,
 so a long wait never uses up the time to answer. An ask inside a transaction would hold up every
@@ -51,8 +53,8 @@ other write until the model answers, so a feature never asks there.
 
 ## Reads of a thread
 
-`readCalls` gives the tool calls of a thread that a model ran, and reads past a summary and a fresh
-start, because the log still holds those calls. It finds them by their place in the log, so a
+`readToolUses` gives the tool calls of a thread that a model ran, and reads past a summary and a
+fresh start, because the log still holds those calls. It finds them by their place in the log, so a
 stretch that starts at a tool result is found too. The operation `agent.turns` gives what each turn
 of a stretch of time did and opens no words. The assistant's own tool, `results_read`, pages and
 searches the results of the thread that asks. It takes no thread, so an assistant can't name another

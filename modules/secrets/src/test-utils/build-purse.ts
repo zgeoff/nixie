@@ -78,6 +78,7 @@ export function buildPurse(fill: StandInFill) {
           ...inside,
           destinations: [{ kind: 'host', id: 'shop.test' }],
           price: input.total,
+          uses: [],
         }),
         describe: () => ({ sentence: 'Pay with the card.', fields: [] }),
         apply: (tx, input) => tx.send(input),
@@ -93,7 +94,9 @@ export function buildPurse(fill: StandInFill) {
             });
 
             if (!report.hasFilled) {
-              throw new SendRefusedError(`the page stopped the payment at its ${report.at.kind}`);
+              throw new SendRefusedError(`the page stopped the payment at its ${report.at.kind}`, {
+                changed: 'nothing',
+              });
             }
 
             if (report.kind === 'stopped') {

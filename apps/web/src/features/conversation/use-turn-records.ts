@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { WireEvent } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { conversationThreadID } from './constants.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
 import { isTurnEvent } from './turns/is-turn-event.ts';
@@ -34,7 +34,7 @@ export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecord
 
   const transcript = useQuery({
     ...buildOperationQuery(nixie, 'agent.transcript', {
-      threadID: conversationThreadID,
+      threadID: CONVERSATION_THREAD_ID,
       ...(showsRecords ? { limit: recordsPerPage * Math.max(pages, 1) } : {}),
     }),
     placeholderData: keepPreviousData,
@@ -70,5 +70,5 @@ export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecord
 }
 
 function isRenewal(event: WireEvent): boolean {
-  return event.eventKind === 'agent.renewed' && event.subject.id === conversationThreadID;
+  return event.eventKind === 'agent.renewed' && event.subject.id === CONVERSATION_THREAD_ID;
 }

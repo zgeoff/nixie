@@ -29,15 +29,81 @@ and stop a script are one, the regular tools are another, and neither knows of t
 [choice of tool sets](../decisions/0070-a-distribution-chooses-the-model-tools.md) belongs to a
 distribution.
 
+## What the model can call
+
+The description of `execute` ends with a list of what a script can call. The distribution says once
+which operations start loaded, and the regular tools and `execute` both follow that. The regular
+tools send a definition for each operation that starts loaded, and `tool_search` finds the rest.
+`execute` lists each one that starts loaded as a function, with a sketch of its input, a rougher one
+of its result and the whole description that the regular tool has. `nixie.scripts.help({ area })`
+gives the rest:
+
+```text
+reminders: set and change reminders for anything owed by a time.
+nixie.reminders.set({ name: string; note: string; when: { at: string } | { schedule: … } }): { reminderID: string; timing: string; next: (string)[] } — Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. …
+Help has more: nixie.reminders.cancel, nixie.reminders.edit, nixie.reminders.skip, nixie.reminders.snooze.
+
+These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
+backups: take a backup now, and read how the backups are.
+triggers: nixie.triggers.list, nixie.triggers.set
+```
+
+A function goes by its tool's name, so a model that has both tool sets learns one name for each
+operation. The part before the first underscore is the area: `triggers_set` is `nixie.triggers.set`.
+An operation whose tool has no name of its own goes by the operation's name, and so does a connected
+server's tool. Rules, records and stored answers keep the operation's name, so a new name for a tool
+changes none of them.
+
+The list lets a model act in its first script, where it would otherwise spend one or more scripts on
+finding out what there is. When the list shows some functions of an area, it names the others too,
+because a model would otherwise take the ones it sees for all there are. An area can hold functions
+of several features, so the list gives a feature's line only for an area that holds all of that
+feature and nothing else. For any other area, it names the functions. nixie builds the list from
+what each operation already has, so a feature author writes nothing for it. When a description names
+another tool, the list shows the name of its function instead, because a script can't call the tool.
+When the distribution adds a sentence about another tool to a description, the list shows that
+sentence only while a script can call the other tool too. The code that picks the functions for the
+list also picks them for the check of a script's calls, so the two agree on which operations are
+functions.
+
+The description of `execute` also says what the model can do with nixie, such as schedule reminders.
+No feature can name another, so the distribution gives the phrases, each for one operation. A thread
+reads only the phrases whose operations its scripts can call. The distribution gives the example the
+same way. Both are part of the tool's form, so a thread that gains or loses one of those operations
+opens a new transcript.
+
+Help gives every field of an area with its description, and what each function returns, in the same
+words as the list. For a word that names no area, help also gives the functions that match it, by
+the search behind `tool_search`.
+
+The list shows each result because a model otherwise guesses its fields, and a script that reads
+`body` where the function returns `note.body` loses the text without an error. The sketch of a
+result goes two objects deep, which reaches the fields of a record in a wrapper and those of each
+item in a page. An object further down shows as `object`, and a field that takes one of a few fixed
+texts shows as `string`.
+
+A transcript keeps the list it opened with. A change to the list opens no new transcript, because
+the model would lose what it read. When functions come or go, such as when a server connects, the
+turn's news names them, and the next transcript opens with the new list. Help and each new script go
+by the functions that are there now. A function whose input or result changed in an upgrade keeps
+its old sketch until the next transcript.
+
+A connected server writes the names of its fields as well as its descriptions. The list and help put
+both in quotes on the line of their area or function, with each quote and line break escaped, so no
+server can write a line that passes for one of nixie's. A line of nixie's own says that the words
+come from outside.
+
 ## The same path each time
 
 A replay hears its answers in the order that the script first heard them, so nixie stores an answer
-before any program hears it. The clock, the zone of its dates, the seed of its random numbers and
-the list of functions are fixed at the script's first step for the same reason. The engine gives a
-program nothing else that can change: no module, file, timer or network. A value that differed
-between two replays would send the program down another path, where it asks for calls that it never
-made. When a program does stop asking for something it heard, such as after an upgrade of the
-engine, the script ends and its outcome says so.
+before any program hears it. For the same reason, the clock stands at the time when the script was
+started, and the zone of its dates, the seed of its random numbers and the list of functions, each
+with the name the script calls it by, are fixed at its first step. So a script still finds its
+functions after it waits over an upgrade that renames a tool. The engine gives a program nothing
+else that can change: no module, file, timer or network. A value that differed between two replays
+would send the program down another path, where it asks for calls that it never made. When a program
+does stop asking for something it heard, such as after an upgrade of the engine, the script ends and
+its outcome says so.
 
 A call's key is its operation and its count: the second `notebook.read` keeps its key whatever the
 script does between. nixie looks up every call that already has an action before any new call acts,
@@ -79,6 +145,8 @@ crashes its parser.
 
 Two operations can read as one function, because names go to camel case. A script gets neither,
 since either guess could act in the wrong place. The regular tools offer both under their own names.
+A script doesn't get a connected server's tool whose name can't stand after a dot in JavaScript,
+such as `2fa`, and the regular tools offer that one too.
 
 ## Answers
 

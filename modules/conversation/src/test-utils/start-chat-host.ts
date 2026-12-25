@@ -34,7 +34,7 @@ export async function startChatHost() {
 
     const kit = defineFeature<object>()({
       name: 'garden',
-      subjects: { note: { shortIDPrefix: 'nte' } },
+      subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
       migrations: [],
       uses: {
         messages: threads.messages.use({

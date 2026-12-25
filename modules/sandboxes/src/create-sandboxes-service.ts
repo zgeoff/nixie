@@ -76,7 +76,7 @@ const IMAGE_BACK_OFF_MS = 1000;
 export function createSandboxesService(options: SandboxesOptions): SandboxesService {
   const kit = defineFeature<SandboxesTables>()({
     name: SANDBOXES_SERVICE,
-    subjects: { sandbox: { shortIDPrefix: 'sbx' } },
+    subjects: { sandbox: { shortIDPrefix: 'sbx', forget: 'plain' } },
     migrations: SANDBOXES_MIGRATIONS,
   });
 
@@ -147,7 +147,9 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const named = readNamed(uses);
 
       const tunnelling = new Set(
-        named.flatMap(([name, use]) => (use[attachKey].kind.tunnels === undefined ? [] : [name])),
+        named.flatMap(([name, use]) =>
+          use[attachKey].kind.tunnelAccount === undefined ? [] : [name],
+        ),
       );
 
       const runtime = makeProxiedRuntime(makeWatchedRuntime(host, clock), {

@@ -26,6 +26,7 @@ export async function writeProviderEvent(
         ? tx.newSubject(PROVIDER_SUBJECT_TYPE)
         : { type: PROVIDER_SUBJECT_TYPE, id: row.subject_id },
     clear: { ...event.clear },
-    ...(payload === undefined ? {} : { payload: { ...payload } }),
+    copies: [],
+    payload: { ...payload },
   });
 }

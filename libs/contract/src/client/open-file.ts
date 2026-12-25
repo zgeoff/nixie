@@ -4,22 +4,31 @@ import { toStatusError } from '../link/to-status-named-error.ts';
 import { readFileRequest } from './read-file-request.ts';
 
 // A file nixie opened to you, with the name and type it is served under; the action result of
-// files.open when it did not open; or bytes nixie no longer holds.
+// the open when it did not open; or bytes nixie no longer holds.
 export type OpenedFile =
   | { readonly kind: 'opened'; readonly file: File }
   | { readonly kind: 'refused'; readonly result: unknown }
   | { readonly kind: 'missing' };
 
-// Fetches a file's bytes from nixie's file route, which acts files.open for you first. Anything
+export interface OpenFileOptions {
+  // A small WebP of a picture. A file that has none is missing.
+  readonly size?: 'thumbnail';
+}
+
+// Fetches a file's bytes from nixie's file route, which opens it as an action of yours first. Anything
 // that is not a picture comes back typed as bytes to download. Any other failed answer, such as a
 // refused session, throws the oRPC error its status names, as an oRPC call does.
-export async function openFile(options: NixieLinkOptions, fileID: string): Promise<OpenedFile> {
+export async function openFile(
+  options: NixieLinkOptions,
+  fileID: string,
+  opening: OpenFileOptions = {},
+): Promise<OpenedFile> {
   const send = makeLinkFetch(options.fetch);
 
   const request = await readFileRequest(options, {
     fileID,
-    query: {},
-    operation: 'files.open',
+    query: opening.size === undefined ? {} : { size: opening.size },
+    path: ['files', 'open'],
     input: { file: fileID },
   });
 

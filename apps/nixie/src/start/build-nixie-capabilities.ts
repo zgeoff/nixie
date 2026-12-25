@@ -41,10 +41,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notebook.retire': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
     'skills.read': ['you', ...threads],
-    'skills.write': ['you', ...threads],
-    'skills.edit': ['you', ...threads],
-    'skills.retire': ['you', ...threads],
-    'skills.restore': ['you', ...threads],
+    'skills.write': ['you', 'conversation'],
+    'skills.edit': ['you', 'conversation'],
+    'skills.retire': ['you', 'conversation'],
+    'skills.restore': ['you', 'conversation'],
     'time.now': ['you', ...threads],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
@@ -53,7 +53,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
+    'reminders.edit': ['you', ...threads],
+    'reminders.skip': ['you', ...threads],
+    'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
     'memory.edit': ['you', ...threads],
@@ -62,7 +64,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -114,7 +116,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.suggest': [],
 
     // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant-task': ['you', 'conversation'],
+    'rules.grant': ['you', 'conversation'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
@@ -157,6 +159,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.start-fresh': ['you'],
     'conversation.stop': ['you'],
     'skills.list': ['you'],
+    'skills.open': ['you'],
+    'skills.switch': ['you'],
+    'skills.notices': ['you'],
     'memory.forget': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
@@ -164,6 +169,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.change': ['you'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, SubjectRef, UseBinding } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { attachKey } from '../service/attach-key.ts';
@@ -53,7 +53,7 @@ export function createRunnerUse<S extends Scope>(
       attachment.getPorts().readRecord(wired, getFeature(), { threadID, query }),
     forgetMessage: (wired, threadID, messageID) =>
       attachment.getPorts().forgetMessage(wired, { feature: getFeature(), threadID, messageID }),
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [runnerKey]: { options, getBinding: attachment.getBinding },
   };

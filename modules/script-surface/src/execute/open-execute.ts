@@ -1,8 +1,10 @@
 import { buildInvalidOutcome } from '@heynixie/agent';
 import type { OpenedSurface, SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
 import { EXECUTE_TOOL, RUN_OPERATION, SURFACE_OPERATIONS } from '../constants.ts';
+import { buildCatalog } from './build-catalog.ts';
 import { runExecute } from './run-execute.ts';
 import type { ExecuteParts } from './types.ts';
+import { wordRunListing } from './word-run-listing.ts';
 
 // Execute and the two tools that look after what it starts, which the model holds from the start. A
 // script finds every other operation by itself, so nothing here searches.
@@ -32,13 +34,29 @@ export function openExecute(parts: ExecuteParts): OpenedSurface {
             .map((one) => one.listing)
             .filter((listing) => SURFACE_OPERATIONS.includes(listing.operation));
 
-          // The other two say nothing to a thread that can't start a script.
-          const canRun = own.some((listing) => listing.operation === RUN_OPERATION);
+          const others = own.filter((listing) => listing.operation !== RUN_OPERATION);
+          const running = own.find((listing) => listing.operation === RUN_OPERATION);
 
-          return { loaded: canRun ? parts.host.buildSpecs(own) : [], carried: [], groups: [] };
+          // The other two say nothing to a thread that can't start a script.
+          if (running === undefined) {
+            return { loaded: [], carried: [], groups: [] };
+          }
+
+          const callable = await step.listOperations(asked.wired);
+
+          const picked = parts.pickOffered(callable.map((one) => one.listing));
+          const worded = wordRunListing(parts, running, picked);
+          const [run, ...rest] = parts.host.buildSpecs([worded, ...others]);
+          const catalog = buildCatalog(picked, callable, parts.host);
+
+          return {
+            loaded: run === undefined ? rest : [{ ...run, ...catalog }, ...rest],
+            carried: [],
+            groups: [],
+          };
         },
         use: useTool,
-        findOperation: (name) => findOwn(step, name),
+        findOperationName: (name) => findOwn(step, name),
       };
     },
   };

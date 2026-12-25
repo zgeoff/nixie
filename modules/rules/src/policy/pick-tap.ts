@@ -9,7 +9,7 @@ export interface TappedAction {
   readonly alwaysAsks: boolean;
 }
 
-const STRONGEST_FIRST = ['fresh', 'recent', 'none'] as const;
+const STRONGEST_FIRST = ['every-time', 'recent', 'none'] as const;
 
 // The tap that an action takes: the strongest level a name of it has, which replaces the default,
 // up or down.

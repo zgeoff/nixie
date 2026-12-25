@@ -8,7 +8,7 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { CallQuery } from '../reads/types.ts';
+import type { ToolUseQuery } from '../reads/types.ts';
 import { createAgentService } from '../service/create-agent-service.ts';
 import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -23,6 +23,7 @@ import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
+import { toGardenOrigin } from './to-garden-origin.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -144,7 +145,7 @@ export async function startGarden(options: GardenOptions = {}) {
             ...pickConnectedSeq(model.connectedSeqs, choice.provider),
             isPriced: true,
             ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
-            reaches: [{ origin: toOrigin(choice.provider) }],
+            reaches: [{ origin: toGardenOrigin(choice.provider) }],
             send: sendBytes,
           };
         },
@@ -369,8 +370,8 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
 
     // The reads that a distribution hands to other features.
-    readCalls: (query: CallQuery) =>
-      testHost.read(parts.feature, (tx) => parts.running.readCalls(tx.wired, query)),
+    readToolUses: (query: ToolUseQuery) =>
+      testHost.read(parts.feature, (tx) => parts.running.readToolUses(tx.wired, query)),
 
     // Words a message for the bed, for the user's page.
     wordForUser: (message: Message) =>
@@ -568,7 +569,11 @@ export async function startGarden(options: GardenOptions = {}) {
     // Adds a record of the agent's to the bed, as an import does.
     appendRecord: (record: GardenRecord) =>
       testHost.write(parts.running.owner, (tx) =>
-        tx.append({ ...record, subject: { type: AGENT_THREAD_TYPE, id: 'bed' } }),
+        tx.append({
+          ...record,
+          copies: record.copies ?? [],
+          subject: { type: AGENT_THREAD_TYPE, id: 'bed' },
+        }),
       ),
     readAgent: <T>(work: (tx: ReadTx<LoopScope>) => Promise<T>): Promise<T> =>
       testHost.read(parts.running.owner, work),
@@ -586,10 +591,4 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
-}
-
-function toOrigin(provider: string): string {
-  return provider === 'greenhouse'
-    ? 'https://models.garden.test'
-    : `https://${provider}.garden.test`;
 }

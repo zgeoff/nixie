@@ -31,7 +31,7 @@ function setupTest() {
 
       const kit = defineFeature<object>()({
         name: 'shed',
-        subjects: { key: { shortIDPrefix: 'key' } },
+        subjects: { key: { shortIDPrefix: 'key', forget: 'plain' } },
         migrations: [],
       });
 
@@ -100,10 +100,10 @@ function setupTest() {
         features: [nixie.built.ruling.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
-        services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
+        services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
 
         // The plan's policy also asks the conversation what you stopped, which this host leaves out.
-        policy: nixie.built.signedIn.guard(nixie.built.ruling.policy),
+        policy: nixie.built.ruling.policy,
         actors: Object.values(actors),
       });
 
@@ -150,7 +150,7 @@ test('it leaves out a part whose feature is off', () => {
       .map((service) => service.key)
       .filter((key) => !services.has(key)),
     reached: withCode.capabilities.forKind('conversation').filter((name) => !reached.has(name)),
-  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run', 'code.send-file'] });
+  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run'] });
 });
 
 test("it reads a card's file line through the files service, so the card names the file", () => {

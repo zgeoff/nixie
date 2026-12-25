@@ -16,7 +16,9 @@ export type {
 
 export type {
   AgentSurface,
+  OfferedArea,
   OfferedOperation,
+  StartsLoaded,
   OpenedSurface,
   SurfaceHost,
   SurfaceStep,
@@ -26,6 +28,9 @@ export type {
 } from './surfaces/types.ts';
 
 export { buildInvalidOutcome } from './surfaces/results/build-invalid-outcome.ts';
+export { collectAreas } from './surfaces/list/collect-areas.ts';
+export { DEFAULT_SEARCH_LIMIT } from './surfaces/search/constants.ts';
+export { collectFoundListings } from './surfaces/search/collect-found-listings.ts';
 export { actOnce } from './act-once.ts';
 export { TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
@@ -33,11 +38,12 @@ export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
 export { makeFenceSource } from './words/make-fence-source.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
+export { renderOutsideLine } from './words/render/render-outside-line.ts';
 export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
 export { toSentenceStart } from './words/render/to-sentence-start.ts';
 export { fillListing } from './words/schema/fill-listing.ts';
-export { hasTriggerField } from './words/schema/has-trigger-field.ts';
+export { resolveUserEdits } from './words/translate/resolve-user-edits.ts';
 export { UnwordableError } from './words/unwordable-error.ts';
 
 export type {
@@ -45,6 +51,7 @@ export type {
   ModelWords,
   ReadTriggers,
   SchemaNode,
+  UserEdits,
   ValuePath,
   WordsPlace,
   WordsReader,
@@ -54,9 +61,9 @@ export type { AgentReads } from './loop/service/create-agent-reads.ts';
 export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
 
 export type {
-  CallQuery,
-  ThreadCall,
-  ThreadCalls,
+  ToolUseQuery,
+  ThreadToolUse,
+  ThreadToolUses,
   TranscriptRef,
   TurnView,
 } from './loop/reads/types.ts';

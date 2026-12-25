@@ -70,6 +70,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `libs/logger`               | lib          | the one log: a JSON line for each event, with no message of an error, known secrets cut, and the errors that the runtime would print                                   |                                         |
 | `libs/sandbox`              | lib          | what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills                                                               | `./test-utils`                          |
 | `libs/script-replay`        | lib          | runs a script from its start against what it already heard, and says what it wants next                                                                                | `./pick-used-functions`, `./test-utils` |
+| `libs/text-edit`            | lib          | applies one edit to a text: a new text, changes to its passages, or an addition at its end; and finds a character that hides text                                      |                                         |
 | `libs/wire`                 | lib          | the frames that carry a guest's requests                                                                                                                               |                                         |
 | `adapters/encoder-onnx`     | adapter      | the text encoder on the ONNX runtime                                                                                                                                   |                                         |
 | `adapters/local-server`     | adapter      | the listener on this machine: the web server's port, the web client's files, and the socket for host commands                                                          |                                         |
@@ -130,6 +131,10 @@ tests included.
 
 <!-- end generated:edges -->
 
+The table leaves out the edges that only refuse an import. Two of them split product packages:
+`script-surface` never imports `tool-surface`, because a distribution chooses its tool sets, and
+only `adapters/script-process` imports `script-check`.
+
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
@@ -185,7 +190,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher, and the files of the secrets service that seal a value or make one;
+  cipher in its module and in the web client, and the files of the secrets service that seal a value
+  or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
@@ -195,7 +201,18 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier, a string or a comment of product code outside `migration/`.
+- the word v1 in an identifier, a string or a comment of product code outside `migration/`;
+- a string that is another package's operation, event kind or subject type, such as `'tasks.task'`,
+  or the start of its event kinds, such as `'tasks.'`, in product code whose `package.json` doesn't
+  list that package under `dependencies`. The rule, `nixie/declared-names`, reads the names from the
+  code of the packages under `modules/`. A name inside a longer text passes, and so does a feature's
+  bare name, such as `'tasks'`, so check for that in review.
+
+The web client is one package, so for `nixie/declared-names` each folder under
+`apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
+dependencies. Every file of the client may name what the core packages declare. The rule also
+refuses a link to a page that another folder under `features/` declares. The rule leaves out the
+distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.
@@ -206,6 +223,10 @@ config for a whole file, or in a disable comment above a single line.
 - the key of a service, such as `timers` or `search`, in any core package other than the one that
   owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
   the kernel's one plug-in point.
+
+The check allows the exceptions in
+[`pick-name-leaks.ts`](../../scripts/boundaries/pick-name-leaks.ts), each with its reason. For
+example, the kernel may write `time`, because a time is a kind of field there.
 
 `bun run test` refuses:
 

@@ -40,7 +40,7 @@ async function setupTest() {
 
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { season: { shortIDPrefix: 'sea' } },
+    subjects: { season: { shortIDPrefix: 'sea', forget: 'plain' } },
     migrations: [],
     uses: { messages, work },
   });
@@ -116,8 +116,9 @@ async function setupTest() {
     },
     watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
-    surfaces: [createToolSurface({ startsLoaded: 'all' })],
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    startsLoaded: 'all',
+    surfaces: [createToolSurface()],
+    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
     ownerName,

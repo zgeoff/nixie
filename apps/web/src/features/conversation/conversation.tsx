@@ -8,11 +8,11 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
-import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { Composer } from './composer/composer.tsx';
-import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
@@ -21,6 +21,7 @@ import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
 import { useStop } from './stop/use-stop.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
+import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { collectTurnWindows } from './turns/collect-turn-windows.ts';
 import { placeTurns } from './turns/place-turns.ts';
@@ -69,12 +70,17 @@ export function Conversation(props: ConversationProps): ReactNode {
   const transcript = useTranscriptSwitch();
   const records = useTurnRecords(transcript.isOn, conversation.pageStarts.length);
   const outbox = useSharedOutbox();
-  const notes = useModuleTimelineNotes();
   const actors = useActors();
   const modules = useWebModules();
+
+  const notes = useThreadNotes(
+    CONVERSATION_THREAD_ID,
+    conversation.messages.map((message) => toTimelineMessage(message, actors.youID)),
+  );
+
   const [sends, setSends] = useState(0);
 
-  useShownThread(conversationThreadID);
+  useShownThread(CONVERSATION_THREAD_ID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
@@ -213,10 +219,10 @@ export function Conversation(props: ConversationProps): ReactNode {
           isWaiting={retryWait !== null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={conversation.messages}
-          notes={notes.sets}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onSend={outbox.send}
+          renderNotesAfter={notes.renderAfter}
           stoppedActionIDs={stop.stoppedActionIDs}
           turn={turn}
         />

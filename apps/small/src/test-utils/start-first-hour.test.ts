@@ -125,7 +125,7 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
   // A reminder arrives.
   await ctx.ask(
     'Remind me to water the ferns at half past nine.',
-    "return nixie.reminders.set({ text: 'Water the ferns', dueAtMs: '2031-03-03T09:30:00' })",
+    "return nixie.reminders.set({ name: 'Ferns', note: 'Water the ferns', when: { at: '2031-03-03T09:30:00' } })",
     'I asked you about the reminder.',
   );
 

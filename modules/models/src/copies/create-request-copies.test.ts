@@ -28,7 +28,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
 
     const kit = defineFeature()({
       name: 'garden',
-      subjects: { note: { shortIDPrefix: 'nte' } },
+      subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
       migrations: [],
     });
 
@@ -84,6 +84,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
         await tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id },
+          copies: [],
           payload: { text: 'The gate code is 4417.' },
         });
       }),

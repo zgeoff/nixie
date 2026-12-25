@@ -22,6 +22,7 @@ export async function writeForgottenAnswer(
       cutBy: 'forget',
       ...(ended.usage === null ? {} : { usage: { ...ended.usage } }),
     },
+    copies: [],
     payload: { detail: 'something it was built from was forgotten' },
   });
 
