@@ -146,6 +146,7 @@ function collectFoundListings(
 interface ToolRunOptions {
   check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
   wordDone?: (done: Extract<ActionResult, { kind: 'done' }>) => Promise<ToolOutcome>; // for a tool set that says more than the result
+  wordShown?: (listing: Listing) => Promise<Listing>; // the tool as the model holds it, for a tool set that words it for each thread
 }
 
 interface ToolSurface {
@@ -288,7 +289,8 @@ already began with input that reads differently, it answers what became of the f
   name that a model API refuses, or one name twice. Words for an operation that isn't installed
   count for nothing, so a distribution can leave a feature out and keep its `toolWording`.
 - In `toolWording`, `alongside` holds a sentence by another operation's name. The sentence ends the
-  tool's description while the thread has that operation's tool too.
+  tool's description while the thread has that operation's tool too. In `execute` it ends the
+  function's description while a script can call that operation too.
 
 ### On demand
 
