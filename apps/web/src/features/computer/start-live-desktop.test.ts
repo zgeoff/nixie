@@ -21,7 +21,7 @@ function setupTest() {
       sessionSignal: new AbortController().signal,
     },
     {
-      canvas: document.createElement('canvas'),
+      target: document.createElement('div'),
       startViewer: viewers.startViewer,
       onChange: (desktop) => {
         shown.push(desktop);

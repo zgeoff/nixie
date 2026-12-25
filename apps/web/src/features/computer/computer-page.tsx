@@ -34,7 +34,7 @@ const screen = css({
   borderColor: 'borderStrong',
   borderRadius: 'md',
   borderWidth: '1px',
-  touchAction: 'none',
+  overflow: 'hidden',
   width: '100%',
 });
 
@@ -55,7 +55,7 @@ const COPY_ANSWER_MS = 2000;
 export function ComputerPage(props: ComputerPageProps): ReactNode {
   const nixie = useNixieClient();
   const request = use(TakeOverRequestContext);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
   const run = useRef<LiveDesktopRun | null>(null);
   const isHoldingNow = useRef(false);
   const [desktop, setDesktop] = useState<LiveDesktop>(STARTING);
@@ -82,14 +82,14 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const isHolding = desktop.holder === 'here';
 
   useEffect(() => {
-    const element = canvas.current;
+    const element = screenRef.current;
 
     if (element === null) {
       return () => {};
     }
 
     const live = startLiveDesktop(nixie, {
-      canvas: element,
+      target: element,
       startViewer,
       onChange: (next) => {
         isHoldingNow.current = next.holder === 'here';
@@ -252,16 +252,17 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           </button>
         </p>
       )}
-      <canvas
+      <div
         aria-label="The computer's desktop"
         className={screen}
-        onKeyDown={(event) => {
+        onKeyDownCapture={(event) => {
+          // Heard on the way down, because the viewer inside keeps each key it sends.
           if (isHolding && isCopyChord(event)) {
             copyPressedAt.current = performance.now();
           }
         }}
         onPaste={handlePaste}
-        ref={canvas}
+        ref={screenRef}
         role="application"
         tabIndex={0}
       />

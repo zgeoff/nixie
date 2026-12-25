@@ -50,6 +50,7 @@
           "cel": ["modules/rules/**"],
           "passkey-check": ["modules/devices/**"],
           "passkey-browser": ["apps/web/**"],
+          "screen-viewer": ["apps/web/**"],
           "key-shapes": ["modules/secrets/src/scan/**"],
           // what a passkey's key opens: nixie seals to a key that it never holds, so the event log's
           // own key can't. The vault makes that key, and secrets seals a value under it.
@@ -324,6 +325,12 @@
             "modules": ["@simplewebauthn/browser"],
             "allow": ["passkey-browser"],
             "reason": "only apps/web asks a browser for a passkey"
+          },
+          {
+            "name": "screen-viewer",
+            "modules": ["@novnc/novnc"],
+            "allow": ["screen-viewer"],
+            "reason": "only apps/web shows the desktop's screen; the server passes its bytes through the filters in modules/computer"
           },
           {
             "name": "key-shapes",
