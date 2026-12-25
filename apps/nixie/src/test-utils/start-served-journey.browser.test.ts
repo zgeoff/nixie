@@ -15,6 +15,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -721,6 +722,76 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
 
   expect(listed).not.toInclude('plan.csv');
   expect(conversation).not.toInclude('The sowing plan');
+});
+
+test('it forgets a whole code run from the conversation, with its file and its long output', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds\nfill 40000' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The plan is made.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await page.signIn();
+  await page.send('Make me a sowing plan file.');
+  await page.waitForText('The plan is made.');
+
+  const activity = await you.act('kernel.activity', { newestFirst: true, limit: 50 });
+
+  invariant(activity.kind === 'done', 'nixie lists what it did');
+
+  const action = activity.value.records.find((record) => record.operation === 'code.run');
+
+  invariant(action !== undefined, 'nixie recorded the code run');
+
+  const result = await you.act('kernel.result', { actionID: action.id });
+
+  invariant(result.kind === 'done' && result.value.result?.kind === 'done', 'the code run ended');
+
+  const kept = z.object({ fileID: z.string() });
+  const files = z.tuple([kept]);
+  const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
+
+  await page.clickButton('Used 2 tools');
+  await page.clickButton('code_run: done');
+  await page.waitForText('exitCode');
+
+  await page.view.evaluate(
+    `document.querySelector('section[aria-label=Result]').parentElement.querySelector(':scope > button').click()`,
+  );
+
+  const asked = await page.waitForText('The program and the captions stay');
+
+  await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+  await page.clickButton('Forget for good');
+
+  const shown = await page.waitForText('This was forgotten.');
+  const file = await you.act('files.open', { file: ran.files[0].fileID });
+  const copy = await you.act('files.open', { file: ran.stdout.fileID });
+
+  expect(asked).toMatch(
+    /nixie forgets the whole code run: its output and all 1 of its files\.\s+plan\.csv/u,
+  );
+
+  expect(shown).not.toInclude('exitCode');
+  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'refused', copy: 'refused' });
 });
 
 test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
