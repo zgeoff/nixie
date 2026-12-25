@@ -1154,9 +1154,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/timers": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",

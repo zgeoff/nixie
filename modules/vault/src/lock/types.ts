@@ -9,13 +9,7 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import type { SealableHandle } from '@heynixie/secrets';
-import type { LocksTables } from './locks-projection.ts';
-
-interface VaultScope {
-  readonly name: 'vault';
-  readonly tables: LocksTables;
-  readonly subjects: 'vault.lock';
-}
+import type { VaultScope } from '../types.ts';
 
 export type LocksKit = Pick<FeatureKit<VaultScope>, 'operation' | 'port' | 'readPort' | 'worker'>;
 

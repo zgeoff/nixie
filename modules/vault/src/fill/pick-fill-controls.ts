@@ -1,0 +1,72 @@
+import { match } from 'ts-pattern';
+import type { FillControls, FillPurpose, PageField, PageView } from '../types.ts';
+
+interface FillAsked {
+  readonly purpose: FillPurpose;
+
+  // false for an entry that has none
+  readonly hasUsername: boolean;
+}
+
+export type PickedControls =
+  | { readonly kind: 'picked'; readonly controls: FillControls }
+  | { readonly kind: 'no-field' }
+
+  // the form sends to another site than the page's own
+  | { readonly kind: 'posts-elsewhere' };
+
+// The controls that a fill types into, by what goes in each. Each field of a kind takes the same
+// text, because a page can ask for a new password twice.
+export function pickFillControls(
+  asked: FillAsked,
+  view: Pick<PageView, 'fields' | 'origin'>,
+): PickedControls {
+  const list = (role: string) =>
+    view.fields
+      .filter((field) => field.role === role && field.skipped === null)
+      .map((field) => field.control);
+
+  const username = list('username');
+  const password = list('password');
+  const newPassword = list('new-password');
+
+  const controls = match(asked.purpose)
+    .with('sign-in', () => ({
+      username: asked.hasUsername ? username : [],
+      password,
+      newPassword: [],
+    }))
+
+    // A form with one password field that nothing marks shows it as the current one.
+    .with('sign-up', () => ({
+      username,
+      password: [],
+      newPassword: newPassword.length > 0 ? newPassword : password,
+    }))
+
+    // A page that a reset mail opens can have one unmarked field, and a sign-in has a username beside
+    // it.
+    .with('change-password', () =>
+      newPassword.length > 0 || username.length > 0
+        ? { username: [], password, newPassword }
+        : { username: [], password: [], newPassword: password },
+    )
+    .exhaustive();
+
+  const isUsable =
+    asked.purpose === 'sign-in'
+      ? controls.username.length + controls.password.length > 0
+      : controls.newPassword.length > 0;
+
+  if (isUsable) {
+    return { kind: 'picked', controls };
+  }
+
+  return view.fields.some((field) => isPostedElsewhere(field, view.origin))
+    ? { kind: 'posts-elsewhere' }
+    : { kind: 'no-field' };
+}
+
+function isPostedElsewhere(field: PageField, origin: string): boolean {
+  return field.role === null && field.postsTo !== null && field.postsTo !== origin;
+}

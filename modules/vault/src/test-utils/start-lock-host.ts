@@ -17,6 +17,7 @@ import { createVault } from '../create-vault.ts';
 import type { Vault } from '../create-vault.ts';
 import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { buildSafe } from './build-safe.ts';
+import { buildVaultParts } from './build-vault-parts.ts';
 import { NEW, REF, REFS, REPLACED } from './constants.ts';
 import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
@@ -62,7 +63,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
   const time: { now: () => number } = { now: () => 0 };
 
   const create = () => {
+    const parts = buildVaultParts();
+
     const vault = createVault({
+      ...parts.options,
       clock: { now: () => time.now() },
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
       hasPasskeyEnded: (_wired, passkeyID) =>
@@ -118,7 +122,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
       return fill(request);
     });
 
-    return { service, vault, safe };
+    return { service, vault, safe, services: [service, ...parts.services] as const };
   };
 
   const first = create();
@@ -128,7 +132,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
   const testHost = await startTestHost({
     features: [safe, vault.feature],
-    services: [service],
+    services: first.services,
     ports,
     workers: options.workers ?? 'manual',
     scrubText: service.scrubText,
@@ -443,7 +447,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
       running.testHost = await running.testHost.restart(
         [next.safe, next.vault.feature],
-        [next.service],
+        next.services,
       );
 
       running.vault = next.vault;

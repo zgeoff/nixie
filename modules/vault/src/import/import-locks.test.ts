@@ -17,6 +17,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
+import { buildVaultParts } from '../test-utils/build-vault-parts.ts';
 import { importLocks } from './import-locks.ts';
 import { buildEarlierLock } from './test-utils/build-earlier-lock.ts';
 import type { ImportedLock } from './types.ts';
@@ -50,7 +51,10 @@ async function setupTest() {
   const ports = createKernelPorts();
 
   const create = () => {
+    const parts = buildVaultParts();
+
     const vault = createVault({
+      ...parts.options,
       clock: opening.clock,
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(passkeyID === 'fern'),
       hasPasskeyEnded: () => Promise.resolve(false),
@@ -58,7 +62,9 @@ async function setupTest() {
       readActionWork: ports.readActionWork,
     });
 
-    return { vault, service: secrets.create({ alsoKnown, keyHolder: vault.keyHolder }) };
+    const service = secrets.create({ alsoKnown, keyHolder: vault.keyHolder });
+
+    return { vault, service, services: [service, ...parts.services] as const };
   };
 
   const write = (into: ImportInto<'owner'>, given: Given) =>
@@ -132,7 +138,7 @@ async function setupTest() {
         {
           ...opening,
           build: () => ({
-            plan: buildTestPlan({ features: [first.vault.feature], services: [first.service] }),
+            plan: buildTestPlan({ features: [first.vault.feature], services: first.services }),
             imports: [bring],
           }),
         },
@@ -148,7 +154,7 @@ async function setupTest() {
 
       const plan = {
         features: [built.vault.feature],
-        services: [built.service],
+        services: built.services,
         scrubText: built.service.scrubText,
         ports,
       };

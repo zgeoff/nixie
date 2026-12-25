@@ -89,6 +89,7 @@ const kit = defineFeature<VaultTables>()({
     entry: { shortIDPrefix: 'acc', forget: 'never' }, // vault.forget takes the tap, the password and the sign-in
     group: { shortIDPrefix: 'grp', forget: 'never' }, // vault.remove-group refuses one that holds entries
     lock: { shortIDPrefix: 'lck', forget: 'never' }, // the key pair, its copies and the key of each lock
+    page: { shortIDPrefix: 'svp', forget: 'plain' }, // the kept page of a failed fill
   },
   migrations: VAULT_MIGRATIONS, // the locks' first, which is built
   uses: {
@@ -107,7 +108,7 @@ export interface VaultOptions extends LockOptions {
   // The browser. The computer feature has each of these, and the vault never imports it.
   readonly browser: {
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
-    readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
+    readonly fillPage: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
     readonly readLanding: (
       view: BrowserView,
       asked: { paymentOrigins: readonly string[]; signal: AbortSignal }, // [] for a password
@@ -120,6 +121,7 @@ export interface VaultOptions extends LockOptions {
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
   readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
+  readonly ownerName: string; // what the assistant calls you, for its messages
   // From the settings file, with v1's defaults
   readonly pendingNoticeAfterMs: number; // vault_pending_notice_after, 7 days
   readonly failedPagesKept: number; // vault_dumps_kept, 50
@@ -135,7 +137,7 @@ const vault = createVault({
   // …the clock and the four ports of the locks, which are wired
   browser: {
     readView: computer.readView,
-    fill: (request, view) =>
+    fillPage: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
     readPageCopy: computer.readPageCopy,
@@ -144,6 +146,7 @@ const vault = createVault({
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
   takesCards: true,
+  ownerName: settings.ownerName,
   pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs,
   failedPagesKept: settings.vaultDumpsKept,
 });
@@ -242,7 +245,7 @@ send: {
   attempt: async (intent, context) => {
     const ready = await readReadyFill(intent, context); // the entry and the view, as approved
 
-    const report = await browser.fill(
+    const report = await browser.fillPage(
       {
         attempt: context, // names the action, and so the tap of a locked entry
         tab: ready.view.tab,
@@ -291,7 +294,7 @@ send: {
 
 | Operation                                               | Input                                                                                                     | What to know                                                                                                                                           |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included, and whether a backup is due after a change to a lock                                               |
+| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included                                                                                                     |
 | `add`                                                   | a password with 1 to 20 https sites, a username or none, and a value of up to 1,024 characters. Or a card | The value fields are secret input. `groupID` left out means the default group. No tap                                                                  |
 | `edit`                                                  | `entryID`, `groupID?`, `password?`                                                                        | A new password takes no tap, and has the effect `end-locked` when the entry is locked. A move that widens has `widen-group`. A card takes only a group |
 | `forget`                                                | `entryID`                                                                                                 | Adds `end-locked` for a locked entry                                                                                                                   |
@@ -339,12 +342,13 @@ apply: async (tx, { entryID }) => {
 
 ### Events and tables
 
-| Event                                                           | Clear                                             | Sealed                        |
-| --------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
-| `vault.entry-added`, on the entry                               | the kind, the group, whose it is, whether pending | the label, username and sites |
-| `vault.entry-changed`, on the entry                             | the group, whether pending                        | the sites                     |
-| `vault.entry-overdue`, on the entry                             | nothing                                           | nothing                       |
-| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                         | the name                      |
+| Event                                                           | Clear                                                             | Sealed                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
+| `vault.entry-added`, on the entry                               | the kind, the group, whose it is, whether pending                 | the label, username and sites |
+| `vault.entry-changed`, on the entry                             | the group, whether pending, its version, the names of its secrets | the sites                     |
+| `vault.entry-overdue`, on the entry                             | nothing                                                           | nothing                       |
+| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                                         | the name                      |
+| `vault.page-kept`, on the page of a failed fill                 | its file                                                          | the list of fields            |
 
 The locks have [events of their own](vault-locks.md#what-is-stored). The new tables are
 `vault_entries`, `vault_entry_sites`, `vault_groups` and `vault_failed_fills`. An entry's row holds
