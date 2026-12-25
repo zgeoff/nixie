@@ -20,7 +20,10 @@ const UNICODE_MARK = /\\(?:[pP]|u)\{/u;
 export function toTypedForm(form: JsonObject): JsonObject {
   const kept = Object.fromEntries(
     Object.entries(addRequiredNames(form))
-      .filter(([key, value]) => key !== 'pattern' || !UNICODE_MARK.test(String(value)))
+      .filter(
+        ([key, value]) =>
+          key !== 'pattern' || typeof value !== 'string' || !UNICODE_MARK.test(value),
+      )
       .map(([key, value]) => [key, toTypedKeyword(key, value)]),
   );
 

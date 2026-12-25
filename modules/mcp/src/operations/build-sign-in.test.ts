@@ -328,7 +328,9 @@ test.each([
 
     const found = await ctx.find();
 
-    expect({ found, asked: ctx.asked }).toMatchObject({
+    const asked = ctx.asked.filter((one) => one.includes('model.example'));
+
+    expect({ found, asked }).toMatchObject({
       found: {
         kind: 'sent',
         outcome: {
@@ -336,7 +338,7 @@ test.each([
           reason: "the sign-in site model.example is on nixie's own machine",
         },
       },
-      asked: expect.not.arrayContaining([expect.stringContaining('model.example')]),
+      asked: [],
     });
   },
 );
