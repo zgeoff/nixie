@@ -139,7 +139,7 @@ const computer = createComputer({
 connections: [computer.watch], // the web server's live connections
 
 // Consent. A card for a click or a fill never offers to allow every click.
-neverStanding: ['computer.browser-click', 'computer.browser-fill'],
+neverStanding: ['computer.send'], // an effect, which each click, fill and download by a control has
 
 // Starter rules. Reads are covered by allow-reads.
 { name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send', 'computer.screen-act'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },
