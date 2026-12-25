@@ -235,6 +235,25 @@ test('it takes a source whose passkeys can be read', async () => {
   expect(refusals).toStrictEqual([]);
 });
 
+test('it refuses a source that lists a passkey as live after v1 recorded its end', async () => {
+  const ctx = await setupTest();
+
+  const source = ctx.openSource([
+    buildMockV1Passkey({
+      passkeyID: 'lost-phone',
+      revokedAtMs: null,
+      revokedSequence: 5,
+      revokedBy: 'host',
+    }),
+  ]);
+
+  const refusals = await ctx.importer.check(source);
+
+  expect(refusals).toStrictEqual([
+    { code: 'source-damaged', detail: expect.stringContaining('passkey lost-phone ended') },
+  ]);
+});
+
 test.each([
   ['with no passkeys table', 'drop table passkeys'],
   ['with a passkey that has no public key', "update passkeys set public_key = x''"],

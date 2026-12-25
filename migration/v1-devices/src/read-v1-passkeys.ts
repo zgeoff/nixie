@@ -16,7 +16,11 @@ export function readV1Passkeys(source: V1Source): readonly V1Passkey[] {
     FROM passkeys ORDER BY registered_at, rowid`,
   );
 
-  return rows.map((row) => ({
+  return rows.map((row) => readPasskey(row));
+}
+
+function readPasskey(row: unknown): V1Passkey {
+  const passkey: V1Passkey = {
     passkeyID: readText(row, 'passkey_id'),
     credentialID: readText(row, 'credential_id'),
     publicKey: readBytes(row, 'public_key'),
@@ -31,7 +35,15 @@ export function readV1Passkeys(source: V1Source): readonly V1Passkey[] {
     registeredSequence: readOptionalInteger(row, 'registered_sequence'),
     revokedSequence: readOptionalInteger(row, 'revoked_sequence'),
     revokedBy: readValue(row, 'revoked_by') === null ? null : readText(row, 'revoked_by'),
-  }));
+  };
+
+  if (passkey.revokedSequence !== null && passkey.revokedAtMs === null) {
+    throw new TypeError(
+      `v1 recorded that passkey ${passkey.passkeyID} ended, and lists it as live`,
+    );
+  }
+
+  return passkey;
 }
 
 function readText(row: unknown, column: string): string {
