@@ -96,7 +96,11 @@ nixie reads its address from `origin` alone, and trusts no forwarded header.
 To go back, stop nixie, then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
-its images back in `compose.yaml`.
+its images back in `compose.yaml`. List the copies with this command:
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.db.schema-*/nixie.db'
+```
 
 ## Restore a backup
 

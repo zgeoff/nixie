@@ -96,12 +96,18 @@ nixie copies the store before it upgrades it. When you go back to that copy, you
 wrote since the upgrade.
 
 1. Find the copy's folder. When the log prints a `nixie restore` command, take the folder after its
-   `--from`. Otherwise list the folders, and take the `nixie.db.schema-` folder that ends in the
-   highest number:
+   `--from`. Otherwise list the copies by date, newest first:
 
    ```bash
-   kubectl --namespace nixie exec nixie-0 --container nixie -- ls /data
+   kubectl --namespace nixie exec nixie-0 --container nixie -- \
+     sh -c 'ls -lt /data/nixie.db.schema-*/nixie.db'
    ```
+
+   Take the folder on the first line, whatever its number. A second copy at one version gets a
+   number of its own at the end, so `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`.
+   After a restore of older data, the newest copy can have a lower version than the others. When the
+   first line is older than your upgrade, the upgrade changed nothing in the store. Then put the old
+   component version and `image` back, run `pulumi up`, and skip the steps below.
 
 2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
    `<nixie_image>`, `/data/<copy_folder>` after `--from`, and no `fetch` container.
