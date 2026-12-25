@@ -145,7 +145,7 @@ export interface TaskAccount extends SubjectRef {
 }
 
 // Something that can start a task, with the words for one that has none of its own.
-export interface TaskTrigger {
+interface TaskTrigger {
   readonly name: string;
   readonly description: string;
 }
@@ -162,7 +162,7 @@ export interface SettingTools {
 }
 
 // Other work that the list of tasks shows, under its own label.
-export interface OtherWork {
+interface OtherWork {
   readonly label: string;
 
   // null while there is nothing to show a region for.
