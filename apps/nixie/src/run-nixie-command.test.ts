@@ -1872,7 +1872,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
       level: 'error',
       reason: 'model',
       detail:
-        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
+        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE, NIXIE_COMPUTER_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       error: 'Error',
       code: 'ENOENT',
       path: '/nonexistent/impd-token',
