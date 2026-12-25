@@ -112,7 +112,7 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: [], neverStanding: [] and
+// The standard distribution has alwaysAsk: ['tasks.give-own-note'], neverStanding: [] and
 // leftOutOfOfferedRules: ['tasks.run'], and passes no placeLists and no cardOffers, until the
 // features that they name exist.
 
@@ -474,11 +474,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
   so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
   known".
-- **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
-  has one yet.
-- **The rest of a task's card.** [Tasks](../features/tasks.md) passes only the task's tools, so its
-  card shows no places, limits, skills or accounts. It passes no earlier grant either, so a change
-  that gives a task more opens no card.
+- **The effects that need `neverStanding` or a tap for a locked secret.** No feature has one yet.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 

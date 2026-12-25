@@ -111,7 +111,7 @@ export function skills(options: SkillsOptions) {
 ```ts
 // The distribution
 const readListed = async (wired: WiredRead, threadID: string) =>
-  threadID === CONVERSATION_THREAD_ID ? 'all' : tasked.readTaskSkills(wired, threadID); // NEW, tasks'
+  threadID === CONVERSATION_THREAD_ID ? 'all' : tasked.readTaskSkills(wired, threadID);
 
 const skilling = skills({
   isOwner, // what anyone else writes is the assistant's
@@ -130,7 +130,7 @@ agent.create({
 // wired is for the list of the thread. The agent asks a context source after the read that listed
 // the sources has ended, so each ask takes a read of its own
 host.readPorts((wired) => skilling.catalog(wired, query, signal));
-createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
+createTasks({ pickSkills: skilling.pickNamed, … });
 code({ readSkill: skilling.readFolder, … }); // NEW
 
 // Who may call what
@@ -363,11 +363,8 @@ line in the conversation. The import from v1 works like this:
 
 The steps left:
 
-1. Give a task the skills it names, once tasks has `readTaskSkills` and calls `pickNamed`. Until
-   then a task has none. The import then brings a task's own list, and turns `devices:widgets` in it
-   into `screens:widgets`.
-2. Give a code run the files of a skill, once code calls `readFolder`.
-3. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
+1. Give a code run the files of a skill, once code calls `readFolder`.
+2. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
    feature that brings a skill, which is [wall screens](wall-screens.md).
 
 These v1 tests on `main` hold the behaviour that v2 carries over:

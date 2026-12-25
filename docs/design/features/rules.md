@@ -166,8 +166,8 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
-'rules.grant': [], // CHANGED: only rules' own worker. Today you and the conversation may call it
-'rules.take-back-grant': ['you'], // NEW
+'rules.grant': [], // only rules' own worker
+'rules.take-back-grant': ['you'],
 'rules.suggest': [], // only the feature's own worker
 ```
 
@@ -327,26 +327,24 @@ retires it. **Edit** lets you untick places when it names more than one. It keep
 when the rule names one, because a rule that names no site allows contact with any. Both use
 `rules.change`.
 
-**A new task's card opens by itself.** Tasks calls `offerGrant` (NEW) as it makes a task that starts
-later or more than once. Rules keeps `rules.grant-offered` (NEW), and its worker runs `rules.grant`
-with `{ subject }`, which opens the card, as it does for a suggested rule. Tasks passes what led to
-the task as the card's cause, so the card pops up in the conversation that asked for the task. When
-you stop the task run that made another task, that task's card stays open. `tasks_create` no longer
-tells the assistant to call `rules_grant`. When the card lapses, the task goes on and asks about
-each action.
+**A new task's card opens by itself.** Tasks calls `offerGrant` as it makes a task that starts later
+or more than once. Rules keeps `rules.grant-offered`, and its worker runs `rules.grant` with
+`{ subject }`, which opens the card, as it does for a suggested rule. Tasks passes what led to the
+task as the card's cause, so the card pops up in the conversation that asked for the task. When you
+stop the task run that made another task, that task's card stays open. When the card lapses, the
+task goes on and asks about each action.
 
-The merged `Grant` holds `name`, `runType`, `actorID`, `runsAgain` and `operations`. These parts of
-it are NEW: the places, and a line for each limit, skill and account. `runsAgain` also becomes true
-for a task with a single `when`, which rules refuses today.
+Tasks gives the task's name, its tools, its places, a line for each limit, skill and account, and
+what your rules covered before a change. `runsAgain` is true for a task with a single `when` too.
 
 The card lists the task's places. It adds one rule for what has no destination and no contact, as
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
 contact to the list, so an address in the same rule would make every mail ask. An allow with a list
 of places covers only an action that has a destination, or one that contacts nothing but sites on
-the list, such as a read of a page there. This needs a change in how rules match (NEW). At the
-task's places, the rule covers an effect in `neverStanding` too, such as a click, as in v1. That
-holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
-holds an effect in `alwaysAsk`, so such an action still asks.
+the list, such as a read of a page there. At the task's places, the rule covers an effect in
+`neverStanding` too, such as a click, as in v1. That holds for a place given as a pattern or a list,
+such as `*.shop.example` or `@known`. The rule never holds an effect in `alwaysAsk`, so such an
+action still asks.
 
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie
@@ -362,13 +360,12 @@ exception stays until the task ends, because the allow would then cover the task
 page names the rule:
 
 ```ts
-await you.act('rules.take-back-grant', { grantActionID }); // NEW. The action of the approved card
+await you.act('rules.take-back-grant', { grantActionID }); // the action of the approved card
 // → { takenBack: ['rul_3k9a'], left: ['rul_8d2c'] }
 ```
 
-It uses `takeBackGrant`, which takes a task's rules back when the task ends. That returns nothing
-and goes by the task alone today, so it has to return the rules. The stored event
-`rules.task-rule-written` keeps its name, and it and its table have to hold the card's action ID.
+It goes by the card's action ID, which each stored `rules.task-rule-written` event holds. When a
+task ends, tasks calls `takeBackGrant`, which takes back what every card of that task wrote.
 
 ## What the assistant is told
 
