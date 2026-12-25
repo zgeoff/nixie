@@ -39,7 +39,9 @@ test('it says how each passkey was added and used, and puts a removed one last w
     expect.stringMatching(
       /^Passkey with no nameSynced between your devices · Added [^·]* with another passkey · Last used [^·]*Remove$/u,
     ),
-    expect.stringMatching(/^Old phoneRemoved [^·]*$/u),
+    expect.stringMatching(
+      /^Old phoneOn one device · Added [^·]* with a code from the host · Never usedRemoved [^·]*$/u,
+    ),
   ]);
 });
 
@@ -146,17 +148,11 @@ test('it says what needs a passkey in place of the button once nixie refuses to 
   const remove = await rendered.findByRole('button', { name: 'Remove Phone' });
 
   await user.click(remove);
-
-  stub.updateValue('devices.list-passkeys', [
-    buildMockPasskey({ label: 'Phone', neededFor: ['2 locked secrets'] }),
-  ]);
-
   await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
 
-  await rendered.findByText(
-    'Only this passkey opens 2 locked secrets, so you can’t remove it yet.',
-  );
+  const alert = await rendered.findByRole('alert');
 
+  expect(alert).toHaveTextContent('Only this passkey opens 2 locked secrets');
   expect(rendered.queryByRole('button', { name: /Remove/u })).toBeNull();
 });
 

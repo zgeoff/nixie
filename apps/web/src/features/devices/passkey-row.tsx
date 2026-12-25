@@ -29,22 +29,32 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
     onSuccess: () => {
       setOpen(false);
     },
-    onError: (error) => {
-      // something was locked since the page read the list, which then says what needs it
-      if (error instanceof ActionFailureError && error.result.kind === 'refused') {
-        setOpen(false);
-      }
-    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list-passkeys') }),
   });
 
   const neededFor = passkey.neededFor;
 
+  const details = (
+    <span className={pageStyles.muted}>
+      {passkey.isSynced ? 'Synced between your devices' : 'On one device'} · Added{' '}
+      <ShownTime atMs={passkey.addedAtMs} />{' '}
+      {passkey.allowedBy === 'host-code' ? 'with a code from the host' : 'with another passkey'} ·{' '}
+      {passkey.lastUsedAtMs === null ? (
+        'Never used'
+      ) : (
+        <>
+          Last used <ShownTime atMs={passkey.lastUsedAtMs} />
+        </>
+      )}
+    </span>
+  );
+
   if (passkey.endedAtMs !== null) {
     return (
       <li aria-label={name} className={pageStyles.row}>
         <strong>{name}</strong>
+        {details}
         <span className={pageStyles.muted}>
           Removed <ShownTime atMs={passkey.endedAtMs} />
         </span>
@@ -52,25 +62,16 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
     );
   }
 
+  const canRemove = neededFor.length === 0 && !isRefusal(remove.error);
+
   return (
     <li aria-label={name} className={pageStyles.row}>
       <strong>{name}</strong>
-      <span className={pageStyles.muted}>
-        {passkey.isSynced ? 'Synced between your devices' : 'On one device'} · Added{' '}
-        <ShownTime atMs={passkey.addedAtMs} />{' '}
-        {passkey.allowedBy === 'host-code' ? 'with a code from the host' : 'with another passkey'} ·{' '}
-        {passkey.lastUsedAtMs === null ? (
-          'Never used'
-        ) : (
-          <>
-            Last used <ShownTime atMs={passkey.lastUsedAtMs} />
-          </>
-        )}
-      </span>
+      {details}
       {neededFor.length === 0 ? null : (
         <span>Only this passkey opens {formatList(neededFor)}, so you can’t remove it yet.</span>
       )}
-      {neededFor.length === 0 && !isOpen ? (
+      {canRemove && !isOpen ? (
         <div className={pageStyles.actions}>
           <button
             aria-label={`Remove ${name}`}
@@ -86,7 +87,7 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
           </button>
         </div>
       ) : null}
-      {neededFor.length === 0 && isOpen ? (
+      {canRemove && isOpen ? (
         <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
           <span>
             Remove “{name}”? nixie then never takes it again.
@@ -122,4 +123,9 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
       ) : null}
     </li>
   );
+}
+
+// nixie answers this when something was locked since the page read the list.
+function isRefusal(error: Error | null): boolean {
+  return error instanceof ActionFailureError && error.result.kind === 'refused';
 }

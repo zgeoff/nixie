@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { describeSignOut, describeSignedOut } from './describe-sign-out.ts';
+import { describeSignOut } from './describe-sign-out.ts';
 
 test.each([
   {
@@ -32,13 +32,6 @@ test.each([
       'This browser may end too, because the browser that signed it in is gone. You then need a code from nixie enrol-code, which you run on the host.',
     ],
   },
-])('#describeSignOut says $title', (row) => {
+])('it says $title', (row) => {
   expect(describeSignOut(row.plan)).toStrictEqual(row.sentences);
-});
-
-test.each([
-  { ended: [], sentence: 'It was signed out already.' },
-  { ended: ['Phone', null], sentence: 'Signed out “Phone” and a browser with no name.' },
-])('#describeSignedOut says "$sentence"', (row) => {
-  expect(describeSignedOut(row.ended)).toBe(row.sentence);
 });

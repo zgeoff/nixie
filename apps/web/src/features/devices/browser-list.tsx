@@ -7,7 +7,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { BrowserRow } from './browser-row.tsx';
 import { buildSessionNames } from './build-session-names.ts';
-import { describeSignedOut } from './describe-sign-out.ts';
+import { describeSignedOut } from './describe-signed-out.ts';
 
 // The browsers signed in to nixie, oldest first.
 export function BrowserList(): ReactNode {
