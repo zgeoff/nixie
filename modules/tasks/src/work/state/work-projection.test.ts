@@ -116,6 +116,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         used_dollars: 2,
         limit_meter: null,
         reply_event_id: replied.eventID,
+        report_event_id: replied.eventID,
         failure_event_id: null,
         opened_seq: opened.seq,
         opened_at_ms: 2000,
@@ -150,6 +151,51 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
   };
 
   expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+});
+
+test('it keeps the report of a run through its later replies, and none for another run, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const run = {
+    taskID: 'task-1',
+    threadID: 'thread-1',
+    limits: { turns: 1, dollars: null },
+    startedBy: null,
+  };
+
+  await ctx.appendTask(
+    TASK_KINDS.created,
+    'task-1',
+    { isOngoing: true, definition: { ...buildMockDefinition() }, startedBy: null },
+    1000,
+  );
+
+  await ctx.appendRun(TASK_KINDS.runOpened, 'run-1', run, 2000);
+
+  const first = await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-1' }, 3000);
+
+  await ctx.appendTask(TASK_KINDS.reported, 'task-1', { replyID: first.eventID }, 3000);
+
+  const later = await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-1' }, 4000);
+
+  await ctx.appendRun(TASK_KINDS.runEnded, 'run-1', { outcome: 'failed' }, 5000);
+  await ctx.appendRun(TASK_KINDS.runOpened, 'run-2', run, 6000);
+
+  const unreported = await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-2' }, 7000);
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const pickReports = (tables: (typeof rows.live)[number]) =>
+    tables.runs.map((row) => ({ reply: row.reply_event_id, report: row.report_event_id }));
+
+  const kept = [
+    { reply: later.eventID, report: first.eventID },
+    { reply: unreported.eventID, report: null },
+  ];
+
+  expect({
+    live: rows.live.map(pickReports),
+    rebuilt: rows.rebuilt.map(pickReports),
+  }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
 
 test('it keeps a forgotten task and its runs gone live and after a rebuild, and keeps another task', async () => {

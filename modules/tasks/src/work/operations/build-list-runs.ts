@@ -135,25 +135,24 @@ async function readRunViews(
 
   const payloads = await tx.readPayloads(
     rows.flatMap((row) =>
-      [row.reply_event_id, row.failure_event_id].filter((eventID) => eventID !== null),
+      [row.report_event_id, row.failure_event_id].filter((eventID) => eventID !== null),
     ),
   );
 
   return rows.map((row) => {
     invariant(row.state !== 'open', 'only runs that ended are listed');
 
-    // The last words of any other run were no report, because it had not finished.
-    const reply =
-      row.reply_event_id === null || row.state !== 'done'
+    const report =
+      row.report_event_id === null
         ? null
-        : pickEventWords(payloads.get(row.reply_event_id), parseRepliedPayload);
+        : pickEventWords(payloads.get(row.report_event_id), parseRepliedPayload);
 
     const failure =
       row.failure_event_id === null
         ? null
         : pickEventWords(payloads.get(row.failure_event_id), parseFailurePayload);
 
-    const line = reply === null ? null : cutToLine(reply.text);
+    const line = report === null ? null : cutToLine(report.text);
 
     return {
       runID: toSubjectID(row.run_id, RUN_SUBJECT_TYPE),
@@ -165,7 +164,7 @@ async function readRunViews(
         failure === null ? null : [failure.text, failure.lastError].filter(Boolean).join(' '),
       turns: row.used_turns,
       dollars: row.used_dollars,
-      report: (isWhole ? reply?.text : line?.text) ?? null,
+      report: (isWhole ? report?.text : line?.text) ?? null,
       isReportCut: !isWhole && line?.isCut === true,
       openedAtMs: row.opened_at_ms,
       endedAtMs: row.ended_at_ms,

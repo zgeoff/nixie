@@ -104,6 +104,9 @@ export interface TaskRunRow {
   limit_meter: RunMeter | null;
   reply_event_id: string | null;
 
+  // The reply that it last reported, or null before it reports. A reply after that is no report yet.
+  report_event_id: string | null;
+
   // The event that says why it failed, or null.
   failure_event_id: string | null;
   opened_seq: number;

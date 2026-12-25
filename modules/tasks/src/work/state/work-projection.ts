@@ -60,9 +60,18 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         last_active_at_ms: event.atMs,
       }),
     )
-    .with({ kind: TASK_KINDS.reported }, (reported) =>
-      setTask(db, id, { reply_event_id: reported.clear.replyID }),
-    )
+    .with({ kind: TASK_KINDS.reported }, async (reported) => {
+      const replyID = reported.clear.replyID;
+
+      await setTask(db, id, { reply_event_id: replyID });
+
+      await db
+        .updateTable('tasks_runs')
+        .set({ report_event_id: replyID })
+        .where('task_id', '=', id)
+        .where('reply_event_id', '=', replyID)
+        .execute();
+    })
     .with({ kind: TASK_KINDS.runEnded }, async (ended) => {
       await setRun(db, id, {
         state: ended.clear.outcome,
@@ -334,6 +343,7 @@ async function insertRun(
       used_dollars: 0,
       limit_meter: null,
       reply_event_id: null,
+      report_event_id: null,
       failure_event_id: null,
       opened_seq: event.seq,
       opened_at_ms: event.atMs,

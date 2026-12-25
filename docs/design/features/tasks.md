@@ -446,7 +446,11 @@ task's page show the report of the task run before it. The thread on the task's 
 what the task said.
 
 A task run that finishes at its limit reports first, and then holds. The assistant hears of the
-limit in a message of its own, because the report doesn't mention it.
+limit in a message of its own, because the report doesn't mention it. `tasks.runs` still gives that
+report when you then stop the task, or when the task run goes on after a raise and fails.
+
+When an ongoing task ends itself, the reason it gives takes the place of a report. `tasks.runs`
+gives `null` as the report of that task run, and the task's page shows the reason.
 
 ### Your one yes
 
@@ -631,8 +635,8 @@ await parts.work.begin(tx.wired, threadID, {
 - A place can be someone's address, so no table holds one. nixie reads a task's places from the
   sealed part of its event, and a forget of the task erases them there. The history of a rule that
   your yes wrote keeps its places, sealed, until you forget the rule.
-- `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the run and
-  `failure_event_id`.
+- `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the task run,
+  `failure_event_id` and `report_event_id`, the reply that the task run last reported.
 - The new migration builds both tables again, and reads no older shape of an event.
 - `tasks.message-kept` has the task and the sender in the clear, and seals the words. `tasks_kept`
   has a row for each until a start reads it.
