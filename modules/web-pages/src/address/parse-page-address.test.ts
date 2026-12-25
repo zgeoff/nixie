@@ -47,27 +47,66 @@ test.each([
       origins: ['https://xn--bcher-kva.test'],
     },
   ],
+  [
+    'https://gate:marrow@tides.test/a',
+    {
+      href: 'https://tides.test/a',
+      host: 'tides.test',
+      site: 'tides.test',
+      origins: ['https://tides.test'],
+    },
+  ],
+  [
+    'https://quay.test@tides.test/',
+    {
+      href: 'https://tides.test/',
+      host: 'tides.test',
+      site: 'tides.test',
+      origins: ['https://tides.test'],
+    },
+  ],
+  [
+    'http://Tides.TEST./a',
+    {
+      href: 'http://tides.test/a',
+      host: 'tides.test',
+      site: 'tides.test',
+      origins: ['https://tides.test', 'http://tides.test'],
+    },
+  ],
+  [
+    'https://tides.test.:8443/a',
+    {
+      href: 'https://tides.test:8443/a',
+      host: 'tides.test',
+      site: 'tides.test:8443',
+      origins: ['https://tides.test:8443'],
+    },
+  ],
 ])('it reads the address %s in the one form that nixie uses', (text, address) => {
   expect(parsePageAddress(text)).toStrictEqual({ kind: 'address', address });
 });
 
 // Each way to write a loopback address gives the address itself, so the network's check sees it.
-test.each(['http://0x7f.1/', 'http://2130706433/', 'http://0177.0.0.1/', 'http://127.1/'])(
-  'it reads the host of %s as the address it stands for',
-  (text) => {
-    const parsed = parsePageAddress(text);
+test.each([
+  'http://0x7f.1/',
+  'http://2130706433/',
+  'http://0177.0.0.1/',
+  'http://127.1/',
+  'http://127.0.0.1./',
+])('it reads the host of %s as the address it stands for', (text) => {
+  const parsed = parsePageAddress(text);
 
-    expect(parsed).toMatchObject({ address: { host: '127.0.0.1' } });
-  },
-);
+  expect(parsed).toMatchObject({ address: { host: '127.0.0.1' } });
+});
 
 test.each([
   'tides.test/a',
   'ftp://tides.test/a',
   'file:///etc/hosts',
-  'https://gate:marrow@tides.test/',
-  'https://gate@tides.test/',
-  'https://tides.test./a',
+  'https://tides.test../a',
+  'https://./a',
+  'ftp://gate:marrow@tides.test/a',
   'https://tides.test:0/',
   '',
 ])('it refuses the address %p', (text) => {

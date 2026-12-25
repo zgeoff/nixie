@@ -47,6 +47,7 @@ const listedScreen = z.object({
   isOnline: z.boolean(),
   offlineSince: field.time().nullable(),
   sentLastMessage: z.boolean(),
+  isOnCall: z.boolean(),
   size: size.nullable(),
   showing: showing.nullable(),
   layout: listedLayout.nullable(),
@@ -54,22 +55,32 @@ const listedScreen = z.object({
 
 type ListedScreen = z.input<typeof listedScreen>;
 
+// The session that sent your last message, and the one that carries your live call.
+interface MarkedSessions {
+  readonly lastWriter: string | null;
+  readonly caller: string | null;
+}
+
 export function buildList(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
+      'Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
     input: z.strictObject({}),
     output: z.array(listedScreen),
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the screens', fields: [] }),
     apply: async (tx) => {
       const rows = await tx.db.selectFrom('screens_screens').selectAll().execute();
-      const lastWriter = await parts.options.readLastWriter(tx.wired);
+
+      const sessions: MarkedSessions = {
+        lastWriter: await parts.options.readLastWriter(tx.wired),
+        caller: await parts.options.readCallSession(tx.wired),
+      };
 
       const screens: ListedScreen[] = [];
 
       for (const row of rows) {
-        const screen = await readListed(tx, parts, row, lastWriter);
+        const screen = await readListed(tx, parts, row, sessions);
 
         screens.push(screen);
       }
@@ -85,7 +96,7 @@ async function readListed(
   tx: ScreensRead,
   parts: ScreensParts,
   row: ScreenRow,
-  lastWriter: string | null,
+  sessions: MarkedSessions,
 ): Promise<ListedScreen> {
   const shown = await readShownScreen(tx, row, tx.nowMs);
 
@@ -110,7 +121,8 @@ async function readListed(
     isOn: row.is_on === 1,
     isOnline,
     offlineSince: isOnline ? null : pickOfflineSinceMs(parts, row),
-    sentLastMessage: row.session_id === lastWriter,
+    sentLastMessage: row.session_id === sessions.lastWriter,
+    isOnCall: row.session_id === sessions.caller,
     size:
       reported === null
         ? null
