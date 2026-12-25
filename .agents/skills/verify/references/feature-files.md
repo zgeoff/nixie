@@ -1,8 +1,9 @@
 # files
 
 A file that a code run made stays in nixie, and the assistant sends it into the conversation. The
-user opens an image there, and downloads any other file. The Files page shows every file that
-nixie's features saved, newest first, and the user can filter, open, download and forget them.
+user opens an image there, and downloads any other file. The Files page shows the files that nixie's
+features saved, and leaves out what the user uploaded. The newest code run stands first, with its
+files in the order of their paths. The user can filter, open, download and forget them.
 
 ## Sub-features
 
@@ -67,8 +68,8 @@ bun verify browser snapshot --until-text 'No files yet.'
 bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
 ```
 
-To see older files load, write 32 files in one code run, and scroll the page to its end. Expect the
-file `row-32.csv`, which the first 30 leave out:
+To see older files load, queue a code run that writes 32 files, and send a message. Then scroll the
+page to its end. Expect the file `row-32.csv`, the last by path, which the first 30 leave out:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && for n in $(seq -w 1 32); do echo $n > out/row-$n.csv; done"}' --text 'I wrote the rows.'
@@ -77,8 +78,8 @@ bun verify browser press End
 bun verify browser snapshot --until-text 'row-32.csv'
 ```
 
-To have a second code run read a file that nixie holds, queue this. The program finds the file in
-its working folder, under the name in `path`:
+To have a second code run read a file that nixie holds, queue this and send a message. The program
+finds the file in its working folder, under the name in `path`:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'

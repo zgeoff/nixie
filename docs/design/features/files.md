@@ -139,8 +139,8 @@ These v1 tests hold the behaviour that v2 carries over:
 `bun verify` proves it on the local build with these journeys, added to the
 [files map](../../../.agents/skills/verify/references/feature-files.md):
 
-1. One code run writes `tides.csv` and `dot.png`. Open `/files`, choose Images, reload, and see only
-   `dot.png` with its thumbnail.
+1. One code run writes `tides.csv` and `wave.png`. Open `/files`, choose Images, reload, and see
+   only `wave.png` with its thumbnail.
 2. Have the assistant send `tides.csv`. Choose Other files, see "Sent to you" on it, and download
    it.
-3. Forget `dot.png`. The page names both files first, and then both are gone.
+3. Forget `wave.png`. The page names both files first, and then both are gone.
