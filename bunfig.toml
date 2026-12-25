@@ -70,6 +70,7 @@ minimumReleaseAgeExcludes = [
 preload = [
   "./scripts/test-run/refuse-wide-test-run.ts",
   "./scripts/test-run/set-test-tmpdir.ts",
+  "./scripts/test-run/release-test-cleanups.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
   "./scripts/test-run/refuse-outside-request.ts",
