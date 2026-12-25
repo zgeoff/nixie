@@ -2950,17 +2950,16 @@ test('it says in its health how full the disk is, by the volume it is given to r
   ctx.startUntilStopped({}, { readVolume: () => Promise.resolve({ blocks: 100, bavail: 7 }) });
 
   const line = await waitFor(() => {
-    const found = ctx.readLog().find((entry) => entry.event === 'health.part_unready');
+    const found = ctx
+      .readLog()
+      .find((entry) => entry.event === 'health.part_unready' && entry['part'] === 'disk');
 
-    invariant(found, 'no part is unready yet');
+    invariant(found, 'the disk is not unready yet');
 
     return found;
   });
 
-  expect(line).toMatchObject({
-    part: 'disk',
-    reason: 'the volume that holds nixie.db is 93% full',
-  });
+  expect(line).toMatchObject({ reason: 'the volume that holds nixie.db is 93% full' });
 });
 
 test('it names the sandboxes in its health when their host is away as nixie starts', async () => {

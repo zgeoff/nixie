@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { rm, writeFile } from 'node:fs/promises';
+import { rm, statfs, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
@@ -28,6 +28,8 @@ test('it reads the real volume again once the file is gone', async () => {
   await rm(ctx.fullPath);
 
   const volume = await ctx.readVolume(ctx.folder);
+  const real = await statfs(ctx.folder);
 
-  expect(volume.blocks).toBeGreaterThan(100);
+  // what is free of a volume changes while a test runs, and its size doesn't
+  expect(volume.blocks).toBe(real.blocks);
 });

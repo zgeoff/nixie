@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
-import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { HealthPage } from './health-page.tsx';
@@ -12,7 +11,6 @@ function setupTest(report: OutputOf<'health.read'>) {
   return {
     stub,
     page,
-    user: userEvent.setup(),
 
     // the name of each part in the list with its text beside it
     readLines: (name: string) =>
@@ -23,14 +21,14 @@ function setupTest(report: OutputOf<'health.read'>) {
   };
 }
 
-test('it draws the note of each part under its name, and nothing of a part that has none', async () => {
+test('it draws the note of each part as written under its name, and no part that has none', async () => {
   const ctx = setupTest({
     status: 'ready',
     parts: [
       { part: 'store', isReady: true },
       { part: 'backups', isReady: true, note: 'Last good backup: 4 Mar 2031, 11:12.' },
       { part: 'models', isReady: true, note: 'The orchard plan: signed in.' },
-      { part: 'greenhouse', isReady: true, note: 'the vents are shut' },
+      { part: 'greenhouse', isReady: true, note: 'eGrow vents: shut.' },
     ],
   });
 
@@ -43,7 +41,7 @@ test('it draws the note of each part under its name, and nothing of a part that 
     lines: [
       ['Backups', 'Last good backup: 4 Mar 2031, 11:12.'],
       ['Models', 'The orchard plan: signed in.'],
-      ['Greenhouse', 'The vents are shut'],
+      ['Greenhouse', 'eGrow vents: shut.'],
     ],
     headings: ['Health'],
   });
@@ -73,6 +71,21 @@ test('it names each part that is not ready with its reason, apart from the notes
       ['Backups', 'No backup was received for two intervals. No backup has reached storage yet.'],
     ],
   });
+});
+
+test('it draws no list of notes while no part has one', async () => {
+  const ctx = setupTest({
+    status: 'degraded',
+    parts: [{ part: 'models', isReady: false, reason: 'not checked yet' }],
+  });
+
+  await ctx.page.findByRole('heading', { name: 'Not ready' });
+
+  const labels = [...ctx.page.container.querySelectorAll('dl')].map((list) =>
+    list.getAttribute('aria-label'),
+  );
+
+  expect(labels).toStrictEqual(['Not ready']);
 });
 
 test('it asks you to reload when the read fails', async () => {

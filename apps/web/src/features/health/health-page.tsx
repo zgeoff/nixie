@@ -36,12 +36,12 @@ function HealthReport(): ReactNode {
   );
 
   const failing = parts.flatMap((part) =>
-    part.isReady ? [] : [{ part: part.part, text: part.reason }],
+    part.isReady ? [] : [{ part: part.part, text: formatSentenceStart(part.reason) }],
   );
 
   return (
     <>
-      <PartLines label="Health" lines={noted} />
+      {noted.length === 0 ? null : <PartLines label="Health" lines={noted} />}
       {failing.length === 0 ? null : (
         <section className={pageStyles.stack}>
           <h2 className={pageStyles.subheading}>Not ready</h2>
@@ -71,7 +71,7 @@ function PartLines(props: PartLinesProps): ReactNode {
       {props.lines.map((line) => (
         <div key={line.part}>
           <dt className={term}>{formatSentenceStart(line.part)}</dt>
-          <dd>{formatSentenceStart(line.text)}</dd>
+          <dd>{line.text}</dd>
         </div>
       ))}
     </dl>
