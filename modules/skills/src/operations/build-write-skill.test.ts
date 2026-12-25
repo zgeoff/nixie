@@ -86,3 +86,60 @@ test('it leaves no text of a write in its record once you forget the skill', asy
 
   expect(JSON.stringify(activity)).not.toMatch(/koi|goldfish/u);
 });
+
+test('it leaves no text or name in the record of an edit, a retirement or a restore once you forget the skill', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'koi-pond', 'Feed them.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const [skill] = await ctx.listSkills();
+
+  const assistant = ctx.assistantIn('conversation');
+
+  const edited = await assistant.act('skills.edit', {
+    name: 'koi-pond',
+    version: written.value.version,
+    append: 'Call the goldfish.',
+  });
+
+  const retired = await assistant.act('skills.retire', { name: 'koi-pond' });
+  const restored = await assistant.act('skills.restore', { name: 'koi-pond' });
+
+  await ctx.you().act('kernel.forget', {
+    subject: { type: 'skills.skill', id: skill?.skillID ?? '' },
+  });
+
+  const log = await ctx.testHost.readOpenedLog();
+
+  const operations = new Set(['skills.edit', 'skills.retire', 'skills.restore']);
+
+  const kept = log.filter((entry) => operations.has(String(entry.envelope.clear['operation'])));
+
+  expect({
+    done: [edited, retired, restored].map((result) => result.kind),
+    hasRecords: kept.length > 0,
+    texts: kept.flatMap((entry) => entry.texts).join('\n'),
+  }).toStrictEqual({
+    done: ['done', 'done', 'done'],
+    hasRecords: true,
+    texts: expect.not.stringMatching(/goldfish|koi-pond/u),
+  });
+});
+
+test("it never names the skill of a card in the clear part of the card's events", async () => {
+  const ctx = await startSkillsHost({ asks: ['skills.write'] });
+
+  await ctx.writeWords('conversation', 'koi-pond', 'Feed them.');
+  await ctx.writeWords('conversation', 'koi-pond', 'Feed them twice.');
+
+  const log = await ctx.testHost.readOpenedLog();
+
+  const kinds = log.map((entry) => entry.envelope.kind);
+
+  expect({
+    raised: kinds.filter((kind) => kind === 'kernel.question-raised').length,
+    withdrawn: kinds.filter((kind) => kind === 'kernel.question-withdrawn').length,
+    clear: JSON.stringify(log.map((entry) => entry.envelope.clear)),
+  }).toStrictEqual({ raised: 2, withdrawn: 1, clear: expect.not.stringContaining('koi-pond') });
+});

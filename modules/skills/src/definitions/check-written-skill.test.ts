@@ -75,6 +75,22 @@ test('it refuses a skill whose files pass the limit in all', () => {
   });
 });
 
+test('it refuses a description that writes a hidden character as an escape', () => {
+  expect(
+    checkWrittenSkill('compost', [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: compost\ndescription: "Turns \\u202E the heap."\n---\nTurn it weekly.\n',
+      },
+    ]),
+  ).toStrictEqual({
+    kind: 'refused',
+    problems: [
+      'skills/compost/SKILL.md: description: it holds U+202E, a hidden or bidirectional control character',
+    ],
+  });
+});
+
 test('it refuses a path outside the folder', () => {
   expect(
     checkWrittenSkill('compost', [

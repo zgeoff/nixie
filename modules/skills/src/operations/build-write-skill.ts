@@ -47,8 +47,8 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
 
       return step.kind === 'refused' ? step : undefined;
     },
-    impact: (input) =>
-      toChangeImpact({ name: input.name, named: listNamed(input.name), undoable: false }),
+    impact: (input, tx) =>
+      toChangeImpact(tx, { name: input.name, named: listNamed(input.name), undoable: false }),
     describe: (input) => ({
       sentence: `Write the skill ${input.name}`,
       fields: input.files.map((file) => ({ label: file.path, value: file.text })),

@@ -58,8 +58,8 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
 
       return step.kind === 'refused' ? step : undefined;
     },
-    impact: (input) =>
-      toChangeImpact({
+    impact: (input, tx) =>
+      toChangeImpact(tx, {
         name: input.name,
         named: parts.held.list().filter((skill) => skill.name === input.name),
         undoable: false,
@@ -81,7 +81,6 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
 
       return done(output);
     },
-    sources: () => [],
   });
 }
 

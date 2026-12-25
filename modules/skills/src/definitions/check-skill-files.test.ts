@@ -20,6 +20,11 @@ test.each([
     ['.cache/x.md: a path with a part that starts with a dot is never read'],
   ],
   [
+    'a name that an object of files drops',
+    ['SKILL.md', '__proto__'],
+    ['__proto__: choose another name, because nixie cannot keep a file of this one'],
+  ],
+  [
     'two paths that differ by case',
     ['SKILL.md', 'skill.md'],
     ['skill.md: the path names a file that an earlier path names'],

@@ -60,6 +60,7 @@ export function checkSkillFolder(
         reason: `the file is past the ${String(MAX_FILE_BYTES)}-byte limit`,
       })),
     ...collectDocumentProblems(name, document).map((reason) => ({ path: skillPath, reason })),
+    ...collectEscapedProblems(document, text).map((reason) => ({ path: skillPath, reason })),
     ...collectHiddenProblems(name, texts),
   ];
 
@@ -95,6 +96,23 @@ function collectDocumentProblems(
   return document.name === name
     ? []
     : [`the name ${document.name} differs from its folder name ${name}`];
+}
+
+// YAML can write a hidden character as an escape, such as "\u202E". The file then shows it and the
+// description, which the assistant's list and your page print, hides it.
+function collectEscapedProblems(
+  document: ReturnType<typeof parseSkillFrontmatter> | null,
+  text: string | undefined,
+): readonly string[] {
+  if (document?.kind !== 'parsed' || text === undefined || findHiddenCharacter(text) !== null) {
+    return [];
+  }
+
+  const hidden = findHiddenCharacter(document.description);
+
+  return hidden === null
+    ? []
+    : [`description: it holds ${hidden.codePoint}, a hidden or bidirectional control character`];
 }
 
 function collectHiddenProblems(

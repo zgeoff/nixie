@@ -43,6 +43,11 @@ function findPathProblem(path: string): string | null {
     return 'a path with a part that starts with a dot is never read';
   }
 
+  // An object of files by path drops this key, so the file would be lost without a word.
+  if (path === '__proto__') {
+    return 'choose another name, because nixie cannot keep a file of this one';
+  }
+
   const hidden = findHiddenCharacter(path);
 
   if (hidden !== null) {

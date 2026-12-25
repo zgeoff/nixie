@@ -1,12 +1,12 @@
 import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import type { WriteOutput } from '../schema/constants.ts';
 import type { SkillBodyClear } from '../schema/skill-body-clear-schema.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
 import type { ListedSkill } from '../types.ts';
 import { buildStateClear } from './build-state-clear.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
+import { toNameSubject } from './to-name-subject.ts';
 import { writeSwitched } from './write-switched.ts';
 
 // Writes a skill's whole set of files as a new version. A new skill under a name that is switched off
@@ -46,7 +46,7 @@ export async function writeSkill(
     );
   }
 
-  await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
+  await tx.withdrawQuestions(toNameSubject(tx, name));
 
   return { kind: 'applied', name, version: step.version };
 }

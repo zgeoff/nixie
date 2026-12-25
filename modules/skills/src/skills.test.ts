@@ -929,7 +929,9 @@ test("it gives the assistant's held write the same impact at its check, its appr
     seenDescriptionVersion: question.description.version,
   });
 
-  const uses = [{ type: 'skills.skill', id: 'held-compost' }];
+  const uses = ctx.assistantWrites[0]?.impact.uses;
+
+  expect(uses).toStrictEqual([{ type: 'skills.skill', id: expect.any(String) }]);
 
   expect(ctx.assistantWrites.map((input) => [input.check.kind, input.impact.uses])).toStrictEqual([
     ['new', uses],
