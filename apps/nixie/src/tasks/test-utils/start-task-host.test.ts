@@ -1387,6 +1387,8 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   const left = await ctx.act('rules.list', {});
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
+  const value = expect.objectContaining({ sentence: 'Let the task "Sow" run without asking' });
+  const drawn = expect.objectContaining({ value });
 
   expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
@@ -1394,7 +1396,13 @@ test('it opens one card by itself for the rules of a task, and takes them back o
         'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it widens no access, it reaches no place outside nixie',
       ),
     }),
-    cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' })],
+    cards: [
+      expect.objectContaining({
+        operation: 'rules.grant',
+        actorID: 'system/rules',
+        description: drawn,
+      }),
+    ],
     asked: [],
     granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),
@@ -1402,6 +1410,23 @@ test('it opens one card by itself for the rules of a task, and takes them back o
     ]),
     left: [expect.objectContaining({ body: own })],
   });
+});
+
+test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const offered = await ctx.attempt('rules.grant', {
+    subject: { type: 'threads.thread', id: taskID },
+  });
+
+  expect(offered).toMatchObject({ kind: 'refused', refusal: { code: 'missing' } });
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {

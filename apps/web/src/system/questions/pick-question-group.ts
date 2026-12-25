@@ -4,7 +4,10 @@ import { pickQuestionSource } from './pick-question-source.ts';
 import type { Question } from './types.ts';
 
 // A name for what a question came from, which the questions of one task share.
-export function pickQuestionGroup(modules: readonly WebModule[], question: Question): string {
+export function pickQuestionGroup(
+  modules: readonly WebModule<string>[],
+  question: Question,
+): string {
   const source = pickQuestionSource(modules, question);
 
   return source === null ? '' : formatSubject(source);

@@ -33,26 +33,36 @@ export interface RuleProposal {
   readonly elsewhere: string;
 }
 
-// A task as the rules read it: its own subject, the type of its runs, and the operations it was given
-// by name, which are none for a task that was given everything.
+// What rules for a task would cover: the type of its runs, and the operations it was given by name,
+// which are none for a task that was given everything.
 export interface TaskGrant {
+  // the task in full words, as they stand inside a sentence, such as: the task "Sort mail"
   readonly name: string;
-  readonly task: SubjectRef;
   readonly runType: string;
   readonly operations: readonly string[];
 
   // the places outside nixie that its tools may reach
   readonly places: readonly string[];
 
+  // each limit, skill and account that the card shows, with what stood before a change, or null
+  readonly settings: readonly {
+    readonly label: string;
+    readonly before: readonly string[] | null;
+    readonly after: readonly string[];
+  }[];
+
+  // the tools and places before a change that gives the task more, or null for a first card
+  readonly had: Pick<TaskGrant, 'operations' | 'places'> | null;
+
   // false for a one-off that started at once
-  readonly startsLater: boolean;
+  readonly runsAgain: boolean;
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
   // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
   // it asks. Null when none are due.
-  readonly offer: WiredPort<[grant: TaskGrant], RuleProposal | null>;
+  readonly offer: WiredPort<[task: SubjectRef, grant: TaskGrant], RuleProposal | null>;
 
   // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
@@ -83,6 +93,10 @@ export interface CreateTasksOptions {
   // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
   readonly readCarriedTaskID?: () => string | null;
 
+  // What every task keeps of the feature that tells the time: all its operations, by their area, and
+  // the triggers that any wait of a task may hear.
+  readonly time: { readonly area: string; readonly triggers: readonly string[] };
+
   // The user's configured name, such as your human.
   readonly ownerName: string;
 
@@ -96,8 +110,8 @@ export interface CreateTasksOptions {
   // How many messages in a row threads may wake each other with, as the threads service counts them.
   readonly wakeLimit: number;
 
-  // Left out, a new task proposes no rules.
-  readonly rules?: TaskRules;
+  // The rules that let a task run without asking, or null in an app whose tasks propose none.
+  readonly rules: TaskRules | null;
 
   // The family each operation's question lists under, for each operation that isn't a plain action.
   readonly family?: Readonly<Record<string, QuestionFamily>>;

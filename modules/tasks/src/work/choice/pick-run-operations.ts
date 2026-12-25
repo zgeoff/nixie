@@ -11,8 +11,8 @@ export interface RunChoice {
   readonly kept?: readonly string[];
 }
 
-// The exact operations and triggers one run gets, out of those its thread may have. Time's and tasks'
-// own stay whatever the task was given, and only an ongoing task ends itself.
+// The exact operations and triggers one run gets, out of those its thread may have. Tasks' own stay
+// whatever the task was given, and only an ongoing task ends itself.
 export function pickRunOperations(choice: RunChoice, allowed: readonly string[]): string[] {
   const actions = choice.actions;
 

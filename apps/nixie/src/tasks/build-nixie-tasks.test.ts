@@ -919,6 +919,26 @@ test('it names no tool to a task that the task was not given', async () => {
   expect(JSON.stringify(tools)).not.toMatch(/triggers_|log_read|actions_list/u);
 });
 
+test('it lets a task read the time, whichever tools it was given', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.', ['reminders_list']);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  const tools = ctx.readTaskRequests()[0]?.tools ?? [];
+
+  expect(tools.map((tool) => tool.name)).toContain('time_now');
+});
+
 test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {
   const ctx = await setupTest([
     {
@@ -1747,6 +1767,44 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
   }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+});
+
+test('it keeps the run of an ongoing task open while its call waits for you, and tells that run once you approve', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
+
+  const taskID = await ctx.createOngoing('Compare kettles', 'Compare three kettles.');
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
+      when: ctx.isTaskRequest,
+    },
+    { text: 'Asked about the budget.', when: ctx.isTaskRequest },
+    { text: 'The green kettle fits.', when: ctx.isTaskRequest },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+  );
+
+  await ctx.postToTask(taskID, 'Compare them now.');
+
+  await waitFor(async () => {
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
+  });
+
+  // The end of a run withdraws its open questions, so this answer lands only while the run is open.
+  await ctx.answerOpenQuestion('approve');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  expect(JSON.stringify(ctx.readTaskRequests()[2]?.messages)).toContain(
+    'Your human approved it at',
+  );
 });
 
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {

@@ -17,7 +17,7 @@ import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
 
 export interface WebOptions {
   // the pages of this distribution's features, in the order the bar lists them
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
 
   // The times to put a card off to. Left out for 60 minutes, 18:00 and 08:00.
   readonly laterTimes?: LaterSettings;

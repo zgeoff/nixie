@@ -12,7 +12,7 @@ test.each([
     granted: { name: 'sow in the task', ruling: 'allow' },
     current: { name: 'sow in the task', ruling: 'allow' },
     isUnchanged: row.isUnchanged,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked).toStrictEqual({ kind: row.kind });
@@ -38,7 +38,7 @@ test("it takes only the card's block out of the user's rule, and keeps what was 
       ],
     },
     isUnchanged: false,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked).toStrictEqual({
@@ -63,7 +63,7 @@ test('it takes back each block the card added, and one that you wrote the same w
     granted: { name: 'ask', ruling: 'ask', except: [own, own, mail] },
     current: { name: 'ask', ruling: 'ask', except: [own, own, mail] },
     isUnchanged: true,
-    isTaskOver: false,
+    isOver: false,
   });
 
   expect(picked).toStrictEqual({
@@ -86,7 +86,7 @@ test("it takes the card's block out of a rule that you changed to an allow, whic
     granted: { name: 'ask', ruling: 'ask', except: [block] },
     current: { name: 'ask', ruling: 'allow', except: [block] },
     isUnchanged: false,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked).toStrictEqual({
@@ -103,7 +103,7 @@ test("it leaves no empty list of blocks on the user's rule", () => {
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     isUnchanged: true,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked).toStrictEqual({
@@ -120,7 +120,7 @@ test('it leaves an allow alone while the task goes on, since the allow would the
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current: { name: 'ask', ruling: 'allow', except: [{ cause: ['tasks.run'] }] },
     isUnchanged: false,
-    isTaskOver: false,
+    isOver: false,
   });
 
   expect(picked).toStrictEqual({ kind: 'leave' });
@@ -140,7 +140,7 @@ test.each([
     granted: { name: 'ask', ruling: 'ask', except: [{ cause: ['tasks.run'] }] },
     current,
     isUnchanged: false,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked).toStrictEqual({ kind });
@@ -162,7 +162,7 @@ test('it says that some of the card stays when you changed one of its two except
     granted: { name: 'ask', ruling: 'ask', except: [inside, mail] },
     current: { name: 'ask', ruling: 'ask', except: [inside, changed] },
     isUnchanged: false,
-    isTaskOver: false,
+    isOver: false,
   });
 
   expect(picked).toStrictEqual({
@@ -181,7 +181,7 @@ test('it leaves the one exception of the card that you changed', () => {
     granted: { name: 'ask', ruling: 'ask', except: [{ effects: ['garden.sow'], subjects }] },
     current: { name: 'ask', ruling: 'ask', except: [{ effects: ['garden.*'], subjects }] },
     isUnchanged: false,
-    isTaskOver: false,
+    isOver: false,
   });
 
   expect(picked).toStrictEqual({ kind: 'leave' });
@@ -201,7 +201,7 @@ test('it takes the card back whole beside the exception that an earlier card gav
     },
     current: { name: 'ask', ruling: 'ask', except: [earlier] },
     isUnchanged: false,
-    isTaskOver: false,
+    isOver: false,
   });
 
   expect(picked).toStrictEqual({ kind: 'gone' });
@@ -222,7 +222,7 @@ test.each<[string, RuleBody['except'], 'leave' | 'gone']>([
     granted: { name: 'ask', ruling: 'ask' },
     current: { name: 'ask', ruling: 'ask', except },
     isUnchanged: false,
-    isTaskOver: true,
+    isOver: true,
   });
 
   expect(picked.kind).toBe(kind);

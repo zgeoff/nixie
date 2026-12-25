@@ -1,6 +1,6 @@
 import { parseLocalTime } from '../../system/questions/parse-local-time.ts';
-import { buildRuleBody } from '../../system/rule-form/build-rule-body.ts';
-import type { RuleBody, RuleDraft } from '../../system/rule-form/types.ts';
+import { buildRuleBody } from './rule-form/build-rule-body.ts';
+import type { RuleBody, RuleDraft } from './rule-form/types.ts';
 import type { MandateInput } from './types.ts';
 
 export interface MandateDraft {

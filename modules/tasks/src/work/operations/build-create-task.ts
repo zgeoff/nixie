@@ -217,7 +217,7 @@ async function writeWait(
     cause: tx.action.cause,
     onlyUses: tx.action.onlyUses,
     copies: [subject],
-    ...pickWaitOperations(parseActions(task.actions), input.when.on),
+    ...pickWaitOperations(parseActions(task.actions), input.when.on, parts.options.time),
   });
 
   if (set.kind === 'refused') {
@@ -267,17 +267,19 @@ async function writeRulesOffered(
 ): Promise<CreateTaskOutput['rules']> {
   const rules = parts.options.rules;
 
-  if (rules === undefined || task.actions === null) {
+  if (rules === null || task.actions === null) {
     return null;
   }
 
-  const grant = await readTaskGrant(tx, parts, task.task_id);
+  const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id } as const;
 
-  if (grant?.startsLater !== true) {
+  const grant = await readTaskGrant(tx, parts, subject);
+
+  if (grant?.runsAgain !== true) {
     return null;
   }
 
-  const proposal = await rules.offer(tx.wired, grant);
+  const proposal = await rules.offer(tx.wired, subject, grant);
 
   return proposal === null
     ? null

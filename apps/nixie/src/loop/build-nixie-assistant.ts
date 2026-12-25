@@ -23,7 +23,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -38,7 +38,7 @@ import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
@@ -63,7 +63,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerTaskRules' | 'takeBackTask'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -211,14 +211,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
       ),
     listContextOperations,
+    time: TIME_OPERATIONS,
     ownerName,
     isOwner,
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      offer: (wired, grant) =>
-        needs.ruling.offerTaskRules(wired, { ...grant, actorID: actors.assistant.id }),
-      takeBack: needs.ruling.takeBackTask,
+      offer: (wired, task, grant) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
       ? {}
@@ -249,6 +250,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
+    startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,

@@ -235,13 +235,14 @@ types nothing, and the card asks for your passkey again.
   asks secrets for a value, and no other feature can ask the vault for a key.
 - Only secrets that the vault keeps can be locked. A feature such as [the wallet](wallet.md) gets a
   sealed card from the vault, and never locks one.
-- With the vault left out, a store that already holds a locked secret keeps it. nixie refuses to
-  show it or to type it, and opens it again once the vault is back.
+- An app can leave any feature out, and v1 could switch the vault off. With the vault left out, a
+  store that already holds a locked secret keeps it. nixie refuses to show it or to type it, and
+  opens it again once the vault is back.
 - With the vault left out, `kernel.forget` takes a part of a lock like any other record of a feature
   that is gone. When you forget the key of a lock, what is under it never opens again, also once the
   vault is back.
 - With the vault left out, nixie gives no warning when you remove the last passkey that opens a
-  lock. The recovery code still opens the lock.
+  lock, because no other feature reads the vault's records. The recovery code still opens the lock.
 - An app that has the vault and leaves out `passkeyHooks` doesn't compile. The vault needs
   `isPasskeyLive` and `hasPasskeyEnded`, and `createDevices` gives them only to an app that passes
   the hooks. An app without the vault passes none.
