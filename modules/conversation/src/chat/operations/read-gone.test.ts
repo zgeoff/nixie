@@ -58,7 +58,12 @@ test('it refuses your own client an action, which kernel.forget takes', async ()
   const [actionID] = await ctx.readActionIDs();
   const forgotten = await ctx.you().act('conversation.forget', { actionID: actionID ?? '' });
 
-  expect(forgotten).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
+  expect(forgotten).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.toBeString(),
+    refusal: { kind: 'not-found' },
+    sentence: 'There is nothing with that ID to forget.',
+  });
 });
 
 test.each([
@@ -68,9 +73,16 @@ test.each([
   const ctx = await setupTest();
   const forgotten = await ctx.you().actByName('conversation.forget', input);
 
-  expect(forgotten).toMatchObject({
+  expect(forgotten).toStrictEqual({
     kind: 'invalid',
-    issues: [{ message: 'give exactly one of messageID and actionID' }],
+    issues: [
+      {
+        code: 'custom',
+        isOwnMessage: true,
+        path: [],
+        message: 'give exactly one of messageID and actionID',
+      },
+    ],
   });
 });
 
@@ -97,9 +109,11 @@ test('it asks you first, on a card that names the tool and the time', async () =
 
   const [question] = await ctx.readQuestions();
 
-  expect(question?.description).toMatchObject({
+  expect(question?.description).toStrictEqual({
     kind: 'drawn',
+    version: expect.toBeString(),
     value: {
+      approveLabel: 'Forget',
       sentence: 'Forget the record and the result of a tool call',
       fields: [
         { label: 'Tool', value: 'yard_dig' },

@@ -7,6 +7,7 @@ import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { readThreadActions } from '../turns/read-thread-actions.ts';
 import { collectQueuedSendIDs } from './collect-queued-send-ids.ts';
 import { formatStopPreview } from './format-stop-preview.ts';
+import { isConversationAction } from './is-conversation-action.ts';
 
 export interface StopConfirmationProps {
   readonly isPending: boolean;
@@ -29,7 +30,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
     gcTime: 0,
   });
 
-  const records = actions.isError ? undefined : actions.data;
+  const records = actions.isError ? undefined : actions.data?.filter(isConversationAction);
 
   return (
     <div aria-label="Stop the conversation" className={group} role="group">

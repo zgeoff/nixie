@@ -201,6 +201,7 @@ test('it holds the stop until the actions it cancels load, and loads them again 
   ctx.updateActivity([
     buildMockActionRecord({
       operation: 'mail.send',
+      cause: [ctx.conversation],
       sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
     }),
   ]);
@@ -212,13 +213,21 @@ test('it holds the stop until the actions it cancels load, and loads them again 
   expect(rendered.getByRole('button', { name: 'Stop the conversation' })).toBeEnabled();
 });
 
-test('it holds the conversation, stops the sends it listed, and ends each timer that would wake it', async () => {
+test('it holds the conversation, stops its own sends that it listed, and ends each timer that would wake it', async () => {
   const ctx = setupTest();
 
   ctx.updateActivity([
     buildMockActionRecord({
+      id: 'action-1',
       operation: 'mail.send',
+      cause: [ctx.conversation],
       sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+    buildMockActionRecord({
+      id: 'action-2',
+      operation: 'calendar.create',
+      cause: [{ type: 'threads.thread', id: 'task-1' }],
+      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued', sources: [] }],
     }),
   ]);
 

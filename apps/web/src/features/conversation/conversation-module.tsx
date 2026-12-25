@@ -30,6 +30,7 @@ export const conversationModule: WebModule<'conversation'> = {
   describeForget: describeMessageForget,
   describeFile: describeConversationFile,
   erasingOperations: ['conversation.forget'],
+  timerTriggers: ['conversation.quiet'],
   sends: [buildMessageSend('conversation.post', buildPostInput)],
   Provider: ConversationProvider,
 };

@@ -17,8 +17,9 @@ export interface TurnsRequest {
 
 const MOST_TURNS = 200;
 
-// The turns that ended after a time or are still open, and that began before another, oldest first,
-// and the newest 200 at most. It opens no payload, and reads only the records of those turns.
+// The turns that ended after a time, began at it or are still open, and that began before another,
+// oldest first, and the newest 200 at most. So of two stretches that meet at a time, a turn that both
+// began and ended there is in the later one. It opens no payload.
 export async function readTurns(
   tx: ReadTx<LoopScope>,
   request: TurnsRequest,
@@ -42,7 +43,13 @@ export async function readTurns(
   const turns = collectTurns(records, failedBefore);
 
   return turns
-    .filter((turn) => request.untilMs === undefined || turn.startedAtMs < request.untilMs)
+    .filter(
+      (turn) =>
+        (turn.endedAtMs === null ||
+          turn.endedAtMs > request.sinceMs ||
+          turn.startedAtMs >= request.sinceMs) &&
+        (request.untilMs === undefined || turn.startedAtMs < request.untilMs),
+    )
     .slice(-MOST_TURNS);
 }
 
@@ -65,8 +72,8 @@ async function readEndSeq(tx: ReadTx<LoopScope>, request: TurnsRequest): Promise
   return end?.seq ?? Number.MAX_SAFE_INTEGER;
 }
 
-// The end of the last turn that the read leaves out: the newest one that ended by the time, or the
-// one just before the newest 200.
+// The end of the last turn that the read can leave out unread: the newest one that ended before the
+// time, or the one just before the newest 200.
 async function readStartSeq(
   tx: ReadTx<LoopScope>,
   request: TurnsRequest,
@@ -82,7 +89,7 @@ async function readStartSeq(
     .limit(MOST_TURNS + 1)
     .execute();
 
-  return ends.find((end, index) => end.at_ms <= request.sinceMs || index === MOST_TURNS)?.seq ?? 0;
+  return ends.find((end, index) => end.at_ms < request.sinceMs || index === MOST_TURNS)?.seq ?? 0;
 }
 
 async function readFailedBefore(

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isRecord } from '@zgeoff/std';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
@@ -66,6 +67,23 @@ function setupTest() {
     startMs,
     stub,
     user: userEvent.setup(),
+
+    // Answers with a full newest page, and with one message before it.
+    updatePages: () => {
+      stub.updateValueByInput('conversation.read', (input) =>
+        isRecord(input) && input['newest'] === true
+          ? Array.from({ length: 100 }, (_, index) =>
+              buildMockMessage({ messageID: `new-${index}`, atMs: startMs + index }),
+            )
+          : [
+              buildMockMessage({
+                messageID: 'old-0',
+                atMs: startMs - 5000,
+                text: 'The first word',
+              }),
+            ],
+      );
+    },
     readList: (list: HTMLElement) =>
       [...list.querySelectorAll(':scope > li')].map((item) =>
         (item.querySelector('summary') ?? item).textContent.replace(/Forget$/u, ''),
@@ -328,29 +346,70 @@ test('it shows the records that a turn wrote while the switch was off once you t
 test('it reads the turns of each earlier page of messages by that page alone', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue(
-    'conversation.read',
-    Array.from({ length: 100 }, (_, index) =>
-      buildMockMessage({ messageID: `new-${index}`, atMs: ctx.startMs + index }),
-    ),
-  );
+  ctx.updatePages();
 
   const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
-
-  await page.rendered.findAllByText('Hello');
-
-  ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({ messageID: 'old-0', atMs: ctx.startMs - 5000, text: 'The first word' }),
-  ]);
 
   await page.rendered.findByText('The first word');
 
   await waitFor(() => {
     expect(
       ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input),
-    ).toIncludeAllMembers([
+    ).toIncludeSameMembers([
       { threadID: 'conversation', sinceMs: ctx.startMs },
       { threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs },
     ]);
   });
+});
+
+test('it shows that an old card was answered on an earlier page', async () => {
+  const ctx = setupTest();
+
+  const updateActivity = (result: 'asked' | 'done'): void => {
+    ctx.stub.updateValue('kernel.activity', {
+      records: [
+        buildMockActionRecord({
+          id: 'action-1',
+          atMs: ctx.startMs - 4000,
+          result,
+          summary: { sentence: 'Test the soil of the ferns', fields: [] },
+        }),
+      ],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    });
+  };
+
+  updateActivity('asked');
+
+  ctx.updatePages();
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: ctx.startMs - 4500,
+      endedAtMs: ctx.startMs - 3000,
+      replyID: null,
+      tools: [{ name: 'garden_soil', outcome: 'asked', actionID: 'action-1' }],
+      shownItems: [],
+    }),
+  ]);
+
+  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 1.5s');
+
+  await ctx.user.click(line);
+  await page.rendered.findByText('Test the soil of the ferns → asked');
+
+  page.open();
+
+  updateActivity('done');
+
+  page.tell(buildMockWireEvent({ eventKind: 'kernel.answered' }));
+
+  const answered = await page.rendered.findByText('Test the soil of the ferns → done');
+
+  expect(answered).toBeInTheDocument();
 });

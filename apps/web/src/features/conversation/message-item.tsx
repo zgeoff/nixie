@@ -49,7 +49,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   if (message.state === 'fresh-start') {
-    return <FreshStartLine atMs={message.atMs} />;
+    return <FreshStartLine atMs={message.atMs} messageID={message.messageID} />;
   }
 
   return (

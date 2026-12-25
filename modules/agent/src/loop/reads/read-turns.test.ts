@@ -11,6 +11,30 @@ async function setupTest(options: GardenOptions = {}) {
   return ctx;
 }
 
+test('it reads a turn that began and ended at the time where 2 stretches meet in the later one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  await ctx.say('First.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const meetMs = ctx.clock.now();
+
+  await ctx.say('Second.');
+  await ctx.settle();
+
+  const earlier = await ctx.readTurns(0, meetMs);
+  const later = await ctx.readTurns(meetMs);
+
+  expect({ earlier, later }).toMatchObject({
+    earlier: { value: [{ startedAtMs: meetMs - 1000, endedAtMs: meetMs - 1000 }] },
+    later: { value: [{ startedAtMs: meetMs, endedAtMs: meetMs }] },
+  });
+});
+
 test('it tells what a turn did, with no words', async () => {
   const ctx = await setupTest();
 

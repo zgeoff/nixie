@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import { STOPPED_KIND, STOP_SUBJECT_TYPE } from '../constants.ts';
-import { stopInput, stopOutput } from '../schema/stop-input.ts';
+import { stopInput } from '../schema/stop-input.ts';
+import { stopOutput } from '../schema/stop-output.ts';
 import type { ChatKit } from '../types.ts';
 import type { ChatThread } from './types.ts';
 

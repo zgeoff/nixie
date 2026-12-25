@@ -1,4 +1,5 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
@@ -25,8 +26,8 @@ const turnsKey = [...buildOperationKey('agent.turns'), 'windows'];
 const earlierActionsKey = ['earlier-turn-actions'];
 
 // The turns of each stretch of time that the page shows, oldest first, with what nixie recorded of
-// their tools. Only the newest stretch reads again as its turns go on. Its records read again on any
-// event, as all activity does, and the earlier ones after a forget, which may take their words.
+// their tools. The newest stretch reads again as its turns go on. The records of an earlier one read
+// again while one is unfinished, and after a forget, which may take their words.
 export function useTurns(windows: readonly TurnWindow[], isReady: boolean): TurnsView {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -73,8 +74,11 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       }),
       feed.addReader({
         operation: 'kernel.activity',
-        shouldRead: (event) => event.eventKind === ERASED_EVENT_KIND,
-        read: () => readAgain(queryClient, earlierActionsKey),
+        shouldRead: () => true,
+        read: (event) =>
+          event === null || event.eventKind === ERASED_EVENT_KIND
+            ? readAgain(queryClient, earlierActionsKey)
+            : readUnfinishedAgain(queryClient),
       }),
     ];
 
@@ -104,4 +108,21 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       }
     },
   };
+}
+
+const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([
+  'preparing',
+  'asked',
+  'sending',
+]);
+
+// Reads the earlier records again where one still waits, such as for your answer to its card.
+async function readUnfinishedAgain(queryClient: QueryClient): Promise<boolean> {
+  const unfinished = queryClient
+    .getQueriesData<readonly ActionRecord[]>({ queryKey: earlierActionsKey })
+    .filter(([, records]) => records?.some((record) => unfinishedResults.has(record.result)));
+
+  const reads = await Promise.all(unfinished.map(([key]) => readAgain(queryClient, key)));
+
+  return reads.every(Boolean);
 }

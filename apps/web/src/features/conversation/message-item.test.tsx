@@ -236,7 +236,7 @@ test("it shows each module's line once a message is forgotten, and not before", 
   expect(line).toBeInTheDocument();
 });
 
-test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {
+test('it draws a fresh start as a line that a link can open, with its time and no speaker or Forget button', () => {
   const stub = buildStubNixie({});
   const atMs = 1_800_000_000_000;
 
@@ -260,10 +260,12 @@ test('it draws a fresh start as a line with its time, and no speaker or Forget b
   });
 
   expect({
+    anchor: rendered.getByRole('listitem').id,
     item: rendered.getByRole('listitem').textContent,
     line: rendered.getByRole('note').textContent,
     buttons: rendered.queryAllByRole('button'),
   }).toStrictEqual({
+    anchor: 'message-msg-1',
     item: `Started fresh at ${time}`,
     line: `Started fresh at ${time}`,
     buttons: [],

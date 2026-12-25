@@ -65,6 +65,8 @@ test.each([
       { start: 6, end: 9, source: 'copied' },
     ],
   ],
+  ['a span that starts inside a character', [{ start: 0.5, end: 5, source: 'pasted' }]],
+  ['a span that starts before the text', [{ start: -1, end: 5, source: 'pasted' }]],
   ['no list of spans', 'all'],
 ])('it counts all of the text as typed when a copy holds %s', (_case, pasted) => {
   const text = JSON.stringify({

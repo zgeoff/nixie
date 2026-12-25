@@ -7,7 +7,8 @@ import { buildSpanState } from './build-span-state.ts';
 import { EMPTY_DRAFT, PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
 import { FilePickers } from './file-pickers.tsx';
 import { readAttachedFiles } from './read-attached-files.ts';
-import { readPicture as readInBrowser } from './read-picture.ts';
+import { readPicture } from './read-picture.ts';
+import { readRecording } from './read-recording.ts';
 import { toComposedMessage } from './to-composed-message.ts';
 import type { AttachedFile, ComposedMessage, Draft } from './types.ts';
 import { usePendingInput } from './use-pending-input.ts';
@@ -25,6 +26,9 @@ export interface ComposerProps {
 
   // opens a picture as this browser can, when left out
   readonly readPicture?: (file: File) => Promise<File>;
+
+  // decodes a recording as this browser can, when left out
+  readonly readRecording?: (file: File) => Promise<File>;
 }
 
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
@@ -68,7 +72,8 @@ export function Composer(props: ComposerProps): ReactNode {
       picked,
       attached: props.draft.files,
       canListen: props.canListen,
-      readPicture: props.readPicture ?? readInBrowser,
+      readPicture: props.readPicture ?? readPicture,
+      readRecording: props.readRecording ?? readRecording,
     });
 
     setOpening((count) => count - 1);

@@ -53,14 +53,18 @@ function parsePasted(value: unknown): UnsentMessage['pasted'] {
 
   const spans = stored.flatMap((span) =>
     isRecord(span) &&
-    typeof span['start'] === 'number' &&
-    typeof span['end'] === 'number' &&
+    isPlace(span['start']) &&
+    isPlace(span['end']) &&
     isOneOf(span['source'], pastedSources)
       ? [{ start: span['start'], end: span['end'], source: span['source'] }]
       : [],
   );
 
   return spans.length === stored.length ? spans : [];
+}
+
+function isPlace(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function parseAbout(value: unknown): UnsentMessage['about'] {

@@ -15,6 +15,7 @@ function setupTest(props: Partial<StatefulComposerProps> = {}) {
       canListen
       onSend={onSend}
       readPicture={(file) => Promise.resolve(file)}
+      readRecording={(file) => Promise.resolve(file)}
       {...props}
     />,
     { nixie: buildStubNixie({}).nixie },
