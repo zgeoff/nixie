@@ -1343,7 +1343,12 @@ test.each([
 
 test.each([
   { title: 'at a price that nixie knows', effects: ['wallet.pay'], price: 900, kind: 'allow' },
-  { title: 'at no price that nixie knows', effects: ['wallet.pay'], price: null, kind: 'ask' },
+  {
+    title: 'with no exchange rate',
+    effects: ['wallet.pay', 'wallet.unclear-total'],
+    price: null,
+    kind: 'ask',
+  },
   {
     title: 'that may be the second for one purchase',
     effects: ['wallet.pay', 'wallet.repeat-unconfirmed'],

@@ -13,6 +13,7 @@ lists what nixie bought.
   nixie asks before an equal payment, on a card that names the unconfirmed one.
 - locked: nixie waits for the user to approve a payment with a locked card, which takes one passkey
   tap.
+- no-rate: nixie asks before a payment in a currency that it has no exchange rate for.
 - refusal: nixie types nothing when the amount isn't the page's total, or when the page has no card
   field.
 - page: "Wallet" shows a month's total for each card and each shop, then the purchases. "Never
@@ -55,6 +56,12 @@ bun verify db query "select shop, status, amount_micros, charged_micros from wal
 For a bank's check, queue the same reply with the address
 `https://tide-shop.example/checkout?way=bank`. The check shows for 8 seconds, and the payment ends
 as paid.
+
+For a payment with no exchange rate, queue the first reply with the address
+`https://tide-shop.example/checkout?currency=GBP` and the currency `GBP`, because the test build has
+a rate for the euro alone. A card waits, though "Reef card" is unlocked and a starter rule allows
+payments. Read `https://tide-shop.example/charges` before and after you reject it, and check that
+the count is the same.
 
 For a locked card, set up locks and lock "Reef card" as the
 [locked-secrets map](feature-locked-secrets.md) says. Queue the payment, and a reply for the turn

@@ -319,6 +319,66 @@ test('it pays with a locked card once one tap approves the payment, and not befo
   });
 });
 
+test('it asks before a payment with no exchange rate, with the starter rules as they ship', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-no-rate-'));
+
+  // no site of exchange rates answers this nixie
+  const journey = await startComputerJourney({
+    store: await writeInstalledStore(folder),
+    clock: systemClock,
+    webDir: null,
+    replies: [],
+  });
+
+  onTestFinished(async () => {
+    await journey.stop();
+
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const nixie = journey.nixie;
+  const site = createCheckoutSite(journey.desktop);
+
+  const session = await signInDevice(nixie, 'Greenhouse tablet');
+
+  const you = nixie.youOn(session.sessionID);
+
+  const added = await you.act('vault.add', {
+    kind: 'card',
+    label: 'Garden card',
+    number: '4000 0000 0000 0002',
+    expiry: '09/31',
+    code: '123',
+  });
+
+  invariant(added.kind === 'done', `the card ended ${added.kind}`);
+
+  const assistant = nixie.host.capability(
+    nixie.actors.assistant,
+    ['computer.browser-open', 'wallet.pay'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const opened = await assistant.act('computer.browser-open', { url: site.address });
+
+  invariant(opened.kind === 'done', `the page ended ${opened.kind}`);
+
+  const paid = await assistant.act('wallet.pay', {
+    viewID: opened.value.viewID,
+    submit: 'E7',
+    amount: { value: '12.50', currency: 'EUR' },
+    item: 'two trays of seedlings',
+  });
+
+  const listed = await you.act('kernel.questions', { state: 'open' });
+
+  expect({ paid, listed, charges: site.charges }).toMatchObject({
+    paid: { kind: 'asked' },
+    listed: { value: [{ description: { kind: 'drawn' } }] },
+    charges: [],
+  });
+});
+
 test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
   const notified = await startNotifiedNixie();
   const phone = await notified.addBrowser('Potting shed phone');

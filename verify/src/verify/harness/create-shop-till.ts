@@ -6,9 +6,9 @@ const BANK_HOST = 'tide-bank.example';
 const BANK_CHECK = `<title>Your bank</title>
 <h1>Your bank checks this payment</h1>`;
 
-// The shop's checkout, for as long as one check runs. It takes 8.00 EUR from whatever card it gets,
-// and counts each time that it was paid. The way that the address names says what comes after:
-// nothing, a bank's check, or no answer at all.
+// The shop's checkout, for as long as one check runs. It takes 8.00 from whatever card it gets, in EUR
+// or the currency that the address names, and counts each time that it was paid. The way in the address
+// says what comes after: nothing, a bank's check, or no answer at all.
 export function createShopTill() {
   const charges: string[] = [];
 
@@ -22,7 +22,12 @@ export function createShopTill() {
       }
 
       if (url.pathname === '/checkout') {
-        return buildShopPage(renderCheckout(url.searchParams.get('way') ?? 'plain'));
+        return buildShopPage(
+          renderCheckout(
+            url.searchParams.get('way') ?? 'plain',
+            url.searchParams.get('currency') ?? 'EUR',
+          ),
+        );
       }
 
       if (url.pathname === '/receipt') {
@@ -48,10 +53,10 @@ export function createShopTill() {
   };
 }
 
-function renderCheckout(way: string): string {
+function renderCheckout(way: string, currency: string): string {
   return `<title>Pay the tide shop</title>
 <h1>Pay for your tide table</h1>
-<p>Total: 8.00 EUR</p>
+<p>Total: 8.00 ${Bun.escapeHTML(currency)}</p>
 <form action="/pay" method="post">
   <input type="hidden" name="way" value="${Bun.escapeHTML(way)}">
   <p><label>Card number <input name="number" autocomplete="cc-number"></label></p>

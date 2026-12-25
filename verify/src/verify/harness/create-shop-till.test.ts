@@ -24,6 +24,18 @@ function setupTest() {
   };
 }
 
+test('it asks for the currency that the address names, and for euros otherwise', async () => {
+  const ctx = setupTest();
+
+  const plain = await ctx.readText('https://tide-shop.example/checkout');
+  const named = await ctx.readText('https://tide-shop.example/checkout?currency=GBP');
+
+  expect([plain, named]).toStrictEqual([
+    expect.stringContaining('Total: 8.00 EUR'),
+    expect.stringContaining('Total: 8.00 GBP'),
+  ]);
+});
+
 test('it leads to a receipt that repeats the card', async () => {
   const ctx = setupTest();
 
