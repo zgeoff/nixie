@@ -92,7 +92,7 @@ test('it follows a redirect to a host with a user name and a dot at its end, and
     { text: 'High water is at 6.' },
   );
 
-  ctx.writeRedirect('tides.test/spring', ctx.toURL('gate:marrow@quay.test./in'));
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('marrow@quay.test./in'));
   ctx.writePage('quay.test/in', '<article><p>High water at 6.</p></article>');
 
   await ctx.ask('When is high water?');
@@ -223,9 +223,7 @@ test('it refuses an address whose login has the shape of a key that nixie does n
   const ctx = await startWebJourney();
 
   const key = `ghp_${buildKey('alphanumeric', 36)}`;
-
-  const toKeyURL = (address: string) =>
-    ctx.toURL(address).replace('http://', `http://gate:${key}@`);
+  const toKeyURL = (address: string) => ctx.toURL(address).replace('http://', `http://${key}@`);
 
   ctx.script(
     { toolUses: [{ name: 'web_fetch', input: { url: toKeyURL('quay.test/in') } }] },
@@ -252,7 +250,7 @@ test('it refuses an address whose login has the shape of a key that nixie does n
 test('it refuses an address whose login is a key only at its own site', async () => {
   const ctx = await startWebJourney();
 
-  const url = `https://gate:AKCp${buildKey('alphanumeric', 69)}@harbour.jfrog.io/spring`;
+  const url = `https://AKCp${buildKey('alphanumeric', 69)}@harbour.jfrog.io/spring`;
 
   ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'It holds a key.' });
 
@@ -263,23 +261,58 @@ test('it refuses an address whose login is a key only at its own site', async ()
   expect(result).toInclude('the address holds a secret (artifactory-api-key)');
 });
 
-test.each(['gate@', 'gate:marrow@'])(
-  'it opens an address with the ordinary login %s',
-  async (login) => {
-    const ctx = await startWebJourney();
+test('it opens an address with a user name alone', async () => {
+  const ctx = await startWebJourney();
 
-    const url = ctx.toURL('tides.test/spring').replace('http://', `http://${login}`);
+  const url = ctx.toURL('tides.test/spring').replace('http://', 'http://gate@');
 
-    ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'High at 6.' });
-    ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'High at 6.' });
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
 
-    await ctx.ask('When is high water?');
+  await ctx.ask('When is high water?');
 
-    const result = await ctx.waitForResult(2);
+  const result = await ctx.waitForResult(2);
 
-    expect(result).toInclude('High water at 6.');
-  },
-);
+  expect(result).toInclude('High water at 6.');
+});
+
+test.each([
+  ['an ordinary name and password', 'gate:marrow'],
+  [
+    'the account and the token of a phone service',
+    `AC${buildKey('hex', 32)}:${buildKey('hex', 32, 2)}`,
+  ],
+])('it refuses an address with %s, asked for, redirected to or behind a link', async (_, login) => {
+  const ctx = await startWebJourney();
+
+  const url = ctx.toURL('quay.test/in').replace('http://', `http://${login}@`);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/links') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }] },
+    { text: 'Each address holds a password.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', url);
+  ctx.writePage('tides.test/links', `<article><p><a href="${url}">Quay</a></p></article>`);
+
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+  const linked = await ctx.waitForResult(5);
+
+  expect({ asked, redirected, linked, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (generic-credential-uri)'),
+    redirected: expect.stringContaining(
+      'redirected to an address that holds a secret (generic-credential-uri)',
+    ),
+    linked: expect.stringContaining('the address holds a secret (generic-credential-uri)'),
+    requests: ['tides.test/spring', 'tides.test/links'],
+  });
+});
 
 test('it opens no address whose login you saved as the search key before you approved the fetch', async () => {
   const ctx = await startWebJourney();
