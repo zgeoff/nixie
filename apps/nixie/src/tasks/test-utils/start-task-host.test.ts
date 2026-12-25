@@ -6987,7 +6987,7 @@ test('it gives a task no other account once the only one it has is gone', async 
   });
 });
 
-test('it refuses an account that nobody connected before it asks you, and makes no task', async () => {
+test('it refuses an account that nobody connected before it asks you, and names those that would do', async () => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
 
   ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 });
@@ -7007,7 +7007,10 @@ test('it refuses an account that nobody connected before it asks you, and makes 
     asked: await ctx.readQuestions(),
     tasks: await ctx.readTasks(),
   }).toStrictEqual({
-    told: expect.objectContaining({ isError: true, text: expect.stringContaining('Green box') }),
+    told: expect.objectContaining({
+      isError: true,
+      text: 'There is no account Green box that this task may be given. A task may have: Red box.',
+    }),
     asked: [],
     tasks: [],
   });
