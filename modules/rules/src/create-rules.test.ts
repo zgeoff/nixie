@@ -2186,7 +2186,10 @@ test('it asks about a payment with an unknown price under a rule that asks above
     reason: {
       text: 'the rule big payments asks before wallet.pay',
       credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
-      detail: { answerTakes: 'none', held: { by: 'ask-rule', rule: 'big payments' } },
+      detail: {
+        answerTakes: 'none',
+        held: { by: 'ask-rule', rule: 'big payments', effects: ['wallet.pay'] },
+      },
     },
   });
 });
