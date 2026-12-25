@@ -75,8 +75,9 @@ bun verify browser click --role button --name Undo
 
 To see a card follow a send, write a rule that asks before each fetch of
 `https://tides.example/slow`, and queue that fetch, as the [web map](feature-web.md) says. The page
-takes 8 seconds to answer. Read the card's ID, press "Approve", and open `/approvals/<question ID>`
-at once. The card there says that nixie is sending it, then how the send ended:
+takes 8 seconds to answer. Read the card's ID with the query below, press "Approve", and open
+`/approvals/<question ID>` at once. The card there says that nixie is sending the fetch, then how
+the send ended.
 
 ```wringer
 bun verify db query "select question_id from kernel_questions where state = 'open'"
