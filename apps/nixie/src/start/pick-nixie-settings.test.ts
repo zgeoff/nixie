@@ -75,6 +75,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -109,6 +110,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -139,6 +141,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -238,6 +241,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -274,6 +278,7 @@ test("it reads what a start's network may reach", () => {
       },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -292,6 +297,42 @@ test('it hands a start the limits of web search and fetch', () => {
 
   expect(picked).toMatchObject({
     settings: { web: { limits: { copyMs: 0 }, search: { dollars: 0.015 } } },
+  });
+});
+
+test('it hands a start how the mailbox runs, and how waits wake a thread', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_MAIL_HOST_POLL_INTERVAL: '5s',
+      NIXIE_WAKE_RULES_WINDOW: '1h',
+      NIXIE_WAKE_RULES_REPLY_EXPIRY: '2h',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    settings: {
+      mail: { hostPollIntervalMs: 5000 },
+      wakes: { windowMs: 3_600_000, replyExpiryMs: 7_200_000 },
+    },
+  });
+});
+
+test('it refuses to start with a window that outlasts the time of a reply', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WAKE_RULES_WINDOW: '8d',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'usage',
+    issue: 'NIXIE_WAKE_RULES_WINDOW must be at most NIXIE_WAKE_RULES_REPLY_EXPIRY',
   });
 });
 
@@ -320,6 +361,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
@@ -484,6 +526,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -567,6 +610,7 @@ test('it installs with model and serve settings set, since install runs and serv
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -632,6 +676,7 @@ test.each([
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -678,6 +723,7 @@ test('it installs with a code image and no model, since install reads neither', 
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       texts: { pollIntervalMs: 20_000, providerURL: 'https://api.twilio.com' },
       web: { limits: {}, search: {} },
+      mail: {},
       ruleSettings: RULE_SETTINGS,
     },
   });

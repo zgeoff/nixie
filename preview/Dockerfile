@@ -22,8 +22,10 @@ COPY . .
 # a bundle cannot inline a native addon, so onnxruntime-node sits beside the test build with its
 # linux-x64 binary and the one package it loads. The web client's styles come from Panda's codegen,
 # which the install skips with its scripts. The installed packages go in the same step, because a
-# later one could not take them out of the image
-RUN bun install --frozen-lockfile --ignore-scripts \
+# later one could not take them out of the image. The download cache is a mount, so a later build on
+# the same host downloads no package again
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+  bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/test-utils/recover/write-fault-build.ts \
   && bun build preview/run-preview.ts --target bun --outfile preview/dist/run-preview.js \
   && (cd apps/web \
@@ -36,7 +38,7 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && cp -r "$ORT/package.json" "$ORT/dist" "$OUT/onnxruntime-node/" \
   && cp -r "$ORT/bin/napi-v6/linux/x64" "$OUT/onnxruntime-node/bin/napi-v6/linux/" \
   && cp -r "$COMMON/package.json" "$COMMON/dist" "$OUT/onnxruntime-common/" \
-  && rm -rf node_modules /root/.bun/install/cache \
+  && rm -rf node_modules \
   && groupadd --gid 10001 nixie \
   && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/nixie --shell /usr/sbin/nologin nixie \
   && mkdir /data \
