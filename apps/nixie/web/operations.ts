@@ -6487,7 +6487,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
+    // Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each instance, and the name of the layout when only a saved one puts it there. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
     // effects: screens.list-widgets
     readonly 'screens.list-widgets': {
       readonly input: {
@@ -6511,7 +6511,12 @@ declare module '@heynixie/contract' {
           readonly name: string;
           readonly inputs: Readonly<Record<string, unknown>>;
           readonly isRetired: boolean;
-          readonly screenIDs: readonly string[];
+          readonly placements: readonly {
+            // field: id of screens.screen
+            readonly screenID: string;
+            readonly region: string;
+            readonly layout: string | null;
+          }[];
         }[];
       }[];
       readonly refusal: never;
@@ -6827,7 +6832,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
     // effects: screens.restore-layout
     readonly 'screens.restore-layout': {
       readonly input: {
@@ -6859,7 +6864,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
+    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. Retire each instance of a widget before the widget. It refuses an instance that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
     // effects: screens.retire
     readonly 'screens.retire': {
       readonly input: {
@@ -6930,6 +6935,7 @@ declare module '@heynixie/contract' {
           | {
               // field: file
               readonly fileID: string;
+              readonly fit?: 'whole' | 'fill';
             }
         )[];
       };

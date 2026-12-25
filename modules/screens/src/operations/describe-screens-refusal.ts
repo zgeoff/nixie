@@ -50,7 +50,8 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     )
     .with(
       { kind: 'in-use' },
-      () => 'It is still on a screen or in a saved layout. Take it out of each place first.',
+      () =>
+        'It is still in use. Take each instance off its screens and out of its saved layouts, then retire it, before you retire or forget the widget.',
     )
     .with({ kind: 'list-changed' }, () => 'The widget changed since you looked. Look again.')
     .with({ kind: 'not-shown-now' }, () => 'The screen shows something else by now.')

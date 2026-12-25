@@ -165,7 +165,7 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
 // The screens that have the instance, each once, such as on the screen Hallway tablet.
 function listScreenWords(places: readonly Place[], instanceID: string): readonly string[] {
   const words = places
-    .filter((place) => place.kind === 'screen' && place.instanceID === instanceID)
+    .filter((place) => place.layout === null && place.instanceID === instanceID)
     .map((place) => place.words);
 
   return [...new Set(words)];

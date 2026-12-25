@@ -67,7 +67,7 @@ test('it refuses a layout that was saved on another screen', async () => {
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'missing' } });
 });
 
-test('it keeps a widget from being retired while a saved layout holds it', async () => {
+test('it keeps an instance from being retired while a saved layout holds it', async () => {
   const ctx = await setupTest();
   const tides = await ctx.addWidget();
 
@@ -77,11 +77,11 @@ test('it keeps a widget from being retired while a saved layout holds it', async
 
   await ctx.conversation.run('screens.set-layout', { screenID: ctx.deskTab.screenID, clear: true });
 
-  const refused = await ctx.conversation.act('screens.retire', { widgetID: tides.widgetID });
+  const refused = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
 
   await ctx.conversation.run('screens.remove-layout', { layoutID });
 
-  const retired = await ctx.conversation.act('screens.retire', { widgetID: tides.widgetID });
+  const retired = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
 
   expect([refused, retired]).toMatchObject([
     {
