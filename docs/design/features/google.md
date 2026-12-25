@@ -91,8 +91,8 @@ export function createGoogle(options: GoogleOptions) {
   const kit = defineFeature<GoogleTables>()({
     name: 'google',
     subjects: {
-      client: { shortIDPrefix: 'gcl', neverForgotten: true },
-      account: { shortIDPrefix: 'gac', neverForgotten: true }, // forget-account ends the grant too
+      client: { shortIDPrefix: 'gcl', forget: 'never' },
+      account: { shortIDPrefix: 'gac', forget: 'never' }, // forget-account ends the grant too
       message: { shortIDPrefix: 'gms' },
       thread: { shortIDPrefix: 'gth' },
       draft: { shortIDPrefix: 'gdr' },
@@ -113,7 +113,7 @@ export function createGoogle(options: GoogleOptions) {
       files: files.use(),
       html: sandboxes.disposable({
         name: 'html',
-        image: options.htmlImage,
+        image, // this and the limits come from options.reader. With no reader, html is left out
         limits,
         network: 'none',
       }),
@@ -136,7 +136,9 @@ interface GoogleOptions {
     [action: ActionOrigin, read: { text: string; links: readonly string[] }],
     string | null
   > | null;
-  htmlImage: string;
+  // The port of libs/page-text, which turns HTML into text and links. Mail and web take the same one.
+  // Null in a nixie without sandboxes: a mail that has only HTML then answers `unsupported`
+  reader: PageReader | null;
   // From the settings file
   gmailPollIntervalMs: number;
   breakNoticeMs: number;
@@ -179,7 +181,8 @@ const google = createGoogle({
   runType: tasked.runType,
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
-  // …the image, and the four times from the settings file
+  reader, // adapters/page-reader, which web and mail get too
+  // …and the four times from the settings file
 });
 createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
 createHealth({ checks: [google.check, …] });
@@ -228,7 +231,7 @@ account's state again before each request, and throws `SendRefusedError` when it
 | `mail-read` (`gmail_read`)                       | `messageID` or `draftID`, `part`                                                                 | Text in parts, with links as link IDs. HTML is turned into text in the sandbox when the mail has no plain text. Lists up to 50 attachments     |
 | `mail-read-attachment` (`gmail_read_attachment`) | `messageID`, `attachmentID`, `part`                                                              | Text in parts, or a picture in `field.file({ isShown: true })`. Up to 25 MiB. Another type returns its name, type and size, with `unsupported` |
 | `mail-label` (`gmail_label`)                     | `threadIDs` 1 to 50, `add` and `remove` up to 20 each                                            | Undoable                                                                                                                                       |
-| `mail-draft` (`gmail_draft`)                     | as `mail-send`, or `messageID` to answer                                                         | Returns `draftID`                                                                                                                              |
+| `mail-draft` (`gmail_draft`)                     | as `mail-send`                                                                                   | Returns `draftID`                                                                                                                              |
 | `mail-send` (`gmail_send`)                       | `to`, `cc`, `bcc` (20 in all), `subject` to 989, `text` to 100,000, `html`, `files`, `replyWake` | Up to 10 files and 25 MiB in all. `replyWake` is a time from `1m` to `3650d`, or `off`                                                         |
 | `mail-reply` (`gmail_reply`)                     | `messageID`, `replyAll`, `text`, `html`, `files`, `replyWake`                                    | Goes to Reply-To, or else From. An answer to your own mail goes to its To. Your own address is left out, and nobody left is refused            |
 | `mail-send-draft` (`gmail_send_draft`)           | `draftID`                                                                                        | Its card shows the whole draft as nixie last read it. The draft is removed once it went                                                        |

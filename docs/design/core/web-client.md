@@ -89,6 +89,10 @@ interface WebModule<Feature extends string> {
     read: ReadAct,
   ) => Promise<{ label: string; to?: string } | null>;
 
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  markFiles?: (files: readonly ListedFile[], read: ReadAct) => Promise<ReadonlyMap<string, string>>;
+
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readZone?: (read: ReadAct) => Promise<string>;
 }
@@ -118,7 +122,7 @@ interface ForgetDescription<Feature extends string> {
 
   // The action to run in place of a plain forget, when what you forget was made together with more: the
   // code run, for a file it sent. The page takes it from the module that owns the subject, or else from
-  // the one that owns madeWith.
+  // the one that owns madeWith. For an action, which no module owns, it takes it from any module.
   forget?: ForgetCall<Feature>;
 
   // What the subject was made with, from the module that owns the subject.
@@ -137,6 +141,16 @@ type ForgetCall<Feature extends string> = {
 // In the component that shows the thread. nixie counts you as watching it for as long as the component
 // is on the page and the page is on screen. A page without it shows no thread.
 useShownThread('conversation');
+```
+
+### Thumbnails
+
+```tsx
+// Loads once it is seen, and draws nothing for a file with no thumbnail. The files and images pages
+// use it.
+<Thumbnail fileID="fle_8d1c" alt="chart.png" />;
+
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // the bytes of the server's thumbnail
 ```
 
 ### Calls and their types
@@ -242,7 +256,9 @@ type UnsentState =
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the one described
-  by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`.
+  by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`. No module owns
+  an action, so for one the page takes the `forget` that any module describes, such as the code
+  module's for a code run. When two modules describe one, the page forgets nothing and says why.
 - The confirmation lists what else the forget takes. After the forget, each module can add one line
   through `AfterForget`, and the page offers nothing more.
 - The files module owns every file and names no feature. For a file that a code run wrote, it gives
@@ -378,7 +394,8 @@ The vault's module does all of this. The system half of the client knows nothing
    where somebody is acting, as in `you.act` and `step.act`.
 2. Add `usePress` with taps, once the server takes a `clientActionID`.
 3. Add stored unsent messages, then one sender for all tabs.
-4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.
+4. Take the `forget` that a module describes for an action. Then add `markFiles`, `Thumbnail` and
+   the `size` option of `openFile`.
 5. Add the vault's module, once the vault has locks.
 
 **Write these tests first:**

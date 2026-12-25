@@ -389,8 +389,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
 - A profile that no role names stays behind, and the import names it in its report.
-- A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
-  import can't choose such a model, so it reports the choice, and you choose again.
+- A stored choice of a model that neither the provider nor you list stays, and waits with
+  `model-gone`. The import types in a model that the provider doesn't list, with v1's window and
+  prices, through [`models.set-model`](../features/models.md#a-model-that-isnt-on-the-list-new).
 - The import brings no key. It names each provider to connect, and reports what has no place here,
   such as a model at home, which only the deployment sets.
 
@@ -424,7 +425,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - **A task whose sign-in ended waits.** Turned down: failing, where you'd have to start each one
   again.
 - **Adapters list the models.** Turned down: asking each provider for its list, which gives no
-  price. A model newer than the release can't be picked until the next one.
+  price. You type in a model that is newer than the release, with `models.set-model`.
 - **Assumes that OpenRouter's Messages API works with tools for each model.** In December 2026, 392
   of its 412 models were listed for another API. The builder tries a tool use and its result on each
   model, and the adapter leaves out one that fails.

@@ -305,7 +305,8 @@ holds the photo, so it uploads again and sends the same message.
 
 - The distribution offers `files.list` to you alone.
 - No table holds a file name. The list opens the sealed records of one page, in one read.
-- A damaged record lists its file with no name, and the rest of the page still loads.
+- A list leaves out a file whose record is damaged, and the rest of the page still loads. A read
+  that names a `file` or `madeWith` gives it with no name.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
 - The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
@@ -397,7 +398,7 @@ No part of this service calls an outside service.
   you.
 - After a forget of the message, the next request has no picture, the list has no row, and the
   storage has no bytes.
-- A file whose record is damaged is listed with no name, and a conversation that mentions it answers
-  its next message.
+- A file whose record is damaged is left out of the list, and a conversation that mentions it
+  answers its next message.
 - A cut of a 25-million-pixel picture blocks the event loop for less than 50 ms.
 - A search of the log finds the name of an upload in no action, card or activity row.

@@ -34,6 +34,8 @@ await you.act('computer.hand-back', { connectionID });
 
 ## What changes from v1, and why
 
+- **The desktop starts new.** Nothing of v1's disk comes across, so you sign in to each site again.
+  This was asked for.
 - **An act names a saved view.** Reading a page saves its address, its controls and its picture, and
   the card and the rules use that copy. v1 read the live page while it prepared the card, and a rule
   can't wait for a browser. So an act is refused when its control no longer reads as in that copy.
@@ -93,9 +95,9 @@ Everything else stays as in v1. A builder could overlook these:
 const kit = defineFeature<ComputerTables>()({
   name: 'computer',
   subjects: {
-    desktop: { shortIDPrefix: 'dsk', neverForgotten: true },
+    desktop: { shortIDPrefix: 'dsk', forget: 'never' },
     view: { shortIDPrefix: 'vue' },
-    clearing: { shortIDPrefix: 'clr', neverForgotten: true }, // nixie forgets it once the site is clear
+    clearing: { shortIDPrefix: 'clr', forget: 'never' }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
   uses: {
@@ -126,6 +128,7 @@ export interface ComputerOptions {
 
   readonly wasTyped: WiredReadPort<[asked: Pick<ActionOrigin, 'cause'>, text: string], boolean>; // you typed the address
   readonly solver: ChallengeSolver | null; // null hands every challenge over to you
+  readonly passwordFieldText: string; // the app's sentence for a password field. With a vault, it names vault.sign-in
   readonly locale?: string; // the language that sites see
   readonly timeZone: () => string;
   readonly handBackAfterMs: number;
@@ -287,18 +290,18 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 
 ### The browser
 
-| Operation            | Input                                                    | What to know                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browser-open`       | `url`                                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                                                                                      |
-| `browser-navigate`   | `tabID`, `url`                                           | The same, in an open tab                                                                                                                                                |
-| `browser-reload`     | `tabID`                                                  | Never asks                                                                                                                                                              |
-| `browser-read`       | `tabID`, `as: 'text' or 'controls'`, or `viewID`, `part` | Saves a view, or gives another part of one that is saved                                                                                                                |
-| `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                         |
-| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                         |
-| `browser-close`      | `tabID`                                                  |                                                                                                                                                                         |
-| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. A read                                                                               |
-| `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                |
-| `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and names `vault.sign-in` when the control takes a password |
+| Operation            | Input                                                    | What to know                                                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser-open`       | `url`                                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                                                                                                                      |
+| `browser-navigate`   | `tabID`, `url`                                           | The same, in an open tab                                                                                                                                                                                |
+| `browser-reload`     | `tabID`                                                  | Never asks                                                                                                                                                                                              |
+| `browser-read`       | `tabID`, `as: 'text' or 'controls'`, or `viewID`, `part` | Saves a view, or gives another part of one that is saved                                                                                                                                                |
+| `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                                                         |
+| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                                                         |
+| `browser-close`      | `tabID`                                                  |                                                                                                                                                                                                         |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. A read                                                                                                               |
+| `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                                                |
+| `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
 
 - The words mark each control in its place, as in v1, such as `[E4 textbox "Search"]`, and
   `as: 'text'` leaves the marks out. When the page's own words hold `[E` and a digit, nixie takes
@@ -360,6 +363,10 @@ adapter behind this port. `captcha_solver` in the [settings file](deployment.md)
 and `capsolver` is the only one it takes. `captcha_solver_key_path` is the mounted file that holds
 its key. nixie refuses to start with one of the two settings and not the other.
 
+A solve changes the tab, so nixie sends no challenge while you hold the computer. It looks at the
+take-over again before it puts the answer in the page. When you took over meanwhile, it drops the
+answer and leaves the tab to you. After an answer it reads the page again.
+
 ```ts
 interface Challenge {
   readonly family: string; // the kind of widget
@@ -369,12 +376,18 @@ interface Challenge {
 
 interface ChallengeSolver {
   readonly host: string;
-  readonly solve: (challenge: Challenge, context: AttemptContext) => Promise<string | null>;
+  readonly solve: (challenge: Challenge, context: AttemptContext) => Promise<Solution>; // 60 seconds at most
 }
+
+type Solution =
+  | { readonly kind: 'solved'; readonly token: string }
+  | { readonly kind: 'unsupported' | 'failed' | 'timeout' | 'balance' };
 ```
 
-With no answer, or no solver, the result says that the page wants a person, and names
-`computer.hand-over`. The solver's prepaid balance is the only limit on what it costs.
+When the challenge stays, the result says that the page wants a person, and names
+`computer.hand-over`. It also says why, in v1's words: no solver is set, the kind can't be solved,
+the solve failed or took too long, or the solver's balance is out, so top it up. The solver's
+prepaid balance is the only limit on what it costs.
 
 ### Watching and taking over
 
@@ -444,6 +457,7 @@ kit.worker({
   runsWhileHeld: true,
   wakesOn: {
     kinds: ['computer.opened', 'computer.viewed', 'computer.taken-over', 'computer.asked'],
+    forgets: true, // so a forget of the last opening's conversation lets the desktop go at once
   },
   work: async ({ read }) => {
     const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
@@ -522,8 +536,9 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 
 - The tables are `computer_views`, `computer_openings`, `computer_sites_to_clear` and
   `computer_control`, which holds the take-over and the open ask.
-- A view's text and picture are files that copy the view, so forgetting the view erases both. The
-  desktop's own files stay: you delete those on the desktop.
+- A view's text and picture are files that copy the view, saved with `isListed: false`, so the Files
+  page leaves them out and forgetting the view erases both. The desktop's own files stay: you delete
+  those on the desktop.
 - nixie never stores a key press or a frame of the live view.
 - Page text, titles and window names are `field.outsideText()`.
 

@@ -138,10 +138,6 @@ interface Trigger {
 // firing answers { kind: 'fired' }.
 ```
 
-An outside server's events come through one fixed trigger, such as `mcp.event` with the match
-`{ server, event, where }`. Its `checkWait` refuses an event that the server doesn't list, and says
-which it does.
-
 ### A thread's own waits
 
 ```ts
@@ -240,8 +236,8 @@ Hearing:
   waits in its inbox until its step reads it.
 - A field that takes a trigger lists every trigger the thread may use, with when it fires and the
   fields of its match. nixie writes the list from the installed features. The full set has 7 so far:
-  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event` and
-  `screens.changed`.
+  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`,
+  `google.mail-arrived` and `screens.changed`.
 
 Setting and ending:
 
