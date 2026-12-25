@@ -55,8 +55,8 @@ await act('instructions.versions', { prompt: 'session' });
   card, so the page says it for that one. The operator's log says it, as in v1. All three count
   `safetyDelivered` as the safety part, because the safety part's own text takes it in. All three
   count a part that you emptied as left out, because no words stand in for it. When you change the
-  words on the card, nixie checks them again with `instructions.preview`, and the card takes your
-  approval once it shows the answer.
+  words on the card, nixie checks them again with `instructions.preview`. You can approve once the
+  card shows the result.
 - **A part that a feature needs says so itself,** through `placements`, `safetyDelivered` and
   `prompts`. A nixie without the notebook has no line about notes.
 

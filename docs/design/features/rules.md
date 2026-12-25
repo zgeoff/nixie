@@ -322,10 +322,10 @@ stands after the cards that wait.
 - The card of a rule change opens with the rule in words, the same words as on the rules page. The
   card of a mandate opens with all its rules. A rule's name and a mandate's title stand in quotes
   beside their label, because whoever asks writes them.
-- A rule with a condition shows it in words and as written. Its note says who wrote it, you or
-  nixie.
-- The button says what your yes does: "Apply the rule change", "Start the mandate", "Allow this
-  rule" or "Let the task run without asking".
+- A rule with a condition shows it in words and as written. The label of a rule's note shows who
+  wrote the note, you or nixie.
+- The button is named for what your yes does: "Apply the rule change", "Start the mandate", "Allow
+  this rule" or "Let the task run without asking".
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
