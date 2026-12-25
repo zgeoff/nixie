@@ -357,8 +357,7 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ## Not built yet
 
-- No feature opens web pages or drives a browser, so what the assistant opens or types there isn't
-  scanned yet.
+- No feature drives a browser, so what the assistant opens or types there isn't scanned yet.
 
 ## Out of scope
 

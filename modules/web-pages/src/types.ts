@@ -174,7 +174,6 @@ export interface LinkedSource {
 export interface PageForProgram {
   readonly subject: SubjectRef;
   readonly text: string;
-  readonly isPrivate: false;
 }
 
 export interface WebTables {

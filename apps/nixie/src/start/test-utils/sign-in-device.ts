@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { APP_KIND } from '../constants.ts';
 import type { NixieHost } from '../open-nixie-host.ts';
 
 const enrolled = z.object({
@@ -12,8 +13,9 @@ const enrolled = z.object({
 export async function signInDevice(
   nixie: Pick<NixieHost, 'hostCommands' | 'openCapability'>,
   deviceName: string,
+  sessionKind: string = APP_KIND,
 ): Promise<{ readonly sessionID: string; readonly token: string }> {
-  const issued = await nixie.hostCommands.act('devices.issue-operator-code', {});
+  const issued = await nixie.hostCommands.act('devices.issue-operator-code', { sessionKind });
 
   invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
 

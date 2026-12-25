@@ -3,7 +3,9 @@ import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   HOST_PLACE_OPERATIONS,
+  SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
+  WALL_SCREEN_OPERATIONS,
 } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
@@ -56,6 +58,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors['sign-in'].id],
       effects: [...SIGN_IN_OPERATIONS],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
+    },
+    {
+      name: 'allow-wall-screens',
+      ruling: 'allow',
+      actors: [actors.screen.id],
+      effects: [...WALL_SCREEN_OPERATIONS],
+      note: 'A wall screen never waits for a question that nobody is there to answer.',
     },
     {
       name: 'allow-host-codes',
@@ -137,6 +146,13 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['google.mail-send', 'google.calendar-invite'],
       impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
       note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-screens',
+      ruling: 'allow',
+      effects: [...SCREEN_CHANGES],
+      impact: { destinations: 'none' },
+      note: 'Changing what your screens show never asks.',
     },
   ];
 }

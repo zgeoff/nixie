@@ -181,6 +181,125 @@ test('it opens no link that a page showed before the conversation started afresh
   expect(ctx.requests).toStrictEqual(['tides.test/spring']);
 });
 
+test('it gives a code run the text of a page that the conversation fetched', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'The program printed the time of high water.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const ran = await ctx.waitForResult(4);
+
+  expect(ran).toMatch(/"kind":"ran"[^]*High water at 6\./u);
+});
+
+test('it gives a code run no page that you forgot', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.forget(pageID);
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'That page is gone.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const refused = await ctx.waitForResult(4);
+
+  expect(refused).toBe(
+    'No page stored for you has the ID given for tides.txt. Fetch the page again.',
+  );
+});
+
+test('it gives a code run no page that the conversation fetched before it started afresh', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.act('conversation.start-fresh', {});
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'That page is gone.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const refused = await ctx.waitForResult(4);
+
+  expect(refused).toBe(
+    'No page stored for you has the ID given for tides.txt. Fetch the page again.',
+  );
+});
+
 test('it offers web search to the assistant only while it has a key', async () => {
   const ctx = await startWebJourney([{ text: 'Hello.' }]);
 

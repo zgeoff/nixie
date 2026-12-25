@@ -193,6 +193,9 @@ declare module '@heynixie/contract' {
 
           // field: id of notebook.note
           readonly noteID?: string;
+
+          // field: id of web.page
+          readonly pageID?: string;
         }[];
         readonly skills?: readonly string[];
       };
@@ -427,7 +430,7 @@ declare module '@heynixie/contract' {
     readonly 'devices.issue-code': {
       readonly input: {
         readonly clientActionID: string;
-        readonly sessionKind?: 'app';
+        readonly sessionKind?: 'app' | 'screen';
       };
       readonly output:
         | {
@@ -5371,6 +5374,960 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Makes one instance of a published widget, with inputs of its own, and returns its instanceID. Use it to show the same widget for two things, such as two ports. Put it on a screen with screens_place.
+    // effects: screens.add-instance
+    readonly 'screens.add-instance': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly name: string;
+        readonly inputs: Readonly<Record<string, unknown>>;
+      };
+      readonly output: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'not-published';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Adds one npm package at an exact version, for the pages of widgets to load, and returns the paths of its files. Use it when a page needs a library, such as one for charts. Then name it in the packages of the manifest, such as chart.js@4.4.6, and load a file of it as packages/chart.js@4.4.6/dist/chart.umd.js. nixie checks the hash that the registry lists. It takes no package over 5 MiB unpacked.
+    // effects: screens.add-package
+    readonly 'screens.add-package': {
+      readonly input: {
+        readonly name: string;
+        readonly version: string;
+      };
+      readonly output: {
+        readonly publisher: string | null;
+        readonly bytes: number;
+        readonly sha512: string;
+        readonly paths: readonly string[];
+        readonly fileCount: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-exact';
+          }
+        | {
+            readonly kind: 'no-renderer';
+          }
+        | {
+            readonly kind: 'already-added';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'too-big';
+          }
+        | {
+            readonly kind: 'bad-package';
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'registry-unavailable';
+          };
+    };
+
+    // Changes parts of a widget, and returns the new revision. Use it to replace a passage of a file, or to add, move or remove one. To replace every file, use screens_write_widget. Screens keep the published revision until you publish the new one with screens_publish_widget.
+    // effects: screens.edit-widget
+    readonly 'screens.edit-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+        readonly changes: readonly (
+          | {
+              readonly put: {
+                readonly path: string;
+                readonly text?: string;
+
+                // field: file
+                readonly fileID?: string;
+                readonly mediaType?: string;
+              };
+            }
+          | {
+              readonly replace: {
+                readonly path: string;
+                readonly find: string;
+                readonly replace: string;
+              };
+            }
+          | {
+              readonly move: {
+                readonly path: string;
+                readonly to: string;
+              };
+            }
+          | {
+              readonly remove: {
+                readonly path: string;
+              };
+            }
+          | {
+              readonly manifest: {
+                readonly description?: string;
+                readonly entry?: string;
+                readonly inputs?: Readonly<Record<string, unknown>>;
+                readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+                readonly packages?: readonly string[];
+                readonly images?: readonly string[];
+                readonly sources?: readonly {
+                  readonly url: string;
+                  readonly refreshMinutes?: number;
+                }[];
+              };
+            }
+          | {
+              readonly name: string;
+            }
+        )[];
+      };
+      readonly output: {
+        readonly revision: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'stale';
+            readonly revision: number;
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-path';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'path-taken';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-original';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-large';
+            readonly limit: 'file' | 'project' | 'total';
+          };
+    };
+
+    // Forgets a retired widget for good, with every revision, its files, its instances and what their pages sent. It can't be undone, so to put a widget out of the way, use screens_retire.
+    // effects: screens.forget-widget
+    readonly 'screens.forget-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly name: string;
+        readonly instanceIDs: readonly string[];
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'list-changed';
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly places: readonly string[];
+          };
+    };
+
+    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // effects: screens.list
+    readonly 'screens.list': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: readonly {
+        // field: id of screens.screen
+        readonly screenID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly kind: 'screen' | 'browser';
+        readonly isSignedIn: boolean;
+        readonly sessionID: string | null;
+        readonly isOn: boolean;
+        readonly isOnline: boolean;
+        readonly offlineSince: number | null;
+        readonly sentLastMessage: boolean;
+        readonly size: {
+          readonly width: number;
+          readonly height: number;
+          readonly pixelRatio: number;
+        } | null;
+        readonly showing:
+          | {
+              readonly kind: 'show';
+              readonly fileID: string | null;
+              readonly until: number | null;
+            }
+          | {
+              readonly kind: 'layout';
+            }
+          | {
+              readonly kind: 'idle';
+            }
+          | null;
+        readonly layout: {
+          readonly columns: readonly string[];
+          readonly rows: readonly string[];
+          readonly regions: readonly {
+            readonly region: string;
+            readonly column: number;
+            readonly row: number;
+            readonly columnSpan: number;
+            readonly rowSpan: number;
+            readonly background: string | null;
+            readonly until: number | null;
+            readonly packages: readonly string[];
+            readonly fetches: readonly string[];
+          }[];
+        } | null;
+      }[];
+      readonly refusal: never;
+    };
+
+    // Returns the layouts saved for one screen, each with its name and the time it was saved. Use it to find the layoutID for screens_restore_layout or screens_remove_layout. It leaves out the layout that the screen holds now, which screens_list shows.
+    // effects: screens.list-layouts
+    readonly 'screens.list-layouts': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: readonly {
+        // field: id of screens.layout
+        readonly layoutID: string;
+
+        // field: model-text
+        readonly name: string;
+
+        // field: time
+        readonly savedAt: number;
+      }[];
+      readonly refusal: {
+        readonly kind: 'no-screen';
+      };
+    };
+
+    // Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
+    // effects: screens.list-widgets
+    readonly 'screens.list-widgets': {
+      readonly input: {
+        readonly includeRetired?: boolean;
+      };
+      readonly output: readonly {
+        // field: id of screens.widget
+        readonly widgetID: string;
+
+        // field: model-text
+        readonly name: string;
+        readonly description: string | null;
+        readonly revision: number;
+        readonly publishedRevision: number | null;
+        readonly isRetired: boolean;
+        readonly instances: readonly {
+          // field: id of screens.instance
+          readonly instanceID: string;
+
+          // field: model-text
+          readonly name: string;
+          readonly inputs: Readonly<Record<string, unknown>>;
+          readonly isRetired: boolean;
+          readonly screenIDs: readonly string[];
+        }[];
+      }[];
+      readonly refusal: never;
+    };
+
+    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off.
+    // effects: screens.place
+    readonly 'screens.place': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly region: string;
+        readonly instanceID: string | null;
+        readonly minutes?: number;
+        readonly atEnd?: 'blank' | 'previous';
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'no-region';
+            readonly regions: readonly string[];
+          }
+        | {
+            readonly kind: 'no-instance';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          };
+    };
+
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // effects: screens.preview
+    readonly 'screens.preview': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          };
+    };
+
+    // Draws a picture of one widget, published or not, and returns it as a file with everything that is wrong with the page. Give a widgetID with inputs to try, or an instanceID to use its own. Use it before screens_publish_widget. To see a whole screen, use screens_preview. It fetches nothing, so nixie.data answers with an error in it.
+    // effects: screens.preview-widget
+    readonly 'screens.preview-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+        readonly revision?: number;
+        readonly inputs?: Readonly<Record<string, unknown>>;
+        readonly width?: number;
+        readonly height?: number;
+        readonly theme?: 'light' | 'dark';
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Puts one revision of a widget on every screen that shows the widget, at once, and returns the instances and the screens it changed. Use it once a preview looks right. It changes no screen when the inputs of one instance no longer fit, or when the page names a file that the widget lacks. To put an instance on a screen first, use screens_add_instance and screens_place.
+    // effects: screens.publish-widget
+    readonly 'screens.publish-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+      };
+      readonly output: {
+        readonly instanceIDs: readonly string[];
+        readonly screenIDs: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Reads which instance of a widget one region of a screen shows, offline too. It is null for a blank region. For the inputs and the errors of the instance, use screens_read_widget.
+    // effects: screens.read
+    readonly 'screens.read': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly region: string;
+      };
+      readonly output: {
+        readonly instanceID: string | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-region';
+            readonly regions: readonly string[];
+          };
+    };
+
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // effects: screens.read-widget
+    readonly 'screens.read-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+        readonly revision?: number;
+        readonly path?: string;
+        readonly history?: true;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+      };
+      readonly output:
+        | {
+            readonly kind: 'files';
+
+            // field: model-text
+            readonly name: string;
+            readonly revision: number;
+            readonly manifest: {
+              readonly description?: string;
+              readonly entry?: string;
+              readonly inputs?: Readonly<Record<string, unknown>>;
+              readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+              readonly packages?: readonly string[];
+              readonly images?: readonly string[];
+              readonly sources?: readonly {
+                readonly url: string;
+                readonly refreshMinutes?: number;
+              }[];
+            };
+            readonly files: readonly {
+              readonly path: string;
+              readonly mediaType: string;
+              readonly bytes: number;
+            }[];
+          }
+        | {
+            readonly kind: 'file';
+            readonly path: string;
+            readonly revision: number;
+            readonly text: string | null;
+            readonly copiedText: string | null;
+          }
+        | {
+            readonly kind: 'history';
+            readonly revisions: readonly {
+              readonly revision: number;
+
+              // field: time
+              readonly atMs: number;
+              readonly isPublished: boolean;
+            }[];
+          }
+        | {
+            readonly kind: 'instance';
+
+            // field: model-text
+            readonly name: string;
+            readonly inputs: Readonly<Record<string, unknown>>;
+            readonly pages: readonly {
+              readonly isCurrent: boolean;
+              readonly handlers: readonly string[];
+            }[];
+            readonly errors: readonly {
+              // field: time
+              readonly atMs: number;
+
+              // field: outside-text
+              readonly message: string;
+            }[];
+          };
+      readonly refusal: {
+        readonly kind: 'missing';
+      };
+    };
+
+    // Takes a screen whose sign-in has ended off the list, with its saved layouts. The widgets stay. Sign out a screen that is still signed in instead.
+    // effects: screens.remove
+    readonly 'screens.remove': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'signed-in';
+          };
+    };
+
+    // Deletes a saved layout. The widgets in it stay, and so does what the screen shows now.
+    // effects: screens.remove-layout
+    readonly 'screens.remove-layout': {
+      readonly input: {
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'missing';
+      };
+    };
+
+    // Brings back a retired widget, or one retired instance with its old inputs or new ones. Put the instance on a screen again with screens_place. For a saved layout, use screens_restore_layout, and for an older revision of a widget, screens_write_widget with from.
+    // effects: screens.restore
+    readonly 'screens.restore': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+        readonly inputs?: Readonly<Record<string, unknown>>;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // effects: screens.restore-layout
+    readonly 'screens.restore-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly output: {
+        readonly emptied: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          };
+    };
+
+    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
+    // effects: screens.retire
+    readonly 'screens.retire': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly places: readonly string[];
+          };
+    };
+
+    // Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.
+    // effects: screens.save-layout
+    readonly 'screens.save-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly name: string;
+      };
+      readonly output: {
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-layout';
+          };
+    };
+
+    // Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it.
+    // effects: screens.send-to-page
+    readonly 'screens.send-to-page': {
+      readonly input: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+        readonly data: unknown;
+      };
+      readonly output: {
+        readonly sent: number;
+      };
+      readonly refusal: {
+        readonly kind: 'no-instance';
+      };
+    };
+
+    // Sets what a screen shows when no layout and no show is on it. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.
+    // effects: screens.set-idle
+    readonly 'screens.set-idle': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly blocks: readonly (
+          | {
+              readonly markdown: string;
+            }
+          | {
+              // field: file
+              readonly fileID: string;
+            }
+        )[];
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-picture';
+            readonly fileID: string;
+          };
+    };
+
+    // Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it, and how many of them listen for a change of inputs. A page that listens to none is loaded again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page.
+    // effects: screens.set-inputs
+    readonly 'screens.set-inputs': {
+      readonly input: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+        readonly name?: string;
+        readonly merge?: Readonly<Record<string, unknown>>;
+        readonly replace?: Readonly<Record<string, unknown>>;
+      };
+      readonly output: {
+        readonly mounted: number;
+        readonly listening: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-instance';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.
+    // effects: screens.set-layout
+    readonly 'screens.set-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly columns?: readonly string[];
+        readonly rows?: readonly string[];
+        readonly regions?: readonly {
+          readonly region: string;
+          readonly column: number;
+          readonly row: number;
+          readonly columnSpan?: number;
+          readonly rowSpan?: number;
+          readonly background?: string;
+        }[];
+        readonly clear?: true;
+      };
+      readonly output: {
+        readonly emptied: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'bad-grid';
+            readonly reason: string;
+          };
+    };
+
+    // Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then.
+    // effects: screens.show
+    readonly 'screens.show': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly markdown?: string;
+
+        // field: file
+        readonly fileID?: string;
+        readonly fit?: 'whole' | 'fill';
+        readonly minutes?: number;
+      };
+      readonly output: {
+        readonly isWaiting: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'no-picture';
+            readonly fileID: string;
+          };
+    };
+
+    // Switches the screen of this session on or off.
+    // effects: screens.switch
+    readonly 'screens.switch': {
+      readonly input: {
+        readonly isOn: boolean;
+      };
+      readonly output: {
+        readonly isOn: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-screen';
+      };
+    };
+
+    // Passes on what a page on the screen of this session sent.
+    // effects: screens.tap
+    readonly 'screens.tap': {
+      readonly input: {
+        readonly shownID: string;
+        readonly region: string;
+        readonly name: string;
+        readonly data?: unknown;
+        readonly wantsWake: boolean;
+      };
+      readonly output: {
+        readonly hasWoken: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-shown-now';
+          }
+        | {
+            readonly kind: 'too-many';
+          }
+        | {
+            readonly kind: 'not-declared';
+            readonly problems: readonly string[];
+          };
+    };
+
+    // Follows what the screen of this session shows.
+    // effects: screens.view
+    readonly 'screens.view': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly refusal: never;
+    };
+
+    // Writes a widget, a small web page for a region of a screen, and returns its widgetID and revision. Use it for a new widget, or to replace every file of one. To change part of one, use screens_edit_widget. Nothing shows until you publish the revision with screens_publish_widget. A widget has up to 128 files and 8 MiB.
+    // effects: screens.write-widget
+    readonly 'screens.write-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+        readonly revision?: number;
+        readonly from?: number;
+        readonly name?: string;
+        readonly manifest?: {
+          readonly description?: string;
+          readonly entry?: string;
+          readonly inputs?: Readonly<Record<string, unknown>>;
+          readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+          readonly packages?: readonly string[];
+          readonly images?: readonly string[];
+          readonly sources?: readonly {
+            readonly url: string;
+            readonly refreshMinutes?: number;
+          }[];
+        };
+        readonly put?: readonly {
+          readonly path: string;
+          readonly text?: string;
+
+          // field: file
+          readonly fileID?: string;
+          readonly mediaType?: string;
+        }[];
+      };
+      readonly output: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'stale';
+            readonly revision: number;
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-path';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'path-taken';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-original';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-large';
+            readonly limit: 'file' | 'project' | 'total';
+          };
+    };
+
     // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use execute_stop.
     // effects: scripts.result
     readonly 'scripts.result': {
@@ -5489,14 +6446,14 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly skills: readonly {
-          readonly skillID: string;
+          readonly skillID: string | null;
           readonly name: string;
-          readonly layer: 'yours' | 'assistant';
+          readonly layer: 'yours' | 'assistant' | 'included';
           readonly state: 'in-force' | 'stood-in-for' | 'retired';
           readonly isOn: boolean;
           readonly description: string;
           readonly version: string;
-          readonly number: number;
+          readonly number: number | null;
           readonly coveredTools: readonly string[];
           readonly files: readonly string[];
         }[];
@@ -5530,20 +6487,24 @@ declare module '@heynixie/contract' {
     // Opens a skill at any version, with its files, the skill of yours behind it, and its history.
     // effects: skills.open
     readonly 'skills.open': {
-      readonly input: {
-        // field: id of skills.skill
-        readonly skillID: string;
-        readonly version?: number;
-      };
+      readonly input:
+        | {
+            // field: id of skills.skill
+            readonly skillID: string;
+            readonly version?: number;
+          }
+        | {
+            readonly name: string;
+          };
       readonly output: {
-        readonly skillID: string;
+        readonly skillID: string | null;
         readonly name: string;
-        readonly layer: 'yours' | 'assistant';
+        readonly layer: 'yours' | 'assistant' | 'included';
         readonly state: 'in-force' | 'stood-in-for' | 'retired';
         readonly isOn: boolean;
         readonly description: string;
         readonly version: string;
-        readonly number: number;
+        readonly number: number | null;
         readonly coveredTools: readonly string[];
         readonly files: readonly string[];
         readonly contents: readonly {

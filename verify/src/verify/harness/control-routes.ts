@@ -4,6 +4,14 @@ import { standInAccounts } from './constants.ts';
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
+// a value in a call's input that an earlier result holds, such as an ID that nixie chose: the field
+// of the newest item that matches `where`, in the results of the tool `from`
+export const earlierResultSchema = z.strictObject({
+  from: z.string().min(1),
+  where: toolInputSchema.optional(),
+  field: z.string().min(1),
+});
+
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
   name: z.string(),
@@ -80,20 +88,20 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
-// part is left out for the persona
-const promptAppendSchema = z.strictObject({
-  prompt: z.string().min(1),
-  part: z.string().min(1).optional(),
-  text: z.string().min(1),
-  reason: z.string().min(1),
-});
-
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
   linkID: z.string().min(1).optional(),
   lastPage: z.boolean().optional(),
   find: z.string().min(1).optional(),
   part: z.int().positive().optional(),
+});
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
 });
 
 const createdEventSchema = z.strictObject({
@@ -338,6 +346,11 @@ export const controlRoutes = {
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  postMessage: {
+    path: '/control/post-message',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ messageID: z.string() }),
   },
   advanceClock: {
     path: '/control/advance-clock',

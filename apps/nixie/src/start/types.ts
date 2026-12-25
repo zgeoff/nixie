@@ -19,6 +19,7 @@ import type { Network } from '@heynixie/network';
 import type { PageReader } from '@heynixie/page-text';
 import type { LaterTimes, SuggestOptions } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
+import type { DrawingPage } from '@heynixie/screens';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
@@ -89,6 +90,12 @@ export interface NixiePages {
   readonly reader: PageReader;
 }
 
+// The runtime of the sandbox that draws, which holds the image under its name.
+interface NixieRenderer {
+  readonly runtime: NixieRuntime;
+  readonly image: string;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -114,6 +121,13 @@ export interface NixieHostDeps {
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
+
+  // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
+  // draws none and takes none.
+  readonly render?: NixieRenderer;
+
+  // The page that draws a preview, as the web build makes it, or null when the build has none.
+  readonly readDrawingPage?: () => Promise<DrawingPage | null>;
 
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
@@ -202,11 +216,11 @@ export interface NixiePlanOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
-  // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
-  readonly passkeyWindowMinutes?: number;
-
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
+
+  // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
+  readonly passkeyWindowMinutes?: number;
 
   // The currency that each figure of what nixie spent also shows in, such as EUR. Left out, figures
   // show in dollars alone.
@@ -229,6 +243,15 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // The npm registry that the packages of widgets come from. Left out, it is the public one.
+  readonly screensPackageRegistry?: string;
+
+  // The bytes that every revision of one widget may take. Left out, it is 256 MiB.
+  readonly projectsProjectBytes?: number;
+
+  // The same of all widgets together. Left out, it is 4 GiB.
+  readonly projectsTotalBytes?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

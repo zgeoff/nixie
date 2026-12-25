@@ -86,7 +86,7 @@ export function buildSearch(
 
       const room = await paid.readRoom(tx.wired, search.dollars);
 
-      return room.kind === 'room' ? undefined : refuse({ ...room, today: day.date });
+      return room.kind === 'room' ? undefined : refuse(room);
     },
     impact: () => ({
       ...NOTHING_REACHED,
@@ -120,7 +120,7 @@ export function buildSearch(
       const room = await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
 
       if (room.kind === 'no-room') {
-        return refuse({ ...room, today: day.date });
+        return refuse(room);
       }
 
       await tx.append({

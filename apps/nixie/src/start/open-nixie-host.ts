@@ -26,9 +26,9 @@ import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
+import type { ServedScreens } from '@heynixie/screens';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
@@ -41,6 +41,7 @@ import {
   LONG_QUESTION_OPERATIONS,
   NIXIE_ROLES,
   NIXIE_STOP_TIMEOUT_MS,
+  SCREEN_KIND,
   WEB_TRANSPORT,
 } from './constants.ts';
 import type { HOST_ACTIONS } from './constants.ts';
@@ -96,6 +97,12 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The connection of each wall screen, and the pages in its frames.
+  readonly screens: ServedScreens;
+
+  // The address that browsers reach nixie at, or null for a nixie that serves none.
+  readonly origin: string | null;
 
   // What else a client downloads, by the name its address has.
   readonly downloads: Readonly<Record<string, DownloadPort>>;
@@ -330,15 +337,21 @@ async function startNixie(
     inspection: true,
   });
 
+  const screenOn = (sessionID: string) =>
+    host.capability(actors.screen, capabilities.for('screen'), {
+      transport: WEB_TRANSPORT,
+      cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+    });
+
   const youOn = (sessionID: string) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]);
 
   const pickCapability = (caller: Caller) =>
     match(caller)
       .returnType<ReturnType<OpenCapability> & Pick<UntypedCapability, 'listOffered'>>()
+      .with({ kind: 'session', sessionKind: APP_KIND }, (session) => youOn(session.sessionID))
+      .with({ kind: 'session', sessionKind: SCREEN_KIND }, (session) => screenOn(session.sessionID))
       .with({ kind: 'session' }, (session) => {
-        invariant(session.sessionKind === APP_KIND, 'only your own browsers have a session');
-
-        return youOn(session.sessionID);
+        throw new Error(`no caller has a session of the kind ${session.sessionKind}`);
       })
       .with({ kind: 'reader' }, () => reader)
       .with({ kind: 'signed-out' }, () => signIn)
@@ -365,6 +378,8 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
+      screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
+      origin: deps.origin ?? null,
       downloads:
         copies === null
           ? {}

@@ -37,6 +37,7 @@ import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxHost } from '@heynixie/sandboxes';
+import { WIDGET_SKILL } from '@heynixie/screens';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
@@ -101,6 +102,9 @@ export interface NixieAssistantNeeds {
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
+
+  // The fetched pages that a code run may read.
+  readonly pages: NonNullable<CodeWiring['pages']>;
 
   // Each card that waits for the user.
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
@@ -184,6 +188,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
     readListed: readThreadSkills,
+    included: [WIDGET_SKILL],
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
 
@@ -257,6 +262,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
     notes: { subjectType: 'notebook.note', read: keeping.readText },
+    pages: needs.pages,
     readSkill: skilling.readFolder,
   });
 

@@ -121,6 +121,24 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const typedURLCovers = buildSetting('must be redirects or named_url', (value) =>
+  value === 'redirects' || value === 'named_url' ? value : null,
+);
+
+const searchURL = buildSetting(
+  'must be the https address of the search service, such as https://kagi.com/api/v1',
+  (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
+);
+
+const registry = buildSetting(
+  'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  parseRegistry,
+);
+
 const displayCurrency = buildSetting(
   'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
   (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
@@ -150,19 +168,6 @@ const laterMinutes = buildSetting('must be a whole number of minutes from 1 to 4
 
 const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00', (value) =>
   /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(value) ? value : null,
-);
-
-const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
-  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
-);
-
-const typedURLCovers = buildSetting('must be redirects or named_url', (value) =>
-  value === 'redirects' || value === 'named_url' ? value : null,
-);
-
-const searchURL = buildSetting(
-  'must be the https address of the search service, such as https://kagi.com/api/v1',
-  (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
 );
 
 export const nixieEnvSchema = z.object({
@@ -209,20 +214,10 @@ export const nixieEnvSchema = z.object({
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
+  NIXIE_RENDER_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
-  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
-  NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
-  NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
-  NIXIE_MANDATES_MAX_HOURS: hours,
-  NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
-  NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
-  NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
-  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: wholeDays,
-  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
-  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
-  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_WEB_FETCH_BODY_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
@@ -243,7 +238,21 @@ export const nixieEnvSchema = z.object({
   NIXIE_GOOGLE_BREAK_NOTICE: duration,
   NIXIE_WAKE_RULES_WINDOW: duration,
   NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
+  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
+  NIXIE_MANDATES_MAX_HOURS: hours,
+  NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
+  NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
+  NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
+  NIXIE_PROJECTS_PROJECT_BYTES: bytes,
+  NIXIE_PROJECTS_TOTAL_BYTES: bytes,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
 });
@@ -279,4 +288,17 @@ function parseDecimal(value: string, isInRange: (parsed: number) => boolean): nu
   const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
 
   return isInRange(parsed) ? parsed : null;
+}
+
+// A registry may live below a path. One with a sign-in, a query or a fragment is refused, because nixie
+// shows the address on a card.
+function parseRegistry(value: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+
+  return url !== null &&
+    url.protocol === 'https:' &&
+    url.href === `${url.origin}${url.pathname}` &&
+    !/[?#]/u.test(value)
+    ? url.href.replace(/\/+$/u, '')
+    : null;
 }

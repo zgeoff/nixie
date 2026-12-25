@@ -235,6 +235,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-reminder-cancel',
     'allow-sign-in',
     'allow-undoable-changes',
+    'allow-wall-screens',
     'deny-blocked',
   ]);
 });

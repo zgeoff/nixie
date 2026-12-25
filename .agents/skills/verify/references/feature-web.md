@@ -47,12 +47,26 @@ bun verify model input
 Read which sites nixie asked in the `web-site.asked` records of `conversation turn`. Read what the
 model got back with `model input`.
 
-To check a denied site, open the rule `allow-log-export` and save this draft with the steps in the
+To check a denied site, write a rule that refuses the harbour site, with the other steps in the
 [rules map](feature-rules.md):
-`{ "name": "allow-log-export", "ruling": "deny", "impact": { "destinations": [{ "kind": "host", "in": ["harbour.example"] }] } }`.
+
+```wringer
+bun verify browser goto /rules/new
+bun verify browser type --role textbox --name Name --value 'no harbour'
+bun verify browser press End --role combobox --name 'What nixie does'
+bun verify browser type --role textbox --name 'Places, one a line, such as address sam@shop.example, or nowhere' --value 'host harbour.example'
+bun verify browser type --role textbox --name Operation --value 'web.fetch'
+bun verify browser click --role button --name Test
+bun verify browser click --role button --name Save
+```
+
 Then queue a fetch of `https://tides.example/away` and send a message. That page redirects to
-`https://harbour.example/hours`. With `"ruling": "ask"`, a fetch of the harbour page waits on
-"Approvals".
+`https://harbour.example/hours`. With "Ask me first" in "What nixie does", a fetch of the harbour
+page waits on "Approvals".
+
+To check a used-up allowance, make one search, then save `0.01` in "Dollars a day" of "Web search, a
+day" on `/spending`. Queue another search and send a message. Expect
+`budget reached: web.search-day. Resets at midnight.` in the result that `model input` prints.
 
 ## Gotchas
 

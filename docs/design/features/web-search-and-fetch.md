@@ -135,7 +135,7 @@ interface WebPorts {
   // or from another transcript.
   readPageText: WiredReadPort<
     [action: ActionOrigin, pageID: string],
-    { subject: SubjectRef; text: string; isPrivate: false } | null
+    { subject: SubjectRef; text: string } | null
   >;
 }
 ```
@@ -394,10 +394,7 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-The page reader, the fetch with its stored pages, the link IDs with `tagLinks`, the search with its
-key page, and `readPageText` are built. One step is left:
-
-1. Pass `readPageText` to the [code feature](scripts.md), as its `pages`, once both features are in.
+Everything on this page is built.
 
 **The page reader** is v1's `guests/fetch` as a program that takes a body, its type and its URL, and
 returns text and links. nixie copies it into each fresh sandbox, as it does the program that runs

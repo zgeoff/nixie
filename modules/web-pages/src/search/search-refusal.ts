@@ -9,7 +9,6 @@ export const searchRefusal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('no-room'),
     period: z.enum(['day', 'week', 'month']),
-    today: z.iso.date(),
     resetsOn: z.iso.date().nullable(),
   }),
   z.object({ kind: z.literal('started-afresh') }),

@@ -11,7 +11,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@heynixie/files": "workspace:*",
     "@heynixie/nixie": "workspace:*",
+    "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/v1-code": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
@@ -26,6 +28,7 @@
     "@heynixie/v1-places": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",
     "@heynixie/v1-rules": "workspace:*",
+    "@heynixie/v1-screens": "workspace:*",
     "@heynixie/v1-spending": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*",
     "@zgeoff/std": "catalog:"

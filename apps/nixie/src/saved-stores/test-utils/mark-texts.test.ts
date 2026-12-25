@@ -35,6 +35,7 @@ function setupTest() {
         transport: 'http',
       }),
     finishSignIn: () => Promise.resolve({ kind: 'finished', to: '/garden' }),
+    followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
       failures.push(reason);

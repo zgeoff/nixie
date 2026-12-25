@@ -1,3 +1,5 @@
+import { createV1Key } from './create-v1-key.ts';
+
 interface BoundPart {
   readonly text: string;
   readonly additionalData: string;
@@ -19,22 +21,9 @@ export interface V1Sealed {
   readonly attachments: readonly Uint8Array[];
 }
 
-// Seals synthetic content in v1's format, written from v1's documented sealing rules, so unit tests
-// need no v1 code.
+// Seals the synthetic content of one record under a key of its own, in v1's format.
 export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed> {
-  const deploymentKey = await crypto.subtle.importKey(
-    'raw',
-    Buffer.from(options.deploymentKeyText, 'base64'),
-    'AES-KW',
-    false,
-    ['wrapKey'],
-  );
-
-  const dataKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-    'encrypt',
-  ]);
-
-  const wrappedBuffer = await crypto.subtle.wrapKey('raw', dataKey, deploymentKey, 'AES-KW');
+  const key = await createV1Key(options.deploymentKeyText);
 
   const parts: Uint8Array[] = [];
 
@@ -43,8 +32,8 @@ export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed
     const isBound = typeof part === 'object' && 'additionalData' in part;
 
     const sealed = await (isBound
-      ? createSealedPart(dataKey, part.additionalData, part.text)
-      : createSealedPart(dataKey, place, part));
+      ? key.seal(part.additionalData, part.text)
+      : key.seal(place, part));
 
     parts.push(sealed);
   }
@@ -55,22 +44,5 @@ export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed
     throw new Error('seal at least the content part');
   }
 
-  return { wrapped: new Uint8Array(wrappedBuffer), content, attachments };
-}
-
-async function createSealedPart(
-  dataKey: CryptoKey,
-  additionalData: string,
-  part: string | Uint8Array,
-): Promise<Uint8Array> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plain = typeof part === 'string' ? new TextEncoder().encode(part) : new Uint8Array(part);
-
-  const sealed = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(additionalData) },
-    dataKey,
-    plain,
-  );
-
-  return new Uint8Array([...iv, ...new Uint8Array(sealed)]);
+  return { wrapped: key.wrapped, content, attachments };
 }

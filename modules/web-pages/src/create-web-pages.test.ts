@@ -96,7 +96,6 @@ test('it gives a program the whole text of a page, and only in the conversation 
     {
       subject: { type: 'web.page', id: pageID },
       text: 'High water at six.\nLow water at noon.',
-      isPrivate: false,
     },
     null,
   ]);

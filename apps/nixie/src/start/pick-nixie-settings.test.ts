@@ -73,8 +73,8 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -106,8 +106,8 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -135,8 +135,8 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -220,8 +220,8 @@ test('it starts with the files folder set, so the files keep their bytes there',
       filesDir: '/data/files',
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -255,8 +255,8 @@ test("it reads what a start's network may reach", () => {
         deniedRanges: ['198.51.100.0/24'],
         localOrigins: ['http://localhost:11434'],
       },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -300,8 +300,8 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -344,6 +344,28 @@ test.each([
     expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
   },
 );
+
+test('it picks the package registry and the limits of projects for a start', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+      NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: {
+      screensPackageRegistry: 'https://packages.example/npm',
+      projectsProjectBytes: 1_000_000,
+      projectsTotalBytes: 9_000_000,
+    },
+  });
+});
 
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(
@@ -411,8 +433,8 @@ test('it installs with an owner name and an idle wake but no model, since instal
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -493,8 +515,8 @@ test('it installs with model and serve settings set, since install runs and serv
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -556,8 +578,8 @@ test.each([
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -601,8 +623,8 @@ test('it installs with a code image and no model, since install reads neither', 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
-      ruleSettings: RULE_SETTINGS,
       web: { limits: {}, search: {} },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });

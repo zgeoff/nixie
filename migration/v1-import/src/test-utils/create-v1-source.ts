@@ -42,7 +42,7 @@ export interface V1SourceOptions {
   // Sealed records added after those, each under its own kept key, with its content as JSON.
   readonly extraSealedRecords?: readonly V1SealedRecord[];
 
-  // Keys that seal values in a feature's own tables, which no record names.
+  // Keys that no record names, such as the one a feature's own table was sealed under.
   readonly extraKeys?: readonly { readonly keyID: string; readonly wrapped: Uint8Array }[];
 
   // SQL run on nixie.db after the records and before the fingerprint, such as a feature's tables.

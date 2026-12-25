@@ -54,6 +54,9 @@ type PlanSettings = Pick<
   | 'remindersMinGapMinutes'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'screensPackageRegistry'
+  | 'projectsProjectBytes'
+  | 'projectsTotalBytes'
   | 'google'
   | 'wakes'
 >;
@@ -132,8 +135,8 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
-        ruleSettings: pickRuleSettings(settings),
         web: pickWebSettings({}),
+        ruleSettings: pickRuleSettings(settings),
       },
     };
   }
@@ -204,9 +207,9 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
-      web: pickWebSettings(settings),
       ...(Object.keys(google).length === 0 ? {} : { google }),
       ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
@@ -218,6 +221,11 @@ export function pickNixieSettings(
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
+      ...toExactOptional({
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }

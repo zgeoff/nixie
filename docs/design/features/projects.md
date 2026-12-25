@@ -12,8 +12,7 @@ one.
 ## The whole feature in code
 
 A project has no operation, tool, rule or page of its own. It is a few functions inside wall
-screens, on top of versions and files, which exist. Everything named here is NEW, in
-`modules/screens`:
+screens, on top of versions and files. Everything named here is in `modules/screens`:
 
 ```ts
 const projectFile = z.object({
@@ -85,7 +84,7 @@ type ProjectChange =
   // Copies in a file that the asker may open, such as a picture.
   | { put: { path: string; fileID: string; mediaType?: string } }
 
-  // find has to be in the file exactly once. libs/text-edit, NEW and shared with the notebook, does it.
+  // find has to be in the file exactly once. libs/text-edit, shared with the notebook, does it.
   | { replace: { path: string; find: string; replace: string } }
   | { move: { path: string; to: string } }
   | { remove: { path: string } }
@@ -144,13 +143,10 @@ type EditRefusal =
 
 ## How it's built
 
-This is the first part of the widgets step of wall screens, after `libs/text-edit`:
-`buildEditedFiles`, then `stageEdit`, `writeEdit`, the table, the limits and `readProjectFile`.
-
-These v1 tests say what it must do:
+The feature is built, as a part of wall screens. Find what it must do in these v1 tests:
 
 - `modules/projects/src/edit/build-tree.test.ts`, for the path rules.
-- `modules/projects/src/start-projects.test.ts`, except what it says of scopes, pins by name, file
-  IDs that survive a move, and changing the storage adapter.
+- `modules/projects/src/start-projects.test.ts`, except its tests of scopes, pins by name, file IDs
+  that survive a move, and changing the storage adapter.
 
-The `feature-widgets` journey of wall screens proves it with `bun verify`.
+Check it with the `feature-widgets` journey of wall screens in `bun verify`.

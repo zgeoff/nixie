@@ -337,6 +337,25 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('tasks.create', { name, brief: `${name}.` }),
+
+    // Acts on the screens as you, and gives the value, or what refused it.
+    actOnScreens: async (
+      operation:
+        | 'screens.list'
+        | 'screens.list-widgets'
+        | 'screens.read-widget'
+        | 'screens.edit-widget'
+        | 'screens.remove'
+        | 'screens.retire'
+        | 'screens.forget-widget',
+      input: unknown,
+    ): Promise<unknown> => {
+      const result = await nixie.host
+        .capability(nixie.actors.owner, [operation])
+        .actByName(operation, input);
+
+      return result.kind === 'done' ? result.value : result;
+    },
     readRecordAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['threads.read'], {
@@ -369,6 +388,7 @@ test('it writes the starter rules first, then converts the models, the task sche
     'tasks',
     'rules',
     'definitions',
+    'screens',
   ]);
 });
 
@@ -1380,6 +1400,13 @@ test.each([
     'deny' as const,
     'write',
     [
+      'screens.set-layout',
+      'screens.restore-layout',
+      'screens.save-layout',
+      'screens.preview',
+      'screens.place',
+      'screens.set-idle',
+      'screens.show',
       'code.send-file',
       'notebook.edit',
       'notebook.edit-checklist',
@@ -1397,7 +1424,15 @@ test.each([
       'tasks.message',
       'tasks.send',
       'tasks.create',
+      'screens.edit-widget',
+      'screens.add-instance',
+      'screens.publish-widget',
+      'screens.retire',
+      'screens.send-to-page',
+      'screens.set-inputs',
+      'screens.write-widget',
       'skills.restore',
+      'screens.restore',
     ],
   ],
   [
@@ -1405,6 +1440,10 @@ test.each([
     'deny' as const,
     'read',
     [
+      'screens.list',
+      'screens.list-layouts',
+      'screens.preview',
+      'screens.read',
       'threads.read',
       'files.look',
       'memory.recall',
@@ -1420,6 +1459,9 @@ test.each([
       'skills.read',
       'tasks.list',
       'time.now',
+      'screens.list-widgets',
+      'screens.preview-widget',
+      'screens.read-widget',
       'agent.read-results',
       'notebook.list',
     ],
@@ -1429,6 +1471,9 @@ test.each([
     'allow' as const,
     'read',
     [
+      'screens.list',
+      'screens.list-layouts',
+      'screens.read',
       'threads.read',
       'files.look',
       'memory.recall',
@@ -1444,6 +1489,9 @@ test.each([
       'skills.read',
       'tasks.list',
       'time.now',
+      'screens.list-widgets',
+      'screens.preview-widget',
+      'screens.read-widget',
     ],
   ],
 ])(
@@ -1646,53 +1694,29 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
-  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
+test.each(['send', 'spend'])(
+  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
+  (effect) => {
+    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
 
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
+    const conversion = convertV1Rules(source, {
+      taskIDs: new Map(),
+      effects: collectInstalledEffects(buildListedNixie().plan),
+      v1ToolEffects: V1_TOOL_EFFECTS,
+      v1PartialEffects: new Map(),
+      arguments: new Map(),
+      assistantID: 'assistant',
+      hostID: 'host',
+      nowMs: Date.UTC(2026, 11, 10),
+    });
 
-  expect(conversion).toMatchObject({
-    changes: [],
-    matchesNothing: [{ v1RuleID: 'coarse' }],
-    refusals: [],
-  });
-});
-
-test('#convertV1Rules turns a deny on fetch into one on the page fetch and the web search', () => {
-  const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-    {
-      kind: 'write',
-      body: {
-        name: 'no-web',
-        ruling: 'deny',
-        actors: ['assistant'],
-        effects: ['web.fetch', 'web.search'],
-      },
-    },
-  ]);
-});
+    expect(conversion).toMatchObject({
+      changes: [],
+      matchesNothing: [{ v1RuleID: 'coarse' }],
+      refusals: [],
+    });
+  },
+);
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1907,6 +1931,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.suggest',
     'rules.take-back-grant',
     'rules.test',
+    'screens.forget-widget',
+    'screens.remove',
+    'screens.switch',
+    'screens.tap',
+    'screens.view',
     'scripts.result',
     'scripts.run',
     'scripts.stop',
@@ -1935,6 +1964,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'web.connect',
     'web.connection',
     'web.disconnect',
+    'web.fetch',
+    'web.search',
   ]);
 });
 
@@ -2212,4 +2243,123 @@ test('it brings in each place that a v1 rule blocked, and writes no rule that de
     marked: { kind: 'refused', refusal: { kind: 'blocked' } },
     readTime: 'done',
   });
+});
+
+test("it brings in v1's widget under its own ID with both revisions and its instance, published with the package that its page loads", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect(ctx.outcome.manifest.conversions['screens']).toStrictEqual({
+    applied: [{ what: 'the widget tidewidget', detail: 'published, as it was in v1' }],
+    pending: [],
+    unrepresentable: [],
+  });
+
+  const listed = await ctx.actOnScreens('screens.list-widgets', {});
+
+  expect(listed).toStrictEqual([
+    {
+      widgetID: 'tidewidget',
+      name: 'Tide board',
+      description: 'The next high tide.',
+      revision: 2,
+      publishedRevision: 2,
+      isRetired: false,
+      instances: [
+        {
+          instanceID: 'tidejetty1',
+          name: 'Jetty',
+          inputs: { level: 2 },
+          isRetired: false,
+          screenIDs: [],
+        },
+      ],
+    },
+  ]);
+});
+
+test('it reads an older revision of a v1 widget, with the text of its page', async () => {
+  const ctx = await setupTest();
+
+  const page = await ctx.actOnScreens('screens.read-widget', {
+    widgetID: 'tidewidget',
+    revision: 1,
+    path: 'index.html',
+  });
+
+  expect(page).toStrictEqual({
+    kind: 'file',
+    path: 'index.html',
+    revision: 1,
+    text: '<p>Low tide</p>',
+    copiedText: null,
+  });
+});
+
+test("it leaves v1's screen and its saved layout out, and reports both", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const listed = await ctx.actOnScreens('screens.list', {});
+
+  expect({
+    listed,
+    unseen: ctx.outcome.manifest.unseen.filter((entry) => entry.importer === 'screens'),
+  }).toStrictEqual({
+    listed: [],
+    unseen: [
+      {
+        importer: 'screens',
+        what: 'the screen Hallway tablet',
+        detail: expect.stringContaining('Sign it in again'),
+      },
+      {
+        importer: 'screens',
+        what: 'the layout Evening of Hallway tablet',
+        detail: expect.stringContaining('Ask the assistant to make it again'),
+      },
+    ],
+  });
+});
+
+test("it edits a v1 widget on from its newest revision, with v1's files in place", async () => {
+  const ctx = await setupTest();
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ replace: { path: 'index.html', find: 'High', replace: 'Slack' } }],
+  });
+
+  const page = await ctx.actOnScreens('screens.read-widget', {
+    widgetID: 'tidewidget',
+    path: 'index.html',
+  });
+
+  expect(page).toStrictEqual({
+    kind: 'file',
+    path: 'index.html',
+    revision: 3,
+    text: '<p>Slack tide</p>',
+    copiedText: null,
+  });
+});
+
+test('it forgets a v1 widget once it is retired', async () => {
+  const ctx = await setupTest();
+
+  await ctx.actOnScreens('screens.retire', { instanceID: 'tidejetty1' });
+  await ctx.actOnScreens('screens.retire', { widgetID: 'tidewidget' });
+
+  const forgotten = await ctx.actOnScreens('screens.forget-widget', {
+    widgetID: 'tidewidget',
+    name: 'Tide board',
+    instanceIDs: ['tidejetty1'],
+  });
+
+  const listed = await ctx.actOnScreens('screens.list-widgets', { includeRetired: true });
+
+  expect({ forgotten, listed }).toStrictEqual({ forgotten: null, listed: [] });
 });

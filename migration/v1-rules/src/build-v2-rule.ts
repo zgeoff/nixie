@@ -222,13 +222,7 @@ function pickHeldBlock(
   read: FieldsRead | { readonly kind: 'unrepresentable'; readonly reason: string },
   label: string,
 ): HeldBlock {
-  // A site alone misses a connected server's call that names the site in its input.
-  if (
-    read.kind === 'unrepresentable' ||
-    !read.isHeld ||
-    Object.keys(read.fields).length === 0 ||
-    (read.operations === null && Object.hasOwn(read.fields, 'impact'))
-  ) {
+  if (read.kind === 'unrepresentable' || !read.isHeld || Object.keys(read.fields).length === 0) {
     return {
       kind: 'unrepresentable',
       reason: `v2 can't hold ${label}, and the allow would let through what it held back`,
