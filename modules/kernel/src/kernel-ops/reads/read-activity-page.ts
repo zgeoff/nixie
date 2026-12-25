@@ -239,8 +239,8 @@ async function readMatchingRows(
   }
 }
 
-// The words of each action in the batch, under its action ID. A result the log no longer holds stays
-// unopened.
+// The words of each action in the batch, under its action ID, with the secrets known by now cut. A
+// result the log no longer holds stays unopened.
 async function readActionTexts(
   context: KernelContext,
   ktx: KernelReadTx,
@@ -266,7 +266,7 @@ async function readActionTexts(
             : null,
         described:
           row.described_event_id === null ? null : (described.get(row.described_event_id) ?? null),
-      }),
+      }).map((text) => context.scrubText(text)),
     ]),
   );
 }

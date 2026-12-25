@@ -20,6 +20,9 @@ interface ShelfOutside {
   attempt: (signal: AbortSignal) => Promise<null>;
   bind: () => Promise<void>;
   asksFirst: boolean;
+
+  // The secrets nixie knows, which a test may add to.
+  secrets: string[];
 }
 
 async function setupTest() {
@@ -27,6 +30,7 @@ async function setupTest() {
     attempt: () => Promise.resolve(null),
     bind: () => Promise.resolve(),
     asksFirst: false,
+    secrets: ['hunter2'],
   };
 
   // Each call defines the feature again, as a new process does.
@@ -197,7 +201,8 @@ async function setupTest() {
       }),
     startMs: 2_000_000,
     resultsKeptMs: 31_536_000_000,
-    scrubText: (text) => text.replaceAll('hunter2', '[cut]'),
+    scrubText: (text) =>
+      outside.secrets.reduce((shown, secret) => shown.replaceAll(secret, '[cut]'), text),
     actors: [
       { id: 'owner', label: 'you' },
       { id: 'helper', label: 'the helper' },
@@ -394,6 +399,41 @@ test.each([
   const page = await ctx.readSentences({ query });
 
   expect(page.records).toStrictEqual([]);
+});
+
+test.each([
+  ['the whole of a known secret', 'hunter2'],
+  ['part of a known secret', 'hun'],
+])('it matches no summary by %s, and still matches the words around it', async (_name, query) => {
+  const ctx = await setupTest();
+
+  await ctx.lend('the gate code hunter2', 'Sam');
+
+  const found = {
+    secret: await ctx.readSentences({ query }),
+    around: await ctx.readSentences({ query: 'gate code' }),
+  };
+
+  expect({ secret: found.secret.records, around: found.around.records }).toStrictEqual({
+    secret: [],
+    around: ['Lend the gate code [cut].'],
+  });
+});
+
+test.each([
+  ['a summary', 'marigold', 'Sam'],
+  ['a result', 'Dune', 'marigold'],
+])('it cuts a secret learned after %s was stored', async (_name, title, reader) => {
+  const ctx = await setupTest();
+
+  await ctx.lend(title, reader);
+
+  ctx.outside.secrets.push('marigold');
+
+  const whole = await ctx.readSentences({ query: 'marigold' });
+  const part = await ctx.readSentences({ query: 'mari' });
+
+  expect({ whole: whole.records, part: part.records }).toStrictEqual({ whole: [], part: [] });
 });
 
 test('it never finds a word of a result that expired, and still finds its summary', async () => {

@@ -185,6 +185,23 @@ async function setupTest(
 
       return JSON.stringify([record, opened.value]);
     },
+
+    // How many written notes a search of the activity finds, under each query.
+    readNoteCounts: async (queries: readonly string[]) => {
+      const counts: Record<string, number> = {};
+
+      for (const query of queries) {
+        const activity = await nixie.you.act('kernel.activity', { query });
+
+        invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+        counts[query] = activity.value.records.filter(
+          (listed) => listed.operation === 'notebook.write',
+        ).length;
+      }
+
+      return counts;
+    },
     readTranscriptText: async () => {
       const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
 
@@ -565,6 +582,34 @@ test.each([
     expect(kindsAfter).toStrictEqual([]);
   },
 );
+
+test.each([
+  { name: 'an ordinary note', isPrivate: false },
+  { name: 'a private note', isPrivate: true },
+])('it scrubs a saved key from the activity of $name', async (row) => {
+  const ctx = await setupTest();
+
+  const connected = await ctx.you.act('models.connect', {
+    provider: 'openrouter',
+    key: 'the-orchard-key',
+  });
+
+  await ctx.writeAsAssistant({
+    title: 'Locker',
+    body: 'It opens with the-orchard-key, says the quokka.',
+    isPrivate: row.isPrivate,
+  });
+
+  const matched = await ctx.readNoteCounts(['the-orchard-key', 'orch', 'quokka']);
+  const opened = await ctx.readNoteRow();
+
+  expect({ connected: connected.kind, matched }).toStrictEqual({
+    connected: 'done',
+    matched: { 'the-orchard-key': 0, orch: 0, quokka: 1 },
+  });
+
+  expect(opened).not.toContain('orchard');
+});
 
 test("it erases a message's words from a walk that showed them, once the user forgets the message", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);

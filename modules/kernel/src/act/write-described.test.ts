@@ -24,6 +24,7 @@ async function setupTest() {
         kind: input.operation === 'shed.note' ? rulings.note : 'allow',
         reason: { text: 'ask before pinning', credits: [] },
       }),
+    scrubText: (text) => text.replaceAll('hunter2', '[cut]'),
   });
 
   return {
@@ -74,6 +75,24 @@ test('it keeps the words of a note with a mark that the note changed data', asyn
       },
     ],
   });
+});
+
+test('it cuts a known secret from the words it keeps', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('shed.note', { text: 'the shed code is hunter2' });
+
+  const read = await ctx.readDescribed();
+
+  expect(read.payloads).toStrictEqual([
+    {
+      kind: 'present',
+      payload: {
+        sentence: 'Pin a note.',
+        fields: [{ label: 'Note', value: 'the shed code is [cut]' }],
+      },
+    },
+  ]);
 });
 
 test('it keeps the words of a note that waits for an answer with no mark, because it changed nothing yet', async () => {

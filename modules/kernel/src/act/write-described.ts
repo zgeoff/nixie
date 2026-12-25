@@ -16,8 +16,8 @@ export interface DescribedAction {
   readonly changesData: boolean;
 }
 
-// Keeps the sentence and the text lines of a description, so they outlive the operation. An operation
-// with secret input keeps nothing, because the words could quote the secret.
+// Keeps the sentence and the text lines of a description, with known secrets cut, so they outlive the
+// operation. An operation with secret input keeps nothing, because the words could quote the secret.
 export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction): Promise<void> {
   if ((action.installed.operation.secret?.input?.length ?? 0) > 0) {
     return;
@@ -38,9 +38,11 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
     ],
     clear: action.changesData ? { changesData: true } : {},
     payload: {
-      sentence: drawn.sentence,
+      sentence: ktx.scrubText(drawn.sentence),
       fields: drawn.fields.flatMap((field) =>
-        'value' in field ? [{ label: field.label, value: field.value }] : [],
+        'value' in field
+          ? [{ label: ktx.scrubText(field.label), value: ktx.scrubText(field.value) }]
+          : [],
       ),
     },
   });
