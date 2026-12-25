@@ -77,6 +77,9 @@ export interface StoryNixie {
   // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
   readonly finishSignIn: FinishSignIn;
 
+  // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
+  readonly openLiveView: () => Promise<string>;
+
   // Holds the screen of a signed-in session open, as its page does.
   readonly followScreen: (sessionID: string, screenID: string) => StoryScreen;
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { standInAccounts } from './constants.ts';
+import { mailControlRoutes } from './mail-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -83,21 +84,17 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
-const mailAnswerSchema = z.enum(['taken', 'taken-in-silence', 'lost-in-silence']);
-
-const handedMailSchema = z.strictObject({
-  messageID: z.string(),
-  to: z.array(z.string()),
-  subject: z.string(),
-  text: z.string(),
-
-  // how often the service took it for delivery
-  deliveries: z.int().nonnegative(),
-});
+const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+const computerStepSchema = z.strictObject({
+  use: z.string().min(1),
+  input: toolInputSchema.optional(),
+  control: z.string().min(1).optional(),
+});
 
 const drawSteps = {
   edit: z.string().min(1).optional(),
@@ -332,6 +329,10 @@ export const controlRoutes = {
         })
         .optional(),
 
+      // the computer tools the model uses one after another before its reply, such as browser_open. A
+      // step on a page names the control, and the harness adds the IDs that the computer last showed.
+      computer: z.array(computerStepSchema).min(1).optional(),
+
       // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
       // pins it as asked, with the default profile unless the script names one
       draw: z.union([drawnSchema, importedSchema]).optional(),
@@ -421,6 +422,24 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },
+  deliverText: {
+    path: '/control/deliver-text',
+    input: z.strictObject({ from: z.string().min(1), body: z.string().min(1) }),
+    output: z.strictObject({ from: z.string(), body: z.string() }),
+  },
+  textProvider: {
+    path: '/control/text-provider',
+    input: z.strictObject({}),
+
+    // what to connect the stand-in's number with, and each text that nixie sent there, oldest first
+    output: z.strictObject({
+      number: z.string(),
+      accountID: z.string(),
+      keyID: z.string(),
+      keySecret: z.string(),
+      sent: z.array(sentTextSchema),
+    }),
+  },
   updateDisk: {
     path: '/control/update-disk',
     input: z.strictObject({ state: z.enum(['full', 'real']) }),
@@ -455,36 +474,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
-  deliverMail: {
-    path: '/control/deliver-mail',
-    input: z.strictObject({
-      from: z.string().min(1),
-      subject: z.string(),
-      text: z.string().optional(),
-      html: z.string().optional(),
-      attachment: z.strictObject({ name: z.string().min(1), words: z.string() }).optional(),
-
-      // whether it answers the newest mail that nixie sent
-      reply: z.boolean().optional(),
-    }),
-    output: z.strictObject({ messageID: z.string() }),
-  },
-  answerSends: {
-    path: '/control/answer-sends',
-    input: z.strictObject({ as: mailAnswerSchema }),
-    output: z.strictObject({ as: mailAnswerSchema }),
-  },
-  mailService: {
-    path: '/control/mail-service',
-    input: z.strictObject({}),
-
-    // what connects the stand-in's mailbox, and each mail that nixie sent there, oldest first
-    output: z.strictObject({
-      address: z.string(),
-      token: z.string(),
-      sent: z.array(handedMailSchema),
-    }),
-  },
+  ...mailControlRoutes,
   deliverGmail: {
     path: '/control/deliver-gmail',
     input: z.strictObject({

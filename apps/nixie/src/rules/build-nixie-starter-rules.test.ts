@@ -749,7 +749,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'ask',
-    text: 'tasks.create always asks',
+    text: 'tasks.give-own-note always asks',
     credits: [],
   },
   {
@@ -767,7 +767,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'ask',
-    text: 'tasks.change always asks',
+    text: 'tasks.give-own-note always asks',
     credits: [],
   },
   {
@@ -1403,4 +1403,46 @@ test('it lets the assistant read a site outside nixie with no question, and asks
   };
 
   expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
+});
+
+test('it lets the assistant run commands on its computer with no question, and asks before it acts on a site nobody named', async () => {
+  const ctx = await setupTest();
+
+  const testAct = async (effect: string, hosts: readonly string[]) => {
+    const tested = await ctx.testRuling({
+      operation: effect,
+      changesData: true,
+      undoable: false,
+      effects: [effect],
+      destinations: hosts.map((id) => ({ kind: 'host', id })),
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    command: await testAct('computer.run', []),
+    click: await testAct('computer.send', ['shop.example']),
+  }).toStrictEqual({ command: 'allow', click: 'ask' });
+});
+
+test('it lets the assistant send a challenge to the solver with no question, and only to its own site', async () => {
+  const ctx = await setupTest();
+
+  const testSend = async (host: string) => {
+    const tested = await ctx.testRuling({
+      operation: 'computer.send',
+      changesData: true,
+      undoable: false,
+      effects: ['computer.send'],
+      destinations: [{ kind: 'host', id: host }],
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    solver: await testSend('api.capsolver.com'),
+    other: await testSend('other.capsolver.com'),
+  }).toStrictEqual({ solver: 'allow', other: 'ask' });
 });

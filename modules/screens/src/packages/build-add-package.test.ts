@@ -93,6 +93,25 @@ test('it tells the rules that it contacts the registry alone', async () => {
   });
 });
 
+test('it lets a widget that was written before the package came be published', async () => {
+  const ctx = await setupTest();
+
+  const widgetID = await ctx.addDraft({
+    manifest: { packages: ['ink@1.0.0'] },
+    html: '<script src="packages/ink@1.0.0/ink.js"></script>',
+  });
+
+  const early = await ctx.conversation.act('screens.publish-widget', { widgetID, revision: 1 });
+
+  ctx.publish({ 'ink.js': 'var ink;' });
+
+  await ctx.conversation.run('screens.add-package', { name: 'ink', version: '1.0.0' });
+
+  const later = await ctx.conversation.act('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect([early.kind, later.kind]).toStrictEqual(['refused', 'done']);
+});
+
 test('it serves a file of a package that the widget declares, and of no other', async () => {
   const ctx = await setupTest();
 

@@ -60,6 +60,7 @@ export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
   'conversation.quiet',
+  'texts.arrived',
   'google.mail-arrived',
   'screens.changed',
   'mail.arrived',
@@ -70,6 +71,7 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.at': 'One time comes.',
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
+  'texts.arrived': "A text arrives at the assistant's phone number.",
   'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
   'mail.arrived': "A mail arrives in the assistant's own mailbox.",
@@ -232,6 +234,10 @@ export const ALWAYS_ASK: readonly Effect[] = [
   'places.propose',
   'places.propose-contact',
 ];
+
+// Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
+// for one never offers to allow the next.
+export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';

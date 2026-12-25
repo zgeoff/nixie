@@ -1,6 +1,7 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
 export { callsModule } from '../features/calls/calls-module.tsx';
 export { codeModule } from '../features/code/code-module.ts';
+export { computerModule } from '../features/computer/computer-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
@@ -20,6 +21,7 @@ export { screensModule } from '../features/screens/screens-module.tsx';
 export { skillsModule } from '../features/skills/skills-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';
 export { tasksModule } from '../features/tasks/tasks-module.tsx';
+export { textsModule } from '../features/texts/texts-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
 export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

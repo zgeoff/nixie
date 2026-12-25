@@ -10,6 +10,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'computer.site-noted':
+    'only a feature that signs in for the user notes a site, and the standard distribution has none yet',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',
@@ -23,9 +25,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-restored':
     'only a restore of a store with an open send writes it, and the part that restores one has none',
   'kernel.send-retry-scheduled':
-    'only a service that asks nixie to come back later has a send tried again, and the story has none that does',
+    'only a send that nixie may repeat, and that fails at first, writes it, and the story has none',
   'kernel.send-working':
-    'only a service that says it is still at work writes it, and no service of the story does',
+    'only a provider that says it is still at work writes it, and none in the story does',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

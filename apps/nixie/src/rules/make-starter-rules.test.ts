@@ -204,7 +204,7 @@ test('it refuses to install a nixie that ships a rule that lifts a question', as
 
 test('it ships no rule that lifts a question', async () => {
   const ctx = setupTest();
-  const shipped = buildNixieStarterRules(buildMockActors());
+  const shipped = buildNixieStarterRules(buildMockActors(), 'solver.example');
 
   const wrote = await ctx.writeRules(shipped, ALWAYS_ASK);
 
@@ -219,7 +219,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   const actors = buildMockActors();
 
   const named = new Set(
-    buildNixieStarterRules(actors).flatMap((rule) =>
+    buildNixieStarterRules(actors, 'solver.example').flatMap((rule) =>
       rule.ruling === 'allow' ? (rule.effects ?? []) : [],
     ),
   );
@@ -275,6 +275,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
     'mail.send': { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
+    'texts.forget': { textID: 'text-1' },
+    'texts.send': { to: '+15550100001', body: 'The beans are in.' },
     'google.mail-label': { threadIDs: ['thread-1'], add: ['Seeds'] },
     'google.mail-draft': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
     'google.mail-send': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
@@ -288,6 +290,14 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'google.calendar-cancel-event': { eventID: 'event-1' },
     'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
     'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
+    'computer.browser-open': { url: 'https://garden.example' },
+    'computer.run': { command: 'ls' },
+    'computer.write-file': { path: 'beds.txt', text: 'Beans.' },
+    'computer.export-file': { path: 'beds.txt' },
+    'computer.browser-close': { tabID: 't1' },
+    'computer.hand-over': { reason: 'The seed shop wants a code.' },
+    'computer.cancel-hand-over': {},
+    'computer.take-back': {},
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
@@ -306,12 +316,20 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   expect({
     // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does. An invitation is an effect of the calendar's changes above.
+    // what its card's action does. An invitation is an effect of the calendar's changes, and opening a
+    // page has the first of the computer's three. A click has the others, and needs an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
   }).toStrictEqual({
-    unread: ['google.calendar-invite', 'kernel.answer', 'kernel.questions'],
+    unread: [
+      'computer.fetch',
+      'computer.screen-act',
+      'computer.send',
+      'google.calendar-invite',
+      'kernel.answer',
+      'kernel.questions',
+    ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],
   });

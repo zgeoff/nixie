@@ -19,6 +19,7 @@
 - [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 
@@ -45,5 +46,6 @@
 - [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
   not ready
 - [code](feature-code.md): Run a program in a sandbox, and see its card
+- [computer](feature-computer.md): Watch the assistant's computer, take it over, and hand it back
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
 - [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

@@ -60,6 +60,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',
@@ -119,6 +124,11 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
+  {
+    name: 'computer',
+    summary: "Watch the assistant's computer, take it over, and hand it back",
+    area: 'Work',
+  },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
   {
     name: 'images',

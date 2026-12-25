@@ -13,5 +13,9 @@ export function formatFileLine(field: FileField, bytes?: number): string {
 
   return field.point === undefined
     ? file
-    : `${file}, at the point ${String(field.point.x)}, ${String(field.point.y)}`;
+    : `${file}, at the point ${formatPlace(field.point.x)}, ${formatPlace(field.point.y)}`;
+}
+
+function formatPlace(place: number): string {
+  return String(Math.round(place * 100) / 100);
 }

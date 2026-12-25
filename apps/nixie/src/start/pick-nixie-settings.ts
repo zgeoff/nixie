@@ -10,6 +10,8 @@ import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
 import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
@@ -100,11 +102,26 @@ export interface NixieSettings extends PlanSettings {
   // Left out, nixie offers to keep no copies of model requests.
   readonly requestCopies?: RequestCopiesSettings;
 
+  // The file that holds the key of the solver, whose site is the solver host. Left out, every challenge
+  // of a page goes to the user, and install never reads it.
+  readonly solverKeyPath?: string;
+
+  // The language that sites see on the computer. Left out, the browser's own.
+  readonly computerLocale?: string;
+
+  // How long a take-over of the computer lasts with no input, and how long an ask for one stands.
+  // Each one left out takes the computer's own default.
+  readonly handBackAfterMs?: number;
+  readonly handOverLapsesAfterMs?: number;
+
   // How nixie suggests rules, and how long mandates and cards last.
   readonly ruleSettings: RuleSettings;
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // Install never asks the phone provider for texts, so it reads none of it.
+  readonly texts: TextsSettings;
 
   // What web search and fetch run with. Install reads none of it.
   readonly web: NixieWebSettings;
@@ -117,6 +134,8 @@ export type PickedSettings =
   | { readonly kind: 'picked'; readonly settings: NixieSettings }
   | { readonly kind: 'usage'; readonly issue: string | null }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+const MINUTE_MS = 60_000;
 
 // What install and start run with, from the parsed environment. Each command checks only the
 // settings it reads, in a fixed order.
@@ -148,6 +167,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        texts: pickTextsSettings({}),
         web: pickWebSettings({}),
         mail: pickMailSettings({}),
         ruleSettings: pickRuleSettings(settings),
@@ -197,6 +217,25 @@ export function pickNixieSettings(
     breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
   });
 
+  const solver = settings.NIXIE_CAPTCHA_SOLVER;
+  const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
+
+  if ((solver === undefined) !== (solverKeyPath === undefined)) {
+    const [set, missing] =
+      solver === undefined
+        ? (['NIXIE_CAPTCHA_SOLVER_KEY_PATH', 'NIXIE_CAPTCHA_SOLVER'] as const)
+        : (['NIXIE_CAPTCHA_SOLVER', 'NIXIE_CAPTCHA_SOLVER_KEY_PATH'] as const);
+
+    return {
+      kind: 'refused',
+      reason: 'captcha-solver',
+      detail: `${set} is set, so set ${missing} too, or unset ${set}`,
+    };
+  }
+
+  const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
+  const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
+  const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
@@ -224,6 +263,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      texts: pickTextsSettings(settings),
       ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
       web: pickWebSettings(settings),
       mail: pickMailSettings(settings),
@@ -231,6 +271,12 @@ export function pickNixieSettings(
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(google).length === 0 ? {} : { google }),
       ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
+      ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
+      ...(computerLocale === undefined ? {} : { computerLocale }),
+      ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),
+      ...(handOverMinutes === undefined
+        ? {}
+        : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),

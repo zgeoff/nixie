@@ -19,15 +19,16 @@ for the places they know.
   that turn of the conversation says so.
 - host: `nixie places list`, `mark-known` and `unmark` read and change the list on the machine that
   nixie runs on.
-- own: the user's own addresses and numbers stand above the rest, with no buttons. Can't be driven:
-  no feature of nixie has an account or a number yet.
+- own: the user's own addresses and numbers stand above the rest, with no buttons. Connect a number
+  as the [texts map](feature-texts.md) says, or an account as the [Google map](feature-google.md)
+  says.
 - reach: a known site opens to a fetch. nixie sends a blocked one no request, even when another page
   redirects there.
-- browser-reach: a known site opens to the assistant's browser too, and a blocked one doesn't. Can't
-  be driven: nixie drives no browser yet.
+- browser-reach: a known site opens to the assistant's browser too. A blocked one doesn't, even when
+  another site redirects there.
 - card-choice: a card about one place offers to mark it known.
-- closed: while the assistant acts in a browser, the page says so and takes no change. Can't be
-  driven: nixie drives no browser yet.
+- closed: while the assistant uses its computer, and for up to 15 seconds after, the page says so
+  and its buttons are off.
 
 ## How a user reaches it
 
@@ -62,6 +63,21 @@ the `web-site.asked` records of `conversation turn`:
 ```wringer
 bun verify action script-reply --web-fetches '[{"url":"https://tides.example/long"},{"url":"https://tides.example/away"},{"url":"https://harbour.example/hours"}]' --text 'I read what I may.'
 bun verify conversation turn
+```
+
+To check what the assistant's browser reaches, start nixie with a computer, as the
+[computer map](feature-computer.md) says. Add `tide-shop.example` as blocked, queue this reply, and
+send a message. Then open `/activity`, which shows the open denied and names the rule:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://www.tide-shop.example/about"}}]' --text 'That site is blocked.'
+```
+
+To see the page closed, queue a command that keeps the computer busy. Send a message, and open the
+page while the command runs. Its buttons work again within 15 seconds of the command's end:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"run","input":{"command":"sleep 20"}}]' --text 'I am done.'
 ```
 
 To see a card offer to mark its place known, write a rule that asks first for `web.fetch`, as the
