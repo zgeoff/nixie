@@ -47,11 +47,18 @@ bun verify browser click --role link --name 'Open Storm'
 
 To draw at Google, connect it on the page, and add `"profile":"google"` to the JSON of `--draw`.
 
-To see a photo wait for the user, send one with
-`action send-upload --path <path> --text 'My fence.'`, after you queue a reply to it. Read its short
-ID with `db query "select short_id from events_short_ids where subject_type = 'files.file'"`. Queue
-`--draw '{"file":"<short ID>","edit":"Make it a cartoon"}'`, send a message, and answer the card as
-the [approvals map](feature-approvals.md) says.
+To see the card for a photo, queue a reply and send a photo. Then look up the photo's short ID, with
+the `data.file` that `send-upload` printed as `<file>`:
+
+```wringer
+bun verify action script-reply --text 'I have your fence.'
+bun verify action send-upload --path '<path>' --text 'My fence.'
+bun verify db query "select short_id from events_short_ids where subject_id = '<file>'"
+bun verify action script-reply --draw '{"file":"<short_id>","edit":"Make it a cartoon"}' --text 'Your cartoon is on the page.'
+```
+
+Send another message in the conversation, such as "Make it a cartoon", and answer the card as the
+[approvals map](feature-approvals.md) says.
 
 ## Gotchas
 
