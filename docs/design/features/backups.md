@@ -115,10 +115,10 @@ export const backupsModule: WebModule = {
   backup folder, which can be slow or gone.
 - `waitsForResume` is `true` while nixie waits for you after a restore. The page, the line before a
   forget and the assistant each need it, to say that nothing is backed up until you resume.
-- `restoredCopyTakenAtMs` is `null` when nixie was never restored. After a restore,
-  `lastReceivedAtMs` and `lastCheck` are `null` until storage receives a backup and nixie checks one
-  again. A copy is taken before it is sent, so a restored nixie can't know what storage received
-  since.
+- `restoredCopyTakenAtMs` is `null` when nixie was never restored. A store that was put back after a
+  failed upgrade counts as never restored. After a restore, `lastReceivedAtMs` is `null` until
+  storage receives a backup, and `lastCheck` is `null` until nixie checks one. A copy is taken
+  before it is sent, so a restored nixie can't know what storage received since.
 - `notice` is `{ cause: 'failed' | 'late' | 'check', sinceMs }` or `null`. The function that decides
   `backups.waiting` decides it too, so the page and the notification can't disagree. The page can't
   work out "late" by itself, because it doesn't know the interval.
@@ -162,9 +162,9 @@ From top to bottom, the page shows:
   first backup after you resume. While the restore waits, the page doesn't say when storage last
   received a backup.
 - After you resume, the page says "Storage has received no backup since nixie was restored. nixie
-  came back from a copy taken on 3 May at 09:12." That goes with the next backup. The last check
-  says "nixie has checked no stored backup since it was restored. It checks the newest one every 30
-  days." until the next check. Health and the assistant read the same fields.
+  was restored from a backup taken on 3 May at 09:12." That goes with the next backup. The last
+  check says "nixie has checked no stored backup since it was restored. It checks the newest one
+  every 30 days." until the next check. The Health page and the assistant read the same fields.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - The warning before a resume says "Do you want a later backup from storage instead? Restore it
