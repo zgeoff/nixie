@@ -12,10 +12,11 @@ const answer = z.discriminatedUnion('ok', [
 ]);
 
 const heard = z.object({ operation: z.string(), count: z.int().positive(), answer });
+const scriptFunction = z.object({ operation: z.string(), area: z.string(), name: z.string() });
 
 const script = z.object({
   code: z.string(),
-  functions: z.array(z.string()),
+  functions: z.array(scriptFunction),
   startedAtMs: z.number(),
   zone: z.string(),
   seed: z.string(),

@@ -162,6 +162,10 @@ export interface ToolRunOptions {
   readonly wordDone?: (
     done: Extract<ActionResult, { readonly kind: 'done' }>,
   ) => Promise<ToolOutcome>;
+
+  // The listing as the surface shows it, for a tool whose words the surface makes for each thread. A
+  // refused input brings the form of now only when it differs from the one that the model holds.
+  readonly wordShown?: (listing: Listing) => Promise<Listing>;
 }
 
 // One step of a thread, as a surface has it: only the operations that no other surface keeps to

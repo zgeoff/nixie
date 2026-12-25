@@ -4,6 +4,7 @@ import { EXECUTE_TOOL, RUN_OPERATION, SURFACE_OPERATIONS } from '../constants.ts
 import { buildCatalog } from './build-catalog.ts';
 import { runExecute } from './run-execute.ts';
 import type { ExecuteParts } from './types.ts';
+import { wordRunListing } from './word-run-listing.ts';
 
 // Execute and the two tools that look after what it starts, which the model holds from the start. A
 // script finds every other operation by itself, so nothing here searches.
@@ -34,20 +35,25 @@ export function openExecute(parts: ExecuteParts): OpenedSurface {
             .filter((listing) => SURFACE_OPERATIONS.includes(listing.operation));
 
           const others = own.filter((listing) => listing.operation !== RUN_OPERATION);
-          const running = own.filter((listing) => listing.operation === RUN_OPERATION);
-          const [run] = parts.host.buildSpecs(running);
+          const running = own.find((listing) => listing.operation === RUN_OPERATION);
 
           // The other two say nothing to a thread that can't start a script.
-          if (run === undefined) {
+          if (running === undefined) {
             return { loaded: [], carried: [], groups: [] };
           }
 
           const callable = await step.listOperations(asked.wired);
 
-          const catalog = buildCatalog(parts, callable, offered);
-          const loaded = [{ ...run, ...catalog }, ...parts.host.buildSpecs(others)];
+          const picked = parts.pickOffered(callable.map((one) => one.listing));
+          const worded = wordRunListing(parts, running, picked);
+          const [run, ...rest] = parts.host.buildSpecs([worded, ...others]);
+          const catalog = buildCatalog(picked, callable, parts.host);
 
-          return { loaded, carried: [], groups: [] };
+          return {
+            loaded: run === undefined ? rest : [{ ...run, ...catalog }, ...rest],
+            carried: [],
+            groups: [],
+          };
         },
         use: useTool,
         findOperation: (name) => findOwn(step, name),
