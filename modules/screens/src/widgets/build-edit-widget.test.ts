@@ -247,3 +247,25 @@ test('it forgets a retired widget with every revision and file, and nothing else
     ['erased', 'present'],
   ]);
 });
+
+test('it keeps a text as plain text when the ending of its path gives no type', async () => {
+  const ctx = await setupTest();
+
+  await ctx.edit(
+    1,
+    { put: { path: 'notes', text: 'Low at six.' } },
+    { put: { path: 'data.yaml', text: 'port: North' } },
+    { put: { path: 'chart.css', text: 'p {}' } },
+  );
+
+  const read = await ctx.conversation.run('screens.read-widget', { widgetID: ctx.widgetID });
+
+  expect(read).toMatchObject({
+    files: [
+      { path: 'chart.css', mediaType: 'text/css' },
+      { path: 'data.yaml', mediaType: 'text/plain' },
+      { path: 'index.html', mediaType: 'text/html' },
+      { path: 'notes', mediaType: 'text/plain' },
+    ],
+  });
+});

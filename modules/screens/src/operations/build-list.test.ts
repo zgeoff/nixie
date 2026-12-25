@@ -29,3 +29,15 @@ test('it gives no such time for a screen whose tab closed under 60 seconds ago',
 
   expect(screens).toMatchObject([{ isOnline: true, offlineSince: null }]);
 });
+
+test('it gives the picture that was shown, and not the copy that the screen draws', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+  const fileID = await ctx.paint();
+
+  await ctx.conversation.run('screens.show', { screenID: tab.screenID, fileID });
+
+  const screens = await ctx.conversation.run('screens.list');
+
+  expect(screens).toMatchObject([{ showing: { kind: 'show', fileID } }]);
+});

@@ -28,7 +28,7 @@ const listedRegion = z.object({
 const listedLayout = z.object({ columns: words, rows: words, regions: z.array(listedRegion) });
 
 const showing = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('show'), fileID: z.string().nullable(), until }),
+  z.object({ kind: z.literal('show'), fileID: field.file().nullable(), until }),
   z.object({ kind: z.literal('layout') }),
   z.object({ kind: z.literal('idle') }),
 ]);
@@ -168,7 +168,7 @@ function pickShowing(shown: ShownScreen): Showing | null {
   if (shown.show !== null) {
     const fileID = match(shown.show.block)
       .with({ kind: 'markdown' }, () => null)
-      .with({ kind: 'picture' }, (picture) => picture.fileID)
+      .with({ kind: 'picture' }, (picture) => picture.originalID)
       .exhaustive();
 
     return { kind: 'show', fileID, until: shown.show.endsAtMs };

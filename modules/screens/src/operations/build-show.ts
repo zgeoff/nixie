@@ -13,7 +13,7 @@ import type { Block } from '../events/constants.ts';
 import { stagePicture } from '../pictures/stage-picture.ts';
 import { writePicture } from '../pictures/write-picture.ts';
 import type { ScreensParts } from '../types.ts';
-import { minutesField, refusals, screenIDField } from './constants.ts';
+import { fitField, minutesField, refusals, screenIDField } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readScreen } from './read-screen.ts';
 
@@ -29,12 +29,7 @@ const input = z.strictObject({
     .file({ types: ['image/*'] })
     .describe('A picture that you can open. Leave it out to show text.')
     .optional(),
-  fit: z
-    .enum(['whole', 'fill'])
-    .describe(
-      'whole shows all of the picture, and fill covers the screen with it. whole when left out.',
-    )
-    .optional(),
+  fit: fitField,
   minutes: minutesField,
 });
 

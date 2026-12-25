@@ -26,6 +26,13 @@ export const minutesField = z
   .describe('How long it stays, such as 10. Left out, it stays until something replaces it.')
   .optional();
 
+export const fitField = z
+  .enum(['whole', 'fill'])
+  .describe(
+    'whole shows all of the picture, and fill covers the screen with it. whole when left out.',
+  )
+  .optional();
+
 // What the connection of a page opens with.
 export const viewOutput = z.object({ screenID: field.id(SCREEN_TYPE) });
 const words = z.array(z.string()).readonly();

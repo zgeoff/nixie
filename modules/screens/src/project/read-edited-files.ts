@@ -76,7 +76,7 @@ async function readPut(
   if (put.fileID === undefined) {
     const file: NewFile = {
       path: put.path,
-      mediaType: mediaType ?? pickMediaType(put.path),
+      mediaType: mediaType ?? pickMediaType(put.path, 'text/plain'),
       data: new TextEncoder().encode(put.text ?? ''),
       originalID: null,
     };
