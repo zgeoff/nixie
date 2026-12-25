@@ -51,7 +51,7 @@ export function v1Places(): FeatureImporter {
     historyPayloads: async (source) => {
       const plan = await readPlan(source);
 
-      return plan.ruleChanges;
+      return plan.historyPayloads;
     },
     run: (source, target) => runPlacesImport(source, target, pickPlaceID),
     verify: (source, target) => readMismatches(source, target),
@@ -79,7 +79,8 @@ async function readCheckedPlan(source: V1Source): Promise<PlacePlan> {
         },
       ],
       excluded: [],
-      ruleChanges: new Map(),
+      historyPayloads: new Map(),
+      hasOldBlocks: false,
     };
   }
 }
@@ -182,6 +183,15 @@ async function runPlacesImport(
       ]),
     ),
     excluded: plan.excluded,
+    unseen: plan.hasOldBlocks
+      ? [
+          {
+            what: 'blocked places in old conversations',
+            detail:
+              'When a rule of blocked places stopped a call, the answer to the call stays in its conversation, and can name the places on the list. Forgetting a place leaves that answer as it is. Forgetting the conversation erases it.',
+          },
+        ]
+      : [],
   };
 }
 

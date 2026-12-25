@@ -26,6 +26,9 @@ interface TaskRuleRow {
 
   // how many except blocks the card added at the end of the rule
   readonly blocks: number;
+
+  // 1 when you had changed another of its blocks by the time of a trim
+  readonly leaves_some: 0 | 1;
 }
 
 interface TaskOfferRow {

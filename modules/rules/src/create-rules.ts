@@ -4,6 +4,7 @@ import type {
   PolicyInput,
   ReadTx,
   SubjectRef,
+  WiredPort,
   WiredRead,
   WiredReadPort,
   WriteTx,
@@ -19,14 +20,14 @@ import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantTask } from './grant/build-grant-task.ts';
+import { buildOfferWorker } from './grant/build-offer-worker.ts';
 import { buildTakeBackTask } from './grant/build-take-back-task.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
-import { TASK_OFFERED_KIND } from './grant/constants.ts';
+import { PLACE_KINDS } from './grant/constants.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
 import { createTaskOffers } from './grant/create-task-offers.ts';
 import { parseTaskPlaces } from './grant/parse-task-places.ts';
-import { runOfferRound } from './grant/run-offer-round.ts';
-import type { RuledTask } from './grant/types.ts';
+import type { RuledTask, TaskAnswer } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
@@ -105,10 +106,17 @@ export interface RulesOptions {
   // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
   // Left out, no task has rules of its own.
   readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
+
+  // Hears what became of a task's card, in the commit that settles it: your yes with its rules written,
+  // your no, or that your rules allow all of it by now.
+  readonly onTaskAnswered?: WiredPort<[TaskAnswer], void>;
   readonly consent: ConsentOptions;
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
+
+  // each kind of place that a task may list; left out, addresses, sites and payment frames
+  readonly placeKinds?: readonly string[];
 
   // What else a card can do about the action it asks about, such as marking a place known.
   readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
@@ -255,7 +263,11 @@ export function createRules(options: RulesOptions) {
     writeRule,
   });
 
-  const taskOffers = createTaskOffers(grants);
+  const taskOffers = createTaskOffers({
+    readProposal: grants.readProposal,
+    onAnswered: options.onTaskAnswered ?? (() => Promise.resolve()),
+  });
+
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -393,6 +405,7 @@ export function createRules(options: RulesOptions) {
         readTask: options.readTask ?? (() => Promise.resolve(null)),
         readChanges: grants.readChanges,
         writeChange: grants.writeChange,
+        writeAgreed: (tx, task) => taskOffers.writeOffersSettled(tx, { task, answer: 'yes' }),
         readZone,
       }),
     ),
@@ -435,12 +448,7 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
-    kit.worker({
-      name: 'task-offers',
-      everyMs: DAY_MS,
-      wakesOn: { kinds: [TASK_OFFERED_KIND] },
-      work: runOfferRound,
-    }),
+    kit.worker(buildOfferWorker(taskOffers, consent)),
   ];
 
   const feature = kit.feature({
@@ -539,7 +547,11 @@ export function createRules(options: RulesOptions) {
 
     // Hears each answer to a card that the rules raised, in the commit that takes it, and keeps what
     // may suggest a rule.
-    recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
+    recordAnswer: kit.port(async (tx, answered: AnsweredAsk) => {
+      await taskOffers.writeOffersAnswered(tx, answered);
+
+      await writeAnswer(suggesting, tx, answered);
+    }),
 
     // Has nixie open a card with the rules that would let the task run without asking, and gives them in
     // words, or null when no rule is due. It writes none of the rules.
@@ -552,9 +564,15 @@ export function createRules(options: RulesOptions) {
       await grants.writeTakenBack(tx, { task });
     }),
 
+    // Takes out of the task's rules each tool and place that it no longer has, and adds nothing.
+    trimTaskRules: kit.port(grants.writeTrimmed),
+
     // Each place that a task asks for, in the one form that rules compare, or why one is no place.
     parseTaskPlaces: (lines: readonly string[]) =>
-      parseTaskPlaces(lines, new Set(Object.keys(placeLists))),
+      parseTaskPlaces(lines, {
+        placeLists: new Set(Object.keys(placeLists)),
+        kinds: new Set(options.placeKinds ?? PLACE_KINDS),
+      }),
 
     // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
     collectWiderPlaces,

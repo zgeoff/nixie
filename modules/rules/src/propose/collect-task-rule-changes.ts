@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
+import { PLACE_LIST_NAME } from '../constants.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
@@ -57,29 +58,43 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
     (rule): rule is StoredRule & { readonly body: RuleBody } => rule.body !== null,
   );
 
-  const grantable = probes.flatMap((probe) => {
-    const operation = pickGrantable(input.consent.neverStanding, probe.operation);
+  const granted = input.reaches
+    .map((reach) => ({ reach, grantable: collectGrantable(input, reach) }))
+    .filter((one) => one.grantable.length > 0);
 
-    return operation === null ? [] : [{ operation, action: buildTaskProbe(input, operation) }];
+  const excepted = live.flatMap((rule): readonly TaskRuleChange[] => {
+    const body = rule.body;
+
+    if (body.ruling !== 'ask' || !isFixedRule(body)) {
+      return [];
+    }
+
+    // An earlier yes to the task left exceptions here, which say nothing of a tool or a place it got since.
+    const except = body.except ?? [];
+    const own = except.filter((block) => isTaskBlock(block, input));
+    const asking = { ...body, except: except.filter((block) => !own.includes(block)) };
+
+    // an exception covers only what an added allow could: the task's own operations, within each reach
+    const blocks = granted
+      .filter((one) => one.grantable.some((probe) => isMetBy(asking, probe.action)))
+      .map((one) =>
+        buildTaskFields(
+          input,
+          one.grantable.map((probe) => probe.operation),
+          one.reach,
+        ),
+      )
+      .filter((block) => !own.some((stood) => isDeepStrictEqual(stood, block)));
+
+    return blocks.length === 0
+      ? []
+      : [{ rule, body: { ...body, except: [...except, ...blocks] }, blocks: blocks.length }];
   });
 
-  // an exception covers only what an added allow could: the task's own operations, within each reach
-  const blocks = input.reaches.map((reach) =>
-    buildTaskFields(
-      input,
-      grantable.map((probe) => probe.operation),
-      reach,
-    ),
-  );
+  const added = granted.flatMap((one): readonly TaskRuleChange[] => {
+    const reach = one.reach;
+    const grantable = one.grantable;
 
-  const excepted = live.filter(
-    (rule) =>
-      rule.body.ruling === 'ask' &&
-      isFixedRule(rule.body) &&
-      grantable.some((probe) => isMetBy(rule.body, probe.action)),
-  );
-
-  const added = input.reaches.flatMap((reach): readonly TaskRuleChange[] => {
     const uncovered = grantable.filter(
       (probe) =>
         !live.some(
@@ -96,19 +111,17 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
       : [{ rule: null, body: buildAllowRule(input, operations, reach), blocks: 0 }];
   });
 
+  // A site among the places is named on the card, so there the yes covers what no standing rule may.
+  const neverCovered = input.reaches.some((reach) => isNamedSites(reach))
+    ? input.consent.alwaysAsk
+    : [...input.consent.alwaysAsk, ...input.consent.neverStanding];
+
   return {
-    changes: [
-      ...excepted.map((rule) => ({
-        rule,
-        body: { ...rule.body, except: [...(rule.body.except ?? []), ...blocks] },
-        blocks: blocks.length,
-      })),
-      ...added,
-    ],
+    changes: [...excepted, ...added],
     mayStillAsk: probes
       .filter(
         (probe) =>
-          isNamed([...input.consent.alwaysAsk, ...input.consent.neverStanding], probe.operation) ||
+          isNamed(neverCovered, probe.operation) ||
           live.some(
             (rule) =>
               rule.body.ruling !== 'allow' &&
@@ -131,18 +144,63 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   };
 }
 
-// The operation with the effects that a standing rule may cover, or null when none may.
-function pickGrantable(
-  neverStanding: readonly string[],
-  operation: TaskOperation,
-): TaskOperation | null {
-  if (neverStanding.includes(operation.operation)) {
+interface TaskProbe {
+  readonly operation: TaskOperation;
+  readonly action: RuledAction;
+}
+
+// The operations that a yes covers within the reach, each with the effects that a rule for it may name.
+// One that always asks is never among them, nor, outside a named site, one that no standing rule covers.
+function collectGrantable(input: TaskRuleInput, reach: PlaceReach): readonly TaskProbe[] {
+  const left = isNamedSites(reach)
+    ? input.consent.alwaysAsk
+    : [...input.consent.alwaysAsk, ...input.consent.neverStanding];
+
+  return input.operations.flatMap((operation) => {
+    const kept = pickGrantable(left, operation);
+
+    return kept === null ? [] : [{ operation: kept, action: buildTaskProbe(input, kept) }];
+  });
+}
+
+// Whether the card names each site in full, with no pattern, no list and no whole kind among them.
+function isNamedSites(reach: PlaceReach): boolean {
+  return (
+    reach !== 'none' &&
+    reach.every(
+      (entry) =>
+        isSiteKind(entry.kind) &&
+        entry.in?.every((id) => !id.includes('*') && !PLACE_LIST_NAME.test(id)) === true,
+    )
+  );
+}
+
+function pickGrantable(left: readonly string[], operation: TaskOperation): TaskOperation | null {
+  if (left.includes(operation.operation)) {
     return null;
   }
 
-  const effects = operation.effects.filter((effect) => !neverStanding.includes(effect));
+  const effects = operation.effects.filter((effect) => !left.includes(effect));
 
   return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
+}
+
+// A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
+// action never depends on that action's arguments, places, impact, what it uses or a condition.
+function isFixedRule(body: RuleBody): boolean {
+  return (
+    body.condition === undefined &&
+    body.checks === undefined &&
+    body.impact === undefined &&
+    body.uses === undefined
+  );
+}
+
+// Whether a yes to this task wrote the exception, whatever it lists by now.
+function isTaskBlock(block: MatchFields, input: TaskRuleInput): boolean {
+  const written = buildTaskFields(input, [], block.impact?.destinations ?? 'none');
+
+  return isDeepStrictEqual({ ...block, effects: written.effects }, written);
 }
 
 function buildTaskFields(
@@ -155,24 +213,13 @@ function buildTaskFields(
     cause: [input.runType],
     subjects: [input.task],
 
-    // a task's yes lets its action reach no place but those the card named
-    impact: { destinations: reach },
+    // A yes lets an action reach no place but those the card named, and never lets nixie do more.
+    impact: { destinations: reach, widensAccess: false },
   };
 }
 
 function toEffects(operation: TaskOperation): string[] {
   return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
-}
-
-// A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
-// action never depends on that action's arguments, places, impact, what it uses or a condition.
-function isFixedRule(body: RuleBody): boolean {
-  return (
-    body.condition === undefined &&
-    body.checks === undefined &&
-    body.impact === undefined &&
-    body.uses === undefined
-  );
 }
 
 // An allow that covers every action of the operation for as long as it stands.
@@ -210,7 +257,11 @@ function pickReachWords(reach: PlaceReach): string {
     return '';
   }
 
-  return reach.some((entry) => isSiteKind(entry.kind)) ? ' at its sites' : ' at its other places';
+  return isSiteReach(reach) ? ' at its sites' : ' at its other places';
+}
+
+function isSiteReach(reach: PlaceReach): boolean {
+  return reach !== 'none' && reach.some((entry) => isSiteKind(entry.kind));
 }
 
 // Whether the rule lists every effect of the operation, wherever the action goes.

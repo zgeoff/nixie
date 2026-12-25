@@ -19,6 +19,30 @@ export interface RuledTask {
 
   // the places outside nixie that its tools may reach, as parseTaskPlaces gives them
   readonly places: readonly string[];
+
+  // each limit, cap, list of skills and list of accounts that its card shows
+  readonly settings?: readonly TaskSetting[];
+
+  // What your earlier yes covers, for a task that would get more. A card is then always due, and shows the
+  // task before and after. Null or left out for a first card.
+  readonly agreed?: {
+    readonly operations: readonly string[];
+    readonly places: readonly string[];
+  } | null;
+}
+
+export interface TaskSetting {
+  readonly label: string;
+
+  // null when it stays as it is
+  readonly before: readonly string[] | null;
+  readonly after: readonly string[];
+}
+
+// What became of a task's card. A task that needed none hears so too, because it waits for the word.
+export interface TaskAnswer {
+  readonly task: SubjectRef;
+  readonly answer: 'yes' | 'no' | 'not-needed';
 }
 
 export interface GrantChanges extends TaskRuleChanges {

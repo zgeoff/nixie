@@ -6,6 +6,9 @@ export interface GrantedRule {
   readonly change: 'added' | 'excepted';
   readonly blocks: number;
 
+  // whether a trim found another block of the card that you had changed
+  readonly leavesSome?: boolean;
+
   // the rule as the card left it, and as it stands now; null for one that can't be read
   readonly granted: RuleBody | null;
   readonly current: RuleBody | null;
@@ -46,7 +49,10 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
 
   // the blocks for the task that stood there before the card have nothing to do with it
   const own = granted.slice(0, granted.length - added.length);
-  const leavesSome = hasChangedBlock(collectOthers(kept, own), collectOthers(added, except));
+
+  const leavesSome =
+    rule.leavesSome === true ||
+    hasChangedBlock(collectOthers(kept, own), collectOthers(added, except));
 
   if (kept.length === except.length) {
     return { kind: leavesSome ? 'leave' : 'gone' };

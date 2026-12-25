@@ -1,4 +1,4 @@
-import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { Operation, ReadTx, SubjectRef, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { renderQuoted } from '../mandate/render-quoted.ts';
@@ -6,13 +6,13 @@ import { isSiteKind } from '../match/is-site-kind.ts';
 import type { TaskRuleChange } from '../propose/collect-task-rule-changes.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { WrittenRule } from '../types.ts';
+import { collectTaskFields } from './collect-task-fields.ts';
 import {
   TASK_RULE_WRITTEN_KIND,
   grantTaskInputSchema,
   grantTaskOutputSchema,
   grantTaskRefusalSchema,
 } from './constants.ts';
-import { renderPlaces } from './render-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 import { toPlaceEntry } from './to-place-entry.ts';
@@ -24,6 +24,9 @@ export interface GrantTaskDeps {
   readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<GrantChanges>;
   readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
   readonly readZone: WiredReadPort<[], string>;
+
+  // Ends what is due for the task, closes its other card and tells whoever waits for the yes.
+  readonly writeAgreed: (tx: WriteTx<RulesScope>, task: SubjectRef) => Promise<void>;
 }
 
 type GrantTaskInput = z.output<typeof grantTaskInputSchema>;
@@ -38,7 +41,7 @@ const MISSING: GrantTaskRefusal = {
 const NO_CHANGES: GrantChanges = { changes: [], mayStillAsk: [], refused: [], refusedPlaces: [] };
 
 // One card with every rule change that lets a task run without asking. A yes writes all or none. The
-// card's basis holds what the yes would write, and each tool and place the task has. So a yes to a card
+// card's basis holds what the yes would write, and each tool, place and setting the task has. So a yes to a card
 // that a change left behind writes nothing, even where the card's words stayed the same.
 export function buildGrantTask(
   deps: GrantTaskDeps,
@@ -97,12 +100,11 @@ export function buildGrantTask(
       const refusedPlaces = plan.proposed.refusedPlaces;
 
       return {
-        sentence: `Let the task ${renderQuoted(plan.task.name)} run without asking`,
+        sentence: isChange(plan.task)
+          ? `Give the task ${renderQuoted(plan.task.name)} more than you agreed to`
+          : `Let the task ${renderQuoted(plan.task.name)} run without asking`,
         fields: [
-          { label: 'Tools', value: plan.task.operations.join(', ') },
-          ...(plan.task.places.length === 0
-            ? []
-            : [{ label: 'Places', value: renderPlaces(plan.task.places) }]),
+          ...collectTaskFields(plan.task),
           ...changes.map((change, index) => ({
             label: `Change ${String(index + 1)}`,
             value: renderTaskChange(change, { task: plan.task.task, zone }, 'plain'),
@@ -124,6 +126,8 @@ export function buildGrantTask(
         basis: JSON.stringify({
           operations: plan.task.operations,
           places: plan.task.places,
+          settings: plan.task.settings ?? [],
+          agreed: plan.task.agreed ?? null,
           changes: changes.map((change) => [
             change.rule?.item.id ?? null,
             change.rule?.version ?? null,
@@ -156,13 +160,14 @@ export function buildGrantTask(
             change: change.rule === null ? 'added' : 'excepted',
             version: written.version,
             blocks: change.blocks,
+            leavesSome: false,
           },
         });
 
         rules.push(written.shortID);
       }
 
-      await tx.withdrawQuestions(toOfferSubject(input.taskID));
+      await deps.writeAgreed(tx, plan.task.task);
 
       return done({ rules });
     },
@@ -191,6 +196,11 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
     return MISSING;
   }
 
+  // A change can need a yes with no rule to write, such as one for a higher limit.
+  if (isChange(plan.task)) {
+    return null;
+  }
+
   if (!plan.task.startsLater) {
     return STARTED_AT_ONCE;
   }
@@ -207,6 +217,10 @@ function findRefusal(plan: GrantPlan | null): GrantTaskRefusal | null {
       };
 }
 
+function isChange(task: RuledTask): boolean {
+  return (task.agreed ?? null) !== null;
+}
+
 // A rule for a person says nothing of the sites that a mail passes, so the card says so.
 function renderAsksFirst(places: readonly string[]): string {
   if (places.length === 0) {
@@ -220,5 +234,7 @@ function renderAsksFirst(places: readonly string[]): string {
     .map((place) => toPlaceEntry(place).kind)
     .every((kind) => kind === 'payment-frame' || isSiteKind(kind));
 
-  return isHeld ? words : `${words}. It may contact any site on the way to a listed place`;
+  return isHeld
+    ? words
+    : `${words}. To reach a listed address or room, it may contact any site on the way without asking.`;
 }

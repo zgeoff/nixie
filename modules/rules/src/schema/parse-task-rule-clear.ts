@@ -14,6 +14,9 @@ const storedTaskRule = z.object({
 
   // how many except blocks the card added at the end of the rule
   blocks: z.int().nonnegative(),
+
+  // whether you had changed another of its blocks by the time of a trim
+  leavesSome: z.boolean().default(false),
 });
 
 type TaskRuleClear = z.output<typeof storedTaskRule>;

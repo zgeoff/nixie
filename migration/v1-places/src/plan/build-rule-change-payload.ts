@@ -11,9 +11,9 @@ export function isKnownReason(reason: string): boolean {
   return KNOWN_REASONS.has(reason);
 }
 
-// What the history keeps of a change to a block rule. v1 wrote the whole list into each one, where no
-// forget of a place could reach it, and the rule's hash would confirm a guess at the list. A change
-// that removed the rule held no list, and keeps saying so.
+// What the history keeps of a change to a block rule: no list and no hash of one, because the places
+// feature alone keeps the list, where a forget reaches it. A change that removed the rule held no list,
+// and keeps saying so.
 export function buildRuleChangePayload(change: V1BlockRuleChange): JsonObject {
   return {
     changeID: change.changeID,

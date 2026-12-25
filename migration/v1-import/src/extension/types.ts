@@ -103,7 +103,8 @@ export interface ImportReport {
   readonly refusals?: readonly Refusal[];
 
   // What the import keeps in history but no v2 read shows the owner, such as the image of a v1
-  // message that has no words. The manifest lists each one, so nothing goes out of sight unsaid.
+  // message that has no words, or what stays there after you forget the item it names. The manifest
+  // lists each one, so nothing goes out of sight unsaid.
   readonly unseen?: readonly Unseen[];
 }
 
@@ -170,8 +171,9 @@ export interface FeatureImporter {
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
 
-  // Before history is written: what a v1 record's history event keeps in place of v1's own payload,
-  // by v1 sequence. Use it for a payload that copies what a forget of a v2 item must reach and can't.
+  // Before history is written: all that a v1 record's history event keeps of its content, by v1
+  // sequence. It stands in place of v1's payload, and of its sealed fields, attachments, decision and
+  // action hash. Use it for words that a v2 item alone should keep, so a forget of the item reaches them.
   readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
 
   // Writes the feature's state as events through `importEvents`, in the staged store.
