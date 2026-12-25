@@ -83,8 +83,15 @@ export const TASK_PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame', '
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.
 export const TASK_SETTING_TOOLS = {
-  memoryReads: ['memory.recall'],
-  memoryWrites: ['memory.remember', 'memory.edit', 'memory.retire', 'memory.restore', 'memory.pin'],
+  memoryReads: ['memory.recall', 'memory.list-unused'],
+  memoryWrites: [
+    'memory.remember',
+    'memory.edit',
+    'memory.retire',
+    'memory.restore',
+    'memory.pin',
+    'memory.move-topic',
+  ],
   skillReads: ['skills.read'],
   starterReads: ['models.list-for-tasks'],
 } as const satisfies Record<string, readonly (keyof NixieOperations)[]>;

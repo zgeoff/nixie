@@ -657,7 +657,7 @@ test('it gives a task the rules it needs at once under your rule that names it, 
     expect(bodies).toContainEqual(
       expect.objectContaining({
         ruling: 'allow',
-        effects: ['notebook.forget', 'memory.recall'],
+        effects: ['notebook.forget', 'memory.recall', 'memory.list-unused'],
       }),
     );
   });

@@ -141,17 +141,27 @@ export interface Reader {
   readonly showsPrivate: boolean;
 }
 
+// How many notes dispute one record, and how many replace it.
+export interface LinkCounts {
+  readonly disputes: number;
+  readonly supersedes: number;
+}
+
+export type CountLinksTo = WiredReadPort<
+  [items: readonly SubjectRef[]],
+  ReadonlyMap<string, LinkCounts>
+>;
+
 // The notes that link to one record, for another feature to show beside it.
-export interface LinksTo {
-  // up to 25, with no title
+export interface LinksTo extends LinkCounts {
+  // up to 25, with a null title for a note that won't open
   readonly notes: readonly {
     readonly noteID: string;
+    readonly title: string | null;
     readonly item: number | null;
     readonly type: LinkType;
   }[];
   readonly total: number;
-  readonly disputes: number;
-  readonly supersedes: number;
 }
 
 export type ReadLinksTo = WiredReadPort<

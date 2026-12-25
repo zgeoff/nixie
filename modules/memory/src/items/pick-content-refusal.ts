@@ -1,5 +1,6 @@
 import { TEXT_LIMITS } from '../constants.ts';
 import type { MemoryRefusal, MemorySubject } from '../types.ts';
+import { countCodePoints } from '../utils/count-code-points.ts';
 import { pickInvisibleRefusal } from './pick-invisible-refusal.ts';
 
 export interface CheckedContent {
@@ -11,16 +12,29 @@ export interface CheckedContent {
   readonly untilMs: number | null;
 }
 
+export interface ContentCheckOptions {
+  readonly nowMs: number;
+
+  // Whether a refusal of a long text points at a note, which the user has no tool to write.
+  readonly pointsToNote: boolean;
+}
+
 // Refuses text over its subject's limit, an invisible format character that a reader of the
 // memory can't see, such as a zero width space or a bidirectional override, and an end time
 // that has passed.
-export function pickContentRefusal(content: CheckedContent, nowMs: number): MemoryRefusal | null {
+export function pickContentRefusal(
+  content: CheckedContent,
+  options: ContentCheckOptions,
+): MemoryRefusal | null {
   const limit = TEXT_LIMITS[content.subject];
+  const size = countCodePoints(content.text);
 
-  if (content.text.length > limit) {
+  if (size > limit) {
+    const message = `text is ${size - limit} characters over. Shorten it to at most ${limit} for subject ${content.subject}.`;
+
     return {
       kind: 'text-too-long',
-      message: `text is ${content.text.length - limit} characters over. Shorten it to at most ${limit} for subject ${content.subject}.`,
+      message: options.pointsToNote ? `${message} For longer text, write a note.` : message,
     };
   }
 
@@ -35,7 +49,7 @@ export function pickContentRefusal(content: CheckedContent, nowMs: number): Memo
     return invisible;
   }
 
-  if (content.untilMs !== null && content.untilMs <= nowMs) {
+  if (content.untilMs !== null && content.untilMs <= options.nowMs) {
     return {
       kind: 'until-passed',
       message: 'until has passed. Set a later time, or null to keep the item with no end.',

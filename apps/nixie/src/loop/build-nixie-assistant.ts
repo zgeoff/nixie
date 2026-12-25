@@ -291,6 +291,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     describeRecord,
     readLinksTo: keeping.readLinksTo,
+    countLinksTo: keeping.countLinksTo,
     settings: parts.memory ?? {},
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),

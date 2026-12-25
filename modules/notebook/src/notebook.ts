@@ -20,6 +20,7 @@ import { buildForget } from './operations/writes/build-forget.ts';
 import { buildLink } from './operations/writes/build-link.ts';
 import { buildUnlink } from './operations/writes/build-unlink.ts';
 import { buildWrite } from './operations/writes/build-write.ts';
+import { countLinksTo } from './ports/count-links-to.ts';
 import { readLinksTo } from './ports/read-links-to.ts';
 import { readNoteText } from './ports/read-note-text.ts';
 import { buildRetireWorker } from './retire/build-retire-worker.ts';
@@ -91,6 +92,9 @@ export function notebook(options: NotebookOptions) {
     readLinksTo: kit.readPort((tx, action: ActionOrigin, items: readonly SubjectRef[]) =>
       readLinksTo(tx, options, action, items),
     ),
+
+    // How many of them argue with it, for a turn's context, which may not read notes.
+    countLinksTo: kit.readPort((tx, items: readonly SubjectRef[]) => countLinksTo(tx, items)),
 
     // A whole note for a program that takes one as its input.
     readText: kit.readPort((tx, action: ActionOrigin, noteID: string) =>

@@ -85,6 +85,8 @@ export function buildRemember(
         provenance: await readProvenance(tx, parts, writer, body.sources),
         writer,
         wordsVersion: 1,
+        editedVersion: 1,
+        isApproved: tx.action.approvedBy !== null,
         maker: writer,
       });
 
@@ -122,6 +124,7 @@ async function readRememberRefusal(
       body,
       sources: body.sources,
       core: remembered.isPinned ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
+      pointsToNote: !parts.isOwner(action.actor),
     })
   );
 }

@@ -1409,7 +1409,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
   expect(result).toMatchObject({ name: 'tasks_create', isError: true });
 });
 
-test('it runs a task the model starts under your ask rule, once you approve, with the tools it names and the one that reads memory, and reports to you', async () => {
+test('it runs a task the model starts under your ask rule, once you approve, with the tools it names and those that read memory, and reports to you', async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -1461,6 +1461,7 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
       ?.tools.map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
+    'memory_list_unused',
     'memory_recall',
     'proposals_withdraw',
     'results_read',

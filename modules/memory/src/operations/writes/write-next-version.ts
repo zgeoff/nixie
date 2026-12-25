@@ -6,6 +6,7 @@ import { readWriter } from '../../items/read-writer.ts';
 import type { FactsTable, MemoryScope, Provenance, VersionWriter } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { buildVersionOptions } from './build-version-options.ts';
+import type { VersionFacts } from './build-version-options.ts';
 import { pickWriteOutcome } from './pick-write-outcome.ts';
 import type { WriteOutcome } from './pick-write-outcome.ts';
 
@@ -46,6 +47,7 @@ export async function writeNextVersion(
       provenance: await readNextProvenance(tx, parts, change, maker),
       writer,
       wordsVersion,
+      ...pickEditFacts(tx, change, wordsVersion),
       maker: change.isPart === true ? null : maker,
       ...(change.moveID === undefined ? {} : { moveID: change.moveID }),
     }),
@@ -78,6 +80,20 @@ function readNextProvenance(
   return hasJoined
     ? readProvenance(tx, parts, { byOwner: false }, next.sources)
     : Promise.resolve(change.found.facts.provenance);
+}
+
+// An approval stands for the words it was given for, and the edit date for the last edit. A change of
+// the labels alone moves neither, and nor does a restore that drops a passed end time.
+function pickEditFacts(
+  tx: ApplyTx<MemoryScope, NoIntent>,
+  change: NextVersion,
+  wordsVersion: number,
+): Pick<VersionFacts, 'isApproved' | 'editedVersion'> {
+  const facts = change.found.facts;
+
+  return wordsVersion === facts.words_version || change.isPart === true
+    ? { isApproved: facts.is_approved === 1, editedVersion: facts.edited_version }
+    : { isApproved: tx.action.approvedBy !== null, editedVersion: wordsVersion };
 }
 
 export function toWriter(facts: FactsTable): VersionWriter {

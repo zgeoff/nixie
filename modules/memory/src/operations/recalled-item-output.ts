@@ -32,17 +32,30 @@ const keptVersion = z.object({
 
 const removedVersion = z.object({ version: z.int(), isRemoved: z.literal(true) });
 
+// when an actor retired or restored the item, or its end time retired it
+const stateChange = z.object({
+  kind: z.enum(['retired', 'restored', 'lapsed']),
+  version: z.int(),
+  atMs: field.time(),
+  actorID: z.string(),
+});
+
 const linkedNote = z.object({
   note: field.subject(),
+
+  // null for a note that won't open
+  title: field.outsideText().nullable(),
   item: z.int().nullable(),
   type: z.string(),
 });
 
+// how many notes dispute the item, and how many replace it
+export const linkCountsOutput = z.object({ disputes: z.int(), supersedes: z.int() });
+
 export const linkedNotesOutput = z.object({
   notes: z.array(linkedNote),
   total: z.int(),
-  disputes: z.int(),
-  supersedes: z.int(),
+  ...linkCountsOutput.shape,
 });
 
 const itemSearch = z.object({ score: z.number().optional(), similarity: z.number().optional() });
@@ -67,12 +80,17 @@ export const recalledItemOutput = z.object({
   isPinned: z.boolean(),
   untilMs: field.time().nullable(),
   createdAtMs: field.time(),
+
+  // when the text or the end time was last edited, or when the item was written
   editedAtMs: field.time(),
 
   // who wrote the words, on which thread and with which model
   writtenBy,
   threadID: field.id('threads.thread').nullable(),
   model: z.string().nullable(),
+
+  // whether the owner approved the words on a card
+  isApproved: z.boolean(),
 
   // how often the item came up, in words
   usage: z.string(),
@@ -81,10 +99,16 @@ export const recalledItemOutput = z.object({
   // the notes that link to the item, in a recall alone
   linkedNotes: linkedNotesOutput.optional(),
 
+  // the notes that argue with the item, in a turn's context alone
+  linkCounts: linkCountsOutput.optional(),
+
   // what was said when an older item came up
   quote: field.outsideText().optional(),
   search: itemSearch.optional(),
   history: historyOutput.optional(),
+
+  // beside the history, oldest first
+  stateChanges: z.array(stateChange).optional(),
 
   // the oldest versions that a long history leaves out
   historyLeftOut: z.int().optional(),
@@ -97,6 +121,8 @@ export type RecalledItem = z.infer<typeof recalledItemOutput>;
 export type ItemSearch = z.infer<typeof itemSearch>;
 
 export type HistoryVersion = z.infer<typeof historyOutput>[number];
+
+export type StateChange = z.infer<typeof stateChange>;
 
 export const searchModeOutput = z.enum(['keyword', 'hybrid']);
 export const searchFallbackOutput = z.enum(['rebuilding', 'encoder-failed']);

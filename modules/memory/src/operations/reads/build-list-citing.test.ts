@@ -2,6 +2,27 @@ import { expect, test } from 'bun:test';
 import { readDoneValue } from '../../test-utils/read-done.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
+test('it shows a gist of 80 emoji whole', async () => {
+  const ctx = await startMemoryHost();
+  const letter = await ctx.writeLetter();
+
+  const gist = '🌧'.repeat(80);
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      text: 'It rains',
+      gist,
+      topic: 'Places',
+      subject: 'owner',
+      sourceIDs: [letter],
+    }),
+  );
+
+  const citing = await readDoneValue(ctx.owner.act('memory.list-citing', { subject: letter }));
+
+  expect(citing.items).toMatchObject([{ gist }]);
+});
+
 test('it lists the items that cite a record, and none that was forgotten', async () => {
   const ctx = await startMemoryHost();
   const letter = await ctx.writeLetter();

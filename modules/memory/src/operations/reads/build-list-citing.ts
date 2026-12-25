@@ -7,6 +7,8 @@ import type { ListCitingInput } from '../../inputs/list-citing-input.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
+import { countCodePoints } from '../../utils/count-code-points.ts';
+import { sliceCodePoints } from '../../utils/slice-code-points.ts';
 import type { MemoryParts } from '../types.ts';
 
 const MAX_CITING_ITEMS = 20;
@@ -72,5 +74,7 @@ export function buildListCiting(
 
 // An imported item can have no gist, so the start of its text stands for it.
 function cutLine(text: string): string {
-  return text.length > MAX_GIST_LENGTH ? `${text.slice(0, MAX_GIST_LENGTH).toWellFormed()}…` : text;
+  return countCodePoints(text) > MAX_GIST_LENGTH
+    ? `${sliceCodePoints(text, 0, MAX_GIST_LENGTH)}…`
+    : text;
 }

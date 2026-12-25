@@ -227,7 +227,7 @@ function MemoryViewList(props: MemoryViewListProps): ReactNode {
     ))
     .with('unused', () => (
       <MemoryList
-        empty={`Every item came up in the last ${String(UNUSED_DAYS)} days.`}
+        empty={`No unpinned item in use has gone ${String(UNUSED_DAYS)} days without coming up.`}
         search={search}
         source={{ kind: 'unused' }}
         title={`Unused for ${String(UNUSED_DAYS)} days`}

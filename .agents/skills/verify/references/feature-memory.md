@@ -15,7 +15,7 @@ moves, pins, retires, restores, forgets and exports facts there.
 - memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
   open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
-  "History" group with the words that changed.
+  "History" group with the words that changed and each time it was retired or restored.
 - several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
   A tick or an untick closes a confirmation that is open.
 - forget-everything: asks once more before it forgets all the facts.

@@ -48,6 +48,7 @@ test('it remembers an item with its labels, cited source and owner provenance', 
       writtenBy: 'owner',
       threadID: null,
       model: null,
+      isApproved: false,
       usage: 'never came up',
       state: 'active',
       subject: 'owner',
@@ -96,6 +97,31 @@ test.each([
   });
 
   expect(written).toMatchObject({ kind: 'refused', refusal: { kind: row.kind } });
+});
+
+test('it points the assistant at a note for a text that is too long, and not you', async () => {
+  const ctx = await setupTest();
+
+  const long = { ...ctx.labels, text: 'x'.repeat(2001), subject: 'owner' as const };
+
+  const yours = await ctx.owner.act('memory.remember', long);
+  const seen = await ctx.assistant.act('memory.remember', long);
+
+  expect([yours, seen]).toMatchObject([
+    {
+      kind: 'refused',
+      refusal: {
+        message: 'text is 1 characters over. Shorten it to at most 2000 for subject owner.',
+      },
+    },
+    {
+      kind: 'refused',
+      refusal: {
+        message:
+          'text is 1 characters over. Shorten it to at most 2000 for subject owner. For longer text, write a note.',
+      },
+    },
+  ]);
 });
 
 test('it names the invisible character and its position in the refusal', async () => {

@@ -76,9 +76,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         subject,
         sourceIDs: [source],
       }),
-    rememberAsYou: async (text: string, source: Source) => {
+    rememberAsYou: async (text: string, source: Source, triggers: readonly string[] = []) => {
       const written = await nixie.you.act('memory.remember', {
         text,
+        triggers: [...triggers],
         gist: text.toLowerCase(),
         topic: 'Home',
         subject: 'owner',
@@ -389,8 +390,8 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
         'Ola has the spare key',
         {
           notes: [
-            { note: open, item: null, type: 'cites' },
-            { note: hidden, item: null, type: 'disputes' },
+            { note: open, title: 'Keys', item: null, type: 'cites' },
+            { note: hidden, title: 'Doubts', item: null, type: 'disputes' },
           ],
           total: 2,
           disputes: 1,
@@ -403,7 +404,7 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
       [
         'Ola has the spare key',
         {
-          notes: [{ note: open, item: null, type: 'cites' }],
+          notes: [{ note: open, title: 'Keys', item: null, type: 'cites' }],
           total: 1,
           disputes: 0,
           supersedes: 0,
@@ -411,6 +412,65 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
       ],
     ],
   });
+});
+
+test('it leaves no title of a forgotten note in an earlier answer that recalled the fact it links to', async () => {
+  const ctx = await setupTest([]);
+  const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
+  const note = await ctx.linkNote('Sam says Mia has it', 'disputes', key.itemID, false);
+
+  ctx.reply(
+    { toolUses: [{ name: 'memory_recall', input: { itemIDs: [key.itemID] } }], stop: 'tool_uses' },
+    { text: 'Ola does.' },
+    { text: 'Forgotten.' },
+  );
+
+  await ctx.post('Who has the spare key?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const forgotten = await ctx.you.act('notebook.forget', { noteID: note.id, version: 1 });
+
+  await ctx.post('And now?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const holdsTitle = ctx.requests.map((request) =>
+    JSON.stringify(request).includes('Sam says Mia has it'),
+  );
+
+  expect({ forgotten: forgotten.kind, holdsTitle }).toStrictEqual({
+    forgotten: 'done',
+    holdsTitle: [false, true, false],
+  });
+});
+
+test('it tells the assistant how many notes dispute a fact that your message brings in', async () => {
+  const ctx = await setupTest([{ text: 'Ola does.' }]);
+
+  // A phrase scores near nothing in a store that holds few others.
+  for (let shelf = 1; shelf <= 25; shelf += 1) {
+    const text = `Shelf ${shelf} holds jam jars`;
+
+    await ctx.rememberAsYou(text, ctx.thread, [text]);
+  }
+
+  const key = await ctx.rememberAsYou('The spare key hides under the garden gnome', ctx.thread, [
+    'spare key under the garden gnome',
+  ]);
+
+  await ctx.linkNote('Doubts', 'disputes', key.itemID, true);
+  await ctx.post('Is the spare key under the garden gnome?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  expect(JSON.stringify(ctx.requests[0])).toContain('(disputed by 1 note)');
 });
 
 test('it refuses a task a note about the assistant itself, and lets the conversation and a call write one', async () => {

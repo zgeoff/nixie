@@ -1,6 +1,7 @@
 import type { MemoryProjection } from '@heynixie/kernel';
 import { EDITED_KIND, WRITTEN_KIND } from '../constants.ts';
 import { pickReadableBody } from '../search/pick-readable-body.ts';
+import { sliceCodePoints } from '../utils/slice-code-points.ts';
 
 interface ItemLabels {
   readonly gist: string;
@@ -44,7 +45,7 @@ export function createMemoryLabels(): MemoryLabels {
           held.delete(event.subject.id);
         } else {
           held.set(event.subject.id, {
-            gist: body.gist === '' ? body.text.slice(0, GIST_FROM_TEXT) : body.gist,
+            gist: body.gist === '' ? sliceCodePoints(body.text, 0, GIST_FROM_TEXT) : body.gist,
             topic: body.topic,
             eventID: event.eventID,
             seq: event.seq,

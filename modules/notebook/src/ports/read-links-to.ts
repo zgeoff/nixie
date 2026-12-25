@@ -3,6 +3,7 @@ import { LINKS_SHOWN } from '../constants.ts';
 import { buildReader } from '../reads/build-reader.ts';
 import { isNoteShown } from '../reads/is-note-shown.ts';
 import { readLinksAt } from '../reads/read-links.ts';
+import { readNoteContents } from '../reads/read-note-contents.ts';
 import { readNoteRows } from '../reads/read-note-row.ts';
 import type { LinksTo, NotebookOptions, NotebookScope } from '../types.ts';
 
@@ -34,10 +35,17 @@ export async function readLinksTo(
     });
 
     if (links.length > 0) {
+      const shown = links.slice(0, LINKS_SHOWN);
+
+      const contents = await readNoteContents(tx, [...new Set(shown.map((link) => link.from_id))]);
+
       found.set(item.id, {
-        notes: links
-          .slice(0, LINKS_SHOWN)
-          .map((link) => ({ noteID: link.from_id, item: link.item, type: link.type })),
+        notes: shown.map((link) => ({
+          noteID: link.from_id,
+          title: contents.get(link.from_id)?.title ?? null,
+          item: link.item,
+          type: link.type,
+        })),
         total: links.length,
         disputes: links.filter((link) => link.type === 'disputes').length,
         supersedes: links.filter((link) => link.type === 'supersedes').length,

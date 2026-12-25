@@ -29,6 +29,7 @@ import {
   searchModeOutput,
 } from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
+import { addLinkCounts } from './add-link-counts.ts';
 import { readHeld } from './read-held.ts';
 import { readHitItems } from './read-hit-items.ts';
 import { lostPin, readLostPins, readPinnedItems, unreadPin } from './read-pinned-items.ts';
@@ -241,8 +242,8 @@ async function readMatchedItems(
   await writeSurfaced(tx, parts, { items: related, reason: 'related', threadID: input.threadID });
 
   return {
-    triggered,
-    related,
+    triggered: await addLinkCounts(tx, parts, triggered),
+    related: await addLinkCounts(tx, parts, related),
     searchMode: found.mode,
     ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
   };
