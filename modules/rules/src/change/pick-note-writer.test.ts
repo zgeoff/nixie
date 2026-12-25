@@ -71,6 +71,27 @@ test.each([
     writer: 'you',
   },
   {
+    title: 'you wrote, nixie wrote again after a change and you put back',
+    versions: [
+      { actorID: 'owner', body: { note: 'by day' } },
+      { actorID: 'assistant', body: { note: 'by night' } },
+      { actorID: 'assistant', body: { note: 'by day' } },
+      { actorID: 'owner', body: { note: 'at dawn' } },
+      { actorID: 'owner', body: { note: 'by day' } },
+    ],
+    writer: 'nixie',
+  },
+  {
+    title: "you wrote, and nixie may have written again in a version that can't be read",
+    versions: [
+      { actorID: 'owner', body: { note: 'by day' } },
+      { actorID: 'assistant', body: { note: 'by night' } },
+      { actorID: 'assistant', body: null },
+      { actorID: 'owner', body: { note: 'by day' } },
+    ],
+    writer: 'nixie',
+  },
+  {
     title: "you wrote before a version of nixie's that can't be read",
     versions: [
       { actorID: 'owner', body: { note: 'by day' } },

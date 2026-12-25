@@ -7,22 +7,19 @@ export interface NoteVersion {
   readonly body: Pick<RuleBody, 'note'> | null;
 }
 
-// Who wrote the note of a rule's last version, from all its versions, oldest first. That is whoever
-// made the version that last changed the note. A note that you put back stays nixie's when nixie
-// wrote it first, or may have in a version that can't be read, so nixie's words never read as yours.
+// Who wrote the note of a rule's last version, from all its versions, oldest first. It is nixie's
+// once any version of nixie's brought it in, or may have in a body that can't be read, so nixie's
+// words never read as yours when you put them back.
 export function pickNoteWriter(versions: readonly NoteVersion[], you: string): NoteWriter {
   const note = versions.at(-1)?.body?.note;
-  const before = versions.findLastIndex((version) => !hasNote(version, note));
-  const changed = versions[before + 1];
 
-  // the first version that has the note, or that nixie wrote and may have it
-  const first = versions.find(
-    (version) => hasNote(version, note) || (version.body === null && version.actorID !== you),
-  );
+  const isNixies = versions.some((version, index) => {
+    const before = versions[index - 1];
+    const mayHaveNote = version.body === null || version.body.note === note;
+    const wasThere = before !== undefined && before.body !== null && before.body.note === note;
 
-  return changed?.actorID === you && first?.actorID === you ? 'you' : 'nixie';
-}
+    return version.actorID !== you && mayHaveNote && !wasThere;
+  });
 
-function hasNote(version: NoteVersion, note: string | undefined): boolean {
-  return version.body !== null && version.body.note === note;
+  return isNixies ? 'nixie' : 'you';
 }

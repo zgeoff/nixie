@@ -850,11 +850,21 @@ test('it says which passage you changed on a card of several', async () => {
     reason: 'The names changed.',
   });
 
-  const answered = await ctx.approveFirst([{ path: ['changes', 1, 'replace'], value: 'Jo' }]);
+  const answered = await ctx.approveFirst([
+    { path: ['changes', 0, 'replace'], value: 'Lee' },
+    { path: ['changes', 1, 'replace'], value: 'Jo' },
+  ]);
 
   expect(answered).toMatchObject({
     kind: 'done',
-    value: { result: { edits: [{ label: 'Replace it with (passage 2)', value: 'Jo' }] } },
+    value: {
+      result: {
+        edits: [
+          { label: 'Replace it with (passage 1)', value: 'Lee' },
+          { label: 'Replace it with (passage 2)', value: 'Jo' },
+        ],
+      },
+    },
   });
 });
 
