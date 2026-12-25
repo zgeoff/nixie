@@ -16,7 +16,13 @@ function setupTest() {
     ...stub,
     user: userEvent.setup(),
     rendered: renderWithRouter(<NewRulePage />, {
-      modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+      modules: [
+        {
+          name: 'garden',
+          readZone: () => Promise.resolve('Europe/London'),
+          ruleSubject: 'garden.bed',
+        },
+      ],
       nixie: stub.nixie,
     }),
     readChanges: () => stub.calls.filter((call) => call.operation === 'rules.change'),
@@ -58,6 +64,32 @@ test('it writes the rule you filled in, and opens its page', async () => {
   ]);
 });
 
+test('it takes the ID of one thing alone, with the type that a feature names for it', async () => {
+  const ctx = setupTest();
+
+  const name = await ctx.rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, 'the first bed');
+  await ctx.user.type(ctx.rendered.getByLabelText(/^Part of/u), 'tasks.run{Enter}bed-1');
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toHaveLength(1);
+  });
+
+  expect(ctx.readChanges().map((call) => call.input)).toStrictEqual([
+    {
+      kind: 'write',
+      body: {
+        name: 'the first bed',
+        ruling: 'allow',
+        cause: ['tasks.run'],
+        subjects: [{ type: 'garden.bed', id: 'bed-1' }],
+      },
+    },
+  ]);
+});
+
 test('it sends a press again under the same ID after nixie gave no answer, so one rule is written', async () => {
   const ctx = setupTest();
 
@@ -85,7 +117,7 @@ test('it saves no rule without a name', async () => {
   expect(ctx.rendered.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
 });
 
-test('it tests a new rule beside the rules in force, and shows the draft in words', async () => {
+test('it tests a new rule beside the rules in force', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.test', {
@@ -110,7 +142,7 @@ test('it tests a new rule beside the rules in force, and shows the draft in word
   const tests = ctx.calls.filter((call) => call.operation === 'rules.test');
 
   expect({ text: result.textContent, drafts: tests.map((call) => call.input) }).toStrictEqual({
-    text: 'Your draft in wordsAllow wallet.pay.With the rules in forceAsks you first: no rule allows wallet.pay.With your draftAllowed: your draft allows it. Decided by your draft (version 1).',
+    text: 'With the rules in forceAsks you first: no rule allows wallet.pay.With your draftAllowed: your draft allows it. Decided by your draft (version 1).',
     drafts: [expect.objectContaining({ draft: { body: { name: 'seeds', ruling: 'allow' } } })],
   });
 });

@@ -4,8 +4,8 @@ import { parseLines } from './parse-lines.ts';
 import type { CheckDraft, RuleCheck } from './types.ts';
 
 // The check that a row of the form says, or null when its text is no number and the test needs one.
-// Text you left alone keeps the type it had in the rule. New text that reads as a number or as true or
-// false is one.
+// Text you left alone keeps the type it had in the rule. New text is a number only when it is written as
+// that number prints, so a phone number or a code such as 0412 stays text, and true or false is one.
 export function parseCheckValue(check: CheckDraft): RuleCheck | null {
   const arg = check.arg.trim();
   const original = check.original;
@@ -42,5 +42,7 @@ function parseScalar(text: string): string | number | boolean {
     return text === 'true';
   }
 
-  return text !== '' && Number.isFinite(Number(text)) ? Number(text) : text;
+  const number = Number(text);
+
+  return Number.isFinite(number) && String(number) === text ? number : text;
 }

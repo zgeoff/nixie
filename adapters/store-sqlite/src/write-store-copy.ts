@@ -6,12 +6,11 @@ import {
   mkdirSync,
   openSync,
   renameSync,
+  rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { SET_FILES } from '@heynixie/backup-set';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
-
-export const COPY_FILES = { data: SET_FILES.data, apart: SET_FILES.keys } as const;
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
@@ -33,6 +32,23 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
   // umask, which masks a mode given at creation. Each file starts empty at its mode before any data
   // goes in, which vacuum into and attach both accept.
   mkdirSync(partial, { mode: 0o700 });
+
+  try {
+    return await writeCopyFiles(store, request, partial);
+  } catch (error) {
+    rmSync(partial, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+export const COPY_FILES = { data: SET_FILES.data, apart: SET_FILES.keys } as const;
+
+// Writes both files into the .partial folder, then gives the folder its name.
+async function writeCopyFiles(
+  store: Store,
+  request: StoreCopyRequest,
+  partial: string,
+): Promise<CopyMark> {
   chmodSync(partial, 0o700);
 
   const dataPath = join(partial, COPY_FILES.data);

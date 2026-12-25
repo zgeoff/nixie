@@ -402,7 +402,7 @@ export interface HostPlan<
 
   // The user's actor ID. What this actor did or approved stands in for an answer when background work
   // goes to the same place.
-  readonly you: string;
+  readonly yourActorID: string;
 
   // The way out of nixie. Left out, no work reaches anything.
   readonly network?: PassNetwork;

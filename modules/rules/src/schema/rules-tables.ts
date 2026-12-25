@@ -21,7 +21,9 @@ interface TaskRuleRow {
 
   // the approved card's action
   readonly action_id: string;
-  readonly change: 'added' | 'excepted';
+
+  // taken-out: this version only took the card's change out of the rule again
+  readonly change: 'added' | 'excepted' | 'taken-out';
   readonly version: number;
 
   // how many except blocks the card added at the end of the rule
@@ -35,6 +37,9 @@ interface GrantOfferRow {
   readonly offer_id: string;
   readonly subject_type: string;
   readonly subject_id: string;
+
+  // what led to the offer, as a JSON list of subjects
+  readonly cause: string;
 }
 
 interface AnswerRow {

@@ -34,6 +34,7 @@ async function writeRow(db: ProjectionDB, event: EventEnvelope): Promise<void> {
       offer_id: event.subject.id,
       subject_type: clear.subjectType,
       subject_id: clear.subjectID,
+      cause: JSON.stringify(clear.cause),
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();

@@ -45,7 +45,7 @@ test.each([
       on: 'time.repeats',
       match: {
         schedule: {
-          repeat: { frequency: 'minutely', interval: 30 },
+          repeat: { frequency: 'minutely', interval: 30, starts: '1970-01-01' },
           zone: 'Australia/Sydney',
           catchUp: 'once',
         },

@@ -74,7 +74,7 @@ uses and what it does. It knows nothing of the conversation, the rules or the pa
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    subjects: { reminder: { shortIDPrefix: 'rem', forget: 'plain' } },
     uses: {
       messages: threads.messages.use({ due: reminderDue }),
       due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }), // delivers a message
@@ -82,24 +82,23 @@ export function createReminders(options: ReminderOptions) {
   });
 
   const set = kit.operation({
-    description: 'Sets a one-time reminder and returns its ID. …', // what the assistant reads
-    input: setReminderInput,
-    check: refusePastTime, // refuses what can no longer work, so no card shows for it
+    description: 'Sets a reminder that comes once or repeats, and returns …', // what the assistant reads
+    input: setReminderInput, // a name, a note, and one time or a schedule
+    check: findWhenIssue, // refuses what can no longer work, so no card shows for it
     impact: () => CHANGES_REMINDER, // what the rules judge
     describe: describeReminder, // what a card shows, and which parts you can change
-    expiresAtMs: (input) => input.dueAtMs, // when a card about it closes by itself
+    expiresAtMs: (input) => ('at' in input.when ? input.when.at : null), // when a card about it closes by itself
     apply: async (tx, input) => {
-      if (input.dueAtMs <= tx.action.appliedAtMs) {
-        return refuse(inThePast); // the time may have come since check
+      if ('at' in input.when && input.when.at <= tx.action.appliedAtMs) {
+        return refuse(PAST); // the time may have come since check
       }
 
       const reminder = tx.newSubject('reminders.reminder');
-      const payload = toPayload(tx, reminder, input);
 
-      await tx.append({ kind: 'reminders.set', subject: reminder, payload });
-      await kit.uses.due.at(tx.wired, buildReminderTimer(payload));
+      await tx.append({ kind: 'reminders.set', subject: reminder, copies: [], payload: input });
+      await writeReminderTimer(tx, reminder.id, input.when); // kit.uses.due.at, or .repeat
 
-      return done({ kind: 'set', reminderID: reminder.id, dueAtMs: input.dueAtMs });
+      return done(await readChanged(tx, reminder.id, input.when)); // its ID and its next times
     },
   });
 
@@ -128,15 +127,15 @@ across from v1:
   because a feature can close only the cards that name its own subjects. For an action that skips
   the next time of a wait, name both the wait, which the threads service owns, and its timer.
 - When the action works only until a set time, such as a reminder's due time, return that time from
-  `expiresAtMs`. For an action that takes a `when`, return `waits.pickTooLateAtMs(when)`, because
+  `expiresAtMs`. For an action that takes a `when`, return `waits.pickExpiresAtMs(when)`, because
   only the trigger's feature knows the time.
 - Leave a thing that has no short ID out of `uses`. It gets one with its first event. An "Always
   allow" rule holds an action to the short ID of each thing it uses, so nixie can't offer the rule
   for a thing without one. A card that is already up then stays, and `apply` refuses your yes. A
   backup works this way: its card stays while an earlier backup waits to be sent.
-- When a thing in `uses` comes and goes, such as one run of a task, add its type to `neverNamed` in
-  the distribution. nixie then leaves the thing out of an "Always allow" rule, so the rule still
-  covers the next one.
+- When a thing in `uses` comes and goes, such as one run of a task, add its type to
+  `leftOutOfOfferedRules` in the distribution. nixie then leaves the thing out of an "Always allow"
+  rule, so the rule still covers the next one.
 
 ## When the designs don't answer
 

@@ -71,7 +71,7 @@ export async function startSmall(parts: SmallParts) {
     host,
     actors: started.actors,
     capabilities: started.built.capabilities,
-    signedIn: started.built.signedIn,
+    devices: started.built.devices,
     health: started.built.health,
     log: started.built.log,
     storeEnded: started.storeEnded,

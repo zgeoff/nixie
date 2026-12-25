@@ -6,6 +6,7 @@ import { formatRuling } from './format-ruling.ts';
 import { RuleFacts } from './rule-facts.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { ListedRule } from './types.ts';
+import { useRuleName } from './use-rule-name.ts';
 
 export interface RuleSummaryProps {
   readonly rule: ListedRule;
@@ -15,7 +16,7 @@ export interface RuleSummaryProps {
 export function RuleSummary(props: RuleSummaryProps): ReactNode {
   const nixie = useNixieClient();
   const rule = props.rule;
-  const name = rule.body?.name ?? `Rule ${rule.rule}, which would not open`;
+  const name = useRuleName(rule) ?? `Rule ${rule.rule}, which would not open`;
 
   return (
     <li aria-label={name} className={pageStyles.row}>

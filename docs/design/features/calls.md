@@ -95,9 +95,9 @@ Everything else stays as in v1. These are easy to overlook:
 const kit = defineFeature<CallsTables>()({
   name: 'calls',
   subjects: {
-    call: { shortIDPrefix: 'cal' },
-    settings: { shortIDPrefix: 'cst' },
-    speech: { shortIDPrefix: 'csp' }, // the kept key, on a record of its own
+    call: { shortIDPrefix: 'cal', forget: 'plain' },
+    settings: { shortIDPrefix: 'cst', forget: 'never' },
+    speech: { shortIDPrefix: 'csp', forget: 'never' }, // the kept key, on a record of its own. calls.disconnect ends it
   },
   migrations: CALLS_MIGRATIONS,
   uses: {
@@ -163,7 +163,7 @@ const calls = createCalls({
   wordLateResult: assistant.agent.wordForUser, // built. The words of an answer that comes late
 
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-  isSessionOpen: signedIn.isSessionOpen, // for a hang-up from a locked browser
+  isSessionOpen: devices.isSessionOpen, // for a hang-up from a locked browser
   countRingable: notifications.countRingable, // NEW, these three: the notifications feature's
   ring: notifications.ring,
   readQuietEndMs: notifications.readQuietEndMs,

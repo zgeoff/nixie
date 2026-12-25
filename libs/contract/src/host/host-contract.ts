@@ -62,7 +62,7 @@ const actAnswer = z.discriminatedUnion('kind', [
 
   // The user's rules ask first, so it runs only once the user approves.
   z.object({ kind: z.literal('asked') }),
-  z.object({ kind: z.literal('refused'), detail: z.string() }),
+  z.object({ kind: z.literal('refused'), reason: z.string(), detail: z.string() }),
 
   // nixie stopped once it had begun, so part of it may have run.
   z.object({ kind: z.literal('unfinished'), detail: z.string() }),

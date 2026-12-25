@@ -92,11 +92,11 @@ function collectPhrases(
       : [impact.undoable ? 'it can be undone' : "it can't be undone"]),
     ...(impact?.widensAccess === undefined
       ? []
-      : [impact.widensAccess ? 'it widens access' : 'it widens no access']),
+      : [impact.widensAccess ? 'it lets nixie do more' : "it doesn't let nixie do more"]),
     ...(impact?.destinations === undefined
       ? []
       : [renderDestinations(impact.destinations, isAllow, renderValue)]),
-    ...(impact?.price?.atMost === undefined ? [] : [`it costs at most $${impact.price.atMost}`]),
+    ...(impact?.price?.atMost === undefined ? [] : [renderMost(impact.price.atMost)]),
     ...(impact?.price?.over === undefined ? [] : [`it costs over $${impact.price.over}`]),
     ...(fields.cause === undefined
       ? []
@@ -152,6 +152,10 @@ function renderRange(within: string | undefined, renderValue: RenderValue): stri
 
 function renderPlace(kind: string, place: string, renderValue: RenderValue): string {
   return kind === 'address' ? renderAddress(place, renderValue) : renderValue(place);
+}
+
+function renderMost(price: number): string {
+  return price === 0 ? 'it costs nothing' : `it costs at most $${price}`;
 }
 
 function renderUses(

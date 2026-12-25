@@ -40,7 +40,7 @@ async function setupTest() {
     name: 'desktop',
     ...spec,
     network: 'public',
-    tunnels: 'browser',
+    tunnelAccount: 'browser',
     idleMs: 60_000,
     carryOver: null,
   });
@@ -62,6 +62,8 @@ async function setupTest() {
     widensAccess: false,
     destinations: [],
     contacts: places.get(asked.name) ?? [],
+    uses: [],
+    price: 0,
   });
 
   const visit = kit.operation({

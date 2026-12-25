@@ -98,6 +98,52 @@ test('it says why a note that changed was not forgotten, and reads it again', as
   expect(reads.length).toBeGreaterThan(1);
 });
 
+test("it shows each module's line once a note is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'notebook.read': {
+      kind: 'found',
+      note: {
+        noteID: 'note-1',
+        shortID: 'n1',
+        title: 'Spare key',
+        body: 'It is under the blue pot.',
+        tags: [],
+        state: 'active',
+        version: 1,
+        isPrivate: false,
+        createdAtMs: 1_800_000_000_000,
+        editedAtMs: 1_800_000_000_000,
+        retiredAtMs: null,
+        links: [],
+        linkedFrom: [],
+      },
+    },
+    'notebook.versions': { kind: 'found', versions: [] },
+    'notebook.forget': { kind: 'forgotten' },
+  });
+
+  const rendered = renderWithRouter(<NotePage noteID="note-1" />, {
+    nixie: stub.nixie,
+    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(forget);
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it says a message that quotes the forgotten note may stay when a record of it was damaged', async () => {
   const user = userEvent.setup();
 

@@ -90,6 +90,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -108,9 +109,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_change',
       'rules_list',
@@ -160,15 +163,13 @@ test("it offers the conversation's model and a task's model their tools by name,
       'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
-      'skills_edit',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -179,7 +180,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test("it offers the conversation's model and a task's model their tools by name, without the code ones, when no code runner is set", async () => {
+test("it offers the conversation's model and a task's model their tools by name, without code_run, when no code runner is set", async () => {
   const ctx = setupTest();
 
   const testHost = await ctx.startHost(false);
@@ -212,6 +213,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'backups_read',
       'backups_stage',
       'files_look',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -219,6 +221,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -237,9 +240,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_change',
       'rules_list',
@@ -264,6 +269,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     task: [
       'actions_list',
       'files_look',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -287,15 +293,13 @@ test("it offers the conversation's model and a task's model their tools by name,
       'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
-      'skills_edit',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -320,14 +324,12 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'notebook_retire',
     'notebook_forget',
     'skills_read',
-    'skills_write',
-    'skills_edit',
-    'skills_retire',
-    'skills_restore',
     'time_now',
     'reminders_set',
     'reminders_list',
-    'reminders_reschedule',
+    'reminders_edit',
+    'reminders_skip',
+    'reminders_snooze',
     'reminders_cancel',
     'memory_remember',
     'memory_edit',
@@ -384,7 +386,7 @@ test('it lists no group of a feature that is off', async () => {
     notebook: listed.includes('- notebook: '),
     code: listed.includes('- code: '),
     names: ['code_run', 'files_send'].filter((name) => listed.includes(name)),
-  }).toStrictEqual({ notebook: true, code: false, names: [] });
+  }).toStrictEqual({ notebook: true, code: true, names: ['files_send'] });
 });
 
 test('it gives the conversation and a task their operations in order, the code ones included', () => {
@@ -418,7 +420,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'conversation.quiet',
       'reminders.set',
       'reminders.list',
-      'reminders.reschedule',
+      'reminders.edit',
+      'reminders.skip',
+      'reminders.snooze',
       'reminders.cancel',
       'memory.remember',
       'memory.edit',
@@ -431,6 +435,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'tasks.create',
       'tasks.list',
       'tasks.stop',
+      'models.list-for-tasks',
       'tasks.message',
       'tasks.questions',
       'threads.read',
@@ -464,17 +469,15 @@ test('it gives the conversation and a task their operations in order, the code o
       'notebook.retire',
       'notebook.forget',
       'skills.read',
-      'skills.write',
-      'skills.edit',
-      'skills.retire',
-      'skills.restore',
       'time.now',
       'time.at',
       'time.repeats',
       'conversation.quiet',
       'reminders.set',
       'reminders.list',
-      'reminders.reschedule',
+      'reminders.edit',
+      'reminders.skip',
+      'reminders.snooze',
       'reminders.cancel',
       'memory.remember',
       'memory.edit',
@@ -503,7 +506,7 @@ test('it gives the conversation and a task their operations in order, the code o
   });
 });
 
-test('it keeps the code operations from the conversation and a task with no code runner, and leaves them to you', () => {
+test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(false);
 
@@ -512,9 +515,9 @@ test('it keeps the code operations from the conversation and a task with no code
     tasks: capabilities.forKind('tasks').filter((name) => name.startsWith('code.')),
     you: capabilities.forKind('you').filter((name) => name.startsWith('code.')),
   }).toStrictEqual({
-    conversation: [],
-    tasks: [],
-    you: ['code.run', 'code.send-file', 'code.forget'],
+    conversation: ['code.send-file'],
+    tasks: ['code.send-file'],
+    you: ['code.run', 'code.send-file', 'code.forget', 'code.read-sent'],
   });
 });
 
@@ -529,6 +532,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'time.repeats',
     'conversation.quiet',
     'scripts.run',
+    'models.list-for-tasks',
     'tasks.message',
     'tasks.send',
     'tasks.end',
@@ -573,7 +577,7 @@ test('it keeps lifting a block, marking a place known and naming one from the as
   }).toStrictEqual({ assistant: [], host: ['places.list', 'places.remove', 'places.mark'] });
 });
 
-test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {
+test('it keeps forgetting, the notices and their undo from the assistant, and gives each read of the turn context only to it', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -587,7 +591,7 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
       assistant.has(name),
     ),
     context: capabilities.forKind('context'),
-  }).toStrictEqual({ assistant: [], context: ['memory.context'] });
+  }).toStrictEqual({ assistant: [], context: ['memory.context', 'models.context'] });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {

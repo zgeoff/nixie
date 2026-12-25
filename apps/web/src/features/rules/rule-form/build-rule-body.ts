@@ -12,7 +12,7 @@ export type BuiltRule =
 
 // The rule that the form says. An empty field leaves its key out, so the rule is open on that field.
 // Only what the form alone can know is checked here; nixie checks the rest when you test or save it.
-export function buildRuleBody(draft: RuleDraft, zone: string): BuiltRule {
+export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string | null): BuiltRule {
   if (draft.name.trim() === '') {
     return { kind: 'invalid', message: 'Give the rule a name.' };
   }
@@ -35,19 +35,33 @@ export function buildRuleBody(draft: RuleDraft, zone: string): BuiltRule {
     return { kind: 'invalid', message: 'Pick a date and a time for the end.' };
   }
 
-  const partOf = parsePartOfLines(draft.partOf);
+  const partOf = parsePartOfLines(draft.partOf, bareType);
 
   if (partOf === null) {
-    return { kind: 'invalid', message: 'Start each line of Part of with a type, as in tasks.run.' };
+    const message =
+      bareType === null
+        ? 'Start each line of Part of with a type, as in tasks.run.'
+        : 'Write each line of Part of as a type, as in tasks.run, or as one ID.';
+
+    return { kind: 'invalid', message };
   }
 
   const effects = parseLines(draft.effects);
   const destinations = parsePlaceLines(draft.places);
 
-  const checks = draft.checks
-    .filter((check) => check.arg.trim() !== '')
-    .map((check) => parseCheckValue(check));
+  // A row with nothing in it says nothing. One for left-out says something with no value.
+  const rows = draft.checks.filter(
+    (check) => check.op === 'left-out' || check.arg.trim() !== '' || check.value.trim() !== '',
+  );
 
+  if (rows.some((check) => check.arg.trim() === '')) {
+    return {
+      kind: 'invalid',
+      message: 'Say which argument each check looks at, or remove the check.',
+    };
+  }
+
+  const checks = rows.map((check) => parseCheckValue(check));
   const unread = checks.find((check) => check === null);
 
   if (unread === null) {

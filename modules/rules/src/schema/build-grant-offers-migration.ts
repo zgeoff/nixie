@@ -11,6 +11,7 @@ export function buildGrantOffersMigration(): Migration {
         .addColumn('offer_id', 'text', (column) => column.primaryKey())
         .addColumn('subject_type', 'text', (column) => column.notNull())
         .addColumn('subject_id', 'text', (column) => column.notNull())
+        .addColumn('cause', 'text', (column) => column.notNull())
         .execute();
 
       await db.schema

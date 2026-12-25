@@ -401,7 +401,7 @@ test('it keeps what you took out when nixie draws the card again over the same l
   const gate = ctx.hold('kernel.result');
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Draw again' }));
-  await rendered.findByText('Water 2 beds in the rain');
+  await rendered.findByRole('alert', { name: 'What changed' });
 
   // nixie has not said yet which items the new drawing stands for
   const isOffMeanwhile = rendered.getByRole('button', { name: 'Water' }).hasAttribute('disabled');

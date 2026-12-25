@@ -2,11 +2,14 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import type {
+  AnyScope,
+  Impact,
   InputOf,
   KernelOperations,
   Operation,
   OperationsOf,
   OutputOf,
+  SubjectDecls,
   WiredTx,
 } from '../types.ts';
 import { defineFeature } from './define-feature.ts';
@@ -15,12 +18,21 @@ import { wiredKey } from './wired-key.ts';
 function setupTest() {
   const kit = defineFeature<{ readonly garden_beds: { bed_id: string } }>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
   return { kit };
 }
+
+test('it takes a subject only when it says what a forget of it means', () => {
+  interface Bed {
+    readonly shortIDPrefix: 'bed';
+  }
+
+  expectTypeOf<{ readonly bed: Bed }>().not.toExtend<SubjectDecls>();
+  expectTypeOf<{ readonly bed: Bed & { readonly forget: 'widens' } }>().toExtend<SubjectDecls>();
+});
 
 test('it refuses a port call when the feature is not installed', () => {
   const ctx = setupTest();
@@ -37,7 +49,7 @@ test('it refuses a port call when the feature is not installed', () => {
 test('#operation refuses an apply that takes a prepared value from an operation with no prepare', () => {
   const kit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { door: { shortIDPrefix: 'dor' } },
+    subjects: { door: { shortIDPrefix: 'dor', forget: 'plain' } },
     migrations: [],
   });
 
@@ -121,6 +133,25 @@ test('#feature gives the host the operations it declares, beside the kernel oper
   >();
 
   expect(Object.keys(garden.operations)).toStrictEqual(['garden.lock']);
+});
+
+type AnyShape = Operation<AnyScope, unknown, unknown>;
+
+test('#operation takes no send that leaves out what a call uses or what it costs', () => {
+  type Sending = Extract<AnyShape, { readonly send: object }>;
+
+  type Told = Awaited<ReturnType<Sending['impact']>>;
+
+  expectTypeOf<Impact>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly uses: [] }>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly price: 0 }>().not.toExtend<Told>();
+  expectTypeOf<Impact & { readonly uses: []; readonly price: null }>().toExtend<Told>();
+});
+
+test('#operation lets one that sends nothing leave out both', () => {
+  type Quiet = Exclude<AnyShape, { readonly send: object }>;
+
+  expectTypeOf<Impact>().toExtend<Awaited<ReturnType<Quiet['impact']>>>();
 });
 
 interface GardenScope {

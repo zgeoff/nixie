@@ -26,12 +26,17 @@ function buildCatalogText(sorted: readonly ListedSkill[], kept: number): string 
 
   return [
     CATALOG_HEAD,
-    ...sorted.slice(0, kept).map((skill) => `- ${skill.name}: ${skill.description}`),
+    ...sorted.slice(0, kept).map((skill) => `- ${skill.name}: ${toOneLine(skill.description)}`),
     ...(cutNames.length === 0
       ? []
       : [`- More skills, without descriptions: ${cutNames.join(', ')}`]),
     '</skills>',
   ].join('\n');
+}
+
+// A description keeps to its own line and can't close the block, so none of its words read as nixie's.
+function toOneLine(description: string): string {
+  return description.replaceAll(/\s+/gu, ' ').replaceAll('<', '&lt;');
 }
 
 // The model loop's own estimate of a text's tokens.

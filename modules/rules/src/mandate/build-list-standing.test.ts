@@ -16,7 +16,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,
@@ -192,6 +192,7 @@ test('it shows a mandate that waits with no ID yet, the proposal ID its card gav
             words: '**Allow** `notebook.write`, when its condition holds.',
             condition: {
               note: 'only in the evening',
+              noteBy: 'nixie',
               words: 'the hour in Australia/Sydney is at or after 17',
               cel: 'now.getHours("Australia/Sydney") >= 17',
             },
@@ -363,6 +364,7 @@ test('it shows the note, the words and the CEL of a standing rule with a conditi
       words: '**Allow** `notebook.write`, when its condition holds.',
       condition: {
         note: 'only on Mondays',
+        noteBy: 'you',
         words: 'the day of the week in UTC is Monday',
         cel: 'now.getDayOfWeek("UTC") == 1',
       },

@@ -3,7 +3,7 @@ import { CatchBoundary } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { WebModule } from '../modules/types.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -127,7 +127,7 @@ function CoverActions(props: CoverActionsProps): ReactNode {
         setMessage(ended.reason);
       }
     } catch (error) {
-      setMessage(`This browser stays locked. ${describeCallError(error)}`);
+      setMessage(`This browser stays locked. ${describeRequestError(error)}`);
 
       // it may have opened, or your session may have ended
       lock.check();
@@ -145,7 +145,7 @@ function CoverActions(props: CoverActionsProps): ReactNode {
     } catch (error) {
       if (pickSessionFailure(error) !== 'signed-out') {
         setMessage(
-          `Sign-out did not finish, so this browser stays signed in. ${describeCallError(error)}`,
+          `Sign-out did not finish, so this browser stays signed in. ${describeRequestError(error)}`,
         );
 
         setSigningOut(false);

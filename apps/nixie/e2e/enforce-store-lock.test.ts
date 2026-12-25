@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test';
-import { writeFile } from 'node:fs/promises';
+import { expect, onTestFinished, test } from 'bun:test';
+import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { requestOperatorCode } from '@heynixie/local-server';
+import { openLockHolder } from '@heynixie/store-sqlite/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, run, start } from '@zgeoff/testing/process';
@@ -25,6 +26,13 @@ async function setupTest() {
 
   return {
     otherKeyPath,
+    dataPath: store.dataPath,
+    backupFolder: join(folder, 'saved'),
+    listBackups: async () => {
+      const names = await readdir(folder);
+
+      return names.filter((name) => name.startsWith('saved'));
+    },
     requestCode: () => requestOperatorCode(`${store.dataPath}.host.sock`, fetch),
 
     // Left to itself, the process kit picks a free port.
@@ -45,6 +53,19 @@ async function setupTest() {
         env: buildFaultEnv(process.env, { ...settings, ...env }),
         timeoutMs: 8000,
       }),
+
+    runBackup: (to: string) =>
+      run(program.command, {
+        args: ['backup', '--to', to],
+        cwd: program.cwd,
+        env: buildFaultEnv(process.env, settings),
+        timeoutMs: 8000,
+      }),
+
+    // Locks the store's own file the way a database tool can, without nixie's writer lock.
+    lockStore: (locks: 'whole-store' | 'writes') => {
+      onTestFinished(openLockHolder(store.dataPath, locks).close);
+    },
   };
 }
 
@@ -119,3 +140,39 @@ test('it ends the process of a start that refuses, and the next start takes the 
     port,
   });
 });
+
+test('it refuses a start as store-locked while another program locks the store', async () => {
+  const ctx = await setupTest();
+
+  ctx.lockStore('whole-store');
+
+  const started = await ctx.runSecondStart({ NIXIE_PORT: String(claimFreePorts(1).take()) });
+
+  expect(started).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringMatching(
+      /^\{[^\n]*"event":"nixie\.start_refused"[^\n]*"reason":"store-locked"[^\n]*by another program, such as a database tool; try again once it has ended"\}\n$/u,
+    ),
+    stderr: '',
+  });
+});
+
+test.each([{ locks: 'whole-store' }, { locks: 'writes' }] as const)(
+  'it refuses a backup while another program locks the $locks, says what may hold it and leaves no folder',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.lockStore(row.locks);
+
+    const backedUp = await ctx.runBackup(ctx.backupFolder);
+
+    expect({ backedUp, left: await ctx.listBackups() }).toStrictEqual({
+      backedUp: {
+        exitCode: 1,
+        stdout: `refused store-locked: ${ctx.dataPath} is locked by a nixie that did not answer at ${ctx.dataPath}.host.sock, by a restore, or by another program, such as a database tool; try again once it has ended\n`,
+        stderr: '',
+      },
+      left: [],
+    });
+  },
+);

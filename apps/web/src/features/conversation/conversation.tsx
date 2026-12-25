@@ -10,16 +10,18 @@ import { usePress } from '../../system/act/use-press.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
-import { useModuleTimelineNotes } from '../../system/modules/use-module-timeline-notes.ts';
+import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { Composer } from './composer.tsx';
-import { conversationThreadID } from './constants.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
+import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
@@ -55,11 +57,16 @@ export function Conversation(): ReactNode {
   const shownWait = use(RetryWaitContext);
   const records = useTurnRecords();
   const outbox = useSharedOutbox();
-  const notes = useModuleTimelineNotes();
   const actors = useActors();
+
+  const notes = useThreadNotes(
+    CONVERSATION_THREAD_ID,
+    conversation.messages.map((message) => toTimelineMessage(message, actors.youID)),
+  );
+
   const [sends, setSends] = useState(0);
 
-  useShownThread(conversationThreadID);
+  useShownThread(CONVERSATION_THREAD_ID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
@@ -70,7 +77,7 @@ export function Conversation(): ReactNode {
   const stopPress = usePress('agent.interrupt', turn?.turnID ?? pickWaitIdentity(retryWait));
 
   const interrupt = useMutation({
-    mutationFn: () => runOperation(stopPress, { threadID: conversationThreadID }),
+    mutationFn: () => runOperation(stopPress, { threadID: CONVERSATION_THREAD_ID }),
   });
 
   const working = isWorking({
@@ -158,15 +165,16 @@ export function Conversation(): ReactNode {
           isWorking={working}
           isWaiting={retryWait !== null}
           messages={conversation.messages}
-          notes={notes.sets}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onSend={outbox.send}
+          renderNotesAfter={notes.renderAfter}
           turn={turn}
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
+      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={stopPress} />
       {interrupt.isError ? (
         <p className={notice} role="alert">

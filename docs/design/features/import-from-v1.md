@@ -111,8 +111,6 @@ interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>; // ties an old record to its copy
-  // what the history keeps of each old record whose words a later forget couldn't reach
-  readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>; // old events
   readonly convert?: (source: V1Source, session: ConversionSession) => Promise<ConversionReport>;
   readonly verify: (source: V1Source, target: StagedStore) => Promise<readonly Mismatch[]>;
@@ -220,10 +218,6 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The reminders importer refuses the whole import while one repeating reminder is active. Bring over
-  its name, its note, its schedule, the last 3 times it came and a snoozed next time, as in
-  [reminders](reminders.md). The importer also joins the name and the note of every reminder into
-  one text. Keep them apart.
 - The memory importer reads the quote that an older fact was saved with, then drops it. Write it
   with the fact, as in [memory](memory.md).
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item
@@ -274,7 +268,7 @@ import.
 
 - An agent writes each v1 rule in force into the starter rules of your distribution, with v2's names
   for actions. That includes the rules made from a card, and leaves out those of a mandate, which
-  end within a day.
+  end within a day, and the two block rules, whose places go into [places](places.md).
 - v2's actions are not v1's, so one rule can cover more or less than it did. You read the translated
   rules once, before the move.
 - On the day, compare the report's list with the rules you translated. A rule that is new or changed

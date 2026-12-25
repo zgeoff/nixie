@@ -7,6 +7,7 @@ import type {
   ImportReport,
   Mismatch,
   StagedStore,
+  Unseen,
   V1Source,
 } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
@@ -48,11 +49,6 @@ export function v1Places(): FeatureImporter {
 
       return collectHistoryCopies(plan.places, pickPlaceID);
     },
-    historyPayloads: async (source) => {
-      const plan = await readPlan(source);
-
-      return plan.historyPayloads;
-    },
     run: (source, target) => runPlacesImport(source, target, pickPlaceID),
     verify: (source, target) => readMismatches(source, target),
   };
@@ -79,7 +75,7 @@ async function readCheckedPlan(source: V1Source): Promise<PlacePlan> {
         },
       ],
       excluded: [],
-      historyPayloads: new Map(),
+      hasBlockRuleChanges: false,
       hasOldBlocks: false,
     };
   }
@@ -183,16 +179,28 @@ async function runPlacesImport(
       ]),
     ),
     excluded: plan.excluded,
-    unseen: plan.hasOldBlocks
-      ? [
-          {
-            what: 'blocked places in old conversations',
-            detail:
-              'When a rule of blocked places stopped a call, the answer to the call stays in its conversation, and can name the places on the list. Forgetting a place leaves that answer as it is. Forgetting the conversation erases it.',
-          },
-        ]
-      : [],
+    unseen: collectUnseen(plan),
   };
+}
+
+// Where v1 wrote the places of its two block rules that a forget of the place doesn't reach.
+function collectUnseen(plan: PlacePlan): readonly Unseen[] {
+  const inRules = {
+    what: "blocked places in the old records of v1's two block rules",
+    detail:
+      'The history keeps each old record of the rules place-blocked and place-blocked-personal as it is, with the places it lists. A place that you forget later stays named in them.',
+  };
+
+  const inConversations = {
+    what: 'blocked places in old conversations',
+    detail:
+      'When a rule of blocked places stopped a call, the answer to the call stays in its conversation, and can name the places on the list. Forgetting a place leaves that answer as it is. Forgetting the conversation erases it.',
+  };
+
+  return [
+    ...(plan.hasBlockRuleChanges ? [inRules] : []),
+    ...(plan.hasOldBlocks ? [inConversations] : []),
+  ];
 }
 
 async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {

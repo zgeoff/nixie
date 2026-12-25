@@ -1,5 +1,4 @@
 import type { ASTNode } from '@marcbachmann/cel-js';
-import { normalizeAddressPart } from '../match/normalize-address-part.ts';
 import { normalizeAddress } from '../match/normalize-address.ts';
 import { collectConditionChildren } from './collect-condition-children.ts';
 import { collectPlaceLiterals } from './collect-place-literals.ts';
@@ -12,9 +11,7 @@ export function normalizeConditionLiterals(node: ASTNode): void {
 
   for (const literal of collectPlaceLiterals(node)) {
     if (literal.text.includes('@')) {
-      const normalize = literal.isCut ? normalizeAddressPart : normalizeAddress;
-
-      Reflect.set(literal.node, 'args', normalize(literal.text));
+      Reflect.set(literal.node, 'args', normalizeAddress(literal.text));
     }
   }
 }

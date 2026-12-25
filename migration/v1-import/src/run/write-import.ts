@@ -1,4 +1,4 @@
-import type { EventLog, JsonObject, Reference } from '@heynixie/events';
+import type { EventLog, Reference } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -56,7 +56,6 @@ export async function writeImport(
   const eventIDs = pickEventIDs(checked.snapshot.records, () => crypto.randomUUID());
 
   const extraReferences = new Map<number, Reference[]>();
-  const payloads = new Map<number, JsonObject>();
 
   for (const importer of importers) {
     const asked = importer.historyReferences?.(checked.source);
@@ -74,29 +73,12 @@ export async function writeImport(
 
       extraReferences.set(sequence, [...(extraReferences.get(sequence) ?? []), ...references]);
     }
-
-    const askedPayloads = importer.historyPayloads?.(checked.source);
-    const kept = askedPayloads === undefined ? new Map<number, JsonObject>() : await askedPayloads;
-
-    for (const [sequence, payload] of kept) {
-      if (!eventIDs.has(sequence) || payloads.has(sequence)) {
-        return refuse([
-          {
-            code: 'staging-failed',
-            detail: `${importer.name}: v1 sequence ${String(sequence)} has no record, or another importer already replaces its payload`,
-          },
-        ]);
-      }
-
-      payloads.set(sequence, payload);
-    }
   }
 
   const records = buildHistoryImports({
     records: checked.snapshot.records,
     eventIDs,
     extraReferences,
-    payloads,
     keyStates: checked.keyStates,
     opened: checked.opened,
     actors: roles,

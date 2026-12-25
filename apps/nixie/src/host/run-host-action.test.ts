@@ -34,6 +34,7 @@ test('it says that nothing ran, and to run it again, once nixie has stopped', as
 
   expect(stopped).toStrictEqual({
     kind: 'refused',
+    reason: 'stopped',
     detail: 'nixie stopped before it ran this command. Run it again once nixie has started.',
   });
 });
@@ -79,6 +80,7 @@ test.each<[string, ActionResult, ActAnswer]>([
     },
     {
       kind: 'refused',
+      reason: 'failed',
       detail: "nixie couldn't send it, and nothing went out. The reason: the post is shut",
     },
   ],
@@ -111,7 +113,11 @@ test.each<[string, ActionResult, ActAnswer]>([
   [
     'called off before it went',
     { kind: 'sent', actionID: toTagged('action-1'), outcome: { kind: 'abandoned', by: 'stop' } },
-    { kind: 'refused', detail: 'this was called off before nixie sent it, so nothing went out.' },
+    {
+      kind: 'refused',
+      reason: 'abandoned',
+      detail: 'this was called off before nixie sent it, so nothing went out.',
+    },
   ],
   [
     'heard no answer about',

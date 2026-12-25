@@ -3,13 +3,13 @@ import type { ToolUseOutcome } from '../types.ts';
 // Which calls of a thread to read, at most 200 of them.
 // actionID gives the one call that began the action, turn the newest calls of the open turn, and
 // fromSeq and toSeq the oldest calls between two places in the log, both included.
-export type CallQuery = { readonly threadID: string; readonly limit: number } & (
+export type ToolUseQuery = { readonly threadID: string; readonly limit: number } & (
   | { readonly actionID: string }
   | { readonly turn: 'open' }
   | { readonly fromSeq: number; readonly toSeq: number }
 );
 
-export interface ThreadCalls {
+export interface ThreadToolUses {
   // The turn that is open now, or null when none is.
   readonly turn: {
     readonly turnID: string;
@@ -18,11 +18,11 @@ export interface ThreadCalls {
   } | null;
 
   // Oldest first.
-  readonly calls: readonly ThreadCall[];
+  readonly calls: readonly ThreadToolUse[];
 }
 
 // One tool use, as another feature reads it.
-export interface ThreadCall {
+export interface ThreadToolUse {
   // Its place in the log.
   readonly seq: number;
   readonly turnID: string;

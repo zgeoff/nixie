@@ -2,12 +2,8 @@ import type { Files } from '@heynixie/files';
 import type { PrepareContext } from '@heynixie/kernel';
 import { WORK_DIRECTORY } from '../constants.ts';
 import type { CodeFile, CodeScope } from '../types.ts';
+import type { FileEntry } from './collect-file-entries.ts';
 import { describeUnreadable } from './describe-unreadable.ts';
-
-export interface CodeRunFileInput {
-  readonly path: string;
-  readonly fileID: string;
-}
 
 export type InputFiles =
   | { readonly kind: 'read'; readonly files: readonly CodeFile[] }
@@ -17,7 +13,7 @@ export type InputFiles =
 export async function readInputFiles(
   files: Pick<Files, 'readBytes'>,
   context: PrepareContext<CodeScope>,
-  entries: readonly CodeRunFileInput[],
+  entries: readonly FileEntry[],
 ): Promise<InputFiles> {
   const read: CodeFile[] = [];
 

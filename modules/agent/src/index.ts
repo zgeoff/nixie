@@ -43,6 +43,7 @@ export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
 export { toSentenceStart } from './words/render/to-sentence-start.ts';
 export { fillListing } from './words/schema/fill-listing.ts';
+export { resolveUserEdits } from './words/translate/resolve-user-edits.ts';
 export { UnwordableError } from './words/unwordable-error.ts';
 
 export type {
@@ -50,6 +51,7 @@ export type {
   ModelWords,
   ReadTriggers,
   SchemaNode,
+  UserEdits,
   ValuePath,
   WordsPlace,
   WordsReader,
@@ -59,9 +61,9 @@ export type { AgentReads } from './loop/service/create-agent-reads.ts';
 export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
 
 export type {
-  CallQuery,
-  ThreadCall,
-  ThreadCalls,
+  ToolUseQuery,
+  ThreadToolUse,
+  ThreadToolUses,
   TranscriptRef,
   TurnView,
 } from './loop/reads/types.ts';
@@ -74,6 +76,7 @@ export type {
   InterruptInput,
   Interrupted,
   LoopOperations,
+  LoopOptions,
   LoopScope,
   LoopModel,
   LoopUpdate,

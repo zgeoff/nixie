@@ -32,7 +32,7 @@ function setupTest() {
 
       const kit = defineFeature<object>()({
         name: 'shed',
-        subjects: { key: { shortIDPrefix: 'key' } },
+        subjects: { key: { shortIDPrefix: 'key', forget: 'plain' } },
         migrations: [],
       });
 
@@ -101,7 +101,7 @@ function setupTest() {
         features: [nixie.built.ruling.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
-        services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
+        services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
         policy: nixie.plan.policy,
         actors: Object.values(actors),
       });
@@ -131,7 +131,7 @@ test('it installs the feature of each name in the lists of what asks, so a missp
     ...consent.alwaysAsk,
     ...consent.neverStanding,
     ...consent.neverAsk,
-    ...consent.neverNamed,
+    ...consent.leftOutOfOfferedRules,
     ...Object.keys(consent.tapLevels),
     ...Object.keys(consent.questionLimitByOperationMs ?? {}),
     ...consent.widenByRule.flatMap((entry) => entry.operations),
@@ -175,7 +175,7 @@ test('it leaves out a part whose feature is off', () => {
       .map((service) => service.key)
       .filter((key) => !services.has(key)),
     reached: withCode.capabilities.forKind('conversation').filter((name) => !reached.has(name)),
-  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run', 'code.send-file'] });
+  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run'] });
 });
 
 test("it reads a card's file line through the files service, so the card names the file", () => {
@@ -274,7 +274,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
-test('it installs every operation the consent config waits 14 days on', () => {
+test('it installs every operation the consent config sets a longer wait for', () => {
   const ctx = setupTest();
   const built = ctx.build();
 

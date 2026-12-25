@@ -102,7 +102,8 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
 - A rule counts as yours when you were the last to write, edit or restore it. So a rule of the
   assistant's that you edit on the rules page counts as yours from then on. A rule of yours that the
   assistant restores counts as the assistant's, and lifts nothing until you restore or edit it
-  yourself.
+  yourself. When a task ends, or you undo its card, nixie takes the task's exception out of the
+  rule. That edit counts for nobody, so a rule that was yours stays yours.
 - A rule that the app ships never lifts one either. nixie writes those rules in your name when it is
   installed. So `makeStarterRules` refuses the installation (NEW) when a shipped rule allows with
   `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
@@ -133,7 +134,7 @@ const rules = createRules({
   waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
 });
 
-const plan = { policy: signedIn.guard(rules.policy), onAnswered: rules.recordAnswer /* … */ };
+const plan = { policy: rules.policy, onAnswered: rules.recordAnswer /* … */ };
 
 // The standard choices, in the app
 const consent = {
@@ -143,9 +144,9 @@ const consent = {
   alwaysAsk: [], // each port adds its entries, listed in the table above
   neverStanding: [], // no "Always allow". The computer port adds its clicks and form fills
   neverAsk: ['memory.context'],
-  neverNamed: ['tasks.run'],
+  leftOutOfOfferedRules: ['tasks.run'],
   tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
-  isPresent: signedIn.isPresent,
+  isPresent: devices.isPresent,
   latestWordWins: true,
   questionLimitMs: settings.approvalsLapseDays.action * DAY_MS, // 3 days
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
@@ -161,6 +162,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.change': ['you', 'conversation'], // NEW: 'conversation'
 'rules.history': ['you'],
 'rules.test': ['you'],
+'rules.read-later-times': ['you'], // NEW: the times a card offers when you put it off
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
@@ -189,6 +191,10 @@ These are in the [settings file](deployment.md#images-and-settings), as in v1:
 | `approvals_lapse_days_skill`       | 14                | the same, for a skill                                                     |
 | `approvals_lapse_days_rule_change` | 14                | the same, for a rule                                                      |
 | `approvals_lapse_days_prompt`      | 14                | the same, for an instruction                                              |
+
+Until nixie reads a settings file, set each one in the environment, as `NIXIE_` and its name in
+capitals, such as `NIXIE_MANDATES_MAX_HOURS`. The client calls `rules.read-later-times` for the 3
+times that a card offers when you put it off.
 
 ### The host's commands
 
@@ -220,7 +226,9 @@ do more from then on. The rules of a mandate sit under the mandate.
 `rules.list` returns two more fields for each rule:
 
 ```ts
-words: RuleWords | null, // the words the cards use. null when the rule can't be read
+// the words the cards use. null when the rule can't be read. A condition's words say who wrote its
+// note, 'you' or 'nixie', and the page shows it as "Your note" or "nixie's note"
+words: RuleWords | null,
 mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
@@ -241,15 +249,17 @@ of JSON on the built page, and works as v1's rule form does:
 | Everything else | the other fields      | a JSON box, for exceptions, a condition and more           |
 
 **Add a check** and **Remove check** work as in v1, and the tests are the ones that a rule can hold,
-such as `eq`, `in` and `matches`. Lines with the same kind of place become one entry. A field that
-the form can't show, such as `actors`, `uses` or a price with a lowest amount, stays in the JSON
-box, so saving never drops one.
+such as `eq`, `in` and `matches`. When a row has a value and no argument, the form says so and saves
+nothing. v1 dropped such a row. A value is a number only when it is written as the number prints, so
+`0412` stays text. An ask or a deny takes `13` and the text "13" as the same. Lines with the same
+kind of place become one entry. A field that the form can't show, such as `actors`, `uses` or a
+price with a lowest amount, stays in the JSON box, so saving never drops one.
 
 - Saving an edit sends the version you started from. When the rule changed since, the page shows the
   new one and offers "Save over version 5". This is built.
 - **Retire** and **Restore** each take one press. Either takes a tap when nixie may do more after
   it, such as when you retire a deny.
-- **Forget** uses the client's shared forget. A deny or an ask takes a tap.
+- **Forget** uses the client's shared forget. Forgetting any rule takes a tap.
 
 **Mandates** sit at the top of the page, the ones in force first, each with its title, its rules in
 words, its end and **End now**. **Start a mandate** takes a title, an end and 1 to 10 rules in the
@@ -319,7 +329,9 @@ when the rule names one, because a rule that names no site allows contact with a
 
 **A new task's card opens by itself.** Tasks calls `offerGrant` (NEW) as it makes a task that starts
 later or more than once. Rules keeps `rules.grant-offered` (NEW), and its worker runs `rules.grant`
-with `{ subject }`, which opens the card, as it does for a suggested rule. `tasks_create` no longer
+with `{ subject }`, which opens the card, as it does for a suggested rule. Tasks passes what led to
+the task as the card's cause, so the card pops up in the conversation that asked for the task. When
+you stop the task run that made another task, that task's card stays open. `tasks_create` no longer
 tells the assistant to call `rules_grant`. When the card lapses, the task goes on and asks about
 each action.
 

@@ -5,7 +5,15 @@ export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, suc
 const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
-const conditionWordsSchema = z.object({ note: z.string(), words: z.string(), cel: z.string() });
+
+const conditionWordsSchema = z.object({
+  note: z.string(),
+
+  // who wrote the note: you, or nixie for a rule that the assistant or nixie itself wrote
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  cel: z.string(),
+});
 
 export const ruleWordsSchema = z.object({
   words: z.string(),
@@ -26,9 +34,6 @@ const listedRuleSchema = z.object({
   // null when the rule can't be read
   words: ruleWordsSchema.nullable(),
 
-  // null when it never decided an action
-  lastDecidedAtMs: z.int().nullable(),
-
   // the short ID of the mandate that holds the rule, or null
   mandateID: z.string().nullable(),
 });
@@ -44,6 +49,17 @@ const ruleVersionSchema = z.object({
 
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
+
+export const laterTimesSchema = z.object({
+  afterMinutes: z.int().min(1),
+
+  // on a 24-hour clock, such as 18:00
+  eveningAt: z.string(),
+  morningAt: z.string(),
+});
+
+export type LaterTimes = Readonly<z.output<typeof laterTimesSchema>>;
+
 const baseSchema = z.int().describe('The version of the rule that you read.');
 
 // A change as the code reads it, which holds exactly the fields that its kind takes.
@@ -133,7 +149,8 @@ const testedImpactSchema = z.object({
     .describe("In dollars, the distribution's one currency; null when nixie has no rate."),
 });
 
-const causeSchema = z.array(subjectSchema);
+// What led to an action, from where it began.
+export const causeSchema = z.array(subjectSchema);
 
 const testedActionSchema = z.object({
   operation: z.string(),

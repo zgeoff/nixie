@@ -58,6 +58,25 @@ test('it asks the file route under the base path, with the query string and the 
   ]);
 });
 
+test('it asks for the thumbnail of a picture', async () => {
+  const urls: string[] = [];
+
+  await openFile(
+    {
+      baseURL: 'https://nixie.test',
+      fetch: (url) => {
+        urls.push(url);
+
+        return Promise.resolve(new Response('x'));
+      },
+    },
+    'fle_3k9a',
+    { size: 'thumbnail' },
+  );
+
+  expect(urls).toStrictEqual(['https://nixie.test/rpc/files/fle_3k9a?size=thumbnail']);
+});
+
 test("it returns files.open's result when the route refuses the file", async () => {
   const refusal = { kind: 'refused', actionID: 'action-1', refusal: { kind: 'no-file' } };
   const ctx = setupTest(() => Response.json(refusal, { status: 403 }));

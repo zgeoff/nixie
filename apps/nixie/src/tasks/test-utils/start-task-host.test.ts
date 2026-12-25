@@ -1393,7 +1393,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
-        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it widens no access, it reaches no place outside nixie',
+        "Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it doesn't let nixie do more, it reaches no place outside nixie",
       ),
     }),
     cards: [
@@ -1401,6 +1401,9 @@ test('it opens one card by itself for the rules of a task, and takes them back o
         operation: 'rules.grant',
         actorID: 'system/rules',
         description: drawn,
+
+        // the conversation that asked for the task
+        cause: [{ type: 'threads.thread', id: expect.any(String) }],
       }),
     ],
     asked: [],
@@ -1410,6 +1413,22 @@ test('it opens one card by itself for the rules of a task, and takes them back o
     ]),
     left: [expect.objectContaining({ body: own })],
   });
+});
+
+test("it leaves the task run that made a task out of what led to its card, so the run's end can't close the card", async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const maker = { type: 'tasks.task', id: 'task-1' };
+
+  await ctx.act(
+    'tasks.create',
+    { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] },
+    [maker, { type: 'tasks.run', id: 'run-1' }],
+  );
+
+  const cards = await ctx.readQuestions();
+
+  expect(cards.map((card) => card.cause)).toStrictEqual([[maker]]);
 });
 
 test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {

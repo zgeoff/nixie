@@ -39,9 +39,11 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
       lastForgetSeq: await tx.readLastForgetSeq(),
       isAsked: askedSetID !== null,
       isRestored: await readIsRestored(tx),
+      zone: await deps.readZone(tx.wired),
     };
   });
 
+  deps.memory.zone = facts.zone;
   deps.memory.lastReceivedAtMs = facts.lastPublished?.receivedAtMs ?? null;
   deps.memory.lastCheck = facts.lastCheck?.outcome ?? null;
 
@@ -104,6 +106,7 @@ async function writeStaged(tx: WriteTx<BackupsScope>, staged: StagedFacts): Prom
   await tx.append({
     kind: 'backups.staged',
     subject: askedSetID === null ? tx.newSubject(BACKUP_SET_SUBJECT_TYPE) : toSubject(askedSetID),
+    copies: [],
     payload: { set: staged.set, logSeq: staged.logSeq, why: staged.why },
   });
 }
@@ -148,6 +151,7 @@ async function writeReceived(
     tx.append({
       kind: 'backups.received',
       subject: toSubject(recorded.setID),
+      copies: [],
       payload: { set, ...received },
     }),
   );
@@ -160,6 +164,7 @@ async function writeWithdrawn(context: Context, recorded: NumberedSet): Promise<
     tx.append({
       kind: 'backups.withdrawn',
       subject: toSubject(recorded.setID),
+      copies: [],
       payload: { set: recorded.set },
     }),
   );

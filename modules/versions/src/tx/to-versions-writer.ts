@@ -45,6 +45,7 @@ export function toVersionsWriter<
             : { type: subjectType, id: draft.itemID },
         references: draft.references,
         clear: buildVersionsClear(draft),
+        copies: [],
         payload: draft.body === null ? {} : { body: draft.body },
       });
     },

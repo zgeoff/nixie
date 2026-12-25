@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -41,6 +42,7 @@ export function NotePage(props: NotePageProps): ReactNode {
           The note is forgotten.
           {forgotten?.mayLeaveQuotes === true ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
+        {isForgotten ? <AfterForgetLines /> : null}
         <Link className={pageStyles.link} to="/notebook">
           Back to the notebook
         </Link>
@@ -55,7 +57,7 @@ export function NotePage(props: NotePageProps): ReactNode {
       </Link>
       {note.isPending ? <p className={pageStyles.muted}>Loading the note…</p> : null}
       {note.isError ? (
-        <p role="alert">The note did not load. {describeCallError(note.error)}</p>
+        <p role="alert">The note did not load. {describeRequestError(note.error)}</p>
       ) : null}
       {note.data?.kind === 'not-found' ? (
         <p role="alert">No note has this ID. It may be forgotten.</p>
@@ -184,7 +186,7 @@ function NoteVersions(props: NoteVersionsProps): ReactNode {
     <section aria-label="History">
       <h2 className={pageStyles.subheading}>History</h2>
       {versions.isError ? (
-        <p role="alert">The history did not load. {describeCallError(versions.error)}</p>
+        <p role="alert">The history did not load. {describeRequestError(versions.error)}</p>
       ) : null}
       <ol className={pageStyles.list}>
         {listed.toReversed().map((version) => (
