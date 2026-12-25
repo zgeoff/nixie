@@ -4,7 +4,10 @@ import invariant from 'tiny-invariant';
 import { GOOGLE, PERMISSION_SCOPES } from '../constants.ts';
 import type { Permission } from '../types.ts';
 import { answerProbe } from './answer-probe.ts';
+import { buildFailure } from './build-failure.ts';
 import { buildIDToken } from './build-id-token.ts';
+import { createStandInCalendar } from './calendar/create-stand-in-calendar.ts';
+import type { StandInCalendar } from './calendar/types.ts';
 import type { StandInAPI, StandInRequest } from './types.ts';
 
 export interface StandInAccount {
@@ -51,14 +54,23 @@ export interface StandInGoogle {
   readonly answers: Map<string, () => Response | Promise<Response>>;
 
   // Runs before each request to an API is answered.
-  readonly hooks: { onRequest: (request: StandInRequest) => Promise<void> };
+  readonly hooks: {
+    onRequest: (request: StandInRequest) => Promise<void>;
 
-  // Returns once no request is out, and says whether any was.
+    // Whether Google goes silent on the request: before it does anything, or after it did what was asked.
+    // nixie then hears nothing until it gives up.
+    isSilent: (request: StandInRequest, when: 'before' | 'after') => boolean;
+  };
+  readonly calendar: StandInCalendar;
+
+  // Returns once no request is out but those Google is silent on, and says whether any was.
   readonly waitForAnswers: () => Promise<boolean>;
   readonly stop: () => Promise<void>;
 }
 
-const APIS: readonly StandInAPI[] = [answerProbe];
+// Says which request of the test's network it is, so the server can tell the network which one gets
+// no answer.
+const NUMBER_HEADER = 'x-stand-in-number';
 
 // A Google on loopback, with its own page, its token site and the APIs that nixie uses. Each real
 // address is a path of it, such as /oauth2.googleapis.com/token.
@@ -71,10 +83,42 @@ export function startStandInGoogle(): StandInGoogle {
   const refreshTokens = new Map<string, Grant>();
   const accessTokens = new Map<string, Grant>();
 
-  const hooks: StandInGoogle['hooks'] = { onRequest: () => Promise.resolve() };
-  const next: { consent: Consent | null; count: number } = { consent: null, count: 0 };
+  const hooks: StandInGoogle['hooks'] = {
+    onRequest: () => Promise.resolve(),
+    isSilent: () => false,
+  };
 
-  const out = new Set<Promise<unknown>>();
+  const calendar = createStandInCalendar();
+
+  // The probe answers what no other API does.
+  const apis: readonly StandInAPI[] = [calendar.api, answerProbe];
+
+  const next: { consent: Consent | null; count: number; sent: number } = {
+    consent: null,
+    count: 0,
+    sent: 0,
+  };
+
+  // The requests that are out, by number, and those among them that get no answer.
+  const out = new Map<string, Promise<unknown>>();
+  const silent = new Set<string>();
+
+  const silence = { next: Promise.withResolvers<void>() };
+
+  const goSilent = (number: string): Promise<Response> => {
+    const told = silence.next;
+
+    silent.add(number);
+
+    silence.next = Promise.withResolvers();
+
+    told.resolve();
+
+    return new Promise(() => {});
+  };
+
+  const listAwaited = (): Promise<unknown>[] =>
+    [...out].filter(([number]) => !silent.has(number)).map(([, sending]) => sending);
 
   const makeToken = (kind: string): string => {
     next.count += 1;
@@ -177,7 +221,7 @@ export function startStandInGoogle(): StandInGoogle {
   };
 
   const answerAPI = async (request: StandInRequest, grant: Grant | null): Promise<Response> => {
-    const [found] = APIS.flatMap((api) => api(request) ?? []);
+    const [found] = apis.flatMap((api) => api(request) ?? []);
 
     if (found === undefined) {
       return buildFailure(404, 'notFound');
@@ -214,10 +258,17 @@ export function startStandInGoogle(): StandInGoogle {
 
     const body = await sent.text();
 
+    const headers = new Headers(sent.headers);
+
+    const number = headers.get(NUMBER_HEADER) ?? '';
+
+    headers.delete(NUMBER_HEADER);
+
     const request: StandInRequest = {
       method: sent.method,
       address,
       query: url.searchParams,
+      headers,
       body,
       account: grant?.account.address ?? null,
     };
@@ -240,9 +291,13 @@ export function startStandInGoogle(): StandInGoogle {
 
     await hooks.onRequest(request);
 
+    if (hooks.isSilent(request, 'before')) {
+      return goSilent(number);
+    }
+
     const answer = await answerAPI(request, accessTokens.get(token) ?? null);
 
-    return answer;
+    return hooks.isSilent(request, 'after') ? goSilent(number) : answer;
   };
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
@@ -271,9 +326,18 @@ export function startStandInGoogle(): StandInGoogle {
         invariant(secret === undefined, 'a secret is put in place before the way out');
 
         const signals = [checked.signal, ...(plain.signal ? [plain.signal] : [])];
-        const sending = send(url, { ...plain, signal: AbortSignal.any(signals) });
 
-        out.add(sending);
+        const headers = new Headers(plain.headers);
+
+        next.sent += 1;
+
+        const number = String(next.sent);
+
+        headers.set(NUMBER_HEADER, number);
+
+        const sending = send(url, { ...plain, headers, signal: AbortSignal.any(signals) });
+
+        out.set(number, sending);
 
         try {
           const reply = await sending;
@@ -282,7 +346,8 @@ export function startStandInGoogle(): StandInGoogle {
 
           return reply;
         } finally {
-          out.delete(sending);
+          out.delete(number);
+          silent.delete(number);
         }
       },
       connect: () => Promise.reject(new Error('the stand-in opens no socket')),
@@ -299,20 +364,16 @@ export function startStandInGoogle(): StandInGoogle {
     offAPIs,
     answers,
     hooks,
+    calendar,
     waitForAnswers: async () => {
-      const wasOut = out.size > 0;
+      const wasOut = listAwaited().length > 0;
 
-      while (out.size > 0) {
-        await Promise.allSettled(out);
+      while (listAwaited().length > 0) {
+        await Promise.race([Promise.allSettled(listAwaited()), silence.next.promise]);
       }
 
       return wasOut;
     },
     stop: () => site.stop(true),
   };
-}
-
-// An error in the form that Google's APIs answer with.
-function buildFailure(status: number, reason: string): Response {
-  return Response.json({ error: { code: status, errors: [{ reason }] } }, { status });
 }

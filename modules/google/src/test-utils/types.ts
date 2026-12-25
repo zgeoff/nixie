@@ -6,6 +6,7 @@ export interface StandInRequest {
   // The real address with no query, such as https://gmail.googleapis.com/gmail/v1/users/me/labels.
   readonly address: string;
   readonly query: URLSearchParams;
+  readonly headers: Headers;
   readonly body: string;
 
   // The address of the account whose token the request carried, or null for none that counts.
