@@ -32,6 +32,19 @@ test('it leaves a purchase to the rules at its price in dollars', async () => {
   expect(ctx.ruled[0]).toStrictEqual({ effects: ['wallet.pay'], price: 8.9816 });
 });
 
+test('it leaves a purchase that repeats to the rules, as it does a one-off purchase', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1' });
+
+  const result = await ctx.pay({ repeats: 'yearly' });
+
+  expect({ kind: result.kind, ruled: ctx.ruled[0] }).toStrictEqual({
+    kind: 'done',
+    ruled: { effects: ['wallet.pay'], price: 8.9816 },
+  });
+});
+
 test('it charges a page in dollars what it says, with no margin', async () => {
   const ctx = await setupTest();
 

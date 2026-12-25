@@ -88,6 +88,23 @@ test('it lists the cards with what each spent this month, and the purchases with
   });
 });
 
+test('it shows no figure in dollars for a purchase with no exchange rate, and counts it apart', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', total: { amount: '8.00', currency: 'CHF' } });
+
+  await ctx.pay({ amount: { value: '8.00', currency: 'CHF' } });
+  await ctx.approve();
+
+  const wallet = await ctx.readWallet();
+
+  expect(wallet).toMatchObject({
+    cards: [{ spent: '0.00 USD' }],
+    purchases: [{ amount: '8.00 CHF', charged: null }],
+    page: { unpriced: 1 },
+  });
+});
+
 test('it reads older purchases from the next of the page before', async () => {
   const ctx = await setupTest();
   const oldest = await ctx.buy('1.00');

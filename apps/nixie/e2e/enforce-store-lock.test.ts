@@ -21,6 +21,9 @@ async function setupTest() {
   const settings = {
     NIXIE_DATA_PATH: store.dataPath,
     NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
+
+    // nothing answers there, so no test asks the real site of the exchange rates
+    NIXIE_RATES_URL: 'http://127.0.0.1:9',
     TMPDIR: folder,
   };
 

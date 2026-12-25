@@ -184,7 +184,8 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
 
     const mustAsk =
       asks.has(input.operation) ||
-      input.impact.price === null ||
+      // the answer to a card holds the card's price too, and never asks
+      (input.operation === 'wallet.pay' && input.impact.price === null) ||
       input.effects.some((effect) => ALWAYS_ASK.has(effect));
 
     return Promise.resolve({
