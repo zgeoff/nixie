@@ -348,17 +348,26 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 
   const everySchema = z.object({ items: z.array(recalledItem) });
-  const everyJSON: unknown = JSON.parse(every ?? '{}');
+  const everyJSON: unknown = JSON.parse(/\{.*\}/su.exec(every ?? '')?.[0] ?? '{}');
   const everyParsed = everySchema.parse(everyJSON);
 
-  const everyItems = everyParsed.items.map((item) => {
-    const versions = item.history.map((version) => version.text);
+  // recall marks its words as text from outside, so each stands in a fenced block after the answer
+  const readBlock = (pointer: string) => {
+    const fence = /block fenced (?<fence>[\w-]+)/u.exec(pointer)?.groups?.['fence'];
 
-    return [item.text, item.state, versions];
+    return (every ?? '').split(`fence="${fence}">\n`)[1]?.split('\n</')[0];
+  };
+
+  const everyItems = everyParsed.items.map((item) => {
+    const versions = item.history.map((version) => readBlock(version.text));
+
+    return [readBlock(item.text), item.state, versions];
   });
 
   expect({
-    pinnedInFirstRequest: (model.requests[0] ?? '').includes(`] ${reachable.memory.pinned}`),
+    pinnedInFirstRequest: (model.requests[0] ?? '').includes(
+      String.raw`>\n${reachable.memory.pinned}\n</memory-text`,
+    ),
     isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(model.requests[0] ?? ''),
     summaryInFirstRequest: (model.requests[0] ?? '').includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',
