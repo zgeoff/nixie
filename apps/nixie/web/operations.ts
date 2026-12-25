@@ -3530,7 +3530,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes.
+    // Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. isCutOff is true when the answer stops before its end.
     // effects: recordings.ask
     readonly 'recordings.ask': {
       readonly input: {
@@ -3571,6 +3571,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-room';
             readonly period: 'day' | 'week' | 'month';
             readonly resetsOn: string | null;
+            readonly today: string;
           };
     };
 

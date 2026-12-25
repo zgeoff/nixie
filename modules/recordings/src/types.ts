@@ -1,4 +1,10 @@
-import type { FeatureNetwork, SealedSecret, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type {
+  FeatureNetwork,
+  SealedSecret,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 
@@ -59,7 +65,7 @@ export type ListenerValues = {
 
 type Period = 'day' | 'week' | 'month';
 
-export interface NoRoom {
+interface NoRoom {
   readonly kind: 'no-room';
   readonly period: Period;
 
@@ -77,6 +83,8 @@ export interface PaidPort {
   // false gives the money back.
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
+
+export type ReadZone = (wired: WiredRead) => Promise<string>;
 
 interface ListenerRow {
   // Always 1, so there is one row at most.

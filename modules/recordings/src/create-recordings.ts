@@ -10,13 +10,16 @@ import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildRead } from './operations/build-read.ts';
 import { createListenerTable } from './schema/create-listener-table.ts';
 import { buildRecordingsSettings } from './settings/build-recordings-settings.ts';
-import type { Listener, PaidPort, RecordingsTables } from './types.ts';
+import type { Listener, PaidPort, ReadZone, RecordingsTables } from './types.ts';
 
 export interface RecordingsOptions {
   readonly listener: Listener;
 
   // Keeps the allowance that each question counts against.
   readonly paid: PaidPort;
+
+  // The user's zone, for the date in a refusal.
+  readonly readZone: ReadZone;
 }
 
 // Questions about a recording, which a second model listens to, so the assistant can run on any model.
@@ -42,7 +45,14 @@ export function createRecordings(options: RecordingsOptions) {
     about: 'ask what a recording says or how it sounds.',
     operations: {
       'recordings.ask': kit.operation(
-        buildAsk({ listener, settings, keys, paid: options.paid, files: kit.uses.files }),
+        buildAsk({
+          listener,
+          settings,
+          keys,
+          paid: options.paid,
+          readZone: options.readZone,
+          files: kit.uses.files,
+        }),
       ),
       'recordings.read': kit.operation(buildRead(listener, settings)),
       'recordings.connect': kit.operation(buildConnect(listener, keys)),

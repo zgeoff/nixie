@@ -2,7 +2,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { MOST_RECORDING_SECONDS } from '../constants.ts';
 import { formatClockTime } from '../range/format-clock-time.ts';
-import type { NoRoom } from '../types.ts';
+import { formatDay } from '../utils/format-day.ts';
 
 export const ASK_REFUSAL = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not-connected') }),
@@ -15,6 +15,9 @@ export const ASK_REFUSAL = z.discriminatedUnion('kind', [
     kind: z.literal('no-room'),
     period: z.enum(['day', 'week', 'month']),
     resetsOn: z.string().nullable(),
+
+    // The user's own date, whose year the sentence leaves out.
+    today: z.string(),
   }),
 ]);
 
@@ -42,16 +45,10 @@ export function describeAskRefusal(refusal: AskRefusal): string {
         `from and to must lie inside the recording, which is ${formatClockTime(Math.ceil(refused.durationMs / 1000))} long.`,
     )
     .with({ kind: 'to-before-from' }, () => 'to must come after from.')
-    .with({ kind: 'no-room' }, formatNoRoom)
+    .with({ kind: 'no-room' }, (refused) =>
+      refused.resetsOn === null
+        ? "Listening to recordings has stopped, and a new day won't start it again. The Spending page says why and what to do."
+        : `Listening to recordings has stopped until ${formatDay(refused.resetsOn, refused.today)}, because of its allowance for the ${refused.period}. The Spending page says more.`,
+    )
     .exhaustive();
-}
-
-function formatNoRoom(room: NoRoom): string {
-  if (room.resetsOn === null) {
-    return "Listening to recordings has stopped, and a new day won't start it again. The Spending page says why and what to do.";
-  }
-
-  const used = room.period === 'day' ? "today's allowance" : `its allowance for the ${room.period}`;
-
-  return `Listening to recordings has used ${used}. It works again on ${room.resetsOn}.`;
 }

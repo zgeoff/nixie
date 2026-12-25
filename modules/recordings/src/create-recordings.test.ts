@@ -29,9 +29,15 @@ async function setupTest() {
   const outside = createOutsideStorage();
   const requests: { readonly url: string; readonly key: string | null }[] = [];
   const rules = { asksAboutQuestions: false };
+  const zone = { read: () => Promise.resolve('UTC') };
 
   const createParts = () => {
-    const recordings = createRecordings({ listener: scripted.listener, paid: paid.paid });
+    const recordings = createRecordings({
+      listener: scripted.listener,
+      paid: paid.paid,
+      readZone: () => zone.read(),
+    });
+
     const shed = createShed();
     const keeper = secrets.create({ alsoKnown: new Set() });
 
@@ -91,6 +97,7 @@ async function setupTest() {
     testHost,
     scripted,
     paid,
+    zone,
     requests,
     you: user,
     createParts,
@@ -358,7 +365,7 @@ test('it says when it works again once the allowance is used, and asks nobody', 
   expect([asked, ctx.scripted.asked]).toMatchObject([
     {
       kind: 'refused',
-      sentence: "Listening to recordings has used today's allowance. It works again on 2026-11-05.",
+      sentence: expect.stringContaining('Listening to recordings has stopped until 5 November'),
       refusal: { kind: 'no-room', resetsOn: '2026-11-05' },
     },
     [],
@@ -772,4 +779,23 @@ test('it keeps the model and the price it was asked with, when they change while
   expect(ctx.paid.listCharges()).toStrictEqual([
     { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
   ]);
+});
+
+test.each([
+  ['the zone of the user', () => Promise.resolve('America/Vancouver'), '1969-12-31'],
+  ['UTC when the zone is no zone', () => Promise.resolve('Garden/Shed'), '1970-01-01'],
+  ['UTC when no zone can be read', () => Promise.reject(new Error('no zone')), '1970-01-01'],
+])('it takes the date of a refusal from %s', async (_title, readZone, today) => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.zone.read = readZone;
+
+  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' });
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+  const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
+
+  expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'no-room', today } });
 });

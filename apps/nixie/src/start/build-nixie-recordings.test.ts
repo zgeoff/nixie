@@ -299,7 +299,8 @@ test('it stops at the allowance of a day, and asks Gemini nothing more', async (
   expect([stopped, ctx.gemini.questions.length]).toMatchObject([
     {
       kind: 'refused',
-      sentence: "Listening to recordings has used today's allowance. It works again on 2030-11-05.",
+      sentence:
+        'Listening to recordings has stopped until 5 November, because of its allowance for the day. The Spending page says more.',
     },
     1,
   ]);

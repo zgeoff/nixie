@@ -8,13 +8,15 @@ import { ASK_REFUSAL, describeAskRefusal } from '../ask/ask-refusal.ts';
 import type { AskRefusal } from '../ask/ask-refusal.ts';
 import { readAsked } from '../ask/read-asked.ts';
 import type { AskDeps } from '../ask/read-asked.ts';
+import { readToday } from '../ask/read-today.ts';
 import { ASK_TIME_LIMIT_MS, ASK_WAIT_MS } from '../constants.ts';
 import { readHasKey } from '../listener/read-has-key.ts';
-import type { Keys, Listener, PaidPort, RecordingsScope } from '../types.ts';
+import type { Keys, Listener, PaidPort, ReadZone, RecordingsScope } from '../types.ts';
 
 export interface AskOptions extends AskDeps {
   readonly listener: Listener;
   readonly paid: PaidPort;
+  readonly readZone: ReadZone;
   readonly keys: Keys;
 }
 
@@ -52,7 +54,7 @@ export function buildAsk(
 
   return {
     description:
-      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes.',
+      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. isCutOff is true when the answer stops before its end.',
     input: ASK_INPUT,
     output: askOutput,
     refusal: ASK_REFUSAL,
@@ -67,7 +69,9 @@ export function buildAsk(
 
       const room = await paid.readRoom(tx.wired, asked.dollars);
 
-      return room.kind === 'room' ? undefined : refuse(room);
+      return room.kind === 'room'
+        ? undefined
+        : refuse({ ...room, today: await readToday(tx, options.readZone) });
     },
 
     // A paid read stays a read, so no starter rule has to name it.
@@ -104,7 +108,9 @@ export function buildAsk(
       const room = await paid.charge(tx.wired, { key: chargeKey, dollars: asked.dollars });
 
       if (room.kind !== 'room') {
-        return refuse(room);
+        const today = await readToday(tx, options.readZone);
+
+        return refuse({ ...room, today });
       }
 
       return tx.send({
