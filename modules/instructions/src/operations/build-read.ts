@@ -22,7 +22,7 @@ export function buildRead(
       'Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave.',
       'A part may name the values listed with it, in double curly braces, and no others.',
     ].join(' '),
-    input: readInputSchema,
+    input: readInputSchema.extend({ prompt: parts.promptField }),
     output: readOutputSchema,
     refusal: readRefusalSchema,
     describeRefusal: describeReadRefusal,

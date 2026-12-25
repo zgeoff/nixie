@@ -87,7 +87,7 @@ test('it puts the built-in text back when you press Reset', async () => {
       .filter((call) => call.operation === 'instructions.edit')
       .map((call) => call.input),
   }).toStrictEqual({
-    note: 'Your layout leaves out the safety part, which keeps text from outside from steering the assistant.',
+    note: 'Your changes leave out the safety part, which keeps text from outside from steering the assistant.',
     saved: 'Saved as version 3. It holds from the next turn on.',
     inputs: [{ prompt: 'session', part: '_template', version: 2, reset: true }],
   });
