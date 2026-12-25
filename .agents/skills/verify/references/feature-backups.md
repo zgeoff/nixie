@@ -1,80 +1,100 @@
 # backups
 
 nixie makes a copy of its store each hour and after each forget, and the backup job sends the copy
-to storage. The "Backups" page shows how that goes, and a notice on every page says when it goes
-wrong.
+to storage. The user hears of it only when a backup fails or is late, and when they forget
+something.
 
 ## Sub-features
 
-- page: says when storage last received a backup, which copy waits, why the newest one failed, how
-  the last check went, and whether a backup still holds what the user forgot.
-- back-up-now: the button "Back up now" asks for a copy. nixie refuses while a copy waits for the
-  job, and while a restore waits for the user.
-- assistant: the user can ask for a backup, or how the backups are, in the conversation.
-- notice: every page shows an alert with the link "See your backups" once a backup fails, is an hour
-  late, or doesn't open. It goes once storage has the next backup.
-- forget: the confirmation of a forget says that backups in storage hold the text until the next one
-  goes out.
-- restore: the user picks a backup by its time, and nixie comes back as it was then, paused. The
-  page then says that nothing is backed up until the user resumes nixie, and the notice on every
-  page warns which backups the resume ends. The warning goes after the resume.
+- notice: every page shows a line above it once a backup fails, or once a copy has waited an hour
+  for the job. The line goes when storage has the next backup.
+- before-forget: the confirmation of a forget says that backups in storage hold the text until the
+  next one goes out.
+- after-forget: a line that starts with "Key backups:" stands where the forgotten thing was, and
+  says whether a backup in storage still holds its key.
+- stage: the user asks for a copy on the host with `nixie stage-backup`, or asks the assistant for
+  one. nixie refuses while a copy waits for the job, and while a restore waits for the user.
+- assistant: the user asks in the conversation how the backups are.
+- restore: the user picks a backup from the job's list, and nixie comes back as it was then, paused.
 
 ## How a user reaches it
 
-- Open `/backups`, the "Backups" link of the main navigation, or follow "See your backups" in the
-  notice.
-- Press "Forget" on a message, and read the line above "Forget for good".
-- Restore on the host, with the backup job and `nixie restore`. The actions below run both.
+- Open any page while a backup has failed or is late.
+- Press "Forget" on a message, a memory, a note or a file, read the confirmation, and press "Forget
+  for good".
+- Ask for a copy, list the backups and restore one on the host. The actions below run the commands
+  for it.
 
 ## How to drive it
 
 Start the test build with `NIXIE_VERIFY_BACKUPS=1`, or nixie makes no backup. `action ship-backup`
 has the job send the copy that waits, and shows nixie the result at once. It needs restic on the
-PATH. nixie stages its first copy as it starts:
+PATH. nixie makes its first copy as it starts.
+
+To ask for a copy on the host, ship the one that waits first. nixie takes the first ask, and refuses
+the second, because a copy already waits:
 
 ```wringer
 bun verify action ship-backup
-bun verify browser goto /backups
-bun verify browser click --role button --name 'Back up now'
-bun verify browser snapshot --until-text 'has waited for the backup job'
+bun verify action stage-backup
+bun verify action stage-backup
 ```
 
-To see the notice of a failed backup, ship the copy that waits to storage that refuses it. Go to any
-page. Then press "Back up now", ship again, and read that the notice goes:
+To see the notice of a failed backup, ship the copy that waits to storage that refuses it. Then move
+the clock an hour for the next copy, ship again, and read that the notice goes:
 
 ```wringer
 bun verify action ship-backup --storage broken
 bun verify browser goto /tasks
-bun verify browser snapshot --until-text 'Backups have failed since'
+bun verify browser snapshot --until-text 'nixie found a failed backup'
+bun verify action advance-clock --minutes 61
+bun verify action ship-backup
+bun verify browser snapshot --until-no-text 'nixie found a failed backup'
 ```
 
-To see the notice of a late backup, move the clock past the hour twice, and ship nothing:
+To see the notice of a late backup, move the clock past the hour twice and ship nothing. nixie makes
+a copy after the first hour, and the copy is late after the second. An open page reads again once a
+minute, so give the notice that long:
 
 ```wringer
+bun verify browser goto /tasks
 bun verify action advance-clock --minutes 61
-bun verify browser snapshot --until-text 'has waited for the backup job'
 bun verify action advance-clock --minutes 61
-bun verify browser snapshot --until-text 'A backup has been late since'
+bun verify browser snapshot --until-text 'had not uploaded within the backup interval' --wait-ms 70000
 ```
 
-To have the assistant ask for a backup and read how they are, queue its calls, then send a message:
+To see both lines of a forget, send a message, then press its "Forget" and read the confirmation.
+Press "Forget for good", and read that the key backups are pending. Then ship the copy, and read
+that they are complete, with no reload.
+
+To have the assistant ask for a backup and read how they are, ship the copy that waits, queue the
+assistant's calls, then send a message. The log then holds a `backups.asked` event:
 
 ```wringer
+bun verify action ship-backup
 bun verify action script-reply --text 'A copy is on its way.' --backup
 ```
 
-To restore, send a message, ship a copy, send another message, move the clock 61 minutes and ship
-again. Pick a backup of the `data` repository by its `time` in `bun verify backups`, and pass its
-`snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore signs
-every browser out. Read which messages came back, then the page and the notice, and press "Resume
-nixie".
+To restore, you need two backups in storage, the older one with a message in it. On a fresh start,
+send a message, and use up the first copy with `ship-backup --storage broken`. Move the clock 61
+minutes and ship. Send another message, move the clock 61 minutes and ship again.
+
+Then run `bun verify backups`, which lists the `data` repository first, the older backup on top.
+Pass its `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore
+signs every browser out. Read which messages came back, and press "Resume nixie" in the banner.
 
 To go forward again, restore a later backup before you press "Resume nixie". nixie refuses it, until
 you add `--set-store-aside` to the command.
 
 ## Gotchas
 
-- The first copy holds no message, because nixie stages it before you write one.
-- `ship-backup` moves nixie's clock a minute, so nixie can stage the next copy right after it.
-- A preview shows that backups are off, and so does `local` without `NIXIE_VERIFY_BACKUPS=1`.
+- The first copy holds no message, because nixie makes it before you write one.
+- `ship-backup` moves nixie's clock a minute, so nixie can make the next copy right after it.
+- The job runs on this machine's clock, which `advance-clock` never moves. Tell two backups apart by
+  their `set`, because their times are close. Storage keeps the newest data backup of each real
+  hour, and the oldest one of all. When you ship three within one real hour, the middle one goes.
+- After a restore, the page can show the notice of a backup that failed before the restored copy was
+  made.
+- A preview makes no backup, and neither does `local` without `NIXIE_VERIFY_BACKUPS=1`. The line
+  after a forget then says that the key backups are off.
 - Storage is a folder on this disk, so you learn nothing here about a real storage provider.

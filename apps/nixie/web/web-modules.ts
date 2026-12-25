@@ -1,31 +1,57 @@
 import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
+  buildNotebookModule,
+  codeModule,
   conversationModule,
   devicesModule,
   filesModule,
-  healthModule,
+  instructionsModule,
   memoryModule,
   modelsModule,
-  notebookModule,
   remindersModule,
   rulesModule,
+  screensModule,
+  skillsModule,
+  spendingModule,
   tasksModule,
+  timeModule,
   vaultModule,
 } from '@heynixie/web/modules';
 
+// The list of tasks shows when each wait comes next, and only the feature that keeps that time says
+// when it moves. Neither feature knows the other, so the distribution joins them here.
+const taskWaits: WebModule<string> = {
+  name: 'task-waits',
+  watches: [
+    { eventKindPrefix: 'time.', operations: ['tasks.list'] },
+    { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
+  ],
+};
+
 // The pages of the standard distribution, in the order the bar lists them.
-export const webModules: readonly WebModule[] = [
+export const webModules: readonly WebModule<string>[] = [
   conversationModule,
   devicesModule,
   filesModule,
-  notebookModule,
+  codeModule,
+  buildNotebookModule({
+    linkedRecords: [
+      { type: 'memory.item', words: 'a memory', to: '/memory' },
+      { type: 'moments.moment', words: 'a moment' },
+    ],
+  }),
   remindersModule,
   tasksModule,
+  taskWaits,
+  timeModule,
   memoryModule,
+  screensModule,
+  instructionsModule,
+  skillsModule,
   rulesModule,
   modelsModule,
+  spendingModule,
   vaultModule,
-  healthModule,
   backupsModule,
 ];

@@ -1,13 +1,12 @@
 import type { z } from 'zod';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { MemoryProjection, SubjectRef } from '../core-tier/types.ts';
-import type { useKey } from '../feature-kit/use-key.ts';
+import type { serviceUseMark } from '../feature-kit/service-use-mark.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { AskedAction } from '../reach/read-done-action.ts';
 import type {
   ActionOrigin,
   AnyScope,
-  AskedNetwork,
   Clock,
   Effect,
   Feature,
@@ -15,12 +14,14 @@ import type {
   KitBinding,
   Listing,
   Log,
-  NetworkAsked,
+  Policy,
   ReadTx,
   Scope,
   ShortIDs,
   UntypedCapability,
   WiredRead,
+  WorkNetwork,
+  WorkNetworkOptions,
   Worker,
   WriteTx,
 } from '../types.ts';
@@ -55,7 +56,7 @@ export interface ServiceUse<Key extends string = string, S extends Scope = AnySc
   readonly runsOn?: ServiceUse<string, S>;
 
   // Returns the release, which the host calls when it stops.
-  readonly [useKey]: { readonly bind: (binding: UseBinding<S>) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: UseBinding<S>) => () => void };
 }
 
 export interface InstalledUse {
@@ -108,7 +109,7 @@ export interface ServiceContext {
 
   // Opens a network for work with no action, in the name of the feature it is for. The rules judge
   // each place alone. Call it from work, and never in start.
-  readonly openNetwork: (asked: NetworkAsked) => Promise<AskedNetwork>;
+  readonly openNetwork: (asked: WorkNetworkOptions) => Promise<WorkNetwork>;
 
   // The places that a finished action of the feature could contact, for work that goes on from it,
   // such as a view of what it opened. Null for an action of another feature, one that didn't end as
@@ -121,7 +122,7 @@ export interface ServiceContext {
   readonly shortIDs: ShortIDs;
 
   // An operation as a model has it, to word what became of it, or null for one that has gone.
-  readonly findOperation: (name: string) => Listing | null;
+  readonly findListing: (name: string) => Listing | null;
 }
 
 // An action's input as it stands before the operation's own check.
@@ -158,6 +159,11 @@ export interface Service<Key extends string = string, Owner extends Feature = Fe
   // What is wrong with an input of any installed operation. Asked before the operation's own
   // check.
   readonly checkInput?: (input: InputToCheck) => Promise<readonly InvalidInput[]>;
+
+  // Puts the service's own check in front of the distribution's policy, such as whether the device
+  // that asks is still signed in. The host applies it, so turning the service on turns the check on.
+  // The guard of the first service in the plan is asked first.
+  readonly guard?: (policy: Policy) => Policy;
 
   // Projections over the using features' own events, which the log replays as it opens and feeds
   // each committed change. Runs before start and must do no work that can fail.

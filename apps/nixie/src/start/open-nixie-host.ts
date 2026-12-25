@@ -26,10 +26,12 @@ import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
+import type { ServedScreens } from '@heynixie/screens';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
+import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -39,8 +41,10 @@ import {
   LONG_QUESTION_OPERATIONS,
   NIXIE_ROLES,
   NIXIE_STOP_TIMEOUT_MS,
+  SCREEN_KIND,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -83,7 +87,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -93,6 +97,12 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The connection of each wall screen, and the pages in its frames.
+  readonly screens: ServedScreens;
+
+  // The address that browsers reach nixie at, or null for a nixie that serves none.
+  readonly origin: string | null;
 
   // What else a client downloads, by the name its address has.
   readonly downloads: Readonly<Record<string, DownloadPort>>;
@@ -105,8 +115,10 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, and ask for a backup.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
+  // export the log, ask for a backup, and run the operations that a host command names.
+  readonly hostCommands: Capability<
+    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+  >;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
@@ -160,7 +172,7 @@ export function openNixieHost(
 ): Promise<OpenedHost> {
   return openWiredHost(
     store,
-    { opening, openNetwork: openPublicNetwork, buildNixie },
+    { opening, openNetwork: deps.openNetwork ?? openPublicNetwork, buildNixie },
     options,
     deps,
   );
@@ -272,6 +284,14 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
+  logUnusedPrompts(nixie.built.log, nixie.built.assistant.instructions.readUnusedPrompts());
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;
@@ -280,7 +300,7 @@ async function startNixie(
 
   try {
     // A feature can send to the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,
@@ -317,15 +337,21 @@ async function startNixie(
     inspection: true,
   });
 
+  const screenOn = (sessionID: string) =>
+    host.capability(actors.screen, capabilities.for('screen'), {
+      transport: WEB_TRANSPORT,
+      cause: [{ type: SESSION_SUBJECT_TYPE, id: sessionID }],
+    });
+
   const youOn = (sessionID: string) => makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]);
 
   const pickCapability = (caller: Caller) =>
     match(caller)
       .returnType<ReturnType<OpenCapability> & Pick<UntypedCapability, 'listOffered'>>()
+      .with({ kind: 'session', sessionKind: APP_KIND }, (session) => youOn(session.sessionID))
+      .with({ kind: 'session', sessionKind: SCREEN_KIND }, (session) => screenOn(session.sessionID))
       .with({ kind: 'session' }, (session) => {
-        invariant(session.sessionKind === APP_KIND, 'only your own browsers have a session');
-
-        return youOn(session.sessionID);
+        throw new Error(`no caller has a session of the kind ${session.sessionKind}`);
       })
       .with({ kind: 'reader' }, () => reader)
       .with({ kind: 'signed-out' }, () => signIn)
@@ -343,7 +369,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>
@@ -352,6 +378,8 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
+      screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
+      origin: deps.origin ?? null,
       downloads:
         copies === null
           ? {}

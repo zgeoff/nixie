@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { GateQuery, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
+import type { GateQuery, StartsLoaded, ToolStep, ToolSurface, ToolUse } from '@heynixie/agent';
 import { buildToolStep, createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import { defineFeature, done, field, toBroughtReach } from '@heynixie/kernel';
 import type { Policy } from '@heynixie/kernel';
@@ -7,9 +7,8 @@ import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import type { TriggerListing } from '@heynixie/threads';
 import { z } from 'zod';
 import { createToolSurface } from '../create-tool-surface.ts';
-import type { ToolSurfaceOptions } from '../types.ts';
 
-async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
+async function setupTest(startsLoaded: StartsLoaded) {
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
 
   const plain = {
@@ -111,7 +110,7 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
   const surfaceHost = createSurfaceHost({
     host: testHost.host,
     zone: 'Australia/Sydney',
-    findOperation: capability.findListing,
+    findListing: capability.findListing,
   });
 
   const step: ToolStep = {
@@ -137,8 +136,9 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
     const surface = openSurfaces(
       failingHost,
       {
-        threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+        readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
         ownerName: 'your human',
+        startsLoaded,
         triggers: () => Promise.resolve(shed.triggers),
         gate: (query) => {
           gated.push(query);
@@ -146,7 +146,7 @@ async function setupTest(startsLoaded: ToolSurfaceOptions['startsLoaded']) {
           return Promise.resolve({ kind: 'run' });
         },
       },
-      [createToolSurface({ startsLoaded })],
+      [createToolSurface()],
     );
 
     return surface.forStep(step, { list: 'fixed' });
@@ -442,7 +442,10 @@ test('it finds no operation behind the names of its own tools, though another to
   const ctx = await setupTest([]);
 
   const tools = ctx.openTools();
-  const found = ['tool_search', 'tool_call', 'garden_dig'].map((name) => tools.findOperation(name));
+
+  const found = ['tool_search', 'tool_call', 'garden_dig'].map((name) =>
+    tools.findOperationName(name),
+  );
 
   expect(found).toStrictEqual([null, null, 'garden.dig']);
 });

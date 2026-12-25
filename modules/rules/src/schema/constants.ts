@@ -6,6 +6,22 @@ const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
 
+const conditionWordsSchema = z.object({
+  note: z.string(),
+
+  // who wrote the note: you, or nixie for a rule that the assistant or nixie itself wrote
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  cel: z.string(),
+});
+
+export const ruleWordsSchema = z.object({
+  words: z.string(),
+
+  // only for a rule with a condition
+  condition: conditionWordsSchema.optional(),
+});
+
 const listedRuleSchema = z.object({
   rule: z.string(),
   item: z.string(),
@@ -14,6 +30,12 @@ const listedRuleSchema = z.object({
   atMs: z.int(),
   body: ruleBodySchema.nullable(),
   issues: z.array(z.string()),
+
+  // null when the rule can't be read
+  words: ruleWordsSchema.nullable(),
+
+  // the short ID of the mandate that holds the rule, or null
+  mandateID: z.string().nullable(),
 });
 
 export const listOutputSchema = z.array(listedRuleSchema);
@@ -28,14 +50,53 @@ const ruleVersionSchema = z.object({
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
 
-export const changeInputSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('write'), body: ruleBodySchema }),
-  z.object({ kind: z.literal('edit'), rule: ruleIDSchema, base: z.int(), body: ruleBodySchema }),
-  z.object({ kind: z.literal('retire'), rule: ruleIDSchema, base: z.int() }),
-  z.object({ kind: z.literal('restore'), rule: ruleIDSchema, base: z.int() }),
+export const laterTimesSchema = z.object({
+  afterMinutes: z.int().min(1),
+
+  // on a 24-hour clock, such as 18:00
+  eveningAt: z.string(),
+  morningAt: z.string(),
+});
+
+export type LaterTimes = Readonly<z.output<typeof laterTimesSchema>>;
+
+const baseSchema = z.int().describe('The version of the rule that you read.');
+
+// A change as the code reads it, which holds exactly the fields that its kind takes.
+export const ruleChangeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('write'), body: ruleBodySchema }),
+  z.strictObject({
+    kind: z.literal('edit'),
+    rule: ruleIDSchema,
+    base: baseSchema,
+    body: ruleBodySchema,
+  }),
+  z.strictObject({ kind: z.literal('retire'), rule: ruleIDSchema, base: baseSchema }),
+  z.strictObject({ kind: z.literal('restore'), rule: ruleIDSchema, base: baseSchema }),
 ]);
 
-export type ChangeInput = z.output<typeof changeInputSchema>;
+export type ChangeInput = z.output<typeof ruleChangeSchema>;
+
+// The same change from one flat object, because a model API shows no fields of a tool whose input is a
+// choice of objects.
+export const changeInputSchema = z
+  .strictObject({
+    kind: z
+      .enum(['write', 'edit', 'retire', 'restore'])
+      .describe('write adds a rule. The others change the one that rule names.'),
+    rule: ruleIDSchema
+      .optional()
+      .describe("The rule's short ID, such as rul_3k9a. Leave it out to write one."),
+    base: baseSchema
+      .optional()
+      .describe('The version of the rule that you read. Leave it out to write one.'),
+    body: ruleBodySchema
+      .optional()
+      .describe(
+        'The whole rule as it should be. To edit one, repeat what stays the same. Leave it out to retire or restore one.',
+      ),
+  })
+  .pipe(ruleChangeSchema);
 
 export const changeOutputSchema = z.object({ rule: z.string(), version: z.int() });
 
@@ -88,7 +149,8 @@ const testedImpactSchema = z.object({
     .describe("In dollars, the distribution's one currency; null when nixie has no rate."),
 });
 
-const causeSchema = z.array(subjectSchema);
+// What led to an action, from where it began.
+export const causeSchema = z.array(subjectSchema);
 
 const testedActionSchema = z.object({
   operation: z.string(),
@@ -109,6 +171,6 @@ const testedRulingSchema = z.object({
 
 export const testOutputSchema = z.object({
   current: testedRulingSchema,
-  draft: testedRulingSchema,
+  draft: testedRulingSchema.extend({ words: ruleWordsSchema }),
   issues: z.array(z.string()),
 });

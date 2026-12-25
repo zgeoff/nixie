@@ -6,14 +6,7 @@ import type { ResticCall, ResticEnd } from './types.ts';
 function setupTest() {
   const calls: ResticCall[] = [];
   const ends: Partial<ResticEnd>[] = [];
-
-  const mark = buildMockSnapshotMark({
-    publish: 2,
-    logSeq: 9,
-    copyID: 'copy',
-    set: 4,
-    takenAtMs: Date.UTC(2031, 1, 3, 9),
-  });
+  const mark = buildMockSnapshotMark({ publish: 2, logSeq: 9, copyID: 'copy', set: 4 });
 
   const open = (access: 'reads' | 'writes') =>
     openResticRepository({
@@ -68,7 +61,10 @@ test('it finds no repository where there is none, and makes one when asked', asy
 test('it lists as unfinished only its own snapshots that hold the tag', async () => {
   const ctx = setupTest();
   const own = ['publish-2', 'seq-9', 'copy-copy', 'set-4', 'why-schedule', 'line-0-0-first'];
-  const time = '2031-02-03T09:00:00Z';
+
+  // The form that restic lists a time in, in the zone of its host.
+  const time = '2031-02-03T22:00:00.123456789+13:00';
+  const shippedAtMs = Date.UTC(2031, 1, 3, 9, 0, 0, 123);
 
   ctx.end({
     stdout: JSON.stringify([
@@ -81,9 +77,9 @@ test('it lists as unfinished only its own snapshots that hold the tag', async ()
   const listed = await ctx.open('writes').listSnapshots();
 
   expect(listed).toStrictEqual([
-    { snapshotID: 'finished', paths: ['/files'], mark: ctx.mark, isUnfinished: false },
-    { snapshotID: 'cut short', paths: ['/files'], mark: ctx.mark, isUnfinished: true },
-    { snapshotID: 'foreign', paths: ['/photos'], mark: null, isUnfinished: false },
+    { snapshotID: 'finished', shippedAtMs, paths: ['/files'], mark: ctx.mark, isUnfinished: false },
+    { snapshotID: 'cut short', shippedAtMs, paths: ['/files'], mark: ctx.mark, isUnfinished: true },
+    { snapshotID: 'foreign', shippedAtMs, paths: ['/photos'], mark: null, isUnfinished: false },
   ]);
 });
 
@@ -202,7 +198,6 @@ test('it gives restic the password by its environment alone', async () => {
         USER: 'backup',
         RESTIC_REPOSITORY: 'rest:https://sam:gate@shed.test/data',
         RESTIC_PASSWORD: 'open sesame',
-        TZ: 'UTC',
       },
       stdinPath: null,
     },
@@ -275,7 +270,7 @@ test('it removes the snapshot of a backup that could not read all of it, and fai
   await expect(writing).rejects.toThrow('a source file could not be read');
 
   expect(ctx.readArgs()).toStrictEqual([
-    'backup --json --quiet --host nixie --group-by host --time 2031-02-03 09:00:00 --tag publish-2 --tag seq-9 --tag copy-copy --tag set-4 --tag why-schedule --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
+    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag set-4 --tag why-schedule --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
     'forget half --prune --max-unused 0',
   ]);
 });

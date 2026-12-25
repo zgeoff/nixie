@@ -1,5 +1,5 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
-import { SecretRefusedError } from '../secret-refused-error.ts';
 import { SIGN_IN_KINDS } from '../sign-in/sign-in-kinds.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import { RETRY_FIRST_MS, buildRetry } from './build-retry.ts';
@@ -49,7 +49,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
     backOffMs: RETRY_FIRST_MS,
 
     // A provider may drop a sign-in that stays idle through a long pause.
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
 
     // One that begins to fail is tried until it works, though nobody uses it.
     wakesOn: { kinds: [SIGN_IN_KINDS.troubleChanged] },
@@ -78,7 +78,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
 
           retries.set(signIn.ref, buildRetry(retries.get(signIn.ref), nowMs));
 
-          if (!(error instanceof SecretRefusedError)) {
+          if (!(error instanceof SendRefusedError)) {
             failed.push(error);
           }
         }

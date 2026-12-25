@@ -35,7 +35,7 @@ const issue = z.object({ path, message: z.string(), code });
 const issues = z.array(issue);
 const subjectRefs = z.array(subjectRef);
 const sources = subjectRefs.exactOptional();
-const atMs = z.number();
+const atMs = field.time();
 const isPrivate = z.literal(true).exactOptional();
 
 const withdrawnBy = z.discriminatedUnion('kind', [
@@ -257,7 +257,7 @@ const question = z.object({
 const recordReason = z.object({ text: field.outsideText(), credits: z.array(credit), detail });
 const recordAllow = z.object({ kind: z.literal('allow'), reason: recordReason });
 const recordDeny = z.object({ kind: z.literal('deny'), reason: recordReason });
-const recordExpiresAtMs = z.number().exactOptional();
+const recordExpiresAtMs = field.time().exactOptional();
 
 const recordAsk = z.object({
   kind: z.literal('ask'),

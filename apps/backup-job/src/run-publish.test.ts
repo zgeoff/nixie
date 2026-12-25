@@ -135,6 +135,7 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
     receipt: { format: 1, set: 41, outcome: 'published', publish: 1 },
     snapshot: {
       snapshotID: 'data-1-finished',
+      shippedAtMs: 1000,
       isUnfinished: false,
       mark: {
         publish: 1,
@@ -143,7 +144,6 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
         lines: [{ lineID: 'first', fromSeq: 0 }],
         set: 41,
         why: 'schedule',
-        takenAtMs: 1000,
       },
       paths: [join(ctx.backupDir, '000000000041', 'nixie.db'), ctx.filesDir],
     },

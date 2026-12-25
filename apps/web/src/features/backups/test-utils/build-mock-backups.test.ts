@@ -9,8 +9,6 @@ test('it stands for backups with nothing wrong unless told otherwise', () => {
     failure: null,
     lastCheck: null,
     forget: 'pending',
-    restoredCopyTakenAtMs: null,
-    waitsForResume: false,
     notice: null,
   });
 });

@@ -23,12 +23,12 @@ test.each([
         kind: 'not-run',
         result: {
           kind: 'denied',
-          reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+          reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
           canRetry: true,
         },
       },
     },
-    level: 'fresh',
+    level: 'every-time',
   },
   {
     title: 'an act refused by a rule',

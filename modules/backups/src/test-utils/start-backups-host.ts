@@ -62,6 +62,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       source: options.isOff === true ? null : source,
       clock: { now: () => time.readNow(), sleep: () => Promise.resolve() },
       listKeptFiles: () => Promise.resolve(pair.keptFiles),
+      readZone: () => Promise.resolve('Pacific/Auckland'),
     };
 
     return { backups: createBackups(parts), shed: buildShed() };
@@ -141,8 +142,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     pause: () => running.host.capability().act('kernel.pause', {}),
     resume: () => running.host.capability().act('kernel.resume', {}),
     round: () => running.host.runWorker('backups.stage'),
-    writeRestored: (copyID: string) =>
-      running.host.writeRestored({ copyID, takenAtMs: started.clock.now() }),
+    writeRestored: (copyID: string) => running.host.writeRestored({ copyID, takenAtMs: START_MS }),
     readKind: (kind: string) => running.host.readKindPayloads(kind),
     readWaiting: () =>
       running.host.read(running.shed, (tx) => running.backups.waiting.read(tx.wired)),
@@ -181,7 +181,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
 function buildShed() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [],
   });
 
@@ -211,7 +211,12 @@ function buildShed() {
         apply: async (tx) => {
           const subject = tx.newSubject('shed.note');
 
-          await tx.append({ kind: 'shed.noted', subject, payload: { words: 'the spade is bent' } });
+          await tx.append({
+            kind: 'shed.noted',
+            subject,
+            copies: [],
+            payload: { words: 'the spade is bent' },
+          });
 
           return done(subject.id);
         },

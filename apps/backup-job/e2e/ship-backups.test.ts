@@ -135,8 +135,7 @@ async function setupTest() {
 
       return listed;
     },
-    stage: (set: number, logSeq: number, stagedAtMs = set * 1000) =>
-      writeStagedSet(backupDir, { set, logSeq, stagedAtMs }),
+    stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
     writeFile: (name: string, text: string) => {
       writeFileSync(join(filesDir, name), text);
     },
@@ -377,30 +376,25 @@ test.skipIf(isResticMissing)(
 );
 
 test.skipIf(isResticMissing)(
-  'it lists each backup with the time nixie took its copy, whatever the zone of the host, and fetches an older one by its ID',
+  'it lists each snapshot of both repositories, and fetches an older one by its ID',
   async () => {
     const ctx = await setupTest();
 
-    const zone = { TZ: 'Pacific/Auckland' };
-
-    const snapshotLineSchema = z.strictObject({
-      repository: z.enum(['data', 'keys']),
-      snapshotID: z.string(),
-      time: z.string(),
-      set: z.int(),
-      why: z.string(),
-    });
+    const snapshotLineSchema = z.looseObject({ snapshotID: z.string() });
 
     ctx.writeQuickRepositories();
-    ctx.stage(1, 100, Date.UTC(2031, 1, 3, 9));
 
-    await ctx.runJob(['run'], zone);
+    await seedPublishedSet(ctx.repositories, {
+      publish: 1,
+      logSeq: 100,
+      folder: join(ctx.folder, 'earlier'),
+    });
 
-    ctx.stage(2, 200, Date.UTC(2031, 1, 3, 10));
+    ctx.stage(2, 200);
 
-    await ctx.runJob(['run'], zone);
+    await ctx.runJob(['run']);
 
-    const listed = await ctx.runJob(['snapshots'], zone);
+    const listed = await ctx.runJob(['snapshots']);
 
     const lines = listed.stdout
       .trim()
@@ -408,9 +402,14 @@ test.skipIf(isResticMissing)(
       .map((line) => snapshotLineSchema.parse(JSON.parse(line)));
 
     const to = join(ctx.folder, 'fetched');
-    const nine = lines.find((line) => line.time === '2031-02-03T09:00:00.000Z');
 
-    await ctx.runJob(['fetch', '--to', to, '--data-snapshot', nine?.snapshotID ?? 'none'], zone);
+    await ctx.runJob(['fetch', '--to', to, '--data-snapshot', lines[0]?.snapshotID ?? 'none']);
+
+    const shipped = {
+      snapshotID: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      why: 'schedule',
+    };
 
     expect({
       lines,
@@ -418,52 +417,12 @@ test.skipIf(isResticMissing)(
       keys: readFileSync(join(to, 'keys.db'), 'utf8'),
     }).toStrictEqual({
       lines: [
-        {
-          repository: 'data',
-          snapshotID: expect.stringMatching(/^[0-9a-f]{64}$/u),
-          time: '2031-02-03T09:00:00.000Z',
-          set: 1,
-          why: 'schedule',
-        },
-        {
-          repository: 'data',
-          snapshotID: expect.stringMatching(/^[0-9a-f]{64}$/u),
-          time: '2031-02-03T10:00:00.000Z',
-          set: 2,
-          why: 'schedule',
-        },
-        {
-          repository: 'keys',
-          snapshotID: expect.stringMatching(/^[0-9a-f]{64}$/u),
-          time: '2031-02-03T10:00:00.000Z',
-          set: 2,
-          why: 'schedule',
-        },
+        { ...shipped, repository: 'data', set: 1, publish: 1 },
+        { ...shipped, repository: 'data', set: 2, publish: 2 },
+        { ...shipped, repository: 'key', set: 2, publish: 2 },
       ],
       data: 'data at 100',
       keys: 'keys at 200',
     });
-  },
-);
-
-test.skipIf(isResticMissing)(
-  'it keeps two backups that waited out an outage and shipped together, each under the hour it was taken',
-  async () => {
-    const ctx = await setupTest();
-
-    ctx.writeQuickRepositories();
-
-    // By the time of the upload they'd share one hour, and the job would keep the newer alone.
-    ctx.stage(1, 100, Date.UTC(2031, 1, 3, 9, 10));
-    ctx.stage(2, 200, Date.UTC(2031, 1, 3, 10, 10));
-
-    await ctx.runJob(['run']);
-
-    const kept = await ctx.repositories.data.listSnapshots();
-
-    expect(kept.map((snapshot) => snapshot.mark?.takenAtMs)).toIncludeSameMembers([
-      Date.UTC(2031, 1, 3, 9, 10),
-      Date.UTC(2031, 1, 3, 10, 10),
-    ]);
   },
 );

@@ -1,6 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import { P, isMatching, match } from 'ts-pattern';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 
 type ReadAction = OutputOf<'kernel.result'>;
@@ -44,7 +44,8 @@ function formatInput(input: ReadAction['input']): Contents {
     .exhaustive();
 }
 
-// Each text field on its own, so a program keeps its lines, and whatever else there is as JSON.
+// Each text field on its own, so a program keeps its lines, and whatever else there is as JSON. The
+// output of a program is a text inside a field, and keeps its lines too.
 function formatValue(value: unknown): Contents {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return { kind: 'parts', parts: [{ label: null, text: formatWhole(value) }] };
@@ -52,11 +53,17 @@ function formatValue(value: unknown): Contents {
 
   const entries: readonly (readonly [string, unknown])[] = Object.entries(value);
 
-  const texts = entries.flatMap(([label, field]) =>
-    typeof field === 'string' ? [{ label, text: field }] : [],
-  );
+  const texts = entries.flatMap(([label, field]) => {
+    if (typeof field === 'string') {
+      return [{ label, text: field }];
+    }
 
-  const rest = entries.filter(([, field]) => typeof field !== 'string');
+    return hasText(field) ? [{ label, text: field.text }] : [];
+  });
+
+  const rest = entries
+    .filter(([, field]) => typeof field !== 'string')
+    .map(([label, field]) => [label, hasText(field) ? omitText(field) : field] as const);
 
   return rest.length === 0 && texts.length > 0
     ? { kind: 'parts', parts: texts }
@@ -78,6 +85,18 @@ function formatWhole(value: unknown): string {
   }
 
   return value === null || value === undefined ? 'none' : JSON.stringify(value, null, 2);
+}
+
+interface TextInField {
+  readonly text: string;
+}
+
+function hasText(field: unknown): field is TextInField {
+  return isMatching({ text: P.string.minLength(1) }, field);
+}
+
+function omitText(field: TextInField): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(field).filter(([label]) => label !== 'text'));
 }
 
 function toSentence(text: string): Contents {

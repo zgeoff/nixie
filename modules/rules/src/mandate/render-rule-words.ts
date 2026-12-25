@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MatchFields, RuleCheck, RulingKind } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
+import { renderAddress } from './render-address.ts';
 import { renderCodeSpan } from './render-code-span.ts';
 import { renderPlainValue } from './render-plain-value.ts';
 
@@ -91,11 +92,11 @@ function collectPhrases(
       : [impact.undoable ? 'it can be undone' : "it can't be undone"]),
     ...(impact?.widensAccess === undefined
       ? []
-      : [impact.widensAccess ? 'it widens access' : 'it widens no access']),
+      : [impact.widensAccess ? 'it lets nixie do more' : "it doesn't let nixie do more"]),
     ...(impact?.destinations === undefined
       ? []
       : [renderDestinations(impact.destinations, isAllow, renderValue)]),
-    ...(impact?.price?.atMost === undefined ? [] : [`it costs at most $${impact.price.atMost}`]),
+    ...(impact?.price?.atMost === undefined ? [] : [renderMost(impact.price.atMost)]),
     ...(impact?.price?.over === undefined ? [] : [`it costs over $${impact.price.over}`]),
     ...(fields.cause === undefined
       ? []
@@ -138,7 +139,7 @@ function renderDestinations(
     destinations.map((destination) =>
       destination.in === undefined
         ? `any ${destination.kind}${renderRange(destination.within, renderValue)}`
-        : `${destination.kind} ${joinOr(destination.in.map((place) => renderValue(place)))}${renderRange(destination.within, renderValue)}`,
+        : `${destination.kind} ${joinOr(destination.in.map((place) => renderPlace(destination.kind, place, renderValue)))}${renderRange(destination.within, renderValue)}`,
     ),
   );
 
@@ -147,6 +148,14 @@ function renderDestinations(
 
 function renderRange(within: string | undefined, renderValue: RenderValue): string {
   return within === undefined ? '' : ` at an address in ${renderValue(within)}`;
+}
+
+function renderPlace(kind: string, place: string, renderValue: RenderValue): string {
+  return kind === 'address' ? renderAddress(place, renderValue) : renderValue(place);
+}
+
+function renderMost(price: number): string {
+  return price === 0 ? 'it costs nothing' : `it costs at most $${price}`;
 }
 
 function renderUses(

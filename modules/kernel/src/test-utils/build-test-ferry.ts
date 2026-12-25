@@ -38,7 +38,7 @@ export function buildTestFerry(harbour: Harbour) {
     description: 'Crosses the water.',
     input,
     output: z.object({ log: z.string() }),
-    impact: (crossing) => impact(crossing.route),
+    impact: (crossing) => ({ ...impact(crossing.route), uses: [], price: 0 }),
     describe: (crossing) => ({
       sentence: `Cross by ${crossing.route}.`,
       fields: [{ label: 'Route', value: crossing.route, edit: { path: ['route'], kind: 'text' } }],

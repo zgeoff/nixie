@@ -2,7 +2,7 @@ import type { NixieClient } from '@heynixie/contract';
 import { match } from 'ts-pattern';
 import { isUnanswered } from '../act/is-unanswered.ts';
 import { runWithinLimit } from '../act/run-within-limit.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import type { TabStorage } from '../unsent/types.ts';
@@ -368,7 +368,7 @@ export function createBrowserLock(options: BrowserLockOptions): BrowserLock {
       } else if (isUnanswered(error)) {
         retry();
       } else {
-        refuse({ kind: 'other', reason: describeCallError(error) });
+        refuse({ kind: 'other', reason: describeRequestError(error) });
       }
     }
   };

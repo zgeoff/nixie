@@ -10,13 +10,13 @@ import type { ServiceContext, UntypedCapability } from '../types.ts';
 async function setupTest() {
   const gardenKit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 'tol' } },
+    subjects: { tool: { shortIDPrefix: 'tol', forget: 'plain' } },
     migrations: [],
   });
 
@@ -108,7 +108,7 @@ async function setupTest() {
     description: 'Orders seeds.',
     input: z.object({}),
     output: z.null(),
-    impact: () => changes,
+    impact: () => ({ ...changes, uses: [], price: 0 }),
     describe: () => ({ sentence: 'Order seeds.', fields: [] }),
     apply: (tx) => tx.send({}),
     send: {

@@ -124,12 +124,15 @@ days.
    `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR` as the job has them, so that the fetch can refuse a
    folder inside either one.
 2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
-   of the one you want from a line whose `repository` is `data`. Its `time` is when nixie took the
-   copy, in UTC.
+   of the one you want from a line whose `repository` is `data`. Its `time` is when the job sent it
+   to storage, in UTC.
 
    ```bash
    nixie-backup snapshots
    ```
+
+   The list holds every snapshot, also one that the job never finished and one that the newest keys
+   don't open. The fetch refuses both, so choose another when it does.
 
 3. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
    `NIXIE_FILES_DIR`:
@@ -139,8 +142,8 @@ days.
    ```
 
    Expect: a log line with `"event":"backup.fetched"`. To go back further, add
-   `--data-snapshot <snapshot_id>` with the whole ID from the list. The newest keys open that
-   snapshot, so what you forgot since then stays forgotten.
+   `--data-snapshot <snapshot_id>` with the whole ID from the list. The fetch still takes the newest
+   keys, so what you forgot after that snapshot stays forgotten.
 
 4. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
    `<backup_folder>`.
@@ -196,7 +199,8 @@ after the backup comes back.
 ## Go forward to a later backup
 
 After a restore, you can still go to a backup that nixie took after the one you restored, until you
-resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folder first, then:
+resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folder first, then take
+these steps:
 
 1. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose name
    starts with the store's. nixie refuses a later backup while the restored store is in place.

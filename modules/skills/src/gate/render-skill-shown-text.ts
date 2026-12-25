@@ -1,10 +1,10 @@
-import type { ListedSkill } from '../types.ts';
+import type { AnySkill } from '../types.ts';
 
 export interface SkillShownText {
   readonly text: string;
 
   // the skills the text holds, in name order
-  readonly shown: readonly ListedSkill[];
+  readonly shown: readonly AnySkill[];
 }
 
 const BATCH_CHARACTERS = 30_000;
@@ -14,10 +14,10 @@ const MAX_SHOWN_CHARACTERS = 64_000;
 // and always the first unless that one alone is past the limit. Each skill goes in a fenced block.
 export function renderSkillShownText(
   tool: string,
-  skills: readonly ListedSkill[],
+  skills: readonly AnySkill[],
   renderOutsideText: (text: string) => string,
 ): SkillShownText {
-  const shown: ListedSkill[] = [];
+  const shown: AnySkill[] = [];
   const blocks: string[] = [];
 
   for (const skill of skills) {
@@ -47,7 +47,7 @@ export function renderSkillShownText(
   return { text: [renderSentence(tool, shown), ...blocks].join('\n\n'), shown };
 }
 
-function renderBlock(skill: ListedSkill): string {
+function renderBlock(skill: AnySkill): string {
   return `skill ${skill.name}, version ${skill.version}. ${renderFiles(skill.files)}\n${skill.body}`;
 }
 
@@ -77,7 +77,7 @@ function renderFiles(files: readonly string[]): string {
   return `Read these files with skills_read and a path. ${listed.join(', ')}${tail}`;
 }
 
-function renderSentence(tool: string, shown: readonly ListedSkill[]): string {
+function renderSentence(tool: string, shown: readonly AnySkill[]): string {
   const names = shown.map((skill) => skill.name);
 
   const covers =

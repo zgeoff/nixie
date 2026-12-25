@@ -15,7 +15,6 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     backupDir: null,
     rootKeyPath: null,
     isConfirmed: true,
-    sendsBackups: false,
     print: (line) => {
       lines.push(line);
     },

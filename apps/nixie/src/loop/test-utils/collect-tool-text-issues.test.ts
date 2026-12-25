@@ -24,6 +24,14 @@ test.each([
   expect(issues).toStrictEqual([issue]);
 });
 
+test('it finds a tool whose input is a choice of objects', () => {
+  const issues = collectToolTextIssues([
+    { name: 'garden_dig', description: 'Digs.', inputSchema: { oneOf: [{ type: 'object' }] } },
+  ]);
+
+  expect(issues).toStrictEqual(['garden_dig takes no object at its root']);
+});
+
 test('it finds nothing in a text that names its own tool and a value of a field', () => {
   const how = { enum: ['by_hand'], description: 'by_hand takes a spade.' };
 

@@ -2,10 +2,10 @@ import { createLog, toErrorFields } from '@heynixie/logger';
 import type { Log } from '@heynixie/logger';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { readSnapshotLines } from './fetch/read-snapshot-lines.ts';
 import { runFetch } from './fetch/run-fetch.ts';
 import { parseBackupArgs } from './parse-backup-args.ts';
 import type { BackupArgs } from './parse-backup-args.ts';
-import { readSnapshotLines } from './read-snapshot-lines.ts';
 import { openResticRepository } from './restic/open-restic-repository.ts';
 import type { StartRestic } from './restic/types.ts';
 import { runLoop } from './run-loop.ts';
@@ -57,16 +57,16 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
     level: 'info',
   });
 
-  const repositories = openRepositories(read.settings, io.startRestic, args.command);
+  const open = () => openRepositories(read.settings, io.startRestic, args.command);
 
   try {
     return await match(args)
-      .with({ command: 'run' }, () => runLoggedPublish(repositories, read.settings, log))
+      .with({ command: 'run' }, () => runLoggedPublish(open(), read.settings, log))
       .with({ command: 'loop' }, () => runPublishLoop(read.settings, io, log))
-      .with({ command: 'snapshots' }, () => writeSnapshotLines(repositories, io))
+      .with({ command: 'snapshots' }, () => writeSnapshotLines(open(), io))
       .with({ command: 'fetch' }, (fetch) =>
         runLoggedFetch(
-          repositories,
+          open(),
           {
             to: fetch.to,
             dataSnapshotID: fetch.dataSnapshotID,

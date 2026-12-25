@@ -1,15 +1,13 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import type { TransportImplementer } from '../create-transport-implementer.ts';
 import { pickServedType } from '../files/pick-served-type.ts';
 import { servedFileSchema } from '../files/served-file-schema.ts';
 import { readClose } from '../sessions/read-close.ts';
-import { requireSession } from '../sessions/require-session.ts';
-import { requireSignedIn } from '../sessions/require-signed-in.ts';
-import type { SignInErrors } from '../sessions/require-signed-in.ts';
+import type { SignInErrors, SignedIn } from '../sessions/require-signed-in.ts';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
-import { transportImplementer } from '../transport-implementer.ts';
-import type { Caller, HTTPTransportOptions, RequestContext } from '../types.ts';
+import type { Caller, HTTPTransportOptions } from '../types.ts';
 import { buildOnceKey } from './build-once-key.ts';
 import type { Turns } from './create-turns.ts';
 import { toWireListing } from './to-wire-listing.ts';
@@ -19,37 +17,21 @@ import { writeTappedAction } from './write-tapped-action.ts';
 
 // list, act, find and download over the caller's own capability. Adding an operation changes
 // none of them.
-export function createOperationProcedures(ports: HTTPTransportOptions, turns: Turns) {
-  // Operation is null for what no locked browser may ask, whatever it may still run.
-  const requireOpen = (context: RequestContext, errors: SignInErrors, operation: string | null) => {
-    const signedIn = requireSignedIn(context.signIn, errors);
-    const lock = signedIn.kind === 'reader' ? 'open' : signedIn.session.lock;
-
-    if (lock !== 'open' && (operation === null || !ports.signedIn.canRunLocked(operation, lock))) {
-      throw errors.SESSION_LOCKED();
-    }
-
-    return signedIn;
-  };
-
-  const openScope = (
-    context: RequestContext,
-    errors: SignInErrors,
-    operation: string,
-  ): ActScope => {
-    const signedIn = requireOpen(context, errors, operation);
-
-    return {
-      ports,
-      errors,
-      session: signedIn.kind === 'reader' ? null : signedIn.session,
-      capability: ports.openCapability(toCaller(signedIn)),
-    };
-  };
+export function createOperationProcedures(
+  implementer: TransportImplementer,
+  ports: HTTPTransportOptions,
+  turns: Turns,
+) {
+  const openScope = (signedIn: SignedIn, errors: SignInErrors): ActScope => ({
+    ports,
+    errors,
+    session: signedIn.kind === 'reader' ? null : signedIn.session,
+    capability: ports.openCapability(toCaller(signedIn)),
+  });
 
   return {
-    list: transportImplementer.operations.list.handler(async (options) => {
-      const signedIn = requireOpen(options.context, options.errors, null);
+    list: implementer.list.handler(async (options) => {
+      const signedIn = options.context.openFor(null);
 
       const offered = await ports.listOffered(toCaller(signedIn));
 
@@ -58,8 +40,8 @@ export function createOperationProcedures(ports: HTTPTransportOptions, turns: Tu
       };
     }),
 
-    act: transportImplementer.operations.act.handler(async (options) => {
-      const scope = openScope(options.context, options.errors, options.input.operation);
+    act: implementer.act.handler(async (options) => {
+      const scope = openScope(options.context.openFor(options.input.operation), options.errors);
 
       // A press and a tap each belong to a session.
       if (
@@ -83,8 +65,8 @@ export function createOperationProcedures(ports: HTTPTransportOptions, turns: Tu
       return result;
     }),
 
-    find: transportImplementer.operations.find.handler(async (options) => {
-      const session = requireSession(options.context.signIn, options.errors);
+    find: implementer.forSession.operations.find.handler(async (options) => {
+      const session = options.context.session;
       const capability = ports.openCapability(toSessionCaller(session));
 
       const found = await capability.findAction(
@@ -94,7 +76,7 @@ export function createOperationProcedures(ports: HTTPTransportOptions, turns: Tu
 
       invariant(found?.kind !== 'diverged', 'a lookup that compares no input came back diverged');
 
-      const close = await readClose(ports.signedIn, session, () => false);
+      const close = await readClose(ports.signIn, session, () => false);
 
       if (close === 'locked') {
         throw options.errors.SESSION_LOCKED();
@@ -103,9 +85,9 @@ export function createOperationProcedures(ports: HTTPTransportOptions, turns: Tu
       return found;
     }),
 
-    download: transportImplementer.operations.download.handler(async (options) => {
+    download: implementer.download.handler(async (options) => {
       const errors = options.errors;
-      const scope = openScope(options.context, errors, options.input.operation);
+      const scope = openScope(options.context.openFor(options.input.operation), errors);
       const listing = scope.capability.findListing(options.input.operation);
 
       if (listing === null || !isFileOutput(listing.output)) {
@@ -131,7 +113,7 @@ export function createOperationProcedures(ports: HTTPTransportOptions, turns: Tu
   };
 }
 
-function toCaller(signedIn: ReturnType<typeof requireSignedIn>): Caller {
+function toCaller(signedIn: SignedIn): Caller {
   return signedIn.kind === 'reader' ? signedIn : toSessionCaller(signedIn.session);
 }
 

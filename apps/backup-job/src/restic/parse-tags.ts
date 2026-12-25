@@ -3,9 +3,9 @@ import type { SnapshotMark } from '../types.ts';
 
 const REASONS = ['schedule', 'forget', 'asked'] as const;
 
-// The mark that the tags hold, all but its time, or null for a snapshot that lacks part of it, has a
-// part twice, or lacks a line of history.
-export function parseTags(tags: readonly string[]): Omit<SnapshotMark, 'takenAtMs'> | null {
+// The mark that the tags hold, or null for a snapshot that lacks part of it, has a part twice, or
+// lacks a line of history.
+export function parseTags(tags: readonly string[]): SnapshotMark | null {
   const publish = findNumber(tags, /^publish-(?<value>\d+)$/u);
   const logSeq = findNumber(tags, /^seq-(?<value>\d+)$/u);
   const set = findNumber(tags, /^set-(?<value>\d+)$/u);

@@ -23,6 +23,7 @@ const recordRow = z.object({
   sequence: z.int(),
   recorded_at: z.int(),
   thread: z.string().nullable(),
+  parent: z.int().nullable(),
 });
 
 // Reads v1's code tables and the records they point at. Throws when a row breaks v1's schema, which
@@ -40,9 +41,20 @@ export function readV1CodeSource(source: V1Source): V1CodeSource {
     .array(sendRow)
     .parse(source.all('select sequence, file_id, thread from code_file_sends order by sequence'));
 
-  const records = z.array(recordRow).parse(
+  const fileless = z.array(recordRow).parse(
     source.all(
-      `select sequence, recorded_at, thread from records where sequence in (
+      `select result.sequence, result.recorded_at, result.thread, result.parent
+        from records result join records call on call.sequence = result.parent
+        where result.kind = 'tool_result' and call.kind = 'tool_called'
+          and json_extract(call.payload, '$.tool') = 'code.run'
+          and result.sequence not in (select sequence from code_files)
+        order by result.sequence`,
+    ),
+  );
+
+  const listed = z.array(recordRow).parse(
+    source.all(
+      `select sequence, recorded_at, thread, parent from records where sequence in (
           select sequence from code_files union select sequence from code_file_sends)`,
     ),
   );
@@ -63,10 +75,16 @@ export function readV1CodeSource(source: V1Source): V1CodeSource {
       fileID: row.file_id,
       thread: row.thread,
     })),
+    resultsWithoutFiles: fileless.map((row) => row.sequence),
     records: new Map(
-      records.map((row): [number, V1CodeRecord] => [
+      [...listed, ...fileless].map((row): [number, V1CodeRecord] => [
         row.sequence,
-        { sequence: row.sequence, recordedAtMs: row.recorded_at, thread: row.thread },
+        {
+          sequence: row.sequence,
+          recordedAtMs: row.recorded_at,
+          thread: row.thread,
+          parent: row.parent,
+        },
       ]),
     ),
     taskIDs: new Set(tasks.map((row) => row.task_id)),

@@ -8,7 +8,6 @@ export function buildMockSnapshotMark(overrides: Partial<SnapshotMark> = {}): Sn
     lines: [{ lineID: 'first', fromSeq: 0 }],
     set: 1,
     why: 'schedule',
-    takenAtMs: 1000,
     ...overrides,
   };
 }

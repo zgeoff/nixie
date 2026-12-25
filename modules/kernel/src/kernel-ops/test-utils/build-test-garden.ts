@@ -11,11 +11,8 @@ export interface GardenView {
   label: string;
   basis?: string;
 
-  // Declares that a bed must be ended, so nobody can forget one.
-  readonly isBedEnded?: true;
-
-  // Whether a forget of a bed widens access.
-  readonly forgetWidens?: boolean;
+  // What a forget of a bed means, or 'plain' when left out.
+  readonly forget?: 'never' | 'widens';
 
   // The actor each impact of a plant was given, in order.
   impactActors?: string[];
@@ -29,7 +26,7 @@ export function buildTestGarden(view: GardenView) {
     subjects: {
       bed: {
         shortIDPrefix: 'bed',
-        ...(view.isBedEnded === true ? { neverForgotten: true } : {}),
+        forget: view.forget ?? 'plain',
       },
     },
     migrations: [
@@ -67,7 +64,12 @@ export function buildTestGarden(view: GardenView) {
     apply: async (tx, input) => {
       const bed = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-planted', subject: bed, payload: { name: input.name } });
+      await tx.append({
+        kind: 'garden.bed-planted',
+        subject: bed,
+        copies: [],
+        payload: { name: input.name },
+      });
 
       return done({ bedID: bed.id, name: input.name });
     },
@@ -94,8 +96,5 @@ export function buildTestGarden(view: GardenView) {
   return kit.feature({
     operations: { 'garden.plant': plant },
     projections: [beds],
-    ...(view.forgetWidens === undefined
-      ? {}
-      : { forgetWidens: () => Promise.resolve(view.forgetWidens === true) }),
   });
 }

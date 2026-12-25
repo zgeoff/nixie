@@ -40,6 +40,7 @@ async function setupTest() {
     },
     zone: 'Australia/Sydney',
     files: {
+      subjectType: 'files.file',
       readInfo: (threadID, fileID) => {
         if (failing.reads > 0) {
           failing.reads -= 1;
@@ -59,9 +60,9 @@ async function setupTest() {
       {
         host,
         faults,
-        tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
+        tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
         options: {
-          threadNames: () => Promise.reject(new Error('a result names no thread')),
+          readThreadNames: () => Promise.reject(new Error('a result names no thread')),
           ownerName: 'your human',
         },
       },

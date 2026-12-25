@@ -26,6 +26,9 @@ export interface NixieRunnerOptions {
   // too, and nothing that a reset may not remove.
   readonly env: Readonly<Record<string, string | undefined>>;
 
+  // The address that stands in for each origin of the internet, by its origin.
+  readonly standIns: Readonly<Record<string, string>>;
+
   // 0 takes a free port at the first start, and keeps it
   readonly port: number;
 
@@ -64,11 +67,11 @@ export interface NixieRunner {
   readonly readSkippedMs: () => number;
   readonly advanceClock: (skipMs: number) => void;
 
+  // Moves the clock that the next start gets. nixie must be down.
+  readonly advanceClockWhileOff: (skipMs: number) => void;
+
   // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
-
-  // Makes nixie read its disk as nearly full, or as it is again. It holds until a reset.
-  readonly updateDisk: (state: 'full' | 'real') => Promise<void>;
 
   readonly stop: () => Promise<void>;
 }
@@ -89,7 +92,6 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
   const env = nixieEnvSchema.parse(options.env);
   const folder = dirname(env.NIXIE_DATA_PATH);
   const sandboxHostOffPath = join(folder, 'sandbox-host-off');
-  const diskFullPath = join(folder, 'disk-full');
 
   // A store outlives this program, and nixie's clock must never run back on it. The file is written
   // last, so a folder without it holds no whole store.
@@ -113,7 +115,7 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         NIXIE_PORT: String(port),
         NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
         NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
-        NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
+        NIXIE_TEST_STAND_INS: JSON.stringify(options.standIns),
       },
 
       // the channel that moves nixie's clock
@@ -246,10 +248,13 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         throw error;
       }
     },
+    advanceClockWhileOff: (skipMs) => {
+      writeKept(running.skippedMs + skipMs);
+
+      running.skippedMs += skipMs;
+    },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),
-    updateDisk: (state) =>
-      state === 'full' ? writeFile(diskFullPath, '') : rm(diskFullPath, { force: true }),
     stop: async () => {
       running.child?.kill('SIGTERM');
 

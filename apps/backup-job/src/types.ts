@@ -7,19 +7,19 @@ export interface Retention {
   readonly monthly: number;
 }
 
-// What a snapshot says of the copy in it, by its tags and its time.
+// What the tags of a snapshot say of the copy in it.
 export interface SnapshotMark extends CopyMark {
   // Counted up in storage, so it never goes back, as a set's own number does after a restore.
   readonly publish: number;
   readonly set: number;
   readonly why: Manifest['why'];
-
-  // When nixie took the copy, in whole seconds, because restic takes no finer time.
-  readonly takenAtMs: number;
 }
 
 export interface Snapshot {
   readonly snapshotID: string;
+
+  // When it was written to storage, which can be long after nixie took the copy.
+  readonly shippedAtMs: number;
 
   // Null for a snapshot that this job didn't write.
   readonly mark: SnapshotMark | null;

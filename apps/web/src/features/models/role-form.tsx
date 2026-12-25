@@ -1,17 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
-import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { buildChoice } from './build-choice.ts';
+import { ChoiceFields } from './choice-fields.tsx';
+import { fieldStyles } from './field-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
-import { formatPrices } from './format-prices.ts';
-import type { ModelsRead, ShownChoice, ShownProvider } from './types.ts';
+import { parseWindow } from './parse-window.ts';
+import type { ModelsRead, ShownChoice } from './types.ts';
+import { useModelsChange } from './use-models-change.ts';
 
 export interface RoleFormProps {
   readonly role: 'conversation' | 'task' | 'small';
@@ -22,60 +19,42 @@ export interface RoleFormProps {
   readonly models: ModelsRead;
 }
 
-const select = css({
-  backgroundColor: 'surface',
-  borderColor: 'borderStrong',
-  borderWidth: '1px',
-  maxWidth: 'full',
-  minHeight: '9',
-  padding: '1',
-});
+interface Draft {
+  readonly choice: ShownChoice | null;
+}
 
-// Picks the model and the effort of one role.
+// Picks the model of one role, and how much one of its requests may hold.
 export function RoleForm(props: RoleFormProps): ReactNode {
   const models = props.models;
-  const providers = models.providers;
-  const chosen = models[props.role];
+  const role = props.role;
   const headingID = useId();
-  const press = usePress('models.choose', models);
-  const queryClient = useQueryClient();
-  const current = chosen?.choice ?? null;
-  const waiting = chosen?.waiting ?? null;
+  const windowHintID = useId();
+  const current = models[role]?.choice ?? null;
+  const waiting = models[role]?.waiting ?? null;
 
   // null follows what nixie has, until the user picks something else.
-  const [draft, setDraft] = useState<{ readonly choice: ShownChoice | null } | null>(null);
-  const picked = draft === null ? current : draft.choice;
-  const found = picked === null ? null : findShownModel(providers, picked);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [windowDraft, setWindowDraft] = useState<string | null>(null);
 
-  const choose = useMutation({
-    mutationFn: () => runOperation(press, { [props.role]: picked }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') });
-
-      setDraft(null);
-    },
+  const saving = useModelsChange('models.choose', models, () => {
+    setDraft(null);
+    setWindowDraft(null);
   });
 
-  const updateModel = (value: string): void => {
-    const option = providers
-      .flatMap((provider) => provider.models.map((model) => ({ provider, model })))
-      .find((candidate) => toValue(candidate.provider.id, candidate.model.id) === value);
+  const picked = draft === null ? current : draft.choice;
 
-    const effort = option?.model.efforts[0];
+  // Tasks with no model of their own run on the conversation's.
+  const runsOn = picked ?? (role === 'task' ? models.conversation.choice : null);
 
-    setDraft({
-      choice:
-        option === undefined || effort === undefined
-          ? null
-          : buildChoice(current, { provider: option.provider.id, model: option.model.id, effort }),
-    });
-  };
+  const most =
+    runsOn === null ? 0 : (findShownModel(models.providers, runsOn)?.model.contextWindow ?? 0);
 
-  const isSwitch =
-    props.role === 'conversation' &&
-    current !== null &&
-    found !== null &&
-    found.provider.id !== current.provider;
+  const kept = role === 'small' ? null : models.contextWindows[role];
+  const tokens = windowDraft === null ? kept : parseWindow(windowDraft, most);
+  const hasWindow = role !== 'small' && most > 0;
+
+  // A number typed for another model counts for nothing once the field is gone.
+  const isWindowTyped = hasWindow && windowDraft !== null;
 
   return (
     <form
@@ -83,83 +62,65 @@ export function RoleForm(props: RoleFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        choose.mutate();
+
+        saving.mutate({
+          ...(draft === null ? {} : { [role]: picked }),
+          ...(isWindowTyped && tokens !== undefined ? { contextWindows: { [role]: tokens } } : {}),
+        });
       }}
     >
       <h3 id={headingID}>{props.label}</h3>
       {waiting === null ? null : <p role="alert">{waiting}</p>}
-      <div className={pageStyles.actions}>
-        <select
-          aria-label="Model"
-          className={select}
-          onChange={(event) => {
-            updateModel(event.target.value);
-          }}
-          value={picked === null ? '' : toValue(picked.provider, picked.model)}
-        >
-          <option disabled={props.none === null} value="">
-            {props.none ?? 'Choose a model'}
-          </option>
-          {picked !== null && found === null ? (
-            <option disabled value={toValue(picked.provider, picked.model)}>
-              {picked.model}, which is no longer offered
-            </option>
-          ) : null}
-          {providers.map((provider) => (
-            <optgroup key={provider.id} label={formatGroup(provider)}>
-              {provider.models.map((model) => (
-                <option key={model.id} value={toValue(provider.id, model.id)}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        {picked === null || found === null ? null : (
-          <select
-            aria-label="Effort"
-            className={select}
-            onChange={(event) => {
-              setDraft({ choice: { ...picked, effort: event.target.value } });
-            }}
-            value={picked.effort}
-          >
-            {found.model.efforts.map((effort) => (
-              <option key={effort} value={effort}>
-                {effort}
-              </option>
-            ))}
-          </select>
-        )}
-        <button
-          className={pageStyles.button}
-          disabled={draft === null || choose.isPending}
-          type="submit"
-        >
-          Use it
-        </button>
-      </div>
-      {found === null ? null : (
-        <p className={pageStyles.muted}>{formatPrices(found.model.prices)}</p>
-      )}
-      {isSwitch ? (
-        <p role="note">
-          The conversation goes on in a new transcript that opens with a summary of this one. The
-          summary goes to {found.provider.name}.
-        </p>
+      <ChoiceFields
+        current={current}
+        none={props.none}
+        onPick={(choice) => {
+          setDraft({ choice });
+        }}
+        picked={picked}
+        providers={models.providers}
+      />
+      {hasWindow ? (
+        <div className={fieldStyles.group}>
+          <label className={fieldStyles.label}>
+            Most tokens in one request
+            <input
+              aria-describedby={windowHintID}
+              className={fieldStyles.field}
+              inputMode="numeric"
+              onChange={(event) => {
+                setWindowDraft(event.target.value);
+              }}
+              placeholder={String(most)}
+              type="text"
+              value={windowDraft ?? (kept === null ? '' : String(kept))}
+            />
+          </label>
+          <p className={pageStyles.muted} id={windowHintID}>
+            Up to {formatCount(most)}, all that the model can hold. Leave it empty for all of it.
+            With fewer, a summary comes sooner.
+          </p>
+        </div>
       ) : null}
-      <PressWait press={press} />
-      {choose.isError ? (
-        <p role="alert">{describePressError('The choice was not saved.', choose.error)}</p>
+      <button
+        className={pageStyles.button}
+        disabled={
+          (draft === null && !isWindowTyped) ||
+          (isWindowTyped && tokens === undefined) ||
+          saving.isPending
+        }
+        type="submit"
+      >
+        Use it
+      </button>
+      <PressWait press={saving.press} />
+      {saving.isError ? (
+        <p role="alert">{describePressError('The choice was not saved.', saving.error)}</p>
       ) : null}
     </form>
   );
 }
 
-function toValue(provider: string, model: string): string {
-  return JSON.stringify([provider, model]);
-}
-
-function formatGroup(provider: ShownProvider): string {
-  return provider.state === 'connected' ? provider.name : `${provider.name} (not connected)`;
+function formatCount(count: number): string {
+  return count.toLocaleString('en');
 }

@@ -7,13 +7,12 @@ function setupTest() {
 
   return {
     lines,
-    restore: (restored: RestoredBackup, sendsBackups = false) =>
+    restore: (restored: RestoredBackup) =>
       runRestore({
         from: '/backups/saved',
         dataPath: '/data/nixie.db',
         filesDir: null,
         backupDir: null,
-        sendsBackups,
         rootKeyPath: null,
         isConfirmed: true,
         print: (line) => {
@@ -26,17 +25,6 @@ function setupTest() {
       }),
   };
 }
-
-test('it warns of the backups that a resume ends, where nixie makes backups', async () => {
-  const ctx = setupTest();
-
-  await ctx.restore({ kind: 'restored', isHeld: true }, true);
-
-  expect(ctx.lines).toStrictEqual([
-    'restored /data/nixie.db from /backups/saved; nixie starts held, and runs its work again once you resume it',
-    'Do you want a later backup from storage instead? Restore it before you resume, as the backup guide says. Soon after you resume, nixie replaces the keys in storage, and the later backups there can never be opened again.',
-  ]);
-});
 
 test.each([
   {

@@ -9,6 +9,5 @@ test('it marks the first scheduled copy unless told otherwise', () => {
     lines: [{ lineID: 'first', fromSeq: 0 }],
     set: 1,
     why: 'forget',
-    takenAtMs: 1000,
   });
 });

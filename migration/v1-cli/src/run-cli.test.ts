@@ -81,7 +81,7 @@ test('it imports, prints the manifest as JSON and exits 0', async () => {
   });
 });
 
-test('it builds the importers for the owner zone and definitions folder the environment names', async () => {
+test('it builds the importers for the source folder, and the owner zone and definitions folder the environment names', async () => {
   const ctx = await setupTest();
 
   await ctx.run(ctx.args, {
@@ -90,7 +90,12 @@ test('it builds the importers for the owner zone and definitions folder the envi
   });
 
   expect(ctx.settings).toStrictEqual([
-    { ownerZone: 'Pacific/Auckland', definitionsDir: '/synthetic/definitions', v1ConfigFile: null },
+    {
+      sourceDir: expect.stringContaining('v1-cli-'),
+      ownerZone: 'Pacific/Auckland',
+      definitionsDir: '/synthetic/definitions',
+      v1ConfigFile: null,
+    },
   ]);
 });
 

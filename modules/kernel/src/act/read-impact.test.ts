@@ -70,6 +70,8 @@ test('it gives the policy the places of an action, parsed', async () => {
     widensAccess: false,
     destinations: [{ kind: 'address', id: 'robin@post.example' }],
     contacts: [{ origin: 'https://api.post.example', within: null }],
+    uses: [],
+    price: 0,
   });
 });
 
@@ -308,7 +310,9 @@ test('it moves a later attempt to the lane of the service it goes to now', async
 
   ctx.harbour.cross = (route) =>
     route === 'north'
-      ? Promise.reject(new SendRefusedError('the tide is out', { canClear: true }))
+      ? Promise.reject(
+          new SendRefusedError('the tide is out', { changed: 'nothing', canClear: true }),
+        )
       : silent.promise;
 
   await ctx.you.act('ferry.cross', { route: 'north' });

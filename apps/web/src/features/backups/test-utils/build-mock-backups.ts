@@ -8,8 +8,6 @@ export function buildMockBackups(overrides: Partial<BackupsOn> = {}): BackupsOn 
     failure: null,
     lastCheck: null,
     forget: 'complete',
-    restoredCopyTakenAtMs: null,
-    waitsForResume: false,
     notice: null,
     ...overrides,
   };

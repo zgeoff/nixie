@@ -10,6 +10,7 @@ import { readLastModelInput, readLastSystemPrompt } from './read-last-model-inpu
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { ModelAPI } from './start-model-api.ts';
+import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
@@ -22,10 +23,16 @@ export interface AppSession {
 export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
+
+  // The stand-in for the provider that a code signs in to, or null where the real one answers.
+  readonly signIn: SignInAPI | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
   readonly readSession: () => AppSession;
+
+  // stops nixie, and starts it on the same store once its clock has moved
+  readonly runOff: (skipMs: number) => Promise<void>;
   readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
 
   // null where nixie makes no backup
@@ -66,8 +73,17 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
-    advanceClock: (advance) => {
-      nixie.advanceClock(advance.minutes * 60_000);
+    postMessage: async (message) => ({
+      messageID: await parts.readSession().app.writeMessage(message.text),
+    }),
+    advanceClock: async (advance) => {
+      const skipMs = advance.minutes * 60_000;
+
+      if (advance.off === true) {
+        await parts.runOff(skipMs);
+      } else {
+        nixie.advanceClock(skipMs);
+      }
 
       return { minutes: advance.minutes };
     },
@@ -92,14 +108,6 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
-    updateDisk: async (disk) => {
-      await nixie.updateDisk(disk.state);
-
-      // nixie checks its disk twice a minute, so this makes it check now
-      nixie.advanceClock(60_000);
-
-      return disk;
-    },
     shipBackup: async (ship) => {
       const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
 
@@ -115,6 +123,15 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       await parts.runRestore(job, restore.snapshot, restore.setStoreAside ?? false);
 
       return { restored: restore.snapshot };
+    },
+    updatePlanSignIn: (signIn) => {
+      if (parts.signIn === null) {
+        throw new Error('this target signs in at the real provider');
+      }
+
+      parts.signIn.update(signIn.state);
+
+      return signIn;
     },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),

@@ -21,13 +21,14 @@ function setupTest() {
     addReply: () => {
       throw new Error('the real model answers nixie');
     },
-    advanceClock: (advance) => note('advanceClock', advance),
+    postMessage: () => note('postMessage', { messageID: 'message-1' }),
+    advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
-    updateDisk: (disk) => note('updateDisk', disk),
     shipBackup: () => note('shipBackup', { published: [], failed: [] }),
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
+    updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

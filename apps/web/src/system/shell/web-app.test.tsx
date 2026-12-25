@@ -7,10 +7,17 @@ import { createBrowserLock } from '../lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from '../lock/subscribe-to-browser-events.ts';
 import type { SignInReturn } from '../sign-in/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { WebApp } from './web-app.tsx';
+
+interface SignpostProps {
+  readonly onSignedOut: () => void;
+}
 
 function setupTest() {
   const clock = { nowMs: 1_800_000_000_000 };
@@ -32,10 +39,19 @@ function setupTest() {
     subscribeToEvents: subscribeToBrowserEvents,
   });
 
+  const nixies: NixieClient[] = [];
+
   const gardenModule = {
     name: 'garden',
+    Notice: () => {
+      nixies.push(useNixieClient());
+
+      return null;
+    },
     nav: [
       { label: 'Garden', to: '/garden' },
+
+      { label: 'Meadow', to: '/meadow' },
 
       // the test's browser keeps no address, so a link stands for the one that a service sent you to
       { label: 'Return', to: '/sign-in/finish' },
@@ -51,7 +67,21 @@ function setupTest() {
           </label>
         ),
       }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/meadow',
+        component: () => <p>Meadow over the whole window</p>,
+      }),
     ],
+    fullWindow: ['/meadow'],
+    sessionPage: {
+      sessionKind: 'signpost',
+      Page: (props: SignpostProps) => (
+        <button onClick={props.onSignedOut} type="button">
+          The signpost
+        </button>
+      ),
+    },
   };
 
   onTestFinished(() => {
@@ -63,6 +93,9 @@ function setupTest() {
     clock,
     stub,
     lock,
+
+    // the client that each page of the garden's module was given, oldest first
+    nixies,
     user: userEvent.setup(),
     show: (signInReturn: SignInReturn | null = null) =>
       render(
@@ -110,7 +143,7 @@ test('it shows the cover and none of the page when you go back to it after the d
   ctx.comeBack();
 
   expect(rendered.container.textContent).toBe(
-    'This browser is lockedOpen with your passkeySign out',
+    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code.',
   );
 
   expect(field).not.toBeInTheDocument();
@@ -162,6 +195,9 @@ test('it asks nothing but its session when it opens in a locked browser', async 
 
 test('it starts the pages afresh once the lock opens', async () => {
   const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
   const rendered = ctx.show();
 
   const link = await rendered.findByRole('link', { name: 'Garden' });
@@ -217,6 +253,68 @@ test('it goes to the sign-in form when you sign out of a locked browser', async 
   expect(ctx.stub.signOuts.count).toBe(1);
 });
 
+test('it tells what a page left running behind a lock that the session ended, once you sign out', async () => {
+  const ctx = setupTest();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+  });
+
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
+  const rendered = ctx.show();
+
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
+
+  const signal = ctx.nixies[0]?.sessionSignal;
+
+  ctx.stub.updateLock({ isLocked: true, lockNumber: 1 });
+
+  await ctx.user.click(lockNow);
+  await rendered.findByRole('button', { name: 'Open with your passkey' });
+
+  const isOverAtLock = signal?.aborted;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
+  await rendered.findByRole('heading', { name: 'Enrol this browser' });
+
+  expect({ isOverAtLock, isOver: signal?.aborted }).toStrictEqual({
+    isOverAtLock: false,
+    isOver: true,
+  });
+});
+
+test('it gives the pages of the next session a signal of their own', async () => {
+  const ctx = setupTest();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+  });
+
+  const rendered = ctx.show();
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await ctx.user.click(signOut);
+
+  const code = await rendered.findByLabelText('Enrolment code');
+
+  await ctx.user.type(code, 'garden-code');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Enrol' }));
+  await rendered.findByRole('link', { name: 'Garden' });
+
+  expect([
+    ctx.nixies.at(0)?.sessionSignal.aborted,
+    ctx.nixies.at(-1)?.sessionSignal.aborted,
+  ]).toStrictEqual([true, false]);
+});
+
 test('it finishes a sign-in that came back to a locked browser once you open it, and then opens its page', async () => {
   const ctx = setupTest();
 
@@ -241,4 +339,38 @@ test('it finishes a sign-in that came back to a locked browser once you open it,
   await rendered.findByRole('textbox', { name: 'What the koi eat' });
 
   expect({ before, returns: ctx.stub.returns }).toStrictEqual({ before: 0, returns: [returned] });
+});
+
+test('it shows a session of another kind its one page, and asks nixie for nothing else', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateSession('session-signpost', 'signpost');
+
+  const rendered = ctx.show();
+
+  const page = await rendered.findByRole('button', { name: 'The signpost' });
+
+  const links = rendered.queryAllByRole('link');
+
+  await ctx.user.click(page);
+
+  const notice = await rendered.findByText('This screen was signed out.');
+
+  expect({ links, calls: ctx.stub.calls, isGone: notice.isConnected }).toStrictEqual({
+    links: [],
+    calls: [],
+    isGone: true,
+  });
+});
+
+test('it shows a page that fills the window with no bar around it', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  const link = await rendered.findByRole('link', { name: 'Meadow' });
+
+  await ctx.user.click(link);
+  await rendered.findByText('Meadow over the whole window');
+
+  expect(rendered.queryAllByRole('link')).toStrictEqual([]);
 });

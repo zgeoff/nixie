@@ -19,16 +19,16 @@ async function setupTest() {
   const note = (hook: string, action: ActionOrigin) => {
     heard.push({
       hook,
-      opens: action.holds('shed.open'),
-      opensNorth: action.holds('shed.open', [NORTH]),
-      opensSouth: action.holds('shed.open', [NORTH, SOUTH]),
+      opens: action.mayUse('shed.open'),
+      opensNorth: action.mayUse('shed.open', [NORTH]),
+      opensSouth: action.mayUse('shed.open', [NORTH, SOUTH]),
     });
   };
 
   const buildFeatures = (hasShed = true) => {
     const gardenKit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
     });
 
@@ -69,6 +69,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'address', id: 'robin@post.example' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         };
       },
       describe: () => ({ sentence: 'Post a seed packet.', fields: [] }),
@@ -251,8 +253,8 @@ test('it answers for what a feature brings from the entry of the reach that stan
   const some = all.narrowByName(all.reach, [], [{ type: 'market', in: ['bakery.greet'] }]);
 
   expect([
-    some.origin.holds('bakery.greet'),
-    some.origin.holds('bakery.wave'),
-    ctx.testHost.capability(['market.open']).origin.holds('bakery.greet'),
+    some.origin.mayUse('bakery.greet'),
+    some.origin.mayUse('bakery.wave'),
+    ctx.testHost.capability(['market.open']).origin.mayUse('bakery.greet'),
   ]).toStrictEqual([true, false, false]);
 });

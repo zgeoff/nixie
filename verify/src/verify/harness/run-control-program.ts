@@ -10,6 +10,7 @@ import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startSignInAPI } from './start-sign-in-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -57,9 +58,10 @@ export interface ControlProgramOptions {
 // less than a proxy waits for an answer
 const logWaitMs = 20_000;
 
-// What changes the store while nixie is down, before the supervisor starts it again.
-interface PendingChange {
-  readonly run: () => Promise<void>;
+// What a command does around the supervisor's next start of nixie.
+interface PlannedRestart {
+  readonly beforeStart: () => Promise<void> | void;
+  readonly afterStart: () => Promise<void> | void;
   readonly done: PromiseWithResolvers<void>;
 }
 
@@ -97,6 +99,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  // Where the real model answers, a person may sign in to a provider of their own.
+  const signIn = options.realModelURL === null ? startSignInAPI() : null;
+
+  stack.defer(() => signIn?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -104,6 +111,14 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
+    standIns:
+      signIn === null
+        ? {}
+        : {
+            'https://auth.openai.com': signIn.url,
+            'https://chatgpt.com': signIn.url,
+            'https://openrouter.ai': model.url,
+          },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
@@ -125,22 +140,22 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   const running = { isRunning: true };
   const restart: { failure: Error | null } = { failure: null };
-  const change: { pending: PendingChange | null } = { pending: null };
+  const planned: { restart: PlannedRestart | null } = { restart: null };
 
   ignoreRejection(
     superviseNixie({
       stopped: options.stopped.signal,
       waitForExit: nixie.waitForExit,
       restart: async () => {
-        const pending = change.pending;
+        const plan = planned.restart;
 
-        if (pending === null) {
+        if (plan === null) {
           await nixie.start();
 
           return;
         }
 
-        const changed = await toSettledResult(pending.run());
+        const changed = await toSettledResult(Promise.try(plan.beforeStart));
 
         // a restore that nixie refused left the store as it was, so nixie serves it again
         const started = await toSettledResult(nixie.start());
@@ -155,14 +170,14 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             : started.reason;
         }
 
-        current.session = await openSession();
+        await plan.afterStart();
 
-        change.pending = null;
+        planned.restart = null;
 
         if (changed.status === 'rejected') {
-          pending.done.reject(changed.reason);
+          plan.done.reject(changed.reason);
         } else {
-          pending.done.resolve();
+          plan.done.resolve();
         }
       },
       onRunningChange: (isRunning) => {
@@ -177,19 +192,19 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     'onRestartFailed ends the program with the error',
   );
 
-  // The supervisor alone starts nixie, so a change stops it and waits for the supervisor's next start.
-  const runChange = async (run: () => Promise<void>): Promise<void> => {
-    if (change.pending !== null || !running.isRunning) {
+  // The supervisor alone starts nixie, so this stops it and waits for the supervisor's next start.
+  const runRestart = async (plan: Omit<PlannedRestart, 'done'>): Promise<void> => {
+    if (planned.restart !== null || !running.isRunning) {
       throw new Error('nixie is starting: wait for it to serve, then run the command again');
     }
 
-    const pending: PendingChange = { run, done: Promise.withResolvers<void>() };
+    const done = Promise.withResolvers<void>();
 
-    change.pending = pending;
+    planned.restart = { ...plan, done };
 
     await nixie.stop();
 
-    await pending.done.promise;
+    await done.promise;
   };
 
   const runReset = async (asked: ModelKind | undefined): Promise<ModelKind> => {
@@ -203,10 +218,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       throw new Error('this target runs no real model');
     }
 
-    await runChange(async () => {
-      await nixie.reset(kind);
+    await runRestart({
+      beforeStart: async () => {
+        await nixie.reset(kind);
 
-      model.reset(kind);
+        model.reset(kind);
+        signIn?.update('waiting');
+      },
+      afterStart: async () => {
+        current.session = await openSession();
+      },
     });
 
     return kind;
@@ -227,7 +248,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
     await job.fetch(snapshotID, folder);
 
-    await runChange(() => nixie.restore(folder, { setsStoreAside }));
+    await runRestart({
+      beforeStart: () => nixie.restore(folder, { setsStoreAside }),
+      afterStart: async () => {
+        current.session = await openSession();
+      },
+    });
+
     await rm(folder, { recursive: true });
   };
 
@@ -235,6 +262,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      signIn,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,
@@ -245,6 +273,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         return current.session;
       },
+      runOff: (skipMs) =>
+        runRestart({
+          beforeStart: () => {
+            nixie.advanceClockWhileOff(skipMs);
+          },
+          afterStart: () => {},
+        }),
       runReset,
       backupJob: options.backupJob,
       runRestore,

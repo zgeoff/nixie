@@ -213,7 +213,9 @@ test.each([
   {
     name: 'an error names',
     answer: () => {
-      throw new SendRefusedError('no route for sandbox-token-thyme and root-key-sage');
+      throw new SendRefusedError('no route for sandbox-token-thyme and root-key-sage', {
+        changed: 'nothing',
+      });
     },
     expected: {
       kind: 'sent',
@@ -518,7 +520,7 @@ test.each([
   {
     name: 'a network that refuses the address',
     answer: () => {
-      throw new SendRefusedError('accounts.test has a private address');
+      throw new SendRefusedError('accounts.test has a private address', { changed: 'nothing' });
     },
     why: 'not-allowed',
     canClear: false,

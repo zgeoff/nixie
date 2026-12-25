@@ -24,11 +24,20 @@ test('it leaves finished data and its keys under the publish number and position
     data: [
       {
         snapshotID: 'data-1-finished',
+        shippedAtMs: 1000,
         mark,
         isUnfinished: false,
         paths: [expect.stringContaining('nixie.db')],
       },
     ],
-    keys: [{ snapshotID: 'keys-1', mark, isUnfinished: false, paths: ['/keys.db'] }],
+    keys: [
+      {
+        snapshotID: 'keys-1',
+        shippedAtMs: 1000,
+        mark,
+        isUnfinished: false,
+        paths: ['/keys.db'],
+      },
+    ],
   });
 });

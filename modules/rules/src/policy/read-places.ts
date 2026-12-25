@@ -1,9 +1,11 @@
 import type { WiredRead } from '@heynixie/kernel';
+import { normalizeAddress } from '../match/normalize-address.ts';
 import type { HeldList, RuledPlace } from '../types.ts';
 import type { ListKeeper } from './types.ts';
 
-// Each place, with each list that holds it, and for an origin each that holds its host. A list whose
-// keeper throws is there with no place in the log, because the place may be on it.
+// Each place, an address in the one form that rules compare, with each list that holds it, and for an
+// origin each that holds its host. A list whose keeper throws is there with no place in the log, because
+// the place may be on it.
 export function readPlaces(
   wired: WiredRead,
   places: readonly RuledPlace[],
@@ -26,15 +28,19 @@ export function readPlaces(
     return host === undefined ? {} : { hostLists: await readLists({ kind: 'host', id: host }) };
   };
 
-  return Promise.all(
-    places.map(async (place) => ({
+  const readPlace = async (written: RuledPlace): Promise<RuledPlace> => {
+    const place = toComparedPlace(written);
+
+    return {
       kind: place.kind,
       id: place.id,
       ...(place.within === undefined ? {} : { within: place.within }),
       lists: await readLists(place),
       ...(await readHostLists(place)),
-    })),
-  );
+    };
+  };
+
+  return Promise.all(places.map((place) => readPlace(place)));
 }
 
 async function readList(
@@ -48,4 +54,9 @@ async function readList(
   } catch {
     return [{ name, sinceSeq: null }];
   }
+}
+
+// A condition and the keeper of a list read the same form that a rule's own names meet.
+function toComparedPlace(place: RuledPlace): RuledPlace {
+  return place.kind === 'address' ? { ...place, id: normalizeAddress(place.id) } : place;
 }

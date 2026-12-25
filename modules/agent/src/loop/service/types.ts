@@ -17,8 +17,8 @@ import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   AgentSurface,
   OpenedSurfaces,
+  SurfaceOptions,
   ToolListOptions,
-  WordingOptions,
   WordsHost,
 } from '../../surfaces/types.ts';
 import type {
@@ -44,6 +44,7 @@ import type {
   HookTransactions,
   LoopFeature,
   LoopModel,
+  LoopOptions,
   ModelRetry,
   ModelWait,
   OpenedTranscript,
@@ -156,6 +157,9 @@ export interface LoopServiceOptions<Profile> {
   // does it. When it throws, its own writes are undone and the record is kept.
   readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
 
+  // What the deployment sets of how a turn works. Each one left out has its usual value.
+  readonly loop?: LoopOptions;
+
   // A request fails once its model has sent nothing for this long. 15 minutes when left out.
   readonly silentAfterMs?: number;
 
@@ -198,7 +202,7 @@ export interface LoopServiceOptions<Profile> {
 }
 
 export interface AgentOptions<Profile>
-  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, WordingOptions {
+  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, SurfaceOptions {
   // The ways its models use the operations, such as the regular tools. Each stands by itself, so a line
   // taken out is a surface that is gone.
   readonly surfaces: readonly AgentSurface[];

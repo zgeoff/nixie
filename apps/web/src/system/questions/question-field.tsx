@@ -2,11 +2,22 @@ import type { ReactNode } from 'react';
 import { P, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
-import { formatFileLine } from './format-file-line.ts';
+import type { SchemaDraft } from './collect-edits.ts';
+import { pickListItems } from './pick-list-items.ts';
+import { QuestionImage } from './question-image.tsx';
+import { SchemaFieldEditor } from './schema-field-editor.tsx';
 import type { QuestionField as Field } from './types.ts';
 
 export interface QuestionFieldProps {
   readonly field: Field;
+  readonly actionID: string;
+
+  // whether you edit the card, which opens the form of a structured line
+  readonly isEditing: boolean;
+
+  // whether a structured line is a rule
+  readonly isRule: boolean;
+  readonly onSchemaDraft: (draft: SchemaDraft | null) => void;
 
   // the words being written in place of the field's own, or null while it isn't edited
   readonly draft: string | null;
@@ -36,8 +47,8 @@ const editor = css({
 
 const closed = css({ color: 'textMuted' });
 
-// One line of a card. A private one says only that it is private until you open it. HTML shows in a frame that runs nothing, loads nothing and has no origin, and
-// a field that has only a form shows the form.
+// One line of a card. A private one says only that it is private until you open it. HTML shows in a
+// frame that runs nothing, loads nothing and has no origin, and a field that has only a form shows it.
 export function QuestionField(props: QuestionFieldProps): ReactNode {
   return match(props.field)
     .with({ html: P.string }, (field) => (
@@ -49,10 +60,25 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         title={field.label}
       />
     ))
-    .with({ file: P.nonNullable }, (field) => formatFileLine(field))
+    .with({ file: P.nonNullable }, (field) => <QuestionImage field={field} />)
+    .with({ value: P.string, edit: { kind: 'schema' } }, (field) => (
+      <>
+        <FoldedValue field={field} />
+        {props.isEditing ? (
+          <SchemaFieldEditor
+            actionID={props.actionID}
+            isReadOnly={props.isReadOnly}
+            isRule={props.isRule}
+            label={field.label}
+            onDraft={props.onSchemaDraft}
+            path={field.edit.path}
+          />
+        ) : null}
+      </>
+    ))
     .with({ value: P.string }, (field) =>
       props.draft === null ? (
-        field.value
+        <FoldedValue field={field} />
       ) : (
         <textarea
           aria-label={field.label}
@@ -78,4 +104,22 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
     ))
     .with({ isPrivate: true }, () => <span className={closed}>Private</span>)
     .exhaustive();
+}
+
+interface FoldedValueProps {
+  readonly field: Extract<Field, { readonly value: string }>;
+}
+
+// The words of a line. A long list folds under its count.
+function FoldedValue(props: FoldedValueProps): ReactNode {
+  const items = pickListItems(props.field);
+
+  return items === null ? (
+    props.field.value
+  ) : (
+    <details>
+      <summary>{items.length} items</summary>
+      {props.field.value}
+    </details>
+  );
 }
