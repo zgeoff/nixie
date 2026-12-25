@@ -3,8 +3,9 @@ import { z } from 'zod';
 
 export const GRANT_TASK_OPERATION = 'rules.grant-task';
 export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
+export const OFFER_READ_LIMIT = 500;
 
-// A new task's rules are due to be asked for, and that is over.
+// A task's rules are due to be asked for until you answer, and that is over.
 export const TASK_OFFERED_KIND = 'rules.task-offered';
 export const TASK_OFFER_CLOSED_KIND = 'rules.task-offer-closed';
 

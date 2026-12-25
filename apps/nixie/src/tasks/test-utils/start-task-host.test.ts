@@ -1468,7 +1468,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   expect({ created, cards, asked, granted, again, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
-        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
+        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it widens no access, it reaches no place outside nixie',
       ),
     }),
     cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' })],

@@ -73,33 +73,38 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 - **Rule files, and the page that settles their conflicts.** You change every rule in the client.
 - **Rules that depend on whether nixie read outside content.** They need every feature to track
   where each word came from. You write a rule about the place or the action in their place.
-- **The warning about a rule that lifts an "always ask".** nixie asks before it reads any allow
-  rule, as in v1, so no rule lifts one and the warning would never show.
+- **The warning about a rule that lifts an "always ask".** A broad rule never lifts one, so the
+  warning would never show.
 
 ## A choice only you can make
 
-**What asks you every time, even when a rule allows it?** My pick is these seven, because one broad
-rule, such as `wallet.*`, would allow each of them without a word:
+**May a rule allow the seven actions that ask you every time?** My pick is yes, when the rule names
+that exact action. A rule for `wallet.*` then still asks, and a rule for `wallet.repeat-unconfirmed`
+doesn't. A broad rule would otherwise allow each of them without a word:
 
-| What asks                                       | Name in the code            | In v1                      |
-| ----------------------------------------------- | --------------------------- | -------------------------- |
-| adding a site to a saved password               | `vault.add-site`            | asks                       |
-| opening a locked password                       | `vault.open-locked`         | asks                       |
-| opening a locked card                           | `wallet.open-locked`        | asks                       |
-| a payment that repeats an unconfirmed one       | `wallet.repeat-unconfirmed` | asks                       |
-| a payment whose total nixie can't be sure of    | `wallet.unclear-total`      | asks                       |
-| a task that may write the assistant's own notes | `tasks.give-own-note`       | asks                       |
-| a task on a model that you marked to ask first  | `tasks.use-guarded-model`   | no task can use that model |
+| What asks                                                        | Name in the code            | In v1                      |
+| ---------------------------------------------------------------- | --------------------------- | -------------------------- |
+| adding a site to a saved password                                | `vault.add-site`            | asks                       |
+| opening a locked password                                        | `vault.open-locked`         | asks                       |
+| opening a locked card                                            | `wallet.open-locked`        | asks                       |
+| a payment that repeats an unconfirmed one                        | `wallet.repeat-unconfirmed` | asks                       |
+| a payment whose total nixie can't be sure of                     | `wallet.unclear-total`      | asks                       |
+| a task that may write facts about the assistant itself in Memory | `tasks.give-own-note`       | asks                       |
+| a task on a model that you marked to ask first                   | `tasks.use-guarded-model`   | no task can use that model |
 
 The other ways:
 
+- **No rule lifts one.** This is what v1 does and what is built. You then answer each time, whatever
+  you wrote.
 - **An empty list.** Your rules are then the whole of your consent. The cost is that a broad rule
   can pay twice, and you hear nothing.
-- **The same list, which a rule lifts when it names the exact action.** `wallet.*` still asks, and a
-  rule for `wallet.repeat-unconfirmed` doesn't. It needs a small change in rules.
 
-Whatever lets nixie do more asks under all three, such as marking a place known or adding a site to
-a saved password. You can shorten the list later, because it is one line of the app for each entry.
+My pick needs a small change in rules, and the rest of this page describes what is built.
+
+The app's list also holds `places.propose`, so that a task's card names it under "May still ask".
+Whatever lets nixie do more asks under all three, whatever a rule says, such as marking a place
+known or adding a site to a saved password. So `vault.add-site` asks under each of them. You can
+shorten the list later, because it is one line of the app for each entry.
 
 ## The wiring
 
@@ -112,6 +117,7 @@ const rules = createRules({
   news: { threadID: CONVERSATION_THREAD_ID }, // where a mandate's start and end are told
   readZone,
   readTask, // what a task may do, so a new task's rules come on one card
+  onTaskAnswered: tasked.recordGrantAnswer, // NEW: a yes, a no, or that no card was needed
   placeLists, // built, wired by the places port: '@known', '@blocked', …
   cardOffers, // the same: "Mark shop.example known"
   // NEW: how rules reads the cards that wait, for `rules.waiting`
@@ -297,13 +303,16 @@ when the rule names one, because a rule that names no site allows contact with a
 **A new task's card opens by itself.** Tasks calls `offerTaskRules` as it makes a task that starts
 later or more than once. Rules keeps `rules.task-offered`, and its worker opens the card, as it does
 for a suggested rule. The tools `tasks_create` and `tasks_change` no longer tell the assistant to
-ask for it. The card lists the task's places. It adds one rule for what has no destination and no
-contact, as today, one for the sites among the places, and one for the rest. A list with a site in
-it holds each contact to the list, so an address in the same rule would make every mail ask. An
-allow with a list of places covers only an action that has a destination, or one that contacts
-nothing but sites on the list, such as a read of a page there. This needs a change in how rules
-match (NEW). When the task's tools or places change while the card waits, nixie closes it and opens
-a new one. [Tasks](tasks.md) says when.
+ask for it. When the card lapses, the worker opens it again. The card lists the task's places. It
+adds one rule for what has no destination and no contact, as today, one for the sites among the
+places, and one for the rest. A list with a site in it holds each contact to the list, so an address
+in the same rule would make every mail ask. An allow with a list of places covers only an action
+that has a destination, or one that contacts nothing but sites on the list, such as a read of a page
+there. This needs a change in how rules match (NEW). At a site among the places, the rule covers an
+effect in `neverStanding` too, such as a click, because the card names that site. It never holds an
+effect in `alwaysAsk`, also when you choose that a rule may allow one by name. A change that gives a
+task more opens a card of its own, which shows each limit, cap, skill and account before and after.
+nixie closes a card and opens a new one when the task changes under it. [Tasks](tasks.md) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
