@@ -6539,3 +6539,302 @@ test('it starts the one task that you resume in a pause of all nixie at its time
     other: 0,
   });
 });
+
+test('it leaves the report of a start on a trigger for your next message when nobody says how to report', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] });
+
+  ctx.script({ text: 'Sown two rows.', when: ctx.isFor('Sow') });
+
+  await ctx.pass(3_600_000);
+
+  const before = ctx.requests.filter((request) => ctx.isForConversation(request)).length;
+
+  ctx.script({ text: 'It is sown.', when: ctx.isForConversation });
+
+  await ctx.post({ text: 'How is it going?' });
+
+  const heard = ctx.requests.at(-1)?.messages;
+
+  expect({ before, heard: JSON.stringify(heard) }).toStrictEqual({
+    before: 0,
+    heard: expect.stringContaining('Sown two rows.'),
+  });
+});
+
+test('it lists each past run once across its pages', async () => {
+  const ctx = await startTaskHost();
+
+  const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
+
+  ctx.script(...names.map((name) => ({ text: 'Dug.', when: ctx.isFor(name) })));
+
+  await Promise.all(
+    names.map((name) => ctx.act('tasks.create', { name, brief: 'Dig it.', report: 'none' })),
+  );
+
+  await ctx.settle();
+
+  const first = await ctx.readRuns();
+  const second = await ctx.readRuns({ cursor: first.cursor });
+
+  const listed = [...first.runs, ...second.runs].map((run) => run['name']);
+
+  expect({
+    sizes: [first.runs.length, second.runs.length],
+    end: second.cursor,
+    listed: listed.toSorted(),
+  }).toStrictEqual({ sizes: [50, 2], end: null, listed: names.toSorted() });
+});
+
+test('it lists the runs and the skipped times of one task, from a time on, one that ended just then among them', async () => {
+  const ctx = await startTaskHost();
+
+  const daily = { when: ctx.daily, actions: [] };
+
+  const sow = await ctx.createTask({ ...daily, name: 'Sow', brief: 'Sow peas.' });
+
+  await ctx.createTask({ ...daily, name: 'Dig', brief: 'Dig a bed.' });
+
+  ctx.script(
+    { text: 'Sown one row.', when: ctx.isFor('Sow') },
+    { text: 'Sown two rows.', when: ctx.isFor('Sow') },
+    { text: 'Dug one bed.', when: ctx.isFor('Dig') },
+    { text: 'Dug two beds.', when: ctx.isFor('Dig') },
+    { text: 'Dug three beds.', when: ctx.isFor('Dig') },
+  );
+
+  const only = { type: 'tasks.task', id: sow };
+
+  await ctx.act('kernel.pause', { only });
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.resume', { only });
+  await ctx.pass(86_400_000);
+  await ctx.pass(86_400_000);
+
+  const secondMs = ctx.startMs + 3_600_000 + 86_400_000;
+
+  const own = await ctx.readRuns({ taskID: sow });
+  const since = await ctx.readRuns({ taskID: sow, since: secondMs });
+  const later = await ctx.readRuns({ since: secondMs + 1 });
+
+  expect({ own, since, later }).toStrictEqual({
+    own: {
+      runs: [
+        expect.objectContaining({ report: 'Sown two rows.' }),
+        expect.objectContaining({ report: 'Sown one row.', endedAtMs: secondMs }),
+      ],
+      passed: [expect.objectContaining({ taskID: sow, reason: 'held' })],
+      cursor: null,
+    },
+    since: {
+      runs: [
+        expect.objectContaining({ report: 'Sown two rows.' }),
+        expect.objectContaining({ report: 'Sown one row.' }),
+      ],
+      passed: [],
+      cursor: null,
+    },
+    later: {
+      runs: expect.toIncludeSameMembers([
+        expect.objectContaining({ report: 'Sown two rows.' }),
+        expect.objectContaining({ report: 'Dug three beds.' }),
+      ]),
+      passed: [],
+      cursor: null,
+    },
+  });
+});
+
+test('it leaves a run that works out of the past ones, and finds those that you stopped', async () => {
+  const ctx = await startTaskHost();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'one', gate: never, when: ctx.isFor('Dig') },
+    { text: 'two', gate: never, when: ctx.isFor('Prune') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  await ctx.createTask({ name: 'Dig', brief: 'Dig a bed.' });
+
+  const pruning = await ctx.createTask({ name: 'Prune', brief: 'Prune figs.' });
+
+  await ctx.act('tasks.stop', { taskID: pruning });
+
+  const all = await ctx.readRuns();
+  const stopped = await ctx.readRuns({ outcome: 'stopped' });
+
+  expect({ all: all.runs, stopped: stopped.runs }).toStrictEqual({
+    all: [
+      expect.objectContaining({ name: 'Prune', outcome: 'stopped' }),
+      expect.objectContaining({ name: 'Sow', outcome: 'done' }),
+    ],
+    stopped: [expect.objectContaining({ name: 'Prune' })],
+  });
+});
+
+test('it refuses the ID of a run that still works or that nobody had, and a cursor it never gave', async () => {
+  const ctx = await startTaskHost();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script({ text: 'one', gate: never, when: ctx.isFor('Sow') });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await ctx.readTask(taskID);
+
+  const working = z.looseObject({ runID: z.string() }).parse(task['run']);
+
+  const open = await ctx.attempt('tasks.runs', { runID: working.runID });
+  const unknown = await ctx.attempt('tasks.runs', { runID: 'nobody' });
+  const cursor = await ctx.attempt('tasks.runs', { cursor: 'next' });
+
+  expect([open, unknown, cursor]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+    { kind: 'invalid', issues: [{ path: ['cursor'] }] },
+  ]);
+});
+
+test('it tells a start when the run before it opened, though that one was held at its limit and raised', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    limits: { turns: 1 },
+    actions: ['yard_plant'],
+  });
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Sown again.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
+
+  const raised = ctx.readTaskInputs('Sow');
+
+  await ctx.pass(82_800_000);
+
+  const next = ctx.readTaskInputs('Sow');
+
+  expect({ raised, next }).toStrictEqual({
+    raised: expect.arrayContaining([
+      expect.stringContaining('the task was made at 2027-03-02T18:00:00+00:00'),
+    ]),
+    next: expect.arrayContaining([
+      expect.stringContaining('The start before this one was at 2027-03-02T19:00:00+00:00'),
+    ]),
+  });
+});
+
+test('it tells the first start when the task was made, though you changed the task since', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
+
+  await ctx.pass(1_800_000);
+  await ctx.act('tasks.change', { taskID, brief: 'Sow beans.' });
+  await ctx.pass(1_800_000);
+
+  expect(ctx.readTaskInputs('Sow')).toStrictEqual([
+    expect.stringContaining('Sow beans.'),
+    expect.stringContaining('the task was made at 2027-03-02T18:00:00+00:00'),
+    expect.any(String),
+  ]);
+});
+
+test('it counts no time that a pause skipped as the start before this one', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Sown again.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.pause', { only });
+  await ctx.pass(86_400_000);
+  await ctx.act('kernel.resume', { only });
+  await ctx.pass(86_400_000);
+
+  expect(ctx.readTaskInputs('Sow')).toStrictEqual([
+    expect.stringContaining('Sow peas.'),
+    expect.stringContaining('The start before this one was at 2027-03-02T19:00:00+00:00'),
+    expect.stringContaining('2027-03-04T19:00:00+00:00'),
+  ]);
+});
+
+test('it keeps the next time of a one-off until the late start after an outage is done, and runs one at a time', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['19:00', '20:01'] } } },
+    },
+    actions: [],
+  });
+
+  ctx.script(
+    { text: 'Sown late.', gate: gate.promise, when: ctx.isFor('Sow') },
+    { text: 'Sown after.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.sleep(2 * 3_600_000);
+  await ctx.pass(60_000);
+
+  const during = ctx.countTaskRequests('Sow');
+
+  const threads = await ctx.listTaskThreadIDs();
+
+  gate.resolve();
+
+  await ctx.settle();
+  await ctx.pass(15 * 60_000);
+
+  const listed = await ctx.readRuns({ taskID });
+
+  expect({ during, threads: threads.length, runs: listed.runs }).toStrictEqual({
+    during: 1,
+    threads: 1,
+    runs: [
+      expect.objectContaining({ report: 'Sown after.' }),
+      expect.objectContaining({
+        report: 'Sown late.',
+        startedBy: { on: 'time.repeats', dueAtMs: ctx.startMs + 3_600_000, isLate: true },
+      }),
+    ],
+  });
+});
