@@ -3,10 +3,12 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createStandInService } from '@heynixie/coding/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -74,7 +76,9 @@ export async function writeStory(
 
   desktop.reply = (ask) => answerStoryFill(desktop, ask);
 
+  const coding = createStandInService({ now: clock.now });
   const staging = createTestStaging();
+  const mailbox = createFastmailMailbox(clock.now);
   const speech = createGrokStandIn();
 
   const start = async () => {
@@ -83,7 +87,9 @@ export async function writeStory(
       clock,
       purpose: 'write',
       runtime: desktop.runtime,
+      codingService: coding.service,
       staging,
+      mailbox,
       speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
@@ -124,6 +130,7 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         devices: () => nixie.devices(),
+        finishSignIn: (input) => nixie.finishSignIn(input),
         openLiveView: () => nixie.openLiveView(),
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),
@@ -150,6 +157,9 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        finishWrites: () => nixie.finishWrites(),
+        coding,
+        mailbox,
         backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();

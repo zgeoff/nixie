@@ -1,6 +1,7 @@
 import type { StagedFile } from '@heynixie/files';
 import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
 import type { PictureLibrary, ScreensParts, ScreensScope, StagedLibraryPicture } from '../types.ts';
+import { collectPreviewErrors } from './collect-preview-errors.ts';
 import type { DrawnError } from './constants.ts';
 import { drawScene } from './draw-scene.ts';
 import type { DrawSize, SceneToDraw } from './types.ts';
@@ -25,6 +26,9 @@ interface PreviewToStage extends SceneToDraw {
   // what is known of its pages before it is drawn
   readonly errors: readonly DrawnError[];
 
+  // The regions whose page is open on the screen, which reports its own errors.
+  readonly openRegions: ReadonlySet<string>;
+
   // The images library when the picture goes there, or null for a file of its own.
   readonly library: PictureLibrary | null;
 }
@@ -45,12 +49,14 @@ export async function stagePreview(
 
   const regions = preview.scene.layout?.regions ?? [];
 
-  const reported = drawn.errors.map((error) => ({
-    region: regions.find((region) => region.page?.shownID === error.shownID)?.region ?? null,
-    message: error.message,
-  }));
-
-  const errors = [...preview.errors, ...reported];
+  const errors = collectPreviewErrors({
+    known: preview.errors,
+    drawn: drawn.errors.map((error) => ({
+      region: regions.find((region) => region.page?.shownID === error.shownID)?.region ?? null,
+      message: error.message,
+    })),
+    openRegions: preview.openRegions,
+  });
 
   if (preview.library !== null) {
     const saved = await preview.library.stage(drawn.png, context);

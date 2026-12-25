@@ -29,6 +29,7 @@ const widgetBody = z.object({
   manifest: widgetManifest,
   files: z.array(projectFile),
   images: z.array(keptImage), // nixie's copy of each picture that the manifest declares, by its original
+  needs: pageNeeds.nullable(), // what a page lacks, and the package files that it loads
 });
 
 // In prepare: applies the changes to one revision, and stages only the new bytes.
@@ -78,7 +79,7 @@ the history stays.
 
 ```ts
 type ProjectChange =
-  // Adds the file or replaces it. The path's ending gives the media type when none is passed.
+  // Adds the file or replaces it. With no mediaType, nixie uses the path's ending, or else text/plain.
   | { put: { path: string; text: string; mediaType?: string } }
 
   // Copies in a file that the asker may open, such as a picture.
@@ -119,9 +120,10 @@ type EditRefusal =
 - `stageEdit` looks each new file up there, and stages only the bytes that the project doesn't hold.
 - Each new file is saved with `isListed: false` and the widget in `copies`. A file copied in by
   `fileID` also has its original there. When a picture of the images library holds the original,
-  that picture is there too, with what it was imported from. The copy is always stored on its own,
-  so a forget of any of them takes that copy and leaves the project's other files. Its digest covers
-  the original's ID too, so it never stands in for a text with the same bytes.
+  that picture is there too, with what it was imported from. So is the message that you sent the
+  original in. The copy is always stored on its own, so a forget of any of them takes that copy and
+  leaves the project's other files. Its digest covers the original's ID too, so it never stands in
+  for a text with the same bytes.
 - `is_photo` says whether a file was copied from a photo of yours. `writeEdit` asks
   `library.isPhoto` of [images](images.md) about the original. It is false for text, and in an app
   without images.

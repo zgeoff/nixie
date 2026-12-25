@@ -14,6 +14,7 @@ import { PrivateWordsControl } from '../private-words/private-words-control.tsx'
 import { usePrivateWords } from '../private-words/use-private-words.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
+import { buildErasedDescription } from './build-erased-description.ts';
 import { canHaveRun } from './can-have-run.ts';
 import { CardFieldList } from './card-field-list.tsx';
 import { CardIntro } from './card-intro.tsx';
@@ -50,6 +51,7 @@ import { useCardNames } from './use-card-names.ts';
 import { useCardOffers } from './use-card-offers.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useFollowedFields } from './use-followed-fields.ts';
+import { useForgottenAction } from './use-forgotten-action.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
 import { useQuestionDrawing } from './use-question-drawing.ts';
@@ -173,6 +175,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const queryClient = useQueryClient();
   const modules = useWebModules();
   const ruleParts = useRuleCardParts();
+  const isForgotten = useForgottenAction(question.actionID);
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
@@ -187,12 +190,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [first] = useState(question);
   const version = pickDrawingVersion(question);
   const words = usePrivateWords(question.actionID, version);
-  const drawn = useQuestionDrawing(question);
-  const hasPrivate = drawn.value?.fields.some((field) => field.isPrivate === true) === true;
+  const drawing = useQuestionDrawing(question);
+  const drawn = drawing.value;
+  const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
 
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
   // words it opened are of a later drawing.
-  const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn.value?.fields ?? [];
+  const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
   const isWhole = props.fold === undefined || props.fold.isOpen;
 
   const lists = useListTicks({
@@ -288,44 +292,39 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp ||
     answer.isPending ||
-    drawn.isLoading ||
+    drawing.isLoading ||
     !props.areNamesSettled ||
     props.isRedrawDue === true ||
     props.isBeingAnswered === true;
 
   const isApproved = isApprovedOutcome(outcome);
 
-  // The words the card drew are words the forget erased.
+  // The words the card drew are words that a forget erased.
   const erased =
-    drawn.value !== null && isErasing && canHaveRun(outcome)
-      ? { ...drawn.value, sentence: drawn.value.approveLabel ?? question.operation, fields: [] }
+    drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
+      ? buildErasedDescription(drawn, question.operation, isForgotten)
       : null;
 
-  const description =
-    erased ?? (drawn.value === null ? null : { ...drawn.value, fields: followed.fields });
-
+  const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });
   const sentence = description?.sentence ?? question.operation;
   const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
   const changes =
-    first.description.kind !== 'drawn' || drawn.value === null
+    first.description.kind !== 'drawn' || drawn === null
       ? []
-      : collectDescriptionChanges(first.description.value, drawn.value);
+      : collectDescriptionChanges(first.description.value, drawn);
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
   const isSuggestion = question.operation === ruleParts?.suggestOperation;
+  const isPutOffOffered = question.description.kind === 'drawn';
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
-    (choice) =>
-      choice.choice !== 'later' &&
-      (question.description.kind === 'drawn' || choice.choice === 'reject'),
+    (choice) => choice.choice !== 'later' && (isPutOffOffered || choice.choice === 'reject'),
   );
 
   const rejectLabel =
     question.choices.find((choice) => choice.choice === 'reject')?.label ?? 'Reject';
-
-  const isPutOffOffered = question.description.kind === 'drawn';
 
   const answeredDrafts = new Map([
     ...lists.answered,
@@ -412,7 +411,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ) : null}
         </>
       ) : null}
-      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
+      {outcome === null ? null : (
+        <CardOutcomeText actionID={question.actionID} outcome={outcome} questionID={question.id} />
+      )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
       {question.operation === ruleParts?.grantOperation ? (

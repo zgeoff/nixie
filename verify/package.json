@@ -8,11 +8,16 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@heynixie/coding-atc": "workspace:*",
     "@heynixie/contract": "workspace:*",
+    "@heynixie/google": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/mailhost-fastmail": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/speech-xai": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/texts-twilio": "workspace:*",
     "@wringer/browser": "catalog:",
     "@wringer/core": "catalog:",
     "@wringer/db": "catalog:",
@@ -22,9 +27,11 @@
     "@zgeoff/std": "catalog:",
     "playwright-core": "catalog:",
     "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

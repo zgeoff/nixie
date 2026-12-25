@@ -216,7 +216,7 @@ const click = kit.operation({
       contacts: [], // the browser sends it. nixie sends nothing of its own
       effects: target.isLink ? ['computer.fetch'] : ['computer.fetch', 'computer.send'],
       uses: [DESKTOP], // so a take-over makes it wait
-      price: 0,
+      price: solver === null ? 0 : null, // unknown once a captcha solver is set, which bills nixie
     };
   },
   describe: describeClick, // the site, the control and the tab, in words
@@ -292,11 +292,12 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   network of a sandbox belongs to [a named action](../../architecture/sandbox-network.md), so it
   ends with that action.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
-- Every send here has `price: 0`. Every operation that waits or is refused while you hold the
-  computer has `uses: [DESKTOP]`, and every other send, a hand-back too, has `uses: []`. The refused
-  ones look at the take-over in `check`: `browser-open`, `browser-navigate`, `browser-reload`,
-  `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and
-  `export-file`.
+- While a captcha solver is set, each act that answers with a page has `price: null`, for unknown.
+  The solver bills for an answer, and nixie doesn't know how much. Every other send has `price: 0`.
+- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`, and
+  every other send, a hand-back too, has `uses: []`. The refused ones look at the take-over in
+  `check`: `browser-open`, `browser-navigate`, `browser-reload`, `browser-close`,
+  `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and `export-file`.
 
 ### The browser
 
@@ -590,6 +591,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   moving, ended, failed, or that nixie has no computer.
 - **Take over**, **Hand back** and **Watch again** are the buttons. A link or a refresh only
   watches.
+- On a phone, a tap is a click, a long press is a right click, and two fingers scroll.
 - While you hold the computer you can paste up to 2,000 characters. When the browser refuses the
   clipboard, a button copies what you copied on the desktop.
 - While the computer moves, the page tries again every 2 seconds. It stops when the desktop shows,

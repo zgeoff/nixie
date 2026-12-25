@@ -4,13 +4,16 @@ import {
   buildNotebookModule,
   callsModule,
   codeModule,
+  codingModule,
   computerModule,
   conversationModule,
   devicesModule,
   filesModule,
+  googleModule,
   healthModule,
   imagesModule,
   instructionsModule,
+  mailModule,
   memoryModule,
   modelsModule,
   notificationsModule,
@@ -21,6 +24,7 @@ import {
   skillsModule,
   spendingModule,
   tasksModule,
+  textsModule,
   timeModule,
   vaultModule,
   webPagesModule,
@@ -42,6 +46,13 @@ const taskWaits: WebModule<string> = {
     // a wait on a screen names it, until you remove the screen
     { eventKindPrefix: 'screens.removed', operations: WAIT_READS },
   ],
+};
+
+// The tasks page shows the coding sessions beside the tasks, and only an event of coding says that one
+// changed.
+const taskSessions: WebModule<string> = {
+  name: 'task-sessions',
+  watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
@@ -66,6 +77,8 @@ export const webModules: readonly WebModule<string>[] = [
   remindersModule,
   tasksModule,
   taskWaits,
+  codingModule,
+  taskSessions,
   timeModule,
   computerModule,
   memoryModule,
@@ -74,10 +87,13 @@ export const webModules: readonly WebModule<string>[] = [
   skillsModule,
   rulesModule,
   placesModule,
+  textsModule,
   modelsModule,
   spendingModule,
+  googleModule,
   notificationsModule,
   webPagesModule,
+  mailModule,
   vaultModule,
   healthModule,
   backupsModule,

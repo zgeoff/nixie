@@ -5,23 +5,27 @@ import type { Store } from '@heynixie/storage';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Calls } from '@heynixie/v1-calls';
 import { v1Code } from '@heynixie/v1-code';
+import { v1Coding } from '@heynixie/v1-coding';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
+import { V1_GOOGLE_TOOL_NAMES, v1Google } from '@heynixie/v1-google';
 import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
+import { v1Mail } from '@heynixie/v1-mail';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
-import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
+import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, isV1ShippedNote, v1Rules } from '@heynixie/v1-rules';
 import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
+import { v1Texts } from '@heynixie/v1-texts';
 import { v1Vault } from '@heynixie/v1-vault';
 import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
@@ -93,6 +97,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         // The import reports each step itself, and no worker runs in it.
         log: () => {},
         readCarriedTask: () => state.carriedTask,
+        isImportedNote: isV1ShippedNote,
       });
 
       state.built = { actors, nixie };
@@ -125,6 +130,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           },
         }),
         v1Places(),
+        v1Mail(),
+        v1Texts(),
+        v1Google(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Spending(),
@@ -135,7 +143,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,
-          toolRenames: collectToolRenames(V1_TOOL_NAMES, taskTools),
+          toolRenames: collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools),
           onTasks: (taskIDs) => {
             state.taskIDs = taskIDs;
           },
@@ -145,6 +153,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           readNowMs: deps.clock.now,
           v1ConfigFile: settings.v1ConfigFile,
         }),
+        v1Coding(),
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
           arguments: collectOperationArguments(listed.plan.features),

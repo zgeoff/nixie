@@ -109,11 +109,23 @@ function collectChangeFields(change: PromptChange): readonly DescriptionField[] 
     return [];
   }
 
+  const changes = change.changes ?? [];
+
+  // The assistant hears of a box that the user changed by its label alone.
+  const toPassage = (index: number) => (changes.length > 1 ? ` (passage ${index + 1})` : '');
+
   return [
     ...(change.body === undefined ? [] : [buildTextField('New text', change.body, ['body'])]),
-    ...(change.changes ?? []).flatMap((wanted, index) => [
-      { label: wanted.all === true ? 'Find, everywhere' : 'Find', value: wanted.find },
-      buildTextField('Replace it with', wanted.replace, ['changes', index, 'replace']),
+    ...changes.flatMap((wanted, index) => [
+      {
+        label: `${wanted.all === true ? 'Find, everywhere' : 'Find'}${toPassage(index)}`,
+        value: wanted.find,
+      },
+      buildTextField(`Replace it with${toPassage(index)}`, wanted.replace, [
+        'changes',
+        index,
+        'replace',
+      ]),
     ]),
     ...(change.append === undefined
       ? []

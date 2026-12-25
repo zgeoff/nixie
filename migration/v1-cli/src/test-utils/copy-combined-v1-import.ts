@@ -9,6 +9,8 @@ import { systemIDs } from '@heynixie/nixie';
 import { buildV1DoNotDisturbSQL } from '@heynixie/v1-calls/test-utils';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
+import { createV1GoogleContents } from '@heynixie/v1-google/test-utils';
+import type { V1ConnectionSeed } from '@heynixie/v1-google/test-utils';
 import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
 import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
@@ -82,6 +84,10 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // v1's connected accounts, which the combined source has none of, because a nixie that starts on
+  // one asks Google about it
+  readonly connections?: readonly V1ConnectionSeed[];
 
   // repeating reminders beside the combined source's own
   readonly repeats?: readonly MockRepeat[];
@@ -237,6 +243,11 @@ async function writeCombinedImport(
 
   const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
+  const google = await createV1GoogleContents({
+    deploymentKeyText,
+    connections: v1Rules?.connections ?? [],
+  });
+
   const screens = await createV1ScreensContents({
     ...fixture.screens,
     deploymentKeyText,
@@ -267,7 +278,7 @@ async function writeCombinedImport(
       ...vault.records,
       buildV1Record({ sequence: fixture.image.sequence - 1, kind: 'tool_called' }),
     ],
-    extraKeys: [...screens.keys, ...vault.keys],
+    extraKeys: [...google.extraKeys, ...screens.keys, ...vault.keys],
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -303,6 +314,7 @@ async function writeCombinedImport(
       ...buildV1DoNotDisturbSQL(1),
       ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...google.extraSQL,
       ...sends,
       ...screens.sql,
       ...vault.extraSQL,

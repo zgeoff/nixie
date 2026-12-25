@@ -1,4 +1,5 @@
 import { createBackups } from '@heynixie/backups';
+import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
@@ -10,6 +11,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
@@ -18,15 +20,19 @@ import { createScreens } from '@heynixie/screens';
 import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
+import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
+import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -35,9 +41,11 @@ import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
+import { buildNixieTexts } from './build-nixie-texts.ts';
 import {
   DEFAULT_RATES_URL,
   FAILED_PAGES_KEPT,
@@ -52,6 +60,7 @@ import {
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -150,15 +159,33 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const texts = buildNixieTexts(parts.textsSettings ?? pickTextsSettings({}));
+
+  const google = buildNixieGoogle(parts, (wired, action, read) =>
+    web.tagLinks(wired, action, read),
+  );
 
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
-  const places = buildNixiePlaces(actors, readIsActing);
+
+  const places = buildNixiePlaces(
+    actors,
+    [texts.readOwnPlaces, google.readOwnPlaces],
+    readIsActing,
+  );
+
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
-    placeLists: places.lists,
+    isShippedNote: makeShippedNoteCheck(
+      buildNixieStarterRules(actors, CAPSOLVER_HOST),
+      parts.isImportedNote,
+    ),
+    placeLists: {
+      ...places.lists,
+      '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
+    },
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -202,6 +229,7 @@ export function buildNixieFeatures(
   });
 
   const assistant = buildNixieAssistant(actors, parts, {
+    codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
     files,
     secretsService,
     ruling,
@@ -214,6 +242,7 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
+    googleStatus: google.statusContext,
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
@@ -243,6 +272,8 @@ export function buildNixieFeatures(
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
     paid: spending.paidFor('images.draw'),
+    readShortID: assistant.readShortID,
+    resolveShortID: assistant.resolveShortID,
     clock: parts.clock,
   });
 
@@ -255,6 +286,11 @@ export function buildNixieFeatures(
       agent: assistant.agent,
       readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
     }),
+  });
+
+  const mail = buildNixieMail(actors, parts, {
+    isYours: places.lists['@owner'],
+    tagLinks: web.tagLinks,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -286,6 +322,8 @@ export function buildNixieFeatures(
     },
     packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
+    isPublicSite: (site) =>
+      parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
   const backups = createBackups({
@@ -332,6 +370,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      google.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -368,10 +407,13 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      texts.feature,
       modelChoice.feature,
       spending.feature,
       imaging.feature,
       web.feature,
+      mail.feature,
+      google.feature,
       logExport,
       health.feature,
       backups.feature,

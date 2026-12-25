@@ -94,7 +94,7 @@ process.exitCode = await runNixieCommand({
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
-    if (images.code === null && images.computer === null) {
+    if (images.code === null && images.render === null && images.computer === null) {
       return buildSwitchedRuntime(processes, sandboxHostOffPath);
     }
 
@@ -103,8 +103,9 @@ process.exitCode = await runNixieCommand({
       relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
     };
 
-    const code =
-      images.code === null
+    // Runs the model's code and the program that draws.
+    const containers =
+      images.code === null && images.render === null
         ? null
         : printSandboxes(
             startDockerRuntime({
@@ -122,9 +123,12 @@ process.exitCode = await runNixieCommand({
 
     const split = buildSplitRuntime({
       processes,
-      ...(code === null || images.code === null
+      ...(containers === null || images.code === null
         ? {}
-        : { code: { runtime: code, ref: images.code.ref } }),
+        : { code: { runtime: containers, ref: images.code.ref } }),
+      ...(containers === null || images.render === null
+        ? {}
+        : { render: { runtime: containers, ref: images.render.ref } }),
       ...(computer === null || images.computer === null
         ? {}
         : {

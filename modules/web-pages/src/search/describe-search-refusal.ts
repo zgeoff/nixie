@@ -7,7 +7,7 @@ export function describeSearchRefusal(refusal: SearchRefusal): string {
     .with(
       { kind: 'started-afresh' },
       () =>
-        'The conversation started afresh, or the call ended, while the search was out. Search again.',
+        'The session that asked for this search has ended, so the search returns no hits. Search again.',
     )
     .with({ kind: 'rate-limited' }, (told) =>
       formatWith('The search provider wants fewer searches for now.', told.detail),

@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { defineFeature, done, field, listOperations } from '@heynixie/kernel';
-import { manualClock, readOutside, startTestHost } from '@heynixie/kernel/test-utils';
+import { countCalls, manualClock, readOutside, startTestHost } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { systemClock } from '@zgeoff/std';
-import { run } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
@@ -144,31 +142,24 @@ test('it installs the feature of each name in the lists of what asks, so a missp
   expect(unknown).toStrictEqual([]);
 });
 
-test('it builds the distribution with no file or process', () => {
+test('it builds the distribution with no file, process or network', () => {
   const ctx = setupTest();
   const before = readOutside();
 
-  ctx.build();
+  const calls = countCalls(() => {
+    ctx.build();
+  });
 
   const after = readOutside();
 
   // A file that an earlier test left open can close meanwhile, so only what opened counts.
   const opened = after.open.filter((file) => !before.open.includes(file));
 
-  expect({ opened, children: after.children }).toStrictEqual({
+  expect({ opened, children: after.children, calls }).toStrictEqual({
     opened: [],
     children: before.children,
+    calls: 0,
   });
-});
-
-test('it builds the distribution with no call outside its process', async () => {
-  const script = join(import.meta.dir, 'test-utils/print-build-calls.ts');
-
-  const counted = await run([process.execPath, script], {
-    env: { ...process.env, BUN_JSC_useGC: '0' },
-  });
-
-  expect(counted).toStrictEqual({ exitCode: 0, stdout: '0\n', stderr: '' });
 });
 
 test('it leaves out a part whose feature is off', () => {

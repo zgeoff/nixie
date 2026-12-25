@@ -25,6 +25,11 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   {
+    name: 'mail',
+    summary: 'Connect a mailbox, send a mail, and wake on its reply',
+    area: 'Conversation',
+  },
+  {
     name: 'memory',
     summary: 'Save, find, correct and forget what nixie remembers',
     area: 'Conversation',
@@ -65,6 +70,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',
@@ -82,6 +92,11 @@ export const verifyFeatures = [
   {
     name: 'tasks',
     summary: 'Create a task, answer its card, and see it ask, start another and report',
+    area: 'Work',
+  },
+  {
+    name: 'coding',
+    summary: 'Connect a coding service, start or join a session, and hear what it says',
     area: 'Work',
   },
   {
@@ -104,6 +119,11 @@ export const verifyFeatures = [
   {
     name: 'web',
     summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
     area: 'Work',
   },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },

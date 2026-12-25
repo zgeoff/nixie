@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { z } from 'zod';
 import { JSON_VALUE, SAVED_FILES, STORY_MARK } from './constants.ts';
@@ -58,7 +60,9 @@ export async function readSavedStoreIssues(
       clock,
       purpose: 'check',
       runtime: createFakeCodeRuntime(runFakeLines).runtime,
+      codingService: createStandInService().service,
       staging: createTestStaging(),
+      mailbox: createFastmailMailbox(clock.now),
       log: (event, fields, level) => {
         writeLine(event, fields, level);
 

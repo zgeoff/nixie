@@ -175,6 +175,48 @@ test('it gives what the pages reported while they were drawn, by their region', 
   });
 });
 
+test('it gives an error once when the page that is open on the screen and its drawing both report it', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  const page = scene.layout?.regions[0]?.page;
+
+  invariant(page, 'the region shows a page');
+
+  const shownID = page.shownID;
+
+  tab.report({
+    kind: 'views',
+    views: [{ viewID: 'view-1', shownID, inputKey: page.inputKey, handlers: [] }],
+  });
+
+  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+
+  ctx.renderer.draw = () =>
+    Promise.resolve({
+      kind: 'drawn',
+      errors: [{ shownID, message: 'Uncaught ReferenceError: tide is not defined' }],
+    });
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: {
+      picture: expect.any(String),
+      errors: [{ region: 'main', message: 'tide is not defined' }],
+    },
+  });
+});
+
 test('it draws a covering text alone, without the pages under it', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
@@ -405,6 +447,7 @@ test('it saves a preview in the images library as a copy of the originals and th
         copies: [
           { type: 'screens.widget', id: widget.widgetID },
           { type: 'files.file', id: pondID },
+          { type: 'shed.sitting', id: expect.any(String) },
           { type: 'images.image', id: `with-${pondID}` },
         ],
       },
