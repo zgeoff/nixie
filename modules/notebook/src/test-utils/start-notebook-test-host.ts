@@ -3,7 +3,7 @@ import {
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
-import type { ActionOrigin, Actor, OperationsOf, Policy } from '@heynixie/kernel';
+import type { ActionOrigin, Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import { listAllReach, startTestHost } from '@heynixie/kernel/test-utils';
 import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -91,6 +91,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
         return Promise.resolve(recordName);
       },
+      readIsRetired: () => Promise.resolve(false),
+      readShortID: (wired, subject): Promise<string | null> =>
+        testHost.host.shortIDs.readShortID(subject, wired),
       readThreadModel: () => Promise.resolve({ model: 'garden-model' }),
       readZone: () => Promise.resolve('Australia/Sydney'),
       linksTo: { memory: ['letters.letter'], moment: [], event: ['threads.message'] },
@@ -192,6 +195,15 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
         return subject;
       }),
+
+    // The ID that the assistant reads for a record.
+    readShortID: async (subject: SubjectRef) => {
+      const shortID = await testHost.host.shortIDs.readShortID(subject);
+
+      invariant(shortID !== null, `${subject.type} has a short ID`);
+
+      return shortID;
+    },
     forgetLetter: (letter: LetterRef) =>
       owner().actByName('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
 

@@ -33,7 +33,7 @@ export function buildEdit(
 ): Operation<NotebookScope, EditInput, z.infer<typeof editOutput>, EditRefusal> {
   return {
     description:
-      'Changes a note in your notebook, and returns its new version. Each edit makes a version, and the old ones stay readable. To change a few words, pass changes; to add at the end, append; to write the text anew, body. Read the note first with notebook_read and pass its version, unless all you do is append. A field you leave out stays as it is. For the items of a checklist, use notebook_edit_checklist. A retired note can be edited too, and stays retired.',
+      'Changes a note in your notebook, and returns its new version. Each edit makes a version, and the old ones stay readable. To change a few words, pass changes; to add at the end, append; to write the text anew, body. Read the note first with notebook_read and pass its version, unless all you do is append. A field you leave out stays as it is. For the items of a checklist, use notebook_edit_checklist. A retired note can be edited too, and stays retired. isPrivate in the result is true when the note was private before the edit or is after it, so an edit that makes a note public still returns true.',
     input: editInput,
     content: ['body', 'changes', 'append', 'title', 'tags'],
     output: editOutput,

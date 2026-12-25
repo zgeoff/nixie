@@ -201,10 +201,13 @@ test('it unlinks one link, and one whose target is forgotten, and says when ther
 
   await ctx.asAssistant('notebook.link', link);
   await ctx.asAssistant('notebook.link', { ...link, type: 'supersedes' });
+
+  const unlink = { ...link, to: await ctx.readShortID(letter) };
+
   await ctx.forgetLetter(letter);
 
-  const first = await ctx.asAssistant('notebook.unlink', link);
-  const second = await ctx.asAssistant('notebook.unlink', link);
+  const first = await ctx.asAssistant('notebook.unlink', unlink);
+  const second = await ctx.asAssistant('notebook.unlink', unlink);
   const broken = await ctx.asAssistant('notebook.list-broken-links', {});
 
   expect({ first, second, left: broken.links.map((left) => left.type) }).toStrictEqual({
@@ -212,4 +215,56 @@ test('it unlinks one link, and one whose target is forgotten, and says when ther
     second: { kind: 'unchanged' },
     left: ['supersedes'],
   });
+});
+
+test('it answers the same for the ID of another record and for an ID of nothing', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+  const other = await ctx.writeLetter();
+
+  await ctx.asAssistant('notebook.link', { fromNoteID: ctx.beds, to: letter, type: 'cites' });
+
+  const unlink = { fromNoteID: ctx.beds, type: 'cites' } as const;
+
+  const known = await ctx.asAssistant('notebook.unlink', {
+    ...unlink,
+    to: await ctx.readShortID(other),
+  });
+
+  const unknown = await ctx.asAssistant('notebook.unlink', { ...unlink, to: 'ltr_none' });
+  const read = await ctx.asAssistant('notebook.read', { noteID: ctx.beds });
+
+  expect({
+    known,
+    unknown,
+    links: read.kind === 'note' ? read.linkCount : null,
+  }).toStrictEqual({ known: { kind: 'unchanged' }, unknown: { kind: 'unchanged' }, links: 1 });
+});
+
+test('it names on the card what an unlink points at, and says when the note has no such link', async () => {
+  const ctx = await setupTest();
+
+  const rows = { type: 'notebook.note', id: ctx.rows } as const;
+
+  await ctx.asAssistant('notebook.link', { fromNoteID: ctx.beds, to: rows, type: 'cites' });
+
+  ctx.hold('notebook.unlink');
+
+  const unlink = { fromNoteID: ctx.beds, to: await ctx.readShortID(rows) } as const;
+
+  await ctx.assistant().act('notebook.unlink', { ...unlink, type: 'cites' });
+  await ctx.assistant().act('notebook.unlink', { ...unlink, type: 'related' });
+
+  const questions = await ctx.readOpenQuestions();
+
+  const targets = questions.flatMap((question) =>
+    question.description.kind === 'drawn'
+      ? question.description.value.fields.filter((line) => line.label === 'To')
+      : [],
+  );
+
+  expect(targets).toIncludeSameMembers([
+    { label: 'To', value: 'Rows' },
+    { label: 'To', value: 'no such link' },
+  ]);
 });
