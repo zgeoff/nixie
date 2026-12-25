@@ -302,6 +302,29 @@ test('it shows what the model was sent only with the switch on, and keeps the sw
   expect(ctx.stub.nixie.storage.read('nixie.show-transcript')).toBe('on');
 });
 
+test('it shows the records that a turn wrote while the switch was off once you turn it on', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  const choice = await page.rendered.findByLabelText('Show what the model was sent');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'agent.transcript')).toHaveLength(1);
+  });
+
+  await page.rendered.findByText('Let me look.');
+
+  ctx.stub.updateValue('agent.transcript', [
+    buildMockTranscriptRecord({ kind: 'request-started', atMs: ctx.startMs + 2000 }),
+  ]);
+
+  await ctx.user.click(choice);
+
+  const record = await page.rendered.findByText('Model record: request started');
+
+  expect(record).toBeVisible();
+});
+
 test('it reads the turns of each earlier page of messages by that page alone', async () => {
   const ctx = setupTest();
 

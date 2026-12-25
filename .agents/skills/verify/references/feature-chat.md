@@ -31,7 +31,7 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   [files map](feature-files.md) says.
 - reminder: a reminder that came due shows as plain text, with its name and its time on lines of
   their own. Set one as the [reminders map](feature-reminders.md) says.
-- task-message: a task's message shows as one line that links to `/tasks`.
+- task-message: a task's message shows as one line that links to `/tasks/<task ID>`.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
@@ -51,7 +51,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   you paste or drop reaches the model marked as pasted. Can't be driven: the commands can't paste or
   pick a file.
 - switch: the checkbox "Show what the model was sent" shows each record of the model's transcript in
-  its place, and stays on after a reload.
+  its place, and stays on after a reload. Under the record of a request that nixie kept a copy of,
+  the button "Download the copy of this request" saves the copy.
 - link: open `/?message=` with a message's long ID, and the conversation opens at that message,
   however many earlier pages it has to load. When you open a dead link, the page says that the
   message isn't in the conversation.
@@ -179,6 +180,17 @@ Press the message's "Forget" by ref, then "Forget for good", and read the same e
 ```wringer
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'forgotten'
+```
+
+To download the copy of a request, turn copies on at `/models` with "Keep them for a day". Go back
+to `/`, queue a reply and send a message. Then turn on the switch, and press the button under the
+request's record:
+
+```wringer
+bun verify browser click --role checkbox --name 'Show what the model was sent'
+bun verify browser snapshot --until-text 'Download the copy of this request'
+bun verify browser click --role button --name 'Download the copy of this request'
+bun verify db query "select operation, state from kernel_actions where operation = 'models.read-copy'"
 ```
 
 To let the assistant ask for a forget, find the item's short ID, such as with
