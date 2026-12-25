@@ -124,7 +124,7 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - A part that hasn't been checked, or whose last answer is older than three of its intervals, isn't
   ready. So a loop that died can't leave a green light on.
 - A part counts as not checked while its `hasLooked` is false, unless its check already finds it not
-  ready. Health checks such a part again each second.
+  ready.
 - The store's first check starts one read of the whole store with SQLite's `quick_check`, and waits
   for none of it. The read has a thread and a read-only connection of its own, so the store's reads
   and writes go on. What it finds stands until nixie restarts.

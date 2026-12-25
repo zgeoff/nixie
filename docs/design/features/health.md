@@ -17,8 +17,7 @@ await act('health.read', {});
 ```text
 GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
 GET /health/ready   200 ready       every part that counts is well
-                    200 degraded    something nixie depends on is down or not checked yet, and the
-                                    page still opens
+                    200 degraded    something nixie depends on is down, and the page still opens
                     503 unready     the store can't be used, is damaged or is not checked yet, or
                                     nixie is still starting
 
@@ -64,7 +63,7 @@ Everything else stays as in v1. A builder could overlook these:
 const health = createHealth({
   clock,
   checks: [
-    createStoreCheck(store, dataPath), // it also looks for damage in the whole store at each start
+    createStoreCheck(store, dataPath),
     createDiskCheck({ paths, fullPercent: 90 }),
     createFilesCheck(keptFolder), // files that are gone from their folder
     boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps
@@ -120,8 +119,8 @@ again."
   seconds. The log gets one line, the address answers `degraded` with a 200, and the page names the
   host. No second line follows while the reason stays the same. One line says when it is back.
 - **nixie restarts.** Each part shows as not checked yet, until its first check ends. The store, the
-  backups and the models each wait for work outside their check, such as the first count of the
-  backups, so each stays not checked until that work ends too.
+  backups and the models each wait for work outside their check, such as the read of the whole
+  store, so each stays not checked until that work ends too.
 - **The store's thread ends.** nixie logs `store.ended` and exits, and the deployment starts it
   again.
 
@@ -142,8 +141,3 @@ These `bun verify` journeys prove it:
   and the page names the host and its reason. The host comes back, and every part is ready again.
 - You pause nixie and turn the host off. The page still names the host.
 - You open Health, and it shows the last good backup and each plan sign-in.
-- `bun verify` makes the model's service refuse each request. The page names the turns from the
-  third failed request, and stops once the model answers.
-- nixie starts on a store with a damaged page. The page names the store, and `/health/ready` answers
-  `unready`.
-- You open Health right after a restart. Each part shows as not checked yet, then its line.
