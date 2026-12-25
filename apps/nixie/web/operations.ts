@@ -275,10 +275,13 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Gives the call that is going on, the settings of calls and the voices.
+    // Gives the call that is going on, the settings of calls and the voices, and how one call stands.
     // effects: calls.read
     readonly 'calls.read': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        // field: id of calls.call
+        readonly callID?: string;
+      };
       readonly output: {
         readonly isConnected: boolean;
         readonly service: string;
@@ -303,6 +306,12 @@ declare module '@heynixie/contract' {
           readonly isHere: boolean;
           readonly startedAtMs: number | null;
           readonly ringEndsAtMs: number | null;
+        } | null;
+        readonly asked: {
+          readonly state: 'ringing' | 'connecting' | 'live' | 'ended';
+          readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped' | null;
+          readonly isHere: boolean;
+          readonly wasLive: boolean;
         } | null;
       };
       readonly refusal: never;

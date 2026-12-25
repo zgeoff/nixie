@@ -1,5 +1,6 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { allowAll } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
@@ -26,6 +27,9 @@ interface World {
   // Whether what others do as a call ends goes wrong.
   failsAtEnd: boolean;
 
+  // Whether a rule denies the speech service.
+  deniesSpeech: boolean;
+
   // How many browsers have notifications on.
   ringable: number;
   quietEndMs: number | null;
@@ -48,6 +52,7 @@ export async function startCallsHost() {
 
   const world: World = {
     failsAtEnd: false,
+    deniesSpeech: false,
     ringable: 1,
     quietEndMs: null,
     lockedSessions: new Set<string>(),
@@ -116,7 +121,17 @@ export async function startCallsHost() {
         actorID: 'assistant',
         userID: 'owner',
         operationsFor: (kind) =>
-          kind === 'calls' ? ['garden.dig', 'garden.hoe', 'calls.goodbye', 'calls.list'] : [],
+          kind === 'calls'
+            ? [
+                'garden.dig',
+                'garden.hoe',
+                'garden.look',
+                'garden.sow',
+                'garden.graft',
+                'calls.goodbye',
+                'calls.list',
+              ]
+            : [],
         isKindNamed: () => true,
         wakeLimit: { times: 20, tells: CONVERSATION },
       }),
@@ -156,6 +171,15 @@ export async function startCallsHost() {
       startMs: START_MS,
       workers: 'running',
       network: network.network,
+      policy: (_wired, input) => {
+        const isDenied =
+          world.deniesSpeech &&
+          input.impact.destinations.some((place) => place.id === 'speech.test');
+
+        return isDenied
+          ? Promise.resolve({ kind: 'deny', reason: { text: 'a rule denies it', credits: [] } })
+          : allowAll();
+      },
     }),
   };
 
@@ -219,6 +243,15 @@ export async function startCallsHost() {
     return openedCall.parse(call).callID;
   };
 
+  // Forgets the subject as the user does.
+  const forget = async (subject: SubjectRef) => {
+    const forgotten = await running.host.capability().actByName('kernel.forget', { subject });
+
+    invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
+
+    await waitForQuiet();
+  };
+
   const listCalls = async () => {
     const listed = await act('calls.list', {});
 
@@ -263,6 +296,28 @@ export async function startCallsHost() {
       return gate;
     },
     listSummaryRequests: () => summaries.requests,
+
+    // What the model was last asked to sum up.
+    readSummaryPrompt: () => {
+      const message = summaries.requests.at(-1)?.messages.at(-1);
+
+      invariant(message?.role === 'user', 'the model was asked for a summary');
+
+      return message.text;
+    },
+
+    // What the conversation reads of the tool that rings.
+    readRingDescription: async () => {
+      const capability = running.host.capability(undefined, {
+        cause: [{ type: 'threads.thread', id: CONVERSATION }],
+      });
+
+      const offered = await running.host.read(running.garden.feature, (tx) =>
+        capability.listOffered(tx.wired),
+      );
+
+      return offered.find((listing) => listing.operation === 'calls.ring')?.description;
+    },
 
     // Keeps the key, since no call starts without it, and sets the price of a minute.
     connect: async () => {
@@ -318,23 +373,14 @@ export async function startCallsHost() {
 
       invariant(found !== undefined, 'the log holds the words');
 
-      const forgotten = await running.host
-        .capability()
-        .actByName('kernel.forget', { subject: found.envelope.subject });
-
-      invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
-
-      await waitForQuiet();
+      await forget(found.envelope.subject);
     },
-    forgetCall: async (callID: string) => {
-      const forgotten = await running.host
-        .capability()
-        .actByName('kernel.forget', { subject: { type: 'calls.call', id: callID } });
+    forgetCall: (callID: string) => forget({ type: 'calls.call', id: callID }),
+    forget,
 
-      invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
-
-      await waitForQuiet();
-    },
+    // A bed whose label a tool of the call can read.
+    plantBed: (words: string) =>
+      running.host.write(running.garden.feature, (tx) => running.garden.plant(tx, words)),
     readPorts: () =>
       running.host.read(running.garden.feature, async (tx) => ({
         isCallLive: await running.calls.isCallLive(tx.wired),

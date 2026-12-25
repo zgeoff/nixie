@@ -1,34 +1,26 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { CallParts, CallsScope } from '../types.ts';
+import type { CallsScope } from '../types.ts';
 import type { Given } from './types.ts';
 
-// The most forgotten messages looked through, the newest first.
-const MOST_FORGOTTEN = 500;
-
-// Whether a forget took something that the speech session was given, so only a new session is rid of it.
+// Whether a forget took something that a model was given. Only a new speech session is rid of it, and
+// only a new summary.
 export async function readWasGiven(
-  tx: ReadTx<CallsScope>,
-  parts: Pick<CallParts, 'threads'>,
-  threadID: string,
-  given: Given,
+  tx: Pick<ReadTx<CallsScope>, 'readIsErased' | 'readPayloads'>,
+  given: Pick<Given, 'messageIDs' | 'toolUseIDs' | 'forgetSeq'>,
 ): Promise<boolean> {
-  if (given.isUntraced) {
+  const results = await tx.readPayloads([...given.toolUseIDs]);
+
+  if ([...results.values()].some((result) => result.kind === 'erased')) {
     return true;
   }
 
-  for (const source of given.sources) {
-    const isErased = await tx.readIsErased(source, given.forgetSeq);
+  for (const id of given.messageIDs) {
+    const isErased = await tx.readIsErased({ type: 'threads.message', id }, given.forgetSeq);
 
     if (isErased) {
       return true;
     }
   }
 
-  const forgotten = await parts.threads.readRecord(tx.wired, threadID, {
-    isForgotten: true,
-    isNewest: true,
-    limit: MOST_FORGOTTEN,
-  });
-
-  return forgotten.some((message) => given.messageIDs.has(message.id));
+  return false;
 }

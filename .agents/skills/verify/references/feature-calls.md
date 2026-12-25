@@ -16,8 +16,13 @@ afterwards.
   "Decline".
 - refused ring: no browser has notices on, "Do not disturb" is on, or it is a quiet hour.
 - brief: the conversation passes words to the call that goes on.
-- tools: the call uses the assistant's tools, and a card it raises waits on `/approvals`.
+- tools: the call uses the assistant's tools. A card it raises pops up on every page of every open
+  browser, and waits on `/approvals`.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
+  The new speech session is told what was said, what each tool gave back and what became of a card.
+- forget: the call takes a new speech session when the user forgets something the call was given.
+  Any other forget leaves the call alone.
+- refused by a rule: a rule that denies the speech service ends the call within a minute.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
   first, because it ends the call.
 - cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
@@ -84,6 +89,14 @@ bun verify action speech-service --state on
 bun verify action advance-clock --minutes 1 --off
 ```
 
+To check what a new speech session was told, run `bun verify speech sessions` again. The last
+session's first `told` entry lists the call so far.
+
+To end a call by a rule, write one that refuses `calls.*` at the place
+`origin https://api.grok.com`, as the [rules map](feature-rules.md) says. Open `/rules/new` through
+the links in the navigation, so the call goes on. Within a minute, read `state` and `minutes` of the
+call with the query below. Press "Retire" on the rule afterwards.
+
 Before you press "Hang up", queue 3 replies with `action script-reply --text`. The end of the call,
 the summary and the report each take one, and the end and the summary can come in either order.
 
@@ -95,8 +108,8 @@ bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I 
 bun verify db query "select call_id, state, ended_by from calls_calls order by opened_seq desc limit 1"
 ```
 
-To miss a ring, run `bun verify action advance-clock --minutes 1`. To have one refused, tick "Do not
-disturb" on `/calls` first.
+To miss a ring, run `bun verify action advance-clock --minutes 1`. Its link then says "The call went
+unanswered." To have a ring refused, tick "Do not disturb" on `/calls` first.
 
 ## Gotchas
 

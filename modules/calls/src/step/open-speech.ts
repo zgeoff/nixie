@@ -3,7 +3,9 @@ import { toErrorFields } from '@heynixie/logger';
 import { REOPEN_EVERY_MS } from '../constants.ts';
 import { readKey } from '../state/read-key.ts';
 import type { CallParts, CallRow, SpeechSession } from '../types.ts';
-import { readContext } from './read-context.ts';
+import { isRuledOut } from './is-ruled-out.ts';
+import { pickContext } from './pick-context.ts';
+import { readCallLines } from './read-call-lines.ts';
 import type { CallStep, Given } from './types.ts';
 
 interface OpenOptions {
@@ -20,13 +22,15 @@ export type SpeechOpened =
       readonly session: SpeechSession;
       readonly given: Given;
 
-      // What was said so far, for the session to be told first.
+      // What was said and done so far, for the session to be told first.
       readonly context: string | null;
     }
 
-  // The key is gone, or the service takes no request with it, so nothing is gained by another try.
+  // The key is gone, the service takes no request with it, or a rule denies the service. Nothing is
+  // gained by another try.
   | { readonly kind: 'no-key' }
   | { readonly kind: 'key-refused' }
+  | { readonly kind: 'ruled-out' }
   | { readonly kind: 'gave-up' };
 
 // Opens a speech session, and tries again every 2 seconds until the time is up.
@@ -63,13 +67,16 @@ async function tryOpenSpeech(
     key: await readKey(tx),
     instructions: await parts.options.renderInstructions(tx.wired),
     tools: await options.tools.readTools({ wired: tx.wired, canLoad: false, carried: [] }),
-    context: await readContext(tx, parts, call.thread_id),
     forgetSeq: await tx.readLastForgetSeq(),
   }));
 
   if (read.key === null) {
     return { kind: 'no-key' };
   }
+
+  const lines = await readCallLines(parts, step);
+
+  const context = pickContext(lines);
 
   try {
     const opened = await parts.options.speech.open(
@@ -91,21 +98,23 @@ async function tryOpenSpeech(
       return opened;
     }
 
+    const from = context.lines.map((line) => line.from);
+
     return {
       kind: 'opened',
       session: opened.session,
-      context: read.context.text,
+      context: context.text,
       given: {
-        messageIDs: new Set(read.context.messageIDs),
+        messageIDs: new Set(from.flatMap((one) => (one.kind === 'message' ? [one.messageID] : []))),
+        toolUseIDs: new Set(from.flatMap((one) => (one.kind === 'tool-use' ? [one.eventID] : []))),
         sources: [],
         items: [],
-        isUntraced: false,
         forgetSeq: read.forgetSeq,
       },
     };
   } catch (error) {
     parts.log('calls.speech_open_failed', { callID: call.call_id, ...toErrorFields(error) });
 
-    return null;
+    return isRuledOut(error) ? { kind: 'ruled-out' } : null;
   }
 }

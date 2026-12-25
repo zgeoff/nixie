@@ -3,7 +3,7 @@ import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
 import { readReason } from '../state/read-reason.ts';
-import type { CallEnd, CallParts, CallRow } from '../types.ts';
+import type { CallParts, CallRow } from '../types.ts';
 import { openCallTools } from './open-call-tools.ts';
 import { openSpeech } from './open-speech.ts';
 import { runSession } from './run-session.ts';
@@ -11,6 +11,11 @@ import type { CallStep } from './types.ts';
 
 // A session that lasted this long worked, so the time to reconnect starts anew after it.
 const WORKED_MS = 10_000;
+
+interface Drop {
+  // Whether a rule keeps the call from the speech service, so nothing dropped by itself.
+  readonly isRuledOut: boolean;
+}
 
 // Carries a call from its first browser to its end. When the browser or the speech service drops, it
 // waits for that side to come back. The browser joins first, so no paid session waits for one.
@@ -25,8 +30,14 @@ export async function runCarriedCall(
 
   const work = new Set<Promise<void>>();
 
-  const endAs = async (by: CallEnd): Promise<void> => {
-    await step.commit((tx) => writeCallEnd(tx, parts, { callID: call.call_id, endedBy: by }));
+  const endAsDropped = async (drop: Drop): Promise<void> => {
+    await step.commit((tx) =>
+      writeCallEnd(tx, parts, {
+        callID: call.call_id,
+        endedBy: 'dropped',
+        ...(drop.isRuledOut ? { isRuledOut: true } : {}),
+      }),
+    );
   };
 
   let isLive = call.live_at_ms !== null;
@@ -47,7 +58,7 @@ export async function runCarriedCall(
       }
 
       if (browser === null) {
-        await endAs('dropped');
+        await endAsDropped({ isRuledOut: false });
 
         return;
       }
@@ -69,7 +80,7 @@ export async function runCarriedCall(
         }
 
         if (!isBrowserGone && !over.aborted) {
-          await endAs('dropped');
+          await endAsDropped({ isRuledOut: opened.kind === 'ruled-out' });
 
           return;
         }
@@ -108,6 +119,12 @@ export async function runCarriedCall(
       });
 
       if (ended === 'over') {
+        return;
+      }
+
+      if (ended === 'ruled-out') {
+        await endAsDropped({ isRuledOut: true });
+
         return;
       }
 

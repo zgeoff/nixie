@@ -1,6 +1,7 @@
 import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
 import type {
   Clock,
+  EventID,
   FeatureNetwork,
   JsonObject,
   Log,
@@ -212,8 +213,27 @@ interface SpeechRow {
   action_id: string;
 }
 
+interface ToolUseRow {
+  call_id: string;
+
+  // The speech service's own ID of the request.
+  tool_use_id: string;
+
+  // The event that keeps what the tool gave back, and its place in the log.
+  event_id: EventID;
+  seq: number;
+
+  // How the use ended. gated: the tool's instructions came in its place. forgotten: its words went
+  // before they were kept.
+  kind: string;
+
+  // JSON: the subjects that its words copy.
+  copies: string;
+}
+
 export type CallsTables = SettingsTables<'calls', 'settings'> & {
   readonly calls_calls: CallRow;
+  readonly calls_tool_uses: ToolUseRow;
   readonly calls_speech: SpeechRow;
 };
 

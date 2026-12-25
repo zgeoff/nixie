@@ -11,6 +11,7 @@ import {
   TAKE_RESULTS_MS,
   TICK_MS,
 } from '../constants.ts';
+import { countOwedMinutes } from '../end/count-owed-minutes.ts';
 import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
@@ -18,10 +19,14 @@ import { readCall } from '../state/read-call.ts';
 import type { CallParts, SpeechEvent, SpeechSession, ToolRequest } from '../types.ts';
 import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
+import { isRuledOut } from './is-ruled-out.ts';
+import { readIsRuledOut } from './read-is-ruled-out.ts';
 import { readLineWords } from './read-line-words.ts';
+import { readRefusedSubjects } from './read-refused-subjects.ts';
 import { readWasGiven } from './read-was-given.ts';
 import { runToolRequests } from './run-tool-requests.ts';
 import type { CallStep, Given } from './types.ts';
+import { writeToolUse } from './write-tool-use.ts';
 
 interface SessionParts {
   readonly callID: string;
@@ -38,8 +43,8 @@ interface SessionParts {
 }
 
 // over: the call has ended, or the step has. browser-gone and speech-gone: the call goes on without that
-// side. renew: the session holds words that were forgotten.
-export type SessionEnd = 'over' | 'browser-gone' | 'speech-gone' | 'renew';
+// side. ruled-out: a rule denies the speech service. renew: the session holds words that were forgotten.
+export type SessionEnd = 'over' | 'browser-gone' | 'speech-gone' | 'ruled-out' | 'renew';
 
 type Happening =
   | { readonly kind: 'speech'; readonly event: SpeechEvent }
@@ -112,6 +117,10 @@ export async function runSession(
       if (!over.aborted && !session.browser.over.aborted) {
         parts.log('calls.speech_dropped', { callID, ...toErrorFields(error) });
       }
+
+      if (isRuledOut(error)) {
+        end('ruled-out');
+      }
     }
 
     end('speech-gone');
@@ -136,6 +145,17 @@ export async function runSession(
       tools: session.tools,
       threadID,
       given: session.given,
+      keep: async (request, used) => {
+        const named = await readRefusedSubjects(step, session.tools, request);
+        const kept = await step.commit((tx) => writeToolUse(tx, callID, { ...used, named }));
+
+        // From here on a forget finds it, whether the service has taken it yet or not.
+        if (kept.kind === 'kept') {
+          session.given.toolUseIDs.add(kept.eventID);
+        }
+
+        return kept;
+      },
       signal: session.over,
       sessionOver: over,
     });
@@ -170,9 +190,6 @@ export async function runSession(
 
     session.given.sources.push(...results.sources);
     session.given.items.push(...results.items);
-
-    session.given.isUntraced ||= results.isUntraced;
-
     mail.put({ kind: 'took-results' });
   };
 
@@ -267,6 +284,20 @@ export async function runSession(
       return 'over';
     }
 
+    const known = await step.commit((tx) => readCall(tx, callID));
+
+    const isMinuteDue = known !== null && countOwedMinutes(known, clock.now()) > 0;
+
+    // The network looks at the rules once a minute, at a time of its own. This look comes before each
+    // charge, so a rule that denies the service is never followed by one.
+    if (isMinuteDue) {
+      const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
+
+      if (isDenied) {
+        return 'ruled-out';
+      }
+    }
+
     const lines = await step.commit(async (tx) => {
       const call = await readCall(tx, callID);
 
@@ -302,7 +333,7 @@ export async function runSession(
 
   const lookForForgotten = async (): Promise<SessionEnd | null> => {
     const seen = await step.commit(async (tx) => ({
-      wasGiven: await readWasGiven(tx, parts, threadID, session.given),
+      wasGiven: await readWasGiven(tx, session.given),
       forgetSeq: await tx.readLastForgetSeq(),
     }));
 

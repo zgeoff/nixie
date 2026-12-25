@@ -8,7 +8,9 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
-import { ThreadQuestions } from './thread-questions.tsx';
+import { StubThreadPage } from '../test-utils/stub-thread-page.tsx';
+import { PopupThreadsProvider } from './popup-threads-provider.tsx';
+import { QuestionPopup } from './question-popup.tsx';
 
 function setupTest() {
   onTestFinished(() => {
@@ -38,10 +40,15 @@ function setupTest() {
     renderThread: () =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
-          <p>the thread</p>
-          <ThreadQuestions threadID="thread-1" />
+          <PopupThreadsProvider>
+            <QuestionPopup />
+            <StubThreadPage threadID="thread-1" />
+          </PopupThreadsProvider>
         </LiveProvider>,
-        { nixie },
+        {
+          nixie,
+          modules: [{ name: 'garden', popsUpAnywhere: (threadID) => threadID === 'garden/walk-1' }],
+        },
       ),
 
     // Passes the time that the buttons of a new front card wait.
@@ -162,6 +169,104 @@ test('it shows no card that came from another thread, or from none', async () =>
   await rendered.findByRole('link', { name: 'Approvals' });
 
   expect(rendered.getAllByRole('region', { hidden: true })).toHaveLength(1);
+});
+
+test('it takes away the card of a thread once you leave the page, and shows it whole when you are back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'thread-1' }] }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  await rendered.findByRole('complementary', { name: 'Approval' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+
+  const isShownElsewhere = rendered.queryByRole('complementary') !== null;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+
+  const back = await rendered.findByRole('button', { name: 'Water' });
+
+  expect({ isShownElsewhere, back: back.textContent }).toStrictEqual({
+    isShownElsewhere: false,
+    back: 'Water',
+  });
+});
+
+test('it keeps a card that pops up above every page as you change pages, with what you typed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'garden/walk-1' }] }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  const reject = await rendered.findByRole('button', { name: 'Reject' });
+
+  ctx.passWait();
+
+  await ctx.user.click(reject);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'Not today');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+  await rendered.findByText('another page');
+
+  expect(rendered.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Not today');
+});
+
+test('it keeps an answered card above every page, with what became of it, until you dismiss it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'garden/walk-1' }] }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+  ctx.stub.updateValue('kernel.questions', []);
+
+  await ctx.user.click(approve);
+
+  const ended = await rendered.findByRole('status');
+
+  const text = ended.textContent;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+
+  const stays = rendered.queryByRole('status') !== null;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
+
+  expect({ text, stays, isShown: rendered.queryByRole('complementary') !== null }).toStrictEqual({
+    text: 'Approved. nixie ran it.',
+    stays: true,
+    isShown: false,
+  });
+});
+
+test('it shows no card over the page of approvals, which holds it already', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'garden/walk-1' }] }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  const approvals = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await ctx.user.click(approvals);
+
+  await waitFor(() => {
+    expect(rendered.router.state.location.pathname).toBe('/approvals');
+  });
+
+  expect(rendered.queryByRole('complementary')).toBeNull();
 });
 
 test('it keeps the card in front while it waits, with what you typed, when a newer one comes', async () => {

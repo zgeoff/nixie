@@ -34,7 +34,15 @@ test('it opens the speech session once the tab has joined, and charges the first
         model: 'speaker-2',
         voice: 'fern',
         instructions: 'Talk like a gardener.',
-        tools: ['garden.dig', 'garden.hoe', 'calls.goodbye', 'calls.list'],
+        tools: [
+          'garden.dig',
+          'garden.hoe',
+          'garden.look',
+          'garden.sow',
+          'garden.graft',
+          'calls.goodbye',
+          'calls.list',
+        ],
       },
     ],
     charges: [[`${callID}/1`, 0.25]],
@@ -340,7 +348,7 @@ test('it opens another session every 2 seconds and says the reconnect line', asy
 
   expect(ctx.readSession().said).toStrictEqual([
     {
-      text: 'Background information only. What was said on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
+      text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
       how: 'background',
     },
     { text: 'I dropped out for a second.', how: 'aloud' },
@@ -415,7 +423,7 @@ test('it tells a new session the last 40 lines, past those that were cut short',
   await ctx.pass(2500);
 
   expect(ctx.readSession().said[0]).toStrictEqual({
-    text: 'Background information only. What was said on this call so far, oldest first:\n{"who":"caller","text":"Start with the beans."}',
+    text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Start with the beans."}',
     how: 'background',
   });
 });
@@ -1103,6 +1111,332 @@ test('it keeps the socket through a forget of something else, and replaces it on
     isOldClosed: true,
     said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
   });
+});
+
+test('it keeps the session through a forget of something else after a tool was refused', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plantBed('The gate code is on the shed.');
+
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'sow-1', name: 'garden.sow', input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.deliverText(TASK, 'An unrelated note.');
+  await ctx.forgetMessage('An unrelated note.');
+
+  expect({
+    results: live.session.results.length,
+    sessions: ctx.speech.sessions.length,
+  }).toStrictEqual({ results: 1, sessions: 1 });
+});
+
+test.each([
+  ['gave', 'garden.look'],
+  ['refused with as it was checked', 'garden.sow'],
+  ['refused with as it was applied', 'garden.graft'],
+])('it replaces the session once the words that a tool %s are forgotten', async (_how, name) => {
+  const ctx = await setupTest();
+  const bed = await ctx.plantBed('The gate code is on the shed.');
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'use-1', name, input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.forget(bed);
+
+  expect({
+    results: JSON.stringify(live.session.results).includes('The gate code is on the shed.'),
+    sessions: ctx.speech.sessions.length,
+    said: ctx.readSession().said,
+  }).toStrictEqual({
+    results: true,
+    sessions: 2,
+    said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
+  });
+});
+
+test('it tells a new session what the tools of the call gave, and leaves out their instructions', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plantBed('Red tulips');
+
+  const live = await ctx.startLive();
+
+  live.session.emit({ kind: 'heard', text: 'What is in the bed?' });
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [
+      { id: 'hoe-1', name: 'garden.hoe', input: '{}' },
+      { id: 'look-1', name: 'garden.look', input: '{}' },
+    ],
+  });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'spoke', text: 'Red tulips.', isCutShort: false });
+
+  await ctx.settle();
+
+  live.session.drop();
+
+  await ctx.pass(2000);
+
+  expect(ctx.readSession().said[0]).toStrictEqual({
+    how: 'background',
+    text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"What is in the bed?"}\n{"who":"tool","text":"\\"Red tulips\\""}\n{"who":"you","text":"Red tulips."}',
+  });
+});
+
+test('it tells a new session what came for the call and the last one took', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.deliverText(`calls/${live.callID}`, 'The bulbs were ordered.');
+  await ctx.pass(1000);
+
+  live.session.drop();
+
+  await ctx.pass(2000);
+
+  expect(ctx.readSession().said[0]?.text).toEndWith(
+    '{"who":"news","text":"The bulbs were ordered."}',
+  );
+});
+
+test('it sums the call up from what its tools gave too, and marks a line that was cut short', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plantBed('Red tulips');
+
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'look-1', name: 'garden.look', input: '{}' }],
+  });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'spoke', text: 'Red tu', isCutShort: true });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect(ctx.readSummaryPrompt()).toBe(
+    '{"who":"tool","text":"\\"Red tulips\\""}\n{"who":"you (interrupted, playback unknown)","text":"Red tu"}',
+  );
+});
+
+test('it cuts a long tool result for the summary, and marks what is left as text from outside', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plantBed('x'.repeat(20_000));
+
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'look-1', name: 'garden.look', input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect(ctx.readSummaryPrompt()).toMatch(
+    /^\{"who":"tool","text":"<tool-result source=\\"untrusted\\" fence=\\"\w+\\">\\n\\"x{7999}\\n<\/tool-result fence=\\"\w+\\">"\}$/u,
+  );
+});
+
+test('it leaves what was forgotten out of the summary', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.plantBed('The gate code is on the shed.');
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'look-1', name: 'garden.look', input: '{}' }],
+  });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'heard', text: 'Thank you.' });
+
+  await ctx.settle();
+  await ctx.forget(bed);
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect(ctx.readSummaryPrompt()).toBe('{"who":"caller","text":"Thank you."}');
+});
+
+test('it reports no summary when what a tool gave is forgotten while the summary is written', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.plantBed('The gate code is on the shed.');
+  const live = await ctx.startLive();
+
+  const gate = ctx.holdSummary('The gate code is on the shed.');
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'look-1', name: 'garden.look', input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.forget(bed);
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect(ctx.listTold().at(-1)?.words).toStartWith(
+    `The call ${live.callID} ended with no summary.`,
+  );
+});
+
+test('it promises no summary of a call on which nothing was said', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect({
+    told: ctx
+      .listTold()
+      .map((one) => one.words)
+      .slice(1),
+    asked: ctx.listSummaryRequests().length,
+  }).toStrictEqual({
+    told: [
+      `The call ${live.callID} ended when Robin hung up, after 1 min.`,
+      `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+    ],
+    asked: 0,
+  });
+});
+
+test('it ends the call within a minute of a rule that denies the service, and charges no minute after it', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(10_000);
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.pass(50_000);
+
+  expect({
+    calls: await ctx.listCalls(),
+    charges: [...ctx.paid.charges.keys()],
+    isToldToWait: live.browser.sent.includes('reconnecting'),
+    sessions: ctx.speech.sessions.length,
+  }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: 'dropped', minutes: 1 })],
+    charges: [`${live.callID}/1`],
+    isToldToWait: false,
+    sessions: 1,
+  });
+});
+
+test('it charges no minute that starts after a rule, though the session began at another time', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(20_000);
+
+  live.session.drop();
+
+  await ctx.pass(30_000);
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.pass(11_000);
+
+  expect({
+    endedBy: await ctx.readEndedBy(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`] });
+});
+
+test('it ends the call at once when the service drops and a rule denies another session', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.world.deniesSpeech = true;
+
+  live.session.drop();
+
+  await ctx.settle();
+
+  const endedBy = await ctx.readEndedBy();
+
+  expect(endedBy).toBe('dropped');
+});
+
+test('it says of a ring that nobody answered how it ended', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  await ctx.pass(50_000);
+
+  const read = await ctx.act('calls.read', { callID });
+
+  expect(read).toMatchObject({
+    call: null,
+    asked: { state: 'ended', endedBy: 'missed', isHere: false, wasLive: false },
+  });
+});
+
+test('it says of a call that never connected which browser answered it', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+  await ctx.act('calls.hang-up', { callID });
+
+  const here = await ctx.act('calls.read', { callID });
+  const other = await ctx.act('calls.read', { callID }, 'phone');
+
+  expect([here, other]).toMatchObject([
+    { asked: { state: 'ended', endedBy: 'you', isHere: true, wasLive: false } },
+    { asked: { state: 'ended', endedBy: 'you', isHere: false, wasLive: false } },
+  ]);
+});
+
+test('it says nothing of a call that it does not know', async () => {
+  const ctx = await setupTest();
+  const read = await ctx.act('calls.read', { callID: '7b0f1f0e-0000-4000-8000-000000000000' });
+
+  expect(read).toMatchObject({ asked: null });
+});
+
+test('it tells the assistant how often it may ring, by the settings of now', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readRingDescription();
+
+  await ctx.act('calls.change', { ringsPerHour: 5 });
+
+  const after = await ctx.readRingDescription();
+
+  expect([before, after]).toStrictEqual([
+    expect.stringMatching(/nobody answered\. You can ring at most 3 times an hour\.$/u),
+    expect.stringMatching(/nobody answered\. You can ring at most 5 times an hour\.$/u),
+  ]);
 });
 
 test('it comes back to a live call after a crash, once its tab joins again', async () => {

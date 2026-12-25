@@ -351,6 +351,71 @@ test('it tells the conversation once what you answered to a card, after the call
   });
 });
 
+test('it tells a new session of the same call that a card waits, and what you answered to it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'notebook_write',
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
+        },
+      ],
+    },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Note that I planted two beds of garlic.');
+
+  await waitFor(async () => {
+    const read = await ctx.readLines(call.threadID);
+
+    expect(read).toHaveLength(2);
+  });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [question] = waiting.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card waits');
+
+  await ctx.desk.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).told.join('\n')).toContain('approved');
+  });
+
+  ctx.speech.setDown(true);
+  ctx.speech.setDown(false);
+
+  const background = await waitFor(() => {
+    const [told] = ctx.readSession(1).told;
+
+    invariant(told !== undefined, 'the new session has no background yet');
+
+    return told;
+  });
+
+  expect({
+    waited: background.match(/waits for/gu)?.length,
+    answered: background.match(/approved/gu)?.length,
+  }).toStrictEqual({ waited: 1, answered: 1 });
+});
+
 test('it lets go of a call as nixie begins to stop, and holds the stop up for nothing', async () => {
   const ctx = await setupTest();
 

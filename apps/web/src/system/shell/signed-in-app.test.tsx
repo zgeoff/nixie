@@ -1,7 +1,7 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute } from '@tanstack/react-router';
+import { Link, createRoute } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
@@ -203,6 +203,69 @@ test('it keeps the page you are on while it reads the status again after a faile
   });
 
   expect(page).toBeInTheDocument();
+});
+
+test('it pops up a card over a page that is not its own, and over one that fills the window', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+    'kernel.questions': [
+      buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'garden/walk-1' }] }),
+    ],
+  });
+
+  const garden: WebModule<string> = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => <Link to="/meadow">Fill the window</Link>,
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/meadow',
+        component: () => <p>Meadow over the whole window</p>,
+      }),
+    ],
+    fullWindow: ['/meadow'],
+    popsUpAnywhere: (threadID) => threadID === 'garden/walk-1',
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Garden' });
+
+  await user.click(link);
+
+  const full = await rendered.findByRole('link', { name: 'Fill the window' });
+  const over = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  const overPage = over.textContent;
+
+  await user.click(full);
+  await rendered.findByText('Meadow over the whole window');
+
+  const overWindow = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  expect([overPage, overWindow.textContent]).toStrictEqual([
+    expect.stringContaining('Water the tomato bed'),
+    expect.stringContaining('Water the tomato bed'),
+  ]);
 });
 
 test('it turns the buttons of a card on when the read behind a name fails once, while it tries again', async () => {
