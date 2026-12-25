@@ -230,23 +230,36 @@ When `nixie start` refuses a store because of the release you changed to, read h
   2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
      send that waited goes out once.
 
-When the new release started, and turned out bad later, the copy from before the upgrade is still
-there. Going back to it loses everything nixie wrote since the upgrade:
+When the new release started, and turned out bad later, you can still go back to the copy from
+before the upgrade. You then lose everything nixie wrote since the upgrade. To go back:
 
-1. Stop nixie. With the new release, restore the copy, whose folder ends in the highest number:
+1. List the copies by date, newest first:
 
    ```bash
-   nixie restore --from <data_path>.schema-<n> --yes
+   ls -lt <data_path>.schema-*[0-9]/nixie.db
    ```
 
-   Expect: `restored <data_path> from <data_path>.schema-<n>`.
+   Take the folder on the first line, `<copy_folder>` below, whatever its number. A second copy at
+   one version gets a number of its own at the end, so `nixie.db.schema-104-2` is newer than
+   `nixie.db.schema-104`. Of two copies at one version with the same date, take the higher number.
+   After a restore of older data, the newest copy can have a lower version than the others. When
+   there is no copy, or the first line is older than your upgrade, the upgrade changed nothing in
+   the store. In that case, stop nixie, start the release you had, and skip the steps below.
 
-2. Start the release you had, sign in again, then check the time and resume nixie, as steps 6 and 7
+2. Stop nixie. With the new release, restore the copy:
+
+   ```bash
+   nixie restore --from <copy_folder> --yes
+   ```
+
+   Expect: `restored <data_path> from <copy_folder>`.
+
+3. Start the release you had, sign in again, then check the time and resume nixie, as steps 6 and 7
    of [Restore](#restore) say.
 
 When the restore says that nixie starts held, nixie ran or was restored after it took the copy, or
-had not started since an earlier restore. Start the release you had, then check the time and resume
-nixie, as steps 6 and 7 of [Restore](#restore) say.
+had not started since an earlier restore. Start the release you had, sign in again when nixie asks
+for it, then check the time and resume nixie, as steps 6 and 7 of [Restore](#restore) say.
 
 ## After a forget
 

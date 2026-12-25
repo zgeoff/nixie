@@ -6,18 +6,20 @@ export const ACTION_COMMANDS = [
   'recovery',
   'task-pause',
   'task-resume',
+  'task-interrupt',
   'task-stop',
 ] as const;
 
 type ActionCommand = (typeof ACTION_COMMANDS)[number];
 
-// The operation that each command runs.
+// The operation that each command runs. An interrupt reads the task first, for the thread that works.
 const OPERATIONS = {
   pause: 'kernel.pause',
   resume: 'kernel.resume',
   recovery: 'threads.read-restored',
   'task-pause': 'kernel.pause',
   'task-resume': 'kernel.resume',
+  'task-interrupt': 'tasks.read',
   'task-stop': 'tasks.stop',
 } as const satisfies Readonly<Record<ActionCommand, string>>;
 
@@ -38,7 +40,7 @@ export function parseActionCommand(
     return null;
   }
 
-  return command === 'task-stop'
+  return command === 'task-stop' || command === 'task-interrupt'
     ? { operation, input: { taskID: id } }
     : { operation, input: { only: { type: 'tasks.task', id } } };
 }

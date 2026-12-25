@@ -114,6 +114,7 @@ export const HOST_MEMORY_ACTIONS = [
 
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
+  'agent.interrupt',
   'tasks.stop',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
@@ -124,6 +125,7 @@ export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
   ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
+  'tasks.read',
   'kernel.pause',
   'kernel.resume',
   'threads.read-restored',

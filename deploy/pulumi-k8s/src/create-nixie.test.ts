@@ -192,6 +192,46 @@ test('it registers the root key and each secret file as a secret', async () => {
   });
 });
 
+test.each([undefined, {}])(
+  'it registers the root key alone for the secret files %j',
+  async (secretFiles) => {
+    const ctx = await setupTest();
+
+    const { secretFiles: _, ...args } = buildTestNixieArgs();
+
+    createNixie('nixie', { ...args, ...(secretFiles === undefined ? {} : { secretFiles }) });
+
+    const secrets = await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-secrets');
+
+    expect(secrets).toStrictEqual({
+      apiVersion: 'v1',
+      kind: 'Secret',
+      metadata: { namespace: 'assistant' },
+      data: {
+        [runtime.specialSigKey]: runtime.specialSecretSig,
+        value: { 'nixie-root-key': Buffer.alloc(32, 7).toString('base64') },
+      },
+    });
+  },
+);
+
+test('it registers a backup Secret with no values for a script that needs none', async () => {
+  const ctx = await setupTest();
+
+  createNixie('nixie', {
+    ...buildTestNixieArgs(),
+    backup: { image: 'ghcr.io/example/backup:1.0.0', script: 'echo backup', environment: {} },
+  });
+
+  const env = await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-backup');
+
+  expect(env).toStrictEqual({
+    apiVersion: 'v1',
+    kind: 'Secret',
+    metadata: { name: 'nixie-backup', namespace: 'assistant' },
+  });
+});
+
 test('it installs on a claim that outlives the stack, and never again for a new release', async () => {
   const ctx = await setupTest();
 
