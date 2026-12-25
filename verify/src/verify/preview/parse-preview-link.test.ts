@@ -10,18 +10,21 @@ test('it reads the link from the preview comment', () => {
     },
   ];
 
-  expect(parsePreviewLink(comments)?.href).toBe('https://previews.example/open/pv_k7m2');
+  expect(parsePreviewLink(comments)).toStrictEqual({
+    kind: 'open',
+    url: new URL('https://previews.example/open/pv_k7m2'),
+  });
 });
 
-test('it returns null once the comment says the preview ended', () => {
+test('it says the preview ended once the comment says so', () => {
   const comments = [
     { author: 'zgeoff-stickybeak[bot]', body: '<!-- preview -->\n**Preview:** ended.' },
   ];
 
-  expect(parsePreviewLink(comments)).toBeNull();
+  expect(parsePreviewLink(comments)).toStrictEqual({ kind: 'ended' });
 });
 
-test('it returns null when no comment holds the preview marker', () => {
+test('it finds no link when no comment holds the preview marker', () => {
   const comments = [
     {
       author: 'zgeoff-stickybeak[bot]',
@@ -29,10 +32,10 @@ test('it returns null when no comment holds the preview marker', () => {
     },
   ];
 
-  expect(parsePreviewLink(comments)).toBeNull();
+  expect(parsePreviewLink(comments)).toStrictEqual({ kind: 'missing' });
 });
 
-test("it returns null for the old preview bot's comment", () => {
+test("it finds no link for the old preview bot's comment", () => {
   const comments = [
     {
       author: 'zgeoff-preview-bot[bot]',
@@ -40,7 +43,7 @@ test("it returns null for the old preview bot's comment", () => {
     },
   ];
 
-  expect(parsePreviewLink(comments)).toBeNull();
+  expect(parsePreviewLink(comments)).toStrictEqual({ kind: 'missing' });
 });
 
 test.each([['fern-hollow'], ['zgeoff-stickybeak'], [null]])(
@@ -57,6 +60,9 @@ test.each([['fern-hollow'], ['zgeoff-stickybeak'], [null]])(
       },
     ];
 
-    expect(parsePreviewLink(comments)?.href).toBe('https://previews.example/open/pv_k7m2');
+    expect(parsePreviewLink(comments)).toStrictEqual({
+      kind: 'open',
+      url: new URL('https://previews.example/open/pv_k7m2'),
+    });
   },
 );

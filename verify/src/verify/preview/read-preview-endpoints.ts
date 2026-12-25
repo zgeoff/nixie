@@ -9,27 +9,39 @@ import { readPullRequest } from './read-pull-request.ts';
 export async function readPreviewEndpoints(): Promise<Endpoints> {
   const pullRequest = await readPullRequest();
 
-  const link = parsePreviewLink(pullRequest.comments);
+  const preview = parsePreviewLink(pullRequest.comments);
 
-  if (link === null) {
+  if (preview.kind === 'ended') {
+    throw buildRefusalError(pullRequest.number, pickLinkRefusal(410));
+  }
+
+  if (preview.kind === 'missing') {
     throw new WringerError('environment', {
-      message: `Pull request ${String(pullRequest.number)} has no preview link: the preview service has not commented yet, or the preview has ended.`,
+      message: `Pull request ${String(pullRequest.number)} has no preview link: the preview service has not commented yet.`,
       hint: 'The preview service comments on each pull request it builds; wait for the comment, then run `bun verify attach` again.',
     });
   }
 
-  const opened = await fetch(link, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  const opened = await fetch(preview.url, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000),
+  });
 
   const location = opened.headers.get('location');
 
   if (opened.status < 300 || opened.status >= 400 || location === null) {
-    const refusal = pickLinkRefusal(opened.status);
-
-    throw new WringerError('environment', {
-      message: `The preview of pull request ${String(pullRequest.number)} ${refusal.reason}.`,
-      hint: refusal.hint,
-    });
+    throw buildRefusalError(pullRequest.number, pickLinkRefusal(opened.status));
   }
 
-  return { web: new URL(location, link).origin };
+  return { web: new URL(location, preview.url).origin };
+}
+
+function buildRefusalError(
+  pullRequestNumber: number,
+  refusal: ReturnType<typeof pickLinkRefusal>,
+): WringerError {
+  return new WringerError('environment', {
+    message: `The preview of pull request ${String(pullRequestNumber)} ${refusal.reason}.`,
+    hint: refusal.hint,
+  });
 }
