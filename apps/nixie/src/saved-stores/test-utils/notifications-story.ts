@@ -3,6 +3,7 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import { enrolStoryDevice } from './enrol-story-device.ts';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
@@ -37,13 +38,20 @@ export const NOTIFICATIONS_STORY: StoryPart = {
 
     await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
 
+    const question = await readStoryQuestion(nixie, 'Net the cherries');
+
+    // A reminder's card is a silent one until the user puts it off, and quiet hours hold only an alert.
+    await writeStoryAnswer(nixie, question, {
+      choice: 'later',
+      laterUntilMs: STORY_START_MS + HOUR_MS,
+    });
+
+    nixie.advance(HOUR_MS);
+
     await nixie.runWorker(NOTIFY);
     await nixie.actOn(phone, 'notifications.change-settings', { quietHours: null });
 
     await writeNotice(nixie, 2);
-
-    const question = await readStoryQuestion(nixie, 'Net the cherries');
-
     await writeStoryAnswer(nixie, question, { choice: 'reject' });
     await writeNotice(nixie, 1);
   },

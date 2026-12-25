@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/v1-places",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's places and the places you blocked",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/places": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/v1-rules": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

@@ -32,6 +32,11 @@ export interface Written {
   readonly manifest: Omit<ImportManifest, 'sourceFingerprint'>;
 }
 
+interface StagedParts {
+  readonly actors: readonly ImportedActor[];
+  readonly fingerprint: StagedStore['fingerprint'];
+}
+
 // Writes v1 history, then each feature importer's state, into the staged store, converts v1
 // definitions in the conversion window, and verifies all of it before anything is activated. The
 // actors are already staged.
@@ -39,8 +44,10 @@ export async function writeImport(
   staged: StagedTarget,
   importers: readonly FeatureImporter[],
   checked: CheckedSource,
-  actors: readonly ImportedActor[],
+  parts: StagedParts,
 ): Promise<Written | Refused> {
+  const actors = parts.actors;
+
   const roles = {
     ownerID: readActorID(actors, 'owner'),
     assistantID: readActorID(actors, 'assistant'),
@@ -102,6 +109,7 @@ export async function writeImport(
       return eventID;
     },
     actors: { ...roles, systemID: historySystemActorID },
+    fingerprint: parts.fingerprint,
   };
 
   const reports: ImportReport[] = [];

@@ -1,3 +1,4 @@
+import { normalize } from 'node:path/posix';
 import { applyTextEdit } from '@heynixie/text-edit';
 import invariant from 'tiny-invariant';
 import { MAX_FILE_BYTES } from '../definitions/constants.ts';
@@ -10,7 +11,7 @@ export type EditedFiles =
 
 // The edit of one file. With no path it works on the instructions, and the frontmatter stays as it was.
 export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
-  const path = edit.path ?? 'SKILL.md';
+  const path = normalize(edit.path ?? 'SKILL.md');
   const text = skill.files.get(path);
 
   if (text === undefined) {

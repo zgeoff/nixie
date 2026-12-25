@@ -7,8 +7,7 @@ watering only the dry beds. You see each code run and each action of a script on
 and your rules decide each one.
 
 This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
-A code run can't take a fetched page as an input until the feature that owns fetched pages offers
-it. What is marked `NEW` isn't built.
+What is marked `NEW` isn't built.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -23,7 +22,7 @@ code.run({
   files: [
     { path: 'harvest.csv', fileID: 'fle_3k9a' },
     { path: 'plan.md', noteID: 'nte_4f2k' },
-    { path: 'frost.txt', pageID: 'pag_8d1c' }, // NEW
+    { path: 'frost.txt', pageID: 'pag_8d1c' },
   ],
   skills: ['garden-charts'], // read-only at /skills/garden-charts/
 });
@@ -86,7 +85,7 @@ const codeRuns = code({
   onFailure,
   notes: { subjectType: 'notebook.note', read: notes.readText }, // from the notebook
   readSkill: skilling.readFolder, // from skills
-  pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
+  pages: { subjectType: 'web.page', read: web.readPageText }, // from web search and fetch
 });
 
 createImages({ isCodeFile: codeRuns.isCodeFile, … }); // NEW, from images
@@ -346,12 +345,11 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Everything on this page is built except one input, which waits for another feature. Pass `pages`
-once web search and fetch has `readPageText`.
+Everything on this page is built, except passing `isCodeFile` to [images](images.md).
 
-The tests of the code feature cover pages through a port of their own. With that step, test on the
-wired app that a page the asker may read reaches the program, and that one the asker may not read is
-refused.
+The tests of the code feature cover notes and pages through ports of their own. Tests on the wired
+app show that a page that the asker may read reaches the program, and that a forgotten page or one
+of an earlier transcript is refused.
 
 Extend the `code` map of `bun verify` with these journeys:
 
