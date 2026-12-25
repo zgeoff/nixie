@@ -919,6 +919,26 @@ test('it names no tool to a task that the task was not given', async () => {
   expect(JSON.stringify(tools)).not.toMatch(/triggers_|log_read|actions_list/u);
 });
 
+test('it lets a task read the time, whichever tools it was given', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.', ['reminders_list']);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  const tools = ctx.readTaskRequests()[0]?.tools ?? [];
+
+  expect(tools.map((tool) => tool.name)).toContain('time_now');
+});
+
 test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {
   const ctx = await setupTest([
     {

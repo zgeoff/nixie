@@ -483,6 +483,9 @@ export interface PictureFit {
 
 // What the loop reads of the files that a thread's messages and results name.
 export interface ThreadFiles {
+  // The type of a file's subject, by which its short ID is found.
+  readonly subjectType: string;
+
   // null for a file that the thread may not open. With wired, it reads inside that transaction.
   readonly readInfo: (
     threadID: string,

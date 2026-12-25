@@ -22,7 +22,7 @@ import { SignedInApp } from './signed-in-app.tsx';
 
 export interface WebAppProps {
   readonly client: ContractNixieClient;
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
   readonly lock: BrowserLock;
 
   // the time in epoch milliseconds

@@ -55,7 +55,10 @@ export async function startModelWords(listing: Listing) {
   const host = createSurfaceHost({
     host: { shortIDs, readPorts: testHost.host.readPorts },
     zone: 'Australia/Sydney',
-    files: { readInfo: (_threadID, fileID) => Promise.resolve(FILES[fileID] ?? null) },
+    files: {
+      subjectType: 'files.file',
+      readInfo: (_threadID, fileID) => Promise.resolve(FILES[fileID] ?? null),
+    },
     nowMs: Date.parse('2027-06-01T09:00Z'),
   });
 

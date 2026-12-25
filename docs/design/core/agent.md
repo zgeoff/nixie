@@ -178,7 +178,7 @@ The agent turns IDs, times and files into what a model reads, once, for the mode
 scripts. The agent package exports these types, `createModelWords` and `actOnce`.
 
 ```ts
-const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows IDs alone
+const words = createModelWords({ readZone: threading.readZone, files }); // files: null when nixie keeps none
 
 // The tool sets, in order. Each is one way for a model to use nixie's operations. tool-surface.md
 // holds the contract of AgentSurface, and of the step it gets.

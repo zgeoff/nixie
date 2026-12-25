@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 // The web entry of a made-up distribution whose shelf shows one password at a time.
-const shelfModules: readonly WebModule[] = [
+const shelfModules: readonly WebModule<string>[] = [
   vaultModule,
   {
     name: 'shelf',

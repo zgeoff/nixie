@@ -66,6 +66,7 @@ const picture = await files.readThreadFile.readPicture(threadID, fileID, {
 ```ts
 // The agent module declares this port, and the files service fits it.
 interface ThreadFiles {
+  subjectType: string; // of a file's subject, by which its short ID is found
   readInfo: (
     threadID: string,
     fileID: string,
@@ -233,6 +234,8 @@ interface FilesOptions {
 
 interface FilesWeb {
   // …existing members
+  operations: { upload: string; open: string }; // by name, for the route that runs them
+
   // A WebP of at most 512 pixels, for a file that files.open already opened.
   // no-thumbnail: not a picture, or one that doesn't decode. The route answers 404 for it.
   readThumbnail: (fileID: string) => Promise<FileRead | { kind: 'no-thumbnail' }>;
@@ -340,15 +343,15 @@ No part of this service calls an outside service.
 
 ## Contracts shared with other pieces
 
-| Contract                                              | Owner                                                      | Who uses it                                                                            |
-| ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ThreadFiles`                                         | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
-| `isShown`, and the walk of a value beside its schema  | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
-| `writeUpload`, `readOpened`, `readThumbnail`          | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
-| `describeFile`, and `describeForget` for a `madeWith` | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
-| `listKept`                                            | files                                                      | [backup](./backup-and-health.md)                                                       |
-| `scrubBytes`, for a staged file                       | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
-| `copies`, and what a forget follows                   | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
+| Contract                                                   | Owner                                                      | Who uses it                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ThreadFiles`                                              | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
+| `isShown`, and the walk of a value beside its schema       | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
+| `writeUpload`, `readOpened`, `readThumbnail`, `operations` | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
+| `describeFile`, and `describeForget` for a `madeWith`      | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
+| `listKept`                                                 | files                                                      | [backup](./backup-and-health.md)                                                       |
+| `scrubBytes`, for a staged file                            | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
+| `copies`, and what a forget follows                        | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
 
 ## Decisions
 

@@ -330,14 +330,14 @@ type WirePreview =
 
 ## Shared with other pieces
 
-| Contract                                                                                       | Owner                                           | Who relies on it                                                                           |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                                             |
-| `canRetry`, `once`, `findAction`                                                               | [kernel actions](../../architecture/actions.md) | this server                                                                                |
-| `readLockNeeds`, `runWithTapKey`, `readLockCopies`                                             | [the vault](../features/vault-locks.md)         | this server. A distribution without the vault leaves `tapKeys` out                         |
-| `writeUpload`, `readOpened` and `readThumbnail`                                                | [files](files.md)                               | this server                                                                                |
-| `watchers`, `readLastShownAtMs` and `previewsFor`                                              | this server                                     | the working line and notifications, which are [not built](#not-built-yet), and any feature |
-| The health answer                                                                              | [backup and health](backup-and-health.md)       | the listener                                                                               |
+| Contract                                                                                                     | Owner                                           | Who relies on it                                                                           |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `check`, `waitForClose`, `canRunLocked`, `taps`, `passkeys`, `unlock`, `operations` and the kinds of session | [devices and taps](devices-and-taps.md)         | this server, which keeps no session of its own                                             |
+| `canRetry`, `once`, `findAction`                                                                             | [kernel actions](../../architecture/actions.md) | this server                                                                                |
+| `readLockNeeds`, `runWithTapKey`, `readLockCopies`                                                           | [the vault](../features/vault-locks.md)         | this server. A distribution without the vault leaves `tapKeys` out                         |
+| `writeUpload`, `readOpened` and `readThumbnail`                                                              | [files](files.md)                               | this server                                                                                |
+| `watchers`, `readLastShownAtMs` and `previewsFor`                                                            | this server                                     | the working line and notifications, which are [not built](#not-built-yet), and any feature |
+| The health answer                                                                                            | [backup and health](backup-and-health.md)       | the listener                                                                               |
 
 The module imports the kernel's types, the contract and `libs/`. It declares the ports it needs from
 devices, files, secrets and whatever takes a tap's key.

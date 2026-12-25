@@ -113,6 +113,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   });
   const tasks = createTasks({
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
+    time: TIME_OPERATIONS, // the time feature's own names, which every task keeps
     // null in an app whose tasks propose no rules
     rules: {
       readProposal: (wired, task, grant) =>

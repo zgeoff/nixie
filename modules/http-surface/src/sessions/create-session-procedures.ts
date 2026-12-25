@@ -36,7 +36,9 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
         throw errors.ENROLMENT_CODE_INVALID();
       }
 
-      const result = await ports.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
+      const stranger = ports.openCapability({ kind: 'signed-out' });
+
+      const result = await stranger.actByName(ports.signedIn.operations.enrol, {
         clientActionID: input.clientActionID,
         code: input.code,
         deviceName: input.deviceName,
@@ -124,7 +126,7 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
       const session = requireLockableSession(options.context.signIn, errors);
       const capability = ports.openCapability(toSessionCaller(session));
 
-      const result = await capability.actByName('devices.sign-out', {});
+      const result = await capability.actByName(ports.signedIn.operations.signOut, {});
 
       if (result.kind === 'stopped') {
         throw errors.STOPPED();
@@ -136,7 +138,7 @@ export function createSessionProcedures(ports: HTTPTransportOptions) {
         // Another device signed this one out first.
         throw close === 'signed-out'
           ? errors.UNAUTHORIZED()
-          : new Error(`devices.sign-out ended ${result.kind}`);
+          : new Error(`the sign-out ended ${result.kind}`);
       }
 
       if (session.tokenSource === 'cookie') {

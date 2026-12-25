@@ -12,6 +12,7 @@ test('it refuses a list that holds a tool of tasks, so no task creates a task', 
   const options = {
     listTools: () => [nested],
     renderSystem: () => Promise.resolve(''),
+    time: { area: 'time', triggers: ['time.at', 'time.repeats'] },
     ownerName: 'your human',
     isOwner: () => false,
     findPrice: () => Promise.resolve(0),

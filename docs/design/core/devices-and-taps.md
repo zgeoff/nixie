@@ -148,6 +148,7 @@ await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ende
 await signedIn.sessions.readDeviceName(sessionID); // → string or null
 await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
 signedIn.sessionKinds; // as declared, the first kind first
+signedIn.operations; // → { enrol, signOut }: the names of the two that the web server runs
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
