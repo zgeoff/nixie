@@ -7,6 +7,7 @@ export { instructionsModule } from '../features/instructions/instructions-module
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';
+export { placesModule } from '../features/places/places-module.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { screensModule } from '../features/screens/screens-module.tsx';

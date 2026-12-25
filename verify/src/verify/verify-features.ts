@@ -59,6 +59,11 @@ export const verifyFeatures = [
     summary: 'Read and change a rule, and approve a mandate with a condition',
     area: 'Approvals',
   },
+  {
+    name: 'places',
+    summary: 'Mark a place known, block one, and answer a proposal',
+    area: 'Approvals',
+  },
   { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
   {
     name: 'triggers',

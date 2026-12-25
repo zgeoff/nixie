@@ -231,12 +231,14 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-host-codes',
     'allow-host-memory',
     'allow-host-passkey-removal',
+    'allow-host-places',
     'allow-log-export',
     'allow-reads',
     'allow-reminder-cancel',
     'allow-sign-in',
     'allow-undoable-changes',
     'allow-wall-screens',
+    'deny-blocked',
   ]);
 });
 

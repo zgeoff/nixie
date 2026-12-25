@@ -113,7 +113,8 @@ export const backupsModule: WebModule<'backups'> = {
 - `backups.read` answers from the database and from what the worker last saw. It never reads the
   backup folder, which can be slow or gone.
 - `notice` is `{ cause: 'failed' | 'late', sinceMs }` or `null`. The page can't work out "late" by
-  itself, because it doesn't know the interval. A copy is late once it has waited one interval.
+  itself, because it doesn't know the interval. A copy is late once it has waited one interval. One
+  that a forget replaced is never late, because the job must not send it.
 
 ### What is stored
 
@@ -172,6 +173,8 @@ sealed:
 - A snapshot's time is when the job shipped it. The number and the reason come from its tags.
 - Give each nixie its own two repositories, as the [runbook](../../runbooks/backup-and-restore.md)
   says, because the job can't tell two copies of one nixie apart.
+- `fetch` takes an empty folder, or one that doesn't exist yet. It works inside an empty one, which
+  can be a mounted disk.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
   access.
 

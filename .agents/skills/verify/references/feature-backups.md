@@ -16,12 +16,13 @@ something.
   one. nixie refuses while a copy waits for the job, and while a restore waits for the user.
 - assistant: the user asks in the conversation how the backups are.
 - restore: the user picks a backup from the job's list, and nixie comes back as it was then, paused.
+  The restore refuses a damaged backup and leaves the store as it was.
 
 ## How a user reaches it
 
 - Open any page while a backup has failed or is late.
-- Press "Forget" on a message, a memory, a note or a file, read the confirmation, and press "Forget
-  for good".
+- Press "Forget" on a message, a memory, a note, a file, a reminder, a skill or a rule, read the
+  confirmation, and press "Forget for good".
 - Ask for a copy, list the backups and restore one on the host. The actions below run the commands
   for it.
 
@@ -52,11 +53,12 @@ bun verify action ship-backup
 bun verify browser snapshot --until-no-text 'nixie found a failed backup'
 ```
 
-To see the notice of a late backup, move the clock past the hour twice and ship nothing. nixie makes
-a copy after the first hour, and the copy is late after the second. An open page reads again once a
-minute, so give the notice that long:
+To see the notice of a late backup, ship the copy that waits, then move the clock past the hour
+twice and ship nothing. nixie makes a copy after the first hour, and the copy is late after the
+second. An open page reads again once a minute, so give the notice that long:
 
 ```wringer
+bun verify action ship-backup
 bun verify browser goto /tasks
 bun verify action advance-clock --minutes 61
 bun verify action advance-clock --minutes 61
@@ -81,10 +83,12 @@ minutes and ship. Send another message, move the clock 61 minutes and ship again
 
 Then run `bun verify backups`, which lists the `data` repository first, the older backup on top.
 Pass its `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore
-signs every browser out. Read which messages came back, and press "Resume nixie" in the banner.
+signs every browser out. Read which messages came back.
 
-To go forward again, restore a later backup before you press "Resume nixie". nixie refuses it, until
-you add `--set-store-aside` to the command.
+To go forward again, restore the later backup now, because the first backup after a resume replaces
+the keys that open it. Add `--set-store-aside` to the command, or nixie refuses the later backup.
+
+To end the pause, press "Resume nixie" in the banner. Sign in again first when you went forward.
 
 ## Gotchas
 

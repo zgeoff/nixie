@@ -39,6 +39,8 @@ import {
 import { runActionCommand } from './host/run-action-command.ts';
 import { MEMORY_COMMANDS, parseMemoryArgs } from './memory/parse-memory-args.ts';
 import { runMemoryCommand } from './memory/run-memory-command.ts';
+import { parsePlaceArgs } from './places/parse-place-args.ts';
+import { runPlaceCommand } from './places/run-place-command.ts';
 import { parseRulesArgs } from './rules/parse-rules-args.ts';
 import { runRulesCommand } from './rules/run-rules-command.ts';
 import { parseSpendingArgs } from './spending/parse-spending-args.ts';
@@ -75,7 +77,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie health [--live] | nixie rules list | nixie proposals list | nixie proposals approve <id> | nixie proposals reject <id> [--reason <text>] | nixie mandates list | nixie mandates end <id> | nixie spending [--charges <tool> [--period day|week|month]] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>] | nixie memory-show <item ID> | nixie memory-edit <item ID>@<version> --text <text> | nixie memory-retire <item ID>@<version> | nixie memory-restore <item ID>@<version> | nixie memory-forget <item ID>@<version> | nixie memory-pin <item ID> | nixie memory-unpin <item ID> | nixie reset --only memories --yes, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_NOTEBOOK_MAX_NOTES (default 250) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS (default 50000) the most characters of one; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
+  'usage: nixie install | nixie start | nixie enrol-code | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie places list | nixie places mark-known <place> [--name <name>] | nixie places unmark <place ID> | nixie health [--live] | nixie rules list | nixie proposals list | nixie proposals approve <id> | nixie proposals reject <id> [--reason <text>] | nixie mandates list | nixie mandates end <id> | nixie spending [--charges <tool> [--period day|week|month]] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>] | nixie memory-show <item ID> | nixie memory-edit <item ID>@<version> --text <text> | nixie memory-retire <item ID>@<version> | nixie memory-restore <item ID>@<version> | nixie memory-forget <item ID>@<version> | nixie memory-pin <item ID> | nixie memory-unpin <item ID> | nixie reset --only memories --yes, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_NOTEBOOK_MAX_NOTES (default 250) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS (default 50000) the most characters of one; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
 
 const COMMANDS = [
   'install',
@@ -86,6 +88,7 @@ const COMMANDS = [
   'stage-backup',
   'restore',
   'export',
+  'places',
   'health',
   'sessions',
   'session-label',
@@ -105,6 +108,7 @@ const FLAG_COMMANDS = [
   'backup',
   'restore',
   'export',
+  'places',
   'health',
   'rules',
   'proposals',
@@ -206,6 +210,27 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       requestAction: (action) =>
         requestAction(socketPath, io.fetch, action, HOST_ACTION_TIMEOUT_MS),
       print: io.print,
+    });
+  }
+
+  if (command === 'places') {
+    const parsed = parsePlaceArgs(args);
+    const dataPath = settings.NIXIE_DATA_PATH;
+
+    if (parsed.kind === 'usage' || dataPath === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    const socketPath = readSocketPath(dataPath);
+
+    return runPlaceCommand({
+      socketPath,
+      print: io.print,
+      command: parsed.command,
+      requestAction: (action) =>
+        requestAction(socketPath, io.fetch, action, HOST_ACTION_TIMEOUT_MS),
     });
   }
 

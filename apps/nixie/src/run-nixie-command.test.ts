@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { parseManifest } from '@heynixie/backup-set';
+import { SET_FILES, formatSetName, parseManifest } from '@heynixie/backup-set';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
@@ -831,7 +831,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes, /u,
     ),
   ]);
 });
@@ -1879,6 +1879,43 @@ test('it stages a set that says files are missing while the files folder lacks a
   });
 
   expect(manifest).toMatchObject({ hasFilesFolder: true, lacksFiles: true });
+});
+
+test('it takes an ask for a backup right after the job answered for the set that waited', async () => {
+  const ctx = setupTest();
+  const set = join(ctx.folder, 'shared', formatSetName(1));
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning({ NIXIE_BACKUP_DIR: join(ctx.folder, 'shared') });
+
+  await waitFor(() => {
+    invariant(
+      ctx.readLog().some((line) => line.event === 'backups.staged'),
+      'the set is not staged yet',
+    );
+  });
+
+  const waits = await ctx.run(['stage-backup']);
+
+  writeFileSync(
+    join(set, SET_FILES.receipt),
+    JSON.stringify({ format: 1, set: 1, outcome: 'published', publish: 1 }),
+  );
+
+  const taken = await ctx.run(['stage-backup']);
+
+  expect({
+    waits,
+    taken,
+    printed: ctx.lines.filter((line) => !line.startsWith('{')).slice(-2),
+  }).toStrictEqual({
+    waits: 1,
+    taken: 0,
+    printed: [
+      'refused set-waits: set 1 still waits for the backup job; check that the job runs',
+      'nixie makes a backup now, and the backup job ships it when it next looks',
+    ],
+  });
 });
 
 test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
