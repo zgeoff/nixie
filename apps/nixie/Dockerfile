@@ -69,5 +69,15 @@ ENV NIXIE_WEB_DIR=/app/web
 # memory searches by meaning with the pinned encoder the image carries
 ENV NIXIE_ENCODER_DIR=/app/encoder
 
+# The images of the sandboxes, so they always match the release. A setting of the deployment's wins.
+# The model's guest needs only Bun, so it runs on this image's own base. The release passes the two
+# images that it built. With no code image, the assistant gets no code tools, and with no render image,
+# your screens get no previews and no packages
+ENV NIXIE_MODEL_IMAGE=oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+ARG CODE_IMAGE=
+ENV NIXIE_CODE_IMAGE=$CODE_IMAGE
+ARG RENDER_IMAGE=
+ENV NIXIE_RENDER_IMAGE=$RENDER_IMAGE
+
 ENTRYPOINT ["bun", "/app/main.js"]
 CMD ["start"]

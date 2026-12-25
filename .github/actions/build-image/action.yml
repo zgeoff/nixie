@@ -16,6 +16,11 @@ inputs:
     required: false
     default: ''
 
+  build-args:
+    description: The values of the Dockerfile's build arguments, one name=value to a line
+    required: false
+    default: ''
+
 outputs:
   digest:
     description: The digest of the pushed image manifest
@@ -30,6 +35,7 @@ runs:
       with:
         context: .
         file: ${{ inputs.dockerfile }}
+        build-args: ${{ inputs.build-args }}
         platforms: linux/amd64
         provenance: false
         sbom: false
