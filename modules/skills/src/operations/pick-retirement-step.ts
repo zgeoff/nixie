@@ -50,6 +50,10 @@ function pickRetired(named: readonly ListedSkill[], asker: SkillAsker): ListedSk
     return 'You can only retire an active skill you wrote yourself.';
   }
 
+  if (named.some((skill) => skill.layer === 'yours' && skill.state === 'active')) {
+    return "You can't retire this skill, because it stands in for one you didn't write.";
+  }
+
   return current.isUserWorded
     ? "You can't retire this skill, because some of its words aren't yours."
     : current;

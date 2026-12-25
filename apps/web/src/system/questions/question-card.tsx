@@ -30,6 +30,7 @@ import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
+import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
@@ -326,7 +327,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const answeredDrafts = new Map([
     ...lists.answered,
     ...drafts,
-    ...[...schemaDrafts.keys()].map((label) => [label, 'As you changed it'] as const),
+    ...[...schemaDrafts].map(
+      ([label, draft]) =>
+        [label, (draft.kind === 'built' ? draft.words : undefined) ?? 'As you changed it'] as const,
+    ),
   ]);
 
   const noteField = <NoteField note={note} onNote={setNote} />;
@@ -380,6 +384,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                         );
                       }}
                       ticks={outcome === null ? (lists.ticks.get(field.label) ?? null) : null}
+                      schemaDraft={schemaDrafts.get(field.label) ?? null}
                       onSchemaDraft={(draft) => {
                         setSchemaDrafts(
                           new Map([
@@ -488,7 +493,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               question={question}
             />
           ))}
-          {fields.some((field) => 'value' in field && isEditable(field)) ? (
+          {fields.some((field) => 'value' in field && isEditableField(field)) ? (
             <button
               disabled={isCatchingUp || answer.isPending}
               name="edit"
@@ -540,10 +545,4 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <PressWait press={rulePress} />
     </section>
   );
-}
-
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
-
-function isEditable(field: Drawing['fields'][number]): boolean {
-  return 'edit' in field && (field.edit?.kind === 'text' || field.edit?.kind === 'schema');
 }

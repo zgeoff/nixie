@@ -8,17 +8,21 @@ import { pickListItems } from './pick-list-items.ts';
 import { QuestionImage } from './question-image.tsx';
 import { SchemaFieldEditor } from './schema-field-editor.tsx';
 import { TickedList } from './ticked-list.tsx';
+import { TimeFieldEditor } from './time-field-editor.tsx';
 import type { QuestionField as Field } from './types.ts';
 
 export interface QuestionFieldProps {
   readonly field: Field;
   readonly actionID: string;
 
-  // whether you edit the card, which opens the form of a structured line
+  // whether you edit the card, which opens the form of a structured line or a time
   readonly isEditing: boolean;
 
   // whether a structured line is a rule
   readonly isRule: boolean;
+
+  // what that form says, or null while it says what the action already holds
+  readonly schemaDraft: SchemaDraft | null;
   readonly onSchemaDraft: (draft: SchemaDraft | null) => void;
 
   // the words being written in place of the field's own, or null while it isn't edited
@@ -67,6 +71,21 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
       />
     ))
     .with({ file: P.nonNullable }, (field) => <QuestionImage field={field} />)
+    .with({ value: P.string, edit: { kind: 'time' } }, (field) => (
+      <>
+        {field.value}
+        {props.isEditing ? (
+          <TimeFieldEditor
+            actionID={props.actionID}
+            draft={props.schemaDraft}
+            isReadOnly={props.isReadOnly}
+            label={field.label}
+            onDraft={props.onSchemaDraft}
+            path={field.edit.path}
+          />
+        ) : null}
+      </>
+    ))
     .with({ value: P.string, edit: { kind: 'schema' } }, (field) => (
       <>
         <FoldedValue field={field} />
