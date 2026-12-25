@@ -1,8 +1,8 @@
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 
 // What a task has that names nothing. A task on a trigger reports at the next turn, because nobody
 // waits for it.
-export function buildNewDefinition(startsOn: string | null): TaskDefinition {
+export function buildNewDefinition(startsOn: string | null): WholeDefinition {
   return {
     actions: null,
     places: [],

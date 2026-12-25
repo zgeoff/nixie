@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockDefinition } from '../test-utils/build-mock-definition.ts';
+import { buildMockWholeDefinition } from '../test-utils/build-mock-whole-definition.ts';
 import { pickStillCovered } from './pick-still-covered.ts';
 
 function setupTest() {
@@ -9,10 +9,10 @@ function setupTest() {
       has: readonly string[] | null,
     ): readonly string[] | null =>
       pickStillCovered(
-        buildMockDefinition({
+        buildMockWholeDefinition({
           actions: had?.map((name) => ({ name, source: 'nixie' as const })) ?? null,
         }),
-        buildMockDefinition({
+        buildMockWholeDefinition({
           actions: has?.map((name) => ({ name, source: 'nixie' as const })) ?? null,
         }),
         () => [],
@@ -21,8 +21,8 @@ function setupTest() {
     // A place that names a kind alone covers each place of that kind.
     pickPlaces: (had: string[], has: string[]) =>
       pickStillCovered(
-        buildMockDefinition({ places: had }),
-        buildMockDefinition({ places: has }),
+        buildMockWholeDefinition({ places: had }),
+        buildMockWholeDefinition({ places: has }),
         (asked, held) =>
           asked.filter(
             (place) => !held.includes(place) && !held.includes(place.split(' ')[0] ?? ''),
@@ -55,13 +55,13 @@ test.each([
 });
 
 test('it takes out the memory and the skills that a task lost, and keeps the limits as they were', () => {
-  const covered = buildMockDefinition({
+  const covered = buildMockWholeDefinition({
     context: { persona: true, memory: true },
     skills: ['prune'],
     limits: { turns: 5, dollars: 2 },
   });
 
-  const now = buildMockDefinition({ limits: { turns: 9, dollars: 2 } });
+  const now = buildMockWholeDefinition({ limits: { turns: 9, dollars: 2 } });
 
   expect(pickStillCovered(covered, now, () => [])).toStrictEqual({
     ...covered,

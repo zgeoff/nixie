@@ -2,20 +2,20 @@ import { findOverLimit } from '../../limits/find-over-limit.ts';
 import { refuseUnknownTools } from '../../operations/refuse-unknown-tools.ts';
 import { pickTaskAccounts } from '../choice/pick-task-accounts.ts';
 import { pickTaskChoice } from '../choice/pick-task-choice.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskAction } from '../types.ts';
 import { LIMITS_DAMAGED } from './setting-refusal.ts';
 import type { SettingRefusal } from './setting-refusal.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
 
 export type NextDefinition =
-  | { readonly kind: 'next'; readonly definition: TaskDefinition }
+  | { readonly kind: 'next'; readonly definition: WholeDefinition }
   | { readonly kind: 'refused'; readonly refusal: SettingRefusal };
 
 // What a task is given once a call has its way, or why it can't. Each name is looked up once, here, and
 // the task keeps what the name stood for, which is what its runs then use.
 export function pickNextDefinition(
-  base: TaskDefinition,
+  base: WholeDefinition,
   asked: AskedSettings,
   facts: SettingFacts,
 ): NextDefinition {

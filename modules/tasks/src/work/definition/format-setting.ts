@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import { toAccountNames } from '../choice/to-account-names.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskAccount } from '../types.ts';
 import type { ChangedField } from './types.ts';
 
@@ -8,7 +8,7 @@ export type SettingField = Exclude<ChangedField, 'brief' | 'when'>;
 
 // What a card shows of one part that a task is given.
 export function formatSetting(
-  definition: TaskDefinition,
+  definition: WholeDefinition,
   field: SettingField,
   accounts: readonly TaskAccount[],
 ): string {

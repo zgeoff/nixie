@@ -11,6 +11,7 @@ import { passedView } from '../passed/passed-view.ts';
 import { readPassed } from '../passed/read-passed.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
 import { reportMode, storedMeters } from '../state/stored-definition.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
@@ -93,8 +94,9 @@ export function buildReadTask(
       });
 
       const unread = await readUnread(tx, task.task_id);
+      const whole = await readWholeTask(tx, task);
 
-      const definition = task.definition;
+      const definition = whole.definition;
 
       return done({
         ...view,

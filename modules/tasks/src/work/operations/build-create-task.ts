@@ -27,6 +27,7 @@ import { readTaskTools } from '../read-task-tools.ts';
 import { writeFirstThread } from '../runs/write-first-thread.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
+import { storedDefinition } from '../state/stored-definition.ts';
 import { readWhenText } from '../triggers/read-when-text.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -236,11 +237,16 @@ async function writeCreated(
     subject,
     clear: {
       isOngoing: input.ongoing === true,
-      definition: { ...plan.definition },
+      definition: storedDefinition.parse(plan.definition),
       startedBy: plan.starter?.task_id ?? null,
     },
     copies: [],
-    payload: { name: input.name, brief: input.brief, when: toStoredWhen(input.when) },
+    payload: {
+      name: input.name,
+      brief: input.brief,
+      when: toStoredWhen(input.when),
+      places: [...plan.definition.places],
+    },
   });
 
   const task = await readTask(tx, subject.id);

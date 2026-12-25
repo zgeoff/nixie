@@ -23,15 +23,15 @@ import { readStarter } from '../started/read-starter.ts';
 import type { Starter } from '../started/read-starter.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
-import type { TaskItem, TaskParts } from '../types.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
+import type { TaskItem, TaskParts, WholeTask } from '../types.ts';
 import type { createRefusal, nameTakenRefusal } from './create-refusal.ts';
 import { pickRepeatSentence } from './pick-repeat-sentence.ts';
 
 export type CreatePlan =
   | {
       readonly kind: 'new';
-      readonly definition: TaskDefinition;
+      readonly definition: WholeDefinition;
 
       // The task that starts it, or null for you and the conversation.
       readonly starter: TaskItem | null;
@@ -43,7 +43,7 @@ export type CreatePlan =
   // The task that already has the name and the brief, and what the create asks of it in vain.
   | {
       readonly kind: 'repeat';
-      readonly task: TaskItem;
+      readonly task: WholeTask;
       readonly words: DefinitionWords;
       readonly sentence: string | null;
     }
@@ -135,7 +135,7 @@ export async function readCreatePlan(
 }
 
 type Fresh =
-  | { readonly kind: 'next'; readonly definition: TaskDefinition }
+  | { readonly kind: 'next'; readonly definition: WholeDefinition }
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof createRefusal> }
   | InvalidInput;
 
@@ -194,7 +194,7 @@ function buildNameTaken(taskID: string): z.infer<typeof nameTakenRefusal> {
 interface AskedWait {
   readonly key: string;
   readonly when: When;
-  readonly definition: TaskDefinition;
+  readonly definition: WholeDefinition;
 }
 
 async function readWaitIssue(
@@ -225,10 +225,10 @@ async function readWaitIssue(
 
 // The task as it would be if this create changed it: each part that the call names, and the rest as it is.
 function pickAskedAgain(
-  definition: TaskDefinition,
+  definition: WholeDefinition,
   input: CreateTaskInput,
-  fresh: TaskDefinition,
-): TaskDefinition {
+  fresh: WholeDefinition,
+): WholeDefinition {
   return {
     ...definition,
     ...(input.actions === undefined ? {} : { actions: fresh.actions }),

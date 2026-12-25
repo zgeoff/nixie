@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockDefinition } from '../test-utils/build-mock-definition.ts';
+import { buildMockWholeDefinition } from '../test-utils/build-mock-whole-definition.ts';
 import { pickHeldByBoth } from './pick-held-by-both.ts';
 
 test('it holds only what the run began with and the task still has', () => {
@@ -9,14 +9,14 @@ test('it holds only what the run began with and the task still has', () => {
   const pier = { type: 'mail.account', id: 'pier' };
 
   const held = pickHeldByBoth(
-    buildMockDefinition({
+    buildMockWholeDefinition({
       actions: [dig, sow],
       places: ['host a.example', 'host b.example'],
       skills: ['prune', 'graft'],
       accounts: [quay, pier],
       context: { persona: true, memory: true },
     }),
-    buildMockDefinition({
+    buildMockWholeDefinition({
       actions: [sow],
       places: ['host b.example', 'host c.example'],
       skills: ['graft', 'water'],
@@ -39,8 +39,8 @@ test('it holds the list of one side when the other had every tool', () => {
   const sow = { name: 'shed.sow', source: 'nixie' as const };
 
   const held = pickHeldByBoth(
-    buildMockDefinition({ actions: null }),
-    buildMockDefinition({ actions: [sow] }),
+    buildMockWholeDefinition({ actions: null }),
+    buildMockWholeDefinition({ actions: [sow] }),
     () => [],
   );
 

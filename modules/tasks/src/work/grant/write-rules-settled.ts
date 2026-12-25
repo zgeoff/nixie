@@ -6,6 +6,7 @@ import { pickKeptOperations } from '../choice/pick-kept-operations.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
 import type { TaskParts } from '../types.ts';
 
 // Brings the rules that a yes added in line with what the task has: all of them go with a task that has
@@ -34,7 +35,9 @@ export async function writeRulesSettled(
     return;
   }
 
-  const definition = task.definition;
+  const whole = await readWholeTask(tx, task);
+
+  const definition = whole.definition;
 
   await rules.trim(tx.wired, subject, {
     // A tool whose server is away stays the task's, so its rule stays too.

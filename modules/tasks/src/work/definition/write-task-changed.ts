@@ -6,12 +6,12 @@ import { writeModelsTaken } from '../runs/write-models-taken.ts';
 import { writePricesFound } from '../runs/write-prices-found.ts';
 import { readBriefStarter } from '../started/read-brief-starter.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
-import type { TaskItem, TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts, WholeTask } from '../types.ts';
 import { writeDefinitionChanged } from './write-definition-changed.ts';
 import type { DefinitionChange } from './write-definition-changed.ts';
 
 export interface TaskChange extends DefinitionChange {
-  readonly task: TaskItem;
+  readonly task: WholeTask;
   readonly isWaitSet: boolean;
   readonly isBriefNew: boolean;
 

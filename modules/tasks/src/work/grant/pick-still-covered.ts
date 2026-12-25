@@ -1,15 +1,15 @@
 import { isCovered } from '../choice/is-covered.ts';
 import { isNamedOnly } from '../choice/is-named-only.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskAction, TaskRules } from '../types.ts';
 
 // What is left of what the user's rules covered, once a task has only what it has now. The rules for a
 // tool or a place go when the task loses it, so one that it gets back is new again.
 export function pickStillCovered(
-  covered: TaskDefinition,
-  now: TaskDefinition,
+  covered: WholeDefinition,
+  now: WholeDefinition,
   collectWiderPlaces: TaskRules['collectWiderPlaces'],
-): TaskDefinition {
+): WholeDefinition {
   return {
     ...covered,
     actions: pickSharedActions(covered.actions, now.actions),
@@ -28,7 +28,7 @@ export function pickStillCovered(
 function pickSharedActions(
   first: readonly TaskAction[] | null,
   second: readonly TaskAction[] | null,
-): TaskDefinition['actions'] {
+): WholeDefinition['actions'] {
   if (first === null || second === null) {
     const listed = first ?? second;
 

@@ -11,7 +11,7 @@ import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, TaskItemRow, TaskTool } from '../types.ts';
 import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 import type { PassedView } from './passed/passed-view.ts';
-import type { TaskDefinition } from './state/stored-definition.ts';
+import type { TaskDefinition, WholeDefinition } from './state/stored-definition.ts';
 import type { WorkRow } from './view/work-row.ts';
 
 // A task's row, with all that it was given read.
@@ -20,6 +20,12 @@ export interface TaskItem extends Omit<TaskItemRow, 'definition' | 'covered'> {
 
   // What it had when the user's rules last covered all of it, or null before that.
   readonly covered: TaskDefinition | null;
+}
+
+// A task with its places, which its row can't hold.
+export interface WholeTask extends Omit<TaskItem, 'definition' | 'covered'> {
+  readonly definition: WholeDefinition;
+  readonly covered: WholeDefinition | null;
 }
 
 // What a task's prompt shows of nixie's own context. Each part is on unless the task was created

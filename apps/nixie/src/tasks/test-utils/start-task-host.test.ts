@@ -2697,6 +2697,94 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
   });
 });
 
+test('it writes the places of a task to no data file in clear, and keeps none once you forget it', async () => {
+  const ctx = await startTaskHost();
+
+  const old = 'address marker-ann@shop.example';
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    places: [old],
+  });
+
+  await ctx.act('tasks.change', { taskID, places: [old, 'address marker-bob@shop.example'] });
+
+  const holdsNow = ctx.readStoredText().includes('marker-');
+
+  await ctx.act('tasks.forget', { taskID });
+
+  const holding = await ctx.readKindsHolding('marker-ann');
+
+  // The history of a rule keeps its places sealed until the rule itself is forgotten.
+  const kinds = holding.filter((kind) => kind !== 'rules.rule-written');
+
+  expect({ holdsNow, kinds, holdsAfter: ctx.readStoredText().includes('marker-') }).toStrictEqual({
+    holdsNow: false,
+    kinds: [],
+    holdsAfter: false,
+  });
+});
+
+test('it keeps no place of a forgotten task whose rules you agreed to', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const old = 'address marker-ann@shop.example';
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    places: [old],
+  });
+
+  await ctx.answer('approve');
+  await ctx.act('tasks.change', { taskID, places: [old, 'address marker-bob@shop.example'] });
+  await ctx.answer('approve');
+  await ctx.act('tasks.forget', { taskID });
+
+  const holding = await ctx.readKindsHolding('marker-ann');
+
+  // The history of a rule keeps its places sealed until the rule itself is forgotten.
+  const kinds = holding.filter((kind) => kind !== 'rules.rule-written');
+
+  expect({ kinds, holdsPlace: ctx.readStoredText().includes('marker-') }).toStrictEqual({
+    kinds: [],
+    holdsPlace: false,
+  });
+});
+
+test('it puts back the places that a change took from a task', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    places: ['address ann@shop.example'],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, places: [] });
+
+  const changed = await ctx.act('tasks.read', { taskID });
+  const notices = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notices[0]?.changeID });
+
+  const undone = await ctx.act('tasks.read', { taskID });
+
+  expect({ changed, undone }).toMatchObject({
+    changed: { places: [] },
+    undone: { places: ['address ann@shop.example'] },
+  });
+});
+
 test('it keeps the result of creating a task after you forget another that was open', async () => {
   const ctx = await startTaskHost();
 

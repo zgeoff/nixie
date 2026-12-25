@@ -18,16 +18,17 @@ import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
-import type { TaskAccount, TaskItem, TaskParts } from '../types.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
+import type { TaskAccount, TaskParts, WholeTask } from '../types.ts';
 import type { changeRefusal } from './change-refusal.ts';
 
 export interface PlannedChange {
   readonly kind: 'change';
-  readonly task: TaskItem;
+  readonly task: WholeTask;
   readonly before: DefinitionWords;
   readonly words: DefinitionWords;
-  readonly definition: TaskDefinition;
+  readonly definition: WholeDefinition;
   readonly fields: readonly ChangedField[];
 
   // Whether the wait must be set again: for another trigger or time, one that broke, or because what
@@ -50,7 +51,9 @@ export async function readChangePlan(
   input: ChangeTaskInput,
   action: Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'> | null,
 ): Promise<ChangePlan> {
-  const task = await readTask(tx, input.taskID);
+  const found = await readTask(tx, input.taskID);
+
+  const task = found === null ? null : await readWholeTask(tx, found);
 
   if (task === null) {
     return { kind: 'refused', refusal: { kind: 'not-found' } };

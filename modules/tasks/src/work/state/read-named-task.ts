@@ -1,13 +1,14 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { pickEventWords } from '../../state/pick-event-words.ts';
 import type { TasksScope } from '../../types.ts';
-import type { TaskItem } from '../types.ts';
+import type { WholeTask } from '../types.ts';
 import { parseDefinitionWords } from './parse-definition-words.ts';
 import type { DefinitionWords } from './parse-definition-words.ts';
+import { readWholeTask } from './read-whole-task.ts';
 import { toTaskItem } from './to-task-item.ts';
 
 export interface NamedTask {
-  readonly task: TaskItem;
+  readonly task: WholeTask;
   readonly words: DefinitionWords;
 }
 
@@ -29,7 +30,7 @@ export async function readNamedTask(
     const words = pickEventWords(payloads.get(row.definition_event_id), parseDefinitionWords);
 
     if (words?.name === name) {
-      return { task: toTaskItem(row), words };
+      return { task: await readWholeTask(tx, toTaskItem(row)), words };
     }
   }
 

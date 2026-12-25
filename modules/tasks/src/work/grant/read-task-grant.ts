@@ -7,6 +7,7 @@ import { readAccounts } from '../choice/read-accounts.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskGrant, TaskItem, TaskParts } from '../types.ts';
 import { collectGrantSettings } from './collect-grant-settings.ts';
@@ -31,8 +32,10 @@ export async function readOpenGrant(
   parts: Pick<TaskParts, 'options'>,
   task: TaskItem,
 ): Promise<TaskGrant> {
-  const definition = task.definition;
-  const covered = task.covered;
+  const whole = await readWholeTask(tx, task);
+
+  const definition = whole.definition;
+  const covered = whole.covered;
 
   const name = await readTaskName(tx, task);
   const accounts = await readAccounts(tx, parts);

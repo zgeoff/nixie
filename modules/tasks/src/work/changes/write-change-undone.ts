@@ -17,11 +17,14 @@ import { writeFirstThread } from '../runs/write-first-thread.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
+import { parseSealedPlaces } from '../state/parse-sealed-places.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
-import type { TaskItem, TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts, WholeTask } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
 
@@ -51,15 +54,20 @@ export async function writeChangeUndone(
   );
 
   const words = await readEventWords(tx, change.before_event_id, parseDefinitionWords);
+  const sealed = await readEventWords(tx, change.before_event_id, parseSealedPlaces);
 
-  if (words === null) {
+  if (words === null || sealed === null) {
     return { kind: 'version-forgotten' };
   }
 
+  const definition = { ...parseDefinition(change.before_definition), places: sealed.places };
+
   return match(change.kind)
-    .with('changed', () =>
-      writePutBack(tx, parts, task, { change, words, definition: change.before_definition ?? '' }),
-    )
+    .with('changed', async () => {
+      const now = await readWholeTask(tx, task);
+
+      return writePutBack(tx, parts, now, { change, words, definition });
+    })
     .with('removed', () => writeReopened(tx, parts, task, { change, words }))
     .exhaustive();
 }
@@ -83,16 +91,16 @@ async function writeUndone(
 interface PutBack {
   readonly change: TaskChangeRow;
   readonly words: DefinitionWords;
-  readonly definition: string;
+  readonly definition: WholeDefinition;
 }
 
 async function writePutBack(
   tx: ApplyTx<TasksScope, never>,
   parts: TaskParts,
-  task: TaskItem,
+  task: WholeTask,
   back: PutBack,
 ): Promise<Undone> {
-  const definition = parseDefinition(back.definition);
+  const definition = back.definition;
 
   const now = await readEventWords(tx, task.definition_event_id, parseDefinitionWords);
 
