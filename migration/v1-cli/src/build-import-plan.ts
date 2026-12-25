@@ -4,6 +4,7 @@ import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import type { Store } from '@heynixie/storage';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
+import { v1Coding } from '@heynixie/v1-coding';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
@@ -137,6 +138,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           readNowMs: deps.clock.now,
           v1ConfigFile: settings.v1ConfigFile,
         }),
+        v1Coding(),
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
           arguments: collectOperationArguments(listed.plan.features),

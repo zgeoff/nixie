@@ -166,6 +166,25 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
   });
 });
 
+test('it lets the task of an open coding session wait with its run open', () => {
+  const source = buildMockV1TaskSource({
+    tasks: [buildMockV1TaskRow({ state: 'waiting' })],
+    runs: [{ task_id: 'errand', ended_sequence: null }],
+    codingTasks: [{ task_id: 'errand', is_open: true }],
+  });
+
+  const plan = collectTaskPlan(source, { taskTools: null, ownerZone: null, toolRenames: {} });
+
+  expect(plan).toStrictEqual({
+    tasks: [],
+    refusals: [],
+    excluded: [
+      { table: 'tasks', reason: expect.stringContaining("a coding session's task"), rows: 1 },
+      { table: 'task_runs', reason: expect.any(String), rows: 1 },
+    ],
+  });
+});
+
 test.each([
   [
     'an open run',
@@ -180,6 +199,22 @@ test.each([
   [
     'a delegated task that waits',
     { tasks: [buildMockV1TaskRow({ state: 'waiting' })] },
+    'task-active',
+  ],
+  [
+    'a paused task of an open coding session',
+    {
+      tasks: [buildMockV1TaskRow({ state: 'paused' })],
+      codingTasks: [{ task_id: 'errand', is_open: true }],
+    },
+    'task-active',
+  ],
+  [
+    'a waiting task of a coding session that v1 let go',
+    {
+      tasks: [buildMockV1TaskRow({ state: 'waiting' })],
+      codingTasks: [{ task_id: 'errand', is_open: false }],
+    },
     'task-active',
   ],
   [

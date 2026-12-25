@@ -17,6 +17,9 @@ type Started<Features extends readonly Feature[]> = Awaited<
 export interface KernelTestTarget<Features extends readonly Feature[]> {
   readonly target: ImportTarget;
 
+  // The clock of the import and of each host started here.
+  readonly clock: ReturnType<typeof manualClock>;
+
   // Opens the imported installation over another store and starts it with fresh features, as nixie
   // start does. The host closes the store when it stops, and this closes it when the installation
   // refuses.
@@ -87,6 +90,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
 
   return {
     target,
+    clock,
     startImported: async (store, keyRing) => {
       const installation = await openInstallation(store, {
         keyRing,

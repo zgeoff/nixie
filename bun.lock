@@ -437,6 +437,7 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
+        "@heynixie/v1-coding": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-devices": "workspace:*",
@@ -477,6 +478,27 @@
       },
       "devDependencies": {
         "@heynixie/conversation": "workspace:*",
+      },
+    },
+    "migration/v1-coding": {
+      "name": "@heynixie/v1-coding",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/coding": "workspace:*",
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-comparison": {
@@ -786,6 +808,9 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/conversation": {
@@ -1332,6 +1357,7 @@
       "name": "@heynixie/verify",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/coding": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
@@ -1698,6 +1724,8 @@
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
     "@heynixie/v1-code": ["@heynixie/v1-code@workspace:migration/v1-code"],
+
+    "@heynixie/v1-coding": ["@heynixie/v1-coding@workspace:migration/v1-coding"],
 
     "@heynixie/v1-comparison": ["@heynixie/v1-comparison@workspace:migration/v1-comparison"],
 
