@@ -118,6 +118,7 @@ export function createRecordings(options: RecordingsOptions) {
 const recordings = createRecordings({
   listener: createGeminiListener({ clock }), // NEW: adapters/listener-gemini
   paid: spending.paidFor('recordings.ask'), // NEW: the spending feature's
+  readZone, // your time zone, whose year decides if a refusal names the year
 });
 
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
@@ -280,7 +281,12 @@ file erases the answer. The question stays, because it is the assistant's own wo
 ### What the assistant is told
 
 The marker for a recording is built, with its name and length. The tool's text says that another
-model listens, that it has no memory of earlier questions, and that its times are worth checking.
+model listens, that it has no memory of earlier questions, and that its times are worth checking. It
+also says that `isCutOff` is true when the answer stops before its end.
+
+With no room in the allowance, the assistant reads the sentence of the [spending](spending.md)
+design: "Listening to recordings has stopped until 5 November, because of its allowance for the day.
+The Spending page says more."
 
 ### When something arrives in the middle
 
