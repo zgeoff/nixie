@@ -375,8 +375,8 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - An ongoing task that comes back opens a new thread under its own ID, with its brief. The old
   transcript goes as after any stop. The Undo of a stop says first that the task starts without what
   it remembered.
-- An undo that takes the only `when` from a one-off whose work is done ends it, as its last task run
-  ended.
+- An undo that takes the only `when` from a one-off whose work is done ends the task, with the
+  outcome of its last task run.
 - An undo that brings back a stopped task opens its card again. Any other undo opens one when a
   change to the same settings would.
 - **`accounts`** become the `onlyUses` of each task run. For a type that the task got no account of,

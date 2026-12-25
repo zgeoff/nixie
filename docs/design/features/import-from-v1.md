@@ -39,7 +39,7 @@ comes over as it was, including what you forgot, which stays forgotten.
 | Your second currency                        | You set `display_currency` in the settings file again                                                                                                           |
 | Backups                                     | v2 backs up to a new place. v1's backups stay where they are                                                                                                    |
 
-These are easy to overlook, and today's importers leave most of them out:
+These are easy to overlook, and today's importers leave some of them out:
 
 - **Your passkeys keep working**, and still open your locked passwords and cards, as long as nixie
   keeps its address. At another address, you add them again and use your recovery code once.
@@ -202,8 +202,8 @@ The gaps in the importers that exist:
   pass `accounts` as every account that the task's tools were held to, by its new ID.
 - The transcript of a task that you keep open starts empty. Its brief, its messages and its last
   report stay in the history.
-- v2 has no field for how often a task may use a tool, so the report names each such cap that a task
-  of v1 loses.
+- v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
+  names each one.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
   let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
   report says why. When such a task has one time alone, the report gives it, because a one-off that
@@ -222,7 +222,7 @@ The gaps in the importers that exist:
   of a list.
 - The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
 - It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. A
-  task's skills come over with the task. In its list, `devices:widgets` becomes `screens:widgets`,
+  task's skills come over with it, and `devices:widgets` in its list becomes `screens:widgets`,
   which comes with [wall screens](wall-screens.md).
 
 Bring the vault over in one write, in this order. `importLocks` takes the locks and returns the IDs

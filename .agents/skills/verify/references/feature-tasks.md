@@ -34,7 +34,7 @@ user can read, message, change, limit and stop it on its own page.
   `model input` reads only the newest request.
 - interrupt: "Interrupt" ends the turn that works, and the task waits for the user's next message.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
-  day at a time.
+  day at a time, the most that `advance-clock` takes.
 - restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
   backup.
 
@@ -88,15 +88,17 @@ bun verify browser snapshot --until-text 'Tidy notes'
 ```
 
 Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
-takes a tap. To see the task work before the yes, queue a `notebook_forget` of a note for it with
-`--as`, and move the clock to the hour. The task asks about that one action. Press "Approve" on the
-card of the task, and the same action in its next task run asks nothing.
+takes a tap. To see the task work before the yes, run `action advance-to-task --name 'Tidy notes'`
+once, because its first task run takes the `reply` in the JSON. Then queue a `notebook_forget` of a
+note with `--as 'Tidy notes'`, and run `advance-to-task` again. The task asks about that one action.
+Press "Approve" on the card of the task, and the same action in its next task run asks nothing.
 
 For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
 no, and the next task run asks about that tool and nothing else. A new brief brings no card.
 
-For a task that starts another, give the first `"actions":["tasks_create"]`, and queue its
-`tasks_create` call with `--as` and its name:
+For a task that starts another, create the first with a `tasks_create` call in `--tool-calls`, and
+give it `"actions":["tasks_create"]`. Before you send the message, queue its own `tasks_create` call
+with `--as` and its name:
 
 ```wringer
 bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]}'
@@ -133,6 +135,8 @@ bun verify action advance-to-task --name 'Harbour log'
   without.
 - Your answer to an action's card starts another turn of the task, so queue one more reply with
   `--as` before you answer.
+- To script the first task run of a task, create it with `tasks_create` in `--tool-calls`. A task
+  made with `--task` takes the `reply` in its JSON before any reply you queue later.
 - Press "Reject" twice, because the first press opens a note.
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
 - Give each task a new name, because when tasks share a name, `task --name` reads only the one that
