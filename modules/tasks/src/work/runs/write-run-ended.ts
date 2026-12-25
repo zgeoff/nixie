@@ -1,11 +1,15 @@
 import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { RUN_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
-import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
+import { readAsksByHearing } from '../asks/read-asks-by-hearing.ts';
+import { writeAskedEnded } from '../asks/write-asked-ended.ts';
+import { writeAsksEnded } from '../asks/write-asks-ended.ts';
+import { writeRulesSettled } from '../grant/write-rules-settled.ts';
 import { readTask } from '../state/read-task.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
+import { writeRunClosed } from './write-run-closed.ts';
+import type { RunEnding } from './write-run-closed.ts';
 
 // Ends one run. An ongoing task keeps its thread for the next one, unless it ended itself. A one-off
 // ends with its run once nothing can start another.
@@ -13,31 +17,50 @@ export async function writeRunEnded(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   run: TaskRunRow,
-  outcome: 'done' | 'failed',
+  end: Omit<RunEnding, 'isThreadOver'>,
 ): Promise<void> {
-  const subject = { type: RUN_SUBJECT_TYPE, id: run.run_id } as const;
-
   const task = await readTask(tx, run.task_id);
 
   invariant(task !== null, 'a run goes with its task');
 
-  await tx.append({ kind: TASK_KINDS.runEnded, subject, clear: { outcome } });
-  await tx.withdrawQuestions(subject);
+  const isEnding = task.ending_event_id !== null;
 
-  if (run.limit_meter !== null) {
-    await tx.release(subject, LIMIT_HOLD_REASON);
-  }
+  const goesOn = await readGoesOn(tx, parts, task);
 
-  const isOver = task.ending_event_id !== null || !(await readGoesOn(tx, parts, run));
+  const isOver = isEnding || !goesOn;
   const isThreadOver = isOver || task.is_ongoing === 0;
 
-  await parts.work.finish(tx.wired, run.thread_id, { leave: isThreadOver ? 'ended' : 'open' });
+  await writeRunClosed(tx, parts, run, { ...end, isThreadOver });
 
   if (isOver) {
-    const state = task.ending_event_id === null ? outcome : 'ended';
+    const outcome = isEnding ? 'ended' : end.outcome;
 
-    await writeTaskEnded(tx, parts, run.task_id, state);
+    await writeTaskEnded(tx, parts, run.task_id, outcome);
+
+    return;
   }
+
+  // What each task whose question is still open hears of the run.
+  const asked = {
+    state: end.outcome === 'failed' ? 'failed' : 'finished',
+    stopperThreadID: null,
+  } as const;
+
+  if (isThreadOver) {
+    // The next start is on a thread that never heard the question.
+    await writeAskedEnded(tx, parts, run.task_id, asked);
+  } else {
+    // The next run is on the same thread, so a question that it read, or has yet to read, can still get
+    // its answer. After a failure, one that it read gets none.
+    const asks = await readAsksByHearing(tx, parts, run);
+
+    const over = end.outcome === 'failed' ? [...asks.heard, ...asks.gone] : asks.gone;
+
+    await writeAsksEnded(tx, parts, over, asked);
+  }
+
+  // Work under way kept the rules that it began with.
+  await writeRulesSettled(tx, parts, run.task_id);
 }
 
 // Whether the task has more to do after this run: an ongoing one always, and a one-off while its wait
@@ -45,15 +68,13 @@ export async function writeRunEnded(
 async function readGoesOn(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
-  run: TaskRunRow,
+  task: TaskItem,
 ): Promise<boolean> {
-  const task = await readTask(tx, run.task_id);
-
-  if (task?.is_ongoing === 1) {
+  if (task.is_ongoing === 1) {
     return true;
   }
 
-  const wait = await parts.waits.read(tx.wired, run.task_id);
+  const wait = await parts.waits.read(tx.wired, task.task_id);
 
   return wait !== null;
 }

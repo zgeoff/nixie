@@ -4,13 +4,15 @@ import type { AnyMessageType, Message, PastLimit, ThreadsScope } from '../types.
 import { collectPastLimit } from './collect-past-limit.ts';
 import { pickTypedPayload } from './pick-typed-payload.ts';
 import { readOpenedMessages } from './read-opened-messages.ts';
+import { readWakeTimes } from './read-wake-times.ts';
 import { toMessage } from './to-message.ts';
+import type { WakeLimit } from './write-delivery.ts';
 
 export interface UnreadQuery {
   readonly threadID: string;
 
   // How many wakes in a row threads may give each other.
-  readonly wakeLimit: number;
+  readonly wakeLimit: WakeLimit;
 }
 
 // The messages no step has taken, oldest first, with what each says, or null once that was erased.
@@ -56,7 +58,9 @@ export async function readUnread(
       ? null
       : await readWaker(tx, thread.wakes_in_row_from, types);
 
-  const hasRoom = thread !== null && thread.wakes_in_row < query.wakeLimit;
+  const times = await readWakeTimes(tx.wired, query.wakeLimit);
+
+  const hasRoom = thread !== null && thread.wakes_in_row < times;
 
   const limits = new Map<string, PastLimit>();
 
