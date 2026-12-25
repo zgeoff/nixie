@@ -42,7 +42,6 @@ const writtenRuleSchema = z.strictObject({
 const proposedPlaceSchema = z.strictObject({
   place: z.string().min(1),
   level: z.enum(['known', 'blocked']),
-  name: z.string().min(1).optional(),
   why: z.string().min(1),
 });
 
