@@ -1,3 +1,4 @@
+import type { JsonObject } from '@heynixie/events';
 import type { PlaceAddedBy } from '@heynixie/places';
 import type {
   Excluded,
@@ -9,6 +10,7 @@ import type {
   V1PlaceRow,
   V1PlaceSource,
 } from '../types.ts';
+import { buildLeftOutPayload } from './build-left-out-payload.ts';
 import { buildRuleChangePayload, isKnownReason } from './build-rule-change-payload.ts';
 import { collectV1Blocks } from './collect-v1-blocks.ts';
 import type { V1Block } from './collect-v1-blocks.ts';
@@ -103,14 +105,22 @@ export function collectPlacePlan(source: V1PlaceSource): PlacePlan {
     .filter((block) => !members.has(block.text))
     .map((block) => buildUnlisted(block, source.headAtMs, sequences.get(block.text) ?? []));
 
+  const places = [...listed, ...unlisted].toSorted((left, right) => left.atMs - right.atMs);
+  const leftOut = collectLeftOutPayloads(source.records, places);
+
   return {
-    places: [...listed, ...unlisted].toSorted((left, right) => left.atMs - right.atMs),
-    ruleChanges: new Map(
-      source.blockRuleChanges.map((change) => [change.sequence, buildRuleChangePayload(change)]),
-    ),
+    places,
+    historyPayloads: new Map([
+      ...leftOut,
+      ...source.blockRuleChanges.map(
+        (change) => [change.sequence, buildRuleChangePayload(change)] as const,
+      ),
+    ]),
+    hasOldBlocks: source.blockRuleChanges.length > 0 || source.blockRules.length > 0,
     refusals: [...refusals, ...blocked.refusals],
     excluded: [
       ...collectExcluded(reasons, source.removalCount),
+      ...collectLeftOutWords(leftOut.size),
       ...collectRuleChangeParts(source.blockRuleChanges),
     ],
   };
@@ -214,6 +224,25 @@ function buildUnlisted(
   };
 }
 
+// The records that name no place that comes in, and so would keep words that nothing could forget.
+function collectLeftOutPayloads(
+  records: readonly V1PlaceRecord[],
+  places: readonly PlannedPlace[],
+): ReadonlyMap<number, JsonObject> {
+  const tied = new Set(places.flatMap((place) => place.sequences));
+  const payloads = new Map<number, JsonObject>();
+
+  for (const record of records) {
+    const payload = tied.has(record.sequence) ? null : buildLeftOutPayload(record);
+
+    if (payload !== null) {
+      payloads.set(record.sequence, payload);
+    }
+  }
+
+  return payloads;
+}
+
 function collectExcluded(reasons: readonly string[], removalCount: number): readonly Excluded[] {
   const places = [...Map.groupBy(reasons, (reason) => reason)].map(([reason, rows]) => ({
     table: 'places',
@@ -229,6 +258,19 @@ function collectExcluded(reasons: readonly string[], removalCount: number): read
           table: 'place_removals',
           rows: removalCount,
           reason: 'the removal of a place, which stays out with it',
+        },
+      ];
+}
+
+function collectLeftOutWords(rows: number): readonly Excluded[] {
+  return rows === 0
+    ? []
+    : [
+        {
+          table: 'records',
+          rows,
+          reason:
+            "the words in an old record of a place that doesn't come in, because no forget could reach them; the record stays, and says what happened and when",
         },
       ];
 }

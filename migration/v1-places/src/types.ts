@@ -33,6 +33,9 @@ export interface V1PlaceRecord {
   // null when only a sealed part named the place, and v1 no longer has its key
   readonly placeID: string | null;
 
+  // the part in clear, which holds the domain and the name of a site or a mail domain
+  readonly payload: Readonly<Record<string, unknown>>;
+
   // the opened sealed part, or null when there is none or its key is gone
   readonly fields: Readonly<Record<string, unknown>> | null;
 }
@@ -100,8 +103,12 @@ export interface PlacePlan {
   // the oldest first
   readonly places: readonly PlannedPlace[];
 
-  // what the history keeps of each change to a block rule, by the sequence of its v1 record
-  readonly ruleChanges: ReadonlyMap<number, JsonObject>;
+  // All that the history keeps of each change to a block rule, and of each record that holds words of a
+  // place that doesn't come in, by the sequence of the v1 record.
+  readonly historyPayloads: ReadonlyMap<number, JsonObject>;
+
+  // whether an answer in an old conversation may name a place that v1 blocked
+  readonly hasOldBlocks: boolean;
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 }

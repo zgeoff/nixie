@@ -325,7 +325,7 @@ test('#buildHistoryImports imports a forgotten record with no key as erased, wit
   expect(JSON.stringify(imported)).not.toContain('SYNTH');
 });
 
-test('#buildHistoryImports keeps only the payload that an importer gives for a record', () => {
+test('#buildHistoryImports keeps nothing of a record but the payload that an importer gives for it', () => {
   const [imported] = buildHistoryImports({
     records: [
       buildV1Record({
@@ -333,13 +333,18 @@ test('#buildHistoryImports keeps only the payload that an importer gives for a r
         kind: 'rules.runtime_changed',
         thread: null,
         payload: '{"ruleID":"r-1","sentence":"SYNTH-list"}',
+        decision: '{"outcome":"allow","destinations":["SYNTH-place"]}',
+        actionHash: 'SYNTH-hash',
+        keyID: 'k-4',
       }),
     ],
     eventIDs: new Map([[4, 'event-4']]),
     extraReferences: new Map(),
     payloads: new Map([[4, { ruleID: 'r-1' }]]),
-    keyStates: new Map(),
-    opened: new Map(),
+    keyStates: new Map([[4, { kind: 'present' }]]),
+    opened: new Map([
+      [4, { fields: { name: 'SYNTH-name' }, attachments: [new Uint8Array([1, 2])] }],
+    ]),
     actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
   });
 

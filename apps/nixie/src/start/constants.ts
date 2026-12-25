@@ -44,8 +44,13 @@ export const CONTEXT_CALLER = 'context';
 export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // The effects that ask you whatever a rule says: a task gets a model that you marked to ask first, or
-// may write the assistant's own notes.
-export const ALWAYS_ASK_EFFECTS = ['tasks.use-guarded-model', 'tasks.give-own-note'] as const;
+// may write the assistant's own notes, and a place is proposed. The last widens access, so it asks
+// anyway. Here a task's card can name it among what may still ask.
+export const ALWAYS_ASK_EFFECTS = [
+  'tasks.use-guarded-model',
+  'tasks.give-own-note',
+  'places.propose',
+] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
