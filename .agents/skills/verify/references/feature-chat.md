@@ -20,7 +20,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   partway through the turn shows it too. Press it, and the page shows "You interrupted this turn."
   Your next message starts a turn.
 - pause: the button "Pause" stands under "Start fresh". Press it, and your messages wait until you
-  press "Resume". "Resume" here also lets the conversation through a pause of all of nixie.
+  press "Resume". When all of nixie is paused, you can also press "Resume" here to let the
+  conversation through.
 - stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
   runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
   conversation offers only "Restart", also after a reload, and your messages wait until you press
@@ -37,8 +38,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   an alert with the button "Retry" stands above the composer.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
-  as "— forgotten", with a line that starts with "Key backups:" until you leave the page. An opened
-  tool has a "Forget" button of its own, which takes its input and its result.
+  as "— forgotten", with a line that starts with "Key backups:" until you leave the page. Open a
+  tool to find its own "Forget" button, which forgets the tool's input and result.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie's request."
@@ -142,10 +143,11 @@ While it is stopped, queue a reply and send a message, and read that no reply co
 "Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
 
 To crash nixie in the middle of a turn, first send a message to use up any reply that an interrupted
-turn left. Then queue and send the same program. While the page shows "Interrupt", end nixie with
-`kill -9`, as the [sign-in map](feature-sign-in.md) says. The harness starts it again. Wait for the
-closing reply, and read that the page no longer shows "Interrupt". Read in `conversation turn` how
-the call that was running ended, and that your message was answered once.
+turn left. Then queue and send the program that sleeps, as for "Interrupt". While the page shows
+"Interrupt", end nixie with `kill -9`, as the [sign-in map](feature-sign-in.md) says. The harness
+starts it again. Wait for the closing reply, and read that the page no longer shows "Interrupt".
+Read in `conversation turn` how the call that was running ended, and that your message was answered
+once.
 
 To start fresh, send a message and wait for its reply. Read the conversation's newest message with
 `db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.
