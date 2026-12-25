@@ -33,7 +33,7 @@ export interface ForgetConfirmationProps {
 }
 
 // Says what a forget takes and leaves, then forgets on a second press. The button waits until
-// each module answered, so you read every answer first.
+// each module answered, so you read every answer first, and goes when one could not.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
   const press = usePress(plan?.call.operation ?? 'kernel.forget', props.subject.id);
@@ -56,19 +56,19 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
         {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <ForgetLines plan={plan} />
-      <button
-        disabled={
-          plan === undefined || plan.unchecked.length > 0 || isCatchingUp || forget.isPending
-        }
-        onClick={() => {
-          if (plan !== undefined) {
-            forget.mutate(plan.call);
-          }
-        }}
-        type="button"
-      >
-        Forget for good
-      </button>
+      {plan !== undefined && plan.unchecked.length > 0 ? null : (
+        <button
+          disabled={plan === undefined || isCatchingUp || forget.isPending}
+          onClick={() => {
+            if (plan !== undefined) {
+              forget.mutate(plan.call);
+            }
+          }}
+          type="button"
+        >
+          Forget for good
+        </button>
+      )}
       <button disabled={forget.isPending} onClick={props.onClosed} type="button">
         Keep
       </button>

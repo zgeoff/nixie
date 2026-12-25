@@ -39,9 +39,11 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
       lastForgetSeq: await tx.readLastForgetSeq(),
       isAsked: askedSetID !== null,
       isRestored: await readIsRestored(tx),
+      zone: await deps.readZone(tx.wired),
     };
   });
 
+  deps.memory.zone = facts.zone;
   deps.memory.lastReceivedAtMs = facts.lastPublished?.receivedAtMs ?? null;
   deps.memory.lastCheck = facts.lastCheck?.outcome ?? null;
 
