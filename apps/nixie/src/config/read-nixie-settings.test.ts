@@ -43,6 +43,22 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
+    NIXIE_WEB_FETCH_BODY_BYTES: '1024',
+    NIXIE_WEB_FETCH_IMAGE_BYTES: '2048',
+    NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: '800',
+    NIXIE_WEB_FETCH_TIMEOUT_MS: '5000',
+    NIXIE_WEB_FETCH_REDIRECTS: '0',
+    NIXIE_WEB_FETCH_TEXT_BYTES: '512',
+    NIXIE_WEB_FETCH_LINK_PATH_CHARS: '12',
+    NIXIE_WEB_FETCH_PAGE_STORE_BYTES: '4096',
+    NIXIE_WEB_FETCH_CACHE_MS: '0',
+    NIXIE_WEB_FETCH_BACKOFF_MS: '10000',
+    NIXIE_WEB_FETCH_BACKOFF_CAP_MS: '0',
+    NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: '0',
+    NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
+    NIXIE_SEARCH_DAILY_CALL_CAP: '7',
+    NIXIE_SEARCH_PRICE_MICROS: '15000',
+    NIXIE_SEARCH_API_URL: 'https://search.example/v2',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
     NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm/',
     NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
@@ -102,11 +118,28 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
+      NIXIE_WEB_FETCH_BODY_BYTES: 1024,
+      NIXIE_WEB_FETCH_IMAGE_BYTES: 2048,
+      NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: 800,
+      NIXIE_WEB_FETCH_TIMEOUT_MS: 5000,
+      NIXIE_WEB_FETCH_REDIRECTS: 0,
+      NIXIE_WEB_FETCH_TEXT_BYTES: 512,
+      NIXIE_WEB_FETCH_LINK_PATH_CHARS: 12,
+      NIXIE_WEB_FETCH_PAGE_STORE_BYTES: 4096,
+      NIXIE_WEB_FETCH_CACHE_MS: 0,
+      NIXIE_WEB_FETCH_BACKOFF_MS: 10_000,
+      NIXIE_WEB_FETCH_BACKOFF_CAP_MS: 0,
+      NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: 0,
+      NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
+      NIXIE_SEARCH_DAILY_CALL_CAP: 7,
+      NIXIE_SEARCH_PRICE_MICROS: 15_000,
+      NIXIE_SEARCH_API_URL: 'https://search.example/v2',
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
       NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
       NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
       NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
+    unknownKeys: [],
   });
 });
 
@@ -126,6 +159,7 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -154,6 +188,7 @@ test.each([
     kind: 'refused',
     lines: [`refused bad-setting: ${name} ${message}`],
     settings: { NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -161,31 +196,26 @@ test('it reads every section, with the default of each setting the deployment le
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db' })).toStrictEqual({
     kind: 'read',
     settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
 test.each([
-  [
-    'NIXIE_EGRES_DENY',
-    'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
-  ],
-  [
-    'NIXIE_TEST_STAND_INS',
-    'refused unknown-setting: nixie reads no setting named NIXIE_TEST_STAND_INS',
-  ],
+  ['NIXIE_EGRES_DENY', { hint: 'did you mean NIXIE_EGRESS_DENY?' }],
+  ['NIXIE_TEST_STAND_INS', {}],
   [
     'NIXIE_BACKUP_DATA_PASSWORD',
-    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_DATA_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+    { hint: 'it belongs to the backup job, and nixie must not hold it' },
   ],
   [
     'NIXIE_BACKUP_KEY_PASSWORD',
-    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_KEY_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+    { hint: 'it belongs to the backup job, and nixie must not hold it' },
   ],
-])('it refuses %s without its value', (name, line) => {
+])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
-    kind: 'refused',
-    lines: [line],
+    kind: 'read',
     settings: { NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [{ key: name, ...hint }],
   });
 });
 
@@ -241,6 +271,17 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  ['NIXIE_WEB_FETCH_BODY_BYTES', '0', 'must be a whole number above 0'],
+  ['NIXIE_WEB_FETCH_LINK_PATH_CHARS', '1.5', 'must be a whole number above 0'],
+  ['NIXIE_WEB_FETCH_CACHE_MS', '-1', 'must be a whole number, 0 or more'],
+  ['NIXIE_WEB_FETCH_BACKOFF_CAP_MS', '1.5', 'must be a whole number, 0 or more'],
+  ['NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS', 'everything', 'must be redirects or named_url'],
+  ['NIXIE_SEARCH_DAILY_CALL_CAP', '0', 'must be a whole number above 0'],
+  [
+    'NIXIE_SEARCH_API_URL',
+    'http://kagi.com/api/v1',
+    'must be the https address of the search service, such as https://kagi.com/api/v1',
+  ],
   [
     'NIXIE_DISPLAY_CURRENCY',
     'eur',
@@ -275,6 +316,7 @@ test.each([
     kind: 'refused',
     lines: [`refused bad-setting: ${name} ${message}`],
     settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -291,5 +333,6 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });

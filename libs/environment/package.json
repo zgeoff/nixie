@@ -2,7 +2,7 @@
   "name": "@heynixie/environment",
   "version": "0.0.0",
   "private": true,
-  "description": "a distribution's settings from the environment, with a refusal for each name or value it can't read",
+  "description": "a distribution's settings from the environment, with a refusal for each value it can't read and a list of the names it doesn't know",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

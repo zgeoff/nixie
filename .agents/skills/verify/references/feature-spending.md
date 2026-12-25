@@ -10,8 +10,8 @@ day, a week or a month. The page is `/spending`.
 - set an allowance: a field with "Save" for each period. An empty field goes back to the amount that
   the app started the tool with, which is no limit for a week.
 - a refused call: at its allowance a paid tool refuses, and a notice above the composer says so
-  until a later call ends some other way. Can't be driven: the page lists 4 paid tools, and nixie
-  has none of the features that use them yet.
+  until a later call ends some other way. Drive it with a web search, as the
+  [web map](feature-web.md) says.
 - a damaged record: when nixie can't read an allowance, every paid tool stops, and a line at the top
   says what to do. Can't be driven: the test build has no way to damage a stored record.
 - models: what each model cost today and this month, by provider. A total reads "at least" when

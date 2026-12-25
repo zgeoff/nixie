@@ -62,7 +62,7 @@ Everything else stays as in v1. These are easy to overlook:
 ### What shouldn't come along
 
 - **The text for a spending stop.** It says that model spending stopped and every task is paused.
-  nixie has no overall spending stop any more, so nothing can make it true. At a provider's cap the
+  nixie stops nothing because of a price, so nothing can make it true. At a provider's cap the
   conversation says so, and your phone hears nothing.
 
 ## The detail
