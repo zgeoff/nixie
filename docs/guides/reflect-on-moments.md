@@ -4,7 +4,7 @@ A moment is a stretch of your conversation that nixie keeps under a title, so th
 read its exact words again later. A reflection is a model's own reading of a moment, written after
 the conversation has moved on. Set up a task that reflects each night on the moments that have no
 reflection yet. Each night it takes at most 3, so the moments from a busy week are spread over more
-nights and no task run gets long or costly. It starts with the ones kept longest ago.
+nights and no task run gets long. It starts with the ones kept longest ago.
 
 1. Send nixie this message in the conversation:
 

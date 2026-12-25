@@ -31,11 +31,11 @@ await you.act('moments.note', { momentID: 'mom_7q3n', version: 2, text: 'Still t
   results expire after a year and messages never do, so only the first need a copy. v1 pointed at
   both and had to spare the results from expiry.
 - **A message in plain words reads the same to you and to the assistant.** Any other message in a
-  moment, such as a task's report, reaches the assistant in the words of your page. nixie's notice
-  that a task hit a limit then says "you", where the assistant would read your name. Text that
-  another model wrote loses its own mark inside such a message, and text from a website keeps its
-  own. The whole message is marked as text from outside. nixie stores such a message as facts and
-  has one wording for it, which is written for you.
+  moment, such as a task's report, reaches the assistant in the words of your page. A notice that
+  names you then says "you", where the assistant would read your name. Text that another model wrote
+  loses its own mark inside such a message, and text from a website keeps its own. The whole message
+  is marked as text from outside. nixie stores such a message as facts and has one wording for it,
+  which is written for you.
 - **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
   ID to link it. Here you pick the first and last message from the conversation, and the memory from
   a search.
