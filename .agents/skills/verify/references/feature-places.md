@@ -26,8 +26,8 @@ for the places they know.
 - browser-reach: a known site opens to the assistant's browser too. A blocked one doesn't, even when
   another site redirects there.
 - card-choice: a card about one place offers to mark it known.
-- closed: while the assistant uses its computer, and for a few seconds after, the page says so and
-  its buttons are off.
+- closed: while the assistant uses its computer, and for up to 15 seconds after, the page says so
+  and its buttons are off.
 
 ## How a user reaches it
 
@@ -73,7 +73,7 @@ bun verify action script-reply --computer '[{"use":"browser_open","input":{"url"
 ```
 
 To see the page closed, queue a command that keeps the computer busy. Send a message, and open the
-page while the command runs. Its buttons work again a few seconds after the command ends:
+page while the command runs. Its buttons work again within 15 seconds of the command's end:
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"run","input":{"command":"sleep 20"}}]' --text 'I am done.'
