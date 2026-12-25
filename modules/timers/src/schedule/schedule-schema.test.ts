@@ -44,6 +44,12 @@ test('it describes each field that a caller may set', () => {
   });
 });
 
+test('it says that the last hour counts, how hours pass midnight, and what no hours means', () => {
+  expect(scheduleSchema.shape.hours.unwrap().description).toBe(
+    'The part of the day it may come in, both times included, such as { "from": "09:00", "until": "17:00" } for an hourly repeat. An until earlier than from runs past midnight. Leave it out for any hour.',
+  );
+});
+
 test('it reads its own answer again as the same schedule', () => {
   const schedule = scheduleSchema.parse({ repeat: { frequency: 'daily', at: ['09:00'] } });
 

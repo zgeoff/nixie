@@ -24,6 +24,28 @@ export interface RunResult {
   readonly output: string;
 }
 
+// The operations a session listed, or the status of its refusal.
+export type ListedOperations = readonly string[] | number | null;
+
+// What the check of the Compose recipe saw.
+export interface RecipeObservations {
+  // Each command that must end well, by the step it is.
+  readonly steps: Readonly<Record<string, RunResult>>;
+  readonly served: Omit<ClientObservations, 'operations'> & {
+    readonly operations: ListedOperations;
+  };
+
+  // A second nixie, started on the data of the one that runs.
+  readonly second: RunResult;
+  readonly hasShipped: boolean;
+
+  // The passwords of the storage that nixie's container holds.
+  readonly heldPasswords: readonly string[];
+
+  // What the same session got after a restart.
+  readonly keptOperations: ListedOperations;
+}
+
 // What the image check saw. Each run is one container on the same store, in order.
 export interface ImageObservations {
   readonly user: string;
@@ -34,6 +56,11 @@ export interface ImageObservations {
   readonly restart: RunResult;
   readonly wrongKey: RunResult;
   readonly missingKey: RunResult;
+
+  // nixie sandbox-manifest in the image, and the sandbox images that the build was given, by the name
+  // the manifest has for each.
+  readonly sandboxManifest: RunResult;
+  readonly sandboxImages: Readonly<Record<string, string>>;
 
   // nixie check-encoder in the image, on the encoder it carries.
   readonly encoderCheck: RunResult;

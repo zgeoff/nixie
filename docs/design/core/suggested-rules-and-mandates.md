@@ -134,8 +134,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Rules keeps an answer only when the ruling asked because no rule matched, and "always allow" could
   have been offered for it. So an effect in `neverStanding`, unmarked free text, a list or an object
-  as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, an unknown price,
-  a place with a `*` or a space, and a used thing with no short ID each keep nothing.
+  as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, a place with a
+  `*` or a space, and a used thing with no short ID each keep nothing.
 - An approval that you edited isn't kept.
 - A kept answer holds only the first words of a command, the same ones that a rule would hold.
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
@@ -148,8 +148,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
   used things and the first words of a command are the same, in any order, and either both have a
-  price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
-  does an answer to another command between two approvals.
+  known price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and
+  neither does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument gets no check when its value differs
   between them, when it is free text, or when `pins` leaves it open, and the card names it as "any".
@@ -184,7 +184,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   and the news in one commit, so the assistant hears only once that a mandate ran out.
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
   lists those rules under it, the others as standing rules, and gives the `man_` ID, or `null` for
-  one that you haven't approved.
+  one that you haven't approved. It leaves out a standing rule that can't match the caller's work,
+  such as a task's rule when the conversation asks.
 - Each rule is named "mandate rule", never by the title, so a forget of the proposal leaves no copy
   of the title.
 - `rules.mandate-rule-written` holds the version of each rule that the mandate wrote.
@@ -230,9 +231,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Accepted risks
 
-- **A rule from actions with no price also covers a later one that has a price.** To prevent this,
-  an operation that prices some of its actions has to give the others a price of 0, which the rule
-  then sets as the most a later one may cost.
+- **A rule from actions with no price, or an unknown one, names no price, so it covers a later one
+  that has a price.** An operation that prices only some of its actions gives the free ones a price
+  of 0, which the rule then sets as the most a later one may cost.
 - **A rule for a command's first words covers whatever that command can start.** A rule for `bash`
   covers every script. The card shows the words before you approve them.
 - **A suggestion can come a little late.** A round that failed runs again the next day, and your

@@ -62,7 +62,7 @@ Everything else stays as in v1. These are easy to overlook:
 ### What shouldn't come along
 
 - **The text for a spending stop.** It says that model spending stopped and every task is paused.
-  nixie has no overall spending stop any more, so nothing can make it true. At a provider's cap the
+  nixie stops nothing because of a price, so nothing can make it true. At a provider's cap the
   conversation says so, and your phone hears nothing.
 
 ## The detail
@@ -229,7 +229,8 @@ feature's own events. Each round does this, in order:
 
 - The first round that holds an alert appends `notifications.held`, so the alert outlasts a restart.
   The next notice, or a count of zero, ends it. No other held round appends anything.
-- A count was told once any browser got it. A push that failed told nothing.
+- A count was told once any browser got it. A push that failed told nothing, unless it may have
+  arrived.
 - For a count, the attempt asks the questions of step 6 again, because it can come long after the
   notice: a push can wait for a busy service, or for the next start after a crash. When one of them
   holds it, the push ends as `held`. A notice that reached no browser, and had a push held, no

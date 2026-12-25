@@ -3,6 +3,7 @@ import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   HOST_PLACE_OPERATIONS,
+  HOST_TASK_ACTIONS,
   SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
   WALL_SCREEN_OPERATIONS,
@@ -88,11 +89,31 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
+      name: 'allow-host-memory',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['memory.forget'],
+      note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
+    },
+    {
+      name: 'allow-host-tasks',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_TASK_ACTIONS],
+      note: "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+    },
+    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
     },
   ];
 }

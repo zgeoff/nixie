@@ -1,19 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { formatNoticeSummary } from './format-notice-summary.ts';
+import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { formatMoveSummary, formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
 import { pickNoticeStatus } from './pick-notice-status.ts';
-import type { MemoryNotice as MemoryNoticeData } from './types.ts';
+import type { ItemNotice, MemoryNotice as MemoryNoticeData, MovedNotice } from './types.ts';
+import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryNoticeProps {
   readonly notices: readonly MemoryNoticeData[];
@@ -44,20 +45,39 @@ export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
       </button>
       {isOpen ? (
         <ul aria-label="Memory changes" className={entries}>
-          {props.notices.map((notice) => (
-            <NoticeEntry key={notice.noticeID} notice={notice} />
-          ))}
+          {props.notices.map((notice) =>
+            notice.change === 'moved' ? (
+              <MoveEntry key={notice.noticeID} notice={notice} />
+            ) : (
+              <ItemEntry key={notice.noticeID} notice={notice} />
+            ),
+          )}
         </ul>
       ) : null}
     </li>
   );
 }
 
-interface NoticeEntryProps {
-  readonly notice: MemoryNoticeData;
+interface MoveEntryProps {
+  readonly notice: MovedNotice;
 }
 
 const entryText = css({ color: 'text', whiteSpace: 'pre-wrap' });
+
+// A move has no undo, because it changes no words: moving the items again puts them back.
+function MoveEntry(props: MoveEntryProps): ReactNode {
+  const summary = formatMoveSummary(props.notice);
+
+  return (
+    <li aria-label={summary}>
+      <p className={entryText}>{summary}</p>
+    </li>
+  );
+}
+
+interface ItemEntryProps {
+  readonly notice: ItemNotice;
+}
 
 const statusLabels: Readonly<Record<Exclude<NoticeStatus, 'open'>, string>> = {
   undone: 'Undone',
@@ -66,13 +86,18 @@ const statusLabels: Readonly<Record<Exclude<NoticeStatus, 'open'>, string>> = {
   gone: 'Forgotten',
 };
 
-function NoticeEntry(props: NoticeEntryProps): ReactNode {
+function ItemEntry(props: ItemEntryProps): ReactNode {
   const notice = props.notice;
   const status = pickNoticeStatus(notice);
 
   return (
     <li aria-label={notice.shortID}>
       {notice.text === null ? null : <p className={entryText}>{notice.text}</p>}
+      {notice.untilMs === null ? null : (
+        <p>
+          True until <ShownTime atMs={notice.untilMs} />
+        </p>
+      )}
       {status === 'open' ? <EntryChanges notice={notice} /> : <p>{statusLabels[status]}</p>}
       {status === 'gone' ? null : (
         <Link className={toggle} search={{ item: notice.itemID }} to="/memory">
@@ -89,14 +114,14 @@ const changeLabels = { undo: 'Undo', retire: 'Retire' };
 const controls = css({ display: 'flex', flexWrap: 'wrap', gap: '2', marginTop: '1' });
 
 interface EntryChangesProps {
-  readonly notice: MemoryNoticeData;
+  readonly notice: ItemNotice;
 }
 
 function EntryChanges(props: EntryChangesProps): ReactNode {
   const notice = props.notice;
   const undo = usePress('memory.undo', notice);
   const retire = usePress('memory.retire', notice);
-  const queryClient = useQueryClient();
+  const refresh = useRefreshMemory();
 
   const change = useMutation({
     mutationFn: (picked: EntryChange) =>
@@ -106,11 +131,7 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
           runOperation(retire, { itemID: notice.itemID, version: notice.version }),
         )
         .exhaustive(),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.notices') }),
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.recall') }),
-      ]),
+    onSettled: refresh,
   });
 
   // An item the change retired, or one retired since, has nothing left to retire.
@@ -141,16 +162,16 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
 }
 
 const refusals: Readonly<Record<string, string>> = {
-  NOT_FOUND: 'Nothing changed: this item is gone.',
-  STALE_VERSION: 'Nothing changed: this item changed after the notice.',
-  NOT_ACTIVE: 'Nothing changed: this item moved to another state after the notice.',
-  NOT_RETIRED: 'Nothing changed: this item moved to another state after the notice.',
-  PINNED_CORE_FULL: 'Nothing changed: the pinned core has no room for the text this brings back.',
+  'not-found': 'Nothing changed: this item is gone.',
+  stale: 'Nothing changed: this item changed after the notice.',
+  'not-active': 'Nothing changed: this item moved to another state after the notice.',
+  'not-retired': 'Nothing changed: this item moved to another state after the notice.',
+  'pinned-full': 'Nothing changed: the pinned space has no room for the text this brings back.',
 };
 
 function describeRefusal(error: unknown): string {
-  const code = readRefusalCode(error);
-  const refusal = code === null ? undefined : refusals[code];
+  const kind = readRefusalKind(error);
+  const refusal = kind === null ? undefined : refusals[kind];
 
   return refusal ?? describePressError('The change did not finish.', error);
 }

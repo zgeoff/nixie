@@ -9,10 +9,12 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { createScreens } from '@heynixie/screens';
+import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createSpending } from '@heynixie/spending';
@@ -26,12 +28,14 @@ import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
+import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
+  NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
   READER_KIND,
@@ -66,7 +70,10 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-    onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+    ],
     ...(parts.passkeyWindowMinutes === undefined
       ? {}
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
@@ -166,6 +173,17 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     onRequestPriced: spending.recordRequest,
+
+    // A thread's first transcript ends none.
+    onTranscriptOpened: async (wired, opened) => {
+      if (opened.endedID !== null) {
+        await web.endTranscript(wired, opened.endedID);
+      }
+    },
+    pages: {
+      subjectType: 'web.page',
+      read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
+    },
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
@@ -173,6 +191,14 @@ export function buildNixieFeatures(
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
     listSurfaces,
+  });
+
+  const web = buildNixieWeb(parts, {
+    search: createKagiSearch(parts.web?.search),
+    secretsService,
+    paid: spending.paidFor('web.search'),
+    threads: assistant.threads,
+    agent: assistant.agent,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -213,6 +239,18 @@ export function buildNixieFeatures(
     readZone,
   });
 
+  const notifications = createNotifications({
+    sources: [ruling.waiting],
+    origin,
+    readZone,
+    batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
+    presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
+  });
+
   const health = createHealth({
     checks: [
       ...(parts.checks ?? []),
@@ -227,7 +265,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
@@ -253,10 +294,12 @@ export function buildNixieFeatures(
       places.feature,
       modelChoice.feature,
       spending.feature,
+      web.feature,
       logExport,
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       ...assistant.features,
       screens.feature,
     ] as const,
@@ -272,20 +315,19 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
-// runtime.
+// The one service runs the sandboxes of the model, of its code, of its scripts, of the previews and
+// of the pages it reads, so all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts' | 'pages'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts].flatMap((user) =>
-    user === undefined ? [] : [user.runtime],
-  );
+  const users = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts, parts.pages];
+  const named = users.flatMap((user) => (user === undefined ? [] : [user.runtime]));
 
   const runtimes = new Set(named);
 
   invariant(
     runtimes.size <= 1,
-    'the model, its code, its scripts and the previews run on one sandbox runtime',
+    'the model, its code, its scripts, the previews and its pages run on one sandbox runtime',
   );
 
   return named[0] ?? null;

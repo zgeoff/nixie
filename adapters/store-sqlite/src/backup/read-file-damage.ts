@@ -5,6 +5,7 @@ import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isSystemError } from './is-system-error.ts';
+import { readLengthIssue } from './read-length-issue.ts';
 
 const checkedRow = z.object({ integrity_check: z.string() });
 const checkedRows = z.array(checkedRow);
@@ -25,6 +26,12 @@ export async function readFileDamage(path: string): Promise<FileDamage | null> {
     // SQLite reads an empty file as a whole database with no tables.
     if (statSync(path).size === 0) {
       return { kind: 'damaged', reason: 'the file is empty' };
+    }
+
+    const lengthIssue = readLengthIssue(path);
+
+    if (lengthIssue !== null) {
+      return { kind: 'damaged', reason: lengthIssue.reason };
     }
   } catch (error) {
     if (isSystemError(error)) {

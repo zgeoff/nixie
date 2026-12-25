@@ -12,6 +12,7 @@ import { LOCKED_SECRETS_STORY } from './locked-secrets-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
+import { NOTIFICATIONS_STORY } from './notifications-story.ts';
 import { PLACES_STORY } from './places-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
@@ -28,12 +29,14 @@ import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
+import { WEB_STORY } from './web-story.ts';
 
 // Every feature's part, each written on a store of its own.
 export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
   SPENDING_STORY,
+  NOTIFICATIONS_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
@@ -60,4 +63,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_STORY,
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
+  WEB_STORY,
 ];

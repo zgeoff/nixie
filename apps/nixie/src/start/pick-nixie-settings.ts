@@ -4,9 +4,12 @@ import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
+import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWebSettings } from './pick-web-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
@@ -46,9 +49,12 @@ type PlanSettings = Pick<
   | 'wakeAfterMs'
   | 'loop'
   | 'keyWarnDays'
+  | 'memory'
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'noticePresenceSeconds'
+  | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
   | 'screensPackageRegistry'
@@ -60,6 +66,9 @@ export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
+
+  // How long nixie must have been off before the assistant hears of it. Left out, 10 minutes.
+  readonly outageNoticeMinutes?: number;
 
   // Null runs the host with no server, as when NIXIE_PORT is unset.
   readonly serve: NixieServeSettings | null;
@@ -90,6 +99,9 @@ export interface NixieSettings extends PlanSettings {
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // What web search and fetch run with. Install reads none of it.
+  readonly web: NixieWebSettings;
 }
 
 export type PickedSettings =
@@ -127,6 +139,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        web: pickWebSettings({}),
         ruleSettings: pickRuleSettings(settings),
       },
     };
@@ -164,6 +177,7 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
@@ -172,6 +186,7 @@ export function pickNixieSettings(
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
+  const memory = pickMemorySettings(settings);
 
   return {
     kind: 'picked',
@@ -187,18 +202,23 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
+      web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(memory === null ? {} : { memory }),
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({
+        noticePresenceSeconds: settings.NIXIE_NOTICE_PRESENCE_SECONDS,
+        noticeBatchSeconds: settings.NIXIE_NOTICE_BATCH_SECONDS,
         screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
         projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
         projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,

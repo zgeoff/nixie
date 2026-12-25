@@ -12,8 +12,8 @@ test('it names only the fields whose words changed', () => {
     ],
     new Map([
       ['To', 'ines'],
-      ['Subject', 'Ferns'],
-      ['Text', 'They came today.'],
+      ['["subject"]', 'Ferns'],
+      ['["text"]', 'They came today.'],
     ]),
   );
 
@@ -27,8 +27,8 @@ test('it sends what the user wrote in a field that has only a form', () => {
       { label: 'Note', edit: { path: ['note'], kind: 'text' } },
     ],
     new Map([
-      ['Code', '4821'],
-      ['Note', ''],
+      ['["code"]', '4821'],
+      ['["note"]', ''],
     ]),
   );
 
@@ -46,7 +46,7 @@ test.each<[string, SchemaDraft, FieldChange[]]>([
   const edits = collectEdits(
     [{ label: 'When', value: 'once on Friday', edit: { path: ['when', 'at'], kind: 'time' } }],
     new Map(),
-    new Map([['When', draft]]),
+    new Map([['["when","at"]', draft]]),
   );
 
   expect(edits).toStrictEqual(expected);

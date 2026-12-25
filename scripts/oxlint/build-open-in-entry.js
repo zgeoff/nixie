@@ -6,6 +6,7 @@ import { holdsPath, pickRepoPath } from './pick-repo-path.js';
 // What Bun offers that opens nothing. A name that is not here is refused, so a new one is too.
 const pureBunNames = new Set([
   'JSONC',
+  'YAML',
   'deepEquals',
   'escapeHTML',
   'hash',
