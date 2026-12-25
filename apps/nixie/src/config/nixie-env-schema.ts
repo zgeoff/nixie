@@ -56,6 +56,10 @@ const minutes = buildSetting('must be a whole number of minutes, 1 or more', (va
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
@@ -295,6 +299,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_CODING_TOOL_WAIT_MS: milliseconds,
   NIXIE_CODING_WAKE_STARTED: wakes,
   NIXIE_CODING_WAKE_JOINED: wakes,
+  NIXIE_NOTICE_PRESENCE_SECONDS: seconds,
+  NIXIE_NOTICE_BATCH_SECONDS: seconds,
   NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
   NIXIE_PROJECTS_PROJECT_BYTES: bytes,
   NIXIE_PROJECTS_TOTAL_BYTES: bytes,

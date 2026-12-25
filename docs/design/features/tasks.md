@@ -121,8 +121,8 @@ Everything else stays as in v1. These are the parts to watch for:
 - The list shows who waits on whom, and the late and skipped times of every task.
 - Threads may wake each other 20 times in a row, until you set another number. After that a message
   arrives without waking.
-- A task may make 100 requests to its model in one turn. The [agent](../core/agent.md) then ends the
-  turn, and the task run fails.
+- A task may make 100 requests to its model in one turn, unless the deployment sets another number.
+  The [agent](../core/agent.md) then ends the turn, and the task run fails.
 - A task may start a task when whoever made it named that tool.
   [A task that starts a task](#a-task-that-starts-a-task) says what the new one may do.
 - A task gets no tool, skill or account that its starter lacks.
@@ -279,7 +279,7 @@ Tasks hands `renderCompaction` on to `agent.modelThreads.use`, which takes it to
   startedBy: { taskID: string; name: string } | null; // the task that started it
   run: { runID; openedAtMs; startedBy; // as tasks.runs gives it
     used: { turns: number;
-      dollars: number | null; // null when nixie knows the price of none of its requests
+      dollars: number | null; // null when a request had no known price and the rest cost nothing
       unpriced: number } } | null; // how many had no known price. null: no task run is open
   waitsFor: { kind: 'card' | 'answer' | 'trigger'; what: string; sinceMs: number | null }[];
   waitedForBy: { taskID: string; name: string }[]; // the tasks that asked this one
@@ -397,9 +397,10 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - When `tasks.create` meets the same name and brief with other settings, its sentence names
   `tasks.change`. Its card shows the settings that it asks for, says that the task is there, and
   names the tools that the task keeps. When you give it another name on the card, it makes a new
-  task with those settings, so asking for `ownNotes` has its effect here too.
+  task with those settings, so a create that asks for `ownNotes` always asks you, also when the task
+  is there.
 - When `tasks.create` gives that task another `when`, it has the effect `tasks.change` too and names
-  the task, so a rule that holds changes of the task holds this one.
+  the task, so your rules about changes of that task apply to this create.
 - When **`tasks.message`, `tasks.send` or `tasks.post`** goes to a one-off between its starts, nixie
   keeps the message, says in `note` that the next start reads it, and gives it to the task after the
   brief. Stopping the task drops it.
@@ -413,10 +414,10 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - **`passed`** joins what `readPassed` gives for each wait the task has had with the starts that
   tasks itself let go, because the task was held or still worked. Time counts those as fired. The
   time of such a start is when the trigger came.
-- Only you may call **`tasks.set-wake-limit`**, so no task and no conversation lets itself run on.
-  tasks keeps the number, and hands it to threads through `readWakeLimit`. [Coding](coding.md) reads
-  it through the same port, because a session and the thread that follows it share the number. While
-  nixie can't read what you set, 20 holds.
+- Only you may call **`tasks.set-wake-limit`**, so a task or the conversation can't let itself run
+  on. Tasks keeps the number, and hands it to threads through `readWakeLimit`. [Coding](coding.md)
+  reads it through the same port, because a session and the thread that follows it share the number.
+  While nixie can't read what you set, 20 holds.
 
 ### The end of a task run
 
@@ -576,8 +577,9 @@ yours.
    you. When the message isn't the answer, the task can ask again.
 3. The report of a task that the asker started counts as its next message.
 4. When the one asked ends for good before it answers, the ask closes, and the task that asked hears
-   why. That wakes it as a message from the one asked would. A one-off ends so with its task run,
-   and any task when it fails or is stopped. This also holds for a start that failed.
+   why. That wakes it as a message from the one asked would, or from the one that stopped it. After
+   a stop or a forget of yours, or a missed only time, it always wakes. A one-off ends so with its
+   task run, and any task when it fails or is stopped. This also holds for a start that failed.
 
 - An ongoing task that ends its turn without a message can still answer later, so the ask stays
   open.
@@ -587,7 +589,8 @@ yours.
 - Nothing ends a wait by time. The task shows as waiting, with whom it asked and since when, and a
   message from you or a stop ends it.
 - An answer past the limit on waking in a row arrives, and the task doesn't wake. The same goes for
-  the news that no answer will come. The task's `problem` says so until your next message wakes it.
+  the news that the one asked finished, failed or ended itself, or that a task or the conversation
+  stopped it. The task's `problem` says so until your next message wakes it.
 
 ### What the assistant hears
 
@@ -629,6 +632,7 @@ await parts.work.begin(tx.wired, threadID, {
 | `tasks.changed`             | which fields, all that the task has now but its places, and what of it your yes covers | the same, as they are now, and the places your yes covers |
 | `tasks.asked`               | the task run, and the ID of whoever was asked                                          |                                                           |
 | `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended                                       |                                                           |
+| `tasks.metered`             | the turns that one request counts as, and its dollars, or null when nixie can't tell   |                                                           |
 | `tasks.run-ended`, extended | the outcome                                                                            | the last error, for a failure                             |
 
 - `tasks.created` and `tasks.changed` each hold the whole of what the task has from then on, so an
@@ -689,9 +693,9 @@ await parts.work.begin(tx.wired, threadID, {
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
-- The pages show the turns and the dollars of a task run as information. When nixie knows the price
-  of only some of its requests, they say "at least" before the amount. When it knows none, they say
-  that the cost is unknown.
+- The pages show the turns and the dollars of a task run. When nixie knows the price of only some of
+  its requests, they say "at least" before the amount. When `dollars` is null, they say that the
+  cost is unknown.
 - At its foot, `/tasks` has a field for how many times in a row threads may wake each other. When
   nixie can't read what you set, the page says that 20 holds until you set it again.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
@@ -730,7 +734,7 @@ readMatchWords?(tx, asked, zone): Promise<string | null>; // on triggers.offer: 
 waits.describe(wired, when); // those words for a card or a page, or null when there are none
 messages.deliver(wired, threadID, name, { …, about: taskThreadID }); // the thread it tells of, for the link
 
-wakeLimit: { times(wired): Promise<number>; tells: string }; // on createThreads. times was a number
+wakeLimit: { times: number | ((wired) => Promise<number>); tells: string }; // on threads.create
 
 fired.dueAtMs; // when the start was due, or null, so the page can give that time
 

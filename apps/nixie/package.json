@@ -36,6 +36,7 @@
     "@heynixie/models": "workspace:*",
     "@heynixie/network": "workspace:*",
     "@heynixie/notebook": "workspace:*",
+    "@heynixie/notifications": "workspace:*",
     "@heynixie/page-reader": "workspace:*",
     "@heynixie/page-text": "workspace:*",
     "@heynixie/places": "workspace:*",

@@ -70,8 +70,8 @@ bun verify browser click --role button --name 'End now'
 
 Queue one of the first two replies, and send a message as the [chat map](feature-chat.md) says. The
 first proposes a lasting rule. The second proposes a mandate whose rule holds a condition. Then
-queue the last reply, for the turn that your answer starts, and press "Approve" on the card in
-`/approvals`:
+queue the last reply, for the turn that your answer starts. On the card in `/approvals`, press
+"Apply the rule change" for the rule, or "Start the mandate" for the mandate:
 
 ```wringer
 bun verify action script-reply --rule-write '{"name":"forget notes","ruling":"allow","effects":["notebook.forget"]}' --text 'The rule waits for your approval.'
@@ -83,8 +83,8 @@ To check the condition, open the rule under its mandate, and test `memory.rememb
 `{"text":"The user keeps bees.","subject":"owner"}` in "Input, as a JSON object".
 
 To open a card that gives a task its rules, queue the reply below and send a message. The card pops
-up in the conversation, and waits in `/approvals` too. Press "Approve" on it, then "Undo" on the
-same card to take the rules back:
+up in the conversation, and waits in `/approvals` too. Press "Let the task run without asking" on
+it, then "Undo" on the same card to take the rules back:
 
 ```wringer
 bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","ongoing":true,"actions":["notebook_forget"]}' --text 'The offer waits for your approval.'

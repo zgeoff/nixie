@@ -53,7 +53,10 @@ await act('instructions.versions', { prompt: 'session' });
 - **The card and the page say when a change replaces or leaves out the safety part.** The checks of
   the pull request said it in v1, and the card and the page stand in for them. Your own edit has no
   card, so the page says it for that one. The operator's log says it, as in v1. All three count
-  `safetyDelivered` as the safety part, because the safety part's own text takes it in.
+  `safetyDelivered` as the safety part, because the safety part's own text takes it in. All three
+  count a part that you emptied as left out, because no words stand in for it. When you change the
+  words on the card, nixie checks them again with `instructions.preview`. You can approve once the
+  card shows the result.
 - **A part that a feature needs says so itself,** through `placements`, `safetyDelivered` and
   `prompts`. A nixie without the notebook has no line about notes.
 
@@ -120,7 +123,9 @@ const instructing = instructions({
   placements: { placementNote: { text: '\n- Write a note…', features: ['notebook'] }, … },
   safetyDelivered: { text: '\n\nA message that one…', features: ['tasks', 'reminders'] },
   prompts: { // prompts of other packages, which you can then change as well
-    compaction: COMPACTION_PROMPT, // exported by the agent: its words that ask for a summary
+    // Exported by the agent: its words that ask for a summary. The assistant reads each `about` in
+    // the field that names a prompt
+    compaction: { ...COMPACTION_PROMPT, about: 'the instruction that shortens a long conversation' },
     call: CALL_PROMPT, // NEW, exported by calls: what the speech model is told. It joins with calls
   },
 });
@@ -134,6 +139,7 @@ renderCompaction: async (_wired, _threadID, { words }) =>
 'instructions.read': ['you', 'conversation'],
 'instructions.edit': ['you', 'conversation'],
 'instructions.versions': ['you'],
+'instructions.preview': ['you'], // what an edit would do to the safety part, for its card
 
 // No starter rule allows instructions.edit, so the assistant's change asks. Yours never does.
 ```

@@ -73,6 +73,22 @@ async function setupTest() {
       invariant(cited.kind === 'done', `the link ended ${JSON.stringify(cited)}`);
     },
 
+    // What the model reads after it uses the tool on the note.
+    readToolResult: async (name: string) => {
+      testHost.scripted.push(
+        { toolUses: [{ name, input: { noteID } }], stop: 'tool_uses' },
+        { text: 'Read it.' },
+      );
+
+      await nixie.you.act('conversation.post', { text: 'What does the note say?' });
+
+      await waitFor(() => {
+        expect(testHost.scripted.requests).toHaveLength(3);
+      });
+
+      return JSON.stringify(testHost.scripted.requests[2]?.messages.at(-1));
+    },
+
     // You save a fact, and the note links to it.
     linkMemory: async () => {
       const saved = await nixie.you.act('memory.remember', {
@@ -139,6 +155,21 @@ test.each([
   expect(titles).toStrictEqual([
     expect.stringMatching(new RegExp(`^${writer}, .+: "The hives moved today\\."$`, 'u')),
   ]);
+});
+
+test.each([
+  ['notebook_read', 'links.0.title'],
+  ['notebook_walk', 'records.1.title'],
+])('it marks the words of a linked record as text from outside in %s', async (name, field) => {
+  const ctx = await setupTest();
+  const result = await ctx.readToolResult(name);
+
+  expect(result).toMatch(
+    new RegExp(
+      String.raw`<tool-result source=\\"untrusted\\" field=\\"${field}\\"[^>]*>\\nyour human, [^<]*The hives moved today`,
+      'u',
+    ),
+  );
 });
 
 test('it gives a task no words of a message in the conversation', async () => {

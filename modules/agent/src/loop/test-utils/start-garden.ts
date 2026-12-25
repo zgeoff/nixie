@@ -75,6 +75,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   let facts: GardenStart = {
     persona: options.persona ?? 'You tend a garden.',
+    systemRest: options.systemRest ?? '',
     appVersion: options.appVersion ?? '2.0.0',
     outage: options.outage ?? null,
     hasPlanting: options.hasPlanting ?? false,
@@ -101,11 +102,9 @@ export async function startGarden(options: GardenOptions = {}) {
       wakeLimit: { times: 20, tells: 'bed' },
     });
 
-    const guests = options.guests;
-
     const running = createAgentService<unknown>({
       harness: pickGardenHarness(options, options.provider ?? scripted.provider),
-      ...(guests === undefined ? {} : { guest: guests.guest }),
+      ...(options.guests === undefined ? {} : { guest: options.guests.guest }),
       model: {
         readModel: async (_wired, asked) => {
           await hooks.choosing?.();
@@ -212,7 +211,7 @@ export async function startGarden(options: GardenOptions = {}) {
       ...garden,
       running,
       outbox: service.outbox,
-      services: [service, running, ...(guests === undefined ? [] : [guests.service])],
+      services: [service, running, ...(options.guests ? [options.guests.service] : [])],
     };
   };
 

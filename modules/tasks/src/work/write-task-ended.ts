@@ -18,7 +18,7 @@ export async function writeTaskEnded(
 
   await parts.waits.stop(tx.wired, taskID);
 
-  await writeAskedEnded(tx, parts, taskID, state);
+  await writeAskedEnded(tx, parts, taskID, { state, stopperThreadID: null });
 
   await tx.append({ kind: TASK_KINDS.ended, subject, clear: { state } });
   await tx.withdrawQuestions(subject);

@@ -430,6 +430,8 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of coding.session
         readonly codingID: string;
+
+        // field: outside-text
         readonly messageID: string;
       };
       readonly refusal:
@@ -1191,6 +1193,29 @@ declare module '@heynixie/contract' {
           readonly isUsed: boolean;
           readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
         }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Says what an edit of a prompt would do to its safety part, without changing the prompt.
+    // effects: instructions.preview
+    readonly 'instructions.preview': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
+      readonly output: {
+        readonly safety: string | null;
       };
       readonly refusal: never;
     };
@@ -4732,6 +4757,50 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Sets or clears quiet hours, in which only what is urgent alerts.
+    // effects: notifications.change-settings
+    readonly 'notifications.change-settings': {
+      readonly input: {
+        readonly quietHours: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Reads whether this browser gets notifications, and your quiet hours.
+    // effects: notifications.read
+    readonly 'notifications.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly publicKey: string | null;
+        readonly isOn: boolean;
+        readonly quietHours: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Turns notifications on for this browser.
+    // effects: notifications.turn-on
+    readonly 'notifications.turn-on': {
+      readonly input: {
+        readonly endpoint: string;
+        readonly keys: {
+          readonly p256dh: string;
+          readonly auth: string;
+        };
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly code: 'no-session';
+      };
+    };
+
     // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.
     // effects: places.block
     readonly 'places.block': {
@@ -5277,7 +5346,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more always goes on a card for {{ owner.name }}. A rule change can't be undone, so change the rule again instead.
+    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule that {{ owner.name }} wrote lets you make it without asking. A rule change can't be undone, so change the rule again instead.
     // effects: rules.change
     readonly 'rules.change': {
       readonly input: {
@@ -5950,7 +6019,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
+    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. Unless a rule that {{ owner.name }} wrote lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
     // effects: rules.propose-mandate
     readonly 'rules.propose-mandate': {
       readonly input: {
@@ -6108,10 +6177,31 @@ declare module '@heynixie/contract' {
           readonly rule: string;
         }[];
       };
-      readonly refusal: {
-        readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'zone_unknown';
-        readonly message: string;
-      };
+      readonly refusal:
+        | {
+            readonly code: 'invalid_condition';
+            readonly message: string;
+            readonly faults: readonly string[];
+          }
+        | {
+            readonly code: 'expires_past';
+            readonly message: string;
+
+            // field: time
+            readonly nowMs: number;
+          }
+        | {
+            readonly code: 'expires_beyond_max';
+            readonly message: string;
+            readonly maxHours: number;
+
+            // field: time
+            readonly latestAtMs: number;
+          }
+        | {
+            readonly code: 'zone_unknown';
+            readonly message: string;
+          };
     };
 
     // Returns the times that a card offers when you put it off.

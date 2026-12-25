@@ -41,7 +41,10 @@ export async function writeRunEnded(
   }
 
   // What each task whose question is still open hears of the run.
-  const asked = end.outcome === 'failed' ? 'failed' : 'finished';
+  const asked = {
+    state: end.outcome === 'failed' ? 'failed' : 'finished',
+    stopperThreadID: null,
+  } as const;
 
   if (isThreadOver) {
     // The next start is on a thread that never heard the question.

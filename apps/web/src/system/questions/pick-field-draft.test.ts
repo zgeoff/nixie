@@ -28,7 +28,7 @@ test.each<Row>([
   {
     name: 'words the user wrote',
     field: { label: 'Text', value: 'They came.', edit: { path: ['text'], kind: 'text' } },
-    drafts: new Map([['Text', 'They came today.']]),
+    drafts: new Map([['["text"]', 'They came today.']]),
     isEditing: true,
     expected: 'They came today.',
   },
@@ -56,7 +56,7 @@ test.each<Row>([
   {
     name: 'what the user wrote in a field that has only a form',
     field: { label: 'Code', edit: { path: ['code'], kind: 'text' } },
-    drafts: new Map([['Code', '4821']]),
+    drafts: new Map([['["code"]', '4821']]),
     isEditing: false,
     expected: '4821',
   },

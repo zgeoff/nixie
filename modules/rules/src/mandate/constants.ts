@@ -31,10 +31,24 @@ export const mandateInputSchema = z.strictObject({
   until: field.time().exactOptional(),
 });
 
-export const mandateRefusalSchema = z.object({
-  code: z.enum(['invalid_condition', 'expires_past', 'expires_beyond_max', 'zone_unknown']),
+const invalidConditionSchema = z.object({
+  code: z.literal('invalid_condition'),
   message: z.string(),
+  faults: z.array(z.string()),
 });
+
+// message is for the caller that can propose again, such as the assistant. A page words the rest itself.
+export const mandateRefusalSchema = z.discriminatedUnion('code', [
+  invalidConditionSchema,
+  z.object({ code: z.literal('expires_past'), message: z.string(), nowMs: field.time() }),
+  z.object({
+    code: z.literal('expires_beyond_max'),
+    message: z.string(),
+    maxHours: z.number(),
+    latestAtMs: field.time(),
+  }),
+  z.object({ code: z.literal('zone_unknown'), message: z.string() }),
+]);
 
 const writtenRuleSchema = ruleWordsSchema.extend({ rule: z.string() });
 

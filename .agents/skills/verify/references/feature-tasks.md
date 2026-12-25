@@ -6,7 +6,8 @@ user can read, message, change and stop it on its own page.
 ## Sub-features
 
 - tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report.
-  The user can pause all of nixie there, and set the number of `wake-limit` at its foot.
+  The user can pause all of nixie there, and set how many times in a row tasks may wake each other,
+  at its foot.
 - task-page: the page of one task has its brief, its thread, and a box to write to it. "Waiting for
   its next start" lists what a one-off was sent between its starts. "Change" opens a form.
 - past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
@@ -23,8 +24,9 @@ user can read, message, change and stop it on its own page.
 - asking: a task asks another task or the conversation, waits, and goes on with the next message
   from the one it asked. When a one-off ends without an answer, the task that asked hears why.
 - wake-limit: the user sets how many times in a row the conversation and tasks may wake each other.
-  A message past that number arrives and wakes nobody. Can't be driven: the line that the number
-  can't be read, because no command damages a stored setting.
+  A message past that number arrives without waking its receiver, and nixie tells the conversation.
+  Can't be driven: the line that the number can't be read, because no command damages a stored
+  setting.
 - used: the task's page and `/tasks/ended` show the turns and the cost of a task run. A model with
   no price gives "cost unknown".
 - ongoing: a task that keeps one thread, and rests until a message comes.
@@ -70,23 +72,32 @@ Queue what each task does with `--as` and the task's name. For the question, use
 with
 `--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]}'`.
 For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Quay log". Give each a
-`--text` too. Then queue the last reply, and move the clock to the hour:
+`--text` too. Then queue the last two replies, and move the clock to the hour. The one without
+`--as` is for the conversation, because the report of "Moon tables" wakes it:
 
 ```wringer
 bun verify action script-reply --as 'Quay log' --text 'The moon is full.'
+bun verify action script-reply --text 'Noted.'
 bun verify action advance-to-task --name 'Quay log'
 bun verify browser goto /tasks/ended
 bun verify browser snapshot --until-text 'The moon is full.'
 ```
 
 The line of the task run says "cost unknown" after its turns, because the scripted model has no
-price until the user types one in, as the [models map](feature-models.md) says. With a price typed
-in before the task starts, it gives an amount.
+price until the user types one in. To see an amount, do this before the task starts:
+
+1. On `/models`, open "Models and prices" under "Your own model server", and press "Add a model".
+2. Fill in "ID, as the provider writes it", "Context window, in tokens", and "Input" and "Output"
+   under "Price, in dollars for a million tokens". Give a high price, such as 1000 and 2000, because
+   a scripted turn is short. Press "Save it".
+3. In the "Tasks" form, focus "Model" by its ref, and choose the new model with
+   `browser press End --ref <ref>`. Press "Use it".
 
 For `wake-limit`, type 1 into "Times in a row they may wake each other" at the foot of `/tasks`, and
 press "Save". Expect: "Saved.", and 1 in the field after a reload. A 0 there turns "Save" off. Queue
-the question and the answer again, and one more reply without `--as`, because the conversation wakes
-to hear that the number was passed. Move the clock to the next hour. The question wakes "Moon
+the question and the answer again, and two more replies without `--as`, because the conversation
+wakes twice: to hear that the number was passed, and for the report of "Moon tables". Run
+`bun verify action advance-to-task --name 'Quay log'` for the next hour. The question wakes "Moon
 tables", and its answer doesn't wake "Quay log". The page of "Quay log" shows the answer, and says
 that too many messages in a row had woken it. Queue its report with `--as`, and send it a message
 from its page. It then goes on. Set the number back to 20.
@@ -105,6 +116,14 @@ takes a tap. To see the task work before the yes, run `action advance-to-task --
 once, because its first task run takes the `reply` in the JSON. Then queue a `notebook_forget` of a
 note with `--as 'Tidy notes'`, and run `advance-to-task` again. The task asks about that one action.
 Press "Approve" on the card of the task, and the same action in its next task run asks nothing.
+
+For the card of a task that is there already, write a rule for `tasks.create` at `/rules/new`, as
+the [rules map](feature-rules.md) says. Choose "Ask me first" before the first save, because a move
+away from "Refuse it" takes a passkey: on "What nixie does", press `End`, then `ArrowUp`. Queue a
+`tasks_create` with the name and brief of an open task, another `when` and a tool, and send a
+message. On `/approvals`, press "Create a task". The card says "Already there", and lists the new
+start, "Tools it keeps" and the "Tools" asked for. Queue one more reply, and press "Approve". The
+task has the new start, and no second task is there.
 
 For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
 no, and the next task run asks about that tool and nothing else. A new brief brings no card.

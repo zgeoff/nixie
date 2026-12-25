@@ -147,16 +147,20 @@ test('it shows each rule on the card in plain words, with its condition and its 
     kind: 'drawn',
     version: expect.any(String),
     value: {
-      sentence: 'Act without asking until Tue 4 Mar 2031 at 00:00 (Australia/Sydney): Notes today',
+      sentence:
+        'Allow notebook.write when it can be undone. Allow notebook.tag, when its condition holds. Allow notebook.read.',
       fields: [
+        { label: 'Title', value: '"Notes today"' },
         { label: 'Ends', value: 'Tue 4 Mar 2031 at 00:00 (Australia/Sydney)' },
         { label: 'Rule 1', value: 'Allow notebook.write when it can be undone.' },
         { label: 'Rule 2', value: 'Allow notebook.tag, when its condition holds.' },
-        { label: 'Rule 2 condition', value: 'now.getHours("UTC") < 17' },
-        { label: 'Rule 2 note', value: 'Only before five.' },
+        { label: 'Rule 2 condition', value: 'the hour in UTC is before 17' },
+        { label: 'Rule 2 condition as written', value: 'now.getHours("UTC") < 17' },
+        { label: 'Rule 2 note by nixie', value: 'Only before five.' },
         { label: 'Rule 3', value: 'Allow notebook.read.' },
-        { label: 'Rule 3 note', value: 'Read before adding an entry.' },
+        { label: 'Rule 3 note by nixie', value: 'Read before adding an entry.' },
       ],
+      approveLabel: 'Start the mandate',
     },
   });
 });
@@ -337,7 +341,10 @@ test('it refuses an expiry in the past, and asks nobody', async () => {
         code: 'expires_past',
         message:
           'That end has passed: it is 2031-03-03T11:00:00+11:00 now. Propose the mandate again with a later until, or leave until out for the next midnight.',
+        nowMs: Date.parse('2031-03-03T00:00:00Z'),
       },
+      sentence:
+        'That end has passed: it is 2031-03-03T11:00:00+11:00 now. Propose the mandate again with a later until, or leave until out for the next midnight.',
     },
     open: [],
   });
@@ -359,7 +366,11 @@ test('it refuses an expiry beyond the longest mandate and names the latest end',
       code: 'expires_beyond_max',
       message:
         'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T11:00:00+11:00.',
+      maxHours: 24,
+      latestAtMs: Date.parse('2031-03-04T00:00:00Z'),
     },
+    sentence:
+      'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T11:00:00+11:00.',
   });
 });
 
@@ -378,6 +389,7 @@ test('it refuses a condition that fails its check, naming the rule', async () =>
     kind: 'refused',
     refusal: {
       code: 'invalid_condition',
+      faults: [expect.stringMatching(/^rules\.2\.condition: /u)],
       message: expect.stringMatching(
         /^nixie can't use this mandate: rules\.2\.condition: .+\. Fix each fault and propose it again\. /u,
       ),

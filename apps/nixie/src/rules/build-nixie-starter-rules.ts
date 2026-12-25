@@ -110,6 +110,12 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
     },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
+    },
   ];
 }
 
