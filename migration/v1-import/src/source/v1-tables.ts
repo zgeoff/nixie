@@ -9,8 +9,17 @@ export type V1TableHome =
 
 export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1TableHome>([
   ['actions', { kind: 'feature', feature: 'history' }],
-  ['backup_notices', { kind: 'no-feature-yet', feature: 'backup' }],
-  ['backup_sets', { kind: 'no-feature-yet', feature: 'backup' }],
+  [
+    'backup_notices',
+    { kind: 'lapsed', reason: 'what v1 said about its own backups, which stay where they are' },
+  ],
+  [
+    'backup_sets',
+    {
+      kind: 'lapsed',
+      reason: 'the list of v1 backups, which v2 can not open; they stay where they are',
+    },
+  ],
   [
     'budget_charges',
     {
@@ -101,7 +110,10 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['notebook_versions', { kind: 'feature', feature: 'notebook' }],
   ['oauth_clients', { kind: 'feature', feature: 'google' }],
   ['passkeys', { kind: 'feature', feature: 'devices' }],
-  ['pause_exemptions', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
+  [
+    'pause_exemptions',
+    { kind: 'lapsed', reason: 'what a v1 pause let through; the import reads no paused v1' },
+  ],
   ['personas', { kind: 'feature', feature: 'instructions' }],
   ['phone_send_claims', { kind: 'feature', feature: 'texts' }],
   ['phone_texts', { kind: 'feature', feature: 'texts' }],
@@ -126,12 +138,18 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['push_subscriptions', { kind: 'not-supported', feature: 'sign-in' }],
   ['record_attachments', { kind: 'feature', feature: 'history' }],
   ['records', { kind: 'feature', feature: 'history' }],
-  ['recoveries', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
+  [
+    'recoveries',
+    { kind: 'derived', reason: 'v1 list of its restores, whose records come across as history' },
+  ],
   ['refusals', { kind: 'not-supported', feature: 'sign-in' }],
   ['reminder_moves', { kind: 'feature', feature: 'reminders' }],
   ['reminder_versions', { kind: 'feature', feature: 'reminders' }],
   ['reminders', { kind: 'feature', feature: 'reminders' }],
-  ['rule_exports', { kind: 'no-feature-yet', feature: 'the definitions repo' }],
+  [
+    'rule_exports',
+    { kind: 'lapsed', reason: 'v1 records of its exports to Git; v2 has no such repository' },
+  ],
   ['rule_fires', { kind: 'feature', feature: 'rules' }],
   ['rule_revisions', { kind: 'feature', feature: 'rules' }],
   ['rule_versions', { kind: 'feature', feature: 'rules' }],
@@ -210,7 +228,10 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['suggested_rule_answers', { kind: 'feature', feature: 'rules' }],
   ['suggested_rule_checks', { kind: 'feature', feature: 'rules' }],
   ['suggested_rule_groups', { kind: 'feature', feature: 'rules' }],
-  ['task_definition_exports', { kind: 'no-feature-yet', feature: 'the definitions repo' }],
+  [
+    'task_definition_exports',
+    { kind: 'lapsed', reason: 'v1 records of its exports to Git; v2 has no such repository' },
+  ],
   ['task_definition_versions', { kind: 'feature', feature: 'tasks' }],
   ['task_messages', { kind: 'feature', feature: 'tasks' }],
   ['task_runs', { kind: 'feature', feature: 'tasks' }],
@@ -224,9 +245,18 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['trigger_definitions', { kind: 'feature', feature: 'reminders' }],
   ['trigger_keys', { kind: 'feature', feature: 'reminders' }],
   ['trigger_sources', { kind: 'feature', feature: 'reminders' }],
-  ['turn_input_captures', { kind: 'no-feature-yet', feature: 'model turn captures' }],
-  ['turn_input_misses', { kind: 'no-feature-yet', feature: 'model turn captures' }],
-  ['turn_inputs', { kind: 'no-feature-yet', feature: 'model turn captures' }],
+  [
+    'turn_input_captures',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
+  [
+    'turn_input_misses',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
+  [
+    'turn_inputs',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
   ['vault_entries', { kind: 'feature', feature: 'vault' }],
   ['vault_groups', { kind: 'feature', feature: 'vault' }],
   ['vault_key_marks', { kind: 'feature', feature: 'vault' }],

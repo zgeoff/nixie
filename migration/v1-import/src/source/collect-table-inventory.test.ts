@@ -27,6 +27,21 @@ test.each([
   expect(inventory).toStrictEqual({ entries: [{ table, rows, ...expected }], refusals: [] });
 });
 
+test('it leaves a table waiting only for a feature that v2 has not ported', () => {
+  const waiting = [...v1Tables].flatMap(([table, home]) =>
+    home.kind === 'no-feature-yet' ? [table] : [],
+  );
+
+  expect(waiting.toSorted()).toStrictEqual([
+    'moment_links',
+    'moment_reflections',
+    'moment_texts',
+    'moments',
+    'stored_credentials',
+    'wallet_purchases',
+  ]);
+});
+
 test('it lists every table of the source once, in name order', () => {
   const inventory = collectTableInventory(
     new Map([
