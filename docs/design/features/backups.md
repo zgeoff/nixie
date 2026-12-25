@@ -206,20 +206,14 @@ when you resume, and the read still answers.
 
 ## How it's built
 
-The schedule, both operations, the health check, the job's `run` and `fetch`, and the restore are
-built, with their tests. These steps are left:
-
-1. Add `notice` to `backups.read`, and draw each module's `Notice` in the web shell.
-2. Add the web module: the notice, the line before a forget and the line after it.
-3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
-4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).
-5. Start the local nixie of `bun verify` with a backup folder, and add an action that has the job
-   make one pass into a repository on disk.
-6. Have `backups.check` say when the last good backup was, for the Health page.
+The feature and its job are built, with their tests, and `bun verify` starts a local nixie with a
+backup folder and a job that ships into a repository on disk. The list of tasks to check after a
+restore is left, in the web module of [tasks](tasks.md). The [deployment](deployment.md) builds the
+job's image, and the [Health](health.md) page shows the line that `backups.check` writes.
 
 `backups.waiting` is built too, and nothing uses it.
 
-Port these v1 tests:
+These v1 tests are ported:
 
 - `backup-notice.test.tsx`, `format-forget-backup.test.ts` and `pause-banner.test.tsx` in
   `apps/web/src/components/`

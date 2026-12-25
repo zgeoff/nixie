@@ -57,16 +57,16 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
     level: 'info',
   });
 
-  const repositories = openRepositories(read.settings, io.startRestic, args.command);
+  const open = () => openRepositories(read.settings, io.startRestic, args.command);
 
   try {
     return await match(args)
-      .with({ command: 'run' }, () => runLoggedPublish(repositories, read.settings, log))
+      .with({ command: 'run' }, () => runLoggedPublish(open(), read.settings, log))
       .with({ command: 'loop' }, () => runPublishLoop(read.settings, io, log))
-      .with({ command: 'snapshots' }, () => writeSnapshotLines(repositories, io))
+      .with({ command: 'snapshots' }, () => writeSnapshotLines(open(), io))
       .with({ command: 'fetch' }, (fetch) =>
         runLoggedFetch(
-          repositories,
+          open(),
           {
             to: fetch.to,
             dataSnapshotID: fetch.dataSnapshotID,

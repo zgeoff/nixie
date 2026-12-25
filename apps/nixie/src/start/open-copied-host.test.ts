@@ -441,3 +441,33 @@ test('it ends no session when a failed upgrade is put back, and starts with no h
     status: { kind: 'done', value: { holds: [] } },
   });
 });
+
+test('it starts held when nixie ran and wrote after the failed upgrade that is put back', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startNixie('live');
+
+  await nixie.stop({ graceMs: 0 });
+
+  await ctx.startUpgraded('live', () => {
+    throw new Error('cut inside the migration');
+  });
+
+  const [copy] = ctx.readUpgradeCopies('live');
+
+  invariant(copy !== undefined, 'the cut upgrade left no copy');
+
+  const older = await ctx.startNixie('live');
+
+  await signInDevice(older, 'kitchen tablet');
+
+  await older.stop({ graceMs: 0 });
+
+  const putBack = await ctx.restore(join('live', copy.name), 'live');
+  const after = await ctx.startNixie('live');
+  const status = await after.you.act('kernel.status', {});
+
+  expect({ putBack, status }).toMatchObject({
+    putBack: { kind: 'restored', isHeld: true },
+    status: { kind: 'done', value: { holds: [{ reason: 'kernel.restored' }] } },
+  });
+});

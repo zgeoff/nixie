@@ -91,8 +91,8 @@ you add `--set-store-aside` to the command.
 - The first copy holds no message, because nixie makes it before you write one.
 - `ship-backup` moves nixie's clock a minute, so nixie can make the next copy right after it.
 - The job runs on this machine's clock, which `advance-clock` never moves. Tell two backups apart by
-  their `set`, because their times are close. The job keeps one backup of the data for each hour, so
-  of those shipped within one real hour, storage keeps only the oldest and the newest.
+  their `set`, because their times are close. Storage keeps the newest data backup of each real
+  hour, and the oldest one of all. When you ship three within one real hour, the middle one goes.
 - After a restore, the page can show the notice of a backup that failed before the restored copy was
   made.
 - A preview makes no backup, and neither does `local` without `NIXIE_VERIFY_BACKUPS=1`. The line

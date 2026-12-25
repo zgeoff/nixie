@@ -639,6 +639,23 @@ test('it gives a notice of a backup that nobody took for an interval, until stor
   ]);
 });
 
+test('it calls no backup late while a restored nixie waits for the resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.writeRestored('older-copy');
+
+  ctx.advanceHours(1);
+
+  const held = await ctx.read();
+
+  await ctx.resume();
+
+  const resumed = await ctx.read();
+
+  expect([held, resumed]).toMatchObject([{ notice: null }, { notice: { cause: 'late' } }]);
+});
+
 test('it gives a notice of a failed backup, also while the next one waits', async () => {
   const ctx = await setupTest();
 

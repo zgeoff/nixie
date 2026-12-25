@@ -142,8 +142,8 @@ days.
    ```
 
    Expect: a log line with `"event":"backup.fetched"`. To go back further, add
-   `--data-snapshot <snapshot_id>` with the whole ID from the list. The newest keys open that
-   snapshot, so what you forgot since then stays forgotten.
+   `--data-snapshot <snapshot_id>` with the whole ID from the list. The fetch still takes the newest
+   keys, so what you forgot after that snapshot stays forgotten.
 
 4. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
    `<backup_folder>`.
@@ -199,7 +199,8 @@ after the backup comes back.
 ## Go forward to a later backup
 
 After a restore, you can still go to a backup that nixie took after the one you restored, until you
-resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folder first, then:
+resume nixie. [Fetch it from storage](#fetch-a-backup-from-storage) into a folder first, then take
+these steps:
 
 1. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose name
    starts with the store's. nixie refuses a later backup while the restored store is in place.

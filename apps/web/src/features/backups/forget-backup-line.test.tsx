@@ -50,6 +50,28 @@ test('it never calls a forget complete from an answer that came before the forge
   expect(line).toHaveTextContent(/^Key backups: pending\./u);
 });
 
+test('it asks again for a forget while a read from before the forget is still on its way', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.hold('backups.read');
+
+  const rendered = ctx.open();
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual([
+      'backups.read',
+      'backups.read',
+    ]);
+  });
+});
+
 test('it says complete once storage received the backup, with no reload', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();

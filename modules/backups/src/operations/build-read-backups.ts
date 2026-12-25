@@ -7,6 +7,7 @@ import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import { pickNotice } from '../reads/pick-notice.ts';
 import type { BackupsMemory } from '../round/types.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
 import { readSet } from '../state/read-set.ts';
 import type { BackupsScope, NumberedSet } from '../types.ts';
@@ -74,6 +75,8 @@ export function buildReadBackups(
         above: answered?.set ?? 0,
       });
 
+      // A restored store stages nothing until the resume, so nothing of it can be late.
+      const isRestored = await readIsRestored(tx);
       const check = await readLastCheck(tx);
       const failure = await readFailure(tx, answered);
       const forget = await readForgetInBackups(tx, deps.memory);
@@ -89,7 +92,7 @@ export function buildReadBackups(
           nowMs: tx.nowMs,
           everyMs: deps.everyMs,
           answered,
-          firstUnanswered,
+          firstUnanswered: isRestored ? null : firstUnanswered,
         }),
       } as const);
     },
