@@ -1,11 +1,11 @@
 import { isListed } from '../lists/is-listed.ts';
 import { buildShownSkill } from '../state/build-shown-skill.ts';
-import type { GateDecision, ListedGateQuery, ListedSkill } from '../types.ts';
+import type { AnySkill, GateDecision, ListedGateQuery } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
 export interface SkillsGateOptions {
   // the skills in force, from the committed state
-  readonly list: () => readonly ListedSkill[];
+  readonly list: () => readonly AnySkill[];
 
   // fences a skill's text as text from outside nixie, as the tool surface fences a result
   readonly renderOutsideText: (text: string) => string;
@@ -20,9 +20,7 @@ export function skillsGate(
 }
 
 function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): GateDecision {
-  const held = new Set(
-    query.seenItems.map((shownItem) => shownItem.slice(0, shownItem.lastIndexOf('@'))),
-  );
+  const held = new Set(query.seenItems.map(pickSkillPart));
 
   const covering = options
     .list()
@@ -30,7 +28,7 @@ function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): G
       (skill) =>
         isListed(query.listed, skill) &&
         skill.coveredTools.includes(query.toolName) &&
-        !held.has(`skills:${skill.item.id}`),
+        !held.has(pickSkillPart(buildShownSkill(skill))),
     );
 
   if (covering.length === 0) {
@@ -42,7 +40,12 @@ function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): G
   return {
     kind: 'stop',
     text: shown.text,
-    sources: shown.shown.map((skill) => skill.item),
+    sources: shown.shown.flatMap((skill) => skill.item ?? []),
     shownItems: shown.shown.map((skill) => buildShownSkill(skill)),
   };
+}
+
+// A shown item without its version.
+function pickSkillPart(shownItem: string): string {
+  return shownItem.slice(0, shownItem.lastIndexOf('@'));
 }

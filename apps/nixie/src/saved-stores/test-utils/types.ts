@@ -32,6 +32,12 @@ interface StoryUpload {
   readonly bytes: Uint8Array;
 }
 
+export interface StoryScreen {
+  // Waits for the region to show a page, and gives the ID that the page shows under.
+  readonly readShownID: (region: string) => Promise<string>;
+  readonly close: () => void;
+}
+
 export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
@@ -63,6 +69,9 @@ export interface StoryNixie {
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+
+  // Holds the screen of a signed-in session open, as its page does.
+  readonly followScreen: (sessionID: string, screenID: string) => StoryScreen;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

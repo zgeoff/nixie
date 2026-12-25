@@ -60,6 +60,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_SEARCH_PRICE_MICROS: '15000',
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
+    NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm/',
+    NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+    NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
     PATH: '/usr/bin',
   });
 
@@ -132,6 +135,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://search.example/v2',
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
+      NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
   });
 });
@@ -315,6 +321,18 @@ test.each([
   ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3651d', 'must be a duration from 1m to 3650d, such as 15m'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'http://packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'https://me:word@packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  ['NIXIE_PROJECTS_PROJECT_BYTES', '256MiB', 'must be a whole number of bytes above 0'],
+  ['NIXIE_PROJECTS_TOTAL_BYTES', '0', 'must be a whole number of bytes above 0'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

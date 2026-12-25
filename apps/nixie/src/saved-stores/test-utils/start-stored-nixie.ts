@@ -34,6 +34,7 @@ import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryPages } from './build-story-pages.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { followStoryScreen } from './follow-story-screen.ts';
 import { openStoryScripts } from './open-story-scripts.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
@@ -68,6 +69,7 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly devices: StoryNixie['devices'];
+      readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -266,6 +268,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     devices: () => nixie.built.devices,
+    followScreen: (sessionID, screenID) =>
+      followStoryScreen(
+        nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
+        sessionID,
+        screenID,
+      ),
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

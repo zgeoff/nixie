@@ -27,6 +27,7 @@ import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { SCREEN_KIND } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -125,6 +126,32 @@ async function setupTest() {
 
     signIn,
     buildClient,
+
+    // Signs a wall screen in, as the code that you made for it does.
+    signInScreen: async (nixie: NixieHost) => {
+      const device = await signInDevice(nixie, 'hall tablet', SCREEN_KIND);
+
+      const wire = createORPCClient<ContractClient>(
+        buildRPCLink({
+          baseURL: 'http://nixie.test',
+          fetch: send,
+          headers: { [clientHeaderName]: 'test-page', authorization: `Bearer ${device.token}` },
+        }),
+      );
+
+      return {
+        client: buildClient(device.token),
+
+        // How nixie answers the screen's call of an operation, whatever its name.
+        tryOperation: async (operation: string) => {
+          const tried = await toSettledResult(
+            wire.operations.act({ operation, input: {}, clientActionID: `try-${operation}` }),
+          );
+
+          return tried.status === 'rejected' ? readErrorStatus(tried.reason) : tried.value.kind;
+        },
+      };
+    },
 
     // Adds a passkey on the browser that the host's code signed in.
     addPasskey: async (client: NixieClient) => {
@@ -347,6 +374,47 @@ test("it answers each signed-in browser on its own session's capability", async 
   await laptop.client.list({});
 
   expect(actingAs).toStrictEqual([phone.sessionID, laptop.sessionID]);
+});
+
+test('it lets a wall screen run its own four operations and no other', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const screen = await ctx.signInScreen(nixie);
+  const phone = await ctx.signIn(nixie, 'phone');
+  const own = await screen.client.list({});
+  const yours = await phone.client.list({});
+
+  const ownNames = own.operations.map((listed) => listed.operation).toSorted();
+
+  const others = yours.operations
+    .map((listed) => listed.operation)
+    .filter((name) => !ownNames.includes(name));
+
+  const answers = await Promise.all(others.map((operation) => screen.tryOperation(operation)));
+
+  expect({ ownNames, others: others.length > 50, answers: [...new Set(answers)] }).toStrictEqual({
+    ownNames: ['devices.sign-out', 'screens.switch', 'screens.tap', 'screens.view'],
+    others: true,
+    answers: ['unreachable'],
+  });
+});
+
+test('it opens no live feed for a wall screen', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const screen = await ctx.signInScreen(nixie);
+  const stream = await screen.client.follow({});
+  const opened = await toSettledResult(stream[Symbol.asyncIterator]().next());
+
+  invariant(opened.status === 'rejected', 'the feed opened');
+
+  expect(readErrorStatus(opened.reason)).toBe(403);
 });
 
 test('it acts once for a press that a page sends twice at once, and answers both with its result', async () => {

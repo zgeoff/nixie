@@ -35,6 +35,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
       failures.push(reason);
