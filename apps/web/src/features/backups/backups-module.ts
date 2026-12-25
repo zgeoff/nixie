@@ -5,7 +5,7 @@ import { BackupNotice } from './backup-notice.tsx';
 import { BackupsPage } from './backups-page.tsx';
 import { describeBackupsLeft } from './describe-backups-left.ts';
 
-export const backupsModule: WebModule = {
+export const backupsModule: WebModule<'backups'> = {
   name: 'backups',
   nav: [{ label: 'Backups', to: '/backups' }],
   needs: ['backups.read'],

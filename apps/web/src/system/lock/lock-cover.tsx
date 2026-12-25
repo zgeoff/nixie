@@ -22,7 +22,7 @@ export interface LockCoverProps {
   readonly state: Exclude<LockState, { kind: 'open' }>;
 
   // every module of the build, because a locked browser can't ask which ones it may use
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
   readonly onSignedOut: () => void;
 }
 

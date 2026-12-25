@@ -17,7 +17,7 @@ import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
 
 export interface WebOptions {
   // the pages of this distribution's features, in the order the bar lists them
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
 
   // the names of the modules whose notices come first, in order; the rest follow in the bar's order
   readonly notices?: readonly string[];
