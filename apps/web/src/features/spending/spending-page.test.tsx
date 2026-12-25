@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { expect, jest, onTestFinished, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -9,6 +9,7 @@ import type { SpendingRead } from './types.ts';
 function setupTest(read: Partial<SpendingRead> = {}) {
   const spending: SpendingRead = {
     day: '2026-11-04',
+    dayEndsAtMs: Date.now() + 86_400_000,
     tools: [
       {
         tool: 'web.search',
@@ -167,6 +168,61 @@ test('it shows dollars alone while the second currency has no rate yet', async (
     'This month: $14.10',
     null,
   ]);
+});
+
+test('it shows the new day once midnight passes, in the open charges of a tool too', async () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const ctx = setupTest({ dayEndsAtMs: Date.now() + 60_000 });
+
+  const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
+
+  fireEvent.click(open);
+
+  await ctx.page.findByText('No charges.');
+
+  const readDays = () => ctx.stub.calls.map((call) => call.operation);
+  const before = readDays();
+
+  ctx.stub.updateValue('spending.read', {
+    day: '2026-11-05',
+    dayEndsAtMs: Date.now() + 86_460_000,
+    tools: [
+      {
+        tool: 'web.search',
+        label: 'Web search',
+        used: { day: 0, week: 1.25, month: 14.1 },
+        unpriced: { day: 0, week: 0, month: 0 },
+      },
+    ],
+    models: [],
+    shown: null,
+    issues: [],
+  });
+
+  act(() => {
+    jest.advanceTimersByTime(59_000);
+  });
+
+  const atMidnight = readDays();
+
+  act(() => {
+    jest.advanceTimersByTime(3000);
+  });
+
+  await ctx.page.findByText(/^Today: \$0\.00/u);
+
+  await waitFor(() => {
+    expect({ before, atMidnight, after: readDays() }).toStrictEqual({
+      before: ['spending.read', 'spending.list-charges'],
+      atMidnight: ['spending.read', 'spending.list-charges'],
+      after: ['spending.read', 'spending.list-charges', 'spending.read', 'spending.list-charges'],
+    });
+  });
 });
 
 test("it warns when nixie can't read every charge", async () => {

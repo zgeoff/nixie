@@ -46,3 +46,4 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 - The scripted model has no price until you type one in, as the [models map](feature-models.md)
   says. Until then its cost reads "unknown".
 - The day starts at midnight in the user's zone, so `action advance-clock` past it starts a new day.
+  An open page shows the new day within 15 seconds, with no reload.

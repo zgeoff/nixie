@@ -104,6 +104,7 @@ interface Charge {
 ```ts
 {
   day: '2026-11-03',
+  dayEndsAtMs: 1793750400000, // the midnight in your zone that ends the day
   tools: [
     {
       tool: 'web.search',
@@ -220,8 +221,9 @@ The page is `/spending`.
   of the rate. With no rate yet, it shows dollars alone.
 
 The page opens with one read, and reads again after any `spending.` event: a charge, a model request
-or a new rate. When `issues` has a sentence, the page shows it above the figures, because a total
-may then be too low.
+or a new rate. It reads again just after midnight in your zone too, because no event tells of a new
+day. The charges that are open under a tool then follow. When `issues` has a sentence, the page
+shows it above the figures, because a total may then be too low.
 
 ## What comes across from v1
 

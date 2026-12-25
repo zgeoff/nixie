@@ -1,11 +1,12 @@
-import { done } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { readUsed } from '../charge/read-used.ts';
 import { READS_SPENDING } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { getPeriodBounds } from '../period/get-period-bounds.ts';
-import { readToday } from '../period/read-today.ts';
+import { pickDayEnd } from '../period/pick-day-end.ts';
+import { toZonedDate } from '../period/to-zoned-date.ts';
 import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { REQUESTS_PROJECTION } from '../projections/requests-projection.ts';
 import { readRate } from '../rates/read-rate.ts';
@@ -42,6 +43,9 @@ const readShownOutput = z.strictObject({
 
 const readOutput = z.strictObject({
   day: z.string(),
+
+  // When the day ends in your zone, after which a page has to read again.
+  dayEndsAtMs: field.time(),
   tools: z.array(readTool),
   models: z.array(readModel),
   shown: readShownOutput.nullable(),
@@ -72,7 +76,10 @@ export function buildReadSpending(
     impact: () => READS_SPENDING,
     describe: () => ({ sentence: 'Read what nixie spent', fields: [] }),
     apply: async (tx) => {
-      const today = await readToday(tx, deps.readZone);
+      const zone = await deps.readZone(tx.wired);
+
+      const today = toZonedDate(tx.nowMs, zone);
+
       const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
       const hasRequests = await tx.readIsWhole([REQUESTS_PROJECTION.name]);
 
@@ -88,6 +95,7 @@ export function buildReadSpending(
 
       return done({
         day: today,
+        dayEndsAtMs: pickDayEnd(tx.nowMs, zone),
         tools,
         models: await readModelCosts(tx, today),
         shown:
