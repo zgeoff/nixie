@@ -228,8 +228,7 @@ test('it reports an account that keeps failing to the health of nixie', async ()
 
   ctx.google.answers.set(PROBE_REQUESTS.gmail.url, () => new Response('', { status: 503 }));
 
-  await ctx.connect(ctx.robin);
-
+  const accountID = await ctx.connect(ctx.robin);
   const first = await ctx.check();
 
   await ctx.advance(60_000);
@@ -241,6 +240,6 @@ test('it reports an account that keeps failing to the health of nixie', async ()
 
   expect(third).toStrictEqual({
     isReady: false,
-    reason: 'Google keeps failing the check of one Google account.',
+    reason: `Google keeps failing the daily check of ${String(accountID)}.`,
   });
 });

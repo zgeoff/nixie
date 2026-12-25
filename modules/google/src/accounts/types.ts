@@ -20,11 +20,16 @@ export interface NewsDesk {
 export interface AccountMemory {
   readonly lastWorkedAtMs: Map<string, number>;
   readonly retries: Map<string, AccountRetry>;
+
+  // When nixie next looks for mail in each account.
+  readonly polls: Map<string, AccountRetry>;
 }
 
-// An account that Google's servers failed, which waits alone.
+// When an account's turn comes again. One that Google's servers failed waits alone.
 export interface AccountRetry {
   readonly signedInSeq: number;
+
+  // How many times in a row it failed.
   readonly tries: number;
   readonly retryAtMs: number;
 }

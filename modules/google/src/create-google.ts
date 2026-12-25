@@ -22,6 +22,7 @@ import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
 import { readWaitCopies } from './gmail/arrivals/read-wait-copies.ts';
 import { readWaitRefusal } from './gmail/arrivals/read-wait-refusal.ts';
 import { buildGmailOperations } from './gmail/build-gmail-operations.ts';
+import { buildPollMail } from './gmail/poll/build-poll-mail.ts';
 import { mailProjection } from './gmail/state/mail-projection.ts';
 import { buildDropOldCopies } from './items/build-drop-old-copies.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -45,7 +46,12 @@ const timerPayload = z.object({ accountID: z.string().min(1) });
 
 // Your Google accounts: the client you sign in with, each account, and the news of one that breaks.
 export function createGoogle(options: GoogleOptions) {
-  const memory: AccountMemory = { lastWorkedAtMs: new Map(), retries: new Map() };
+  const memory: AccountMemory = {
+    lastWorkedAtMs: new Map(),
+    retries: new Map(),
+    polls: new Map(),
+  };
+
   const accountNews = makeAccountNews(options);
   const reader = options.reader;
 
@@ -182,6 +188,14 @@ export function createGoogle(options: GoogleOptions) {
       kit.projection(mailProjection),
     ],
     workers: [
+      kit.worker(
+        buildPollMail({
+          callAccount,
+          memory,
+          triggers: kit.uses.triggers,
+          everyMs: options.gmailPollIntervalMs,
+        }),
+      ),
       kit.worker(buildCheckAccounts({ callAccount, memory })),
       kit.worker(buildDropOldCopies()),
     ],
@@ -190,7 +204,7 @@ export function createGoogle(options: GoogleOptions) {
   const check: HealthCheck = {
     part: 'google',
     weight: 'dependency',
-    check: () => Promise.resolve(checkRetries([...memory.retries.values()])),
+    check: () => Promise.resolve(checkRetries(memory)),
   };
 
   return {
