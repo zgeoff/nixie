@@ -147,6 +147,7 @@ test.each([
   ['a recipient with a non-ASCII domain', { to: ['sam@bibliothèque.example.org'] }],
   ['a copy to a line break and a header', { cc: ['a@x.example.org\r\nTo: b@x.example.org'] }],
   ['a hidden copy to two addresses in one', { bcc: ['a@x.example.org,b@x.example.org'] }],
+  ['a recipient that no list of places can hold', { to: ['sam/shop@x.example.org'] }],
   ['no recipient', { to: [] }],
   ['a reference with a line break', { references: ['a@x.example.org\r\nBcc: b@x.example.org'] }],
   ['a reference with a letter past Latin-1', { references: ['aĊ@x.example.org'] }],

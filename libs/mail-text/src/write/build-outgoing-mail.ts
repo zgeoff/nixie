@@ -1,3 +1,4 @@
+import { toMailAddress } from '../address/to-mail-address.ts';
 import { isMessageIDText } from './is-message-id-text.ts';
 import { toMediaType } from './to-media-type.ts';
 
@@ -87,11 +88,9 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
   ]);
 }
 
-const ADDRESS = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}@[A-Za-z0-9.-]{1,253}$/u;
-
 // One bare address, with nothing that starts another address or another header.
 function isAddress(value: string): boolean {
-  return ADDRESS.test(value);
+  return toMailAddress(value) !== null;
 }
 
 function buildAddressHeader(name: string, addresses: readonly string[]): string[] {

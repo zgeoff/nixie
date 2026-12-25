@@ -406,6 +406,9 @@
     "libs/mail-text": {
       "name": "@heynixie/mail-text",
       "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/place-form": "workspace:*",
+      },
       "devDependencies": {
         "tiny-invariant": "catalog:",
       },
