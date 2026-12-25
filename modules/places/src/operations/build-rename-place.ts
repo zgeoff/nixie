@@ -9,7 +9,7 @@ import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
-import { readPlaceLine } from './read-place-line.ts';
+import { readPlaceFields } from './read-place-fields.ts';
 
 const input = z.strictObject({
   placeID: placeFields.placeID,
@@ -58,7 +58,7 @@ export function buildRenamePlace(
     describe: async (asked, tx) => ({
       sentence: 'Name a place',
       fields: [
-        await readPlaceLine(tx, asked.placeID),
+        ...(await readPlaceFields(tx, asked.placeID)),
         { label: 'New name', value: asked.name ?? 'none' },
       ],
     }),

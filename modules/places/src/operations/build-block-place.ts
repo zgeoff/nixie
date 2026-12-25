@@ -8,8 +8,8 @@ import { readRow } from '../state/read-row.ts';
 import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
+import { buildBlockFields } from './build-block-fields.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
-import { formatAskedPlace } from './format-asked-place.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
@@ -74,7 +74,7 @@ export function buildBlockPlace(
     },
     describe: (input) => ({
       sentence: 'Block a place',
-      fields: [{ label: 'Place', value: formatAskedPlace(input.place, 'blocked') }],
+      fields: buildBlockFields(input.place),
     }),
     apply: async (tx, input) => {
       const read = await readBlockable(tx, input);

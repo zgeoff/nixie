@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startPlacesHost } from './test-utils/start-places-host.ts';
 
 test('it marks a place known once, and keeps its entry and its name', async () => {
@@ -110,6 +111,38 @@ test('it lets the assistant take a known place off, and never a blocked one', as
     ],
     entries: ['blocked ads.example'],
   });
+});
+
+test('it records which place the assistant blocked or took off, apart from its name', async () => {
+  const ctx = await startPlacesHost();
+  const placeID = await ctx.mark('sam@example.org', 'Sam');
+
+  await ctx.mark('shop.example');
+  await ctx.assistant.act('places.remove', { placeID });
+  await ctx.assistant.act('places.block', { place: 'shop.example' });
+
+  const activity = await ctx.you.act('kernel.activity', { newestFirst: true, limit: 2 });
+
+  invariant(activity.kind === 'done', 'the activity reads');
+
+  expect(
+    activity.value.records.map((record) => [record.operation, record.summary?.fields]),
+  ).toStrictEqual([
+    [
+      'places.block',
+      [
+        { label: 'Place', value: 'shop.example' },
+        { label: 'Covers', value: 'shop.example and every subdomain' },
+      ],
+    ],
+    [
+      'places.remove',
+      [
+        { label: 'Place', value: 'sam@example.org' },
+        { label: 'Name', value: 'Sam' },
+      ],
+    ],
+  ]);
 });
 
 test('it adds a place again after it was taken off', async () => {
