@@ -17,8 +17,12 @@ test.each([
     'The page has 1 part, so it has no such part.',
   ],
   [
-    { kind: 'no-match', pageID: pageIDSchema.parse('page-1'), parts: 4 },
-    'Nothing in the page matches, in 4 parts.',
+    { kind: 'no-match', pageID: pageIDSchema.parse('page-1'), parts: 3 },
+    "Nothing in the page's 3 parts matches.",
+  ],
+  [
+    { kind: 'no-match', pageID: pageIDSchema.parse('page-1'), parts: 1 },
+    'Nothing in the page matches.',
   ],
   [
     { kind: 'paused', host: 'tides.test', untilMs: 60_000 },

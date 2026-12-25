@@ -28,6 +28,7 @@ async function setupTest() {
           kind: 'shed.job-noted',
           subject: tx.newSubject('shed.job'),
           references: [],
+          copies: [],
           payload: { note: 'oil the hinges' },
         }),
       ),

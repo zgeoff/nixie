@@ -8,15 +8,16 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { buildEmptyRuleDraft } from '../../system/rule-form/build-empty-rule-draft.ts';
-import { buildRuleBody } from '../../system/rule-form/build-rule-body.ts';
-import { buildRuleDraft } from '../../system/rule-form/build-rule-draft.ts';
-import { RuleForm } from '../../system/rule-form/rule-form.tsx';
-import type { RuleBody } from '../../system/rule-form/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { SaveOutcome } from './pick-save-outcome.ts';
 import { pickSaveOutcome } from './pick-save-outcome.ts';
+import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
+import { buildRuleBody } from './rule-form/build-rule-body.ts';
+import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
+import { RuleForm } from './rule-form/rule-form.tsx';
+import type { RuleBody } from './rule-form/types.ts';
 import { RuleTester } from './rule-tester.tsx';
+import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 interface RuleChange {
   readonly body: RuleBody;
@@ -47,15 +48,16 @@ export interface RuleEditorProps {
 export function RuleEditor(props: RuleEditorProps): ReactNode {
   const opened = props.opened;
   const queryClient = useQueryClient();
+  const bareType = useBareSubjectType();
 
   const [draft, setDraft] = useState(() =>
-    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone),
+    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone, bareType),
   );
 
   const [base, setBase] = useState(opened?.version ?? 0);
   const press = usePress('rules.change', base);
   const [saved, setSaved] = useState<number | null>(null);
-  const built = buildRuleBody(draft, props.zone);
+  const built = buildRuleBody(draft, props.zone, bareType);
 
   const save = useMutation({
     mutationFn: (change: RuleChange) => runForValue(press, buildChangeInput(opened, change)),

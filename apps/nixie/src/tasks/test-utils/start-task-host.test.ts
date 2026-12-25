@@ -1381,35 +1381,57 @@ test('it opens one card by itself for the rules of a task, and takes them back o
 
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
-  const again = await ctx.attempt('rules.grant-task', { taskID: task?.taskID });
 
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
   const left = await ctx.act('rules.list', {});
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
+  const value = expect.objectContaining({ sentence: 'Let the task "Sow" run without asking' });
+  const drawn = expect.objectContaining({ value });
 
-  expect({ created, cards, asked, granted, again, left }).toStrictEqual({
+  expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
-        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
+        "Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it doesn't let nixie do more, it reaches no place outside nixie",
       ),
     }),
-    cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' })],
+    cards: [
+      expect.objectContaining({
+        operation: 'rules.grant',
+        actorID: 'system/rules',
+        description: drawn,
+
+        // the conversation that asked for the task
+        cause: [{ type: 'threads.thread', id: expect.any(String) }],
+      }),
+    ],
     asked: [],
     granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),
       expect.objectContaining({ body: added }),
     ]),
-    again: expect.objectContaining({
-      kind: 'refused',
-      refusal: expect.objectContaining({ code: 'nothing_to_change' }),
-    }),
     left: [expect.objectContaining({ body: own })],
   });
 });
 
-test('it closes the card for the rules of a task once you allow them from its page', async () => {
+test("it leaves the task run that made a task out of what led to its card, so the run's end can't close the card", async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const maker = { type: 'tasks.task', id: 'task-1' };
+
+  await ctx.act(
+    'tasks.create',
+    { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] },
+    [maker, { type: 'tasks.run', id: 'run-1' }],
+  );
+
+  const cards = await ctx.readQuestions();
+
+  expect(cards.map((card) => card.cause)).toStrictEqual([[maker]]);
+});
+
+test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const taskID = await ctx.createTask({
@@ -1419,16 +1441,11 @@ test('it closes the card for the rules of a task once you allow them from its pa
     actions: ['yard_plant'],
   });
 
-  const before = await ctx.readQuestions();
-
-  await ctx.act('rules.grant-task', { taskID });
-
-  const after = await ctx.readQuestions();
-
-  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
-    before: ['rules.grant-task'],
-    after: [],
+  const offered = await ctx.attempt('rules.grant', {
+    subject: { type: 'threads.thread', id: taskID },
   });
+
+  expect(offered).toMatchObject({ kind: 'refused', refusal: { code: 'missing' } });
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {
@@ -1458,20 +1475,14 @@ test('it offers no rules for a task that was given everything a task may use', a
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
-  const taskID = await ctx.createTask(sow);
+  await ctx.createTask(sow);
+
   const again = await ctx.act('tasks.create', sow);
-  const granted = await ctx.attempt('rules.grant-task', { taskID });
   const asked = await ctx.readQuestions();
 
-  expect({ again, asked, granted }).toStrictEqual({
+  expect({ again, asked }).toStrictEqual({
     again: expect.objectContaining({ rules: null }),
     asked: [],
-    granted: expect.objectContaining({
-      kind: 'refused',
-      sentence: expect.stringContaining(
-        'No tool was named for that task that it can use now, so there is no rule to offer.',
-      ),
-    }),
   });
 });
 

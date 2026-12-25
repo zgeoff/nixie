@@ -26,20 +26,6 @@ test.each<AddressCase>([
     isBlocked: true,
   },
   {
-    name: 'its domain in xn-- form',
-    entry: 'sam@bücher.example',
-    asked: 'sam@xn--bcher-kva.example',
-    isKnown: true,
-    isBlocked: true,
-  },
-  {
-    name: 'its domain in its own letters',
-    entry: 'sam@xn--bcher-kva.example',
-    asked: 'sam@bücher.example',
-    isKnown: true,
-    isBlocked: true,
-  },
-  {
     name: 'a dot at its end',
     entry: 'sam@shop.example',
     asked: 'sam@shop.example.',
@@ -51,7 +37,7 @@ test.each<AddressCase>([
     entry: 'sam@shop.example',
     asked: 'sam+news@shop.example',
     isKnown: false,
-    isBlocked: true,
+    isBlocked: false,
   },
   {
     name: 'the plain form of a plus address',
@@ -205,17 +191,32 @@ test.each([
   ['address', 'sam@shop.example, robin@evil.test'],
   ['phone-number', '0420 000 000'],
   ['host', 'shop.example/cart'],
-])(
-  'it throws for the %s %s, which it cannot read, so rules never takes it as clear',
-  async (kind, id) => {
-    const ctx = await startPlacesHost();
+])('it finds the %s %s on neither list, because it names no one place', async (kind, id) => {
+  const ctx = await startPlacesHost();
 
-    await expect(ctx.readKept('isBlocked', kind, id)).rejects.toThrowWithMessage(
-      Error,
-      /can't tell whether the place is on a list$/u,
-    );
-  },
-);
+  await ctx.mark('sam@shop.example');
+  await ctx.block('shop.example');
+
+  const answers = [
+    await ctx.readKept('isKnown', kind, id),
+    await ctx.readKept('isBlocked', kind, id),
+  ];
+
+  expect(answers).toStrictEqual([null, null]);
+});
+
+test('it answers for a blocked public suffix alone, and for no site under it', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.block('github.io');
+
+  const answers = [
+    await ctx.readKept('isBlocked', 'host', 'github.io'),
+    await ctx.readKept('isBlocked', 'host', 'robin.github.io'),
+  ];
+
+  expect(answers.map((answer) => answer !== null)).toStrictEqual([true, false]);
+});
 
 test('it answers with the newest event that set the level', async () => {
   const ctx = await startPlacesHost();

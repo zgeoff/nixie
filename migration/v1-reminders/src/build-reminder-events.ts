@@ -1,17 +1,14 @@
-import type { JsonObject, Reference } from '@heynixie/events';
+import type { Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
-import type {
-  ReminderCancelledPayload,
-  ReminderDeliveredPayload,
-  ReminderSetPayload,
-} from '@heynixie/reminders';
 import {
   REMINDER_SUBJECT_TYPE,
   REMINDER_TIMER_TOPIC,
-  buildReminderTimer,
   parseReminderEvent,
+  toStoredContent,
 } from '@heynixie/reminders';
-import { buildTimerSetDraft } from '@heynixie/timers';
+import type { ReminderEventKind } from '@heynixie/reminders';
+import { buildTimerReferences, buildTimerSetDraft } from '@heynixie/timers';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { ImportedReminder } from './types.ts';
 
@@ -27,19 +24,13 @@ export interface EventIdentity {
   readonly newID: () => string;
 }
 
-export interface ReminderEvents {
-  readonly occurrenceID: string;
-  readonly records: readonly ImportRecord[];
-}
-
-// A pending occurrence gets reminders.set and its timer at the original due time; a spent one gets
-// its ending and no timer. The set copies the reminder's v1 records and names its v1 setter as actor.
-// The assistant owns every one, as v1's model listed and managed them all. A cancel is the system's.
+// A pending reminder gets reminders.set and its timer at the original due time; a spent one gets its
+// ending and no timer. A repeating one gets the last times it came, and the conversion sets its timer.
+// The set copies the reminder's v1 records and names its v1 setter as actor. A cancel is the system's.
 export function buildReminderEvents(
   reminder: ImportedReminder,
   identity: EventIdentity,
-): ReminderEvents {
-  const occurrenceID = identity.newID();
+): readonly ImportRecord[] {
   const subject = { type: REMINDER_SUBJECT_TYPE, id: reminder.reminderID };
 
   const setActorID =
@@ -49,14 +40,6 @@ export function buildReminderEvents(
     reminder.setSequence,
     ...(reminder.updateSequence === null ? [] : [reminder.updateSequence]),
   ];
-
-  const setPayload: ReminderSetPayload = {
-    reminderID: reminder.reminderID,
-    occurrenceID,
-    ownerID: identity.actors.assistantID,
-    text: reminder.text,
-    dueAtMs: reminder.dueAtMs,
-  };
 
   const set: ImportRecord = {
     eventID: identity.newID(),
@@ -72,82 +55,70 @@ export function buildReminderEvents(
         target: { type: 'event', id: identity.eventIDOf(sequence) },
       })),
     ],
-    content: { kind: 'present', payload: toJsonObject(setPayload) },
+    content: { kind: 'present', payload: toStoredContent(reminder.content) },
   };
 
-  const ending = match(reminder.occurrence)
+  const buildEnding = (kind: ReminderEventKind, atMs: number, sequence: number): ImportRecord => ({
+    eventID: identity.newID(),
+    atMs,
+    actorID: identity.actors.systemID,
+    kind,
+    subject,
+    references: buildCauses([sequence], identity),
+    content: { kind: 'present', payload: {} },
+  });
+
+  const rest = match(reminder.occurrence)
+    .returnType<readonly ImportRecord[]>()
     .with({ kind: 'pending' }, () => {
-      const timer = buildReminderTimer({
-        reminderID: reminder.reminderID,
-        occurrenceID,
-        dueAtMs: reminder.dueAtMs,
-      });
+      const when = reminder.content.when;
+
+      invariant('at' in when, 'a pending reminder comes once');
 
       // The stored key starts with the feature's name, as the timers service writes it.
       const draft = buildTimerSetDraft({
-        ...timer,
-        key: `${REMINDER_TIMER_TOPIC}/${timer.key}`,
+        key: `${REMINDER_TIMER_TOPIC}/${reminder.reminderID}`,
         topic: REMINDER_TIMER_TOPIC,
+        dueAtMs: when.at,
+        payload: {},
+        copies: [subject],
       });
 
-      return {
-        eventID: identity.newID(),
-        atMs: reminder.setAtMs,
-        actorID: setActorID,
-        kind: draft.kind,
-        subject: draft.subject,
-        references: [...(draft.references ?? []), ...buildCauses(setCauses, identity)],
-        content: { kind: 'present', payload: draft.payload },
-      } satisfies ImportRecord;
+      return [
+        {
+          eventID: identity.newID(),
+          atMs: reminder.setAtMs,
+          actorID: setActorID,
+          kind: draft.kind,
+          subject: draft.subject,
+          references: [...buildTimerReferences(draft.copies), ...buildCauses(setCauses, identity)],
+          content: { kind: 'present', payload: draft.payload },
+        },
+      ];
     })
-    .with({ kind: 'delivered' }, (occurrence) => {
-      const payload: ReminderDeliveredPayload = { occurrenceID, receipt: null };
-
-      return {
-        eventID: identity.newID(),
-        atMs: occurrence.deliveredAtMs,
-        actorID: identity.actors.systemID,
-        kind: 'reminders.delivered',
-        subject,
-        references: buildCauses([occurrence.firedSequence], identity),
-        content: { kind: 'present', payload: toJsonObject(payload) },
-      } satisfies ImportRecord;
-    })
-    .with({ kind: 'skipped' }, (occurrence) => {
-      const payload: ReminderCancelledPayload = { occurrenceID };
-
-      return {
-        eventID: identity.newID(),
-        atMs: occurrence.skippedAtMs,
-        actorID: identity.actors.systemID,
-        kind: 'reminders.cancelled',
-        subject,
-        references: buildCauses([occurrence.skippedSequence], identity),
-        content: { kind: 'present', payload: toJsonObject(payload) },
-      } satisfies ImportRecord;
-    })
-    .with({ kind: 'cancelled' }, (occurrence) => {
-      const payload: ReminderCancelledPayload = { occurrenceID };
-
-      return {
-        eventID: identity.newID(),
-        atMs: occurrence.cancelledAtMs,
-        actorID: identity.actors.systemID,
-        kind: 'reminders.cancelled',
-        subject,
-        references: buildCauses([occurrence.cancelSequence], identity),
-        content: { kind: 'present', payload: toJsonObject(payload) },
-      } satisfies ImportRecord;
-    })
+    .with({ kind: 'repeating' }, (occurrence) =>
+      occurrence.fires.map((fire) => buildEnding('reminders.delivered', fire.atMs, fire.sequence)),
+    )
+    .with({ kind: 'delivered' }, (occurrence) => [
+      buildEnding('reminders.delivered', occurrence.deliveredAtMs, occurrence.firedSequence),
+    ])
+    .with({ kind: 'skipped' }, (occurrence) => [
+      buildEnding('reminders.cancelled', occurrence.skippedAtMs, occurrence.skippedSequence),
+    ])
+    .with({ kind: 'cancelled' }, (occurrence) => [
+      buildEnding('reminders.cancelled', occurrence.cancelledAtMs, occurrence.cancelSequence),
+    ])
     .exhaustive();
 
-  for (const record of [set, ending]) {
+  const records = [set, ...rest];
+
+  for (const record of records) {
     if (record.kind.startsWith('reminders.') && record.content.kind === 'present') {
       parseReminderEvent(record.kind, record.content.payload);
     }
   }
 
-  return { occurrenceID, records: [set, ending] };
+  return records;
 }
 
 function buildCauses(sequences: readonly number[], identity: EventIdentity): readonly Reference[] {
@@ -155,10 +126,4 @@ function buildCauses(sequences: readonly number[], identity: EventIdentity): rea
     role: 'cause',
     target: { type: 'event', id: identity.eventIDOf(sequence) },
   }));
-}
-
-function toJsonObject(
-  payload: ReminderSetPayload | ReminderDeliveredPayload | ReminderCancelledPayload,
-): JsonObject {
-  return { ...payload };
 }

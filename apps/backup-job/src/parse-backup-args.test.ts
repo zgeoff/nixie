@@ -3,6 +3,8 @@ import { parseBackupArgs } from './parse-backup-args.ts';
 
 test.each<[argv: readonly string[], expected: ReturnType<typeof parseBackupArgs>]>([
   [['run'], { command: 'run' }],
+  [['loop'], { command: 'loop' }],
+  [['snapshots'], { command: 'snapshots' }],
   [['fetch', '--to', 'spare'], { command: 'fetch', to: 'spare', dataSnapshotID: null }],
   [
     ['fetch', '--data-snapshot', 'd1', '--to', 'spare'],
@@ -14,7 +16,9 @@ test.each<[argv: readonly string[], expected: ReturnType<typeof parseBackupArgs>
   [['fetch', '--to'], null],
   [['fetch', '--to', '--data-snapshot'], null],
   [['fetch', '--to', 'spare', '--to', 'other'], null],
-  [['loop'], null],
+  [['loop', '--every', '5'], null],
+  [['snapshots', '--json'], null],
+  [['prune'], null],
 ])('it reads %j', (argv, expected) => {
   expect(parseBackupArgs(argv)).toStrictEqual(expected);
 });

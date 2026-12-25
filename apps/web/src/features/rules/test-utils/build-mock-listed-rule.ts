@@ -16,7 +16,6 @@ export function buildMockListedRule(overrides: Partial<ListedRule> = {}): Listed
     },
     issues: [],
     words: { words: 'Ask before wallet.pay.' },
-    lastDecidedAtMs: null,
     mandateID: null,
     ...overrides,
   };

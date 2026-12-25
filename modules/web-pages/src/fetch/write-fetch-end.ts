@@ -10,25 +10,27 @@ import type { FetchResult } from './pick-page-view.ts';
 import type { FetchDeps, FetchEnd } from './types.ts';
 
 // Keeps what came, unless the conversation started afresh while the page was out.
-export function writeFetchEnd(
+export async function writeFetchEnd(
   deps: Pick<FetchDeps, 'files' | 'readTranscript' | 'settings'>,
   tx: WriteTx<WebScope>,
   intent: FetchIntent,
   end: FetchEnd,
 ): Promise<FetchResult> {
+  if (end.kind === 'page' || end.kind === 'picture') {
+    const transcript = await deps.readTranscript(tx.wired, { cause: intent.cause });
+
+    if (transcript?.id !== intent.transcriptID) {
+      return refuse({
+        kind: 'failed',
+        reason:
+          'the conversation started afresh while the page was fetched, so fetch the page again by its URL',
+      });
+    }
+  }
+
   return match(end)
     .returnType<Promise<FetchResult>>()
     .with({ kind: 'page' }, async (read) => {
-      const transcript = await deps.readTranscript(tx.wired, { cause: intent.cause });
-
-      if (transcript?.id !== intent.transcriptID) {
-        return refuse({
-          kind: 'failed',
-          reason:
-            'the conversation started afresh while the page was fetched, so fetch the page again by its URL',
-        });
-      }
-
       const stored = await writePage(tx, deps.settings, intent.transcriptID, read.page);
 
       return pickPageView(stored, intent.view, false);

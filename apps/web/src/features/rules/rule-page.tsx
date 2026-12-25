@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -19,6 +19,7 @@ import { RuleHistory } from './rule-history.tsx';
 import { RuleStateControls } from './rule-state-controls.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { ListedRule } from './types.ts';
+import { useRuleName } from './use-rule-name.ts';
 
 export interface RulePageProps {
   readonly rule: string;
@@ -60,7 +61,7 @@ export function RulePage(props: RulePageProps): ReactNode {
       <RulesLink />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
       {listed.isError ? (
-        <p role="alert">The rule did not load. {describeCallError(listed.error)}</p>
+        <p role="alert">The rule did not load. {describeRequestError(listed.error)}</p>
       ) : null}
       {listed.isSuccess && rule === undefined && opened === null ? (
         <p role="alert">No rule has this ID. It may be forgotten.</p>
@@ -105,10 +106,11 @@ const code = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' })
 
 function RuleView(props: RuleViewProps): ReactNode {
   const rule = props.rule;
+  const name = useRuleName(rule);
 
   return (
-    <article aria-label={rule.body?.name ?? rule.rule} className={pageStyles.stack}>
-      <h1 className={pageStyles.heading}>{rule.body?.name ?? `Rule ${rule.rule}`}</h1>
+    <article aria-label={name ?? rule.rule} className={pageStyles.stack}>
+      <h1 className={pageStyles.heading}>{name ?? `Rule ${rule.rule}`}</h1>
       <p className={pageStyles.muted}>
         {rule.state === 'retired' ? 'Retired · ' : ''}
         {rule.body === null ? '' : `${formatRuling(rule.body.ruling)} · `}

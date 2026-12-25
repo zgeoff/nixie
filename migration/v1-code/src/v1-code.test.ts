@@ -10,7 +10,7 @@ import type { ImportRecord } from '@heynixie/events/import';
 import { createStoreStorage, files } from '@heynixie/files';
 import { writeImportedBytes } from '@heynixie/files/import';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
-import type { ScrubPayload } from '@heynixie/kernel';
+import type { ScrubPayload, SubjectRef } from '@heynixie/kernel';
 import {
   activateImport,
   buildTestCapabilities,
@@ -30,15 +30,28 @@ interface V1File {
   readonly path: string;
   readonly text: string;
   readonly mediaType: string;
+
+  // the stream of the program that the file keeps whole, which v1 left out of the result's files
+  readonly stream?: 'stdout';
 }
 
 interface V1Result {
   readonly sequence: number;
   readonly thread: string;
   readonly files: readonly V1File[];
+  readonly call?: V1Call;
 
   // what became of the result's content in v1: forgotten by the owner, or lost with its key
   readonly fate?: 'forgotten' | 'discarded' | 'lost';
+}
+
+// The record of a call of v1's code.run, which its tool result names as its parent.
+interface V1Call {
+  readonly sequence: number;
+  readonly files: readonly ({ readonly path: string } & Readonly<Record<string, string>>)[];
+
+  // what the history holds in place of the call's own content
+  readonly content?: ImportRecord['content'];
 }
 
 interface V1Send {
@@ -55,6 +68,9 @@ interface V1Contents {
   readonly results: readonly V1Result[];
   readonly sends: readonly V1Send[];
 
+  // the v1 ID of each note that an earlier part of the import brought
+  readonly notes?: readonly string[];
+
   // rows the code tables hold beyond the files above, such as a damaged one
   readonly extraSQL?: readonly string[];
 }
@@ -63,6 +79,8 @@ interface V1Contents {
 // the general import writes it, then the code importer, then a kernel host with the code feature
 // on the same store, as nixie starts once the import activates.
 async function setupTest(contents: V1Contents) {
+  const calls = contents.results.flatMap((result) => result.call ?? []);
+
   const sql = [
     'create table tasks (task_id text primary key)',
     ...contents.tasks.map((taskID) => `insert into tasks values ('${taskID}')`),
@@ -84,7 +102,20 @@ async function setupTest(contents: V1Contents) {
   const v1 = createV1TestSource({
     records: [
       ...contents.results.map((result) =>
-        buildV1Record({ sequence: result.sequence, kind: 'tool_result', thread: result.thread }),
+        buildV1Record({
+          sequence: result.sequence,
+          kind: 'tool_result',
+          thread: result.thread,
+          parent: result.call?.sequence ?? null,
+        }),
+      ),
+      ...calls.map((call) =>
+        buildV1Record({
+          sequence: call.sequence,
+          kind: 'tool_called',
+          thread: 'conversation',
+          payload: '{"tool":"code.run"}',
+        }),
       ),
       ...contents.sends.map((send) =>
         buildV1Record({ sequence: send.sequence, kind: 'model.reply', thread: send.thread }),
@@ -99,7 +130,7 @@ async function setupTest(contents: V1Contents) {
 
   const runtime = createFakeCodeRuntime(runFakeLines);
 
-  const feature = code({
+  const coding = code({
     image: 'code-test',
     clock: manualClock(0),
     threadID: 'conversation',
@@ -114,7 +145,7 @@ async function setupTest(contents: V1Contents) {
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
   const conversing = createTestConversation({ ownerID: owner.id, assistantID: assistant.id });
-  const features = [feature, ...conversing.features] as const;
+  const features = [coding.feature, ...conversing.features] as const;
 
   const store = await createTestStore(
     listOwnerSchemas([
@@ -141,7 +172,7 @@ async function setupTest(contents: V1Contents) {
     capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
-    you: owner.id,
+    yourActorID: owner.id,
     whenUnknown: { read: 'fail' as const, change: 'ask' as const },
     scrubText: (text: string) => text,
     scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
@@ -166,7 +197,7 @@ async function setupTest(contents: V1Contents) {
   const actors = { ownerID: owner.id, assistantID: assistant.id, systemID: 'system/history' };
 
   const eventIDs = new Map(
-    [...contents.results, ...contents.sends].map((record) => [
+    [...calls, ...contents.results, ...contents.sends].map((record) => [
       record.sequence,
       crypto.randomUUID(),
     ]),
@@ -181,6 +212,21 @@ async function setupTest(contents: V1Contents) {
   };
 
   const history = [
+    ...calls.map((call): ImportRecord => ({
+      eventID: eventIDOf(call.sequence),
+      seq: call.sequence,
+      atMs: call.sequence * 1000,
+      actorID: actors.assistantID,
+      kind: 'history.tool_called',
+      subject: { type: 'history.thread', id: 'conversation' },
+      content: call.content ?? {
+        kind: 'present',
+        payload: {
+          fields: { input: { language: 'bash', program: 'cat *', files: [...call.files] } },
+          payload: { tool: 'code.run' },
+        },
+      },
+    })),
     ...contents.results.map((result): ImportRecord => ({
       eventID: eventIDOf(result.sequence),
       seq: result.sequence,
@@ -195,7 +241,14 @@ async function setupTest(contents: V1Contents) {
               payload: {
                 fields: {
                   result: {
-                    files: result.files.map((file) => ({ file: file.fileID, path: file.path })),
+                    files: result.files
+                      .filter((file) => file.stream === undefined)
+                      .map((file) => ({ file: file.fileID, path: file.path })),
+                    ...Object.fromEntries(
+                      result.files.flatMap((file) =>
+                        file.stream === undefined ? [] : [[file.stream, { file: file.fileID }]],
+                      ),
+                    ),
                   },
                 },
                 payload: {},
@@ -228,6 +281,24 @@ async function setupTest(contents: V1Contents) {
   ].toSorted((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
 
   await store.withWriteTransaction((tx) => importEvents(tx, log, history));
+
+  const notes = (contents.notes ?? []).map((shortID) => ({ shortID, id: crypto.randomUUID() }));
+
+  await store.withWriteTransaction((tx) =>
+    importEvents(
+      tx,
+      log,
+      notes.map((note): ImportRecord => ({
+        eventID: crypto.randomUUID(),
+        atMs: 1000,
+        actorID: owner.id,
+        kind: 'garden.note-imported',
+        subject: { type: 'garden.note', id: note.id },
+        shortID: note.shortID,
+        content: { kind: 'present', payload: { text: 'peas' } },
+      })),
+    ),
+  );
 
   // The import probes the log once for each short ID it draws, so the probes count the draws. The
   // spy keeps the log itself, because the event import finds its internals by that object.
@@ -281,7 +352,7 @@ async function setupTest(contents: V1Contents) {
     const inThread = (actorID: string, threadID: string) =>
       host.capability(
         { id: actorID, label: actorID },
-        ['code.run', 'code.send-file', 'code.forget', 'files.open'],
+        ['code.run', 'code.send-file', 'code.read-sent', 'code.forget', 'files.open', 'files.list'],
         { cause: [{ type: 'threads.thread', id: threadID }] },
       );
 
@@ -292,7 +363,18 @@ async function setupTest(contents: V1Contents) {
 
         return subject === null ? null : field.id('files.file').parse(subject.id);
       },
+      forget: (subject: SubjectRef) =>
+        host.capability(owner, ['kernel.forget']).act('kernel.forget', { subject }),
+      resolveSubject: async (shortID: string) => {
+        const subject = await host.shortIDs.resolve(shortID);
+
+        invariant(subject !== null, `the store holds ${shortID}`);
+
+        return subject;
+      },
       owner: inThread(actors.ownerID, 'conversation'),
+      readIsCodeFile: (fileID: string) =>
+        host.readPorts((wired) => coding.isCodeFile(wired, fileID)),
       assistant: (threadID: string) => inThread(actors.assistantID, threadID),
 
       // As code in the thread prints the file.
@@ -385,6 +467,8 @@ test("it reports the runs, files, sends and bytes it copied, with each v1 task's
         sends: 1,
         bytesCopied: 13,
         filesWithoutPath: 0,
+        streamsWithoutInputs: 0,
+        runsWithoutInputs: 2,
         filesForgotten: 0,
         filesDiscarded: 0,
         filesLost: 0,
@@ -430,8 +514,260 @@ test("it reads back an imported file's bytes under the ID v1 gave it, in the con
 
   expect({ opened, read }).toMatchObject({
     opened: { kind: 'done', value: { name: 'beds.csv', mediaType: 'text/csv', bytes: 5 } },
-    read: { kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: { text: 'pea,3' } } },
   });
+});
+
+test('it lists the files v1 listed in the order of the result, marks the sent one, and refuses to send a kept stream', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [{ sequence: 13, fileID: 'm8q2w4z1xb', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const beds = await nixie.resolveFile('k3x9m2p7qa');
+  const rows = await nixie.resolveFile('m8q2w4z1xb');
+  const stream = await nixie.resolveFile('p4r6t8w2ya');
+
+  invariant(beds !== null && rows !== null && stream !== null, 'the import kept each v1 ID');
+
+  const read = {
+    listed: await nixie.owner.actByName('files.list', { limit: 10 }),
+    sent: await nixie.owner.actByName('code.read-sent', { fileIDs: [beds, rows, stream] }),
+    refused: await nixie.owner.actByName('code.send-file', { fileID: stream }),
+    areCodeFiles: [await nixie.readIsCodeFile(beds), await nixie.readIsCodeFile(stream)],
+  };
+
+  expect(read).toMatchObject({
+    listed: { value: { files: [{ file: beds }, { file: rows }] } },
+    sent: { value: { sent: [rows] } },
+    refused: { kind: 'refused' },
+    areCodeFiles: [true, true],
+  });
+});
+
+test.each([
+  { name: 'note', input: { path: 'plan.md', note: 'n3k8p2m6qa' } },
+  { name: 'file', input: { path: 'beds.csv', file: 'k3x9m2p7qa' } },
+])(
+  'it loses an imported stream once the user forgets the $name that the v1 program read',
+  async (row) => {
+    const ctx = await setupTest({
+      tasks: [],
+      notes: ['n3k8p2m6qa'],
+      results: [
+        {
+          sequence: 10,
+          thread: 'conversation',
+          files: [
+            { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          ],
+        },
+        {
+          sequence: 12,
+          thread: 'conversation',
+          call: { sequence: 11, files: [row.input] },
+          files: [
+            { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+            {
+              fileID: 'p4r6t8w2ya',
+              path: '',
+              text: 'peas',
+              mediaType: 'text/plain',
+              stream: 'stdout',
+            },
+          ],
+        },
+      ],
+      sends: [],
+    });
+
+    await ctx.runImport();
+
+    const nixie = await ctx.startNixie();
+    const before = await nixie.resolveFile('p4r6t8w2ya');
+    const read = await nixie.resolveSubject(Object.values(row.input)[1] ?? '');
+
+    await nixie.forget(read);
+
+    const stream = await nixie.resolveFile('p4r6t8w2ya');
+    const written = await nixie.resolveFile('m8q2w4z1xb');
+
+    expect({ before, stream, written }).toStrictEqual({
+      before: expect.any(String),
+      stream: null,
+      written: expect.any(String),
+    });
+  },
+);
+
+test('it loses an imported stream, and no file of its code run, once the user forgets the imported run whose file it read', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [{ path: 'beds.csv', file: 'k3x9m2p7qa' }] },
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const beds = await nixie.resolveFile('k3x9m2p7qa');
+
+  invariant(beds !== null, 'the v1 file ID names the imported file');
+
+  await nixie.owner.act('code.forget', { run: await ctx.readRunID(beds) });
+
+  const stream = await nixie.resolveFile('p4r6t8w2ya');
+  const written = await nixie.resolveFile('m8q2w4z1xb');
+
+  expect({ stream, written }).toStrictEqual({ stream: null, written: expect.any(String) });
+});
+
+test.each([
+  { name: 'forgotten', content: { kind: 'erased', erasedAtMs: 1 } },
+  {
+    name: 'of another shape',
+    content: { kind: 'present', payload: { fields: { input: 'peas' } } },
+  },
+] as const)('it imports a kept stream whose call record is $name', async (row) => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [], content: row.content },
+        files: [
+          {
+            fileID: 'p4r6t8w2ya',
+            path: '',
+            text: 'peas',
+            mediaType: 'text/plain',
+            stream: 'stdout',
+          },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+  const mismatches = await ctx.verify();
+
+  expect({
+    files: report.counts['files'],
+    streamsWithoutInputs: report.counts['streamsWithoutInputs'],
+    runsWithoutInputs: report.counts['runsWithoutInputs'],
+    mismatches,
+  }).toStrictEqual({ files: 1, streamsWithoutInputs: 1, runsWithoutInputs: 1, mismatches: [] });
+});
+
+test('it counts each code run that read a file and kept no stream, and none that read nothing', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [] },
+        files: [{ fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'bed', mediaType: 'text/csv' }],
+      },
+      {
+        sequence: 14,
+        thread: 'conversation',
+        call: { sequence: 13, files: [{ path: 'beds.csv', file: 'k3x9m2p7qa' }] },
+        files: [
+          { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+
+  expect(report.counts['runsWithoutInputs']).toBe(1);
+});
+
+test('it counts a code run that wrote no file when it read one or its call is gone, and none that read nothing or was forgotten', async () => {
+  const input = { path: 'beds.csv', file: 'k3x9m2p7qa' };
+
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [] },
+        files: [{ fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'bed', mediaType: 'text/csv' }],
+      },
+      { sequence: 14, thread: 'conversation', call: { sequence: 13, files: [input] }, files: [] },
+      {
+        sequence: 16,
+        thread: 'conversation',
+        call: { sequence: 15, files: [], content: { kind: 'erased', erasedAtMs: null } },
+        files: [],
+      },
+      { sequence: 18, thread: 'conversation', call: { sequence: 17, files: [] }, files: [] },
+      {
+        sequence: 20,
+        thread: 'conversation',
+        call: { sequence: 19, files: [input] },
+        files: [],
+        fate: 'forgotten',
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+
+  expect({
+    runs: report.counts['runs'],
+    runsWithoutInputs: report.counts['runsWithoutInputs'],
+  }).toStrictEqual({ runs: 1, runsWithoutInputs: 2 });
 });
 
 test("it keeps a task's imported file to that task's thread", async () => {
@@ -466,7 +802,7 @@ test("it keeps a task's imported file to that task's thread", async () => {
   const inConversation = await nixie.assistant('conversation').act('code.run', input);
 
   expect({ inTask, inConversation }).toMatchObject({
-    inTask: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    inTask: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
     inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] },
   });
 });
@@ -497,9 +833,86 @@ test("it opens a task's file v1 sent to the conversation, and delivers nothing a
   const messages = await nixie.readConversation();
 
   expect({ read, messages }).toMatchObject({
-    read: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    read: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
     messages: { kind: 'done', value: [] },
   });
+});
+
+test('it lists the newest code run first with its files in the order of their paths, and marks each file v1 sent', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+          { fileID: 'm8q2w4z1xb', path: 'out/kale.csv', text: 'kale,1', mediaType: 'text/csv' },
+        ],
+      },
+      {
+        sequence: 11,
+        thread: 'conversation',
+        files: [
+          { fileID: 'r5t7y9u1io', path: 'out/chard.csv', text: 'chard,2', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [{ sequence: 12, fileID: 'm8q2w4z1xb', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const newest = await nixie.resolveFile('r5t7y9u1io');
+  const first = await nixie.resolveFile('k3x9m2p7qa');
+  const second = await nixie.resolveFile('m8q2w4z1xb');
+
+  invariant(
+    newest !== null && first !== null && second !== null,
+    'the v1 file IDs name the imported files',
+  );
+
+  const listed = await nixie.owner.act('files.list', { limit: 30 });
+  const read = await nixie.owner.act('code.read-sent', { fileIDs: [newest, first, second] });
+
+  invariant(listed.kind === 'done', 'nixie lists the imported files');
+  invariant(read.kind === 'done', 'nixie reads the marks');
+
+  expect({
+    files: listed.value.files.map((file) => file.file),
+    next: listed.value.next,
+    sent: read.value.sent,
+  }).toStrictEqual({ files: [newest, first, second], next: null, sent: [second] });
+});
+
+test('it drops the mark of an imported file with its code run', async () => {
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 10,
+        thread: 'conversation',
+        files: [
+          { fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'pea,3', mediaType: 'text/csv' },
+        ],
+      },
+    ],
+    sends: [{ sequence: 11, fileID: 'k3x9m2p7qa', thread: 'conversation' }],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+  const fileID = await nixie.resolveFile('k3x9m2p7qa');
+
+  invariant(fileID !== null, 'the v1 file ID names the imported file');
+
+  await nixie.owner.act('code.forget', { run: await ctx.readRunID(fileID) });
+
+  const read = await nixie.owner.act('code.read-sent', { fileIDs: [fileID] });
+
+  expect(read).toMatchObject({ kind: 'done', value: { sent: [] } });
 });
 
 test('it leaves out a file and its sends when v1 had forgotten the tool result', async () => {
@@ -530,6 +943,8 @@ test('it leaves out a file and its sends when v1 had forgotten the tool result',
         sends: 0,
         bytesCopied: 0,
         filesWithoutPath: 0,
+        streamsWithoutInputs: 0,
+        runsWithoutInputs: 0,
         filesForgotten: 1,
         filesDiscarded: 0,
         filesLost: 0,
@@ -646,7 +1061,7 @@ test('it erases the v1 record a forgotten run came from, and keeps its send and 
     keptAttachment: { kind: 'present', bytes: new TextEncoder().encode('kale') },
     keptSend: { kind: 'present', payload: expect.any(Object) },
     forgottenFile: null,
-    keptRead: { kind: 'done', value: { kind: 'ran', stdout: 'kale' } },
+    keptRead: { kind: 'done', value: { kind: 'ran', stdout: { text: 'kale' } } },
   });
 });
 
@@ -696,6 +1111,8 @@ test('it leaves out a file whose key v1 lost, and lists it apart from a forgotte
       sends: 0,
       bytesCopied: 0,
       filesWithoutPath: 0,
+      streamsWithoutInputs: 0,
+      runsWithoutInputs: 0,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 1,
@@ -917,11 +1334,13 @@ test('#verify lists a copy with one byte that differs from the history attachmen
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,4'),
           },
@@ -962,11 +1381,13 @@ test('#verify lists a copy open to another thread than the one v1 kept it in', a
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1010,11 +1431,13 @@ test('#verify lists a send mark that no v1 send made', async () => {
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1067,11 +1490,13 @@ test('#verify lists a v1 send that has no send mark', async () => {
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },
@@ -1141,11 +1566,13 @@ test.each([
           atMs: 10_000,
           actorID: 'assistant-1',
           sourceEventID: ctx.eventIDOf(10),
+          inputs: [],
           files: [
             {
               fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
               shortID: 'k3x9m2p7qa',
               path: 'out/beds.csv',
+              isStream: false,
               mediaType: 'text/csv',
               content: new TextEncoder().encode('pea,3'),
             },
@@ -1190,6 +1617,8 @@ test('it imports no mark for a send whose own record v1 had forgotten, and keeps
       sends: 0,
       bytesCopied: 5,
       filesWithoutPath: 0,
+      streamsWithoutInputs: 0,
+      runsWithoutInputs: 1,
       filesForgotten: 0,
       filesDiscarded: 0,
       filesLost: 0,
@@ -1233,7 +1662,7 @@ test.each(['discarded', 'lost'] as const)(
 
     const read = await nixie.catFile('conversation', fileID);
 
-    expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'pea,3' } });
+    expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: { text: 'pea,3' } } });
   },
 );
 
@@ -1338,11 +1767,13 @@ test('#verify lists a send mark in another thread than the one v1 sent the file 
         atMs: 10_000,
         actorID: 'assistant-1',
         sourceEventID: ctx.eventIDOf(10),
+        inputs: [],
         files: [
           {
             fileID: '0b9e3f51-2d47-4c86-a1f0-5e7d8c3b6a29',
             shortID: 'k3x9m2p7qa',
             path: 'out/beds.csv',
+            isStream: false,
             mediaType: 'text/csv',
             content: new TextEncoder().encode('pea,3'),
           },

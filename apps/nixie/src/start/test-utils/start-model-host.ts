@@ -13,7 +13,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openHostCommands } from '../../host/open-host-commands.ts';
-import { makePreviewWriter } from '../../loop/make-preview-writer.ts';
 import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
@@ -80,7 +79,7 @@ export async function startModelHost(plan: ModelHostPlan) {
   const opened = await openNixieModel(
     {
       ...(plan.isNew === true
-        ? { choice: null, home: null, keyPath: null }
+        ? { choice: null, home: null, homeModels: [], keyPath: null }
         : { ...buildHomeSettings(plan.baseURL), keyPath }),
       impdURL: 'http://127.0.0.1:9',
       impdTokenPath: join(folder, 'impd.token'),
@@ -116,7 +115,7 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, homeZone: 'UTC' },
     {
       ...opened,
-      ...(web === null ? {} : { origin: web.url, onUpdate: makePreviewWriter(web.live) }),
+      ...(web === null ? {} : { origin: web.url, live: web.live }),
       networkSettings: pickNetworkSettings({
         NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
           (url) => new URL(url).origin,
@@ -127,7 +126,14 @@ export async function startModelHost(plan: ModelHostPlan) {
       ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
       ...(plan.requestCopyStorage === undefined
         ? {}
-        : { requestCopyStorage: plan.requestCopyStorage }),
+        : {
+            requestCopies: {
+              storage: plan.requestCopyStorage,
+              startsOn: false,
+              days: 7,
+              bytes: 1024 ** 3,
+            },
+          }),
       clock,
       ids: systemIDs,
       log: (event, fields) => {
@@ -209,7 +215,9 @@ export async function startModelHost(plan: ModelHostPlan) {
   };
 }
 
-function buildHomeSettings(baseURL: string): Pick<NixieModelSettings, 'choice' | 'home'> {
+function buildHomeSettings(
+  baseURL: string,
+): Pick<NixieModelSettings, 'choice' | 'home' | 'homeModels'> {
   return {
     choice: { provider: 'home', model: 'claude-haiku-5-5', effort: 'medium' },
     home: {
@@ -223,6 +231,7 @@ function buildHomeSettings(baseURL: string): Pick<NixieModelSettings, 'choice' |
       },
       contextWindow: 200_000,
     },
+    homeModels: [],
   };
 }
 

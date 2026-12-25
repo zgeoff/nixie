@@ -1,3 +1,4 @@
+import { LINK_BYTES_PER_TEXT_BYTE } from '../constants.ts';
 import type { ReadableText } from './build-readable-text.ts';
 
 export interface TextWithinLimit extends ReadableText {
@@ -6,15 +7,15 @@ export interface TextWithinLimit extends ReadableText {
 
 const linkMarkPattern = /\u{E000}(?<index>\d+)\u{E001}/gu;
 
-// Builds the text cut to at most limit bytes of UTF-8, never inside a character. The targets of its
-// marks get as many bytes again, so a page whose short links share one long address can't grow past
-// that. Indexes follow the text's order, so the kept targets run from the first.
+// Builds the text cut to at most limit bytes of UTF-8, never inside a character, with the targets of
+// its marks within 4 times that. Indexes follow the text's order, so the kept targets run from the
+// first.
 export function buildTextWithinLimit(readable: ReadableText, limit: number): TextWithinLimit {
   const written = new TextEncoder().encodeInto(readable.text, new Uint8Array(limit));
 
   const isCut = written.read !== readable.text.length;
   const text = isCut ? readable.text.slice(0, written.read) : readable.text;
-  const kept = countKeptTargets(text, readable.links, limit);
+  const kept = countKeptTargets(text, readable.links, limit * LINK_BYTES_PER_TEXT_BYTE);
 
   return {
     text: text.replaceAll(linkMarkPattern, (mark) =>

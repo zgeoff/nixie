@@ -2,6 +2,7 @@ import { parseStored } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { SCRIPT_KINDS } from '../constants.ts';
+import { storedFunctions } from './stored-functions.ts';
 import { subjectList } from './subject-list.ts';
 
 const storedStarted = z.object({
@@ -13,7 +14,7 @@ const storedStarted = z.object({
 
 const storedFixed = z.object({
   zone: z.string(),
-  functions: z.array(z.string()),
+  functions: storedFunctions,
   seed: z.string(),
 });
 

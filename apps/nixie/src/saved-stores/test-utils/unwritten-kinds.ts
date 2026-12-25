@@ -27,8 +27,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
   'kernel.send-working': NO_SEND,
-  'models.cap-ended': 'the story sends no model request that a provider could refuse',
-  'models.cap-reached': 'the story sends no model request that a provider could refuse',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -39,13 +37,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
+  'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':

@@ -155,8 +155,29 @@ test('it refuses when its allowance has no room, and says when it works again', 
   expect([found, ctx.requests]).toMatchObject([
     {
       refusal: { kind: 'no-room' },
-      sentence:
-        'Web search has stopped until 2 January, because of its allowance for the day. The Spending page says more.',
+      sentence: 'budget reached: web.search-day. Resets at midnight.',
+    },
+    [],
+  ]);
+});
+
+test('it sends no search when the last room of its allowance goes before the charge', async () => {
+  const ctx = await startWebHost({
+    paid: {
+      readRoom: () => Promise.resolve({ kind: 'room' }),
+      charge: () => Promise.resolve({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' }),
+      settle: () => Promise.resolve(),
+    },
+  });
+
+  await ctx.connect();
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect([found, ctx.requests]).toMatchObject([
+    {
+      refusal: { kind: 'no-room' },
+      sentence: 'budget reached: web.search-day. Resets at midnight.',
     },
     [],
   ]);
@@ -225,6 +246,61 @@ test.each([
   await searching;
 
   expect([ctx.charges, ctx.requests.length]).toStrictEqual([['charge 0.012', end], tries]);
+});
+
+test('it gives the money back, and says why, when the key may not go to the provider', async () => {
+  const tries: string[] = [];
+
+  const ctx = await startWebHost({
+    search: {
+      name: 'Index',
+      address: 'https://index.test/search',
+      dollars: 0.012,
+      readHits: async (_input, reach) => {
+        tries.push('one');
+
+        // The key was saved for the other path.
+        await reach.network.fetch('https://index.test/v2/search', {
+          method: 'POST',
+          secret: reach.key,
+        });
+
+        return { kind: 'hits', hits: [] };
+      },
+    },
+  });
+
+  await ctx.connect();
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect([found, ctx.charges, ctx.requests, tries]).toMatchObject([
+    {
+      outcome: {
+        kind: 'failed',
+        reason: expect.stringContaining('refused a request to https://index.test/v2/search'),
+      },
+    },
+    ['charge 0.012', 'give back'],
+    [],
+    ['one'],
+  ]);
+});
+
+test('it searches again after a failure however short a fetch waits for a paused site', async () => {
+  const ctx = await startWebHost({ settings: { pauseWaitMs: 0 } });
+
+  await ctx.connect();
+
+  ctx.state.replies.push({ kind: 'failed', detail: null }, { kind: 'hits', hits: [] });
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await ctx.advance(2000, 500);
+
+  const found = await searching;
+
+  expect(found).toMatchObject({ value: { hits: [] } });
 });
 
 test("it returns the provider's own words of a refusal", async () => {

@@ -4,6 +4,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { actOnce } from '../../act-once.ts';
 import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
 import { fillListing } from '../../words/schema/fill-listing.ts';
+import { resolveUserEdits } from '../../words/translate/resolve-user-edits.ts';
 import type { TranslatedInput } from '../../words/types.ts';
 import { readShownZone } from '../read-shown-zone.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
@@ -36,7 +37,9 @@ export async function runToolUse(
 
   const outcome = await runFound(parts, step, { use, found, wordDone: runOptions.wordDone });
 
-  return outcome.kind === 'invalid' ? addChangedForm(parts, step, use, outcome) : outcome;
+  return outcome.kind === 'invalid'
+    ? addChangedForm(parts, step, { use, wordShown: runOptions.wordShown }, outcome)
+    : outcome;
 }
 
 interface UseToCheck {
@@ -133,8 +136,20 @@ async function runFound(
     read: host.read,
   });
 
+  if (!('edits' in result) || result.edits === undefined) {
+    return outcome;
+  }
+
   // A step that runs again can read the result of a call that the user changed since.
-  const edits = renderUserEdits(result, parts.options.ownerName);
+  const changed = await host.read((wired) =>
+    resolveUserEdits(host.words, read.listing.input, result, {
+      threadID: null,
+      zone: read.zone,
+      wired,
+    }),
+  );
+
+  const edits = renderUserEdits(changed, parts.options.ownerName);
 
   return edits === null ? outcome : { ...outcome, text: `${outcome.text}\n${edits}` };
 }
@@ -164,14 +179,20 @@ function formatCallCount(count: number): string {
   return count === 1 ? '1 call' : `${String(count)} calls`;
 }
 
+interface RefusedUse {
+  readonly use: ToolUse;
+  readonly wordShown: ToolRunOptions['wordShown'];
+}
+
 // A refused input may follow a form that changed since the model loaded it, so the form of now goes with
 // the refusal.
 async function addChangedForm(
   parts: SurfaceParts,
   step: ToolStep,
-  use: ToolUse,
+  refused: RefusedUse,
   outcome: ToolOutcome,
 ): Promise<ToolOutcome> {
+  const use = refused.use;
   const loaded = use.loaded?.find((tool) => tool.name === use.name);
 
   if (loaded === undefined) {
@@ -179,7 +200,7 @@ async function addChangedForm(
   }
 
   // Nothing ran, and the refusal has its words, so a form that can't be read holds nothing up.
-  const settled = await toSettledResult(readChangedForm(parts, step, loaded));
+  const settled = await toSettledResult(readChangedForm(parts, step, loaded, refused.wordShown));
 
   const form = settled.status === 'fulfilled' ? settled.value : null;
 

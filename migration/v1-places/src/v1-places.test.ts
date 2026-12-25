@@ -103,14 +103,18 @@ function setupTest() {
 
       const rules = buildMockV1RuleSource(blockRules);
 
-      const sealedAt = new Set(sealed.map((one) => one.record.sequence));
+      const recordedAt = new Set(
+        [...sealed.map((one) => one.record), ...(contents.records ?? [])].map(
+          (record) => record.sequence,
+        ),
+      );
 
       const files = await createV1Source(folder, {
         deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
         withErasure: true,
         extraRecords: [
           ...contents.places
-            .filter((place) => !sealedAt.has(place.addedSequence))
+            .filter((place) => !recordedAt.has(place.addedSequence))
             .map((place) =>
               buildV1Record({
                 sequence: place.addedSequence,
@@ -176,7 +180,7 @@ function setupTest() {
 
       return {
         list: async () => {
-          const listed = await you.act('places.list', {});
+          const listed = await you.act('places.list', { detail: true });
 
           invariant(listed.kind === 'done', () => `no list: ${JSON.stringify(listed)}`);
 
@@ -389,7 +393,7 @@ test('it erases the v1 records of a place, its removal included, once you forget
   });
 });
 
-test('it brings in every change to the block rules without the lists, in force or not, and says how many lost theirs', async () => {
+test('it keeps a forgotten place named in the old records of the block rules, and the report says so', async () => {
   const ctx = setupTest();
 
   const outcome = await ctx.importV1({
@@ -403,33 +407,11 @@ test('it brings in every change to the block rules without the lists, in force o
       },
     ],
     records: [
-      ctx.buildRuleChange(7, { ruleHash: 'SYNTH-hash-7', sentence: 'Never to `old.example`.' }),
+      ctx.buildRuleChange(7, { ruleHash: 'SYNTH-hash-7', sentence: 'Never to `ads.example`.' }),
       ctx.buildRuleChange(8, {
+        ruleID: 'place-blocked-personal',
         ruleHash: 'SYNTH-hash-8',
-        sentence: 'Never to `old.example` or `ads.example`.',
-      }),
-      ctx.buildRuleChange(9, {
-        ruleHash: 'SYNTH-hash-9',
-        sentence: 'Never to `ads.example`.',
-        reason: 'Removed a place from the blocked rule',
-      }),
-      ctx.buildRuleChange(10, {
-        ruleID: 'place-blocked-personal',
-        ruleHash: 'SYNTH-hash-10',
-        sentence: 'Never to `sam@old.example`.',
-        reason: 'No more mail from sam@old.example',
-      }),
-      ctx.buildRuleChange(11, {
-        ruleID: 'place-blocked-personal',
-        ruleHash: null,
-        sentence: null,
-        reason: 'Removed a place from the blocked rule',
-      }),
-      ctx.buildRuleChange(12, {
-        ruleID: 'quiet-evenings',
-        ruleHash: 'hash-12',
-        sentence: 'Ask before a call.',
-        reason: 'Fewer calls',
+        sentence: 'Never to `sam@ads.example`.',
       }),
     ],
     blocked: { sites: ['ads.example'], personal: [] },
@@ -438,37 +420,28 @@ test('it brings in every change to the block rules without the lists, in force o
   invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
 
   const started = await ctx.startImported();
+  const forgotten = await started.forget('p-ads');
   const changes = await started.readRuleChanges();
 
-  const printed = JSON.stringify([changes, outcome.manifest]);
-
-  expect(changes).toMatchObject([
-    { seq: 7, atMs: 7000, payload: { payload: { payload: { isListLeftOut: true } } } },
-    { seq: 8, payload: { payload: { payload: { isListLeftOut: true } } } },
-    {
-      seq: 9,
-      payload: {
-        payload: {
-          payload: {
-            changeID: 'c-9',
-            ruleID: 'place-blocked',
-            changedBy: 'owner',
-            reason: 'Removed a place from the blocked rule',
-          },
-        },
+  expect({ forgotten: forgotten.kind, changes, unseen: outcome.manifest.unseen }).toMatchObject({
+    forgotten: 'done',
+    changes: [
+      { seq: 7, payload: { payload: { payload: { sentence: 'Never to `ads.example`.' } } } },
+      { seq: 8, payload: { payload: { payload: { sentence: 'Never to `sam@ads.example`.' } } } },
+    ],
+    unseen: [
+      {
+        importer: 'places',
+        what: "blocked places in the old records of v1's two block rules",
+        detail: expect.stringContaining('forget later stays named'),
       },
-    },
-    { seq: 10, payload: { payload: { payload: { isListLeftOut: true } } } },
-    { seq: 11, payload: { payload: { payload: { ruleHash: null, sentence: null } } } },
-    { seq: 12, payload: { payload: { payload: { sentence: 'Ask before a call.' } } } },
-  ]);
-
-  expect(printed).not.toMatch(/ads\.example|old\.example|SYNTH-hash/u);
-
-  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([
-    { table: 'records', rows: 4 },
-    { table: 'records', rows: 1 },
-  ]);
+      {
+        importer: 'places',
+        what: 'blocked places in old conversations',
+        detail: expect.stringContaining('Forgetting the conversation'),
+      },
+    ],
+  });
 });
 
 test('it keeps a block when you forget the v1 thread that a record of the place is on', async () => {
@@ -558,17 +531,17 @@ test.each([
     says: 'kind',
   },
   {
-    case: 'a change to a block rule that v1 never wrote',
+    case: 'a change to a rule that v1 never wrote',
     sql: buildV1RuleSQL(buildMockV1RuleSource()),
     records: [
       buildV1Record({
         sequence: 6,
         kind: 'rules.runtime_changed',
         thread: null,
-        payload: '{"changeID":"c-1","ruleID":"place-blocked","sentence":["sam@shop.example"]}',
+        payload: '{"changeID":"c-1","ruleID":["sam@shop.example"]}',
       }),
     ],
-    says: 'sentence',
+    says: 'ruleID',
   },
 ])('it refuses a damaged source with $case', async (entry) => {
   const v1 = createV1TestSource({ records: entry.records ?? [], extraSQL: entry.sql });

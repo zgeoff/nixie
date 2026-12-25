@@ -12,7 +12,7 @@ interface NotebookTables {
 async function setupTest() {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [],
   });
 
@@ -29,6 +29,7 @@ async function setupTest() {
 
   const rules = createRules({
     maxMandateHours: 24,
+    grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',
@@ -37,7 +38,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,
@@ -440,6 +441,7 @@ test('it asks again for an action the mandate covered once the mandate ends', as
 test('it states the longest mandate the option allows where the end is given', () => {
   const rules = createRules({
     maxMandateHours: 6,
+    grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',
@@ -448,7 +450,7 @@ test('it states the longest mandate the option allows where the end is given', (
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

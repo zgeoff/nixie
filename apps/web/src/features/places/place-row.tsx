@@ -1,12 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { PLACE_SUBJECT_TYPE } from './constants.ts';
 import { describePlaceError } from './describe-place-error.ts';
 import { formatPlaceFacts } from './format-place-facts.ts';
 import { PlaceNameForm } from './place-name-form.tsx';
@@ -19,10 +15,6 @@ export interface PlaceRowProps {
 
   // whether nixie would take no change now
   readonly isOff: boolean;
-
-  // whether that is because the assistant acts in a browser
-  readonly isPageClosed: boolean;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
 // One place of the list. Your own places come from what nixie is connected to, so nothing here changes
@@ -47,46 +39,23 @@ interface PlaceControlsProps extends PlaceRowProps {
   readonly placeID: string;
 }
 
-type OpenPart = 'none' | 'name' | 'forget';
-
 function PlaceControls(props: PlaceControlsProps): ReactNode {
   const place = props.place;
   const placeID = props.placeID;
-  const queryClient = useQueryClient();
   const changing = usePlaceChange(place);
   const change = changing.change;
-  const [open, setOpen] = useState<OpenPart>('none');
+  const [isNaming, setIsNaming] = useState(false);
   const isOff = props.isOff || change.isPending;
   const isBlocked = place.level === 'blocked';
   const text = place.place;
 
   const close = (): void => {
-    setOpen('none');
+    setIsNaming(false);
   };
-
-  if (open === 'forget' && !props.isPageClosed) {
-    return (
-      <ForgetConfirmation
-        label="Forget this place"
-        onClosed={close}
-        onForgotten={(mayLeaveQuotes) => {
-          props.onForgotten(mayLeaveQuotes);
-          void queryClient.invalidateQueries({ queryKey: buildOperationKey('places.list') });
-        }}
-        question={
-          isBlocked
-            ? 'Forget this place for good? nixie erases it and its name, and can reach the place again.'
-            : 'Forget this place for good? nixie erases it and its name, and no longer knows the place.'
-        }
-        shownBy="places.list"
-        subject={{ type: PLACE_SUBJECT_TYPE, id: placeID }}
-      />
-    );
-  }
 
   return (
     <>
-      {open === 'name' ? (
+      {isNaming ? (
         <PlaceNameForm
           isOff={isOff}
           name={place.name}
@@ -117,7 +86,7 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
                 className={pageStyles.button}
                 disabled={isOff}
                 onClick={() => {
-                  setOpen('name');
+                  setIsNaming(true);
                 }}
                 type="button"
               >
@@ -138,16 +107,6 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
             type="button"
           >
             Remove
-          </button>
-          <button
-            className={pageStyles.button}
-            disabled={isOff}
-            onClick={() => {
-              setOpen('forget');
-            }}
-            type="button"
-          >
-            Forget
           </button>
         </div>
       )}

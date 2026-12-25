@@ -1,12 +1,10 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
-import { placesModule } from './places-module.ts';
 import { PlacesPage } from './places-page.tsx';
 import { buildMockListedPlace } from './test-utils/build-mock-listed-place.ts';
 
@@ -18,12 +16,6 @@ function setupTest() {
     'places.rename': null,
     'places.remove': null,
     'places.lift-block': null,
-    'kernel.forget': {
-      erasedEvents: 1,
-      erasedResults: 0,
-      withdrawnQuestions: 0,
-      abandonedSends: 0,
-    },
   });
 
   // What the passkey sheet does once it opens. You close it, until a test says otherwise.
@@ -52,13 +44,14 @@ test('it lists your own places first, then the known ones, then the blocked ones
 
   ctx.updateValue('places.list', {
     places: [
-      buildMockListedPlace({
+      {
         placeID: null,
         place: 'robin@home.example',
         kind: 'address',
         level: 'yours',
-        addedBy: null,
-      }),
+        name: null,
+        addedAtMs: null,
+      },
       buildMockListedPlace({ placeID: 'place-1', place: 'ads.example', level: 'blocked' }),
       buildMockListedPlace({
         placeID: 'place-2',
@@ -93,12 +86,12 @@ test('it lists your own places first, then the known ones, then the blocked ones
     {
       name: 'sam@shop.example',
       text: expect.toStartWith('Sam · sam@shop.exampleEmail address · Known · Added from a card'),
-      controls: ['Block', 'Change name', 'Remove', 'Forget'],
+      controls: ['Block', 'Change name', 'Remove'],
     },
     {
       name: 'ads.example',
       text: expect.toStartWith('ads.exampleSite · Blocked · Added by you'),
-      controls: ['Mark known', 'Add a name', 'Remove', 'Forget'],
+      controls: ['Mark known', 'Add a name', 'Remove'],
     },
   ]);
 });
@@ -449,118 +442,6 @@ test('it keeps the name on Cancel, and on Save when you changed nothing', async 
   });
 });
 
-test.each([
-  [
-    'known',
-    'Forget this place for good? nixie erases it and its name, and no longer knows the place.',
-  ],
-  [
-    'blocked',
-    'Forget this place for good? nixie erases it and its name, and can reach the place again.',
-  ],
-] as const)('it says what forgetting a %s place does, then forgets it', async (level, question) => {
-  const ctx = setupTest();
-
-  ctx.updateValue('places.list', {
-    places: [buildMockListedPlace({ level })],
-    total: 1,
-    nextAfter: null,
-  });
-
-  const rendered = render(<PlacesPage />, { nixie: ctx.nixie, modules: [placesModule] });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const group = within(rendered.getByRole('group', { name: 'Forget this place' }));
-  const button = group.getByRole('button', { name: 'Forget for good' });
-
-  await waitFor(() => {
-    expect(button).toBeEnabled();
-  });
-
-  expect(rendered.getByRole('group', { name: 'Forget this place' })).toHaveTextContent(question);
-
-  ctx.updateValue('places.list', { places: [], total: 0, nextAfter: null });
-
-  await ctx.user.click(button);
-  await rendered.findByText('No places yet.');
-
-  expect(ctx.readChanges()).toStrictEqual([
-    ['kernel.forget', { subject: { type: 'places.place', id: 'place-1' } }],
-  ]);
-});
-
-test('it asks for your passkey before it forgets a blocked place', async () => {
-  const ctx = setupTest();
-
-  ctx.updateResult('kernel.forget', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
-
-  ctx.updateValue('places.list', {
-    places: [buildMockListedPlace({ level: 'blocked' })],
-    total: 1,
-    nextAfter: null,
-  });
-
-  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const button = rendered.getByRole('button', { name: 'Forget for good' });
-
-  await waitFor(() => {
-    expect(button).toBeEnabled();
-  });
-
-  await ctx.user.click(button);
-
-  const alert = await rendered.findByRole('alert');
-
-  expect({ alert: alert.textContent, taps: ctx.askedTaps }).toStrictEqual({
-    alert: 'The forget did not finish. You closed the passkey sheet, so nothing changed.',
-    taps: [
-      {
-        kind: 'act',
-        operation: 'kernel.forget',
-        input: { subject: { type: 'places.place', id: 'place-1' } },
-      },
-    ],
-  });
-});
-
-test('it says when a forget may have left a quote of the place behind', async () => {
-  const ctx = setupTest();
-
-  ctx.updateValue('kernel.forget', {
-    erasedEvents: 1,
-    erasedResults: 0,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
-    mayLeaveQuotes: true,
-  });
-
-  ctx.updateValue('places.list', { places: [buildMockListedPlace()], total: 1, nextAfter: null });
-
-  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const button = rendered.getByRole('button', { name: 'Forget for good' });
-
-  await waitFor(() => {
-    expect(button).toBeEnabled();
-  });
-
-  await ctx.user.click(button);
-
-  await expect(rendered.findByText(DAMAGED_MAY_LEAVE_QUOTES_TEXT)).resolves.toBeInTheDocument();
-});
-
 test('it shows a place whose record is damaged, and removes it', async () => {
   const ctx = setupTest();
 
@@ -586,7 +467,7 @@ test('it shows a place whose record is damaged, and removes it', async () => {
     ]);
   });
 
-  expect(controls).toStrictEqual(['Remove', 'Forget']);
+  expect(controls).toStrictEqual(['Remove']);
   expect(row).toHaveTextContent('Its record is damaged. It still counts until you remove it.');
 });
 
@@ -622,53 +503,6 @@ test('it turns every control off and says why while the assistant acts in a brow
     .map((button) => button.textContent);
 
   expect(enabled).toStrictEqual([]);
-});
-
-test('it closes an open forget once the assistant starts to act in a browser', async () => {
-  const ctx = setupTest();
-
-  ctx.updateValue('places.list', {
-    places: [
-      buildMockListedPlace({ placeID: 'place-1' }),
-      buildMockListedPlace({ placeID: 'place-2', place: 'pots.example' }),
-    ],
-    total: 2,
-    nextAfter: null,
-  });
-
-  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
-
-  const seeds = await rendered.findByRole('listitem', { name: 'seeds.example' });
-
-  const pots = rendered.getByRole('listitem', { name: 'pots.example' });
-
-  await ctx.user.click(within(seeds).getByRole('button', { name: 'Forget' }));
-
-  ctx.updateResult('places.block', {
-    kind: 'refused',
-    actionID: 'action-1',
-    refusal: { kind: 'assistant-acting' },
-  });
-
-  ctx.updateValue('places.list', {
-    places: [
-      buildMockListedPlace({ placeID: 'place-1' }),
-      buildMockListedPlace({ placeID: 'place-2', place: 'pots.example' }),
-    ],
-    total: 2,
-    nextAfter: null,
-    isPageClosed: true,
-  });
-
-  await ctx.user.click(within(pots).getByRole('button', { name: 'Block' }));
-
-  await waitFor(() => {
-    expect(rendered.queryAllByRole('group', { name: 'Forget this place' }).length).toBe(0);
-  });
-
-  expect(within(pots).getByRole('alert')).toHaveTextContent(
-    "The assistant is acting in a browser, so nothing changed. Try again when it's done.",
-  );
 });
 
 test('it turns every control off while the page catches up', async () => {
@@ -724,7 +558,10 @@ test('it shows more places on a press, and keeps the known ones above the blocke
 
   expect({ names, reads: ctx.calls.map((call) => call.input) }).toStrictEqual({
     names: ['seeds.example', 'ads.example'],
-    reads: [{ limit: 200 }, { limit: 200, after: 'place-1' }],
+    reads: [
+      { detail: true, limit: 200 },
+      { detail: true, limit: 200, after: 'place-1' },
+    ],
   });
 
   expect(rendered.queryByRole('button', { name: 'Show more places' })).toBeNull();

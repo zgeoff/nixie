@@ -1,5 +1,4 @@
-import { parseLines } from '../../system/rule-form/parse-lines.ts';
-import type { RuleBody } from '../../system/rule-form/types.ts';
+import type { RuleBody } from './rule-form/types.ts';
 import type { TestInput } from './types.ts';
 
 export interface TestForm {
@@ -18,15 +17,6 @@ export interface TestForm {
 
   // one thing the action uses a line, as its type, a space, then its short ID
   readonly usesText: string;
-
-  // one effect a line, or empty for the operation's own name
-  readonly effectsText: string;
-
-  // one site a line, or any for every site
-  readonly contactsText: string;
-
-  // one thing the action is part of a line, as its type, a space, then its short ID
-  readonly causeText: string;
 }
 
 const NO_RATE = 'no rate';
@@ -70,19 +60,6 @@ export function buildTestInput(
     };
   }
 
-  const cause = parsePairs(form.causeText);
-
-  if (cause === null) {
-    return {
-      kind: 'invalid',
-      message: 'Write each thing the action is part of as its type, a space, then its short ID.',
-    };
-  }
-
-  const effects = parseLines(form.effectsText);
-  const sites = parseLines(form.contactsText);
-  const isAnySite = sites.length === 1 && sites[0]?.toLowerCase() === 'any';
-  const contacts = isAnySite ? 'any' : sites;
   const price = parsePrice(form.priceText);
 
   if (price.kind === 'invalid') {
@@ -100,16 +77,11 @@ export function buildTestInput(
         operation: form.operation.trim(),
         actorID: form.actorID,
         input,
-        ...(cause.length === 0
-          ? {}
-          : { cause: cause.map((pair) => ({ type: pair.first, id: pair.id })) }),
         impact: {
           changesData: form.changesData,
           undoable: form.undoable,
           widensAccess: form.widensAccess,
           destinations: destinations.map((pair) => ({ kind: pair.first, id: pair.id })),
-          ...(effects.length === 0 ? {} : { effects }),
-          ...(contacts.length === 0 ? {} : { contacts }),
           ...(uses.length === 0
             ? {}
             : { uses: uses.map((pair) => ({ type: pair.first, id: pair.id })) }),
@@ -147,7 +119,12 @@ interface Pair {
 
 // One pair a line, as a word, a space, then an ID; null when a line has no ID.
 function parsePairs(text: string): readonly Pair[] | null {
-  const pairs = parseLines(text).map((line) => {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
+  const pairs = lines.map((line) => {
     const [first, ...rest] = line.split(/\s+/u);
     const id = rest.join(' ');
 

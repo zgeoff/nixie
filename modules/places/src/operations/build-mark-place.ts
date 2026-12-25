@@ -6,6 +6,7 @@ import { writeEntry } from '../state/write-entry.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
 import { formatAskedPlace } from './format-asked-place.ts';
+import { openHeldEntries } from './open-held-entries.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
@@ -41,7 +42,7 @@ export function buildMarkPlace(
       return { kind: 'refused', refusal: { kind: 'assistant-acting' } };
     }
 
-    const read = await readWantedPlace(tx, options, { text: input.place, level: 'known' });
+    const read = await readWantedPlace(tx, options, input.place);
 
     return read.kind === 'refused' ? read : pickMarkable(read.wanted);
   };
@@ -59,13 +60,17 @@ export function buildMarkPlace(
       return read.kind === 'refused' ? read : undefined;
     },
     impact: () => WIDENS_PLACES,
-    describe: (input) => ({
-      sentence: 'Mark a place known',
-      fields: [
-        { label: 'Place', value: formatAskedPlace(input.place, 'known') },
-        ...(input.name === undefined ? [] : [{ label: 'Name', value: input.name }]),
-      ],
-    }),
+    describe: async (input, tx) => {
+      await openHeldEntries(tx, [input.place]);
+
+      return {
+        sentence: 'Mark a place known',
+        fields: [
+          { label: 'Place', value: formatAskedPlace(input.place, 'known') },
+          ...(input.name === undefined ? [] : [{ label: 'Name', value: input.name }]),
+        ],
+      };
+    },
     apply: async (tx, input) => {
       const read = await readMarkable(tx, input);
 

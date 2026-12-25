@@ -5,6 +5,9 @@ export interface RequestCopiesOptions {
   // In a folder of its own, outside the one that a backup reads.
   readonly storage: FileStorage;
 
+  // Whether nixie keeps copies until the user first turns them on or off.
+  readonly startsOn: boolean;
+
   // How long a copy stays, and how many bytes all of them may take. The oldest go first.
   readonly days: number;
   readonly bytes: number;

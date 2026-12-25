@@ -1,6 +1,6 @@
 import type { ShownModel } from '../types.ts';
 
-// A model that the shipped list has, and that the user changed nothing of.
+// A model that the shipped list has.
 export function buildMockModel(overrides: Partial<ShownModel> = {}): ShownModel {
   return {
     id: 'pear-1',
@@ -11,7 +11,6 @@ export function buildMockModel(overrides: Partial<ShownModel> = {}): ShownModel 
     canPinUpstream: false,
     canLoadTools: false,
     isYours: false,
-    isListed: true,
     ...overrides,
   };
 }

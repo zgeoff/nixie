@@ -28,6 +28,7 @@ async function setupTest() {
 
     const rules = createRules({
       maxMandateHours: 24,
+      grants: null,
       readZone: () => zone.read(),
       news: { threadID: 'home' },
       consent: {
@@ -37,7 +38,7 @@ async function setupTest() {
         alwaysAsk: [],
         neverAsk: [],
         neverStanding: [],
-        neverNamed: [],
+        leftOutOfOfferedRules: [],
         tapLevels: 'none',
         isPresent: () => false,
         latestWordWins: true,

@@ -1,19 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
-import { ShowInForm } from './show-in-form.tsx';
 
 // What nixie spent: each paid tool with its allowances, then each model.
 export function SpendingPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'spending.read', {}));
   const spending = read.data;
+  const rate = spending?.shown?.rate ?? null;
 
   return (
     <main className={pageStyles.page}>
@@ -21,7 +21,7 @@ export function SpendingPage(): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading what nixie spent…</p> : null}
       {read.isError ? (
         <p role="alert">
-          The spending did not load. {describeCallError(read.error)}{' '}
+          The spending did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -40,11 +40,10 @@ export function SpendingPage(): ReactNode {
               {issue}
             </p>
           ))}
-          {spending.lostThrough === null ? null : (
-            <p role="alert">
-              nixie can&apos;t read every charge up to{' '}
-              {formatDate(spending.lostThrough, spending.day)}. Each allowance starts again with the
-              first new day, week or month after that.
+          {rate === null ? null : (
+            <p className={pageStyles.muted}>
+              Amounts in {spending.shown?.currency} are at the rate of{' '}
+              {formatDate(rate.date, spending.day)}.
             </p>
           )}
           {spending.tools.length === 0 ? null : (
@@ -54,8 +53,7 @@ export function SpendingPage(): ReactNode {
               </h2>
               <p className={pageStyles.muted}>
                 Each use of these tools costs money. A tool that has used up an allowance stops
-                until the next day, week or month, or until you raise that allowance. When one use
-                costs more than an allowance, only raising it helps.
+                until the next day, week or month, or until you raise that allowance.
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
@@ -70,9 +68,6 @@ export function SpendingPage(): ReactNode {
             </section>
           )}
           <ModelCosts models={spending.models} shown={spending.shown} />
-          {spending.shown === null ? null : (
-            <ShowInForm key={spending.shown.currency} shown={spending.shown} today={spending.day} />
-          )}
         </>
       )}
     </main>

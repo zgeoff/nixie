@@ -9,9 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
-import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
-import { QuestionPopup } from '../popup/question-popup.tsx';
 import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
@@ -51,12 +49,6 @@ const failuresRoute = createRoute({
   component: FailuresPage,
 });
 
-const lockRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/lock',
-  component: LockPage,
-});
-
 const finishSignInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: FINISH_PATH,
@@ -71,7 +63,7 @@ const homeRoute = createRoute({
 });
 
 // The system's own pages, then each module's, in the order the build lists the modules.
-export function buildRouter(context: RouterContext, modules: readonly WebModule[]) {
+export function buildRouter(context: RouterContext, modules: readonly WebModule<string>[]) {
   const moduleRoutes: AnyRoute[] = modules.flatMap((module) => [
     ...(module.routes?.(rootRoute) ?? []),
   ]);
@@ -83,7 +75,6 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
     questionRoute,
     activityRoute,
     failuresRoute,
-    lockRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
@@ -105,7 +96,6 @@ function Root(): ReactNode {
 
   return (
     <AppShell signOut={signOut}>
-      <QuestionPopup />
       <Outlet />
     </AppShell>
   );

@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { foldCatalog } from '../../surfaces/list/fold-catalog.ts';
 import type { ModelRequest } from '../../types.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
@@ -45,7 +46,8 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
   return {
     request: buildModelRequest(run.records, payloads, {
       ...sent,
-      ...definitions,
+      system: definitions.system,
+      tools: definitions.tools.map((tool) => foldCatalog(tool)),
       zone: opened.zone,
       ...(read === null ? {} : { notices: read.notices }),
     }),

@@ -1,11 +1,9 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CHANGES_SPENDING, MOST_DOLLARS } from '../constants.ts';
+import { CHANGES_SPENDING, MICROS_IN_DOLLAR } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
-import { toLatestDate } from '../period/to-latest-date.ts';
-import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { readLimits } from '../settings/read-limits.ts';
 import { spendingSettings } from '../settings/spending-settings.ts';
 import type { PaidTool, SpendingScope } from '../types.ts';
@@ -17,16 +15,18 @@ const setAllowanceInput = z.strictObject({
   period: PERIOD_FIELD,
   dollars: z
     .number()
-    .min(0)
-    .max(MOST_DOLLARS)
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER / MICROS_IN_DOLLAR)
     .nullable()
-    .describe('What the tool may cost in the period. 0 turns it off, and null is no limit.'),
+    .describe(
+      'What the tool may cost in the period. null goes back to the amount that the app starts the tool with.',
+    ),
 });
 
 type SetAllowanceInput = z.infer<typeof setAllowanceInput>;
 
 // Changes what a paid tool may cost. It holds from the next call, and takes nothing back. It also lets
-// every paid tool go on when nixie can't read what the user set, or a charge, not even at a start.
+// every paid tool go on when nixie can't read what the user set.
 export function buildSetAllowance(
   tools: readonly PaidTool[],
 ): Operation<SpendingScope, SetAllowanceInput, null, NoTool> {
@@ -46,7 +46,10 @@ export function buildSetAllowance(
       fields: [
         {
           label: 'Dollars',
-          value: input.dollars === null ? 'No limit' : String(toDollars(toMicrosUp(input.dollars))),
+          value:
+            input.dollars === null
+              ? 'The amount that the app starts with'
+              : String(toDollars(toMicrosUp(input.dollars))),
           isPrivate: true,
         },
       ],
@@ -56,24 +59,18 @@ export function buildSetAllowance(
         return refuse(buildNoTool(tools, input.tool));
       }
 
-      // Rounded up as a charge is, so no amount but 0 turns the tool off.
-      const micros = input.dollars === null ? null : toMicrosUp(input.dollars);
-
       const limits = await readLimits(tx);
-      const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
 
-      // The first one after the loss counts, so a later save makes no tool wait again.
-      const lostThrough =
-        hasCharges || limits.lostThrough !== null ? limits.lostThrough : toLatestDate(tx.nowMs);
+      const { [input.period]: _before, ...others } = limits.set[input.tool] ?? {};
+
+      const kept =
+        input.dollars === null ? others : { ...others, [input.period]: toMicrosUp(input.dollars) };
 
       await spendingSettings.change(tx, {
-        allowances: {
-          ...limits.set,
-          [input.tool]: { ...limits.set[input.tool], [input.period]: micros },
-        },
-        ...limits.healed,
-        ...(limits.isKnown ? {} : { isSetAgain: true }),
-        ...(lostThrough === limits.lostThrough ? {} : { lostThrough }),
+        allowances: { ...limits.set, [input.tool]: kept },
+
+        // Off again once nixie reads every change, so the next one that it misses stops the tools.
+        isSetAgain: !limits.isWhole,
       });
 
       return done(null);

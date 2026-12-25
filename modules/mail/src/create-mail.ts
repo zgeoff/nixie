@@ -1,11 +1,12 @@
 import { files } from '@heynixie/files';
 import { defineFeature, isUseAllowed } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
-import { toMailAddress } from '@heynixie/mail-text';
+import { parseAddress } from '@heynixie/place-form';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { buildPoll } from './arrivals/build-poll.ts';
+import { formatMailMatch } from './arrivals/format-mail-match.ts';
 import { isMailMatch } from './arrivals/is-mail-match.ts';
 import type { MailMatch } from './arrivals/mail-match.ts';
 import { MAIL_OFFERS, mailArrived } from './arrivals/mail-offers.ts';
@@ -50,13 +51,13 @@ export function createMail(options: MailOptions) {
   const kit = defineFeature<MailTables>()({
     name: 'mail',
     subjects: {
-      mail: { shortIDPrefix: 'mai' },
+      mail: { shortIDPrefix: 'mai', forget: 'plain' },
 
       // It holds no words, and ends with its mails.
-      thread: { shortIDPrefix: 'mth', neverForgotten: true },
+      thread: { shortIDPrefix: 'mth', forget: 'never' },
 
       // You disconnect a mailbox, which removes its token with it.
-      mailbox: { shortIDPrefix: 'mbx', neverForgotten: true },
+      mailbox: { shortIDPrefix: 'mbx', forget: 'never' },
     },
     migrations: MAIL_MIGRATIONS,
     uses: {
@@ -64,6 +65,7 @@ export function createMail(options: MailOptions) {
       triggers: threads.triggers.offer<MailScope, typeof MAIL_OFFERS>({
         offers: MAIL_OFFERS,
         checkWait: (tx) => readWaitRefusal(tx),
+        readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
 
         // Forgetting the newest mail of the thread ends the wait.
         readCopies: async (tx, asked) => {
@@ -116,10 +118,12 @@ export function createMail(options: MailOptions) {
 
   // The connected mailbox's own address, for the rules' list of the assistant's places.
   const isOwnAddress: AddressKeeper = kit.readPort(async (tx, place) => {
-    const address = place.kind === 'address' ? toMailAddress(place.id) : null;
+    const address = place.kind === 'address' ? parseAddress(place.id) : null;
     const mailbox = address === null ? null : await readMailbox(tx);
 
-    return mailbox === null || mailbox.address !== address ? null : { sinceSeq: mailbox.sinceSeq };
+    return mailbox === null || parseAddress(mailbox.address) !== address
+      ? null
+      : { sinceSeq: mailbox.sinceSeq };
   });
 
   return { feature, isOwnAddress };

@@ -15,18 +15,17 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
-import { readForgetWidens } from './change/read-forget-widens.ts';
-import { READ_IMPACT } from './constants.ts';
+import { LATER_TIMES, READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
-import { buildGrantTask } from './grant/build-grant-task.ts';
-import { buildTakeBackTask } from './grant/build-take-back-task.ts';
+import { buildGrantRules } from './grant/build-grant-rules.ts';
+import { buildOfferWorker } from './grant/build-offer-worker.ts';
+import { buildTakeBackGrant } from './grant/build-take-back-grant.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
-import { TASK_OFFERED_KIND } from './grant/constants.ts';
-import { createTaskGrants } from './grant/create-task-grants.ts';
-import { createTaskOffers } from './grant/create-task-offers.ts';
-import { parseTaskPlaces } from './grant/parse-task-places.ts';
-import { runOfferRound } from './grant/run-offer-round.ts';
-import type { RuledTask } from './grant/types.ts';
+import { PLACE_KINDS } from './grant/constants.ts';
+import { createGrantOffers } from './grant/create-grant-offers.ts';
+import { createGrants } from './grant/create-grants.ts';
+import { parseGrantPlaces } from './grant/parse-grant-places.ts';
+import type { GrantWiring } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
@@ -42,8 +41,6 @@ import { isLooserUse } from './match/is-looser-use.ts';
 import { pickRuling } from './match/pick-ruling.ts';
 import { buildOfferedAsk } from './policy/build-offered-ask.ts';
 import { collectRulesSince } from './policy/collect-rules-since.ts';
-import { findNameIssue } from './policy/find-name-issue.ts';
-import type { InstalledParts } from './policy/find-name-issue.ts';
 import { pickConsent } from './policy/pick-consent.ts';
 import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
@@ -56,6 +53,8 @@ import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
+import { buildGrantOffersMigration } from './schema/build-grant-offers-migration.ts';
+import { buildGrantOffersProjection } from './schema/build-grant-offers-projection.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -64,8 +63,6 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
-import { buildTaskOffersMigration } from './schema/build-task-offers-migration.ts';
-import { buildTaskOffersProjection } from './schema/build-task-offers-projection.ts';
 import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
@@ -76,6 +73,7 @@ import {
   missingSchema,
   ruleIDSchema,
 } from './schema/constants.ts';
+import type { LaterTimes } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { buildSuggestRule } from './suggest/build-suggest-rule.ts';
@@ -87,7 +85,9 @@ import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
+import { readWriters } from './tables/read-writers.ts';
 import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
+import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
 
@@ -102,13 +102,16 @@ export interface RulesOptions {
   // the longest a mandate may last
   readonly maxMandateHours: number;
 
-  // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
-  // Left out, no task has rules of its own.
-  readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
+  // What reads the grant a card offers rules for, or null in an app that offers none. An app says so
+  // itself, because every card would otherwise answer that nothing has that ID.
+  readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
+
+  // each kind of place that a task may list; left out, addresses, sites and payment frames
+  readonly placeKinds?: readonly string[];
 
   // What else a card can do about the action it asks about, such as marking a place known.
   readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
@@ -118,6 +121,9 @@ export interface RulesOptions {
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
+
+  // the times a card offers when you put it off; left out, an hour, 18:00 and 08:00
+  readonly laterTimes?: LaterTimes;
 
   // how the feature reads the cards that wait, and the operations whose cards never count, such as the
   // one that would tell you of them; left out, nothing waits
@@ -151,11 +157,11 @@ export function createRules(options: RulesOptions) {
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: {
-      rule: { shortIDPrefix: 'rul' },
-      answer: { shortIDPrefix: 'ans' },
-      suggestion: { shortIDPrefix: 'sug' },
-      mandate: { shortIDPrefix: 'man' },
-      'task-offer': { shortIDPrefix: 'ofr' },
+      rule: { shortIDPrefix: 'rul', forget: 'widens' },
+      answer: { shortIDPrefix: 'ans', forget: 'plain' },
+      suggestion: { shortIDPrefix: 'sug', forget: 'plain' },
+      mandate: { shortIDPrefix: 'man', forget: 'plain' },
+      'grant-offer': { shortIDPrefix: 'ofr', forget: 'plain' },
     },
     migrations: [
       ...core.migrations,
@@ -165,7 +171,7 @@ export function createRules(options: RulesOptions) {
       buildSuggestionsMigration(),
       buildMandatesMigration(),
       buildTaskRuleCardsMigration(),
-      buildTaskOffersMigration(),
+      buildGrantOffersMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -202,23 +208,31 @@ export function createRules(options: RulesOptions) {
       heads.map((head) => head.item),
     );
 
+    const writers = await readWriters(
+      tx,
+      heads.map((head) => head.item.id),
+    );
+
     for (const [index, head] of heads.entries()) {
       const read = reads[index];
+      const writerID = writers.get(head.item.id);
 
       invariant(read !== undefined, 'a batch holds a read for each rule it was given');
+      invariant(writerID !== undefined, 'a rule in the list was written by someone');
 
       const base = {
         item: head.item,
         shortID: head.shortID,
         version: head.version,
         state: head.state,
+        changedSeq: head.changedSeq,
+        writerID,
       };
 
       if (read.kind === 'found') {
         stored.push({
           ...base,
           atMs: read.item.atMs,
-          changedSeq: head.changedSeq,
           body: read.item.body,
           damage: null,
         });
@@ -226,7 +240,6 @@ export function createRules(options: RulesOptions) {
         stored.push({
           ...base,
           atMs: head.changedAtMs,
-          changedSeq: head.changedSeq,
           body: null,
           damage: read.detail,
         });
@@ -245,7 +258,7 @@ export function createRules(options: RulesOptions) {
     return written.item;
   };
 
-  const grants = createTaskGrants({
+  const grants = createGrants({
     consent,
     items,
     placeLists,
@@ -255,7 +268,7 @@ export function createRules(options: RulesOptions) {
     writeRule,
   });
 
-  const taskOffers = createTaskOffers(grants);
+  const offers = createGrantOffers({ readProposal: grants.readProposal });
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -291,7 +304,7 @@ export function createRules(options: RulesOptions) {
     readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
       const uses = await readUses(shown, tx.readShortID);
 
-      return collectNamedUses(uses, consent.neverNamed);
+      return collectNamedUses(uses, consent.leftOutOfOfferedRules);
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
@@ -301,6 +314,7 @@ export function createRules(options: RulesOptions) {
     'rules.propose-mandate': kit.operation(
       buildProposeMandate({
         maxHours: maxMandateHours,
+        you: consent.you,
         readZone,
         writeRule,
         writeOpened: mandates.writeOpened,
@@ -313,6 +327,7 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
+        you: consent.you,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -322,7 +337,7 @@ export function createRules(options: RulesOptions) {
       // Only the user lists every rule, and the assistant's own list has the shorter name.
       toolName: 'rules_list_all',
       description:
-        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.',
+        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.',
       input: listInputSchema,
       output: listOutputSchema,
       impact: () => READ_IMPACT,
@@ -334,7 +349,6 @@ export function createRules(options: RulesOptions) {
         const names = readNames(tx.wired);
 
         const mandateIDs = await readRuleMandates(tx, stored);
-        const lastDecided = await tx.readLastCredited(stored.map((rule) => rule.item));
 
         return done(
           stored.map((rule) => ({
@@ -348,13 +362,17 @@ export function createRules(options: RulesOptions) {
               rule.body === null
                 ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
                 : [...collectRuleIssues(rule.body, names)],
-            words: rule.body === null ? null : toRuleWords(rule.body, zone),
-            lastDecidedAtMs: lastDecided.get(rule.item.id) ?? null,
+            words:
+              rule.body === null
+                ? null
+                : toRuleWords(rule.body, { zone, writerID: rule.writerID, you: consent.you }),
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
       },
     }),
+
+    'rules.read-later-times': kit.operation(buildReadLaterTimes(options.laterTimes ?? LATER_TIMES)),
 
     'rules.history': kit.operation({
       description: 'Lists every version of one rule, oldest first.',
@@ -388,17 +406,18 @@ export function createRules(options: RulesOptions) {
       buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded, readZone }),
     ),
 
-    'rules.grant-task': kit.operation(
-      buildGrantTask({
-        readTask: options.readTask ?? (() => Promise.resolve(null)),
+    'rules.grant': kit.operation(
+      buildGrantRules({
+        readGrant: options.grants?.read ?? (() => Promise.resolve(null)),
         readChanges: grants.readChanges,
         writeChange: grants.writeChange,
+        writeOffersClosed: offers.writeOffersClosed,
         readZone,
       }),
     ),
 
-    'rules.take-back-task': kit.operation(
-      buildTakeBackTask({ writeTakenBack: grants.writeTakenBack }),
+    'rules.take-back-grant': kit.operation(
+      buildTakeBackGrant({ writeTakenBack: grants.writeTakenBack }),
     ),
 
     'rules.test': kit.operation(
@@ -435,12 +454,7 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
-    kit.worker({
-      name: 'task-offers',
-      everyMs: DAY_MS,
-      wakesOn: { kinds: [TASK_OFFERED_KIND] },
-      work: runOfferRound,
-    }),
+    kit.worker(buildOfferWorker()),
   ];
 
   const feature = kit.feature({
@@ -454,10 +468,9 @@ export function createRules(options: RulesOptions) {
       buildAnswersProjection(),
       buildSuggestionsProjection(),
       buildMandatesProjection(),
-      buildTaskOffersProjection(),
+      buildGrantOffersProjection(),
     ],
     workers,
-    forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
   });
 
   const policy = kit.policy(async (input, tx) => {
@@ -481,7 +494,7 @@ export function createRules(options: RulesOptions) {
         pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
           condition,
         })),
-      uses: collectNamedUses(uses, consent.neverNamed),
+      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
       isBrought: listed?.broughtBy !== undefined,
@@ -492,18 +505,14 @@ export function createRules(options: RulesOptions) {
       return ruling;
     }
 
-    const offers = await readCardOffers(options.cardOffers, tx.wired, input);
+    const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
 
-    return buildOfferedAsk(ruling, offers);
+    return buildOfferedAsk(ruling, cardOffers);
   });
 
   return {
     feature,
     policy,
-
-    // Each wrong name in the consent options, against what the app installs, or null. The app refuses to
-    // start on one.
-    findNameIssue: (installed: InstalledParts) => findNameIssue(consent, installed),
 
     // Each card that waits for you, in the shape that notifications read.
     waiting: {
@@ -541,22 +550,29 @@ export function createRules(options: RulesOptions) {
     // may suggest a rule.
     recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
 
-    // Has nixie open a card with the rules that would let the task run without asking, and gives them in
-    // words, or null when no rule is due. It writes none of the rules.
-    offerTaskRules: kit.port(taskOffers.writeOffer),
+    // Has nixie open a card with the rules that would let the subject run without asking, and gives them
+    // in words, or null when no rule is due. It writes none of the rules. A later offer for the same
+    // subject closes the card of the one before it.
+    offerGrant: kit.port(offers.writeOffer),
 
-    // Takes back what a yes to the task's card added, once the task ended or was given more, and closes a
-    // card that still waits.
-    takeBackTask: kit.port(async (tx, task: SubjectRef) => {
-      await taskOffers.writeOffersClosed(tx, task);
-      await grants.writeTakenBack(tx, { task });
+    // Takes back what a yes to the subject's card added, once the subject has ended, and closes a card
+    // that still waits.
+    takeBackGrant: kit.port(async (tx, subject: SubjectRef) => {
+      await offers.writeOffersClosed(tx, subject);
+      await grants.writeTakenBack(tx, { subject });
     }),
 
-    // Each place that a task asks for, in the one form that rules compare, or why one is no place.
-    parseTaskPlaces: (lines: readonly string[]) =>
-      parseTaskPlaces(lines, new Set(Object.keys(placeLists))),
+    // Takes out of the subject's rules each tool and place that it no longer has, and adds nothing.
+    trimGrant: kit.port(grants.writeTrimmed),
 
-    // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
+    // Each place that a grant asks for, in the one form that rules compare, or why one is no place.
+    parseGrantPlaces: (lines: readonly string[]) =>
+      parseGrantPlaces(lines, {
+        placeLists: new Set(Object.keys(placeLists)),
+        kinds: new Set(options.placeKinds ?? PLACE_KINDS),
+      }),
+
+    // The places asked for that other places don't cover, both as parseGrantPlaces gives them.
     collectWiderPlaces,
   };
 }

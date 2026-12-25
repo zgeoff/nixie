@@ -8,7 +8,6 @@ export const MODELS_MIGRATIONS: readonly Migration[] = [
   { name: 'create-providers', up: createProvidersTable },
   { name: 'create-sign-ins', up: createSignInsTable },
   { name: 'create-copies', up: createCopiesTable },
-  { name: 'add-provider-cap', up: addProviderCap },
 ];
 
 // One row for each provider that was ever connected or refused a key. The credential itself is
@@ -74,18 +73,5 @@ async function createCopiesTable(db: Kysely<unknown>): Promise<void> {
     .createIndex('models_copies_thread')
     .on('models_copies')
     .columns(['thread_id', 'kept_at_ms'])
-    .execute();
-}
-
-// The model whose requests a provider refuses for no credit or a plan that is used up.
-async function addProviderCap(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable('models_providers').addColumn('capped_at_ms', 'integer').execute();
-  await db.schema.alterTable('models_providers').addColumn('capped_model', 'text').execute();
-
-  await db.schema
-    .alterTable('models_providers')
-    .addColumn('capped_by', 'text', (column) =>
-      column.check(sql`capped_by in ('billing', 'quota')`),
-    )
     .execute();
 }

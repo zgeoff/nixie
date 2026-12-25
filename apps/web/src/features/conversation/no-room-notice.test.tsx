@@ -11,8 +11,7 @@ function setupTest(refusal: unknown) {
         kind: 'refused',
         actionID: 'action-1',
         refusal,
-        sentence:
-          'The stall has stopped until 4 November, because of its allowance for the day. The Spending page says more.',
+        sentence: 'budget reached: stall.search-day. Resets at midnight.',
       },
       input: { kind: 'private' },
       card: null,
@@ -32,9 +31,7 @@ test('it shows the refusal of a paid tool that has no room, in its own words', a
 
   const status = await rendered.findByRole('status');
 
-  expect(status).toHaveTextContent(
-    'The stall has stopped until 4 November, because of its allowance for the day. The Spending page says more.',
-  );
+  expect(status).toHaveTextContent('budget reached: stall.search-day. Resets at midnight.');
 });
 
 test('it shows nothing for a call that was refused for something else', async () => {

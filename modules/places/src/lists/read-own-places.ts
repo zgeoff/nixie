@@ -20,7 +20,7 @@ export async function readOwnPlaces(
   const entries = new Map<string, OwnEntry>();
 
   for (const one of listed.flat()) {
-    const parsed = parsePlace(one.place, 'known');
+    const parsed = parsePlace(one.place);
 
     if (parsed.kind === 'place') {
       const text = formatPlace(parsed.place);

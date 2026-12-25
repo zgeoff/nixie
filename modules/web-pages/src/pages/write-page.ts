@@ -35,6 +35,7 @@ export async function writePage(
       sentKey: tx.fingerprint(buildPageKey(page.sentURL)),
       finalKey: tx.fingerprint(buildPageKey(page.finalURL)),
     },
+    copies: [],
     payload: { url: page.url, parts, blocked: page.blocked },
   });
 

@@ -13,6 +13,7 @@
     "@heynixie/kernel": "workspace:*",
     "@heynixie/mail-text": "workspace:*",
     "@heynixie/page-text": "workspace:*",
+    "@heynixie/place-form": "workspace:*",
     "@heynixie/sandboxes": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/threads": "workspace:*",

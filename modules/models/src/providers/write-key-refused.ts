@@ -4,7 +4,7 @@ import type { ModelsDeps, ModelsScope } from '../types.ts';
 import { readConnection } from './read-connection.ts';
 import { writeProviderEvent } from './write-provider-event.ts';
 
-interface RefusedRequest {
+export interface RefusedRequest {
   readonly provider: string;
 
   // The log's newest place when the request's start was recorded.

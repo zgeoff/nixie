@@ -16,6 +16,7 @@ export class JMAPError extends SendRefusedError {
     const retryAfterMs = options.retryAfterMs ?? null;
 
     super(reason, {
+      changed: 'nothing',
       canClear: options.canClear ?? false,
       ...(retryAfterMs === null ? {} : { retryAfterMs }),
     });

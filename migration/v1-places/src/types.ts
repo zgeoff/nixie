@@ -1,4 +1,3 @@
-import type { JsonObject } from '@heynixie/events';
 import type { PlaceAddedBy, PlaceAddedClear, PlaceLevel } from '@heynixie/places';
 
 // One row of v1's directory, with its removal joined in.
@@ -48,24 +47,14 @@ export interface V1BlockRule {
   readonly changedAtMs: number | null;
 }
 
-// A record of a change to one of the two block rules, whether the rule is still in force or not.
-export interface V1BlockRuleChange {
-  readonly sequence: number;
-  readonly changeID: string;
-  readonly ruleID: string;
-  readonly changedBy: 'owner' | 'nixie';
-  readonly reason: string;
-
-  // whether the record holds the rule as it then was; a removal of the rule holds none
-  readonly hasRule: boolean;
-}
-
 export interface V1PlaceSource {
   readonly rows: readonly V1PlaceRow[];
   readonly removalCount: number;
   readonly records: readonly V1PlaceRecord[];
   readonly blockRules: readonly V1BlockRule[];
-  readonly blockRuleChanges: readonly V1BlockRuleChange[];
+
+  // whether v1 has a record of a change to one of the two block rules, in force or not
+  readonly hasBlockRuleChanges: boolean;
   readonly headAtMs: number;
 }
 
@@ -100,8 +89,11 @@ export interface PlacePlan {
   // the oldest first
   readonly places: readonly PlannedPlace[];
 
-  // what the history keeps of each change to a block rule, by the sequence of its v1 record
-  readonly ruleChanges: ReadonlyMap<number, JsonObject>;
+  // whether the history keeps a list of blocked places in an old record of a rule
+  readonly hasBlockRuleChanges: boolean;
+
+  // whether an answer in an old conversation may name a place that v1 blocked
+  readonly hasOldBlocks: boolean;
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 }

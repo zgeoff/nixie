@@ -6,7 +6,7 @@ const v1Tables = [
   `CREATE TABLE notebook_notes (note_id TEXT PRIMARY KEY, short_id TEXT, state TEXT, version INTEGER,
     text_seq INTEGER, is_private INTEGER, read_at INTEGER, owner_opened_at INTEGER, retired_at INTEGER,
     retire_at INTEGER, created_at INTEGER)`,
-  'CREATE TABLE notebook_versions (note_id TEXT, version INTEGER, seq INTEGER)',
+  'CREATE TABLE notebook_versions (note_id TEXT, version INTEGER, seq INTEGER, model TEXT)',
   `CREATE TABLE notebook_links (link_key TEXT PRIMARY KEY, from_note_id TEXT, from_item INTEGER,
     target_kind TEXT, target_id TEXT, type TEXT, reason_seq INTEGER, created_at INTEGER)`,
 ];
@@ -51,7 +51,7 @@ export function buildV1NotebookContents(data: V1NotebookSource): V1TestSourceCon
       ]),
     ),
     ...data.versions.map((row) =>
-      buildInsert('notebook_versions', [row.note_id, row.version, row.seq]),
+      buildInsert('notebook_versions', [row.note_id, row.version, row.seq, row.model]),
     ),
     ...data.links.map((row, index) =>
       buildInsert('notebook_links', [

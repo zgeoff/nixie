@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildEmptyRuleDraft } from '../../system/rule-form/build-empty-rule-draft.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
+import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 
 test('it leaves the end to nixie when the field is empty', () => {
   const built = buildMandateInput(
@@ -10,6 +10,24 @@ test('it leaves the end to nixie when the field is empty', () => {
       rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
     },
     'Europe/London',
+    null,
+  );
+
+  expect(built).toStrictEqual({
+    kind: 'built',
+    input: { title: 'Seed orders', rules: [{ ruling: 'allow', effects: ['wallet.pay'] }] },
+  });
+});
+
+test('it always makes an allow rule, whatever ruling the draft held', () => {
+  const built = buildMandateInput(
+    {
+      title: 'Seed orders',
+      ends: '',
+      rules: [{ ...buildEmptyRuleDraft(), ruling: 'deny', effects: 'wallet.pay' }],
+    },
+    'Europe/London',
+    null,
   );
 
   expect(built).toStrictEqual({
@@ -26,6 +44,7 @@ test('it gives the instant of the end on the clock of the zone', () => {
       rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
     },
     'Europe/London',
+    null,
   );
 
   expect(built).toStrictEqual({
@@ -45,6 +64,19 @@ test.each([
     'a rule that does not read',
     { rules: [{ ...buildEmptyRuleDraft(), price: 'ten' }] },
     'Rule 1: Write the price as a number of dollars.',
+  ],
+  [
+    'a check with a value and no argument',
+    {
+      rules: [
+        {
+          ...buildEmptyRuleDraft(),
+          effects: 'wallet.pay',
+          checks: [{ arg: '', op: 'eq' as const, value: '13' }],
+        },
+      ],
+    },
+    'Rule 1: Say which argument each check looks at, or remove the check.',
   ],
   [
     'a rule left empty beside a filled one',
@@ -69,6 +101,7 @@ test.each([
   const built = buildMandateInput(
     { title: 'Seed orders', ends: '', rules: [buildEmptyRuleDraft()], ...changed },
     'UTC',
+    null,
   );
 
   expect(built).toStrictEqual({ kind: 'invalid', message });

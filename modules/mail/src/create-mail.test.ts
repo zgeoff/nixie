@@ -857,6 +857,29 @@ test('it sends a mail that met a new regional host once a poll found that host',
   expect({ early, sent: ctx.service.sent.length }).toStrictEqual({ early: 0, sent: 1 });
 });
 
+test('it asks you about a mail that met a new regional host after an earlier request had left', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.advance(1000);
+
+  ctx.service.region.origin = 'https://ams.api.mail.example';
+  ctx.service.region.isNamedByAnswer = true;
+
+  ctx.service.polls.failure = new Error('the poll finds no host yet');
+
+  void ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+
+  await ctx.advance(2 * 60_000, 5000);
+
+  const cards = await ctx.readCards();
+
+  expect({ cards: cards.length, sent: ctx.service.sent.length }).toStrictEqual({
+    cards: 1,
+    sent: 0,
+  });
+});
+
 test('it sends through a regional host once a poll found it', async () => {
   const ctx = await startMailHost();
 

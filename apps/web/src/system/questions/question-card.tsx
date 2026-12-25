@@ -6,7 +6,7 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -24,30 +24,30 @@ import { collectDescriptionChanges } from './collect-description-changes.ts';
 import { collectEdits } from './collect-edits.ts';
 import type { SchemaDraft } from './collect-edits.ts';
 import { DescriptionChanges } from './description-changes.tsx';
-import type { RuleOffer } from './find-rule-offer.ts';
+import type { RuleOffer, SavedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
+import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickChoiceLabel } from './pick-choice-label.ts';
+import { pickDrawingVersion } from './pick-drawing-version.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { ProgramPart } from './program-part.tsx';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
-import { RuleAdded } from './rule-added.tsx';
-import type { SavedRule } from './rule-added.tsx';
-import { TaskRulesUndo } from './task-rules-undo.tsx';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
+import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
@@ -82,8 +82,6 @@ interface CardAnswer extends GivenAnswer {
   // the rule to save once the approval stands
   readonly offer?: RuleOffer;
 }
-
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
 
 const card = css({
   backgroundColor: 'canvas',
@@ -173,18 +171,18 @@ const controls = css({
   },
 });
 
-const SUGGEST_OPERATION = 'rules.suggest';
-const GRANT_TASK_OPERATION = 'rules.grant-task';
-
 // One question as a card. Its words come from the drawn description, the rule that asked and the
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
 // card that runs a program. The answer names the description shown, which nixie refuses once stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const question = props.question;
   const answerPress = usePress('kernel.answer', question);
+
+  // oxlint-disable-next-line nixie/declared-names -- a ruling offers a rule and names no operation that saves it
   const rulePress = usePress('rules.change', question);
   const queryClient = useQueryClient();
   const modules = useWebModules();
+  const ruleParts = useRuleCardParts();
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
@@ -195,9 +193,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [savedRule, setSavedRule] = useState<SavedRule | null>(null);
 
-  // what the card said when you last answered it, to set beside a new drawing
-  const [answeredDrawing, setAnsweredDrawing] = useState<Drawing | null>(null);
-  const version = question.description.kind === 'drawn' ? question.description.version : null;
+  // what the card said as it first showed, to set beside a new drawing
+  const [first] = useState(question);
+  const version = pickDrawingVersion(question);
   const words = usePrivateWords(question.actionID, version);
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
@@ -232,8 +230,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     onMutate: () => {
-      setAnsweredDrawing(drawn);
-
       lists.keepAnswered();
       props.onBusy?.(question, true);
     },
@@ -259,8 +255,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     onError: () => {
       props.onSettled(question, { kind: 'failed' });
     },
-    onSettled: () => {
-      props.onBusy?.(question, isEditing || isRejecting || hasTicksOff);
+    onSettled: (result) => {
+      const isSettled = result !== undefined && isSettledAnswer(result);
+
+      props.onBusy?.(question, !isSettled && (isEditing || isRejecting || hasTicksOff));
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -303,14 +301,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields });
   const sentence = description?.sentence ?? question.operation;
+  const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
   const changes =
-    answeredDrawing === null || drawn === null || !isStale
+    first.description.kind !== 'drawn' || drawn === null
       ? []
-      : collectDescriptionChanges(answeredDrawing, drawn);
+      : collectDescriptionChanges(first.description.value, drawn);
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
-  const isSuggestion = question.operation === SUGGEST_OPERATION;
+  const isSuggestion = question.operation === ruleParts?.suggestOperation;
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
@@ -335,7 +334,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
       {props.fold === undefined ? null : <CardLine fold={props.fold} sentence={sentence} />}
-      {outcome === null && isStale ? (
+      {outcome === null && isWhole && hasChanged ? (
         <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
           <DescriptionChanges changes={changes} />
@@ -419,16 +418,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
-      {savedRule === null ? null : <RuleAdded saved={savedRule} />}
-      {question.operation === GRANT_TASK_OPERATION && isDoneOutcome(outcome) ? (
-        <TaskRulesUndo grantActionID={question.actionID} />
+      {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
+      {question.operation === ruleParts?.grantOperation && isDoneOutcome(outcome) ? (
+        <ruleParts.GrantUndo grantActionID={question.actionID} />
       ) : null}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {outcome === null && answer.isError ? (
-        <p role="alert">{describeCallError(answer.error)}</p>
+        <p role="alert">{describeRequestError(answer.error)}</p>
       ) : null}
       {props.outcome === null && isWhole && isRejecting ? (
         <div className={controls}>
@@ -542,6 +541,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     </section>
   );
 }
+
+type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
 
 function isEditable(field: Drawing['fields'][number]): boolean {
   return 'edit' in field && (field.edit?.kind === 'text' || field.edit?.kind === 'schema');

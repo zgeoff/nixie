@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildLockViewQuery } from './build-lock-view-query.ts';
@@ -20,7 +20,7 @@ export function LockedSecretsPage(): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const lock = useQuery(buildLockViewQuery(nixie));
-  const listed = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
+  const listed = useQuery(buildPasskeysQuery(nixie));
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
 
   // the code sits in this page alone, and goes when you leave it
@@ -57,7 +57,7 @@ export function LockedSecretsPage(): ReactNode {
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: buildLockViewQuery(nixie).queryKey }),
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list-passkeys') }),
+        queryClient.invalidateQueries({ queryKey: buildPasskeysQuery(nixie).queryKey }),
       ]);
     },
   });
@@ -95,7 +95,7 @@ export function LockedSecretsPage(): ReactNode {
         </button>
       )}
       {failure === null ? null : (
-        <p role="alert">Your locks did not load. {describeCallError(failure)}</p>
+        <p role="alert">Your locks did not load. {describeRequestError(failure)}</p>
       )}
       {lock.isPending || listed.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isSuccess && listed.isSuccess ? (

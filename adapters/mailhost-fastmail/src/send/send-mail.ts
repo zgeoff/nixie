@@ -68,7 +68,7 @@ async function prepareMail(query: SendQuery, mail: OutgoingMail): Promise<Prepar
 
     const reason = error instanceof Error ? error.message : 'Fastmail gave no answer';
 
-    throw new SendRefusedError(reason, { canClear: true });
+    throw new SendRefusedError(reason, { changed: 'nothing', canClear: true });
   }
 }
 

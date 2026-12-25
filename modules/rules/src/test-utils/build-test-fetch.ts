@@ -33,6 +33,8 @@ export function buildTestFetch(web: TestWeb) {
       undoable: true,
       destinations: [{ kind: 'host', id: new URL(input.url).host }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Open ${input.url}.`, fields: [] }),
     apply: (tx, input) => tx.send({ url: input.url }),

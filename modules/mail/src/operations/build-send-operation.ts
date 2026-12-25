@@ -22,11 +22,19 @@ import { toMailID } from '../state/to-mail-id.ts';
 import { toMessageDigest } from '../state/to-message-digest.ts';
 import { toThreadID } from '../state/to-thread-id.ts';
 import { writeMailThread } from '../state/write-mail-thread.ts';
-import type { ConnectedMailbox, MailOptions, MailScope, MailTokens, SentMail } from '../types.ts';
+import type {
+  ConnectedMailbox,
+  MailOptions,
+  MailScope,
+  MailTokens,
+  Outside,
+  SentMail,
+} from '../types.ts';
 import { formatLength } from './format-length.ts';
 import { parseReplyWake } from './parse-reply-wake.ts';
 import { describeMailRefusal, mailRefusal, refuseMail } from './refuse-mail.ts';
 import type { MailRefusal } from './refuse-mail.ts';
+import { watchRequests } from './watch-requests.ts';
 
 export interface SendDeps {
   readonly options: MailOptions;
@@ -34,7 +42,7 @@ export interface SendDeps {
   readonly files: Pick<Files, 'readInfo' | 'readBytes'>;
   readonly triggers: Pick<
     OfferedTriggers<typeof MAIL_OFFERS>,
-    'setForAsker' | 'endForAsker' | 'stopForAsker'
+    'setWaitForAsker' | 'limitWaitForAsker' | 'stopWaitForAsker'
   >;
 }
 
@@ -194,6 +202,7 @@ export function buildSendOperation<Input extends SharedInput>(
           typeof draft === 'string' ? [] : draft.to.map((id) => ({ kind: 'address', id })),
         contacts: [...host.origins, ...(mailbox?.foundOrigins ?? [])],
         uses: mailbox === null ? [] : [{ type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID }],
+        price: 0,
 
         // For a reply too, so one rule covers both.
         effects: [SEND_EFFECT],
@@ -243,6 +252,7 @@ export function buildSendOperation<Input extends SharedInput>(
       await tx.append({
         kind: MAIL_KINDS.queued,
         subject: mail,
+        copies: [],
         clear: {
           threadID,
           mailboxID: mailbox.mailboxID,
@@ -265,7 +275,7 @@ export function buildSendOperation<Input extends SharedInput>(
       const wait =
         replyWakeMs === null
           ? null
-          : await deps.triggers.setForAsker(tx.wired, tx.action, {
+          : await deps.triggers.setWaitForAsker(tx.wired, tx.action, {
               key: mail.id,
               name: 'arrived',
               match: { threadID },
@@ -306,8 +316,11 @@ export function buildSendOperation<Input extends SharedInput>(
         const mailbox = await context.read((tx) => readSendingMailbox(tx, intent));
         const raw = await readRawMail(deps, intent, { context, address: mailbox.address });
 
+        const requests = watchRequests(context.network);
+        const out = toOutside(deps, mailbox, { network: requests.network, signal: context.signal });
+
         try {
-          const sent = await host.send(toOutside(deps, mailbox, context), {
+          const sent = await host.send(out, {
             raw,
             messageID: intent.messageID,
             isRepeat: context.attempt > 1,
@@ -315,7 +328,7 @@ export function buildSendOperation<Input extends SharedInput>(
 
           return { hostID: sent.hostID, startedAtMs: context.times.startedAtMs };
         } catch (error) {
-          throw toRegionalWait(error, host.hostSuffixes);
+          throw requests.hasLeft() ? error : toRegionalWait(error, host.hostSuffixes);
         }
       },
       probe: async (intent, context): Promise<ProbeResult<LandedMail>> => {
@@ -348,8 +361,8 @@ export function buildSendOperation<Input extends SharedInput>(
 
         // Nobody answers a mail that never went.
         await (untilMs !== null && mayHaveGone
-          ? deps.triggers.endForAsker(tx.wired, intent.mailID, untilMs)
-          : deps.triggers.stopForAsker(tx.wired, intent.mailID));
+          ? deps.triggers.limitWaitForAsker(tx.wired, intent.mailID, untilMs)
+          : deps.triggers.stopWaitForAsker(tx.wired, intent.mailID));
 
         await (isDone
           ? tx.append({
@@ -419,13 +432,15 @@ async function readSendingMailbox(
   const mailbox = await readMailbox(tx);
 
   if (mailbox?.mailboxID !== intent.mailboxID) {
-    throw new SendRefusedError('the mailbox that it was to go from is no longer connected');
+    throw new SendRefusedError('the mailbox that it was to go from is no longer connected', {
+      changed: 'nothing',
+    });
   }
 
   const answered = intent.answersID === null ? undefined : await readMail(tx, intent.answersID);
 
   if (answered === null) {
-    throw new SendRefusedError('the mail that it answers was forgotten');
+    throw new SendRefusedError('the mail that it answers was forgotten', { changed: 'nothing' });
   }
 
   return mailbox;
@@ -446,7 +461,9 @@ async function readRawMail(
   const named = intent.to.map((address) => `address ${address}`);
 
   if (allowed.toSorted().join('\n') !== named.toSorted().join('\n')) {
-    throw new SendRefusedError('it goes to other people than your rules allowed');
+    throw new SendRefusedError('it goes to other people than your rules allowed', {
+      changed: 'nothing',
+    });
   }
 
   const files: { name: string; mediaType: string; bytes: Uint8Array }[] = [];
@@ -455,7 +472,7 @@ async function readRawMail(
     const read = await deps.files.readBytes(parts.context, fileID);
 
     if (read.kind !== 'read') {
-      throw new SendRefusedError('one of its files is gone');
+      throw new SendRefusedError('one of its files is gone', { changed: 'nothing' });
     }
 
     files.push({ name: read.file.name, mediaType: read.file.mediaType, bytes: read.bytes });
@@ -473,7 +490,9 @@ async function readRawMail(
   });
 
   if (raw === null) {
-    throw new SendRefusedError('an address or an ID in it can go in no mail');
+    throw new SendRefusedError('an address or an ID in it can go in no mail', {
+      changed: 'nothing',
+    });
   }
 
   return raw;
@@ -482,8 +501,8 @@ async function readRawMail(
 function toOutside(
   deps: Pick<SendDeps, 'tokens'>,
   mailbox: ConnectedMailbox,
-  context: Pick<AttemptContext<MailScope>, 'network' | 'signal'>,
-) {
+  context: Pick<Outside, 'network' | 'signal'>,
+): Outside {
   return {
     network: context.network,
     signal: context.signal,
@@ -492,13 +511,10 @@ function toOutside(
   };
 }
 
-// The network refused a place before anything went to it, so nothing was sent. A regional host that the
-// service named goes in the next attempt's contacts, once the poll has saved it. Every other failure stays
-// as it is.
+// A regional host that the service named goes in the next attempt's contacts, once the poll has saved it, so
+// the mail tries again. Every other failure stays as it is.
 function toRegionalWait(failure: unknown, hostSuffixes: readonly string[]): unknown {
-  return failure instanceof PlaceRefusedError
-    ? new SendRefusedError(failure.message, {
-        canClear: failure.canClear || toKeptOrigin(failure.place, hostSuffixes) !== null,
-      })
+  return failure instanceof PlaceRefusedError && toKeptOrigin(failure.place, hostSuffixes) !== null
+    ? new SendRefusedError(failure.message, { changed: 'nothing', canClear: true })
     : failure;
 }

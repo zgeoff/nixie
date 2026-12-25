@@ -1,6 +1,5 @@
-import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { ModelRetry } from '../types.ts';
+import type { LoopSettings, ModelRetry } from '../types.ts';
 import { collectOpenTurn, pickStep } from './pick-step.ts';
 import type { KnownTurn } from './types.ts';
 
@@ -9,6 +8,7 @@ import type { KnownTurn } from './types.ts';
 // turn goes to next. A wait it met after a restart is at 0, so the records tell that one.
 export function pickRetry(
   records: readonly LoopRecord[],
+  settings: LoopSettings,
   nowMs: number,
   known: Pick<KnownTurn, 'turnID' | 'retry'> | null,
 ): ModelRetry | null {
@@ -23,7 +23,7 @@ export function pickRetry(
   const scopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
 
   const step = pickStep(records, {
-    settings: DEFAULT_LOOP_SETTINGS,
+    settings,
     hasContext: false,
     isLasting: scopeID === null,
     newMessageID: null,

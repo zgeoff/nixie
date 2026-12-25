@@ -4,7 +4,6 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
-import { LEAST_WINDOW } from './constants.ts';
 import { fieldStyles } from './field-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
 import { parseWindow } from './parse-window.ts';
@@ -53,7 +52,7 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   const kept = role === 'small' ? null : models.contextWindows[role];
   const tokens = windowDraft === null ? kept : parseWindow(windowDraft, most);
-  const hasWindow = role !== 'small' && most > LEAST_WINDOW;
+  const hasWindow = role !== 'small' && most > 0;
 
   // A number typed for another model counts for nothing once the field is gone.
   const isWindowTyped = hasWindow && windowDraft !== null;
@@ -105,15 +104,14 @@ export function RoleForm(props: RoleFormProps): ReactNode {
             />
           </label>
           <p className={pageStyles.muted} id={windowHintID}>
-            From {formatCount(LEAST_WINDOW)} to {formatCount(most)}, all that the model can hold.
-            Leave it empty for all of it. With fewer, a summary comes sooner.
+            Up to {formatCount(most)}, all that the model can hold. Leave it empty for all of it.
+            With fewer, a summary comes sooner.
           </p>
         </div>
       ) : null}
       {isSwitch ? (
         <p role="note">
-          The conversation goes on in a new transcript that opens with a summary of this one. The
-          summary goes to {found.provider.name}.
+          The conversation goes on in a new transcript that opens with a summary of this one.
         </p>
       ) : null}
       <button

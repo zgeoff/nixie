@@ -1,460 +1,623 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startNotebookTestHost } from './test-utils/start-notebook-test-host.ts';
 
-function setupTest() {
-  return startNotebookTestHost({ startMs: Date.parse('2031-05-02T08:00:00.000Z') });
-}
+// A private note with a word of its own in each place that can hold one, beside an ordinary note that
+// links both ways with it, and a link from the private note to something forgotten.
+async function setupTest() {
+  const ctx = await startNotebookTestHost({ meanings: { quince: 1, heron: 1 } });
+  const open = await ctx.asAssistant('notebook.write', { title: 'Orchard', body: 'Heron rows.' });
 
-test.each([
-  ['notebook.edit', { body: 'Changed.' }, { isPrivate: true }],
-  ['notebook.retire', {}, {}],
-  ['notebook.forget', { version: 1 }, {}],
-] as const)(
-  'it answers %s on a private note to the owner as not found, and changes nothing',
-  async (name, extra, recorded) => {
-    const ctx = await setupTest();
-
-    const written = await ctx.asAssistant('notebook.write', {
-      title: 'Bank question',
-      body: 'Ask about the old account.',
-      tags: [],
-      isPrivate: true,
-    });
-
-    const before = await ctx.readNotebookEvents();
-    const result = await ctx.owner().actByName(name, { noteID: written.noteID, ...extra });
-    const after = await ctx.readNotebookEvents();
-
-    expect({ result, after }).toStrictEqual({
-      result: {
-        kind: 'refused',
-        actionID: expect.any(String),
-        refusal: { kind: 'not-found' },
-        sentence: 'There is no note with that ID.',
-        ...recorded,
-      },
-      after: before,
-    });
-  },
-);
-
-test('it keeps no note text, tag or link reason in the store files while every note stays readable', async () => {
-  const ctx = await setupTest();
-
-  const quince = await ctx.asAssistant('notebook.write', {
-    title: 'Quince SYNTH-TITLE-4417',
-    body: 'Simmer SYNTH-BODY-8821.',
-    tags: ['synthtag-3307'],
-    isPrivate: false,
-  });
-
-  await ctx.asAssistant('notebook.edit', {
-    noteID: quince.noteID,
-    body: 'Strain SYNTH-EDIT-5512.',
-  });
-
-  const pantry = await ctx.asAssistant('notebook.write', {
-    title: 'Pantry',
-    body: 'Shelf SYNTH-PRIVATE-7719.',
-    tags: [],
+  const secret = await ctx.asAssistant('notebook.write', {
+    title: 'SECRETTITLE quince',
+    body: 'SECRETBODY quince',
+    tags: ['SECRETTAG'],
     isPrivate: true,
   });
 
-  await ctx.asAssistant('notebook.link', {
-    fromNoteID: quince.noteID,
-    to: { kind: 'note', noteID: pantry.noteID },
-    type: 'related',
-    reason: 'Stored SYNTH-REASON-6604.',
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'SECRETLIST',
+    checklist: [{ text: 'SECRETITEM', detail: 'SECRETDETAIL', section: 'SECRETSECTION' }],
+    isPrivate: true,
   });
 
-  const read = await ctx.asAssistant('notebook.read', { noteID: quince.noteID });
+  const letter = await ctx.writeLetter();
 
-  const text = ctx.readStoreText();
+  const link = { type: 'related', reason: 'SECRETREASON' } as const;
+  const openNote = { type: 'notebook.note', id: open.noteID } as const;
+  const secretNote = { type: 'notebook.note', id: secret.noteID } as const;
 
-  expect(read).toMatchObject({
-    kind: 'found',
-    note: {
-      title: 'Quince SYNTH-TITLE-4417',
-      body: 'Strain SYNTH-EDIT-5512.',
-      tags: ['synthtag-3307'],
-      links: [{ reason: 'Stored SYNTH-REASON-6604.' }],
-    },
+  await ctx.asAssistant('notebook.link', { fromNoteID: open.noteID, to: secretNote, ...link });
+  await ctx.asAssistant('notebook.link', { fromNoteID: secret.noteID, to: openNote, ...link });
+  await ctx.asAssistant('notebook.link', { fromNoteID: secret.noteID, to: letter, ...link });
+  await ctx.forgetLetter(letter);
+  await ctx.indexAll();
+
+  return { ...ctx, open, secret, list, letter };
+}
+
+type Ctx = Awaited<ReturnType<typeof setupTest>>;
+
+test.each([
+  ['notebook.list', () => ({})],
+  ['notebook.list', () => ({ include: 'all', order: 'oldest' })],
+  ['notebook.list', () => ({ tags: ['SECRETTAG'] })],
+  ['notebook.find', () => ({ query: 'quince' })],
+  ['notebook.find', () => ({ query: 'quince', by: 'words' })],
+  ['notebook.find', () => ({ query: 'heron', by: 'meaning' })],
+  ['notebook.find', () => ({ query: 'SECRETBODY SECRETITEM SECRETTAG' })],
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.secret.noteID, version: 1, part: 'all' })],
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.secret.noteID, find: 'SECRETBODY' })],
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.list.noteID, includeChecked: true })],
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
+  ['notebook.versions', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+  ['notebook.list-broken-links', () => ({})],
+  ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.open.noteID, hops: 3 })],
+  ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+  [
+    'notebook.list-linking',
+    (ctx: Ctx) => ({ subject: { type: 'notebook.note', id: ctx.open.noteID } }),
+  ],
+  [
+    'notebook.list-linking',
+    (ctx: Ctx) => ({ subject: { type: 'letters.letter', id: ctx.letter.id } }),
+  ],
+  ['kernel.activity', () => ({})],
+  ['kernel.questions', () => ({ state: 'open' })],
+] as const)('it shows the user no word and no ID of a private note in %s', async (name, build) => {
+  const ctx = await setupTest();
+  const result = await ctx.owner().actByName(name, build(ctx));
+
+  const text = JSON.stringify(result);
+
+  expect({
+    hasRun: result.kind === 'done' || result.kind === 'refused',
+    words: text.match(/SECRET[A-Z]+/gu) ?? [],
+  }).toStrictEqual({ hasRun: true, words: [] });
+});
+
+test('it leaves a private note out of the lists and counts of an ordinary note', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.asOwner('notebook.list', {});
+  const read = await ctx.asOwner('notebook.read', { noteID: ctx.open.noteID });
+  const broken = await ctx.asOwner('notebook.list-broken-links', {});
+  const found = await ctx.asOwner('notebook.find', { query: 'quince heron' });
+
+  expect({
+    listed: listed.notes.map((note) => [note.noteID, note.linkedFromCount]),
+    next: listed.next,
+    links: read.kind === 'note' ? [read.linkCount, read.linkedFromCount] : null,
+    broken,
+    found: found.notes.map((note) => note.noteID),
+  }).toStrictEqual({
+    listed: [[ctx.open.noteID, 0]],
+    next: null,
+    links: [0, 0],
+    broken: { links: [], total: 0 },
+    found: [ctx.open.noteID],
+  });
+});
+
+test('it keeps the reason of a link closed once the private note it points at is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.asOwner('notebook.forget', { noteID: ctx.secret.noteID });
+
+  const input = { noteID: ctx.open.noteID };
+
+  const read = await ctx.asOwner('notebook.read', input);
+  const broken = await ctx.asOwner('notebook.list-broken-links', {});
+  const withPrivate = await ctx.asOwner('notebook.read', { ...input, showPrivate: true });
+
+  const link = {
+    type: 'related',
+    item: null,
+    to: { type: 'notebook.note', id: ctx.secret.noteID },
+  } as const;
+
+  const shown = { ...link, title: null, isGone: true, isPrivate: false } as const;
+
+  expect({
+    links: read.kind === 'note' ? read.links : null,
+    broken: broken.links,
+    withPrivate: withPrivate.kind === 'note' ? withPrivate.links : null,
+  }).toStrictEqual({
+    links: [{ ...shown, reason: null, isReasonHidden: true }],
+    broken: [
+      {
+        ...link,
+        reason: null,
+        isReasonHidden: true,
+        fromNoteID: ctx.open.noteID,
+        title: 'Orchard',
+        editedAtMs: ctx.clock.now(),
+        isPrivate: false,
+      },
+    ],
+    withPrivate: [{ ...shown, reason: 'SECRETREASON' }],
+  });
+});
+
+test.each([
+  ['notebook.read', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
+  ['notebook.list-broken-links', () => ({})],
+  ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.open.noteID })],
+] as const)(
+  'it folds what %s gave the assistant about a link to a forgotten private note',
+  async (name, build) => {
+    const ctx = await setupTest();
+
+    await ctx.asOwner('notebook.forget', { noteID: ctx.secret.noteID });
+
+    const given = await ctx.assistant().actByName(name, build(ctx));
+
+    invariant('actionID' in given, 'the read ran');
+
+    const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+    expect({
+      hasReason: JSON.stringify(given).includes('SECRETREASON'),
+      record: record.kind,
+      words: JSON.stringify(record).match(/SECRET[A-Z]+/gu) ?? [],
+    }).toStrictEqual({ hasReason: true, record: 'done', words: [] });
+  },
+);
+
+test.each([
+  ['notebook.versions', {}, 'done'],
+  ['notebook.read', {}, 'done'],
+  ['notebook.read', { version: 99 }, 'refused'],
+  ['notebook.walk', {}, 'done'],
+] as const)(
+  'it folds which private note %s of the assistant opened, given %o',
+  async (name, input, ending) => {
+    const ctx = await setupTest();
+
+    const noteID = ctx.secret.noteID;
+
+    const given = await ctx.assistant().actByName(name, { noteID, ...input });
+
+    invariant('actionID' in given, 'the read ran');
+
+    const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+    expect({
+      given: given.kind,
+      record: record.kind,
+      hasNoteID: JSON.stringify(record).includes(noteID),
+    }).toStrictEqual({ given: ending, record: 'done', hasNoteID: false });
+  },
+);
+
+test('it folds a read of a private note that is damaged', async () => {
+  const ctx = await startNotebookTestHost({ hasDamage: true });
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'Hives',
+    body: 'By the lane.',
+    isPrivate: true,
+  });
+
+  await ctx.damageNote(note.noteID);
+
+  const given = await ctx.assistant().act('notebook.read', { noteID: note.noteID });
+
+  invariant(given.kind === 'refused', 'the read is refused');
+
+  const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
+
+  expect({
+    refusal: given.refusal,
+    hasNoteID: JSON.stringify(record).includes(note.noteID),
+  }).toStrictEqual({
+    refusal: { kind: 'not-found' },
+    hasNoteID: false,
+  });
+});
+
+test('it lists no note that links to a private note', async () => {
+  const ctx = await setupTest();
+
+  const subject = { type: 'notebook.note', id: ctx.secret.noteID } as const;
+
+  const linking = await ctx.asOwner('notebook.list-linking', { subject });
+
+  expect(linking).toStrictEqual({ notes: [] });
+});
+
+test.each(['owner', 'assistant'] as const)(
+  'it gives %s through its ports only the private notes they may see',
+  async (actor) => {
+    const ctx = await setupTest();
+    const linking = await ctx.readLinksTo(actor, [ctx.open.noteID], 'notebook.note');
+    const text = await ctx.readText(actor, ctx.secret.noteID);
+
+    const expected =
+      actor === 'owner'
+        ? { total: 0, text: null }
+        : {
+            total: 1,
+            text: {
+              subject: { type: 'notebook.note', id: ctx.secret.noteID },
+              text: 'SECRETBODY quince',
+              isPrivate: true,
+            },
+          };
+
+    expect({ total: linking.get(ctx.open.noteID)?.total ?? 0, text }).toStrictEqual(expected);
+  },
+);
+
+test('it shows the assistant everything, whatever showPrivate says', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.asAssistant('notebook.list', { showPrivate: false });
+
+  const read = await ctx.asAssistant('notebook.read', {
+    noteID: ctx.secret.noteID,
+    showPrivate: false,
   });
 
   expect({
-    noteID: text.includes(quince.noteID),
-    sensitive: [
-      'SYNTH-TITLE-4417',
-      'SYNTH-BODY-8821',
-      'synthtag-3307',
-      'SYNTH-EDIT-5512',
-      'SYNTH-PRIVATE-7719',
-      'SYNTH-REASON-6604',
-    ].filter((sentinel) => text.includes(sentinel)),
-  }).toStrictEqual({ noteID: true, sensitive: [] });
+    listed: listed.notes.length,
+    body: read.kind === 'note' ? read.body : null,
+  }).toStrictEqual({ listed: 3, body: 'SECRETBODY quince' });
 });
 
-test('it lists each notebook tool with its tool name, description and input schema', async () => {
+test('it shows the user the title and links of a private note with showPrivate, and never its text', async () => {
+  const ctx = await setupTest();
+  const read = await ctx.asOwner('notebook.read', { noteID: ctx.secret.noteID, showPrivate: true });
+
+  const listRead = await ctx.asOwner('notebook.read', {
+    noteID: ctx.list.noteID,
+    showPrivate: true,
+    find: 'SECRETITEM',
+  });
+
+  const found = await ctx.asOwner('notebook.find', { query: 'SECRETBODY', showPrivate: true });
+
+  const near = await ctx.asOwner('notebook.find', {
+    query: 'heron',
+    by: 'meaning',
+    showPrivate: true,
+  });
+
+  const shown = JSON.stringify([read, listRead, found, near]);
+
+  expect({
+    title: read.kind === 'note' ? read.title : null,
+    body: read.kind === 'note' ? read.body : 'missing',
+    links: read.kind === 'note' ? read.links?.length : 0,
+    found: found.notes.map((note) => [note.title, note.match]),
+    near: near.notes.map((note) => note.title).toSorted(),
+    hidden: ['SECRETBODY', 'SECRETITEM', 'SECRETDETAIL', 'SECRETSECTION'].filter((word) =>
+      shown.includes(word),
+    ),
+  }).toStrictEqual({
+    title: 'SECRETTITLE quince',
+    body: null,
+    links: 2,
+    found: [['SECRETTITLE quince', null]],
+    near: ['Orchard', 'SECRETTITLE quince'],
+    hidden: [],
+  });
+});
+
+test('it hides the public versions of a note that is private now, and shows the old ones of a public one', async () => {
+  const ctx = await startNotebookTestHost();
+  const note = await ctx.asAssistant('notebook.write', { title: 'Plan', body: 'First text.' });
+
+  await ctx.asAssistant('notebook.edit', { noteID: note.noteID, version: 1, isPrivate: true });
+
+  const hidden = await ctx.asOwner('notebook.read', { noteID: note.noteID, version: 1 });
+
+  await ctx.asAssistant('notebook.edit', { noteID: note.noteID, version: 2, isPrivate: false });
+
+  const shown = await ctx.asOwner('notebook.read', { noteID: note.noteID, version: 1 });
+
+  expect({ hidden, body: shown.kind === 'note' ? shown.body : null }).toStrictEqual({
+    hidden: { kind: 'private', noteID: note.noteID },
+    body: 'First text.',
+  });
+});
+
+test.each([
+  ['notebook.read', { version: 1 }],
+  ['notebook.read', { version: 9 }],
+  ['notebook.read', { version: 1, showPrivate: true }],
+  ['notebook.versions', {}],
+  ['notebook.open-private', { version: 1 }],
+  ['notebook.open-private', { version: 9 }],
+] as const)(
+  'it reads a damaged private note as unknown in %s with %p',
+  async (operation, input) => {
+    const ctx = await startNotebookTestHost({ hasDamage: true });
+    const note = await ctx.asAssistant('notebook.write', { title: 'Plan', body: 'First text.' });
+
+    await ctx.asAssistant('notebook.edit', { noteID: note.noteID, version: 1, isPrivate: true });
+    await ctx.damageNote(note.noteID);
+    await ctx.restart();
+
+    const refusal = await ctx.asOwnerRefused(operation, { noteID: note.noteID, ...input });
+
+    expect(refusal).toStrictEqual({ kind: 'not-found' });
+  },
+);
+
+test('it lists no private note that is damaged', async () => {
+  const ctx = await startNotebookTestHost({ hasDamage: true });
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'Plan',
+    body: 'First text.',
+    isPrivate: true,
+  });
+
+  await ctx.damageNote(note.noteID);
+  await ctx.restart();
+
+  const listed = await ctx.asOwner('notebook.list', { showPrivate: true });
+
+  expect(listed.notes).toStrictEqual([]);
+});
+
+test('it opens a private note on purpose, and records when without a word of it', async () => {
   const ctx = await setupTest();
 
-  const assistant = ctx.assistant();
+  const openedAtMs = ctx.clock.now();
 
-  const listings = assistant.reach
-    .filter((name) => name.startsWith('notebook.'))
-    .flatMap((name) => assistant.findListing(name) ?? [])
-    .map((listing) => ({
-      operation: listing.operation,
-      toolName: listing.toolName,
-      description: listing.description,
-      input: Object.fromEntries(
-        Object.entries(listing.input).filter(([key]) => key !== '~standard'),
-      ),
-    }));
+  const first = await ctx.asOwner('notebook.open-private', { noteID: ctx.secret.noteID });
 
-  expect(listings).toMatchInlineSnapshot(`
-    [
-      {
-        "description": "Writes a new note and returns its ID. You see a note only when you open it or find it, so give it a descriptive title and tags. Check notebook_find first when a note on this may exist, and extend that one with notebook_edit. To connect related notes, use notebook_link.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "body": {
-              "description": "The text, in markdown, up to 20,000 characters. Split a longer text into notes linked part-of.",
-              "type": "string",
-            },
-            "isPrivate": {
-              "description": "true keeps the note to you: {{ owner.name }} sees it as missing. Leave it out for a note {{ owner.name }} can read.",
-              "type": "boolean",
-            },
-            "tags": {
-              "description": "Words that group the note, such as ["research"], up to 20.",
-              "items": {
-                "type": "string",
-              },
-              "type": "array",
-            },
-            "title": {
-              "description": "A few words that name the note, up to 200 characters.",
-              "type": "string",
-            },
-          },
-          "required": [
-            "title",
-            "body",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.write",
-        "toolName": "notebook_write",
-      },
-      {
-        "description": "Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "body": {
-              "description": "A whole new body, in markdown, up to 20,000 characters. To add to the note, send the old text with yours.",
-              "type": "string",
-            },
-            "isPrivate": {
-              "description": "true keeps the note to you; false lets {{ owner.name }} read it.",
-              "type": "boolean",
-            },
-            "noteID": {
-              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-            "tags": {
-              "description": "Tags that replace all the old ones, or [] to clear them.",
-              "items": {
-                "type": "string",
-              },
-              "type": "array",
-            },
-            "title": {
-              "description": "A new title.",
-              "type": "string",
-            },
-            "version": {
-              "description": "The version you read with notebook_read, such as 3. When the note has changed since, the edit comes back stale with the current version, and changes nothing. Always pass it: without it, the edit applies to whatever version stands when you call.",
-              "maximum": 9007199254740991,
-              "minimum": 1,
-              "type": "integer",
-            },
-          },
-          "required": [
-            "noteID",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.edit",
-        "toolName": "notebook_edit",
-      },
-      {
-        "description": "Opens a note, and returns its title, tags, whole body and version, with the links to and from it. Use it before you edit or forget a note, because both take the version you read. To see how the note changed, use notebook_versions.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "noteID": {
-              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-          },
-          "required": [
-            "noteID",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.read",
-        "toolName": "notebook_read",
-      },
-      {
-        "description": "Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "after": {
-              "additionalProperties": false,
-              "description": "The editedAt and noteID of the last note on the page before. Leave it out for the first page.",
-              "properties": {
-                "editedAtMs": {
-                  "field": "time",
-                  "maximum": 9007199254740991,
-                  "minimum": -9007199254740991,
-                  "type": "integer",
-                },
-                "noteID": {
-                  "field": "id",
-                  "subjectType": "notebook.note",
-                  "type": "string",
-                },
-              },
-              "required": [
-                "editedAtMs",
-                "noteID",
-              ],
-              "type": "object",
-            },
-            "include": {
-              "description": "current (the default) for active notes, or all for retired notes too.",
-              "enum": [
-                "current",
-                "all",
-              ],
-              "type": "string",
-            },
-            "limit": {
-              "description": "The most notes to return, up to 200. Leave it out for every note.",
-              "maximum": 200,
-              "minimum": 1,
-              "type": "integer",
-            },
-          },
-          "type": "object",
-        },
-        "operation": "notebook.list",
-        "toolName": "notebook_list",
-      },
-      {
-        "description": "Finds the notes whose title, body or tags hold your text, the most recently edited first, and returns each with its ID, title, tags and version. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "after": {
-              "additionalProperties": false,
-              "description": "The editedAt and noteID of the last note on the page before. Leave it out for the first page.",
-              "properties": {
-                "editedAtMs": {
-                  "field": "time",
-                  "maximum": 9007199254740991,
-                  "minimum": -9007199254740991,
-                  "type": "integer",
-                },
-                "noteID": {
-                  "field": "id",
-                  "subjectType": "notebook.note",
-                  "type": "string",
-                },
-              },
-              "required": [
-                "editedAtMs",
-                "noteID",
-              ],
-              "type": "object",
-            },
-            "include": {
-              "description": "current (the default) for active notes, or all for retired notes too.",
-              "enum": [
-                "current",
-                "all",
-              ],
-              "type": "string",
-            },
-            "limit": {
-              "description": "The most notes to return, up to 200. Leave it out for every note.",
-              "maximum": 200,
-              "minimum": 1,
-              "type": "integer",
-            },
-            "tag": {
-              "description": "One tag a note must hold, such as "research".",
-              "type": "string",
-            },
-            "text": {
-              "description": "The exact text to look for, in any case, up to 200 characters, such as "flat deposit". Give text, tag or both.",
-              "type": "string",
-            },
-          },
-          "type": "object",
-        },
-        "operation": "notebook.find",
-        "toolName": "notebook_find",
-      },
-      {
-        "description": "Lists every version of a note, oldest first, each with its text. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "noteID": {
-              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-          },
-          "required": [
-            "noteID",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.versions",
-        "toolName": "notebook_versions",
-      },
-      {
-        "description": "Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "fromNoteID": {
-              "description": "The note the link starts from.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-            "reason": {
-              "description": "Why the note relates, up to 500 characters, such as "same landlord".",
-              "type": "string",
-            },
-            "to": {
-              "additionalProperties": false,
-              "description": "What the note links to, such as { "kind": "note", "noteID": "nte_3k9a" }.",
-              "properties": {
-                "eventID": {
-                  "description": "The ID of the event to link to, such as an eventID that notebook_versions shows. Give it with the kind event.",
-                  "type": "string",
-                },
-                "kind": {
-                  "description": "What it links to: another note, or one event, such as one version of a note.",
-                  "enum": [
-                    "note",
-                    "event",
-                  ],
-                  "type": "string",
-                },
-                "noteID": {
-                  "description": "The ID of the note to link to. Give it with the kind note.",
-                  "field": "id",
-                  "subjectType": "notebook.note",
-                  "type": "string",
-                },
-              },
-              "required": [
-                "kind",
-              ],
-              "type": "object",
-            },
-            "type": {
-              "description": "How the note relates to the other: supersedes replaces it; disputes argues with it, and both stand; part-of belongs to it, as part of a longer note; cites rests on it; related is anything else, so give a reason.",
-              "enum": [
-                "related",
-                "cites",
-                "part-of",
-                "supersedes",
-                "disputes",
-              ],
-              "type": "string",
-            },
-          },
-          "required": [
-            "fromNoteID",
-            "to",
-            "type",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.link",
-        "toolName": "notebook_link",
-      },
-      {
-        "description": "Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless you ask for all. Use it for a note that no longer needs your attention, such as finished research. You can still read it, with every version and link, but not edit it, and no tool brings it back. To erase a note, use notebook_forget.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "noteID": {
-              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-          },
-          "required": [
-            "noteID",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.retire",
-        "toolName": "notebook_retire",
-      },
-      {
-        "description": "Forgets one of your notes for good, with every version and every link to or from it. Use it for a note you no longer need. It can't be undone, so to keep a note out of the way, use notebook_retire.",
-        "input": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "additionalProperties": false,
-          "properties": {
-            "noteID": {
-              "description": "The note's ID, as notebook_write, notebook_list or notebook_find gives it.",
-              "field": "id",
-              "subjectType": "notebook.note",
-              "type": "string",
-            },
-            "version": {
-              "description": "The version you read with notebook_read, such as 3. When the note has changed since, the call comes back stale and erases nothing.",
-              "maximum": 9007199254740991,
-              "minimum": 1,
-              "type": "integer",
-            },
-          },
-          "required": [
-            "noteID",
-            "version",
-          ],
-          "type": "object",
-        },
-        "operation": "notebook.forget",
-        "toolName": "notebook_forget",
-      },
-    ]
-  `);
+  ctx.clock.advance(60_000);
+
+  const second = await ctx.asOwner('notebook.open-private', { noteID: ctx.secret.noteID });
+  const seen = await ctx.asAssistant('notebook.read', { noteID: ctx.secret.noteID });
+
+  expect({
+    first,
+    openedBeforeAtMs: second.openedBeforeAtMs,
+    privateOpenedAtMs: seen.kind === 'note' ? seen.privateOpenedAtMs : null,
+  }).toStrictEqual({
+    first: {
+      kind: 'opened',
+      body: 'SECRETBODY quince',
+      openItems: null,
+      previousBody: null,
+      openedBeforeAtMs: null,
+    },
+    openedBeforeAtMs: openedAtMs,
+    privateOpenedAtMs: openedAtMs + 60_000,
+  });
+});
+
+test('it moves the mark of an opened note once for a repeat of the same request', async () => {
+  const ctx = await setupTest();
+
+  const key = { once: 'open-1' };
+  const input = { noteID: ctx.secret.noteID };
+  const openedAtMs = ctx.clock.now();
+
+  await ctx.owner().act('notebook.open-private', input, key);
+
+  ctx.clock.advance(60_000);
+
+  await ctx.owner().act('notebook.open-private', input, key);
+
+  const seen = await ctx.asAssistant('notebook.read', input);
+
+  const markedAtMs = seen.kind === 'note' ? seen.privateOpenedAtMs : null;
+
+  expect(markedAtMs).toStrictEqual(openedAtMs);
+});
+
+test('it opens a checklist with and without its checked items, and the text before it', async () => {
+  const ctx = await setupTest();
+
+  const noteID = ctx.list.noteID;
+
+  await ctx.asAssistant('notebook.edit-checklist', {
+    noteID,
+    version: 1,
+    changes: [{ check: 1 }, { add: 'Prune' }],
+  });
+
+  const opened = await ctx.asOwner('notebook.open-private', { noteID });
+
+  expect(opened).toStrictEqual({
+    kind: 'opened',
+    body: '- [ ] 2. Prune\n\n## SECRETSECTION\n- [x] 1. SECRETITEM\n  SECRETDETAIL',
+    openItems: '- [ ] 2. Prune',
+    previousBody: '## SECRETSECTION\n- [ ] 1. SECRETITEM\n  SECRETDETAIL',
+    openedBeforeAtMs: null,
+  });
+});
+
+test('it refuses to open a note that is not private, is gone, has no such version, or is damaged', async () => {
+  const ctx = await setupTest();
+
+  const noteID = ctx.secret.noteID;
+
+  const missing = await ctx.asOwnerRefused('notebook.open-private', { noteID, version: 9 });
+  const open = await ctx.asOwnerRefused('notebook.open-private', { noteID: ctx.open.noteID });
+
+  await ctx.damageNote(noteID);
+
+  const damaged = await ctx.asOwnerRefused('notebook.open-private', { noteID });
+
+  await ctx.asOwner('notebook.forget', { noteID: ctx.list.noteID });
+
+  expect({
+    missing,
+    open,
+    damaged,
+    gone: await ctx.asOwnerRefused('notebook.open-private', { noteID: ctx.list.noteID }),
+  }).toStrictEqual({
+    missing: { kind: 'no-version', version: 1 },
+    open: { kind: 'not-private' },
+    damaged: { kind: 'not-found' },
+    gone: { kind: 'not-found' },
+  });
+});
+
+test.each([
+  ['notebook.write', () => ({ title: 'SECRETNEW', body: 'SECRETNEW', isPrivate: true })],
+  [
+    'notebook.edit',
+    (ctx: Ctx) => ({ noteID: ctx.secret.noteID, version: 1, append: ' SECRETNEW' }),
+  ],
+  [
+    'notebook.edit',
+    (ctx: Ctx) => ({
+      noteID: ctx.open.noteID,
+      version: 1,
+      append: ' SECRETNEW',
+      isPrivate: true,
+    }),
+  ],
+  [
+    'notebook.edit',
+    (ctx: Ctx) => ({
+      noteID: ctx.secret.noteID,
+      version: 1,
+      changes: [{ find: 'SECRETBODY', replace: 'SECRETNEW' }],
+      isPrivate: false,
+    }),
+  ],
+  [
+    'notebook.edit-checklist',
+    (ctx: Ctx) => ({ noteID: ctx.list.noteID, version: 1, changes: [{ check: 1 }] }),
+  ],
+  [
+    'notebook.link',
+    (ctx: Ctx) => ({
+      fromNoteID: ctx.open.noteID,
+      to: { type: 'notebook.note', id: ctx.secret.noteID },
+      type: 'cites',
+      reason: 'SECRETNEW',
+    }),
+  ],
+  [
+    'notebook.unlink',
+    (ctx: Ctx) => ({
+      fromNoteID: ctx.open.noteID,
+      to: { type: 'notebook.note', id: ctx.secret.noteID },
+      type: 'related',
+    }),
+  ],
+  ['notebook.retire', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+  ['notebook.restore', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+  ['notebook.forget', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
+] as const)(
+  'it folds every private word on the card and the activity entry of %s',
+  async (name, build) => {
+    const ctx = await setupTest();
+
+    ctx.hold(name);
+
+    const asked = await ctx.assistant().actByName(name, build(ctx));
+    const [question] = await ctx.readOpenQuestions();
+
+    await ctx.approve();
+
+    const activity = await ctx.owner().actByName('kernel.activity', {});
+
+    const shown = JSON.stringify([question, activity]);
+
+    expect({
+      asked: asked.kind,
+      drawn: question?.description.kind,
+      words: shown.match(/SECRET[A-Z]+/gu) ?? [],
+    }).toStrictEqual({ asked: 'asked', drawn: 'drawn', words: [] });
+  },
+);
+
+test('it leaves the links of private notes out of the counts on the card of an ordinary note', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('notebook.forget');
+
+  await ctx.assistant().act('notebook.forget', { noteID: ctx.open.noteID });
+
+  const [question] = await ctx.readOpenQuestions();
+
+  const card = question?.description.kind === 'drawn' ? question.description.value : null;
+
+  expect({
+    sentence: card?.sentence,
+    fields: card?.fields,
+  }).toStrictEqual({
+    sentence: 'Forget a note, for good',
+    fields: [
+      { label: 'Note', value: 'Orchard' },
+      { label: 'Version', value: '1' },
+      { label: 'Versions that go', value: '1' },
+      { label: 'Links that go', value: '0' },
+      { label: 'Links to it that stay', value: '0' },
+    ],
+  });
+});
+
+test.each(['full', 'short'] as const)(
+  'it keeps a private note closed at its %s ID',
+  async (form) => {
+    const ctx = await setupTest();
+
+    const noteID = form === 'full' ? ctx.secret.noteID : ctx.secret.shortID;
+
+    const result = await ctx.owner().actByName('notebook.read', { noteID });
+
+    expect(JSON.stringify(result)).not.toInclude('SECRET');
+  },
+);
+
+test('it keeps no title, text, tag or reason in the files of the store', async () => {
+  const ctx = await startNotebookTestHost();
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'PLAINTITLE',
+    body: 'PLAINBODY',
+    tags: ['PLAINTAG'],
+  });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'PLAINLIST',
+    checklist: [{ text: 'PLAINITEM', detail: 'PLAINDETAIL', section: 'PLAINSECTION' }],
+  });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: note.noteID,
+    to: await ctx.writeLetter(),
+    type: 'cites',
+    reason: 'PLAINREASON',
+  });
+
+  const text = ctx.readStoreText();
+
+  expect({
+    noteID: text.includes(note.noteID),
+    words: text.match(/PLAIN[A-Z]+/gu) ?? [],
+  }).toStrictEqual({ noteID: true, words: [] });
+});
+
+test('it rebuilds the same notes and links from the log', async () => {
+  const ctx = await startNotebookTestHost();
+  const letter = await ctx.writeLetter();
+  const written = await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'x' });
+
+  const noteID = written.noteID;
+
+  await ctx.asAssistant('notebook.edit', { noteID, version: 1, isPrivate: true });
+  await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'cites' });
+  await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'disputes' });
+  await ctx.asAssistant('notebook.unlink', { fromNoteID: noteID, to: letter, type: 'cites' });
+  await ctx.asOwner('notebook.open-private', { noteID });
+  await ctx.asAssistant('notebook.read', { noteID });
+
+  const live = await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
+
+  expect(rebuilt).toStrictEqual(live);
 });

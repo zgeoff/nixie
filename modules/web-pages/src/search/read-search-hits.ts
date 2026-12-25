@@ -1,7 +1,7 @@
 import type { AttemptContext, SealedSecret } from '@heynixie/kernel';
-import { PlaceRefusedError } from '@heynixie/kernel';
+import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import { MOST_TRIES } from '../constants.ts';
-import type { SearchReply, WebOptions, WebScope, WebSettings } from '../types.ts';
+import type { SearchReply, WebOptions, WebScope } from '../types.ts';
 import { startTimeLimit } from '../utils/start-time-limit.ts';
 import type { SearchIntent } from './search-intent.ts';
 
@@ -13,13 +13,16 @@ export interface SearchEnd {
 }
 
 export interface SearchDeps extends Pick<WebOptions, 'clock' | 'search'> {
-  readonly settings: WebSettings;
-
   // the key in use, or null
   readonly readKey: (
     context: Pick<AttemptContext<WebScope>, 'read'>,
   ) => Promise<SealedSecret | null>;
 }
+
+const SEARCH_LIMIT_MS = 15_000;
+
+// A provider that asks for a longer pause gets no other try.
+const LONGEST_WAIT_MS = 5000;
 
 // Asks the provider up to 3 times within the time limit, under the one charge.
 export async function readSearchHits(
@@ -36,7 +39,7 @@ export async function readSearchHits(
     return { reply: { kind: 'no-key' }, mayBeBilled };
   }
 
-  using limit = startTimeLimit(deps.clock, deps.settings.timeLimitMs, context.signal);
+  using limit = startTimeLimit(deps.clock, SEARCH_LIMIT_MS, context.signal);
 
   const input = {
     query: intent.query,
@@ -55,7 +58,7 @@ export async function readSearchHits(
 
     const waitMs = pickWaitMs(reply, tried);
 
-    if (tried === mostTries || waitMs === null || waitMs > deps.settings.pauseWaitMs) {
+    if (tried === mostTries || waitMs === null || waitMs > LONGEST_WAIT_MS) {
       return { reply: reply.kind === 'not-sent' ? { kind: 'no-answer' } : reply, mayBeBilled };
     }
 
@@ -98,7 +101,17 @@ async function readReply(
       throw error;
     }
 
-    return { kind: error instanceof PlaceRefusedError ? 'not-sent' : 'no-answer' };
+    if (error instanceof PlaceRefusedError) {
+      return { kind: 'not-sent' };
+    }
+
+    // The key may not go to the provider's address, so no other try helps. The send ends with the
+    // reason.
+    if (error instanceof SendRefusedError) {
+      throw error;
+    }
+
+    return { kind: 'no-answer' };
   }
 }
 

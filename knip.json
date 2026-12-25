@@ -13,10 +13,7 @@
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
     "tsconfig.web.json": ["unlisted"],
-    "apps/nixie/web/tsconfig.json": ["unlisted"],
-    // the shared host call brings it for a command that prints an operation's own answer, and the places
-    // commands print their own; take this out with the first command that uses it
-    "apps/nixie/src/host/run-action-command.ts": ["files"]
+    "apps/nixie/web/tsconfig.json": ["unlisted"]
   },
   "workspaces": {
     // the interruption tests start the import child by its path

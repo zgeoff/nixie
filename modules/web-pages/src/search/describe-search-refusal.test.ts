@@ -3,16 +3,20 @@ import { describeSearchRefusal } from './describe-search-refusal.ts';
 
 test.each([
   [
-    { kind: 'no-room', period: 'day', today: '2026-11-03', resetsOn: '2026-11-04' },
-    'Web search has stopped until 4 November, because of its allowance for the day. The Spending page says more.',
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' },
+    'budget reached: web.search-day. Resets at midnight.',
   ],
   [
-    { kind: 'no-room', period: 'month', today: '2026-12-03', resetsOn: '2027-01-01' },
-    'Web search has stopped until 1 January 2027, because of its allowance for the month. The Spending page says more.',
+    { kind: 'no-room', period: 'week', resetsOn: '2026-11-09' },
+    'budget reached: web.search-week. Resets on Monday.',
   ],
   [
-    { kind: 'no-room', period: 'day', today: '2026-11-03', resetsOn: null },
-    "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.",
+    { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
+    'budget reached: web.search-month. Resets on December 1.',
+  ],
+  [
+    { kind: 'no-room', period: 'day', resetsOn: null },
+    "nixie can't read the allowance of web.search. The Spending page says what to do.",
   ],
   [
     { kind: 'day-used', today: '2026-11-04', startsAgain: '2026-11-05' },

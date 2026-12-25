@@ -48,7 +48,7 @@ test.each([
   {
     story: INSTRUCTIONS_STORY,
     field: 'text',
-    issue: /^instructions\.read \{\}: the answer\.persona is null, and was /u,
+    issue: /^instructions\.read \{"prompt":"persona"\}: the answer\.version is null, and was 2/u,
   },
 ])(
   'it reports a saved store of $story.feature whose index reads $field by a new name alone',

@@ -423,7 +423,11 @@ test.each([
 });
 
 test.each([
-  { title: 'nixie refused to send', error: new SendRefusedError('a rule denies it'), isFree: true },
+  {
+    title: 'nixie refused to send',
+    error: new SendRefusedError('a rule denies it', { changed: 'nothing' }),
+    isFree: true,
+  },
   { title: 'broke on its way', error: new Error('the socket closed'), isFree: undefined },
 ])('it says whether a request that $title cost nothing', async (row) => {
   const ctx = setupTest();

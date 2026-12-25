@@ -75,7 +75,13 @@ export interface ScriptOutcome {
 // How a script ended.
 export type ScriptEnd =
   | { readonly state: 'returned'; readonly result: JsonValue }
-  | { readonly state: 'threw' | 'stopped'; readonly why: string };
+  | {
+      readonly state: 'threw' | 'stopped';
+      readonly why: string;
+
+      // Nobody knows how far a call got, so the caller hears to check, once any call began.
+      readonly isUnsure?: true;
+    };
 
 // One answer that a script heard, or is about to hear.
 export interface HeardCall {
@@ -96,6 +102,12 @@ export interface HeardCall {
   readonly picture?: ShownPicture;
 }
 
+export interface ScriptExample {
+  // The operation behind the function that the code calls.
+  readonly operation: string;
+  readonly code: string;
+}
+
 export interface CreateExecuteSurfaceOptions {
   // Where scripts replay. null refuses every script.
   readonly process: ScriptProcess | null;
@@ -110,6 +122,14 @@ export interface CreateExecuteSurfaceOptions {
 
   // The operations that only a context source runs, so no script has them.
   readonly listHiddenOperations: () => readonly string[];
+
+  // What the model can do with nixie, by the operation that does it, each as a phrase that follows "You
+  // can". The description of execute says those that the thread's scripts can call, in this order, such
+  // as { 'garden.water': 'water the beds' }.
+  readonly abilities?: Readonly<Record<string, string>>;
+
+  // The description of execute shows it to a thread whose scripts can call its operation.
+  readonly example?: ScriptExample;
 
   // Fills each trigger field of what a script calls. Left out, a trigger field takes any trigger by
   // name.

@@ -1,34 +1,43 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 
-export const GRANT_TASK_OPERATION = 'rules.grant-task';
+export const GRANT_OPERATION = 'rules.grant';
+
+// The stored name says task, and the event holds a subject of any type.
 export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
 
-// A new task's rules are due to be asked for, and that is over.
-export const TASK_OFFERED_KIND = 'rules.task-offered';
-export const TASK_OFFER_CLOSED_KIND = 'rules.task-offer-closed';
+// A subject's rules are due to be asked for until their card is open.
+export const GRANT_OFFERED_KIND = 'rules.grant-offered';
+export const GRANT_OFFER_CLOSED_KIND = 'rules.grant-offer-closed';
 
-export const grantTaskInputSchema = z.strictObject({
-  taskID: field.id('tasks.task').describe('The task ID, as tasks_create or tasks_list gives it.'),
+// The kinds of place whose spellings the rules bring into one form.
+export const PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame'];
+
+export const grantInputSchema = z.strictObject({
+  subject: field
+    .subject()
+    .describe(
+      'The ID of the work the rules are for, such as tsk_4k2p, as the result that created or listed it gives it.',
+    ),
 });
 
-export const grantTaskOutputSchema = z.object({
+export const grantOutputSchema = z.object({
   // the short ID of each rule the card added or changed
   rules: z.array(z.string()),
 });
 
-export const grantTaskRefusalSchema = z.object({
+export const grantRefusalSchema = z.object({
   code: z.enum(['missing', 'nothing_to_change']),
   message: z.string(),
 });
 
-export const takeBackTaskInputSchema = z.strictObject({
+export const takeBackGrantInputSchema = z.strictObject({
   grantActionID: field
     .id('kernel.action')
-    .describe("The approved card's action, which gave the task its rules."),
+    .describe("The approved card's action, which wrote the rules."),
 });
 
-export const takeBackTaskOutputSchema = z.object({
+export const takeBackGrantOutputSchema = z.object({
   // the short ID of each rule it retired, or took the card's exception out of
   takenBack: z.array(z.string()),
 

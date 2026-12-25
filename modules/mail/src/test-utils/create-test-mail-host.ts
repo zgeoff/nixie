@@ -34,8 +34,9 @@ export interface TestMailHost {
   // The cursor that each poll asked from, and begin for a first one.
   readonly asked: unknown[];
 
-  // The host that the service names for its next answers, or null for the one known ahead.
-  readonly region: { origin: string | null };
+  // The host that answers from now on, or null for the one known ahead. With isNamedByAnswer, each call
+  // first asks the one known ahead.
+  readonly region: { origin: string | null; isNamedByAnswer: boolean };
 
   // Forgets every place that it gave, so the next poll lists the whole inbox again.
   readonly loseCursors: () => void;
@@ -52,10 +53,14 @@ export function createTestMailHost(): TestMailHost {
   const asked: unknown[] = [];
   const answers: TestMailHost['answers'] = { sends: 'taken', findsSent: true };
   const polls: TestMailHost['polls'] = { failure: null };
-  const region: TestMailHost['region'] = { origin: null };
+  const region: TestMailHost['region'] = { origin: null, isNamedByAnswer: false };
   const life = { era: 1 };
 
   const visit = async (out: Outside, method: 'GET' | 'POST') => {
+    if (region.isNamedByAnswer) {
+      await out.network.fetch(`${ORIGIN}/session`, { secret: out.secret, signal: out.signal });
+    }
+
     await out.network.fetch(`${region.origin ?? ORIGIN}/mail`, {
       method,
       secret: out.secret,
@@ -101,7 +106,9 @@ export function createTestMailHost(): TestMailHost {
     },
     send: async (out, mail) => {
       if (answers.sends === 'refused') {
-        throw new SendRefusedError('The mail service does not take this mail.');
+        throw new SendRefusedError('The mail service does not take this mail.', {
+          changed: 'nothing',
+        });
       }
 
       const known = sent.find((taken) => taken.messageID === mail.messageID);

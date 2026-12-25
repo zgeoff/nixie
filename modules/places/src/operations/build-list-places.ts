@@ -5,11 +5,11 @@ import { PLACE_SUBJECT_TYPE, READS_PLACES } from '../constants.ts';
 import { readOwnPlaces } from '../lists/read-own-places.ts';
 import type { OwnEntry } from '../lists/read-own-places.ts';
 import { collectCoveringTexts } from '../parse/collect-covering-texts.ts';
-import { parsePlace } from '../parse/parse-place.ts';
+import { parseReachedPlace } from '../parse/parse-reached-place.ts';
 import { readCoveringRows } from '../state/read-covering-rows.ts';
 import { readEntries } from '../state/read-entries.ts';
 import type { PlaceEntry } from '../state/read-entries.ts';
-import type { Place, PlaceRow, PlacesOptions, PlacesScope } from '../types.ts';
+import type { PlaceRow, PlacesOptions, PlacesScope } from '../types.ts';
 import { pickListPage } from './pick-list-page.ts';
 import { placeFields } from './place-fields.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
@@ -36,8 +36,12 @@ const listInput = z.strictObject({
     .exactOptional(),
   covers: placeFields.place
     .describe(
-      'Only the places that cover this one site, address or number, the most specific first. Use it to see how nixie treats one place.',
+      'One site, address or number, such as forms.library.example, to show only the entry that covers it. Leave it out to list places.',
     )
+    .exactOptional(),
+  detail: z
+    .literal(true)
+    .describe('true to add who added each place. Leave it out to skip it.')
     .exactOptional(),
   limit: z
     .int()
@@ -58,7 +62,9 @@ const listedPlace = z.object({
   kind: z.enum(['site', 'address', 'mail-domain', 'number']),
   level: z.enum(['known', 'blocked', 'yours']),
   name: z.string().nullable(),
-  addedBy: z.enum(['you', 'card', 'proposal']).nullable(),
+
+  // only with detail, and never for one of your own places, which nobody added
+  addedBy: z.enum(['you', 'card', 'proposal']).exactOptional(),
   addedAtMs: field.time().nullable(),
 });
 
@@ -73,25 +79,19 @@ const listOutput = z.object({
   isPageClosed: z.literal(true).exactOptional(),
 });
 
-const listRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('unknown-after') }),
-  z.object({ kind: z.literal('unreadable'), place: z.string() }),
-]);
+const listRefusal = z.object({ kind: z.literal('unknown-after') });
 
 export function buildListPlaces(
   options: PlacesOptions,
 ): Operation<PlacesScope, ListInput, z.output<typeof listOutput>, z.output<typeof listRefusal>> {
   return {
     description:
-      "Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, each with its ID, its level, its name and who added it. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.",
+      "Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.",
     toolName: 'places_list',
     input: listInput,
     output: listOutput,
     refusal: listRefusal,
-    describeRefusal: (refusal) =>
-      refusal.kind === 'unknown-after'
-        ? 'That place is no longer on the list. List again without after.'
-        : `"${refusal.place}" is no site, address, mail domain or phone number that nixie can read.`,
+    describeRefusal: () => 'That place is no longer on the list. List again without after.',
     impact: () => READS_PLACES,
     describe: () => ({ sentence: 'List places', fields: [] }),
 
@@ -102,18 +102,14 @@ export function buildListPlaces(
       return reads.filter((read) => shown.has(toPlaceID(read.id)));
     },
     apply: async (tx, input) => {
-      const covered = input.covers === undefined ? null : parsePlace(input.covers, 'known');
+      const own = await readOwnPlaces(tx.wired, options.own);
 
-      if (input.covers !== undefined && covered?.kind === 'unreadable') {
-        return { kind: 'refused', refusal: { kind: 'unreadable', place: input.covers } };
-      }
+      const found =
+        input.covers === undefined
+          ? { own, rows: await readEveryRow(tx) }
+          : await readCoveringEntry(tx, own, input.covers);
 
-      const place = covered?.kind === 'place' ? covered.place : null;
-      const isNothing = covered !== null && place === null;
-      const own = isNothing ? [] : await readOwnPlaces(tx.wired, options.own);
-      const rows = isNothing ? [] : await readRows(tx, place);
-
-      const kept = await readKeptEntries(tx, rows, input);
+      const kept = await readKeptEntries(tx, found.rows, input);
 
       const page = pickListPage(kept, input.after, input.limit ?? USUALLY_LISTED);
 
@@ -121,9 +117,8 @@ export function buildListPlaces(
         return { kind: 'refused', refusal: { kind: 'unknown-after' } };
       }
 
-      const keptOwn = own.filter((entry) => isOwnKept(entry, input, place));
+      const keptOwn = found.own.filter((entry) => isOwnKept(entry, input));
 
-      // A query opened every entry already, and any other list opens the ones it shows.
       const shown = await readEntries(
         tx,
         page.items.map((entry) => entry.row),
@@ -134,7 +129,7 @@ export function buildListPlaces(
       return done({
         places: [
           ...(input.after === undefined ? keptOwn.map((entry) => toOwnListed(entry)) : []),
-          ...shown.map((entry) => toListed(entry)),
+          ...shown.map((entry) => toListed(entry, input.detail === true)),
         ],
         total: kept.length + keptOwn.length,
         nextAfter: page.nextAfter === null ? null : toPlaceID(page.nextAfter),
@@ -146,25 +141,53 @@ export function buildListPlaces(
 
 type ListTx = ReadTx<PlacesScope>;
 
-// The entries that cover the place, the narrowest first, or every entry, the oldest first.
-async function readRows(tx: ListTx, place: Place | null): Promise<readonly PlaceRow[]> {
+function readEveryRow(tx: ListTx): Promise<readonly PlaceRow[]> {
+  return tx.db
+    .selectFrom('places_places')
+    .selectAll()
+    .orderBy('added_at_ms')
+    .orderBy('level_seq')
+    .orderBy('place_id')
+    .execute();
+}
+
+interface FoundEntries {
+  readonly own: readonly OwnEntry[];
+  readonly rows: readonly PlaceRow[];
+}
+
+// The one entry that covers the place, the most specific when several do. One of your own places comes
+// before an entry with the same text. Text that names no place is covered by nothing.
+async function readCoveringEntry(
+  tx: ListTx,
+  own: readonly OwnEntry[],
+  text: string,
+): Promise<FoundEntries> {
+  const place = parseReachedPlace(text);
+
   if (place === null) {
-    return tx.db
-      .selectFrom('places_places')
-      .selectAll()
-      .orderBy('added_at_ms')
-      .orderBy('place_id')
-      .execute();
+    return { own: [], rows: [] };
   }
 
   const known = await readCoveringRows(tx, place, 'known');
   const blocked = await readCoveringRows(tx, place, 'blocked');
 
-  const order = collectCoveringTexts(place, 'blocked').map((text) => tx.fingerprint(text));
+  for (const covering of collectCoveringTexts(place, 'blocked')) {
+    const ownEntry = own.find((entry) => entry.text === covering);
 
-  return [...known, ...blocked].toSorted(
-    (left, right) => order.indexOf(left.key) - order.indexOf(right.key),
-  );
+    if (ownEntry !== undefined) {
+      return { own: [ownEntry], rows: [] };
+    }
+
+    const key = tx.fingerprint(covering);
+    const row = [...known, ...blocked].find((one) => one.key === key);
+
+    if (row !== undefined) {
+      return { own: [], rows: [row] };
+    }
+  }
+
+  return { own: [], rows: [] };
 }
 
 interface KeptEntry {
@@ -197,17 +220,16 @@ async function readKeptEntries(
 }
 
 function isHolding(query: string, texts: readonly (string | null)[]): boolean {
-  const wanted = query.trim().toLowerCase();
+  const wanted = query.toLowerCase();
 
   return texts.some((text) => text?.toLowerCase().includes(wanted) === true);
 }
 
-function isOwnKept(entry: OwnEntry, input: ListInput, place: Place | null): boolean {
+function isOwnKept(entry: OwnEntry, input: ListInput): boolean {
   return (
     (input.level === undefined || input.level === 'yours') &&
     (input.kind === undefined || input.kind === entry.place.kind) &&
-    (input.query === undefined || isHolding(input.query, [entry.text])) &&
-    (place === null || collectCoveringTexts(place, 'known').includes(entry.text))
+    (input.query === undefined || isHolding(input.query, [entry.text]))
   );
 }
 
@@ -220,19 +242,18 @@ function toOwnListed(entry: OwnEntry): ListedPlace {
     kind: entry.place.kind,
     level: 'yours',
     name: null,
-    addedBy: null,
     addedAtMs: null,
   };
 }
 
-function toListed(entry: PlaceEntry): ListedPlace {
+function toListed(entry: PlaceEntry, isDetailed: boolean): ListedPlace {
   return {
     placeID: toPlaceID(entry.row.place_id),
     place: entry.place,
     kind: entry.row.kind,
     level: entry.row.level,
     name: entry.name,
-    addedBy: entry.row.added_by,
+    ...(isDetailed ? { addedBy: entry.row.added_by } : {}),
     addedAtMs: entry.row.added_at_ms,
   };
 }

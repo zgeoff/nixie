@@ -1,4 +1,4 @@
-import { done, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildTimeReading } from '../build-time-reading.ts';
@@ -11,7 +11,7 @@ const timeNowOutputSchema = z.strictObject({
   weekday: z.string(),
   timeZone: z.string(),
   timeZoneFrom: z.enum(['message', 'settings']),
-  nowMs: z.int(),
+  nowMs: field.time(),
 });
 
 const timeNowRefusalSchema = z.strictObject({ code: z.literal('unknown-zone'), zone: z.string() });

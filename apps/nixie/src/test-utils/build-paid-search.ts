@@ -1,5 +1,6 @@
 import { defineFeature, done, refuse } from '@heynixie/kernel';
 import type { Room } from '@heynixie/spending';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { AddToNixie } from '../start/test-utils/start-test-nixie.ts';
 
@@ -28,7 +29,7 @@ export function buildPaidSearch(dollars: number): AddToNixie {
 
         return room.kind === 'room'
           ? done({ found: `Three stalls sell ${input.word}.` })
-          : refuse({ kind: room.kind, sentence: formatNoRoom(room, tx.nowMs) });
+          : refuse({ kind: room.kind, sentence: formatNoRoom(room) });
       },
     });
 
@@ -39,25 +40,24 @@ export function buildPaidSearch(dollars: number): AddToNixie {
   };
 }
 
-// It holds for an allowance that is used up, and for one that waits after a charge nixie can't read.
-function formatNoRoom(room: Extract<Room, { kind: 'no-room' }>, nowMs: number): string {
-  if (room.resetsOn === null) {
-    return "Web search has stopped, and a new day won't start it again. The Spending page says why and what to do.";
-  }
-
-  const until = formatDay(room.resetsOn, nowMs);
-
-  return `Web search has stopped until ${until}, because of its allowance for the ${room.period}. The Spending page says more.`;
+function formatNoRoom(room: Extract<Room, { kind: 'no-room' }>): string {
+  return room.resetsOn === null
+    ? "nixie can't read the allowance of web.search. The Spending page says what to do."
+    : `budget reached: web.search-${room.period}. ${formatReset(room.period, room.resetsOn)}`;
 }
 
-// A date such as 2030-11-05 with the day first, and with its year when that isn't the year now.
-function formatDay(date: string, nowMs: number): string {
-  const day = new Date(`${date}T00:00:00Z`);
+function formatReset(period: 'day' | 'week' | 'month', resetsOn: string): string {
+  return match(period)
+    .with('day', () => 'Resets at midnight.')
+    .with('week', () => 'Resets on Monday.')
+    .with('month', () => `Resets on ${formatMonthDay(resetsOn)}.`)
+    .exhaustive();
+}
 
-  return day.toLocaleDateString('en-GB', {
+function formatMonthDay(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'long',
-    ...(day.getUTCFullYear() === new Date(nowMs).getUTCFullYear() ? {} : { year: 'numeric' }),
     timeZone: 'UTC',
   });
 }

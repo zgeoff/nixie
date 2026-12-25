@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startPlacesHost } from './test-utils/start-places-host.ts';
 
 test('it marks a place known once, and keeps its entry and its name', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('Sam@Example.org', 'Sam');
   const again = await ctx.you.act('places.mark', { place: 'sam@example.org.', name: 'Another' });
-  const listed = await ctx.readList({ level: 'known' });
+  const listed = await ctx.readList({ level: 'known', detail: true });
 
   expect({ again, listed }).toMatchObject({
     again: { kind: 'done', value: { placeID, isNew: false } },
@@ -27,17 +28,15 @@ test('it marks a place known once, and keeps its entry and its name', async () =
   });
 });
 
-test('it keeps a name on one line, and refuses one that shows as nothing', async () => {
+test('it keeps a name on one line, and refuses a blank one', async () => {
   const ctx = await startPlacesHost();
-
-  const blank = String.fromCodePoint(0x20_0e, 0x28_00);
 
   const named = await ctx.you.act('places.mark', {
     place: 'sam@example.org',
     name: 'Sam\nBlock bank.example',
   });
 
-  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: blank });
+  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: ' \n ' });
   const listed = await ctx.readList({ level: 'known' });
 
   expect({
@@ -112,6 +111,38 @@ test('it lets the assistant take a known place off, and never a blocked one', as
     ],
     entries: ['blocked ads.example'],
   });
+});
+
+test('it records which place the assistant blocked or took off, apart from its name', async () => {
+  const ctx = await startPlacesHost();
+  const placeID = await ctx.mark('sam@example.org', 'Sam');
+
+  await ctx.mark('shop.example');
+  await ctx.assistant.act('places.remove', { placeID });
+  await ctx.assistant.act('places.block', { place: 'shop.example' });
+
+  const activity = await ctx.you.act('kernel.activity', { newestFirst: true, limit: 2 });
+
+  invariant(activity.kind === 'done', 'the activity reads');
+
+  expect(
+    activity.value.records.map((record) => [record.operation, record.summary?.fields]),
+  ).toStrictEqual([
+    [
+      'places.block',
+      [
+        { label: 'Place', value: 'shop.example' },
+        { label: 'Covers', value: 'shop.example and every subdomain' },
+      ],
+    ],
+    [
+      'places.remove',
+      [
+        { label: 'Place', value: 'sam@example.org' },
+        { label: 'Name', value: 'Sam' },
+      ],
+    ],
+  ]);
 });
 
 test('it adds a place again after it was taken off', async () => {
@@ -198,7 +229,7 @@ test('it takes your press on a card, a host command and a block of the assistant
   const card = await ctx.you.act('places.mark', { place: 'news.example', onCard: true });
   const host = await ctx.host.act('places.mark', { place: 'shop.example' });
   const block = await ctx.assistant.act('places.block', { place: 'shop.example' });
-  const listed = await ctx.readList({ query: 'news' });
+  const listed = await ctx.readList({ query: 'news', detail: true });
 
   expect([card.kind, host.kind, block.kind, listed.places[0]?.addedBy]).toStrictEqual([
     'done',
@@ -213,29 +244,82 @@ test('it never takes a mark of the host for your press on a card', async () => {
 
   await ctx.host.act('places.mark', { place: 'news.example', onCard: true });
 
-  const listed = await ctx.readList({ query: 'news' });
+  const listed = await ctx.readList({ query: 'news', detail: true });
 
   expect(listed.places[0]?.addedBy).toBe('you');
 });
 
-test.each<['known' | 'blocked', boolean]>([
-  ['known', false],
-  ['blocked', true],
-])('it says that a forget of a %s place widens access: %p', async (level, expected) => {
+test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise<unknown>]>([
+  [
+    'to block it',
+    (ctx) =>
+      ctx.assistant.act('places.propose', {
+        places: [{ place: 'Sam@orchard.example', level: 'blocked', why: 'You left the orchard.' }],
+      }),
+  ],
+  [
+    'to know it',
+    (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
+  ],
+])(
+  'it closes and erases the card that asks %s once you forget the place',
+  async (_title, propose) => {
+    const ctx = await startPlacesHost();
+    const placeID = await ctx.mark('sam@orchard.example');
+
+    await propose(ctx);
+
+    const traces = await ctx.readTraces('orchard.example', () =>
+      ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } }),
+    );
+
+    const open = await ctx.you.act('kernel.questions', { state: 'open' });
+
+    // the kernel keeps the input of an action that only opened what you forget
+    expect({ open, traces: traces.after }).toMatchObject({
+      open: { kind: 'done', value: [] },
+      traces: ['log: kernel.action-started'],
+    });
+  },
+);
+
+test('it keeps a card of several places when you block one of them', async () => {
   const ctx = await startPlacesHost();
 
-  const placeID =
-    level === 'known' ? await ctx.mark('shop.example') : await ctx.block('shop.example');
+  await ctx.mark('shop.example');
 
-  await ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } });
-
-  const entries = await ctx.readEntries();
-
-  expect({ widens: ctx.readForgetWidens(), entries }).toStrictEqual({
-    widens: expected,
-    entries: [],
+  await ctx.assistant.act('places.propose', {
+    places: [
+      { place: 'shop.example', level: 'known', why: 'You order here.' },
+      { place: 'news.example', level: 'known', why: 'You read it.' },
+    ],
   });
+
+  await ctx.block('shop.example');
+
+  const card = await ctx.readCard();
+
+  expect(card.drawn.fields.map((field) => field.label)).toStrictEqual(['Places', 'Lifts a block']);
 });
+
+test.each(['known', 'blocked'])(
+  'it says that a forget of a %s place widens access',
+  async (level) => {
+    const ctx = await startPlacesHost();
+
+    const placeID =
+      level === 'known' ? await ctx.mark('shop.example') : await ctx.block('shop.example');
+
+    await ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } });
+
+    const entries = await ctx.readEntries();
+
+    expect({ widens: ctx.readForgetWidens(), entries }).toStrictEqual({
+      widens: true,
+      entries: [],
+    });
+  },
+);
 
 test('it leaves no word of a place once you forget it', async () => {
   const ctx = await startPlacesHost();

@@ -119,7 +119,7 @@ export interface WebSettings {
   // the most pixels that the longer side of a picture keeps
   readonly pictureLongEdge: number;
 
-  // the whole of one fetch or one search, its redirects and its tries too
+  // the whole of one fetch, its redirects and its tries too
   readonly timeLimitMs: number;
   readonly redirects: number;
 
@@ -174,7 +174,6 @@ export interface LinkedSource {
 export interface PageForProgram {
   readonly subject: SubjectRef;
   readonly text: string;
-  readonly isPrivate: false;
 }
 
 export interface WebTables {

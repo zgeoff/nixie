@@ -69,7 +69,7 @@ export function buildPoll(options: MailOptions, deps: PollDeps): Worker<MailScop
   return {
     name: 'poll',
     everyMs: options.settings.hostPollIntervalMs,
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     wakesOn: { kinds: [MAILBOX_KINDS.connected] },
     reaches: async (tx) => {
       const mailbox = await readMailbox(tx);
