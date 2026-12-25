@@ -29,7 +29,8 @@ interface PlanState {
   homeZone: string;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
-  // What the task that the conversion creates next carries over, which the conversion build reads.
+  // What the task or the repeating reminder that the conversion sets next carries over, which the
+  // conversion build reads.
   carriedTask: CarriedTask;
 
   // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
@@ -91,7 +92,13 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Loop(),
         v1Memory(),
         v1Notebook(),
-        v1Reminders(),
+        v1Reminders({
+          ownerZone: settings.ownerZone,
+          readNowMs: deps.clock.now,
+          carryAfterMs: (afterMs) => {
+            state.carriedTask = afterMs === null ? null : { afterMs, taskID: null };
+          },
+        }),
         v1Places(),
         v1Google(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),

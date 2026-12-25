@@ -415,9 +415,8 @@ test('it wakes whoever sent a mail for an answer to it, and for nothing older', 
 
   invariant(found.kind === 'done', 'the search found it');
 
-  const messageID = JSON.stringify(found.value).match(/"messageID":"(?<id>[^"]+)"/u)?.groups?.[
-    'id'
-  ];
+  const shown = /"messageID":"(?<id>[^"]+)"/u.exec(JSON.stringify(found.value));
+  const messageID = shown?.groups?.['id'];
 
   const replied = await ctx.actInHome('google.mail-reply', { messageID, text: 'Ten works.' });
 

@@ -1,11 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { ThreadQuestions } from './thread-questions.tsx';
 
@@ -15,6 +16,7 @@ function setupTest() {
   });
 
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
@@ -24,7 +26,11 @@ function setupTest() {
     },
   });
 
-  const nixie = { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } };
+  const nixie = {
+    ...stub.nixie,
+    startTimer: timer.startTimer,
+    client: { ...stub.nixie.client, follow: streams.clientFollow },
+  };
 
   return {
     stub,
@@ -37,6 +43,13 @@ function setupTest() {
         </LiveProvider>,
         { nixie },
       ),
+
+    // Passes the time that the buttons of a new front card wait.
+    passWait: () => {
+      act(() => {
+        timer.advance(700);
+      });
+    },
     pushEvent: (eventKind: string) => {
       streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
     },
@@ -59,6 +72,8 @@ test('it shows the newest card of the thread whole, and counts the others that w
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
+  ctx.passWait();
+
   await waitFor(() => {
     expect(approve).toBeEnabled();
   });
@@ -74,6 +89,48 @@ test('it shows the newest card of the thread whole, and counts the others that w
   expect({ to: link.getAttribute('href'), answers: ctx.readAnswers() }).toStrictEqual({
     to: '/approvals',
     answers: [{ questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' }],
+  });
+});
+
+test('it takes no press on the next card for a moment, so a double press answers one card', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 }),
+    buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 2 }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+
+  ctx.passWait();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
+
+  const buttons = ['Dismiss', 'Water', 'Reject'].map((name) =>
+    rendered.getByRole('button', { name }),
+  );
+
+  const areOffAtFirst = buttons.map((button) => button.closest('[disabled]') !== null);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  const early = ctx.readAnswers();
+
+  ctx.passWait();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect({ areOffAtFirst, early, answers: ctx.readAnswers() }).toStrictEqual({
+    areOffAtFirst: [true, true, true],
+    early: [],
+    answers: [{ questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' }],
   });
 });
 
@@ -129,6 +186,8 @@ test('it keeps the card in front while it waits, with what you typed, when a new
 
   const reject = await rendered.findByRole('button', { name: 'Reject' });
 
+  ctx.passWait();
+
   await ctx.user.click(reject);
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'Not today');
 
@@ -158,6 +217,8 @@ test('it keeps what you typed in a card while another is in front', async () => 
 
   const reject = await rendered.findByRole('button', { name: 'Reject' });
 
+  ctx.passWait();
+
   await ctx.user.click(reject);
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'Not today');
 
@@ -172,6 +233,9 @@ test('it keeps what you typed in a card while another is in front', async () => 
   ctx.pushEvent('kernel.question-raised');
 
   await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+
+  ctx.passWait();
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
 
   const note = await rendered.findByRole('textbox', { name: 'Note (optional)' });
@@ -191,6 +255,9 @@ test('it hides a card you dismiss through a reload, answers nothing, and shows t
   const rendered = ctx.renderThread();
 
   await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+
+  ctx.passWait();
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
 
   const isNextShown = rendered.queryByRole('link', { name: 'Approvals' }) !== null;
@@ -200,6 +267,9 @@ test('it hides a card you dismiss through a reload, answers nothing, and shows t
   const reloaded = ctx.renderThread();
 
   await reloaded.findByRole('link', { name: 'Approvals' });
+
+  ctx.passWait();
+
   await ctx.user.click(reloaded.getByRole('button', { name: 'Dismiss' }));
 
   expect({
@@ -234,6 +304,8 @@ test('it shows the next card once you answered the one in front, and what became
 
   const first = within(popup).getByRole('button', { name: 'Water' });
 
+  ctx.passWait();
+
   await waitFor(() => {
     expect(first).toBeEnabled();
   });
@@ -245,6 +317,8 @@ test('it shows the next card once you answered the one in front, and what became
   const next = await within(popup).findByText('Water the bean bed');
 
   const isEndedHidden = within(popup).queryByRole('status') === null;
+
+  ctx.passWait();
 
   await waitFor(() => {
     expect(within(popup).getByRole('button', { name: 'Water' })).toBeEnabled();
@@ -261,4 +335,11 @@ test('it shows the next card once you answered the one in front, and what became
     isEndedHidden: true,
     ended: 'Approved. nixie ran it.',
   });
+
+  // An undo on the ended card takes no press meant for the card before it.
+  expect(ended.closest('fieldset')).toBeDisabled();
+
+  ctx.passWait();
+
+  expect(ended.closest('fieldset')).toBeEnabled();
 });

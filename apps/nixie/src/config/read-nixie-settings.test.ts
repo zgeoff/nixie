@@ -57,6 +57,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_SEARCH_DAILY_CALL_CAP: '7',
     NIXIE_SEARCH_PRICE_MICROS: '15000',
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
+    NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
     PATH: '/usr/bin',
   });
 
@@ -126,6 +127,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_SEARCH_DAILY_CALL_CAP: 7,
       NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://search.example/v2',
+      NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
     },
   });
 });
@@ -283,6 +285,8 @@ test.each([
     'ftp://rates.example.test',
     'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
   ],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

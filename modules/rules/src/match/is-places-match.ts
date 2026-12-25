@@ -174,7 +174,10 @@ function isCaught(listed: readonly Entry[], held: HeldPlaces): boolean {
 
 function isEntryCatching(entry: Entry, place: RuledPlace): boolean {
   if (!isSiteKind(entry.kind) || !isSiteKind(place.kind)) {
-    return entry.kind === place.kind && isListed(entry, toComparedID(place), place.lists);
+    return (
+      entry.kind === place.kind &&
+      (isListed(entry, toComparedID(place), place.lists) || isSigmaCaught(entry, place))
+    );
   }
 
   if (entry.kind === 'origin') {
@@ -196,4 +199,20 @@ function isEntryCatching(entry: Entry, place: RuledPlace): boolean {
       (name) => !PLACE_LIST_NAME.test(name) && host.endsWith(`.${normalizeHost(name)}`),
     )
   );
+}
+
+// The lower case of a Greek sigma goes by what follows it, so a pattern's last one can miss the same
+// letter in an address. An allow keeps the two apart, because two domains can differ by it alone.
+function isSigmaCaught(entry: Entry, place: RuledPlace): boolean {
+  return (
+    place.kind === 'address' &&
+    (entry.in ?? []).some(
+      (name) =>
+        !PLACE_LIST_NAME.test(name) && isPatternMatch(foldSigmas(name), foldSigmas(place.id)),
+    )
+  );
+}
+
+function foldSigmas(address: string): string {
+  return normalizeAddress(address).replaceAll('\u{3C2}', '\u{3C3}');
 }

@@ -11,7 +11,7 @@ A task works on a brief apart from the conversation, and its report comes into t
 - fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
   `model input` reads only the newest request.
 - limits: a task run waits at its limit. Can't be driven: no reply uses one up.
-- ongoing: a task keeps one thread. Can't be driven: `--task` creates only tasks that start fresh.
+- ongoing: a task keeps one thread. Put `"ongoing": true` in `--task` to create one.
 
 ## How a user reaches it
 

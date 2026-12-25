@@ -387,13 +387,13 @@ test('it asks for a look at the argument names of every deny that reads them', (
 
 test('it moves a deny whose pattern covers gone tools to the operations v2 does their work with', () => {
   const source = buildMockV1RuleSource([
-    { id: 'no-reminder-moves', outcome: 'deny', tools: ['reminder.*'] },
+    { id: 'no-unpins', outcome: 'deny', tools: ['memory.un*'] },
   ]);
 
-  const context = buildMockConversionContext({ effects: new Map([['reminders.reschedule', []]]) });
+  const context = buildMockConversionContext({ effects: new Map([['memory.pin', []]]) });
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
-    { input: { body: { ruling: 'deny', effects: ['reminders.reschedule'] } } },
+    { input: { body: { ruling: 'deny', effects: ['memory.pin'] } } },
   ]);
 });
 
@@ -1202,6 +1202,56 @@ test.each([
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
     { input: { body: { ruling: 'deny', effects: entry.effects } } },
+  ]);
+});
+
+test.each([
+  ['an ask', 'ask', 'skill.retire', ['skills.retire', 'skills.restore']],
+  ['a deny', 'deny', 'skill.edit', ['skills.edit']],
+  ['an allow', 'allow', 'skill.retire', ['skills.retire', 'skills.write', 'skills.restore']],
+  ['an allow', 'allow', 'skill.edit', ['skills.edit', 'skills.write']],
+])(
+  'it turns %s (%s) on %s into a rule on what v2 split it into',
+  (_case, outcome, tool, effects) => {
+    const source = buildMockV1RuleSource([{ id: 'skills', outcome, tools: [tool] }]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([
+        ['skills.write', []],
+        ['skills.edit', ['skills.edit', 'skills.write']],
+        ['skills.retire', ['skills.retire', 'skills.write']],
+        ['skills.restore', ['skills.restore', 'skills.write']],
+      ]),
+    });
+
+    expect(convertV1Rules(source, context).changes).toMatchObject([
+      { input: { body: { ruling: outcome, effects } } },
+    ]);
+  },
+);
+
+test('it holds edits too when a deny on every change to a skill excepts them, in place of letting writes through', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'skills',
+      outcome: 'deny',
+      tools: ['skill.write', 'skill.edit'],
+      except: [{ tools: ['skill.edit'] }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['skills.write', []],
+      ['skills.edit', ['skills.edit', 'skills.write']],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    {
+      input: { body: { effects: ['skills.write', 'skills.edit'] } },
+      attention: [expect.stringMatching(/^left out the except block 1, so the rule also holds/u)],
+    },
   ]);
 });
 

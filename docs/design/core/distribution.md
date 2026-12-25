@@ -114,7 +114,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const tasks = createTasks({
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
     time: TIME_OPERATIONS, // the time feature's own names, which every task keeps
-    // null in an app whose tasks offer no rules
+    // null in an app whose tasks propose no rules
     rules: {
       offer: (wired, task, grant, cause) =>
         rules.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),

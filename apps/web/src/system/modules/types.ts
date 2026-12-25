@@ -14,7 +14,15 @@ export interface SubjectRef {
 }
 
 // The core features whose names any module may use. Add one here once a module watches it.
-type CoreFeature = 'agent' | 'devices' | 'events' | 'files' | 'kernel' | 'secrets' | 'threads';
+type CoreFeature =
+  | 'agent'
+  | 'devices'
+  | 'events'
+  | 'files'
+  | 'kernel'
+  | 'secrets'
+  | 'threads'
+  | 'timers';
 
 // The names that a feature may use: its own and core's.
 type NameFor<Feature extends string> = `${CoreFeature | Feature}.${string}`;

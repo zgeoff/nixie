@@ -221,10 +221,6 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The reminders importer refuses the whole import while one repeating reminder is active. Bring over
-  its name, its note, its schedule, the last 3 times it came and a snoozed next time, as in
-  [reminders](reminders.md). The importer also joins the name and the note of every reminder into
-  one text. Keep them apart.
 - The memory importer reads the quote that an older fact was saved with, then drops it. Write it
   with the fact, as in [memory](memory.md).
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item

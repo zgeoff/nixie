@@ -21,7 +21,7 @@ function setupTest() {
     addReply: () => {
       throw new Error('the real model answers nixie');
     },
-    advanceClock: (advance) => note('advanceClock', advance),
+    advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),

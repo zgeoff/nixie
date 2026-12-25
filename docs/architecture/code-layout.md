@@ -77,7 +77,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `libs/place-form`            | lib          | the one form of a host, an address and a phone number that nixie compares                                                                                              |                                                            |
 | `libs/sandbox`               | lib          | what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills                                                               | `./test-utils`                                             |
 | `libs/script-replay`         | lib          | runs a script from its start against what it already heard, and says what it wants next                                                                                | `./pick-used-functions`, `./test-utils`                    |
-| `libs/text-edit`             | lib          | applies one edit to a text: a new text, changes to its passages, or an addition at its end                                                                             |                                                            |
+| `libs/text-edit`             | lib          | applies one edit to a text: a new text, changes to its passages, or an addition at its end; and finds a character that hides text                                      |                                                            |
 | `libs/wire`                  | lib          | the frames that carry a guest's requests                                                                                                                               |                                                            |
 | `adapters/encoder-onnx`      | adapter      | the text encoder on the ONNX runtime                                                                                                                                   |                                                            |
 | `adapters/local-server`      | adapter      | the listener on this machine: the web server's port, the web client's files, and the socket for host commands                                                          |                                                            |
@@ -169,9 +169,7 @@ needs an entry in `reserved-kinds.ts` too.
 Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
 feature declares each port it needs, and the distribution wires an implementation in. The verify CLI
-checks nixie from outside and starts it by its path, so it depends on no app. From a feature it
-takes only the stand-in for the outside system that the feature reaches, such as `stand-in-google`.
-A check then meets the same stand-in as the feature's own tests.
+checks nixie from outside and starts it by its path, so it depends on no feature and no app.
 
 ## Checks
 

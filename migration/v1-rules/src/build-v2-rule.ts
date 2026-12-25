@@ -35,8 +35,8 @@ const MATCH_KEYS = new Set([
 const NOT_ASKED: ReadonlyMap<string, string> = new Map();
 
 // One v1 rule as a v2 rule for the assistant, whose calls v1's rules decided. An allow holds what v1
-// did or less, and lets through no operation nixie asks before; an ask or a deny holds what v1 did or
-// more. An except block reads the other way to its rule.
+// did or less, but for the operations of V1_TOOL_ALLOWS_TOO, and lets through no operation nixie asks
+// before; an ask or a deny holds what v1 did or more. An except block reads the other way to its rule.
 export function buildV2Rule(
   v1ID: string,
   v1: Readonly<Record<string, unknown>>,
@@ -60,7 +60,8 @@ export function buildV2Rule(
 
   const blocks = collectExceptBlocks(v1, role, context);
   const asked = role === 'grant' ? collectAsked(blocks) : NOT_ASKED;
-  const top = collectV2Fields(v1, { role, scope, context, asked });
+  const isAllow = role === 'grant';
+  const top = collectV2Fields(v1, { role, isAllow, scope, context, asked });
 
   if (top.kind !== 'fields') {
     return top;
@@ -180,6 +181,7 @@ function collectExceptBlocks(
 
     const read = collectV2Fields(block, {
       role: blockRole,
+      isAllow: false,
       scope: blockScope,
       context,
       asked: NOT_ASKED,

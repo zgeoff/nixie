@@ -65,14 +65,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   });
 
   const listAssistantReminders = () =>
-    nixie.host
-      .capability(nixie.actors.assistant, ['reminders.list'])
-      .act('reminders.list', { include: 'all' });
+    nixie.host.capability(nixie.actors.assistant, ['reminders.list']).act('reminders.list', {});
 
   type AssistantReminderID = Extract<
     Awaited<ReturnType<typeof listAssistantReminders>>,
     { kind: 'done' }
-  >['value'][number]['reminderID'];
+  >['value']['reminders'][number]['reminderID'];
 
   return {
     fixture: copy.fixture,
@@ -92,7 +90,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.owner, ['reminders.set'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('reminders.set', { text, dueAtMs }),
+        .act('reminders.set', { name: 'Garden', note: text, when: { at: dueAtMs } }),
     setPrices: () =>
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
@@ -154,9 +152,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         })
         .act('conversation.read', {}),
     listReminders: () =>
-      nixie.host
-        .capability(nixie.actors.owner, ['reminders.list'])
-        .act('reminders.list', { include: 'all' }),
+      nixie.host.capability(nixie.actors.owner, ['reminders.list']).act('reminders.list', {}),
     listAssistantReminders,
     post: (text: string) =>
       nixie.host
@@ -164,10 +160,10 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
-    rescheduleAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
+    editAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['reminders.reschedule'])
-        .act('reminders.reschedule', { reminderID, dueAtMs }),
+        .capability(nixie.actors.assistant, ['reminders.edit'])
+        .act('reminders.edit', { reminderID, when: { at: dueAtMs } }),
     approveAsOwner: async (actionID: string) => {
       const owner = nixie.host.capability(nixie.actors.owner, [
         'kernel.questions',
@@ -297,7 +293,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.assistant, ['reminders.set'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('reminders.set', { text, dueAtMs }),
+        .act('reminders.set', { name: 'Garden', note: text, when: { at: dueAtMs } }),
     readTimeAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['time.now'], {
@@ -330,6 +326,7 @@ test('it writes the starter rules first, then converts the models, the task sche
 
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
     'starter rules',
+    'reminders',
     'models',
     'spending',
     'tasks',
@@ -458,9 +455,61 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
       { state: 'present', text: 'Here is the meter log.' },
       {
         state: 'present',
-        text: 'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
+        text: 'Reminder: Overdue call\nName: Overdue call\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
       },
     ],
+  });
+});
+
+test('it goes on with a v1 repeat from the last time v1 handled, so the time it missed comes once and says how late', async () => {
+  const ctx = await setupTest({
+    rules: [],
+    toolEffects: null,
+    repeats: [
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000081',
+        shortID: 'rp1',
+        name: 'Ferns',
+        note: 'Water the ferns',
+        schedule: { repeat: { frequency: 'daily', at: ['16:00'] }, zone: 'owner', catchUp: 'once' },
+        setAtMs: Date.parse('2026-02-27T00:00:00Z'),
+        firedAt: ['2026-03-01T05:00:01Z'],
+
+        // 16:00 on 1 March in Sydney. The import runs at 23:00 on 2 March.
+        after: '2026-03-01T05:00:00Z',
+        hold: null,
+      },
+    ],
+  });
+
+  const texts = await waitFor(async () => {
+    const read = await ctx.readConversation();
+
+    invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
+
+    const ferns = read.value.flatMap((message) =>
+      message.state === 'present' && message.text.includes('ferns') ? [message.text] : [],
+    );
+
+    expect(ferns).not.toBeEmpty();
+
+    return ferns;
+  });
+
+  const listed = await ctx.listReminders();
+
+  invariant(listed.kind === 'done', 'the reminders list');
+
+  expect({
+    texts,
+    next: listed.value.reminders
+      .filter((reminder) => reminder.name === 'Ferns')
+      .map((reminder) => reminder.nextAtMs),
+  }).toStrictEqual({
+    texts: [
+      'Reminder: Water the ferns\nName: Ferns\nIt was set for Mon 2 Mar, 16:00, Sydney, and came 7 h late.',
+    ],
+    next: [Date.parse('2026-03-03T05:00:00Z')],
   });
 });
 
@@ -505,7 +554,7 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
   expect({
     texts: read.map((message) => (message.state === 'present' ? message.text : null)),
     tasks: tasks.value.tasks.map((task) => String(task.taskID)),
-    scheduled: reminders.value
+    scheduled: reminders.value.reminders
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
   }).toStrictEqual({
@@ -513,8 +562,8 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
       'SYNTH-alpha',
       null,
       'Here is the meter log.',
-      'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
-      'Check the meter again',
+      'Reminder: Overdue call\nName: Overdue call\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
+      'Reminder: Check the meter again\nName: Garden\nIt was set for Mon 2 Mar, 23:01, Sydney.',
     ],
     tasks: ['meterrun01'],
     scheduled: ['aaaaaaaa-0000-4000-8000-000000000072'],
@@ -548,7 +597,7 @@ test('it keeps a future v1 reminder scheduled', async () => {
   invariant(listed.kind === 'done', () => `no reminders: ${JSON.stringify(listed)}`);
 
   expect(
-    listed.value
+    listed.value.reminders
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
   ).toStrictEqual(['aaaaaaaa-0000-4000-8000-000000000072']);
@@ -569,8 +618,8 @@ test('it lists every imported reminder for both the assistant and the owner, the
   invariant(assistant.kind === 'done', () => `no assistant list: ${JSON.stringify(assistant)}`);
 
   expect({
-    owner: owner.value.map((reminder) => String(reminder.reminderID)).toSorted(),
-    assistant: assistant.value.map((reminder) => String(reminder.reminderID)).toSorted(),
+    owner: owner.value.reminders.map((reminder) => String(reminder.reminderID)).toSorted(),
+    assistant: assistant.value.reminders.map((reminder) => String(reminder.reminderID)).toSorted(),
   }).toStrictEqual({
     owner: ['aaaaaaaa-0000-4000-8000-000000000071', 'aaaaaaaa-0000-4000-8000-000000000072'],
     assistant: ['aaaaaaaa-0000-4000-8000-000000000071', 'aaaaaaaa-0000-4000-8000-000000000072'],
@@ -597,7 +646,7 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
 
   invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
 
-  const moved = listed.value.find(
+  const moved = listed.value.reminders.find(
     (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
   );
 
@@ -605,7 +654,7 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
 
   const dueAtMs = Date.parse('2026-03-05T08:00:00Z');
 
-  const asked = await ctx.rescheduleAsAssistant(moved.reminderID, dueAtMs);
+  const asked = await ctx.editAsAssistant(moved.reminderID, dueAtMs);
 
   invariant(asked.kind === 'asked', () => `the reschedule was not asked: ${JSON.stringify(asked)}`);
 
@@ -616,13 +665,13 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
   invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
 
   expect(
-    owner.value.find(
+    owner.value.reminders.find(
       (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    )?.dueAtMs,
+    )?.nextAtMs,
   ).toBe(dueAtMs);
 });
 
-test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask on schedules did, and the owner lists it cancelled once approved", async () => {
+test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask on schedules did, and the owner no longer lists it once approved", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.reminders).toContainEqual({
@@ -642,7 +691,7 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
 
   invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
 
-  const moved = listed.value.find(
+  const moved = listed.value.reminders.find(
     (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
   );
 
@@ -659,10 +708,10 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
   invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
 
   expect(
-    owner.value.find(
+    owner.value.reminders.find(
       (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    )?.state,
-  ).toBe('cancelled');
+    ),
+  ).toBeUndefined();
 });
 
 test("it cancels a reminder of the assistant without asking once v1's ask on schedules is retired, and its record says that a cancel cannot be undone", async () => {
@@ -678,7 +727,7 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
   const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
 
-  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+  invariant(set.kind === 'done', 'the reminder is set');
 
   const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
   const activity = await ctx.readNewestActivity();
@@ -691,10 +740,10 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
     cancelled,
     reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
   }).toMatchObject({
-    cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+    cancelled: { kind: 'done', value: { reminderID: set.value.reminderID } },
     reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
     ],
   });
 });
@@ -808,7 +857,7 @@ test.each([
 
     const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
 
-    invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+    invariant(set.kind === 'done', 'the reminder is set');
 
     const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
 
@@ -1217,7 +1266,14 @@ test.each([
     'an allow on schedules keeps every tool that only schedules, and leaves out the ones that create or stop a task, which do more than schedule',
     'allow' as const,
     'schedule',
-    ['threads.stop-wait', 'reminders.cancel', 'reminders.set'],
+    [
+      'threads.stop-wait',
+      'reminders.cancel',
+      'reminders.set',
+      'reminders.skip',
+      'reminders.snooze',
+      'reminders.edit',
+    ],
   ],
   [
     'a deny on policy_widen holds a proposal of places and tasks.create',
@@ -1786,6 +1842,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'scripts.stop',
     'secrets.reveal',
     'skills.list',
+    'skills.notices',
+    'skills.open',
+    'skills.switch',
     'spending.list-charges',
     'spending.read',
     'spending.set-allowance',
