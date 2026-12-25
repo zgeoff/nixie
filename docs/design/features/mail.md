@@ -33,8 +33,8 @@ export function createMail(options: MailOptions) {
     name: 'mail',
     subjects: {
       mail: { shortIDPrefix: 'mai' },
-      thread: { shortIDPrefix: 'mth' },
-      mailbox: { shortIDPrefix: 'mbx' },
+      thread: { shortIDPrefix: 'mth', neverForgotten: true },
+      mailbox: { shortIDPrefix: 'mbx', neverForgotten: true },
     },
     migrations: MAIL_MIGRATIONS,
     uses: {
@@ -351,6 +351,8 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 | `mail.sent`, `mail.failed`               | `mail.mail`    | service's ID, or whether it may have gone     | nothing                                                                          |
 | `mail.opened`                            | `mail.mail`    | nothing                                       | nothing                                                                          |
 
+- `mail.thread-started` stands on each `mail.thread` with nothing in it, because the kernel gives a
+  subject its short ID when an event is written on it.
 - A reply sends the original's Message-ID and the IDs it answers in its `In-Reply-To` and
   `References` headers, so it joins the thread in the other person's mailbox too. A digest can't
   give an ID back, so both are kept sealed.
