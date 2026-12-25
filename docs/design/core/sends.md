@@ -387,10 +387,10 @@ that may have gone. They end what comes after it.
 
 - **`StillWorkingError` for features.** The kernel handles it, and its public entry doesn't export
   it. Only [a tool server that answers later](../features/mcp.md) needs it. The features that
-  connect a tool server have no probe, so a server that says "still working" counts as one that gave
-  no answer.
+  connect a tool server have no probe, so a call that a server answers with "still working" ends as
+  `failed`, with a note that it may have happened.
 - No feature sends a mail, a text, a notification or a payment, or works on the desktop. Each
   example that names one shows how the feature uses the contract.
 - "It did not happen" on the card of an unknown send waits for [spending](../features/spending.md).
-- No test walks a payment through a restore from every state, or every cell of the table under
+- No test walks every cell of the table under
   [what arrives in the middle](#what-arrives-in-the-middle).

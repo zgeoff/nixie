@@ -7,8 +7,9 @@
 
 A thread is a line of work with an inbox, such as the conversation or one task. A trigger is
 something a feature says can happen, such as a mail arriving, and a wait is a thread's or a
-feature's request to hear of it. Any thread can set a wait for itself. A feature can also deliver
-news that it found late, show what a new wait just missed, and set a wait for whoever asked.
+feature's request to hear of it. A thread can set a wait for itself when the distribution lets it. A
+feature can also deliver news that it found late, show what a new wait just missed, and set a wait
+for whoever asked.
 
 ## Shape
 
@@ -34,7 +35,7 @@ under its own titles.
 | The conversation or a task waits for something, such as a mail or a text                                                 | kept                                                                                                                                        | `it wakes the conversation with the mail that a rule matches`, `it wakes the task that a rule names, and no other`                      |
 | A wait can name another live task as the one to wake, and whoever may set waits can list and end another's               | kept                                                                                                                                        | `#setWakeRuleInTransaction keeps rules with another target apart`                                                                       |
 | The same match for the same target replaces the wait, and keeps its start and its last wake                              | kept while the wait stands. After its end, setting it again makes a new wait                                                                | `#setWakeRuleInTransaction replaces a live rule with the same match and target in place`                                                |
-| Setting a wait shows up to 20 matches of the last 10 minutes, and wakes for none of them                                 | kept                                                                                                                                        | The wake-set tool's tests                                                                                                               |
+| Setting a wait shows up to 20 matches of the last 10 minutes, and wakes for none of them                                 | kept                                                                                                                                        | The wake-set tool's tests. Built in part: no feature gives `readRecent`, so none show                                                   |
 | A window is 15 minutes when none is given, or the time to the end when that is shorter. An end is at least 1 minute away | kept                                                                                                                                        | `wake-rules-config-schema.test.ts` for the default, and a new one for the shorter window                                                |
 | The first match wakes at once. Later ones inside the window come together in one wake                                    | changed: each arrives as its own message at once, can be read, and wakes the thread when the window ends. The owner chose separate messages | `#collectReadyWakes lets a rule that is not ready join the wake of a ready one`                                                         |
 | Two waits of one target that match one arrival wake it once                                                              | kept                                                                                                                                        | `it wakes a target once when 2 of its rules match`                                                                                      |

@@ -173,8 +173,8 @@ of each value. These parts are not:
   download, and `findPictureRefusal` for a picture. Nothing calls them yet.
 - No [wallet](../features/wallet.md) keeps a card.
 - The vault doesn't forget the old password once the site's page moves on.
-- A test types a card into a frame of a real Chrome tab. No test types a locked password that nixie
-  made, or searches the log and every error for an opened value after a fill.
+- A test types a card into a frame of a real Chrome tab. Others type a locked password that nixie
+  made, and search the store and the log for it after a fill. No test searches every error.
 
 ## Out of scope
 

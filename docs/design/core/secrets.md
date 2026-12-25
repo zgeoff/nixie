@@ -272,9 +272,9 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - An event of the secrets service that seals a secret, or may, keeps its payload whole. The clear
   part, the subject and the references of an event are never scrubbed, so a feature must put no
   secret in them.
-- In a picture that a reply brings, the request's own secret is scrubbed at any length. Any other
-  value under 8 characters and a card's code are left alone, and everything else is scrubbed. A
-  picture is PNG, JPEG, WebP or GIF by its type and by its first bytes.
+- A reply loses the secret of its own request at any length, also inside a picture. nixie looks for
+  no other value in a picture, because a cut would break it. A picture is PNG, JPEG, WebP or GIF by
+  its type and by its first bytes.
 - The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
   `[secret removed]`.
 - What a sandbox sends out is also scanned for the public shapes of keys. Page traffic is scanned
@@ -324,7 +324,7 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 | `SecretRefusedError.why`                         | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
 | `scrubPayload`                                   | secrets                                 | the kernel, on each event it appends                                              |
 | `scrubText` and `scanText`                       | secrets                                 | the kernel, the agent and the sandboxes                                           |
-| `scrubBytes`                                     | secrets                                 | [files](files.md), on each file a feature stages                                  |
+| `scrubBytes`                                     | secrets                                 | [files](files.md), on each file a feature stages, except a picture                |
 | size limits, plain http, the pass                | [outside access](outside-access.md)     | every request with a secret                                                       |
 | `secrets.reveal` takes a fresh tap               | the distribution's `tapLevels`          | the rules                                                                         |
 
@@ -355,6 +355,7 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ## Not built yet
 
+- No page shows what a restore brought back, such as a key that you had disconnected.
 - Nothing calls `importKept` yet. The [import from v1](../features/import-from-v1.md) needs it.
 - No feature opens web pages or drives a browser, so what the assistant opens or types there isn't
   scanned yet.

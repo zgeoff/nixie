@@ -315,9 +315,8 @@ holds the photo, so it uploads again and sends the same message.
 ### Stored bytes
 
 - Bytes never change under their ID, so a backup copies each file once.
-- The bytes are in the folder that `NIXIE_FILES_DIR` names, or in the store when it is unset. An
-  import from v1 writes each file to the folder before the store's write commits, so an imported
-  store opens with every file.
+- The bytes are in the folder that `NIXIE_FILES_DIR` names, or in the store when it is unset. The
+  import from v1 keeps them in the store, and refuses to work while `NIXIE_FILES_DIR` is set.
 - `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
   upload of yours stay whole. A file counts as a picture only when its bytes decode as the type it
   claims, so text sent as a picture is scrubbed. Past 25 million pixels, its header alone decides.
@@ -393,8 +392,10 @@ No part of this service calls an outside service.
   recording that nothing can listen to. [Voice](../features/voice.md) is to set it.
 - **A picture library.** No feature draws a picture, so the drawn picture in the sketches and in the
   second case is an example. [Images](../features/images.md) is to add one.
-- No Compose or Kubernetes recipe exists. The [deployment design](../features/deployment.md) covers
-  them.
+- **An import from v1 into a files folder.** Nothing moves the files of an imported store to a
+  folder.
+- No Compose or Kubernetes recipe for a deployment exists. The
+  [deployment design](../features/deployment.md) covers them.
 - No test measures how long a cut of a 25-million-pixel picture blocks the event loop. The target is
   under 50 ms.
 

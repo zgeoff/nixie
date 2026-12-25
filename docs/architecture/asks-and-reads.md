@@ -3,8 +3,9 @@
 A feature can ask a model one small question, such as for the line that says what the assistant is
 doing. It can read what a model did on any thread, and the assistant can read back the earlier tool
 results of its own thread. The agent layer owns all of these and knows no caller: the distribution
-hands each one to the features that need it, and the standard one has no such feature yet. These
-words leave the thread they came from, so a forget and a secret must be caught again on the way.
+hands each one to the features that need it. In the standard distribution, threads read back their
+earlier results, and no feature asks a model or reads another thread yet. These words leave the
+thread they came from, so a forget and a secret must be caught again on the way.
 
 ```mermaid
 flowchart LR

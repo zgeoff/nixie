@@ -116,8 +116,8 @@ type ForgetCall = {
 ### What a page shows
 
 ```ts
-// Inside the client. In the component that shows the thread. nixie counts you as watching it for as long as the component
-// is on the page and the page is on screen. A page without it shows no thread.
+// Inside the client, in the component that shows the thread. nixie counts you as watching it for as
+// long as the component is on the page and the page is on screen. A page without it shows no thread.
 useShownThread('conversation');
 ```
 
@@ -381,15 +381,17 @@ The vault's module does all of this. The system half of the client knows nothing
 - **One microphone part**, which the system half owns. It asks the browser for the microphone and
   follows it for every page. [Calls](../features/calls.md), [voice](../features/voice.md) and
   [wall screens](../features/wall-screens.md) need it.
-- **A card above every page.** You find a new open card on the questions page and in the
-  conversation, and nothing brings it above the page you are on.
+- **A card above every page.** You find a new open card on the questions page, the conversation
+  links to it with a count, and nothing brings it above the page you are on.
 - **Pages for limits and for devices** in the system half.
 - **A module's lines about a forget,** for memory, tasks and every other feature but files and the
   notebook.
 - **The spans of an unsent message.** The composer can't tell a paste from typing, so a message that
   waits keeps no spans.
 - No feature makes phone calls, so nothing gives `describeLock` or `OnCover`.
-- No test answers a card on one device and looks for it on another.
+- **A box to write to a task on its page.** The page shows the task and takes no message.
+- No test answers a card on one device while another shows it on screen. One test covers a page that
+  was hidden meanwhile.
 
 ## Out of scope
 

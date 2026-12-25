@@ -255,8 +255,8 @@ already began with input that reads differently, it answers what became of the f
 - The agent's words name no conversation, task or rule. Those words come from `threadNames` and
   `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
   reached their limit, and the notice that a rule denied an action held for you.
-- The words of every tool, result and refusal are v1's, letter for letter, apart from the changes
-  this page names.
+- The words of every tool, result and refusal start from v1's. A recorded file in the tests of the
+  standard distribution holds each one, so a change of a word shows in review.
 
 ### The list
 
@@ -373,17 +373,17 @@ already began with input that reads differently, it answers what became of the f
 | Answer                                                                       | What the model reads                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `denied`                                                                     | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so                                                                                                         |
-| `done`, `asked`, `withdrawn`, `expired`, `revoked`, `unreachable`, `stopped` | v1's words                                                                                                                                                                                                                       |
+| `done`, `asked`, `withdrawn`, `expired`, `revoked`, `unreachable`, `stopped` | What became of the action, in a sentence                                                                                                                                                                                         |
 | `refused`                                                                    | An error with the refusal's own `sentence` or `message`, or else the `describeRefusal` sentence, then each ID and time in it on a line of its own. The value itself when the refusal has no sentence, or holds text from outside |
 | `invalid`                                                                    | That the call did not run, then a line for each field that doesn't fit and what it takes. A message of the schema's own comes before the general one                                                                             |
 | `sending`                                                                    | No answer yet, and that it comes in a message                                                                                                                                                                                    |
 | `sending` with `heldBy`                                                      | The send waits for a pause, which pause, and that it goes when the pause ends                                                                                                                                                    |
 | `rejected`                                                                   | That you rejected it, then your note word for word when you gave one                                                                                                                                                             |
 | `sent` that ended `done`                                                     | What the far side answered, marked as text from outside, or `Done.` when it gave no answer                                                                                                                                       |
-| `sent` that ended any other way, apart from the next two rows                | v1's words                                                                                                                                                                                                                       |
+| `sent` that ended any other way, apart from the next two rows                | What became of the send, in a sentence                                                                                                                                                                                           |
 | `sent`, `failed` or `abandoned` with `mayHaveGone`                           | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal                                                                                                              |
 | `failed` with `tooLate`, and no `mayHaveGone`                                | It was not sent, because its time had passed, and nothing went out                                                                                                                                                               |
-| `failed`, any other                                                          | v1's words                                                                                                                                                                                                                       |
+| `failed`, any other                                                          | That it failed, and the reason                                                                                                                                                                                                   |
 | `over-limit`                                                                 | How many such actions this task run may take, and that this one did not happen                                                                                                                                                   |
 | `diverged`                                                                   | never reached, because each caller acts through `actOnce`                                                                                                                                                                        |
 
@@ -453,8 +453,8 @@ compaction later opens with the new form.
 - **A feature's operation declares its tool's name, and the distribution words the kernel's.** The
   kernel knows no conversation or task, so its words can't name one.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
-  [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
-  that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
+  [Agent](agent.md#designers-calls-and-assumptions) says what each API did. A provider that refuses
+  such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
 
 ## Accepted risks
 

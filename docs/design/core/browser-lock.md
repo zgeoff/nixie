@@ -153,7 +153,8 @@ type LockEvents = {
 ## Not built yet
 
 - **Calls.** The standard distribution passes neither `onLockByHand` nor `whileLocked`, so a locked
-  browser can run nothing but an unlock and a sign-out. [Calls](../features/calls.md) needs both.
+  browser can lock again, unlock, read its lock and sign out, and nothing else.
+  [Calls](../features/calls.md) needs both.
 - Nobody has recorded that a real laptop that slept past its deadline wakes covered.
 
 ## Builder decides

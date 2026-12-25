@@ -44,10 +44,10 @@ if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with no
 const parts = openParts(read.settings); // makes the adapters, and reaches nothing
 // health answers from here on, all else 503. A second nixie or a taken port refuses here
 const listening = openedOrExit(await serveStarting(parts.listening));
+const outage = await readOutage(parts.dataPath, parts.clock.now()); // before the store opens
 const { store, keyRing, rootKeyTexts } = openedOrExit(
   await openInstalledStore(parts, { log: parts.log }), // reads the root key, and takes the writer lock
 );
-const outage = await readOutage(parts.dataPath, parts.clock.now()); // before the store opens
 const upgrade = createUpgradeCopy(store, parts);
 // openedOrExit logs a refusal, closes what was opened and exits 1.
 const opening = await openInstallation(store, {
@@ -101,8 +101,8 @@ refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubern
 refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port
 ```
 
-A deployment changes these from outside, beside the settings of the data folder, the model and the
-sandbox host:
+A deployment changes these from outside, beside the settings of the data folder, the files, your
+name and time zone, the network, the model and the sandbox host:
 
 | Setting                      | Holds                                                                                   | Left out                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -210,8 +210,8 @@ On SIGTERM, in this order:
 
 ## Not built yet
 
-- No Compose or Kubernetes recipe exists. The [deployment design](../features/deployment.md) covers
-  them.
+- No Compose or Kubernetes recipe for a deployment exists. The
+  [deployment design](../features/deployment.md) covers them.
 - No test fails a start at each step in turn and looks for a lock, a port, a socket or a process
   left behind. The tests cover some of the steps.
 

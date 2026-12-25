@@ -85,8 +85,8 @@ const web = createHTTPTransport({
   files: files.web, // or null
   connections: [calls.sound], // the standard distribution has none yet
   framePages: [screens.page], // nor any of these
-  origin: 'https://nixie.example', // for connections and frames. null in a distribution with neither
-  downloads, // by operation, for one whose output is a file, such as the log's export. May be left out
+  origin: 'https://nixie.example', // or null, to go by each request's own host
+  downloads, // by the name in /rpc/files/<name>/<id>, such as 'request-copies'. May be left out
   clock,
   sessionRecheckMs: 30_000,
   log,

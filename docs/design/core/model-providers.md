@@ -373,17 +373,17 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ### From v1 and the deployment's settings
 
-- `NIXIE_MODEL_*` finds its provider by this table. The import from v1, which is
-  [not built](#not-built-yet), is to use the same one and call `models.choose`:
+- `NIXIE_MODEL_*` finds its provider by this table. The import from v1 uses the same one and calls
+  `models.choose`:
 
-| API and credential                        | Provider                                                   |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| Messages, key, Anthropic's address        | `anthropic-key`                                            |
-| Messages, plan token, Anthropic's address | `claude-plan`                                              |
-| Responses, key, OpenAI's address          | `openai-key`                                               |
-| either, OpenRouter's address              | `openrouter`                                               |
-| Responses, ChatGPT plan through a gateway | `chatgpt-plan`, not connected. Only the import can find it |
-| any, an address of no known provider      | the model at home                                          |
+| API and credential                        | Provider                                                                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| Messages, key, Anthropic's address        | `anthropic-key`                                                                   |
+| Messages, plan token, Anthropic's address | `claude-plan`                                                                     |
+| Responses, key, OpenAI's address          | `openai-key`                                                                      |
+| either, OpenRouter's address              | `openrouter`                                                                      |
+| Responses, ChatGPT plan through a gateway | `chatgpt-plan`. Only the import can find it, and it asks you to choose in the app |
+| any, an address of no known provider      | the model at home                                                                 |
 
 - nixie finds the provider that lists the model for the API and the credential, so a known provider
   needs neither `NIXIE_MODEL_BASE_URL` nor `NIXIE_MODEL_CONTEXT_WINDOW`. The adapter holds both.
@@ -399,11 +399,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
-- An imported profile that no role names is to become a task model of the same name that asks first.
+- An imported profile that no role names becomes a task model of the same name that asks first.
 - A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
-  import can't choose such a model, so it is to report the choice, and you choose again.
-- The import is to bring no key. It names each provider to connect, and reports what has no place
-  here, such as a model at home, which only the deployment sets.
+  import can't choose such a model, so it reports the choice, and you choose again.
+- The import brings no key. It names each provider to connect, and reports what has no place here,
+  such as a model at home, which only the deployment sets.
 
 ### What arrives in the middle
 
@@ -466,11 +466,12 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Not built yet
 
-- **A task on a model you name.** You can list task models on the page, and no task can choose one.
-  So `asksFirst` never asks you anything. [Tasks](../features/tasks.md) is to add both.
+- **A task on a model you name.** The page shows the task models that exist and can't add one, and
+  no task can choose one. So `asksFirst` never asks you anything. [Tasks](../features/tasks.md) is
+  to add both.
 - **The small role in use.** No feature asks the small model.
 - **Notices.** Nothing reads `readWaiting`, so a key near its last day or a sign-in that ended shows
   on the page and in the thread that waits, and no notice tells you.
   [Notifications](../features/notifications.md) is to read it.
-- **The [import from v1](../features/import-from-v1.md).** It imports no model choice yet.
+
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.

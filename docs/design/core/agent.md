@@ -99,7 +99,7 @@ type FailedRequest = {
 ```
 
 ```text
-clear part of each event, each field optional but zone
+clear part of each event. A field may be missing, except zone, provider, carried and choice
   agent.input            zone (for a message), wokeAtMs, endsBatch, and the fields in agent-pictures.md
   agent.context          zone, as in agent.news, agent.task-state, agent.heads-up and agent.renewed.
                          afterRequestID, on what the sources gave after a change
@@ -253,9 +253,8 @@ after the results, and the model replies.
 | A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
-**An older store.** A tool use with no `actionID` in clear reads it from its reference. A request
-that ended with no `cutBy` and no error counts as cut by a restart. The digest of an older opening
-covers every tool, so each open transcript is followed by a new one, once.
+**An older store.** The digest of an older opening covers every tool, so each open transcript is
+followed by a new one, once.
 
 **An imported summary.** It has a null zone, and shows its time in the zone of the opening it is
 sent with.
@@ -417,7 +416,8 @@ sent with.
   one for each change.
 - **15 minutes of silence ends a request.** A model can think for minutes without a word, so a short
   limit would cut good answers. Bun's own `fetch` ended a stream after 5 minutes of silence in a
-  test, so the request to the provider passes `timeout: false`, in the sandbox too.
+  test, so the sandbox passes `timeout: false` on its request to nixie. nixie sets no other limit on
+  the request to the provider.
 - **Tool results stay in the transcript until a compaction.** Turned down: clearing old ones sooner.
   Regular wakes keep the prompt cache warm, and a change in the middle of the transcript loses it.
 - **Assumes each model API takes a tool whose form arrives after the request's first bytes, without
@@ -455,8 +455,8 @@ sent with.
   empty and its `canLoadTools` rests on the other APIs.
 - Nobody has recorded how long each provider stays silent at its highest thinking level, and no test
   holds a stream silent for more than 5 minutes. `silentAfterMs` rests on neither.
-- No test forgets a tool's result while a request that carries it is out. The tests forget a
-  message.
+- No test forgets a tool's result while a request that carries it is out. The tests forget a message
+  and a file.
 
 ## Out of scope
 

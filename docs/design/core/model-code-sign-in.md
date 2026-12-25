@@ -119,5 +119,5 @@ type CodeSignInEvents = {
 
 ## Not built yet
 
-- Nobody has made a real ChatGPT sign-in. The builder makes one with the owner, before the release.
-  That sign-in answers a message and renews once.
+- Nobody has made a real ChatGPT sign-in, answered a message with it and renewed it. One needs a
+  real account.

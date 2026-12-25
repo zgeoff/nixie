@@ -393,12 +393,14 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 ## Not built yet
 
-- **A page for your browsers and passkeys.** No page signs another browser out, renames one or lists
-  what is signed in, and none lists or removes a passkey. The operations do.
+- **A page for your browsers and passkeys.** No page signs another browser out, renames one, lists
+  what is signed in, makes a sign-in code, or names the browsers that end with another one. None
+  shows every passkey with its details or removes a single one. Adding one can remove all the
+  others, and the page of locked secrets names those that open it. The operations do the rest.
   [Devices](../features/devices.md) is to add the page.
-- **A kind of session for a screen.** The standard distribution has two kinds, the app and the
-  reader. `nixie enrol-code` can't choose a kind. [Wall screens](../features/wall-screens.md) are to
-  add one.
+- **A kind of session for a screen.** The standard distribution has two kinds: the app, and the
+  reader when reader tokens are set. `nixie enrol-code` can't choose a kind.
+  [Wall screens](../features/wall-screens.md) are to add one.
 - The standard distribution passes no `whileLocked`, `onSessionEnd` or `onLockByHand`, so the lines
   for calls, notifications and screens in the sketch are examples.
 - Nobody has recorded that adding a passkey and tapping work on a phone, in Safari and in Firefox.

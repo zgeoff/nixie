@@ -79,7 +79,7 @@ class UnreadableEventError extends Error {
 ### A refused start
 
 ```text
-{"time":"…","level":"error","event":"nixie.start_refused","reason":"projection","detail":"…","wayBack":"…"}
+{"time":"…","event":"nixie.start_refused","level":"error","reason":"projection","detail":"…","wayBack":"…"}
 
 detail:
   reminders.items can't read event 2e70…0b3c: reminders.set has no usable words.

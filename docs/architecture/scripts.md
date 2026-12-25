@@ -81,7 +81,7 @@ come from outside.
 
 A replay hears its answers in the order that the script first heard them, so nixie stores an answer
 before any program hears it. For the same reason, the clock stands at the time when the script was
-asked for, and the zone of its dates, the seed of its random numbers and the list of functions are
+started, and the zone of its dates, the seed of its random numbers and the list of functions are
 fixed at its first step. The engine gives a program nothing else that can change: no module, file,
 timer or network. A value that differed between two replays would send the program down another
 path, where it asks for calls that it never made. When a program does stop asking for something it

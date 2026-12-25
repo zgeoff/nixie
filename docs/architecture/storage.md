@@ -1,10 +1,10 @@
 # Storage
 
-nixie keeps everything it knows in one SQLite file: the event log, the tables, and the keys that
-open the log's sealed payloads. A copy or a backup puts the keys in a file of their own, so the data
-can be kept for long without them. One process holds the store. Every reader and writer in that
-process shares one connection, so a write never meets another writer, and a transaction must be
-short.
+nixie keeps the event log, the tables and the keys that open the log's sealed payloads in one SQLite
+file. The bytes of saved files are in it too, unless the deployment names a folder for them. A copy
+or a backup puts the keys in a file of their own, so the data can be kept for long without them. One
+process holds the store. Every reader and writer in that process, except a copy of the store, shares
+one connection, so a write never meets another writer, and a transaction must be short.
 
 [The event log](./event-log.md) says what the store holds and how a forget erases it.
 

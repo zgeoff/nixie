@@ -51,9 +51,10 @@ Append inside the transaction that makes the change. A feature calls the kernel'
 the kernel calls `log.append(tx, draft)` for it. The log gives the event the highest `seq` plus one.
 The event, its key, its references, its attachments and every projection's rows commit together, or
 not at all. `append` throws on a malformed draft, on an `events.` kind, on a subject type outside
-the kind's owner, on a short ID another subject holds, and on a kind that no projection lists. A
-failed append takes the caller's whole write with it, even when the caller catches the error,
-because an append is part of the change it records.
+the kind's owner, on a short ID another subject holds, and on a kind that no projection lists. An
+append that fails while it writes undoes the write it is part of, even when the caller catches the
+error. A draft that `append` refuses for its shape or its kind undoes nothing by itself, so let that
+error propagate.
 
 ## Erasing
 

@@ -181,8 +181,8 @@ The secrets design owns how a secret is stored, bound and renewed. A request rel
 
 ## Four features against the contract
 
-The [tool server](../features/mcp.md), mail, calls and payments are not built. Each case shows how
-the feature uses the contract.
+The [tool server](../features/mcp.md) is built, and the standard distribution leaves it out. Mail,
+calls and payments are not built. Each case shows how the feature uses the contract.
 
 **Mail** names your correspondent as the destination and the provider as the contact. Its poll, in
 [the network of background work](background-network.md), cites the action that connected the
@@ -374,10 +374,10 @@ happens to its network.
 
 ## Not built yet
 
-- No product feature does what [the four cases](#four-features-against-the-contract) describe.
+- No feature sends mail, makes calls or pays, and the standard distribution has no tool server, so
+  [the four cases](#four-features-against-the-contract) are examples there.
 - No test shows that a deny added after a lost answer leaves the probe alone when you did the action
-  yourself, that a send to a private address fails at once, or that a turn stops when
-  `NIXIE_EGRESS_DENY` covers its model.
+  yourself, or that a send to a private address fails at once.
 
 ## Out of scope
 

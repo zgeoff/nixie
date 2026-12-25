@@ -31,7 +31,7 @@ under its own titles.
 | Suggests a rule after 3 alike approvals in 30 days                                              | kept    | `it proposes once the approvals are in, with no decline, no open proposal and no quiet time`, `it builds a rule that every counted call matches`                                                                  |
 | Stays quiet for 30 days after a suggestion is declined or lapses                                | kept    | `it proposes once the quiet time is past`                                                                                                                                                                         |
 | Withdraws a suggestion when you decline an action it covers, and leaves forgotten approvals out | kept    | v2 has its own tests                                                                                                                                                                                              |
-| You can edit a suggested rule before you approve it                                             | kept    | v2 has its own test                                                                                                                                                                                               |
+| You can edit a suggested rule before you approve it                                             | kept    | v2 has its own test. Built in part: the kernel takes the edit, and the card has no field for it                                                                                                                   |
 | A mandate ends at the next midnight unless it names an end, at most 24 hours on                 | kept    | `it ends the mandate at the next midnight of the zone by default`                                                                                                                                                 |
 | Ends a whole mandate at once                                                                    | kept    | `it lists a mandate in force with its rule and ends it with End now`. Built in part: `rules.end-mandate` does it, and no page calls it                                                                            |
 | Tells the assistant when a mandate starts, ends early or runs out                               | kept    | `it tells the conversation that a mandate started, with its end in the zone of the owner`, `it tells the next turn that the timer ended the mandate`, `it writes one ended record when the timer follows End now` |
@@ -247,7 +247,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - No page proposes, lists or ends a mandate. The [rules sketch](../features/rules.md) owns those
   pages.
-- No operation pins an argument by its first words, because no feature runs a command. So no
+- **Editing a suggested rule on its card.** The kernel takes an edited rule, and the web client
+  shows a field only for text.
+- No operation pins an argument by its first words, because none takes a bare command. So no
   suggestion covers `git status` yet.
 
 ## Out of scope

@@ -198,6 +198,7 @@ still name the file to look at it again.
   brought it, as [the agent](agent.md) says. The transaction that keeps the answer looks for each
   file once more.
 - A message with a file and no words starts a turn, and context sources get an empty text.
+- The adapter keeps no copy of a picture once the answer has ended.
 
 ## Contracts shared with other pieces
 
@@ -238,6 +239,7 @@ still name the file to look at it again.
   limit.
 - Nobody has recorded a real picture going from a message to an answer on each provider's API, or
   sent each one a picture of 5 MiB.
+- No test shows that the adapter keeps no copy of a picture after the answer.
 
 ## Out of scope
 

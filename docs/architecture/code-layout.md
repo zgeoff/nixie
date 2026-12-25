@@ -130,9 +130,9 @@ tests included.
 
 <!-- end generated:edges -->
 
-Two more edges only refuse an import, so the table leaves them out: `script-surface` never imports
-`tool-surface`, because a distribution chooses its tool sets, and only `adapters/script-process`
-imports `script-check`.
+The table leaves out the edges that only refuse an import. Two of them split product packages:
+`script-surface` never imports `tool-surface`, because a distribution chooses its tool sets, and
+only `adapters/script-process` imports `script-check`.
 
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a

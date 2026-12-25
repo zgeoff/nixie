@@ -201,8 +201,8 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 ## Not built yet
 
-- No Compose or Kubernetes recipe exists. The [deployment design](../features/deployment.md) covers
-  them.
+- No Compose or Kubernetes recipe for a deployment exists. The
+  [deployment design](../features/deployment.md) covers them.
 
 ## Out of scope
 
