@@ -1,23 +1,23 @@
 # approvals
 
 nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
-card waits on the approvals page, and the newest also pops up above every other page.
+card waits on the approvals page. A card that came from a conversation also pops up over that
+conversation.
 
 ## Sub-features
 
 - parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
-  "Put off". A card that comes while the page is open stands after the others, and a count over the
-  foot of the page, such as "2 new actions", goes to it.
+  "Put off".
 - card: each card but those of "Did it happen?" is one line that opens. It has "Approve", or the
   action's own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
 - edit: the user changes the card's text before approving.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
-- several: the user approves the ticked routine cards, or all of them, with one press. That leaves
-  out a routine card that came while the page was open.
-- pop-up: the newest card shows on any page but `/approvals`, until the user answers or dismisses
-  it.
+- several: the user approves the ticked routine cards, or all of them, with one press.
+- pop-up: the conversation shows its cards one at a time over its page, until the user answers or
+  dismisses each. A card in front stays there when a newer one comes. A dismissed card still waits
+  in Approvals.
 - one-card: `/approvals/<question ID>` shows one card, whatever became of it. Nothing links to it.
 - put-off: a card that the user put off pops up when its time comes. Can't be driven: the browser
   keeps real time, and `advance-clock` moves only nixie's clock.
@@ -41,7 +41,7 @@ answer in the pop-up:
 ```wringer
 bun verify proposals --tool notebook.forget
 bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify browser goto /notebook
+bun verify browser goto /
 bun verify browser click --role button --name 'Forget note'
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
 bun verify model received --text 'Your human approved it at'

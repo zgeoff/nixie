@@ -13,6 +13,7 @@ import { buildMandateInput } from './build-mandate-input.ts';
 import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { MandateInput, StartedMandate } from './types.ts';
+import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 export interface MandateFormProps {
   // the zone that the end is read in
@@ -35,6 +36,7 @@ const box = css({
 // A mandate of 1 to 10 allow rules, which starts when you press and ends by itself.
 export function MandateForm(props: MandateFormProps): ReactNode {
   const queryClient = useQueryClient();
+  const bareType = useBareSubjectType();
   const press = usePress('rules.propose-mandate', 'new');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        const built = buildMandateInput(draft, props.zone);
+        const built = buildMandateInput(draft, props.zone, bareType);
 
         if (built.kind === 'invalid') {
           setProblem(built.message);

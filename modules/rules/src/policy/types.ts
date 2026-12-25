@@ -22,8 +22,8 @@ interface WidenByRule {
   readonly operations: readonly string[];
 }
 
-// recent: a tap inside the window. fresh: a tap made for this one action.
-export type Tap = 'none' | 'recent' | 'fresh';
+// recent: a tap inside the window. every-time: a tap made for this one action.
+export type Tap = 'none' | 'recent' | 'every-time';
 
 // Everything the distribution chooses about consent. The package has no default for any of it.
 export interface ConsentOptions {
@@ -50,12 +50,16 @@ export interface ConsentOptions {
   // The types of thing that come and go, such as one run of a task. nixie counts them when it judges
   // an action, but leaves them out of each rule it offers or suggests, so the rule outlasts them. A
   // rule that would then name nothing the action uses keeps them.
-  readonly neverNamed: readonly string[];
+  readonly leftOutOfOfferedRules: readonly string[];
 
   // The tap that approving an action takes, and that doing it yourself takes, by an effect or an
   // operation. One that widens access or always asks takes a recent tap when no name here says
   // otherwise. none for the whole table: nixie has no way to take a tap, so nothing needs one.
   readonly tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
+
+  // The actors whose approval counts as a recent tap, though they can't take one, such as whoever types
+  // a command on nixie's own machine. It never counts as a fresh one. Left out, no actor's does.
+  readonly recentWithoutTap?: readonly string[];
 
   // Whether the evidence is good enough. The transport already checked what it covers.
   readonly isPresent: (presence: Presence, level: Exclude<Tap, 'none'>) => boolean;

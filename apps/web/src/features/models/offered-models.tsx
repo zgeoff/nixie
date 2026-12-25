@@ -1,27 +1,22 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatPrices } from './format-prices.ts';
 import { OwnModelForm } from './own-model-form.tsx';
-import type { ShownModel, ShownProvider } from './types.ts';
+import type { ShownProvider } from './types.ts';
+import { useModelsChange } from './use-models-change.ts';
 
 export interface OfferedModelsProps {
   readonly provider: ShownProvider;
 }
 
-interface OpenForm {
-  // null adds a model.
-  readonly model: ShownModel | null;
-}
-
-// What a provider offers and what it costs, with the form that adds a model or changes one.
+// What a provider offers and what it costs, with the form that adds a model the list lacks.
 export function OfferedModels(props: OfferedModelsProps): ReactNode {
   const provider = props.provider;
-  const [open, setOpen] = useState<OpenForm | null>(null);
-
-  const close = (): void => {
-    setOpen(null);
-  };
+  const [isAdding, setAdding] = useState(false);
+  const removing = useModelsChange('models.set-model', provider, () => {});
 
   return (
     <details>
@@ -33,40 +28,46 @@ export function OfferedModels(props: OfferedModelsProps): ReactNode {
           </p>
         )}
         <ul className={pageStyles.list}>
-          {provider.models.map((model) =>
-            open?.model?.id === model.id ? (
-              <li className={pageStyles.row} key={model.id}>
-                <OwnModelForm model={model} onClose={close} provider={provider} />
-              </li>
-            ) : (
-              <li className={pageStyles.row} key={model.id}>
-                <span>{model.name}</span>
-                <span className={pageStyles.muted}>
-                  {model.isYours ? 'As you typed it. ' : ''}
-                  {formatPrices(model.prices)}
-                </span>
+          {provider.models.map((model) => (
+            <li className={pageStyles.row} key={model.id}>
+              <span>{model.name}</span>
+              <span className={pageStyles.muted}>
+                {model.isYours ? 'As you typed it. ' : ''}
+                {formatPrices(model.prices)}
+              </span>
+              {model.isYours ? (
                 <button
-                  aria-label={`Change ${model.name}`}
+                  aria-label={`Remove ${model.name}`}
                   className={pageStyles.button}
+                  disabled={removing.isPending}
                   onClick={() => {
-                    setOpen({ model });
+                    removing.mutate({ provider: provider.id, id: model.id, model: null });
                   }}
                   type="button"
                 >
-                  Change
+                  Remove it
                 </button>
-              </li>
-            ),
-          )}
+              ) : null}
+            </li>
+          ))}
         </ul>
-        {open !== null && open.model === null ? (
-          <OwnModelForm model={null} onClose={close} provider={provider} />
+        <PressWait press={removing.press} />
+        {removing.isError ? (
+          <p role="alert">{describePressError('The model was not removed.', removing.error)}</p>
+        ) : null}
+        {isAdding ? (
+          <OwnModelForm
+            onClose={() => {
+              setAdding(false);
+            }}
+            provider={provider}
+          />
         ) : (
           <button
             aria-label={`Add a model to ${provider.name}`}
             className={pageStyles.button}
             onClick={() => {
-              setOpen({ model: null });
+              setAdding(true);
             }}
             type="button"
           >

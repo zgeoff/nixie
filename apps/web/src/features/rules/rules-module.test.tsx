@@ -9,6 +9,7 @@ import { buildMockQuestion } from '../../system/test-utils/build-mock-question.t
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { rulesModule } from './rules-module.tsx';
+import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
@@ -35,6 +36,26 @@ function setupTest() {
       stub.calls.filter((call) => call.operation === 'rules.change').map((call) => call.input),
   };
 }
+
+test('it offers the times nixie is set to when you put a card off', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.read-later-times', {
+    afterMinutes: 90,
+    eveningAt: '19:30',
+    morningAt: '07:15',
+  });
+
+  const rendered = ctx.renderCard(
+    buildMockQuestion({ choices: [{ choice: 'later', label: 'Later', takesEdits: false }] }),
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  await expect(
+    rendered.findByRole('button', { name: 'In 90 minutes' }),
+  ).resolves.toBeInTheDocument();
+});
 
 test('it leaves a suggested rule with one press on Not now', async () => {
   const ctx = setupTest();
@@ -133,18 +154,11 @@ test('it says the rule it added after Always allow, with each actor by name, and
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
-    {
+    buildMockListedRule({
       rule: 'rule-1',
-      item: 'item-1',
       version: 1,
-      state: 'active',
-      atMs: 1_800_000_000_000,
-      body: { name: 'always garden.water', ruling: 'allow' },
-      issues: [],
       words: { words: '**Allow** `garden.water` when the actor is `actor-assistant`.' },
-      lastDecidedAtMs: null,
-      mandateID: null,
-    },
+    }),
   ]);
 
   const rendered = ctx.renderCard(
@@ -247,18 +261,7 @@ test('it undoes the rules that an approved card gave, and names each rule that s
   ctx.updateValue('rules.take-back-grant', { takenBack: ['rul_1'], left: ['rul_2'] });
 
   ctx.updateValue('rules.list', [
-    {
-      rule: 'rul_2',
-      item: 'rule-2',
-      version: 2,
-      state: 'active',
-      atMs: 1_800_000_000_000,
-      body: { name: 'seed shops', ruling: 'allow' },
-      issues: [],
-      words: { words: 'Allow.' },
-      lastDecidedAtMs: null,
-      mandateID: null,
-    },
+    buildMockListedRule({ rule: 'rul_2', body: { name: 'seed shops', ruling: 'allow' } }),
   ]);
 
   const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {

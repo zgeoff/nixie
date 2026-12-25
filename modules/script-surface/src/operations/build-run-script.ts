@@ -53,7 +53,7 @@ export function buildRunScript(
       await tx.append({
         kind: SCRIPT_KINDS.started,
         subject: script,
-        references: [{ role: 'copies', target: { type: 'kernel.action', id: tx.action.id } }],
+        copies: [{ type: 'kernel.action', id: tx.action.id }],
         clear: { actionID: tx.action.id, starterID, startedAtMs: tx.nowMs, cause },
         payload: { code: input.code },
       });

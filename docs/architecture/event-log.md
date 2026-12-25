@@ -99,12 +99,12 @@ of the kernel's own projections throws, unless the event's `clear` part is lost.
 
 `kernel.forget` refuses a subject that no event is about, copies or quotes and that no action worked
 for. It refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses
-a subject whose feature declares it `neverForgotten`, such as a session, and names the feature that
-ends it. A start that leaves that feature out has no such declaration, so the user can then forget
-the subject. The feature that owns the subject can also say, in `forgetWidens`, that the forget lets
-nixie do more. The forget then counts as widening access. The rules feature says so of a rule whose
-retirement would widen access, because a forget also takes the rule out of force. It says the same
-of a rule in force that can't be read.
+a subject whose feature declares it with `forget: 'never'`, such as a session, and names the feature
+that ends it. A start that leaves that feature out has no such declaration, so the user can then
+forget the subject. A feature declares a subject with `forget: 'widens'` when forgetting it lets
+nixie do more, and the forget then counts as widening access. The rules feature declares each rule
+so, because a rule may be a deny, which a forget takes out of force. The tasks feature declares its
+limits so, because a forget leaves each task with no limit.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a
@@ -118,10 +118,10 @@ damaged record. It does the same for an event whose erase throws, such as one wh
 projection refuses. When the store fails, `log.eraseQuotes` throws.
 
 An erase that names a subject alone also erases every event with a reference
-`{ role: 'copies', target: <subject> }`. When an event copies content from another subject, give it
-that reference, so erasing the source also erases the copy. Name the subject that the words came
-from, and not only another copy of it. `erase` follows `copies` one level only, so a forget passes
-it every event that its trace found.
+`{ role: 'copies', target: <subject> }`. A feature names those subjects in `copies` when it calls
+`tx.append`, as it must for every event with a payload, and the kernel writes the references. Name
+the subject that the words came from, and not only another copy of it. `erase` follows `copies` one
+level only, so a forget passes it every event that its trace found.
 
 After the erasing transaction commits, call the store's `scrub`. Deleted pages are overwritten as
 they are freed, and `scrub` clears the write-ahead log, so no erased key or ciphertext stays on

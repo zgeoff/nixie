@@ -5,8 +5,8 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useBrowserLock } from './use-browser-lock.ts';
@@ -26,7 +26,7 @@ export function LockPage(): ReactNode {
       <h2 className={pageStyles.subheading}>Lock by itself</h2>
       {lock.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isError ? (
-        <p role="alert">The setting did not load. {describeCallError(lock.error)}</p>
+        <p role="alert">The setting did not load. {describeRequestError(lock.error)}</p>
       ) : null}
       {lock.isSuccess ? (
         <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />

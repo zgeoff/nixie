@@ -63,7 +63,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       capabilities: buildTestCapabilities(features, services),
       policy: options.policy ?? allowAll,
       policyTimeoutMs: 5000,
-      you: actors.owner.id,
+      yourActorID: actors.owner.id,
       whenUnknown: { read: 'fail' as const, change: 'ask' as const },
       scrubText: (text) => text,
       scrubPayload: (event) => event.payload,

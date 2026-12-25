@@ -848,7 +848,9 @@ test('it takes the same return again when no connection to the provider opened',
   const works = ctx.provider.token;
 
   ctx.provider.token = () =>
-    Promise.reject(new SendRefusedError('no connection opened', { canClear: true }));
+    Promise.reject(
+      new SendRefusedError('no connection opened', { changed: 'nothing', canClear: true }),
+    );
 
   const unsent = await ctx.finish({ state: begun.state });
 

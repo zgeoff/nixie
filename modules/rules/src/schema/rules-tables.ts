@@ -35,6 +35,9 @@ interface GrantOfferRow {
   readonly offer_id: string;
   readonly subject_type: string;
   readonly subject_id: string;
+
+  // what led to the offer, as a JSON list of subjects
+  readonly cause: string;
 }
 
 interface AnswerRow {

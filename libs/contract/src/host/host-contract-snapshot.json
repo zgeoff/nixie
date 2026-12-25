@@ -53,11 +53,14 @@
                 "type": "string",
                 "const": "refused"
               },
+              "reason": {
+                "type": "string"
+              },
               "detail": {
                 "type": "string"
               }
             },
-            "required": ["kind", "detail"],
+            "required": ["kind", "reason", "detail"],
             "additionalProperties": false
           },
           {

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectMandateViews } from './collect-mandate-views.ts';
@@ -23,7 +23,7 @@ export function RulesPage(): ReactNode {
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Rules</h1>
       {standing.isError ? (
-        <p role="alert">The mandates did not load. {describeCallError(standing.error)}</p>
+        <p role="alert">The mandates did not load. {describeRequestError(standing.error)}</p>
       ) : null}
       {standing.isSuccess ? <MandatesSection groups={groups} /> : null}
       <h2 className={pageStyles.subheading}>Standing rules</h2>
@@ -43,7 +43,7 @@ export function RulesPage(): ReactNode {
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rules…</p> : null}
       {listed.isError ? (
         <p role="alert">
-          The rules did not load. {describeCallError(listed.error)}{' '}
+          The rules did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

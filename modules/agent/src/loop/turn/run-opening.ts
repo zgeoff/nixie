@@ -82,13 +82,8 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      references: [
-        ...[...named, ...status.flatMap((block) => block.sources)].map((target) => ({
-          role: 'copies',
-          target,
-        })),
-        ...(status.length === 0 ? [] : context.repeated),
-      ],
+      copies: [...named, ...status.flatMap((block) => block.sources)],
+      references: status.length === 0 ? [] : context.repeated,
     });
 
     await run.runtime.hearOpened(tx.wired, {

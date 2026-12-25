@@ -2,6 +2,7 @@ import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
 import type { TapOpener } from '../passkeys/types.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { NixieClient } from '../types.ts';
@@ -182,8 +183,19 @@ export interface WebModule<Feature extends string> {
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
 
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  readonly markFiles?: (
+    files: readonly ListedFile[],
+    read: ReadAct,
+  ) => Promise<ReadonlyMap<string, string>>;
+
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
+
+  // The times that a card offers when you put it off. One module at most. Until it answers, or with
+  // none, a card offers the client's own.
+  readonly readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
@@ -196,12 +208,20 @@ export interface WebModule<Feature extends string> {
   // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
   readonly ruleCardParts?: RuleCardParts<Feature>;
 
+  // The type of this module's own thing that a rule may name by its ID alone, such as a task. One
+  // module at most. With none, a rule names each thing by its type and its ID.
+  readonly ruleSubject?: NameFor<Feature>;
+
   // Each operation that posts what you write on one of this module's pages. The browser keeps an
   // unsent message with the operation's name, and asks here for its input when it sends it.
   readonly sends?: readonly MessageSend[];
 
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
+
+  // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
+  // while it has nothing to say.
+  readonly Notice?: ComponentType;
 
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
@@ -217,6 +237,8 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  readonly useTimelineNotes?: () => TimelineNotes;
+  // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
+  // a module whose notes belong to the conversation gives none for any other.
+  readonly useTimelineNotes?: (threadID: string) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }

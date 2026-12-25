@@ -133,7 +133,7 @@ const rules = createRules({
   waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
 });
 
-const plan = { policy: signedIn.guard(rules.policy), onAnswered: rules.recordAnswer /* … */ };
+const plan = { policy: rules.policy, onAnswered: rules.recordAnswer /* … */ };
 
 // The standard choices, in the app
 const consent = {
@@ -143,9 +143,9 @@ const consent = {
   alwaysAsk: [], // each port adds its entries, listed in the table above
   neverStanding: [], // no "Always allow". The computer port adds its clicks and form fills
   neverAsk: ['memory.context'],
-  neverNamed: ['tasks.run'],
+  leftOutOfOfferedRules: ['tasks.run'],
   tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
-  isPresent: signedIn.isPresent,
+  isPresent: devices.isPresent,
   latestWordWins: true,
   questionLimitMs: settings.approvalsLapseDays.action * DAY_MS, // 3 days
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
@@ -161,6 +161,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.change': ['you', 'conversation'], // NEW: 'conversation'
 'rules.history': ['you'],
 'rules.test': ['you'],
+'rules.read-later-times': ['you'], // NEW: the times a card offers when you put it off
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
@@ -189,6 +190,10 @@ These are in the [settings file](deployment.md#images-and-settings), as in v1:
 | `approvals_lapse_days_skill`       | 14                | the same, for a skill                                                     |
 | `approvals_lapse_days_rule_change` | 14                | the same, for a rule                                                      |
 | `approvals_lapse_days_prompt`      | 14                | the same, for an instruction                                              |
+
+Until nixie reads a settings file, each is an environment setting of the same name in capitals after
+`NIXIE_`, such as `NIXIE_MANDATES_MAX_HOURS`. The client reads the 3 times to put a card off with
+`rules.read-later-times`.
 
 ### The host's commands
 
@@ -220,7 +225,9 @@ do more from then on. The rules of a mandate sit under the mandate.
 `rules.list` returns two more fields for each rule:
 
 ```ts
-words: RuleWords | null, // the words the cards use. null when the rule can't be read
+// the words the cards use. null when the rule can't be read. A condition's words say who wrote its
+// note, 'you' or 'nixie', and the page shows it as "Your note" or "nixie's note"
+words: RuleWords | null,
 mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
@@ -249,7 +256,7 @@ box, so saving never drops one.
   new one and offers "Save over version 5". This is built.
 - **Retire** and **Restore** each take one press. Either takes a tap when nixie may do more after
   it, such as when you retire a deny.
-- **Forget** uses the client's shared forget. A deny or an ask takes a tap.
+- **Forget** uses the client's shared forget. Forgetting any rule takes a tap.
 
 **Mandates** sit at the top of the page, the ones in force first, each with its title, its rules in
 words, its end and **End now**. **Start a mandate** takes a title, an end and 1 to 10 rules in the
@@ -319,7 +326,9 @@ when the rule names one, because a rule that names no site allows contact with a
 
 **A new task's card opens by itself.** Tasks calls `offerGrant` (NEW) as it makes a task that starts
 later or more than once. Rules keeps `rules.grant-offered` (NEW), and its worker runs `rules.grant`
-with `{ subject }`, which opens the card, as it does for a suggested rule. `tasks_create` no longer
+with `{ subject }`, which opens the card, as it does for a suggested rule. Tasks passes what led to
+the task as the card's cause, so the card pops up in the conversation that asked for the task.
+Stopping the task run that made another task leaves that task's card open. `tasks_create` no longer
 tells the assistant to call `rules_grant`. When the card lapses, the task goes on and asks about
 each action.
 

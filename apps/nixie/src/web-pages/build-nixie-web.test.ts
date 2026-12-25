@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { pickWebSettings } from '../start/pick-web-settings.ts';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
 
 test('it searches, reads a page that it found, and follows a link of that page', async () => {
@@ -33,6 +34,53 @@ test('it searches, reads a page that it found, and follows a link of that page',
     second: expect.stringContaining('Low water at noon—mostly.'),
     requests: ['127.0.0.1/api/v1/search', 'tides.test/spring', 'quay.test/neap'],
   });
+});
+
+test('it goes by the limits and the search address of the settings', async () => {
+  const ctx = await startWebJourney(
+    [
+      { toolUses: [{ name: 'web_search', input: { query: 'spring tides' } }] },
+      { toolUses: [{ name: 'web_search', input: { query: 'neap tides' } }] },
+      { text: 'I may search again tomorrow.' },
+    ],
+    pickWebSettings({
+      NIXIE_SEARCH_DAILY_CALL_CAP: 1,
+      NIXIE_SEARCH_API_URL: 'https://kagi.com/api/v2',
+    }),
+  );
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('When are the tides?');
+
+  const refused = await ctx.waitForResult(3);
+
+  expect({ refused, requests: ctx.requests }).toStrictEqual({
+    refused: expect.stringContaining('as many searches as it may today'),
+    requests: ['127.0.0.1/api/v2/search'],
+  });
+});
+
+test('it resolves the links of a page against the address where a redirect ended', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }] },
+    { text: 'Low water is at noon.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('quay.test/tables/spring'));
+  ctx.writePage('quay.test/tables/spring', '<article><p><a href="neap">Neap</a></p></article>');
+  ctx.writePage('quay.test/tables/neap', '<article><p>Low water at noon.</p></article>');
+
+  await ctx.ask('When is low water?');
+  await ctx.waitForResult(3);
+
+  expect(ctx.requests).toStrictEqual([
+    'tides.test/spring',
+    'quay.test/tables/spring',
+    'quay.test/tables/neap',
+  ]);
 });
 
 test('it never reaches a site that a rule denies, asked for or redirected to', async () => {

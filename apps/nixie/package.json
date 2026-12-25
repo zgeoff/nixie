@@ -37,6 +37,7 @@
     "@heynixie/page-reader": "workspace:*",
     "@heynixie/page-text": "workspace:*",
     "@heynixie/places": "workspace:*",
+    "@heynixie/rates-frankfurter": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/rules": "workspace:*",
     "@heynixie/sandbox": "workspace:*",

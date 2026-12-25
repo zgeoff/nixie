@@ -63,7 +63,7 @@ under its own titles.
 
 ```ts
 // The distribution. Each kind of session acts as an actor the installation declares.
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the kind a code gives by default
     { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -77,8 +77,9 @@ const signedIn = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [signedIn /* …the rest */];
-const policy = signedIn.guard(rules.policy); // the rules hold tapLevels, and get isPresent from here
+// The host puts the devices guard in front of the policy.
+const services = [devices /* …the rest */];
+const policy = rules.policy; // the rules hold tapLevels, and get isPresent from devices
 ```
 
 ```ts
@@ -127,11 +128,11 @@ interface SessionKind {
 
 ```ts
 // Each opens a write of its own, so never call one inside a transaction.
-const caller = await signedIn.sessions.check(token, { for: 'call' });
+const caller = await devices.sessions.check(token, { for: 'call' });
 // → { kind: 'live', sessionID, sessionKind: 'app', lock: 'open' }
 // for: 'open' rechecks a feed or connection, or checks a live.show. The check counts as use only
 // for a kind that staysWhileOpen
-await signedIn.recordRefusedToken(sessionID); // null for an unknown token
+await devices.recordRefusedToken(sessionID); // null for an unknown token
 
 type CheckedSession =
   | {
@@ -144,11 +145,11 @@ type CheckedSession =
   | { kind: 'stopped' } // before the start and after the stop: the client keeps its session
   | { kind: 'failed'; step: 'read-session' | 'record-use'; error: unknown };
 
-await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
-await signedIn.sessions.readDeviceName(sessionID); // → string or null
-await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
-signedIn.sessionKinds; // as declared, the first kind first
-signedIn.operations; // → { enrol, signOut }: the names of the two that the web server runs
+await devices.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
+await devices.sessions.readDeviceName(sessionID); // → string or null
+await devices.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
+devices.sessionKinds; // as declared, the first kind first
+devices.operations; // → { enrol, signOut }: the names of the two that the web server runs
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
@@ -164,20 +165,20 @@ readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 
 ```ts
 // The web server, for one act.
-const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
+const asked = await devices.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
 // salt: for the key that a passkey derives, left out when none is needed. Devices never sees that key
 // passkeys: for a page that offers only the passkeys with a copy of the key that the act needs
 
-const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
+const tap = await devices.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
 
 const result = await you.actByName(operation, input, { presence: tap.presence });
 
 await tap.settle(isNewAndDone({ operation, foundBefore, result })); // true opens the window
 
-await signedIn.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
-await signedIn.taps.readHasPasskey(); // → whether a live passkey belongs to this address
+await devices.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
+await devices.taps.readHasPasskey(); // → whether a live passkey belongs to this address
 
 type TapPurpose =
   | { kind: 'act'; operation: string; inputDigest: string }
@@ -191,14 +192,15 @@ type TapEvidence =
   | { kind: 'tap'; passkeyID: string; lockNumber: number }
   | { kind: 'window'; passkeyID: string; lockNumber: number; untilMs: number };
 
-// What the rules ask. 'recent' takes a tap or the window, and 'fresh' a tap alone.
-isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean; // compares no digest and no time
+// What the rules ask. 'recent' takes a tap or the window, and 'every-time' a tap alone.
+// It compares no digest and no time.
+isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean;
 ```
 
 The distribution's `tapLevels` says what takes a tap, and the [rules](./rules.md) apply it. For this
-module it holds `'none'` for `devices.issue-code`, and `'fresh'` for `devices.revoke-passkey` and
-`devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole table,
-so an install writes its starter rules with no tap.
+module it holds `'none'` for `devices.issue-code`, and `'every-time'` for `devices.revoke-passkey`
+and `devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole
+table, so an install writes its starter rules with no tap.
 
 ### Passkeys
 
@@ -286,8 +288,8 @@ Sessions:
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
   it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
   before the server answers anything but health, and stops when it fails.
-- Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
-  action that ends it.
+- Sessions, codes and passkeys are declared with `forget: 'never'`, so a forget of one is refused
+  and names the action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a
   refusal, each at most once an hour.
 - A fixed token holds only its kind's column of the capabilities table, has no session and can't
@@ -307,6 +309,8 @@ Taps:
 - A window ends with its session, its passkey, any change of the lock, and a restart. It is read
   against the lock as it stands, so an idle lock that nobody noticed ends it. Unlocking and setting
   the lock open none.
+- The devices service brings its guard as `Service.guard`, and the host puts it in front of the
+  distribution's policy. Turning devices on turns the guard on.
 - The guard reads the session in the cause, in the write that commits. It refuses a new action, and
   an answer to a card, when that session has ended, or is locked and `canRunLocked` is false. It
   takes away a tap or a window whose passkey has ended, one whose `lockNumber` no longer holds, and

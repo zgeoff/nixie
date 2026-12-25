@@ -40,6 +40,8 @@ async function setupTest() {
           undoable: false,
           destinations: input.to.map((id) => ({ kind: input.kind, id })),
           widensAccess: false,
+          uses: [],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `Send a letter to ${input.to.join(', ')}`, fields: [] }),
         apply: (tx, input) => tx.send(input),

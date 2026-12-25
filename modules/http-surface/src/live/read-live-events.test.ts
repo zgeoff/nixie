@@ -30,7 +30,7 @@ function setupTest() {
     listOffered: () => Promise.resolve([]),
     openCapability: () => you,
     live,
-    signedIn: sessions,
+    signIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve(current.previews),
     clock,

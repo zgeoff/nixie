@@ -226,8 +226,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      offer: (wired, task, grant) =>
-        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
@@ -250,6 +250,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       log: needs.log,
     }),
     scrubber: needs.secretsService,
+    ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
@@ -266,7 +267,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
-    threadNames: makeThreadNames(tasked.readTaskName),
+    readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: skilling.listShownItems,
@@ -295,7 +296,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       instructing.feature,
       telling.feature,
       reminding.feature,
-      coding,
+      coding.feature,
       execute.feature,
       tasked.feature,
     ] as const,

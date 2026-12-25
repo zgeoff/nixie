@@ -101,6 +101,7 @@ function setupTest() {
       }),
       backup: (to) => Promise.resolve({ kind: 'written', copyID: to, copyMs: 4 }),
       exportLog: () => Promise.resolve({ kind: 'asked' }),
+      act: (action) => Promise.resolve({ kind: 'done', value: action }),
     },
   } satisfies AttachedParts;
 
@@ -209,12 +210,13 @@ test('it answers health on the host socket, and every other command as starting,
       ctx.host.issueCode({}),
       ctx.host.backup({ folder: '/beds' }),
       ctx.host.exportLog({ path: '/beds.db' }),
+      ctx.host.act({ operation: 'beds.list', input: {} }),
     ].map((call) => call.then(() => 'answered').catch((error: unknown) => error)),
   );
 
   expect({ health, refused }).toStrictEqual({
     health: { status: 'unready', parts: [] },
-    refused: Array.from({ length: 4 }, () => expect.objectContaining({ code: 'STARTING' })),
+    refused: Array.from({ length: 5 }, () => expect.objectContaining({ code: 'STARTING' })),
   });
 });
 
@@ -235,8 +237,10 @@ test('it refuses each command that the attached host does not have', async () =>
   const issued = await ctx.host.issueCode({});
   const backup = await toSettledResult(ctx.host.backup({ folder: '/garden' }));
   const exported = await toSettledResult(ctx.host.exportLog({ path: '/garden.ndjson' }));
+  const acted = await toSettledResult(ctx.host.act({ operation: 'beds.list', input: {} }));
 
-  expect({ issued, backup, exported }).toStrictEqual({
+  expect({ issued, backup, exported, acted }).toStrictEqual({
+    acted: { status: 'rejected', reason: expect.objectContaining({ code: 'UNSUPPORTED' }) },
     issued: { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
     backup: { status: 'rejected', reason: expect.objectContaining({ code: 'UNSUPPORTED' }) },
     exported: { status: 'rejected', reason: expect.objectContaining({ code: 'UNSUPPORTED' }) },
@@ -256,6 +260,7 @@ test('it runs the commands of the host that is attached', async () => {
     await ctx.host.issueCode({}),
     await ctx.host.backup({ folder: '/beds' }),
     await ctx.host.exportLog({ path: '/beds.db' }),
+    await ctx.host.act({ operation: 'beds.dig', input: { deep: true } }),
   ];
 
   expect(answers).toStrictEqual([
@@ -267,6 +272,7 @@ test('it runs the commands of the host that is attached', async () => {
     { code: 'BEANS-PEAS1', expiresAtMs: 9000 },
     { kind: 'written', copyID: '/beds', copyMs: 4 },
     { kind: 'asked' },
+    { kind: 'done', value: { operation: 'beds.dig', input: { deep: true } } },
   ]);
 });
 

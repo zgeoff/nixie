@@ -10,6 +10,8 @@ import { readPageGuest } from '@heynixie/page-reader/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { pickWebSettings } from '../../start/pick-web-settings.ts';
+import type { NixieWebSettings } from '../../start/pick-web-settings.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
@@ -27,7 +29,10 @@ const SITES = ['tides.test', 'quay.test'];
 // The standard distribution on a model that answers from the script, with the real network, the real
 // program that reads pages in a process sandbox, a server for the test's sites, and a stand-in for the
 // search provider. It stops when the test ends.
-export async function startWebJourney(replies: readonly ScriptedReply[] = []) {
+export async function startWebJourney(
+  replies: readonly ScriptedReply[] = [],
+  web: NixieWebSettings = pickWebSettings({}),
+) {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
@@ -50,7 +55,7 @@ export async function startWebJourney(replies: readonly ScriptedReply[] = []) {
 
     requests.push(address);
 
-    if (url.pathname === '/api/v1/search') {
+    if (url.pathname.endsWith('/search')) {
       return request.headers.get('authorization') === 'Bearer pear-pear-pear-pear'
         ? Response.json({ data: { search: found.hits } })
         : Response.json({ error: [{ code: '2', message: 'Unauthorized' }] }, { status: 401 });
@@ -87,7 +92,7 @@ export async function startWebJourney(replies: readonly ScriptedReply[] = []) {
   const scripted = buildScriptedProvider(replies);
 
   const started = await startTestNixie({
-    config: { ...store, homeZone: 'UTC' },
+    config: { ...store, homeZone: 'UTC', web },
     network,
     deps: {
       clock: buildJourneyClock(Date.parse('2027-01-04T00:00:00Z')),

@@ -5,7 +5,7 @@ import type { OwnModel, OwnModelDraft, OwnRates, RatesDraft } from './types.ts';
 export function parseOwnModelDraft(
   draft: OwnModelDraft,
 ): { readonly model: OwnModel } | { readonly issue: string } {
-  const contextWindow = parseCount(draft.contextWindow, 1000);
+  const contextWindow = parseCount(draft.contextWindow, 1);
 
   if (contextWindow === null) {
     return { issue: 'Give the context window in tokens, such as 256000.' };
@@ -32,8 +32,9 @@ export function parseOwnModelDraft(
 
   const count = parseCount(draft.pictureCount, 1);
   const mebibytes = Number(draft.pictureMebibytes);
+  const bytes = Math.floor(mebibytes * MEBIBYTE);
 
-  if (draft.pictures === 'some' && (count === null || !(mebibytes > 0 && mebibytes <= 24))) {
+  if (draft.pictures === 'some' && (count === null || !(bytes >= 1 && mebibytes <= 24))) {
     return { issue: 'Say how many pictures it takes, and up to 24 MiB for all of them.' };
   }
 
@@ -55,9 +56,7 @@ export function parseOwnModelDraft(
             },
           }),
       ...(draft.pictures === 'none' ? { pictures: null } : {}),
-      ...(draft.pictures === 'some' && count !== null
-        ? { pictures: { count, bytes: Math.floor(mebibytes * MEBIBYTE) } }
-        : {}),
+      ...(draft.pictures === 'some' && count !== null ? { pictures: { count, bytes } } : {}),
       canLoadTools: draft.canLoadTools,
     },
   };
@@ -66,7 +65,7 @@ export function parseOwnModelDraft(
 function parseCount(text: string, least: number): number | null {
   const count = Number(text);
 
-  return Number.isInteger(count) && count >= least ? count : null;
+  return Number.isSafeInteger(count) && count >= least ? count : null;
 }
 
 // null when every field is empty, and undefined when they make no price.

@@ -1,5 +1,6 @@
 import type { ModelChoice, ModelUsage } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
+import type { PartReport, WiredTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
@@ -27,10 +28,10 @@ import { buildReadWarning } from './operations/build-read-warning.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
 import { createKeyTaker } from './providers/create-key-taker.ts';
+import { createPlansWatch } from './providers/create-plans-watch.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
-import { readWaitingProviders } from './providers/read-waiting-providers.ts';
-import { writeRequestEnded } from './providers/write-request-ended.ts';
-import type { EndedRequest } from './providers/write-request-ended.ts';
+import { writeKeyRefused } from './providers/write-key-refused.ts';
+import type { RefusedRequest } from './providers/write-key-refused.ts';
 import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
@@ -47,14 +48,22 @@ export interface ModelsOptions<Profile> {
   // Left out, nixie keeps no copy of any request.
   readonly copies?: RequestCopies;
 
-  // How many days before a key's last one the user hears of it. 14 when left out.
+  // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly warnDays?: number;
 }
 
+// How a request ended, as the agent tells it.
+interface EndedRequest extends RefusedRequest {
+  readonly error: string | null;
+}
+
+// What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
+const WAKES_ON = ['models.provider', 'models.settings', 'secrets.secret'] as const;
 const TAKE_KEY_EVERY_MS = 60_000;
 const TAKE_KEY_BACK_OFF_MS = 5000;
 const SIGN_IN_EVERY_MS = 60_000;
 const SIGN_IN_BACK_OFF_MS = 5000;
+const PLANS_EVERY_MS = 30_000;
 
 // Which providers the user connected, and which model everything runs on. It names no provider and
 // holds no address: the distribution lists the adapters that do.
@@ -77,17 +86,18 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
 
   const keyTaker = createKeyTaker(deps);
   const signInRunner = createSignInRunner(deps);
+  const plansWatch = createPlansWatch(deps);
   const copies = options.copies ?? null;
 
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
     subjects: {
-      settings: { shortIDPrefix: 'mdl' },
-      provider: { shortIDPrefix: 'prv', neverForgotten: true },
-      'sign-in': { shortIDPrefix: 'msi', neverForgotten: true },
+      settings: { shortIDPrefix: 'mdl', forget: 'plain' },
+      provider: { shortIDPrefix: 'prv', forget: 'never' },
+      'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
 
       // A copy goes with what it quotes, and never takes that with it.
-      copy: { shortIDPrefix: 'cpy', neverForgotten: true },
+      copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,
     uses: credentials,
@@ -115,9 +125,19 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     work: signInRunner.runSignIns,
   });
 
+  const watchPlans = kit.worker({
+    name: 'watch-plans',
+    everyMs: PLANS_EVERY_MS,
+    wakesOn: { subjectTypes: [...WAKES_ON] },
+
+    // It only looks, and the page shows how the plans stand in a pause too.
+    runsWhileHeld: true,
+    work: plansWatch.readPlans,
+  });
+
   const feature = kit.feature({
     operations: {
-      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies !== null)),
+      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
       'models.read-sign-in': kit.operation(buildReadSignIn()),
       'models.connect': kit.operation(buildConnect(deps)),
       'models.disconnect': kit.operation(buildDisconnect(deps)),
@@ -136,6 +156,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       kit.projection(COPIES_PROJECTION),
     ],
     workers: [
+      watchPlans,
       ...(keyTaker.hasSources ? [takeKey] : []),
       ...(signInRunner.hasCodes ? [runSignIns] : []),
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
@@ -162,7 +183,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     return Object.entries(read.choices.taskModels).map(([name, model]) => ({
       name,
       about: model.about,
-      asksFirst: model.asksFirst,
       isPriced: hasPrice(deps.providers, read.added, model.choice),
     }));
   });
@@ -182,23 +202,28 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
   );
 
-  // What needs the user, for whatever tells them. It wakes on a sign-in that ended too.
-  const readWaiting = {
-    wakesOn: ['models.provider', 'models.settings', 'secrets.secret'],
-    read: kit.readPort((tx) => readWaitingProviders(tx, deps)),
-  } as const;
+  const writeRefusal = kit.port((tx, end: EndedRequest) => writeKeyRefused(tx, deps, end));
 
-  // For the write that ends a request, so what waits next reads what it told of the provider.
-  const noteRequestEnded = kit.port((tx, end: EndedRequest) => writeRequestEnded(tx, deps, end));
+  // For the write that ends a request, so what waits next reads the refusal.
+  const noteRequestEnded = async (wired: WiredTx, end: EndedRequest): Promise<void> => {
+    if (end.error === 'auth') {
+      await writeRefusal(wired, end);
+    }
+  };
 
-  // Tells the user of a key file that is gone. nixie goes on with the key it has.
+  // Says how each plan stands, and tells the user of a key file that is gone. nixie goes on with the
+  // key it has.
   const check = {
     part: 'models',
     weight: 'advice',
-    check: async () => {
-      const reason = await keyTaker.checkFiles();
+    check: async (): Promise<PartReport> => {
+      const lost = await keyTaker.checkFiles();
 
-      return reason === null ? { isReady: true as const } : { isReady: false as const, reason };
+      const plans = plansWatch.getLine();
+
+      return lost === null
+        ? { isReady: true, ...(plans === null ? {} : { note: plans }) }
+        : { isReady: false, reason: plans === null ? lost : `${lost} ${plans}` };
     },
   } as const;
 
@@ -214,7 +239,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       buildAgentModel<Profile>(
         {
           readModel,
-          wakesOn: readWaiting.wakesOn,
+          wakesOn: WAKES_ON,
           noteRequestEnded,
           runRecorder: kit.port(runRecorder),
           onRequestSent: copyPorts?.keepCopy ?? null,
@@ -225,7 +250,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     listTaskModels,
     findPrice,
     noteRequestEnded,
-    readWaiting,
     check,
     copies: copyPorts,
   };

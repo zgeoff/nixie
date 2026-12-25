@@ -18,13 +18,48 @@ function setupTest() {
     user: userEvent.setup(),
     renderPage: () =>
       renderWithRouter(<RulesPage />, {
-        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+        modules: [
+          {
+            name: 'garden',
+            readZone: () => Promise.resolve('Europe/London'),
+            subjects: {
+              types: ['garden.bed'],
+              name: () => Promise.resolve('the bed “Bed 1”'),
+            },
+          },
+        ],
         nixie: stub.nixie,
       }),
   };
 }
 
-test('it lists each rule in words, with its problems and what it did last', async () => {
+test('it names the thing that a rule is about, and keeps the ID of one that no feature names', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      body: {
+        name: 'tools of the bed bed-1',
+        ruling: 'allow',
+        subjects: [
+          { type: 'garden.bed', id: 'bed-1' },
+          { type: 'desk.account', id: 'acc-1' },
+        ],
+      },
+      words: { words: '**Allow** when its cause is `garden.bed bed-1` or `desk.account acc-1`.' },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'tools of the bed “Bed 1”' });
+
+  expect(row.textContent).toBe(
+    'tools of the bed “Bed 1”AllowsAllow when its cause is the bed “Bed 1” or desk.account acc-1.',
+  );
+});
+
+test('it lists each rule in words, with its problems', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
@@ -36,7 +71,7 @@ test('it lists each rule in words, with its problems and what it did last', asyn
   const row = await rendered.findByRole('listitem', { name: 'seed orders' });
 
   expect(row.textContent).toBe(
-    'seed ordersAsks you firstAsk before wallet.pay.No operation has the effect wallet.pya.Has not decided an action yet',
+    'seed ordersAsks you firstAsk before wallet.pay.No operation has the effect wallet.pya.',
   );
 });
 
@@ -59,7 +94,26 @@ test.each([
   expect(within(row).queryAllByText(/nixie may do more/u)).toHaveLength(told);
 });
 
-test("it shows a condition's note and its words, and the expression behind a control", async () => {
+test("it labels a note that nixie wrote as nixie's note", async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      words: {
+        words: 'Allow mail.send.',
+        condition: { note: 'By day.', noteBy: 'nixie', words: 'it is day', cel: 'true' },
+      },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'seed orders' });
+
+  expect(row.textContent).toContain("nixie's note: By day.");
+});
+
+test("it shows a condition's note as yours, its words, and the expression behind a control", async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
@@ -68,6 +122,7 @@ test("it shows a condition's note and its words, and the expression behind a con
         words: 'Allow mail.send.',
         condition: {
           note: 'Mail can go out in the working day.',
+          noteBy: 'you',
           words: '`args.count` is less than 17',
           cel: 'args.count < 17',
         },
@@ -88,7 +143,7 @@ test("it shows a condition's note and its words, and the expression behind a con
     isOpen: control.closest('details')?.open,
   }).toStrictEqual({
     text: expect.stringContaining(
-      'Note: Mail can go out in the working day.Only when args.count is less than 17Show the expressionargs.count < 17',
+      'Your note: Mail can go out in the working day.Only when args.count is less than 17Show the expressionargs.count < 17',
     ),
     argument: 'CODE',
     control: 'SUMMARY',

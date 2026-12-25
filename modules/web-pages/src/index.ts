@@ -1,4 +1,4 @@
-export { createWeb } from './create-web.ts';
+export { createWebPages } from './create-web-pages.ts';
 
 export type {
   SearchAllowance,

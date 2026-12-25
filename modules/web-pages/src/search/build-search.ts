@@ -148,7 +148,6 @@ export function buildSearch(
           {
             clock: deps.clock,
             search,
-            settings,
             readKey: (from) => from.read((tx) => deps.readKey(tx)),
           },
           intent,

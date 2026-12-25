@@ -22,7 +22,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { openInstallation, startHost } from '@heynixie/kernel';
+import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
@@ -35,7 +35,14 @@ import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import { buildStoppableNetwork } from './build-stoppable-network.ts';
-import { APP_KIND, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS, WEB_TRANSPORT } from './constants.ts';
+import {
+  APP_KIND,
+  LONG_QUESTION_OPERATIONS,
+  NIXIE_ROLES,
+  NIXIE_STOP_TIMEOUT_MS,
+  WEB_TRANSPORT,
+} from './constants.ts';
+import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
@@ -77,7 +84,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -237,10 +244,10 @@ async function resolveNixiePlan(
     ...(logExport === undefined ? {} : { logExport }),
   });
 
-  const issue = nixie.built.ruling.findNameIssue({
-    features: nixie.plan.features,
-    services: nixie.plan.services,
-  });
+  const issue = findConsentIssue(
+    LONG_QUESTION_OPERATIONS,
+    listOperations(nixie.plan.features, nixie.plan.services).map((listed) => listed.operation),
+  );
 
   if (issue !== null) {
     network.stop();
@@ -339,7 +346,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>

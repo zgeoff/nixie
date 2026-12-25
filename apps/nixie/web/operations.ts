@@ -161,6 +161,18 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file that was never sent, or that nixie forgot, is left out.
+    // effects: code.read-sent
+    readonly 'code.read-sent': {
+      readonly input: {
+        readonly fileIDs: readonly string[];
+      };
+      readonly output: {
+        readonly sent: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
     // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.
     // effects: code.run
     readonly 'code.run': {
@@ -181,14 +193,36 @@ declare module '@heynixie/contract' {
         readonly run: string;
         readonly exitCode: number | null;
         readonly signal: string | null;
+        readonly stdout: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly stderr: {
+          // field: outside-text
+          readonly text: string;
+          readonly bytes: number;
+          readonly isCut: boolean;
+          readonly fileID: string | null;
+        };
+        readonly limit: {
+          readonly kind: 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
+          readonly sentence: string;
+        } | null;
+        readonly filesLeftOut: number;
+        readonly seconds: number;
+        readonly files: readonly {
+          // field: file
+          readonly fileID: string;
 
-        // field: outside-text
-        readonly stdout: string;
-
-        // field: outside-text
-        readonly stderr: string;
-        readonly limit: string | null;
-        readonly files: readonly string[];
+          // field: outside-text
+          readonly path: string;
+          readonly bytes: number;
+          readonly mediaType: string;
+        }[];
+        readonly pictures: readonly string[];
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -196,7 +230,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, such as a chart that code_run made, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
+    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
     // effects: code.send-file
     readonly 'code.send-file': {
       readonly input: {
@@ -208,7 +242,12 @@ declare module '@heynixie/contract' {
         readonly kind: 'sent';
 
         // field: file
-        readonly file: string;
+        readonly fileID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly bytes: number;
+        readonly mediaType: string;
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -2852,7 +2891,6 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst?: boolean;
             } | null
           >
         >;
@@ -2963,8 +3001,6 @@ declare module '@heynixie/contract' {
           readonly isPlainHTTP: boolean;
           readonly fingerprint: string | null;
           readonly lastDay: string | null;
-          readonly warning: string | null;
-          readonly cap: 'billing' | 'quota' | null;
           readonly asks: string | null;
           readonly pricesFrom: string | null;
           readonly models: readonly {
@@ -2994,7 +3030,6 @@ declare module '@heynixie/contract' {
             } | null;
             readonly canLoadTools: boolean;
             readonly isYours: boolean;
-            readonly isListed: boolean;
           }[];
         }[];
         readonly conversation: {
@@ -3039,7 +3074,6 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst: boolean;
               readonly waiting: string | null;
             }
           >
@@ -3104,7 +3138,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Adds a model that a provider's list lacks, or changes what the list says of one. With null it takes your entry away.
+    // Adds a model that a provider's list lacks. With null it takes one that you added away.
     // effects: models.set-model
     readonly 'models.set-model': {
       readonly input: {
@@ -3142,7 +3176,7 @@ declare module '@heynixie/contract' {
             readonly provider: string;
           }
         | {
-            readonly kind: 'no-model';
+            readonly kind: 'is-listed';
             readonly name: string;
             readonly model: string;
           }
@@ -4267,7 +4301,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version, when it last decided an action and anything that keeps it from being checked.
+    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.
     // effects: rules.list
     readonly 'rules.list': {
       readonly input: {
@@ -4421,17 +4455,17 @@ declare module '@heynixie/contract' {
           readonly words: string;
           readonly condition?: {
             readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
             readonly words: string;
             readonly cel: string;
           };
         } | null;
-        readonly lastDecidedAtMs: number | null;
         readonly mandateID: string | null;
       }[];
       readonly refusal: never;
     };
 
-    // Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.
+    // Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written, and noteBy says who wrote its note: you for {{ owner.name }}, nixie for any other. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.
     // effects: rules.list-standing
     readonly 'rules.list-standing': {
       readonly input: Readonly<Record<string, never>>;
@@ -4446,6 +4480,7 @@ declare module '@heynixie/contract' {
             readonly words: string;
             readonly condition?: {
               readonly note: string;
+              readonly noteBy: 'you' | 'nixie';
               readonly words: string;
               readonly cel: string;
             };
@@ -4455,6 +4490,7 @@ declare module '@heynixie/contract' {
           readonly words: string;
           readonly condition?: {
             readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
             readonly words: string;
             readonly cel: string;
           };
@@ -4755,6 +4791,7 @@ declare module '@heynixie/contract' {
           readonly words: string;
           readonly condition?: {
             readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
             readonly words: string;
             readonly cel: string;
           };
@@ -4765,6 +4802,18 @@ declare module '@heynixie/contract' {
         readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'zone_unknown';
         readonly message: string;
       };
+    };
+
+    // Returns the times that a card offers when you put it off.
+    // effects: rules.read-later-times
+    readonly 'rules.read-later-times': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly afterMinutes: number;
+        readonly eveningAt: string;
+        readonly morningAt: string;
+      };
+      readonly refusal: never;
     };
 
     // Takes back the rules that one approved card wrote, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
@@ -4983,6 +5032,7 @@ declare module '@heynixie/contract' {
             readonly words: string;
             readonly condition?: {
               readonly note: string;
+              readonly noteBy: 'you' | 'nixie';
               readonly words: string;
               readonly cel: string;
             };
@@ -5266,8 +5316,7 @@ declare module '@heynixie/contract' {
           };
           readonly full: {
             readonly period: 'day' | 'week' | 'month';
-            readonly resetsOn: string | null;
-            readonly isAfterLoss: boolean;
+            readonly resetsOn: string;
           } | null;
         }[];
         readonly models: readonly {
@@ -5279,13 +5328,12 @@ declare module '@heynixie/contract' {
           readonly unpricedThisMonth: number;
         }[];
         readonly shown: {
-          readonly currency: string | null;
+          readonly currency: string;
           readonly rate: {
             readonly dollars: string;
             readonly date: string;
           } | null;
         } | null;
-        readonly lostThrough: string | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;
@@ -5304,18 +5352,6 @@ declare module '@heynixie/contract' {
         readonly kind: 'no-tool';
         readonly tool: string;
         readonly tools: readonly string[];
-      };
-    };
-
-    // Shows each figure of spending in a second currency too, or stops.
-    // effects: spending.show-in
-    readonly 'spending.show-in': {
-      readonly input: {
-        readonly currency: string | null;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'no-rates';
       };
     };
 

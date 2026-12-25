@@ -52,7 +52,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const ports = createKernelPorts(); // reads of the kernel, for parts made before it runs
 
   // A core service. It and the vault each take the other's calls, and neither imports the other.
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors),
     origin: parts.origin,
     // The vault is made below.
@@ -66,8 +66,8 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   });
   const vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
     // opens: which secrets an operation may open, such as 'wallet.pay'. Left out, none does
@@ -76,7 +76,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: buildSignInReturnURL(parts.origin),
     },
@@ -98,7 +98,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const readZone = threading.readZone;
 
   const rules = createRules({
-    consent: { ...CONSENT, you: actors.owner.id, isPresent: signedIn.isPresent }, // holds tapLevels
+    consent: { ...CONSENT, you: actors.owner.id, isPresent: devices.isPresent }, // holds tapLevels
     readZone,
     maxMandateHours: 24,
 
@@ -114,17 +114,17 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const tasks = createTasks({
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
     time: TIME_OPERATIONS, // the time feature's own names, which every task keeps
-    // null in an app whose tasks propose no rules
+    // null in an app whose tasks offer no rules
     rules: {
-      readProposal: (wired, task, grant) =>
-        rules.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        rules.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: rules.takeBackGrant,
     },
   });
   const running = agent.create({ surfaces /* …, below */ });
 
   const services = [
-    signedIn,
+    devices,
     secretsService,
     boxes,
     timers.create({ readZone }),
@@ -149,11 +149,11 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 
   const plan = {
     ports,
-    you: actors.owner.id, // whose approval counts
+    yourActorID: actors.owner.id, // whose approval counts
     features,
     services,
     capabilities,
-    policy: signedIn.guard(rules.policy),
+    policy: rules.policy,
     onAnswered: rules.recordAnswer,
     outbox: threading.outbox,
     network: withSecrets(parts.network, secretsService.unsealing),
@@ -165,7 +165,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     ...LIMITS,
   };
 
-  // built holds the parts that the start needs, such as signedIn, files and health
+  // built holds the parts that the start needs, such as devices, files and health
   return { plan, capabilities, imports: [starterRules(actors)], built };
 }
 ```
@@ -364,17 +364,17 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 ## Contracts shared with other pieces
 
-| Contract                                                                    | Owner                                                    | Who relies on it                                           |
-| --------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                                               | every distribution                                         |
-| A create function calls no port while it is made                            | this design                                              | every package                                              |
-| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                                        | the distribution, which sets every option                  |
-| `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
-| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
-| `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads               |
-| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
-| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
+| Contract                                                                    | Owner                                                    | Who relies on it                                            |
+| --------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                                               | every distribution                                          |
+| A create function calls no port while it is made                            | this design                                              | every package                                               |
+| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                                        | the distribution, which sets every option                   |
+| `isPresent`, the kinds of session and the guard, which the host applies     | [devices and taps](devices-and-taps.md)                  | the rules' options, and a column of the table for each kind |
+| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                          |
+| `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                       |
+| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads                |
+| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                              |
+| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                           |
 
 ## Decisions
 

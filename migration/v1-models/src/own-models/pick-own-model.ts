@@ -1,8 +1,9 @@
 import { isRecord } from '@zgeoff/std';
+import { MOST_PICTURE_BYTES } from './constants.ts';
 import { hasOnePrice } from './has-one-price.ts';
 
 // What v1 let a request carry when a profile set no number.
-const V1_PICTURES: Readonly<Record<string, unknown>> = { count: 100, bytes: 25_165_824 };
+const V1_PICTURES: Readonly<Record<string, unknown>> = { count: 100, bytes: MOST_PICTURE_BYTES };
 
 // What v1's profiles of one model say of it, as models.set-model takes it. The efforts are the ones
 // that v1 used, because its config names no others.
@@ -25,7 +26,7 @@ export function pickOwnModel(
     ...(prices === null || prices === undefined ? {} : { prices: toPrices(prices) }),
     pictures: {
       count: Math.min(...pictures.map((each) => Number(each['count']))),
-      bytes: Math.min(...pictures.map((each) => Number(each['bytes']))),
+      bytes: Math.min(MOST_PICTURE_BYTES, ...pictures.map((each) => Number(each['bytes']))),
     },
 
     // v1 turned it off for a pinned profile, as nixie does for a pinned choice.

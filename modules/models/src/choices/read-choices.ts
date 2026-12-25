@@ -7,6 +7,8 @@ import { pickChoices } from './pick-choices.ts';
 
 export interface ReadChoices {
   readonly choices: Choices;
+
+  // The models that the user typed in, without one that a newer release now lists.
   readonly added: readonly AddedEntry[];
   readonly contextWindows: ContextWindows;
   readonly keepCopies: CopiesKept;
@@ -25,9 +27,18 @@ export async function readChoices<Profile>(
 
   return {
     choices: pickChoices(values, deps.first),
-    added: values.added,
+    added: values.added.filter((entry) => !isListed(deps.providers, entry)),
     contextWindows: values.contextWindows,
     keepCopies: values.keepCopies,
     issues: read.issues,
   };
+}
+
+function isListed(
+  providers: ModelsDeps<unknown>['providers'],
+  entry: Pick<AddedEntry, 'provider' | 'id'>,
+): boolean {
+  const provider = providers.find((candidate) => candidate.id === entry.provider);
+
+  return provider?.models.some((model) => model.id === entry.id) === true;
 }

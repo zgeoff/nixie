@@ -62,7 +62,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -110,9 +110,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
     'rules.change': ['you', 'conversation'],
-    'rules.list-standing': ['you', 'conversation'],
+    'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
-    'rules.end-mandate': ['you'],
+    'rules.end-mandate': ['you', 'host'],
 
     // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
     'places.list': ['you', ...threads, 'host'],
@@ -141,7 +141,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
-    'rules.list': ['you'],
+    'rules.list': ['you', 'host'],
+    'rules.read-later-times': ['you'],
     'rules.history': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
@@ -171,7 +172,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
-    'spending.show-in': ['you'],
     'web.fetch': threads,
     'web.search': threads,
     'web.connection': ['you'],
@@ -190,13 +190,14 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.change': ['you'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
-    'kernel.answer': ['you'],
+    'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
-    'kernel.questions': ['you'],
+    'kernel.questions': ['you', 'host'],
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],

@@ -27,6 +27,9 @@ export async function writeLinkNumbers(
       kind: WEB_KINDS.linked,
       subject: await readLinksSubject(tx, transcriptID),
       clear: { transcriptID, firstNumber, urlKeys: newLinks.map(([, key]) => key) },
+
+      // A forget of what showed a link ends the transcript, and the addresses go with it.
+      copies: [],
       payload: { urls: newLinks.map(([href]) => href) },
     });
 
