@@ -163,7 +163,7 @@ export function buildNixieFeatures(
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
-    allowances: PAID_TOOLS,
+    tools: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
     show:
@@ -263,17 +263,7 @@ export function buildNixieFeatures(
     ring: (wired, ring) => notifications.ring(wired, ring),
     readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
     onCallEnd: web.endTranscript,
-
-    // Spending keeps no unknown price, and what it answers never stops a call.
-    paid: {
-      charge: async (wired, charge) => {
-        if (charge.dollars !== null) {
-          await spending
-            .paidFor('calls.minute')
-            .charge(wired, { key: charge.key, dollars: charge.dollars });
-        }
-      },
-    },
+    paid: spending.paidFor('calls.minute'),
   });
 
   const notifications = createNotifications({

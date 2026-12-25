@@ -180,6 +180,40 @@ test('it starts a call with no price set, and asks nobody because of it', async 
   });
 });
 
+test('it records a minute with no price set as a charge of unknown price', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  const call = await ctx.startCall();
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const spent = await ctx.desk.act('spending.read', {});
+
+  const listed = await ctx.desk.act('spending.list-charges', {
+    tool: 'calls.minute',
+    period: 'day',
+  });
+
+  invariant(spent.kind === 'done' && listed.kind === 'done', 'the spending was read');
+
+  expect({
+    tool: spent.value.tools.find((tool) => tool.tool === 'calls.minute'),
+    charges: listed.value.charges,
+  }).toStrictEqual({
+    tool: {
+      tool: 'calls.minute',
+      label: 'Calls',
+      used: { day: 0, week: 0, month: 0 },
+      unpriced: { day: 1, week: 1, month: 1 },
+    },
+    charges: [
+      { key: `${call.callID}/1`, dollars: null, atMs: expect.any(Number), isCredited: false },
+    ],
+  });
+});
+
 test('it shows a skill on a call before the first use of a tool that the skill covers', async () => {
   const ctx = await setupTest();
 

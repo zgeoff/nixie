@@ -20,7 +20,8 @@ afterwards.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
   first, because it ends the call.
-- cost: `/spending` shows what the minutes of calls cost.
+- cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
+  unknown price.
 - summary: the conversation hears that the call ended. When somebody spoke on it, a summary follows.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
@@ -33,7 +34,8 @@ afterwards.
 ## How to drive it
 
 Save the key that the stand-in for the speech service takes. The dialog "Add a passkey" opens, and
-the key is saved once a passkey is added. Then save the price:
+the key is saved once a passkey is added. Then save the price, or leave it out to see a call of
+unknown cost:
 
 ```wringer
 bun verify browser goto /calls

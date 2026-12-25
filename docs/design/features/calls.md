@@ -551,13 +551,11 @@ refused, the others still come across, and the report names it.
 
 ## How it's built
 
-These are built: long steps with `unread`, `hear` and `isCutShort`, a socket in a step with its
-`reaches`, the agent's `openTools` with its fixed list, asks, live connections, the lock's and the
-session's hooks, and the page's cover and lock question.
-
-This feature waits for [notifications](notifications.md), [spending](spending.md), `prompts` and
-`render` in [instructions](instructions.md), the `askRoles` option in [models](models.md), and the
-web client's microphone and live-connection helper.
+This feature uses what other packages hold: long steps with `unread`, `hear` and `isCutShort`, a
+socket in a step with its `reaches`, the agent's `openTools` with its fixed list, asks, live
+connections, the lock's and the session's hooks, and the page's cover and lock question. It also
+uses [notifications](notifications.md), [spending](spending.md), `prompts` and `render` in
+[instructions](instructions.md), and the `askRoles` option in [models](models.md).
 
 1. The states, the operations, the ring and its worker, with a speech service from the test utils
    that answers from a script.

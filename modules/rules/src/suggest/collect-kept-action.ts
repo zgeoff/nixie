@@ -37,7 +37,7 @@ export function collectKeptAction(
             };
           }),
     uses: uses.flatMap((used) => (used.id === null ? [] : [{ type: used.type, id: used.id }])),
-    ...(typeof impact.price === 'number' ? { price: impact.price } : {}),
+    ...(impact.price === undefined ? {} : { price: impact.price }),
     args: collectPlainArguments(asked, pins),
   };
 }

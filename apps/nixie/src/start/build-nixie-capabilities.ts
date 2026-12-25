@@ -225,7 +225,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'spending.set-allowance': ['you'],
     'calls.start': ['you'],
     'calls.answer': ['you'],
     'calls.decline': ['you'],

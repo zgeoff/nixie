@@ -25,7 +25,7 @@ import {
 } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
-import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
@@ -274,6 +274,7 @@ async function writeCombinedImport(
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1DoNotDisturbSQL(1),
+      ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
       ...screens.sql,
@@ -348,6 +349,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       },
     ],
     budgets: [
+      { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
       { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
