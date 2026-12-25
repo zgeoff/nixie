@@ -315,9 +315,7 @@ export function buildSendOperation<Input>(
         }
 
         if (!isDone) {
-          await writeFailedCall(tx, intent.accountID);
-
-          return;
+          return writeFailedCall(tx, intent.accountID);
         }
 
         const seen =

@@ -198,18 +198,18 @@ export function buildMailLabel(
             : toChangeError(error, intent.accountID, options.ownerName);
         }
       },
-      record: async (tx, intent, outcome) => {
+      record: (tx, intent, outcome) => {
         if (outcome.kind !== 'done') {
-          await writeFailedCall(tx, intent.accountID);
-
-          return;
+          return writeFailedCall(tx, intent.accountID);
         }
 
-        return done({
+        const labelled = done({
           accountID: accountIDSchema.parse(intent.accountID),
           threadIDs: labelOutput.shape.threadIDs.parse(intent.threadIDs),
           createdLabels: [...(outcome.sent?.createdLabels ?? [])],
         });
+
+        return Promise.resolve(labelled);
       },
     },
   };

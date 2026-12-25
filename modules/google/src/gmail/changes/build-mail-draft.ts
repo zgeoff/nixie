@@ -220,9 +220,7 @@ export function buildMailDraft(
       foundID: (sent) => sent.draftGoogleID,
       record: async (tx, intent, outcome) => {
         if (outcome.kind !== 'done') {
-          await writeFailedCall(tx, intent.accountID);
-
-          return;
+          return writeFailedCall(tx, intent.accountID);
         }
 
         const written = outcome.sent;

@@ -75,7 +75,9 @@ async function readHolder(
 // Gmail can put a Message-ID of its own in place of the one it was given, and keep that in a second
 // header.
 function hasHeaderID(message: GmailMessage, headerID: string): boolean {
-  return ['message-id', 'x-google-original-message-id'].some((name) =>
-    message.payload?.headers.get(name)?.some((value) => value.trim() === `<${headerID}>`),
-  );
+  return ['message-id', 'x-google-original-message-id'].some((name) => {
+    const values = message.payload?.headers.get(name) ?? [];
+
+    return values.some((value) => value.trim() === `<${headerID}>`);
+  });
 }

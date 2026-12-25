@@ -60,7 +60,9 @@ test('it gives the same message the same ID, and writes it once', async () => {
   const second = await ctx.act('google.mail-search', { query: 'ladder' });
   const seen = await ctx.getHost().readKindPayloads('google.seen');
 
-  expect(second).toMatchObject({ kind: 'done', value: Reflect.get(first, 'value') });
+  const value: unknown = Reflect.get(first, 'value');
+
+  expect(second).toMatchObject({ kind: 'done', value });
 
   // The message and its thread.
   expect(seen).toHaveLength(2);
