@@ -4052,6 +4052,46 @@ test('it undoes a new schedule by stopping the task', async () => {
   });
 });
 
+test('it ends a one-off that has done its work when an undo takes away the times it was given meanwhile', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Counted.', gate: gate.promise, when: ctx.isFor('Peas') });
+
+  const peas = { name: 'Peas', brief: 'Count peas.', actions: [] };
+
+  const taskID = await ctx.createTask(peas);
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, when: ctx.daily });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const waiting = await ctx.readTask(taskID);
+  const [notice] = await ctx.readNotices();
+  const undone = await ctx.act('tasks.undo', { changeID: notice?.changeID });
+  const over = await ctx.readTask(taskID);
+  const [after] = await ctx.readNotices();
+  const again = await ctx.attempt('tasks.create', peas);
+
+  expect({
+    waiting: waiting.state,
+    undone,
+    over: { state: over.state, nextAtMs: over.nextAtMs, report: over.report },
+    undo: after?.undo,
+    again,
+  }).toStrictEqual({
+    waiting: 'waiting',
+    undone: { taskID, rules: null },
+    over: { state: 'done', nextAtMs: null, report: 'Counted.' },
+    undo: 'undone',
+    again: expect.objectContaining({ kind: 'done' }),
+  });
+});
+
 test('it brings back an ongoing task that the assistant stopped, on a new thread, at its next time', async () => {
   const ctx = await startTaskHost();
 

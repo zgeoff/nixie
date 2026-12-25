@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
-import type { TaskChangeRow, TasksScope } from '../../types.ts';
+import type { RunOutcome, TaskChangeRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import type { OfferedRules } from '../grant/to-offered-rules.ts';
@@ -22,6 +22,7 @@ import { readTask } from '../state/read-task.ts';
 import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
+import { writeTaskEnded } from '../write-task-ended.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
 
 type Undone =
@@ -133,7 +134,15 @@ async function writePutBack(
     threadID: null,
   });
 
-  return { kind: 'undone', rules: changed.rules };
+  const last = back.words.when === null ? await readOverRun(tx, task) : null;
+
+  if (last === null) {
+    return { kind: 'undone', rules: changed.rules };
+  }
+
+  await writeTaskEnded(tx, parts, task.task_id, last);
+
+  return { kind: 'undone', rules: null };
 }
 
 // An ongoing task whose only time has come still works on messages, so it comes back without a wait.
@@ -146,6 +155,27 @@ function isWhenSpent(
   const expiresAtMs = when === null ? null : parts.waits.pickExpiresAtMs(when);
 
   return task.is_ongoing === 1 && expiresAtMs !== null && expiresAtMs <= tx.nowMs;
+}
+
+// How the newest run of a one-off ended, or null for an ongoing task and while a run is open. Nothing
+// would start such a one-off again without a wait, so it ends as that run did.
+async function readOverRun(
+  tx: ApplyTx<TasksScope, never>,
+  task: TaskItem,
+): Promise<RunOutcome | null> {
+  if (task.is_ongoing === 1) {
+    return null;
+  }
+
+  const last = await tx.db
+    .selectFrom('tasks_runs')
+    .select('state')
+    .where('task_id', '=', task.task_id)
+    .orderBy('opened_seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  return last === undefined || last.state === 'open' ? null : last.state;
 }
 
 interface Reopened {
