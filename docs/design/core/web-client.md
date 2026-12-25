@@ -59,6 +59,12 @@ interface WebModule {
   // Left out of the bar and the routes when the session holds none of them.
   needs?: readonly string[];
 
+  // One line above every page, such as a backup that is late.
+  Notice?: ComponentType;
+
+  // One line under a forget that is done.
+  AfterForget?: ComponentType;
+
   // Each operation that posts what you write on one of this module's pages.
   sends?: readonly MessageSend[];
 
@@ -67,6 +73,7 @@ interface WebModule {
   forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
+
   describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each
@@ -223,7 +230,8 @@ type UnsentState =
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the owner's
   `forgets`, or else `kernel.forget`.
-- The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
+- The confirmation lists what else the forget takes. After the forget, each module can add one line
+  through `AfterForget`, and the page offers nothing more.
 - The files module owns every file, so it answers for a file that a code run wrote. It names the
   code run's other files, and gives `code.forget` as the action.
 - A message that sent a file of a code run is forgotten alone. The confirmation says that the file
@@ -307,7 +315,7 @@ The vault's module does all of this. The system half of the client knows nothing
 | Arrives                | A press                                                 | An unsent message                                                                         | A forget's confirmation                           |
 | ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list                                           | The subject is already gone, and the page says so |
-| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused                             | Runs                                              |
+| a pause                | nixie answers that it is held                           | It posts, and waits until you resume                                                      | Runs                                              |
 | a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                                            | Opens again and asks each module again            |
 | a silent service       | Tries again with growing pauses, up to a minute         | Tries again with growing pauses. Once nixie answers, one over 2 minutes old waits for you | Names the feature it couldn't check               |
 | the same request twice | One action                                              | One message                                                                               | The second forget finds nothing left              |

@@ -81,7 +81,7 @@ const rules = createRules({
     widenByRule: [{ actorID: actors.host.id, operations: ['devices.issue-operator-code'] }],
     alwaysAsk: ['vault.add-site', 'vault.open-locked', 'tasks.give-own-note'],
     neverAsk: ['memory.context'],
-    neverStanding: ['computer.click', 'computer.fill'],
+    neverStanding: ['computer.send'],
     tapLevels: {
       'devices.issue-code': 'none',
       'devices.revoke-passkey': 'fresh',
@@ -152,7 +152,8 @@ interface ConsentOptions {
   // …existing you, widensAccess, widenByRule, latestWordWins, questionLimitMs and
   // questionLimitByOperationMs
 
-  // An action of anyone but you with one of these effects asks, whatever an allow rule says.
+  // An action of anyone but you with one of these effects asks, unless a rule that you wrote names
+  // that effect, or says that it covers widening.
   alwaysAsk: readonly Effect[];
 
   // Reads that nixie makes by itself, such as the memory a turn opens with, by operation: only a deny
@@ -273,7 +274,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 ### The ruling
 
 - The order for a new action is fixed: your own action, then a deny, then widening access, then
-  `alwaysAsk`, then an ask, then an unknown price, then an allow. With none of them, nixie asks.
+  `alwaysAsk`, then an ask, then an unknown price, then an allow. With none of them, nixie asks. An
+  allow rule that you wrote yourself lifts the ask for widening and for `alwaysAsk` when it names
+  each effect that asks, with no `*`, or says `widensAccess: true`.
 - Each other check asks less:
 
 | The kernel checks                            | Rules decide by                                          |

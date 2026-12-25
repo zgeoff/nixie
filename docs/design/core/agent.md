@@ -124,7 +124,7 @@ const outcome = await surface.use(use);
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit', as does the outcome in agent.tool-use-ended
+  // …existing fields
   pictures?: readonly FileRef[]; // the model sees them with the words
   loads?: readonly ToolSpec[]; // whole forms, kept with the result
   changed?: Changed;
@@ -349,15 +349,13 @@ sent with.
   into a separate request.
 - A request too long for the model rebuilds the transcript once. The second time, the turn stops and
   says why.
-- `over-limit` from `step.act` goes through `actOnce` to the tool package, which words it. The turn
-  goes on.
 
 ### News
 
 - The agent keeps the idle clock, because it knows when a turn ends. No feature or distribution
   keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
-  other than yours. A conversation that you talked to in the pause hears it too.
+  other than yours.
 - After a restore, each lasting thread's next turn says once when nixie was restored, when the copy
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
@@ -409,7 +407,7 @@ sent with.
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |
 | `readZone`                                                                 | threads                    | agent, through `ModelWords`              |
 | `HealthCheck`, `Host.restoredFrom`, the walk of a value                    | the kernel                 | agent                                    |
-| `Step`, `StepEnd`, `OverLimit`, `endsBatch`                                | [threads](thread-steps.md) | agent                                    |
+| `Step`, `StepEnd`, `endsBatch`                                             | [threads](thread-steps.md) | agent                                    |
 
 ## Designer's calls and assumptions
 
@@ -463,7 +461,7 @@ sent with.
    goes on each record in the same change.
 2. `cutBy`, `retryAtMs`, the waits, `inTurn` and `silentAfterMs`, with model providers and once
    threads has `step.forgotten`.
-3. The 64 messages, `over-limit` and the news, once [thread steps](thread-steps.md) has its parts.
+3. The 64 messages and the news, once [thread steps](thread-steps.md) has its parts.
 4. [What a message shows the model](agent-pictures.md).
 5. The check of each API with two requests, then tools on demand.
 6. Context after a change.
