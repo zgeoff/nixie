@@ -10,8 +10,18 @@ export const verifyFeatures = [
   { name: 'lock', summary: 'Lock a browser, and open it with a passkey', area: 'Access' },
   {
     name: 'locked-secrets',
-    summary: 'Set up locks for secrets, and make a recovery code',
-    area: 'Access',
+    summary: 'Lock an entry of the vault, and sign in with it once you tap',
+    area: 'Vault',
+  },
+  {
+    name: 'sign-in-to-account',
+    summary: 'Add an account to the vault, and have the assistant sign in with it',
+    area: 'Vault',
+  },
+  {
+    name: 'sign-up-for-account',
+    summary: 'Have the assistant open an account, with a password that nixie makes',
+    area: 'Vault',
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },

@@ -1,0 +1,63 @@
+# sign-in-to-account
+
+The vault keeps the user's accounts and cards. The assistant asks nixie to sign in with an account,
+and nixie types the password into the page. The assistant never reads it.
+
+## Sub-features
+
+- entries: the "Vault" page lists each entry with its group, sites and username. The user adds one,
+  changes its password or group, reveals it, locks it or forgets it.
+- groups: the user adds, removes and picks the default group on the same page.
+- sign-in: the assistant signs in on a page of a site that the entry names. No card shows, because a
+  starter rule allows it.
+- change-password: the assistant changes a password, and nixie makes the new one. A card shows for
+  an account that the user added.
+- add-site: the assistant asks to use an entry on one more site. A card always shows.
+
+## How a user reaches it
+
+- "Vault" in the main menu, at `/vault`.
+- Ask in the conversation to sign in somewhere, or to change a password.
+
+## How to drive it
+
+Start the test build with the computer's image, as the [computer map](feature-computer.md) says. The
+shop that the test build serves has an account "marlow", with the password `low-tide-at-dawn`. It
+answers over https too, and the vault takes only https sites. Add the account:
+
+```wringer
+bun verify browser goto /vault
+bun verify browser type --role textbox --name Label --value 'Tide shop'
+bun verify browser type --role textbox --name 'Site, such as https://forum.example.org' --value 'https://tide-shop.example'
+bun verify browser type --role textbox --name Username --value marlow
+bun verify browser type --role textbox --name Password --value low-tide-at-dawn
+bun verify browser click --role button --name 'Add entry'
+bun verify db query "select short_id from events_short_ids where subject_type = 'vault.entry'"
+```
+
+Queue one reply that opens the form, signs in and reads the page, with the entry's short ID in place
+of `<entry>`:
+`bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"https://tide-shop.example/sign-in"}},{"use":"vault_sign_in","control":"Sign in","input":{"entryID":"<entry>"}},{"use":"browser_read"}]' --text 'I am signed in.'`
+
+Send a message, as the [chat map](feature-chat.md) says. The page that the assistant reads then
+greets the user by name, and no request to the model holds the password:
+
+```wringer
+bun verify model received --text 'Welcome, marlow'
+bun verify model received --text low-tide-at-dawn
+```
+
+To check a change of the password, use the page `/password`, the tool `vault_change_password` and
+the control "Change it". Queue a second reply for the turn that your answer to the card starts. The
+card is under "Approvals".
+
+To check that nixie cuts a password out of a page that repeats it, have the assistant open
+`https://tide-shop.example/reminder?name=marlow` and read it.
+
+## Gotchas
+
+- Revealing a password takes a passkey tap each time. Add a passkey first, as the
+  [sign-in map](feature-sign-in.md) says.
+- The page has one "Reveal password", "Lock" and "Forget" button per entry, so click them by ref
+  once it lists two entries.
+- The shop keeps its accounts until the test build stops, so a changed password stays changed.
