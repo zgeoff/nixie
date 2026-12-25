@@ -7,7 +7,9 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
+import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
+import type { Judgement } from './judge-action.ts';
 import { readImpact } from './read-impact.ts';
 import type { ReadImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
@@ -30,6 +32,8 @@ export interface ClaimedStart {
   readonly startedSeq: number;
 }
 
+export type FirstRuling = Pick<Extract<Judgement, { kind: 'ruled' }>, 'ruling' | 'cardContacts'>;
+
 export interface NewAction {
   readonly request: ActRequest;
   readonly installed: InstalledOperation;
@@ -43,6 +47,9 @@ export interface NewAction {
 
   // The ID an action under a key took before its own code ran, or null to draw one with its start.
   readonly actionID: ActionID | null;
+
+  // The ruling before the prepare, or null when nothing ruled. It goes into the log with the start.
+  readonly ruled: FirstRuling | null;
 
   // The start this call wrote before its prepare, or null when the commit writes it.
   readonly claimed: ClaimedStart | null;
@@ -83,7 +90,7 @@ export function writeNewAction(
 
     const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
-    const started = await writeStarted(ktx, actionID, action);
+    const started = await writeStarted(ktx, actionID, action, pickRulingToKeep(action));
 
     return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq, marks }, action);
   });
@@ -121,10 +128,13 @@ export async function readEarlier(
     .exhaustive();
 }
 
+// Records the start and the ruling it began under in one commit, so the rule shows however the action
+// ends.
 export async function writeStarted(
   ktx: KernelWriteTx,
   actionID: ActionID,
   action: Omit<NewAction, 'before'>,
+  ruled: FirstRuling | null,
 ): Promise<EventEnvelope> {
   const once = action.request.once;
   const input = buildStoredInput(action.installed, action.plain);
@@ -158,6 +168,19 @@ export async function writeStarted(
     },
   });
 
+  if (ruled !== null) {
+    await writeRuled(ktx, {
+      actionID,
+      position: 0,
+      check: 'new',
+      phase: 'before-prepare',
+      ruling: ruled.ruling,
+      contacts: ruled.cardContacts.contacts,
+      copies: ruled.cardContacts.reads,
+      routine: action.routine,
+    });
+  }
+
   action.request.onStarted?.(actionID);
 
   return started;
@@ -170,7 +193,7 @@ interface Started {
   readonly marks: WaitMarks;
 }
 
-async function writeAfterStart(
+function writeAfterStart(
   deps: ActDeps,
   ktx: KernelWriteTx,
   started: Started,
@@ -190,17 +213,6 @@ async function writeAfterStart(
   if (before.kind === 'refused') {
     return writeRefused(ktx, actionID, action, before);
   }
-
-  await writeRuled(ktx, {
-    actionID,
-    position: 0,
-    check: 'new',
-    phase: 'before-prepare',
-    ruling: before.ruling,
-    contacts: before.cardContacts.contacts,
-    copies: before.cardContacts.reads,
-    routine: action.routine,
-  });
 
   if (before.ruling.kind !== 'allow') {
     return writeHeld(deps, ktx, {
@@ -455,6 +467,16 @@ function pickCommitRuling(
   return picked.kind === 'deny' && installed.operation.prepare !== undefined
     ? { kind: 'deny', reason: picked.reason }
     : picked;
+}
+
+// A forget may have erased what the ruling copied while the action ran. An action that ended there
+// leaves that ruling out, so it writes nothing forgotten back.
+function pickRulingToKeep(action: NewAction): FirstRuling | null {
+  const isCopyErased =
+    action.before.kind !== 'ruled' &&
+    hasForgottenRead(action.ruled?.cardContacts.reads ?? [], action.run.erased);
+
+  return isCopyErased ? null : action.ruled;
 }
 
 // Thrown inside the commit transaction when the host stops during the policy's second look, so
