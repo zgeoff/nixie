@@ -146,6 +146,12 @@ async function setupTest() {
         {
           ownerName: 'your human',
           startsLoaded: ['shed.look'],
+          toolWording: {
+            'shed.look': {
+              name: 'peek',
+              description: 'Says when the shed was open. To plant a seed, use yard_plant.',
+            },
+          },
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
         [execute.surface],
@@ -1783,7 +1789,7 @@ test('it gives the model execute and the two tools for what it starts, and point
   });
 });
 
-test('it shows what starts loaded with the names a script passes, names the rest, and leaves out what the thread may not use', async () => {
+test('it shows what starts loaded with the names a script passes and the words of its regular tool, names the rest, and leaves out what the thread may not use', async () => {
   const ctx = await setupTest();
 
   ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'shed.open-door', 'scripts.run'];
@@ -1805,7 +1811,7 @@ test('it shows what starts loaded with the names a script passes, names the rest
       'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
       '',
       'shed:',
-      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was last open.',
+      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was open. To plant a seed, use nixie.yard.plant.',
       'Help has more: nixie.shed.openDoor.',
       '',
       'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',

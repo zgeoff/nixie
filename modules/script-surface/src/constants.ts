@@ -24,7 +24,7 @@ export const EXECUTE_TOOL = 'execute';
 export const HELP_FUNCTION = 'scripts.help';
 export const SHOW_FUNCTION = 'scripts.show';
 
-// The longest input and the longest sentence that the list of functions shows.
+// The longest input that the list of functions shows, and the most of an outside server's description.
 export const TEXT_LIMIT_CHARACTERS = 400;
 
 // The longest result that the list shows, once it is rough.
