@@ -199,6 +199,7 @@ test('it says when storage last took a backup, and links to each page that the a
         failure: null,
         lastCheck: null,
         forget: 'complete',
+        restoredCopyTakenAtMs: null,
         waitsForResume: false,
         notice: null,
       },
@@ -253,10 +254,11 @@ test.each<[OutputOf<'backups.read'>, string]>([
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      restoredCopyTakenAtMs: null,
       waitsForResume: false,
       notice: null,
     },
-    'nixie knows of no backup in storage yet.',
+    'Storage has received no backup yet.',
   ],
   [
     {
@@ -266,6 +268,7 @@ test.each<[OutputOf<'backups.read'>, string]>([
       failure: null,
       lastCheck: null,
       forget: 'unknown',
+      restoredCopyTakenAtMs: 1_796_113_800_000,
       waitsForResume: true,
       notice: null,
     },
@@ -279,7 +282,7 @@ test.each<[OutputOf<'backups.read'>, string]>([
   expect(line).toBeInTheDocument();
 });
 
-test('it drops the line about a restore once you resume nixie, with no wait for the next minute', async () => {
+test('it says which backup nixie was restored from once you resume it, with no wait for the next minute', async () => {
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
@@ -291,6 +294,7 @@ test('it drops the line about a restore once you resume nixie, with no wait for 
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      restoredCopyTakenAtMs: 1_796_113_800_000,
       waitsForResume: true,
       notice: null,
     },
@@ -315,6 +319,7 @@ test('it drops the line about a restore once you resume nixie, with no wait for 
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    restoredCopyTakenAtMs: 1_796_113_800_000,
     waitsForResume: false,
     notice: null,
   });
@@ -324,9 +329,17 @@ test('it drops the line about a restore once you resume nixie, with no wait for 
     event: buildMockWireEvent({ eventKind: 'kernel.released' }),
   });
 
-  const line = await rendered.findByText('nixie knows of no backup in storage yet.');
+  const line = await rendered.findByText(
+    /^Storage has received no backup since nixie was restored\./u,
+  );
 
-  expect(line).toBeInTheDocument();
+  expect({
+    text: line.textContent,
+    copyTakenAt: line.querySelector('time')?.dateTime,
+  }).toStrictEqual({
+    text: expect.stringContaining('nixie was restored from a backup taken on '),
+    copyTakenAt: '2026-12-01T08:30:00.000Z',
+  });
 });
 
 test('it leaves out the backups and the providers in an app without those features', async () => {
