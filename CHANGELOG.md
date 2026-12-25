@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.184.0](https://github.com/zgeoff/nixie/compare/v0.183.1...v0.184.0) (2026-12-25)
+
+
+### Features
+
+* **preview:** run previews on the new preview service ([#2690](https://github.com/zgeoff/nixie/issues/2690)) ([2656385](https://github.com/zgeoff/nixie/commit/26563852600e2ae761a648563ac0ae421a36f0da))
+
 ## [0.183.1](https://github.com/zgeoff/nixie/compare/v0.183.0...v0.183.1) (2026-12-24)
 
 
