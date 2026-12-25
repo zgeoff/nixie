@@ -6,17 +6,8 @@ export interface HeldToo {
   readonly reason: string;
 }
 
-// A change to an event with guests has the effect of an answer to an invitation, and no other.
-const INVITES: HeldToo = {
-  operations: ['google.calendar-respond'],
-  reason: 'v2 counts a change that reaches the guests of an event as an invitation',
-};
-
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
-  ['google.calendar-create-event', INVITES],
-  ['google.calendar-change-event', INVITES],
-  ['google.calendar-cancel-event', INVITES],
   [
     'threads.read',
     {

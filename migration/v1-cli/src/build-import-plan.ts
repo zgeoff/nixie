@@ -5,7 +5,7 @@ import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
-import { v1Google } from '@heynixie/v1-google';
+import { V1_GOOGLE_TOOL_NAMES, v1Google } from '@heynixie/v1-google';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -108,7 +108,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,
-          toolRenames: collectToolRenames(V1_TOOL_NAMES, taskTools),
+          toolRenames: collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools),
           onTasks: (taskIDs) => {
             state.taskIDs = taskIDs;
           },
