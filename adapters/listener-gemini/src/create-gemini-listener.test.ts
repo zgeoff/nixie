@@ -321,6 +321,19 @@ test('it bills nothing when a question about an upload opened no connection, and
   });
 });
 
+test("it lets nixie try no address again that nixie's network never contacts", async () => {
+  const ctx = setupTest();
+
+  ctx.line.fetch = (url) =>
+    Promise.reject(new PlaceRefusedError(url, 'it is a private address', { canClear: false }));
+
+  await expect(ctx.ask()).rejects.toMatchObject({
+    message: 'Gemini could not be reached',
+    changed: 'nothing',
+    canClear: false,
+  });
+});
+
 test('it hands on the refusal of a key that is gone, from which nixie tells whether the question left', async () => {
   const ctx = setupTest();
 

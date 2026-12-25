@@ -59,14 +59,14 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
 
     // A network that opened no connection sent nothing, whatever an earlier request did.
     if (error instanceof PlaceRefusedError) {
-      throw failures.notReached();
+      throw failures.notReached(error.canClear);
     }
 
     // With the key gone no other try can work, and Gemini bills nothing for an upload.
     if (!request.isBilled) {
       throw error instanceof SendRefusedError
         ? new SendRefusedError(error.message, { changed: 'nothing' })
-        : failures.notReached();
+        : failures.notReached(true);
     }
 
     // A key that is gone stops a request before it leaves, and also cuts off one that left. Only the

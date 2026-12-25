@@ -8,8 +8,8 @@ export const failures = {
       changed: 'nothing',
     }),
   keyRefused: (reason: string) => new SendRefusedError(reason, { changed: 'nothing' }),
-  notReached: () =>
-    new SendRefusedError('Gemini could not be reached', { changed: 'nothing', canClear: true }),
+  notReached: (canClear: boolean) =>
+    new SendRefusedError('Gemini could not be reached', { changed: 'nothing', canClear }),
   answeredError: (reason: string) =>
     new SendRefusedError(reason, { changed: 'nothing', canClear: true }),
   notTaken: () =>

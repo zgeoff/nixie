@@ -29,6 +29,7 @@ async function setupTest() {
   const outside = createOutsideStorage();
   const requests: { readonly url: string; readonly key: string | null }[] = [];
   const rules = { asksAboutQuestions: false };
+  const lines: unknown[] = [];
 
   const createParts = () => {
     const recordings = createRecordings({
@@ -70,6 +71,11 @@ async function setupTest() {
         reason: { text: 'the test decides', credits: [] },
       }),
     workers: 'running',
+    log: (event, fields) => {
+      lines.push({ event, ...fields });
+    },
+    scrubText: parts.keeper.scrubText,
+    scrubPayload: parts.keeper.scrubPayload,
     network: withSecrets(
       {
         localOrigins: new Set<string>(),
@@ -96,6 +102,7 @@ async function setupTest() {
     scripted,
     paid,
     outside,
+    lines,
     requests,
     you: user,
     createParts,
@@ -130,6 +137,14 @@ async function setupTest() {
       );
 
       return offered.map((listing) => listing.operation);
+    },
+
+    readAskDescription: async (threadID: string) => {
+      const offered = await testHost.host.readPorts((wired) =>
+        inThread(testHost, threadID).listOffered(wired),
+      );
+
+      return offered.find((listing) => listing.operation === 'recordings.ask')?.description;
     },
 
     // Saves a file that the thread made.
@@ -693,6 +708,12 @@ test('it gives the money back when the recording cannot be read, because nothing
     [],
     [{ isGivenBack: true }],
   ]);
+
+  expect(ctx.lines).toContainEqual({
+    event: 'recordings.read_failed',
+    feature: 'recordings',
+    error: 'Error',
+  });
 });
 
 test('it asks nobody and gives the money back when the question itself is forgotten before it leaves', async () => {
@@ -803,6 +824,45 @@ test('it sends the key to the listener alone, in its own header, and keeps it ou
   ]);
 
   expect(holding).toSatisfyAll((kind: string) => kind.startsWith('secrets.'));
+});
+
+test('it keeps the key out of the answer, the log and the lines when the listener repeats it in an error', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  ctx.scripted.answerWith(() =>
+    Promise.reject(
+      new SendRefusedError('the key pear-pear-pear-pear may not ask', { changed: 'nothing' }),
+    ),
+  );
+
+  const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+  const log = await ctx.testHost.readOpenedLog();
+
+  const ended = log.filter((event) => event.envelope.kind === 'kernel.send-outcome');
+
+  expect({ asked, ended }).toMatchObject({
+    asked: {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: expect.stringMatching(/^the key .+ may not ask$/u) },
+    },
+    ended: [{ texts: [expect.stringContaining('may not ask')] }],
+  });
+
+  expect(JSON.stringify([asked, ended, ctx.lines])).not.toContain('pear-pear-pear-pear');
+});
+
+test('it names the user in its description by a placeholder that nixie fills', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const description = await ctx.readAskDescription('garden');
+
+  expect(description).toContain('{{ owner.name }}');
 });
 
 test('it ends as failed and gives the money back when the key goes while the question waits', async () => {

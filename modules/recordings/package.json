@@ -11,6 +11,7 @@
   "dependencies": {
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
     "@zgeoff/std": "catalog:",

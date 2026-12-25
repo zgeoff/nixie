@@ -1,6 +1,7 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { toErrorFields } from '@heynixie/logger';
 import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { ASK_INPUT } from '../ask/ask-input.ts';
@@ -130,6 +131,8 @@ export function buildAsk(
 
         // Nothing was sent, so the charge goes back.
         if (settled.status === 'rejected') {
+          context.log('recordings.read_failed', { ...toErrorFields(settled.reason) }, 'error');
+
           throw new SendRefusedError('nixie could not read the recording', {
             changed: 'nothing',
             canClear: true,
