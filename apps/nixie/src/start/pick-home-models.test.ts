@@ -117,6 +117,23 @@ test.each([
   },
 );
 
+test('it refuses a first model whose server the list holds twice', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked([ctx.attic, { ...ctx.attic, id: 'loft' }], {
+    NIXIE_MODEL_API: ctx.attic.api,
+    NIXIE_MODEL: ctx.attic.model,
+    NIXIE_MODEL_EFFORT: 'medium',
+    NIXIE_MODEL_BASE_URL: ctx.attic.base_url,
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      'NIXIE_HOME_MODELS lists the server and model that NIXIE_MODEL names more than once, so leave only one of them',
+  });
+});
+
 test('it refuses a second key file for a listed server', () => {
   const ctx = setupTest();
 
