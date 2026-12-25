@@ -417,19 +417,6 @@ test('#act fails an action that names a source it neither read nor wrote', async
   });
 });
 
-test('#act marks a result private when the operation says it is', async () => {
-  const ctx = await setupTest();
-  const result = await ctx.act('garden.label', 'secret tomato');
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { labelID: expect.any(String) },
-    sources: [{ type: 'garden.label', id: expect.any(String) }],
-    isPrivate: true,
-  });
-});
-
 test('#fingerprint gives the same text the same hex digest', async () => {
   const ctx = await setupTest();
   const first = await ctx.fingerprint('tomato');

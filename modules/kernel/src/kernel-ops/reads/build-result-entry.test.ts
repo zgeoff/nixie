@@ -216,39 +216,17 @@ test('it reads an action that waits for an answer as asked', async () => {
   expect(read).toMatchObject({ kind: 'done', value: { result: { kind: 'asked' } } });
 });
 
-test('it keeps a private result from anyone but the actor who asked', async () => {
+test('it reads the result of a private action to an actor who did not ask for it', async () => {
   const ctx = await setupTest();
   const counted = await ctx.count('helper', 'diary');
-
-  const reads = {
-    owner: await ctx.readResult('owner', counted.actionID),
-    helper: await ctx.readResult('helper', counted.actionID),
-  };
-
-  expect(reads).toMatchObject({
-    owner: {
-      value: {
-        result: {
-          kind: 'failed',
-          actionID: counted.actionID,
-          reason: 'only whoever asked for this may read it',
-        },
-      },
-    },
-    helper: { value: { result: { kind: 'done', value: { books: 3 }, isPrivate: true } } },
-  });
-});
-
-test('it offers nothing private to open once a private result was forgotten', async () => {
-  const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
-
-  await ctx.forget(counted.actionID);
-
   const read = await ctx.readResult('owner', counted.actionID);
 
-  expect(read).toMatchObject({ kind: 'done', value: { input: { kind: 'forgotten' } } });
-  expect(JSON.stringify(read)).not.toInclude('isPrivate');
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { result: counted, input: { kind: 'private' }, card: null },
+  });
 });
 
 test('it keeps a private input from everyone, the actor who asked too', async () => {

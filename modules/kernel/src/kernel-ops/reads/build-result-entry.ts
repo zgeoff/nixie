@@ -1,14 +1,19 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { PRIVATE_OPENED } from '../../act/constants.ts';
+import { parseActInput } from '../../act/parse-act-input.ts';
 import { parsePlainData } from '../../act/parse-plain-data.ts';
 import { readActionInput } from '../../act/read-action-input.ts';
 import { scrubJSON } from '../../act/scrub-json.ts';
 import type { ActionInput } from '../../act/types.ts';
 import type { JsonValue } from '../../core-tier/types.ts';
-import type { KernelOperationEntry, KernelOpsKit, KernelWriteTx } from '../../kernel-parts.ts';
+import type {
+  InstalledOperation,
+  KernelOperationEntry,
+  KernelOpsKit,
+  KernelWriteTx,
+} from '../../kernel-parts.ts';
 import type { ActionID, ActionResult, KernelOperations } from '../../types.ts';
-import { isPrivateResult } from '../decisions/is-private-result.ts';
 import { pickShownInput } from '../decisions/pick-shown-input.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
@@ -17,11 +22,8 @@ const DESCRIPTION = [
   'Reads what one past action was given and what it returned, by the ID that kernel.activity lists.',
   'result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which.',
   'input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged.',
-  'A private result reads only to the actor who asked for the action, and a private input to nobody.',
-  'With showPrivate, {{ owner.name }} reads both, with the card that waits, private lines and all, and nixie notes when they did.',
+  'With showPrivate, {{ owner.name }} reads a private input, with the card that waits, private lines and all, and nixie notes when they did.',
 ].join(' ');
-
-const ONLY_WHOEVER_ASKED = 'only whoever asked for this may read it';
 
 export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.result'] = {
@@ -40,7 +42,6 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         .selectFrom('kernel_actions')
         .select([
           'operation',
-          'actor_id',
           'started_event_id',
           'input_event_id',
           'settled_event_id',
@@ -66,7 +67,6 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
       });
 
       const installed = kit.context.operations.get(row.operation);
-      const isAsker = row.actor_id === tx.action.actor.id;
       const mayBePrivate = installed === undefined || installed.operation.isPrivate !== undefined;
 
       const hasPrivateLine = await readHasPrivateLine(kit, ktx, {
@@ -79,7 +79,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       const closed = pickShownInput({
         input: given.input,
-        result,
+        isJudgedPublic: isJudgedPublic(installed, given.input, result),
         isSummaryPrivate: row.described_event_id === null ? null : row.is_summary_private === 1,
         mayBePrivate,
         hasPrivateLine,
@@ -98,9 +98,7 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         ? await kit.parts().questions.readPrivateCard(ktx, request.actionID)
         : null;
 
-      const isClosed = result !== null && isPrivateResult(result);
-
-      if (opened !== null || (isOpening && !isAsker && isClosed)) {
+      if (opened !== null) {
         await tx.append({
           kind: PRIVATE_OPENED,
           subject: { type: 'kernel.action', id: request.actionID },
@@ -115,30 +113,15 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
           ? { kind: shown.kind, value: scrubValue(shown.value, ktx.scrubText) }
           : shown;
 
-      if (result === null || isAsker || isOpening || !isClosed) {
-        const heldBy =
-          result?.kind === 'sending' ? await kit.parts().sends.readHeldBy(ktx, result.sendID) : [];
+      const heldBy =
+        result?.kind === 'sending' ? await kit.parts().sends.readHeldBy(ktx, result.sendID) : [];
 
-        const standing =
-          result?.kind === 'sending' && heldBy.length > 0 ? { ...result, heldBy } : result;
+      const standing =
+        result?.kind === 'sending' && heldBy.length > 0 ? { ...result, heldBy } : result;
 
-        const shownResult = standing === null ? null : scrubResultValue(standing, ktx.scrubText);
+      const shownResult = standing === null ? null : scrubResultValue(standing, ktx.scrubText);
 
-        return { kind: 'done', value: { result: shownResult, input, card } };
-      }
-
-      return {
-        kind: 'done',
-        value: {
-          result: {
-            kind: 'failed',
-            actionID: request.actionID,
-            reason: ONLY_WHOEVER_ASKED,
-          },
-          input,
-          card,
-        },
-      };
+      return { kind: 'done', value: { result: shownResult, input, card } };
     },
   };
 
@@ -178,6 +161,28 @@ async function readHasPrivateLine(
   return drawn.description.kind === 'failed'
     ? given.isWaiting || !given.keptWords
     : drawn.description.value.fields.some((line) => line.isPrivate === true);
+}
+
+// Whether a done action's operation says that it is not private. What the operation can't judge, such
+// as a value its schema no longer takes, is not known to be public.
+function isJudgedPublic(
+  installed: InstalledOperation | undefined,
+  input: ActionInput,
+  result: ActionResult | null,
+): boolean {
+  if (installed === undefined || input.kind !== 'present' || result?.kind !== 'done') {
+    return false;
+  }
+
+  const operation = installed.operation;
+  const given = parseActInput(operation, input.value);
+  const returned = operation.output.safeParse(result.value);
+
+  return (
+    given.kind === 'parsed' &&
+    returned.success &&
+    operation.isPrivate?.(given.value, returned.data) !== true
+  );
 }
 
 // A field name can be a word the user chose, so the names in a value are scrubbed too.

@@ -435,7 +435,8 @@ interface OperationFields<
     readonly output?: readonly (Output extends unknown ? keyof Output & string : never)[];
   };
 
-  // A private result is shown only to the actor who asked, never in a broad activity listing.
+  // Whether the action's summary reads only to the actor who asked, and its input to nobody until the
+  // user opens it. Its result reads the same either way.
   readonly isPrivate?: (input: Input, output: Output) => boolean;
 }
 

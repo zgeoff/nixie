@@ -62,10 +62,7 @@ function buildShownEdit(
     : { ...named, value: scrubJSON(edit.value, options.scrubText) };
 }
 
-// Whether every line of the action is as private as what it returned.
+// Whether nothing says that the action's words are public.
 function isClosed(result: ActionResult, options: ShownEditsOptions): boolean {
-  return (
-    isMatching({ isPrivate: true }, result) ||
-    (options.mayBePrivate && !isMatching({ kind: P.union('done', 'sending', 'sent') }, result))
-  );
+  return options.mayBePrivate && !isMatching({ kind: P.union('done', 'sending', 'sent') }, result);
 }

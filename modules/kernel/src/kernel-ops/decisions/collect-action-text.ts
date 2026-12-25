@@ -6,7 +6,6 @@ import { parseOrNull } from '../../act/parse-or-null.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
-import { isPrivateResult } from './is-private-result.ts';
 
 export interface ActionTextFacts {
   // The settled payload, or null when the log no longer holds the result.
@@ -54,9 +53,7 @@ function collectResultText(facts: ActionTextFacts): string[] {
     return [];
   }
 
-  const result = stored.result;
-
-  return isPrivateResult(result) && !facts.isAsker ? [] : collectScrubbedText(result);
+  return collectScrubbedText(stored.result);
 }
 
 // Only the parts the kernel scrubs as they come from a feature, an outside service or the user.

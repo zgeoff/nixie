@@ -84,10 +84,10 @@ export async function startThreadFilesHost() {
     broken,
 
     // Asks in job to collect the pictures, ends job, and approves the question once it has ended.
-    approveLate: async (pictures: readonly string[], isPrivate: boolean) => {
+    approveLate: async (pictures: readonly string[]) => {
       const cause = [{ type: 'threads.thread', id: 'job' }] as const;
 
-      const asked = await act(assistant, cause, 'post.collect', { pictures, isPrivate });
+      const asked = await act(assistant, cause, 'post.collect', { pictures });
 
       invariant(asked.kind === 'asked', `the collection ended ${asked.kind}`);
 
@@ -308,7 +308,7 @@ function buildPost(broken: BrokenWait[]) {
   });
 
   const impact = { changesData: true, undoable: true, destinations: [], widensAccess: false };
-  const collectInput = z.object({ pictures: z.array(z.string()), isPrivate: z.boolean() });
+  const collectInput = z.object({ pictures: z.array(z.string()) });
   const collected = z.object({ pictures: z.array(field.file()) });
 
   const feature = post.feature({
@@ -319,7 +319,6 @@ function buildPost(broken: BrokenWait[]) {
         output: collected,
         impact: () => impact,
         describe: () => ({ sentence: 'Collect the pictures', fields: [] }),
-        isPrivate: (input) => input.isPrivate,
         apply: (_tx, input) => {
           if (input.pictures.length === 0) {
             throw new Error('the shelf at the harbour is bare');

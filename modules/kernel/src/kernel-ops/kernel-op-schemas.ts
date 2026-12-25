@@ -70,7 +70,7 @@ const userEdit = z.object({
 const edits = z.array(userEdit).exactOptional();
 
 const actionResult = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, isPrivate, edits }),
+  z.object({ kind: z.literal('done'), actionID, value: z.unknown(), sources, edits }),
   z.object({
     kind: z.literal('refused'),
     actionID,
@@ -106,7 +106,6 @@ const actionResult = z.discriminatedUnion('kind', [
     actionID,
     sendID,
     sources,
-    isPrivate,
     heldBy: z.array(hold).exactOptional(),
     edits,
   }),
@@ -115,7 +114,6 @@ const actionResult = z.discriminatedUnion('kind', [
     actionID,
     outcome,
     sources,
-    isPrivate,
     edits,
   }),
   z.object({ kind: z.literal('invalid'), issues }),

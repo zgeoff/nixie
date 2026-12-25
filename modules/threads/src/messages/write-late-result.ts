@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
-import { buildSharedResult } from './build-shared-result.ts';
 import { writeDelivery } from './write-delivery.ts';
 import type { DeliveryFacts } from './write-delivery.ts';
 
@@ -61,7 +60,7 @@ export async function writeLateResult(
       value: {
         key: isActed ? stepKey : null,
         operation: notice.operation,
-        result: toPlain(buildSharedResult(result)),
+        result: toPlain(result),
         ...(question === undefined ? {} : { question: toPlain(question) }),
         ...(later === undefined ? {} : { later: toPlain(later) }),
       },
@@ -119,7 +118,7 @@ async function writeResultFiles(
 ): Promise<void> {
   const result = notice.result;
 
-  if (result.kind !== 'done' || result.isPrivate === true) {
+  if (result.kind !== 'done') {
     return;
   }
 

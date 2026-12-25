@@ -24,24 +24,15 @@ test('it names each private edit with no value, and cuts a secret out of the oth
   });
 });
 
-test.each<{ name: string; result: ActionResult; mayBePrivate: boolean }>([
-  {
-    name: 'a private result',
-    result: { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: null, isPrivate: true },
+test('it gives no value of an edit beside a denial of an operation that may be private', () => {
+  const denied: ActionResult = {
+    kind: 'denied',
+    actionID: toTagged<ActionID>('a-1'),
+    reason: { text: 'no', credits: [] },
+  };
+
+  const shown = addEdits(denied, [{ path: ['text'], label: 'Text', value: 'a surprise' }], {
     mayBePrivate: true,
-  },
-  {
-    name: 'a denial of an operation that may be private',
-    result: {
-      kind: 'denied',
-      actionID: toTagged<ActionID>('a-1'),
-      reason: { text: 'no', credits: [] },
-    },
-    mayBePrivate: true,
-  },
-])('it gives no value of an edit beside $name', (row) => {
-  const shown = addEdits(row.result, [{ path: ['text'], label: 'Text', value: 'a surprise' }], {
-    mayBePrivate: row.mayBePrivate,
     scrubText: (text) => text,
   });
 
@@ -49,7 +40,7 @@ test.each<{ name: string; result: ActionResult; mayBePrivate: boolean }>([
   expect(JSON.stringify(shown)).not.toInclude('a surprise');
 });
 
-test('it gives the value of an edit beside a public result of an operation that may be private', () => {
+test('it gives the value of an edit beside a done result of an operation that may be private', () => {
   const shown = addEdits(
     { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: null },
     [{ path: ['text'], label: 'Text', value: 'a list' }],

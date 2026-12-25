@@ -101,13 +101,13 @@ test.each([
 
 test.each([
   ['the actor who asked', true, ['Lend diary.', 'diary']],
-  ['another actor', false, []],
+  ['another actor, with no word of its summary', false, ['diary']],
 ])('#collectActionText collects a private action for %s', (_name, isAsker, expected) => {
   expect(
     collectActionText({
       settled: {
         kind: 'present',
-        payload: { result: { kind: 'done', actionID: 'a-1', value: 'diary', isPrivate: true } },
+        payload: { result: { kind: 'done', actionID: 'a-1', value: 'diary' } },
       },
       described: { kind: 'present', payload: { sentence: 'Lend diary.', fields: [] } },
       isSummaryPrivate: true,

@@ -240,7 +240,7 @@ async function setupTest() {
   };
 }
 
-test('it keeps the sources and privacy of a send that answers within the wait', async () => {
+test('it keeps the sources of a send that answers within the wait', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
 
@@ -253,11 +253,10 @@ test('it keeps the sources and privacy of a send that answers within the wait', 
     actionID: expect.any(String),
     outcome: { kind: 'done', sent: null, confirmedBy: null },
     sources: [board.subject],
-    isPrivate: true,
   });
 });
 
-test('it keeps the sources and privacy of a late outcome across a restart', async () => {
+test('it keeps the sources of a late outcome across a restart', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
   const sending = await ctx.post('north', board.eventID, 0);
@@ -278,7 +277,6 @@ test('it keeps the sources and privacy of a late outcome across a restart', asyn
         actionID: sending.actionID,
         outcome: { kind: 'done', sent: null, confirmedBy: null },
         sources: [{ type: 'post.board', id: board.subject.id }],
-        isPrivate: true,
       },
     },
   });

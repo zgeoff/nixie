@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { FeatureKit } from '@heynixie/kernel';
 import { z } from 'zod';
+import { collectCalls } from '../reads/collect-calls.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { isWordedKind } from '../turn/is-worded-kind.ts';
@@ -8,7 +9,6 @@ import { pickWords } from '../turn/pick-words.ts';
 import { TRANSCRIPT_WORDED_KINDS, readPayloads } from '../turn/read-payloads.ts';
 import type { Opened } from '../turn/types.ts';
 import type { LoopScope, TranscriptEntry } from '../types.ts';
-import { collectPrivateRecords } from './collect-private-records.ts';
 import { THREAD_INPUT } from './thread-input.ts';
 
 const DEFAULT_LIMIT = 200;
@@ -23,8 +23,7 @@ const TRANSCRIPT_ENTRY = z.strictObject({
 });
 
 // The newest records of one thread, with their words, so the owner can see what the assistant
-// read, used and answered, and why a turn ended. The assistant reads its transcript only in its
-// requests, so words a tool marked private read as null here, whoever asks.
+// read, used and answered, and why a turn ended.
 export function buildReadTranscript(kit: FeatureKit<LoopScope>) {
   return kit.operation({
     description: "Reads the newest records of a thread's transcript, oldest first.",
@@ -40,17 +39,20 @@ export function buildReadTranscript(kit: FeatureKit<LoopScope>) {
 
       const records = all.slice(-(input.limit ?? DEFAULT_LIMIT));
 
-      const payloads = await readPayloads(tx, records, TRANSCRIPT_WORDED_KINDS);
-
-      const hidden = collectPrivateRecords(all);
-
-      return done(
-        records.map((record) => {
-          const opened = hidden.has(record.eventID) ? undefined : payloads.get(record.eventID);
-
-          return toEntry(record, opened);
-        }),
+      // A forget of what a tool use read erases its result alone, and the input is part of the same call.
+      const forgottenInputs = new Set(
+        collectCalls(all).flatMap((call) =>
+          call.ended?.erased === true ? [call.input.eventID] : [],
+        ),
       );
+
+      const payloads = await readPayloads(
+        tx,
+        records.filter((record) => !forgottenInputs.has(record.eventID)),
+        TRANSCRIPT_WORDED_KINDS,
+      );
+
+      return done(records.map((record) => toEntry(record, payloads.get(record.eventID))));
     },
   });
 }

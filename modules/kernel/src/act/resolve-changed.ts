@@ -18,10 +18,6 @@ export async function resolveChanged(
   ktx: KernelReadTx | KernelWriteTx,
   done: DoneResult,
 ): Promise<DoneResult> {
-  if (done.isPrivate === true) {
-    return done;
-  }
-
   try {
     const changed = await readChangedText(deps, ktx, done.actionID);
 

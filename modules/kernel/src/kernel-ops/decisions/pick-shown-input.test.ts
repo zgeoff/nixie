@@ -1,26 +1,18 @@
 import { expect, test } from 'bun:test';
-import { toTagged } from '@zgeoff/std';
-import type { ActionID } from '../../types.ts';
 import { pickShownInput } from './pick-shown-input.ts';
 import type { InputFacts } from './pick-shown-input.ts';
 
 function setupTest() {
-  const actionID = toTagged<ActionID>('a-1');
-
   // An action the operation could have marked private, of which nothing says that it did or did not.
   const unknown: InputFacts = {
     input: { kind: 'present', value: { title: 'Tulips' } },
-    result: null,
+    isJudgedPublic: false,
     isSummaryPrivate: null,
     mayBePrivate: true,
     hasPrivateLine: false,
   };
 
-  return {
-    pick: (facts: Partial<InputFacts>) => pickShownInput({ ...unknown, ...facts }),
-    done: { kind: 'done', actionID, value: null } as const,
-    lost: { kind: 'failed', actionID, reason: 'its result expired' } as const,
-  };
+  return { pick: (facts: Partial<InputFacts>) => pickShownInput({ ...unknown, ...facts }) };
 }
 
 test('it closes an input while nothing says whether the action is private', () => {
@@ -29,31 +21,25 @@ test('it closes an input while nothing says whether the action is private', () =
   expect(ctx.pick({})).toStrictEqual({ kind: 'private' });
 });
 
-test('it closes the input of a private action whose result is lost', () => {
+test('it closes the input of an action with a private summary', () => {
   const ctx = setupTest();
 
-  expect(ctx.pick({ result: ctx.lost, isSummaryPrivate: true })).toStrictEqual({ kind: 'private' });
+  expect(ctx.pick({ isSummaryPrivate: true })).toStrictEqual({ kind: 'private' });
 });
 
-test('it closes the input of a done action whose result is marked private', () => {
+test('it opens the input of a done action that its operation judges public', () => {
   const ctx = setupTest();
 
-  expect(ctx.pick({ result: { ...ctx.done, isPrivate: true } })).toStrictEqual({ kind: 'private' });
-});
-
-test('it opens the input of a done action with no private mark', () => {
-  const ctx = setupTest();
-
-  expect(ctx.pick({ result: ctx.done })).toStrictEqual({
+  expect(ctx.pick({ isJudgedPublic: true })).toStrictEqual({
     kind: 'present',
     value: { title: 'Tulips' },
   });
 });
 
-test('it opens the input of a public action whose result is lost', () => {
+test('it opens the input of an action with a public summary', () => {
   const ctx = setupTest();
 
-  expect(ctx.pick({ result: ctx.lost, isSummaryPrivate: false })).toStrictEqual({
+  expect(ctx.pick({ isSummaryPrivate: false })).toStrictEqual({
     kind: 'present',
     value: { title: 'Tulips' },
   });
@@ -72,7 +58,7 @@ test('it closes the input of a public action with a private line', () => {
   const ctx = setupTest();
 
   expect(
-    ctx.pick({ result: ctx.done, isSummaryPrivate: false, hasPrivateLine: true }),
+    ctx.pick({ isJudgedPublic: true, isSummaryPrivate: false, hasPrivateLine: true }),
   ).toStrictEqual({ kind: 'private' });
 });
 

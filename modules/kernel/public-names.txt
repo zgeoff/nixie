@@ -25,7 +25,6 @@
 @heynixie/kernel ActionResult.heldBy.reason
 @heynixie/kernel ActionResult.heldBy.sinceMs
 @heynixie/kernel ActionResult.heldBy.subject
-@heynixie/kernel ActionResult.isPrivate
 @heynixie/kernel ActionResult.issues
 @heynixie/kernel ActionResult.kind
 @heynixie/kernel ActionResult.note

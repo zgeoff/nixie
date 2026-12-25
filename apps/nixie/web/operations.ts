@@ -1262,7 +1262,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1370,7 +1369,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -1416,7 +1414,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1481,7 +1478,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1589,7 +1585,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -1635,7 +1630,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1841,7 +1835,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1949,7 +1942,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -1995,7 +1987,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -2334,7 +2325,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged. A private result reads only to the actor who asked for the action, and a private input to nobody. With showPrivate, {{ owner.name }} reads both, with the card that waits, private lines and all, and nixie notes when they did.
+    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged. With showPrivate, {{ owner.name }} reads a private input, with the card that waits, private lines and all, and nixie notes when they did.
     // effects: kernel.result
     readonly 'kernel.result': {
       readonly input: {
@@ -2351,7 +2342,6 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
@@ -2459,7 +2449,6 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly heldBy?: readonly {
                 readonly subject: {
                   readonly type: string;
@@ -2505,7 +2494,6 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
@@ -7191,7 +7179,6 @@ declare module '@heynixie/contract' {
           // field: file
           readonly fileID: string;
         }[];
-        readonly isPrivate: boolean;
       };
       readonly refusal: never;
     };

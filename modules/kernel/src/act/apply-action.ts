@@ -65,15 +65,15 @@ interface Done {
   readonly kind: 'done';
   readonly value: unknown;
   readonly sources: readonly SubjectRef[];
-  readonly privacy: { readonly isPrivate?: true };
+  readonly isSummaryPrivate: boolean;
 }
 
 // An apply that returned its send. Its value comes with the answer. Until the output can say whether
-// it is private, an operation that may be private counts as private.
+// the summary is private, that of an operation that may keep it private counts as private.
 interface Waiting {
   readonly kind: 'waiting';
   readonly sources: readonly SubjectRef[];
-  readonly privacy: { readonly isPrivate?: true };
+  readonly isSummaryPrivate: boolean;
 }
 
 // A refusal, or a result read from a subject a forget erased while the action ran.
@@ -156,8 +156,8 @@ export async function applyAction(
           touched: collectTouched({ reads: uses, writes: wrote }),
         });
 
-  // An action that returned no output can't say its result is private, so an operation that may
-  // keep its result private keeps these words private too.
+  // An action that returned no output can't say whether its summary is private, so an operation that
+  // may keep it private does.
   const mayBePrivate = request.installed.operation.isPrivate !== undefined;
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
@@ -261,7 +261,7 @@ export async function applyAction(
     drawn = await drawDescription(deps, ktx.tx, request);
   }
 
-  await keepWords(applied.privacy.isPrivate === true, writes);
+  await keepWords(applied.isSummaryPrivate, writes);
 
   const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
@@ -305,7 +305,7 @@ async function runApply(
     return {
       kind: 'waiting',
       sources: collectTouched(touched),
-      privacy: operation.isPrivate === undefined ? {} : { isPrivate: true },
+      isSummaryPrivate: operation.isPrivate !== undefined,
     };
   }
 
@@ -316,13 +316,12 @@ async function runApply(
   }
 
   const sources = collectSources(installed, applied.value, touched);
-  const isPrivate = operation.isPrivate?.(request.value, applied.value) === true;
 
   return {
     kind: 'done',
     value: applied.value,
     sources,
-    privacy: isPrivate ? { isPrivate: true } : {},
+    isSummaryPrivate: operation.isPrivate?.(request.value, applied.value) === true,
   };
 }
 
@@ -450,22 +449,10 @@ function buildAppliedResult(
   sendID: SendID | undefined,
 ): SettledResult {
   if (applied.kind === 'done') {
-    return {
-      kind: 'done',
-      actionID,
-      value: applied.value,
-      sources: applied.sources,
-      ...applied.privacy,
-    };
+    return { kind: 'done', actionID, value: applied.value, sources: applied.sources };
   }
 
   invariant(sendID !== undefined, 'only tx.send gives an apply what it returns for a send');
 
-  return {
-    kind: 'sending',
-    actionID,
-    sendID,
-    sources: applied.sources,
-    ...applied.privacy,
-  };
+  return { kind: 'sending', actionID, sendID, sources: applied.sources };
 }

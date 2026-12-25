@@ -67,7 +67,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly value: Output;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
 
       // The words of what the action changed: its input's content fields, as it ran. Left out when
@@ -118,7 +117,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly sendID: SendID;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
 
       // What keeps it waiting as this reply is made, which no record keeps.
       readonly heldBy?: readonly Hold[];
@@ -129,7 +127,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly outcome: Outcome<Sent>;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }

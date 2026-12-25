@@ -15,7 +15,6 @@ import type {
   Operation,
   ReadTx,
 } from '../../types.ts';
-import { buildSharedAnswerResult } from '../decisions/build-shared-answer-result.ts';
 import { ANSWER_ONLY_IMPACT } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { readAnswerImpact } from './read-answer-impact.ts';
@@ -102,7 +101,7 @@ async function runAnswer(
     result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
 
   return {
-    applied: { kind: 'done', value: buildSharedAnswerResult(result) },
+    applied: { kind: 'done', value: result },
     sources: [...sources, ...drawnOn],
     ...(canRetry ? { canRetry } : {}),
   };

@@ -22,7 +22,7 @@ export interface GardenView {
 }
 
 // A feature for the kernel operations' tests: garden.plant plants a named bed, marks a bed named
-// "gate" as widening access, and keeps a secret bed's result private.
+// "gate" as widening access, and keeps a secret bed's summary private.
 export function buildTestGarden(view: GardenView) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',

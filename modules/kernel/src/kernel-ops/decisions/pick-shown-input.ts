@@ -1,15 +1,14 @@
 import { match } from 'ts-pattern';
 import type { ActionInput } from '../../act/types.ts';
-import type { ActionResult, KernelOperations, OutputOf } from '../../types.ts';
-import { isPrivateResult } from './is-private-result.ts';
+import type { KernelOperations, OutputOf } from '../../types.ts';
 
 type ShownInput = OutputOf<KernelOperations['kernel.result']>['input'];
 
 export interface InputFacts {
   readonly input: ActionInput;
 
-  // null while the action has not ended
-  readonly result: ActionResult | null;
+  // whether the action is done, and its operation says of what it returned that it is not private
+  readonly isJudgedPublic: boolean;
 
   // whether the words the action was described with are private; null when it kept none
   readonly isSummaryPrivate: boolean | null;
@@ -43,9 +42,5 @@ function isKnownPublic(facts: InputFacts): boolean {
     return false;
   }
 
-  if (facts.result !== null && isPrivateResult(facts.result)) {
-    return false;
-  }
-
-  return !facts.mayBePrivate || facts.isSummaryPrivate === false || facts.result?.kind === 'done';
+  return !facts.mayBePrivate || facts.isSummaryPrivate === false || facts.isJudgedPublic;
 }

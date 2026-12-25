@@ -74,7 +74,7 @@ const settledClear = z.object({
   reach: z.array(z.string()).optional(),
 });
 
-// The operation may keep its result from everyone but the actor who asked, so its summary too.
+// isPrivate keeps the action's summary from everyone but the actor who asked.
 const describedClear = z.object({
   isPrivate: z.boolean().optional(),
   hasPrivateLine: z.literal(true).optional(),

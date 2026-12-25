@@ -3,6 +3,7 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, QuestionID, Ruling } from '../../types.ts';
@@ -293,7 +294,7 @@ test('#kernel.answer rejects without asking the policy about the held action', a
   });
 });
 
-test('#kernel.answer withholds the value of a private result from the answer', async () => {
+test('#kernel.answer returns what a private action it ran gave back', async () => {
   const ctx = await setupTest();
   const held = await ctx.askToPlant('herbs', true);
 
@@ -310,10 +311,47 @@ test('#kernel.answer withholds the value of a private result from the answer', a
     result: {
       kind: 'done',
       actionID: held.asked.actionID,
-      value: null,
+      value: { bedID: expect.any(String), name: 'herbs' },
       sources: expect.any(Array),
-      isPrivate: true,
     },
+  });
+});
+
+test.each([
+  {
+    name: 'the action it ran',
+    pick: (actionID: string) => ({ type: 'kernel.action', id: actionID }),
+  },
+  {
+    name: 'what the action wrote',
+    pick: (_actionID: string, bedID: string) => ({ type: 'garden.bed', id: bedID }),
+  },
+])('#kernel.answer keeps no copy of a private result once $name is forgotten', async (row) => {
+  const ctx = await setupTest();
+  const held = await ctx.askToPlant('herbs', true);
+
+  const answered = await ctx.capability.act('kernel.answer', {
+    questionID: held.question.id,
+    choice: 'approve',
+    seenDescriptionVersion: held.version,
+  });
+
+  invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  invariant(answered.value.kind === 'answered', `the plant ran, got ${answered.value.kind}`);
+  invariant(answered.value.result.kind === 'done', 'the plant is done');
+
+  const planted = z.object({ bedID: z.string() }).parse(answered.value.result.value);
+
+  await ctx.capability.act('kernel.forget', {
+    subject: row.pick(held.asked.actionID, planted.bedID),
+  });
+
+  const kept = await ctx.host.readActionPayloads(answered.actionID);
+
+  expect(kept.settled).toStrictEqual({
+    kind: 'erased',
+    erasedAtMs: expect.any(Number),
+    why: 'forget',
   });
 });
 

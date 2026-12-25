@@ -72,7 +72,6 @@ const HOLD = { subject: { type: 'kernel.all', id: 'everything' }, sinceMs: 1 };
 const RESULTS: Readonly<Record<string, ActionResult>> = {
   done: { kind: 'done', actionID: ACTION, value: VALUE },
   'done, with nothing': { kind: 'done', actionID: ACTION, value: undefined },
-  'done, private': { kind: 'done', actionID: ACTION, value: VALUE, isPrivate: true },
   'done, and it can not be shown': {
     kind: 'done',
     actionID: ACTION,

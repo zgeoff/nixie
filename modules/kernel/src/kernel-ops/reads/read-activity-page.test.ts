@@ -430,7 +430,7 @@ test('it never finds a word of a result a forget erased', async () => {
   expect(page.records).toStrictEqual([]);
 });
 
-test("it matches a private action's words only for the actor who asked for it", async () => {
+test("it matches a private action's result for everybody, and its summary only for the actor who asked", async () => {
   const ctx = await setupTest();
 
   await ctx.as('owner').act('shelf.lend', { title: 'diary of a year', reader: 'Okafor' });
@@ -448,11 +448,11 @@ test("it matches a private action's words only for the actor who asked for it", 
 
   expect(found).toStrictEqual({
     owner: [['shelf.lend'], ['shelf.lend']],
-    helper: [[], []],
+    helper: [['shelf.lend'], []],
   });
 });
 
-test('it matches why an action failed for everybody, though its operation keeps its results private', async () => {
+test('it matches why an action failed for everybody, though its operation keeps its summary private', async () => {
   const ctx = await setupTest();
 
   await ctx.as('owner').act('shelf.peek', { shelf: 'locked' });

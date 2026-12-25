@@ -107,7 +107,7 @@ test('it brings a late result to the thread that started the one that ended, and
   const kept = await ctx.paint('job');
 
   await ctx.forgetFile(gone);
-  await ctx.approveLate([gone, kept], false);
+  await ctx.approveLate([gone, kept]);
 
   const transcript = await ctx.readHomeTranscript();
 
@@ -126,7 +126,7 @@ test('it opens no file of a late result that the thread which acted could not op
   const ctx = await setupTest();
   const picture = await ctx.upload('wren.png');
 
-  await ctx.approveLate([picture], false);
+  await ctx.approveLate([picture]);
 
   const transcript = await ctx.readHomeTranscript();
   const name = await ctx.readName('home', picture);
@@ -137,25 +137,10 @@ test('it opens no file of a late result that the thread which acted could not op
   });
 });
 
-test('it keeps what a private late result returned out of the message, and opens none of its files', async () => {
-  const ctx = await setupTest();
-  const picture = await ctx.paint('job');
-
-  await ctx.approveLate([picture], true);
-
-  const transcript = await ctx.readHomeTranscript();
-  const name = await ctx.readName('home', picture);
-
-  expect({ transcript, name }).toStrictEqual({
-    transcript: ['late of another thread: {"kind":"done","value":null}', 'ok'],
-    name: null,
-  });
-});
-
-test('it says in the message why a private call failed once you approved it', async () => {
+test('it says in the message why a call failed once you approved it', async () => {
   const ctx = await setupTest();
 
-  await ctx.approveLate([], true);
+  await ctx.approveLate([]);
 
   const stored = await ctx.readStoredMessages();
 
