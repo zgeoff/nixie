@@ -7,7 +7,7 @@ import { getStepEnv } from '../lib/get-step-env.ts';
 // Pulls each image with no sign-in, as a deployment does, and fails when one doesn't pull. A registry
 // makes each new package private, so the first release of an image fails here until you open it.
 async function runCLI(): Promise<void> {
-  const images = ['CODE', 'BACKUP', 'NIXIE'].map((name) => getStepEnv(process.env, name));
+  const images = ['CODE', 'DRAW', 'BACKUP', 'NIXIE'].map((name) => getStepEnv(process.env, name));
   const signedOut = mkdtempSync(join(tmpdir(), 'nixie-signed-out-'));
 
   try {

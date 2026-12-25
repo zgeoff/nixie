@@ -28,7 +28,10 @@ const keyMount = '/run/secrets/nixie-root-key';
 
 // Drives the image named by NIXIE_IMAGE through install, start, restart, serving and its refusals on
 // a throwaway volume and folder, and exits 1 with one line per expectation it missed.
-async function runImageCheck(image: string, codeImage: string): Promise<number> {
+async function runImageCheck(
+  image: string,
+  sandboxImages: Readonly<Record<string, string>>,
+): Promise<number> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-image-'));
   const volume = `nixie-image-check-${crypto.randomUUID()}`;
 
@@ -77,7 +80,7 @@ async function runImageCheck(image: string, codeImage: string): Promise<number> 
       wrongKey,
       missingKey,
       sandboxManifest,
-      codeImage,
+      sandboxImages,
       encoderCheck,
       served,
     });
@@ -213,15 +216,19 @@ if (import.meta.main) {
 
   if (image === undefined || image === '') {
     console.error(
-      'usage: NIXIE_IMAGE=<image reference> [CODE_IMAGE=<image reference>] bun run-image-check.ts',
+      'usage: NIXIE_IMAGE=<image reference> [CODE_IMAGE=<image reference>] [RENDER_IMAGE=<image reference>] bun run-image-check.ts',
     );
 
     process.exit(2);
   }
 
-  const codeImage = process.env['CODE_IMAGE'] ?? '';
+  const code = process.env['CODE_IMAGE'] ?? '';
+  const draw = process.env['RENDER_IMAGE'] ?? '';
 
-  const exitCode = await runImageCheck(image, codeImage);
+  const exitCode = await runImageCheck(image, {
+    ...(code === '' ? {} : { code }),
+    ...(draw === '' ? {} : { draw }),
+  });
 
   process.exit(exitCode);
 }

@@ -47,6 +47,10 @@ export interface NixieModelSettings {
   // the sandbox image the model's code runs in, pinned by its digest; null offers the model no code
   // tools
   readonly codeImage: string | null;
+
+  // the sandbox image that draws previews of a screen and unpacks a widget's packages, pinned by its
+  // digest; null draws none and takes none
+  readonly renderImage: string | null;
 }
 
 export type PickedModelSettings =
@@ -74,6 +78,7 @@ const HOME_ONLY = [
 export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
   const api = settings.NIXIE_MODEL_API;
   const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
+  const renderImage = settings.NIXIE_RENDER_IMAGE ?? null;
   const picked = pickHomeModels(settings);
 
   if (picked.kind === 'invalid') {
@@ -87,6 +92,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
     image: String(settings.NIXIE_MODEL_IMAGE),
     codeImage,
+    renderImage,
   };
 
   if (api === undefined) {
@@ -95,7 +101,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     const hasHost =
       settings.NIXIE_IMPD_URL !== undefined || settings.NIXIE_IMPD_TOKEN_PATH !== undefined;
 
-    // A release's image names both sandbox images itself, so an image alone asks for no model.
+    // A release's image names every sandbox image itself, so an image alone asks for no model.
     if (!hasHost) {
       return { kind: 'none' };
     }

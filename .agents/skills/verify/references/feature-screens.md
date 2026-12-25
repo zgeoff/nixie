@@ -1,0 +1,63 @@
+# screens
+
+The assistant can put a text or a picture on a screen, such as a tablet on the wall. A wall screen
+signs in with a code from the Screens page, and it can show, tap, switch itself on or off and sign
+out. Each browser the user is signed in to is a screen too.
+
+## Sub-features
+
+- screens-page: `/screens` lists each screen by its name. The user's own says "This browser", and
+  each other one has "Remove".
+- add: "Get a code" shows a code that signs a wall screen in, once.
+- wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
+  "Switch on screen". Every other address shows the same page there.
+- buttons: after a touch or a pointer move, "Full screen", "Switch off screen" and "Sign out" show
+  for 4 seconds. In the user's own browser "Close" shows too.
+- own-screen: "Screen" in the main navigation, at `/my-screen`, draws the user's own screen inside
+  the app.
+- show: a text or a picture covers the screen for its minutes, then what was there comes back.
+- preview: the assistant gets a picture of a screen. Can't be driven: the test build has no image
+  that draws, so the assistant hears that there is no picture.
+
+## How a user reaches it
+
+- Open "Screens" in the main navigation, press "Get a code", and type the code at nixie's address in
+  the browser on the wall.
+- Open "Screen" in the main navigation, or go to `/screen` to fill the window.
+
+## How to drive it
+
+The browser holds one session at a time, so use it as the user first, and then as the wall screen.
+Get a code and read it:
+
+```wringer
+bun verify browser goto /screens
+bun verify browser click --role button --name 'Get a code'
+bun verify browser snapshot --until-text 'It works once'
+```
+
+Run `browser reset`, open `/screen`, type the code into "Enrolment code" and a name such as
+`Kitchen wall` into "Device name", and press "Enrol". Then switch the screen on, queue a call that
+shows a text on it, and start the turn with a message that needs no page:
+
+```wringer
+bun verify browser click --role button --name 'Switch on screen'
+bun verify action script-reply --text 'Shown.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_show","input":{"screenID":{"from":"screens_list","where":{"name":"Kitchen wall"},"field":"screenID"},"markdown":"# Tea is ready","minutes":5}}]}'
+bun verify action post-message --text 'Tell the kitchen that tea is ready.'
+bun verify browser snapshot --until-text 'Tea is ready'
+bun verify action advance-clock --minutes 6
+```
+
+To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
+`Remove Kitchen wall`, then "Remove it".
+
+## Gotchas
+
+- nixie answers its live connections at `localhost` alone, so another name for the test build shows
+  "Connecting to nixie…" for good.
+- nixie refuses to show anything on a screen that is off, and only a press on the screen itself
+  switches it on.
+- The buttons of `/screen` go after 4 seconds, so hover over the page just before you press one.
+  When a widget covers the page, hover by the ref of something inside the widget, because no other
+  locator looks inside it.
+- A screen counts as online for 60 seconds after its last tab closes.

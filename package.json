@@ -92,6 +92,7 @@
     "ci:release:publish-release-json": "bun scripts/release/publish-release-json.ts",
     "ci:release:tag-images": "bun scripts/release/tag-images.ts",
     "ci:release:write-release-notes": "bun scripts/release/write-release-notes.ts",
+    "ci:images:check-draw-image": "rig docker apps/nixie/src/screens/read-drawing-page.docker.test.ts",
     "ci:images:check-encoder": "bun test adapters/encoder-onnx/src/check-onnx-encoder.test.ts adapters/encoder-onnx/src/start-onnx-encoder.test.ts apps/nixie/src/run-nixie-command.test.ts",
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",

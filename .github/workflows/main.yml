@@ -213,7 +213,22 @@ jobs:
           IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-image-size code
 
-      # after the code image, whose digest it carries as the default of NIXIE_CODE_IMAGE
+      - name: Build the image that draws previews
+        id: draw
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-draw
+          dockerfile: guests/draw/Dockerfile
+          cache-scope: draw
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the size of the image that draws previews
+        env:
+          IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size draw
+
+      # after the two sandbox images, whose digests it carries as the defaults of NIXIE_CODE_IMAGE and
+      # NIXIE_RENDER_IMAGE
       - name: Build the nixie image
         id: nixie
         uses: ./.github/actions/build-image
@@ -221,7 +236,9 @@ jobs:
           repository: localhost:5000/nixie
           dockerfile: apps/nixie/Dockerfile
           cache-scope: nixie
-          build-args: CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+          build-args: |
+            CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+            RENDER_IMAGE=localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
 
       # within its budget in scripts/images/image-size-budgets.ts
       - name: Check the nixie image size
@@ -233,6 +250,7 @@ jobs:
         env:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
           CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+          RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-nixie-image
 
       # the next step's tests skip themselves with no model, so this one fails when it copies none
@@ -257,6 +275,16 @@ jobs:
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
+
+      - name: Pull the image that draws previews
+        env:
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: docker pull "$NIXIE_RENDER_IMAGE"
+
+      - name: Draw a preview in the image that ships
+        env:
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:check-draw-image
 
       - name: Build the backup image
         id: backup

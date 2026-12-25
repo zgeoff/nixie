@@ -14,7 +14,7 @@ async function runCLI(): Promise<void> {
   const tag = getStepEnv(process.env, 'TAG');
   const version = getStepEnv(process.env, 'VERSION');
 
-  const images = ['NIXIE', 'BACKUP', 'CODE'].map((name) =>
+  const images = ['NIXIE', 'BACKUP', 'CODE', 'DRAW'].map((name) =>
     formatTaggedImage(getStepEnv(process.env, name), version),
   );
 

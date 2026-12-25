@@ -1,3 +1,4 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -50,6 +51,9 @@ type PlanSettings = Pick<
   | 'remindersMinGapMinutes'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'screensPackageRegistry'
+  | 'projectsProjectBytes'
+  | 'projectsTotalBytes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -199,6 +203,11 @@ export function pickNixieSettings(
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
+      ...toExactOptional({
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }

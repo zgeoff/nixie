@@ -49,6 +49,9 @@ export interface ImportPlan {
 }
 
 export interface ImportSettings {
+  // The stopped v1 data directory, for what a v1 feature kept in files beside its database.
+  readonly sourceDir: string;
+
   // The IANA zone the owner's v1 task schedules ran in, or null when v1 had none.
   readonly ownerZone: string | null;
 

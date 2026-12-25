@@ -3050,10 +3050,11 @@ test('it prints the images its sandboxes run from, with no store and no root key
     NIXIE_ROOT_KEY_PATH: '',
     NIXIE_MODEL_IMAGE: 'bun@sha256:a1',
     NIXIE_CODE_IMAGE: 'code@sha256:b2',
+    NIXIE_RENDER_IMAGE: 'draw@sha256:c3',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
-    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2"}'],
+    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2","draw":"draw@sha256:c3"}'],
   });
 });

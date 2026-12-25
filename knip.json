@@ -19,12 +19,17 @@
   "workspaces": {
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
-    // Vite loads the PostCSS config, which runs the style codegen, by its path
-    "apps/web": { "entry": ["postcss.config.js"] },
+    // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
+    // names the config that builds the page of previews from its entry
+    "apps/web": {
+      "entry": ["postcss.config.js", "vite.drawing.config.ts", "src/drawing.tsx!"]
+    },
     // the kill tests of the restore and the upgrade copy start each child by its path
     "adapters/store-sqlite": {
       "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]
     },
+    // the image build bundles the program by its path
+    "adapters/draw-chromium": { "entry": ["src/main.ts!"] },
     // the image build downloads the encoder's model with this script, by its path
     "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts!"] },
     "apps/nixie": {

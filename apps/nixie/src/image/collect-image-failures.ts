@@ -24,9 +24,9 @@ export function collectImageFailures(seen: ImageObservations): string[] {
     );
   }
 
-  if (!isManifestOf(seen.sandboxManifest, seen.codeImage)) {
+  if (!isManifestOf(seen.sandboxManifest, seen.sandboxImages)) {
     failures.push(
-      `sandbox-manifest exited ${seen.sandboxManifest.exitCode}, not 0 naming the Bun image and ${seen.codeImage || 'no code image'}: ${seen.sandboxManifest.output}`,
+      `sandbox-manifest exited ${seen.sandboxManifest.exitCode}, not 0 naming the Bun image and ${JSON.stringify(seen.sandboxImages)}: ${seen.sandboxManifest.output}`,
     );
   }
 
@@ -73,12 +73,15 @@ export function collectImageFailures(seen: ImageObservations): string[] {
   return failures;
 }
 
-// Whether the image names the Bun image, by digest, and the code image it was built with.
-function isManifestOf(printed: RunResult, codeImage: string): boolean {
+// Whether the image names the Bun image, by digest, and the sandbox images it was built with.
+function isManifestOf(
+  printed: RunResult,
+  sandboxImages: ImageObservations['sandboxImages'],
+): boolean {
   const model = /^\{"model":"(?<image>[^"]*\/bun:[^"]+@sha256:[\da-f]{64})"/u.exec(printed.output)
     ?.groups?.['image'];
 
-  const expected = JSON.stringify({ model, ...(codeImage === '' ? {} : { code: codeImage }) });
+  const expected = JSON.stringify({ model, ...sandboxImages });
 
   return printed.exitCode === 0 && model !== undefined && printed.output.trim() === expected;
 }

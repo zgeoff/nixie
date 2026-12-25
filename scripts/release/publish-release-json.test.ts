@@ -67,6 +67,7 @@ async function setupTest() {
     NIXIE: `r/nixie@sha256:${'a'.repeat(64)}`,
     BACKUP: `r/nixie-backup@sha256:${'b'.repeat(64)}`,
     CODE: `r/nixie-code@sha256:${'c'.repeat(64)}`,
+    DRAW: `r/nixie-draw@sha256:${'d'.repeat(64)}`,
   };
 
   return {

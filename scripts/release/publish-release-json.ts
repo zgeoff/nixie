@@ -18,6 +18,7 @@ async function runCLI(): Promise<void> {
       nixie: getStepEnv(process.env, 'NIXIE'),
       backup: getStepEnv(process.env, 'BACKUP'),
       code: getStepEnv(process.env, 'CODE'),
+      draw: getStepEnv(process.env, 'DRAW'),
     },
     changes: await readReleaseChanges(tag),
   });

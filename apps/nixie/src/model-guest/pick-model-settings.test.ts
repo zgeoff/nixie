@@ -35,6 +35,7 @@ test.each(['', undefined])(
         impdTokenPath: '/run/secrets/impd-token',
         image: `guest@sha256:${'a'.repeat(64)}`,
         codeImage: null,
+        renderImage: null,
       },
     });
   },
@@ -78,6 +79,7 @@ test('it reads every model setting, with the key and the token left in their fil
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      renderImage: null,
     },
   });
 });
@@ -139,6 +141,7 @@ test.each([
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      renderImage: null,
     },
   });
 });
@@ -272,12 +275,24 @@ test('it reads the code image a model runs its code in', () => {
   expect(codeImage).toBe(`code@sha256:${'b'.repeat(64)}`);
 });
 
+test('it takes the image that draws previews', () => {
+  const full = setupTest().full;
+  const image = `render@sha256:${'c'.repeat(64)}`;
+
+  const picked = pickModelSettings(
+    readNixieSettings({ ...full, NIXIE_RENDER_IMAGE: image }).settings,
+  );
+
+  expect(picked).toMatchObject({ kind: 'set', settings: { renderImage: image } });
+});
+
 test.each([
   [
-    'both sandbox images',
+    'every sandbox image',
     {
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
       NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+      NIXIE_RENDER_IMAGE: `render@sha256:${'c'.repeat(64)}`,
     },
   ],
   ['an empty code image', { NIXIE_CODE_IMAGE: '' }],

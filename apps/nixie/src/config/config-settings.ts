@@ -129,6 +129,24 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The image that the model's code runs in. The release sets it.",
   },
+  NIXIE_RENDER_IMAGE: {
+    shape: 'text',
+    about: 'The image that draws previews of your screens. The release sets it.',
+  },
+  NIXIE_SCREENS_PACKAGE_REGISTRY: {
+    shape: 'text',
+    about:
+      'The npm registry that the packages of widgets come from. https://registry.npmjs.org by default.',
+  },
+  NIXIE_PROJECTS_PROJECT_BYTES: {
+    shape: 'integer',
+    about:
+      'The most bytes that the files of one widget may take over all its versions. 268435456 by default.',
+  },
+  NIXIE_PROJECTS_TOTAL_BYTES: {
+    shape: 'integer',
+    about: 'The most bytes that the files of every widget may take. 4294967296 by default.',
+  },
   NIXIE_HOST_ADDRESSES: {
     shape: 'list',
     about: "The host's own addresses, which nixie calls only for an origin in local_origins.",
