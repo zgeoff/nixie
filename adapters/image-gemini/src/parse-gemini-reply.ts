@@ -19,8 +19,16 @@ export function parseGeminiReply(
     return parseInteraction(body);
   }
 
-  if (response.status === 401 || response.status === 403) {
-    // Google's own words can quote part of the key.
+  // Google's own words can quote part of the key, so neither answer repeats them.
+  if (response.status === 403) {
+    return {
+      kind: 'failed',
+      message: 'Google refused the API key, or the key may not use this model.',
+      isBilled: false,
+    };
+  }
+
+  if (response.status === 401) {
     return { kind: 'failed', message: 'Google refused the API key.', isBilled: false };
   }
 

@@ -44,15 +44,18 @@ test.each([
   });
 });
 
-test.each([401, 403])('it leaves out what Google says of a key it refuses with %d', (status) => {
+test.each([
+  { status: 401, message: 'Google refused the API key.' },
+  { status: 403, message: 'Google refused the API key, or the key may not use this model.' },
+])('it leaves out what Google says of a key it refuses with $status', (row) => {
   const reply = parseGeminiReply(
-    new Response(null, { status }),
+    new Response(null, { status: row.status }),
     JSON.stringify({ error: { message: 'API key pear****pear is not valid.' } }),
   );
 
   expect(reply).toStrictEqual({
     kind: 'failed',
-    message: 'Google refused the API key.',
+    message: row.message,
     isBilled: false,
   });
 });

@@ -54,15 +54,18 @@ test('it reads an error about the prompt alone as a refusal that cost nothing', 
   expect(reply).toStrictEqual({ kind: 'refused', message: 'Too vague.', isBilled: false });
 });
 
-test.each([401, 403])('it leaves out what OpenAI says of a key it refuses with %d', (status) => {
+test.each([
+  { status: 401, message: 'OpenAI refused the API key.' },
+  { status: 403, message: 'OpenAI refused the API key, or the key may not use this model.' },
+])('it leaves out what OpenAI says of a key it refuses with $status', (row) => {
   const reply = parseOpenAIReply(
-    new Response(null, { status }),
+    new Response(null, { status: row.status }),
     JSON.stringify({ error: { message: 'Incorrect API key provided: pear****pear.' } }),
   );
 
   expect(reply).toStrictEqual({
     kind: 'failed',
-    message: 'OpenAI refused the API key.',
+    message: row.message,
     isBilled: false,
   });
 });
