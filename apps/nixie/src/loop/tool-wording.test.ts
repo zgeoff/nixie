@@ -41,3 +41,9 @@ test('it says that the assistant can do only what an operation of the standard d
 
   expect(installed).toIncludeAllMembers(Object.keys(ABILITIES));
 });
+
+test('it sends the assistant from a proposal of places to a mandate for a kind of action', () => {
+  const words = TOOL_WORDING['places.propose'].alongside['rules.propose-mandate'];
+
+  expect(words).toBe('To allow a kind of action for a while, use rules_propose_mandate.');
+});

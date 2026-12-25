@@ -4569,7 +4569,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.
+    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To mark a place known, or to block one that is not on the list, use places_propose. A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.
     // effects: places.block
     readonly 'places.block': {
       readonly input: {
@@ -4678,7 +4678,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
+    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name, and total, the count of every match. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
     // effects: places.list
     readonly 'places.list': {
       readonly input: {
@@ -4768,7 +4768,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Takes a place you know off the list of places, at once. A blocked place is refused, because only {{ owner.name }} lifts a block.
+    // Takes a known place off the list of places, at once. Use it when {{ owner.name }} no longer wants the place known. A blocked place is refused, because only {{ owner.name }} lifts a block.
     // effects: places.remove
     readonly 'places.remove': {
       readonly input: {

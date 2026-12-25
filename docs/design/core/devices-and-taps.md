@@ -33,29 +33,29 @@ flowchart LR
 v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
 under its own titles.
 
-| What v1 does                                                                                             | v2      | v1 test, or the reason for a change                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept    | v2 has its tests                                                                                                                                                     |
-| The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept    | `it starts a device session from a code`                                                                                                                             |
-| A session ends after 30 idle days, or when you sign it out                                               | kept    | `it refuses a session unused for more than 30 days`                                                                                                                  |
-| Only a screen stays signed in because something is open                                                  | kept    | `it leaves the last seen time of a full session alone while its page and device streams are open`. Built in part: the standard distribution has no kind for a screen |
-| A renamed browser puts its new name on the next message, and leaves older ones                           | kept    | `it puts a renamed label on the next message, and leaves the message before it as it was`                                                                            |
-| A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept    | `it writes one refusal an hour for every token nixie never issued`                                                                                                   |
-| A token listed in the settings reads the conversation and tasks, and nothing else                        | kept    | `it writes no identity row and no refusal for a read-only token`                                                                                                     |
-| The first passkey takes a second code from the host                                                      | changed | The code that signed you in adds it too, so you need one code                                                                                                        |
-| A later passkey takes a live passkey or a host code, up to ten                                           | kept    | `#passkeys.registrationOptions refuses an 11th live passkey with TOO_MANY_PASSKEYS`                                                                                  |
-| A host code is spent as you start to add a passkey                                                       | changed | It is spent when the passkey is stored, so closing the browser's window costs you nothing                                                                            |
-| One authenticator holds one passkey                                                                      | kept    | `#passkeys.registrationOptions lists each live passkey in excludeCredentials`                                                                                        |
-| The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept    | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced`                                     |
-| Every live passkey is on one address                                                                     | kept    | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                                                       |
-| A passkey needs an `https` address with a domain name                                                    | changed | `http://localhost` works too, for a nixie on your own machine                                                                                                        |
-| The host removes a passkey with no tap                                                                   | kept    | `nixie passkeys revoke` does it, as the [devices](../features/devices.md) page says                                                                                  |
-| Removing a passkey takes a fresh tap from any live one, itself too                                       | kept    | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                                                               |
-| A passkey that locked secrets still need can't be removed                                                | kept    | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                                                                   |
-| A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept    | `#passkeys.register fails once the options lapse after 5 minutes`                                                                                                    |
-| A tap covers the exact input and session it was asked for                                                | kept    | `#checkPasskey refuses an assertion issued for another action even in an open window`                                                                                |
-| A tap opens a window of 10 minutes for that session, which a second tap restarts and a use doesn't       | kept    | `#checkPasskey leaves the close time alone when the window covers a check`                                                                                           |
-| The window opens only after the commit                                                                   | kept    | `#runApprovalAnswer leaves the window shut when the handler fails after a passed assertion`                                                                          |
+| What v1 does                                                                                             | v2      | v1 test, or the reason for a change                                                                                              |
+| -------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept    | v2 has its tests                                                                                                                 |
+| The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept    | `it starts a device session from a code`                                                                                         |
+| A session ends after 30 idle days, or when you sign it out                                               | kept    | `it refuses a session unused for more than 30 days`                                                                              |
+| Only a screen stays signed in because something is open                                                  | kept    | `it leaves the last seen time of a full session alone while its page and device streams are open`                                |
+| A renamed browser puts its new name on the next message, and leaves older ones                           | kept    | `it puts a renamed label on the next message, and leaves the message before it as it was`                                        |
+| A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept    | `it writes one refusal an hour for every token nixie never issued`                                                               |
+| A token listed in the settings reads the conversation and tasks, and nothing else                        | kept    | `it writes no identity row and no refusal for a read-only token`                                                                 |
+| The first passkey takes a second code from the host                                                      | changed | The code that signed you in adds it too, so you need one code                                                                    |
+| A later passkey takes a live passkey or a host code, up to ten                                           | kept    | `#passkeys.registrationOptions refuses an 11th live passkey with TOO_MANY_PASSKEYS`                                              |
+| A host code is spent as you start to add a passkey                                                       | changed | It is spent when the passkey is stored, so closing the browser's window costs you nothing                                        |
+| One authenticator holds one passkey                                                                      | kept    | `#passkeys.registrationOptions lists each live passkey in excludeCredentials`                                                    |
+| The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept    | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced` |
+| Every live passkey is on one address                                                                     | kept    | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                   |
+| A passkey needs an `https` address with a domain name                                                    | changed | `http://localhost` works too, for a nixie on your own machine                                                                    |
+| The host removes a passkey with no tap                                                                   | kept    | `nixie passkeys revoke` does it, as the [devices](../features/devices.md) page says                                              |
+| Removing a passkey takes a fresh tap from any live one, itself too                                       | kept    | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                           |
+| A passkey that locked secrets still need can't be removed                                                | kept    | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                               |
+| A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept    | `#passkeys.register fails once the options lapse after 5 minutes`                                                                |
+| A tap covers the exact input and session it was asked for                                                | kept    | `#checkPasskey refuses an assertion issued for another action even in an open window`                                            |
+| A tap opens a window of 10 minutes for that session, which a second tap restarts and a use doesn't       | kept    | `#checkPasskey leaves the close time alone when the window covers a check`                                                       |
+| The window opens only after the commit                                                                   | kept    | `#runApprovalAnswer leaves the window shut when the handler fails after a passed assertion`                                      |
 
 ## Contracts
 
@@ -234,9 +234,9 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 ### Sessions and codes
 
 ```ts
-'devices.issue-code'; // { clientActionID, sessionKind?: 'app' }
+'devices.issue-code'; // { clientActionID, sessionKind?: 'app' | 'screen' }
 // …or refused { kind: 'wrong-session' }
-'devices.issue-operator-code'; // { sessionKind?: 'app' }, for the host
+'devices.issue-operator-code'; // { sessionKind?: 'app' | 'screen' }, for the host
 'devices.rename'; // { sessionID, deviceName } → null, or refused { kind: 'not-found' }
 'devices.list'; // each has sessionKind, isThisOne, lock, and issuedOn: the session whose code made it
 'devices.revoke'; // { sessionID } → { ended: ['laptop', 'kitchen screen'] }
@@ -397,9 +397,6 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 ## Not built yet
 
-- **A kind of session for a screen.** The standard distribution has two kinds: the app, and the
-  reader when reader tokens are set. `nixie enrol-code` can't choose a kind.
-  [Wall screens](../features/wall-screens.md) are to add one.
 - The standard distribution passes no `whileLocked`, `onSessionEnd` or `onLockByHand`, so the lines
   for calls, notifications and screens in the sketch are examples.
 - Nobody has recorded that adding a passkey and tapping work on a phone, in Safari and in Firefox.
