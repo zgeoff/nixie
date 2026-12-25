@@ -78,8 +78,8 @@ test('it lists the pages open in every tab, and drops one unheard from for 120 s
   const first = ctx.openTab();
   const second = ctx.openTab();
 
-  ctx.live.setViews(first, [ctx.view], 0);
-  ctx.live.setViews(second, [{ ...ctx.view, viewID: 'view-2' }], 60_000);
+  ctx.live.setViews(first, [ctx.view], [], 0);
+  ctx.live.setViews(second, [{ ...ctx.view, viewID: 'view-2' }], [], 60_000);
 
   expect({
     now: ctx.live.listViews('shown-1', 60_000).map((view) => view.viewID),
@@ -97,6 +97,7 @@ test('it keeps up to 16 open pages of one shown thing', () => {
       ...ctx.view,
       viewID: `view-${String(index)}`,
     })),
+    [],
     0,
   );
 

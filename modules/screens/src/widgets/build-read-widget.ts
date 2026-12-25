@@ -48,7 +48,15 @@ const fileRead = z.object({
 
 const historyEntry = z.object({ revision: z.int(), atMs: field.time(), isPublished: z.boolean() });
 const historyRead = z.object({ kind: z.literal('history'), revisions: z.array(historyEntry) });
-const openPage = z.object({ isCurrent: z.boolean(), handlers: z.array(z.string()) });
+
+// The inputs are those that the page last received. nixie may not know them or the revision yet.
+const openPage = z.object({
+  isCurrent: z.boolean(),
+  revision: z.int().nullable(),
+  inputs: z.json(),
+  handlers: z.array(z.string()),
+});
+
 const pageError = z.object({ atMs: field.time(), message: field.outsideText() });
 
 const instanceRead = z.object({
@@ -62,7 +70,7 @@ const instanceRead = z.object({
 export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
+      'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, the last errors of its pages, and each open page with its revision, the inputs that it last received and its handlers. A null there means that nixie does not know it yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
     input,
     output: z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]),
     refusal: refusals.missing,
@@ -132,6 +140,8 @@ export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
           inputs: instance.inputs,
           pages: views.map((view) => ({
             isCurrent: view.inputKey === inputKey,
+            revision: view.revision,
+            inputs: view.inputs,
             handlers: view.handlers,
           })),
           errors,

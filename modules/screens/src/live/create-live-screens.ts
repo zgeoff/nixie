@@ -1,5 +1,6 @@
 import { VIEW_TIMES } from '@heynixie/screen-page';
 import { ONLINE_GRACE_MS, PAGE_MEMORY } from '../constants.ts';
+import { buildLiveView } from './build-live-view.ts';
 import type { LiveScreens, LiveTab, LiveView, PageError, SizeReport } from './types.ts';
 
 interface TabState {
@@ -74,8 +75,19 @@ export function createLiveScreens(): LiveScreens {
     setSize: (tab, report, nowMs) => {
       updateTab(tab, { size: { report, atMs: nowMs } });
     },
-    setViews: (tab, views, nowMs) => {
-      updateTab(tab, { views: views.map((view) => ({ ...view, atMs: nowMs })) });
+    setViews: (tab, views, pages, nowMs) => {
+      const before = tabs.get(tab)?.views ?? [];
+
+      updateTab(tab, {
+        views: views.map((report) =>
+          buildLiveView({
+            report,
+            page: pages.find((page) => page.shownID === report.shownID) ?? null,
+            held: before.find((view) => view.viewID === report.viewID) ?? null,
+            nowMs,
+          }),
+        ),
+      });
     },
     listViews: (shownID, nowMs) =>
       [...tabs.values()]
