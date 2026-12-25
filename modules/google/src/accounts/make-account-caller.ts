@@ -7,7 +7,7 @@ import type { GoogleReply, GoogleRequest } from '../wire/call-google.ts';
 import type { AccountMemory } from './types.ts';
 
 // What a worker, an attempt and a probe all have.
-export interface CallContext {
+interface CallContext {
   readonly read: <T>(work: (tx: ReadTx<GoogleScope>) => Promise<T>) => Promise<T>;
   readonly network: Pick<FeatureNetwork, 'fetch'>;
   readonly signal: AbortSignal;

@@ -36,7 +36,7 @@ export type AccountState = 'working' | 'failing' | 'ended';
 
 export type FailingReason = NonNullable<ChangedSignIn['reason']>;
 
-export type AccountID = SubjectID<'google.account'>;
+type AccountID = SubjectID<'google.account'>;
 
 // A connected account.
 export interface Account {
