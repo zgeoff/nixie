@@ -73,6 +73,7 @@ export function buildRenamePlace(
         kind: 'places.changed',
         subject: { type: PLACE_SUBJECT_TYPE, id: asked.placeID },
         clear: { isRenamed: true },
+        copies: [],
         payload: { name: asked.name },
       });
 

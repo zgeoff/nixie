@@ -11,7 +11,7 @@ import type { Grant } from './types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -238,7 +238,7 @@ test('it names only the tool that a change adds, with each limit before and afte
       {
         label: 'Change 1',
         value:
-          'Add the rule "tools of this task": Allow garden.dig when it widens no access, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
+          'Add the rule "tools of this task": Allow garden.dig when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
       { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
     ],

@@ -27,7 +27,7 @@ await act('memory.remember', {
 export function memory(options: MemoryOptions) {
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',
-    subjects: { item: { shortIDPrefix: 'mem' } },
+    subjects: { item: { shortIDPrefix: 'mem', forget: 'plain' } },
     migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
     uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
   });

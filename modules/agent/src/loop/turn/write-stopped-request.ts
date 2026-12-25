@@ -35,6 +35,7 @@ export async function writeStoppedRequest(
       outcome: 'interrupted',
       cutBy,
     },
+    copies: [],
     payload: { detail: 'the thread ended while the request was out' },
   });
 

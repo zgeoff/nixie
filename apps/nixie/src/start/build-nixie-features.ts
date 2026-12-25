@@ -30,12 +30,11 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
-  MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
   REQUEST_COPY_BYTES,
   REQUEST_COPY_DAYS,
-  SUGGEST_RULES,
+  RULE_SETTINGS,
   WEB_TRANSPORT,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
@@ -108,20 +107,23 @@ export function buildNixieFeatures(
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
   const places = buildNixiePlaces(actors);
+  const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
+    maxMandateHours: ruleSettings.maxMandateHours,
     placeLists: places.lists,
     cardOffers: places.readOffers,
-    suggest: SUGGEST_RULES,
+    suggest: ruleSettings.suggest,
+    laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
 
     // A card about a push would otherwise send the next push.
     waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
-    consent: buildNixieConsent(actors, {
-      canTap: origin !== null,
-      isPresent: signedIn.isPresent,
-    }),
+    consent: buildNixieConsent(
+      actors,
+      { canTap: origin !== null, isPresent: signedIn.isPresent },
+      ruleSettings.lapseDays,
+    ),
     readZone,
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {

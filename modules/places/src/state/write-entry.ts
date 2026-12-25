@@ -23,6 +23,7 @@ export async function writeEntry(tx: WriteTx<PlacesScope>, entry: NewEntry): Pro
       key: tx.fingerprint(entry.text),
       addedBy: entry.addedBy,
     },
+    copies: [],
     payload: { place: entry.text, name: entry.name },
   });
 

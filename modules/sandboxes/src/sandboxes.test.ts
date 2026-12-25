@@ -2199,6 +2199,8 @@ test('it refuses the next call of a send attempt past its limit, and serves the 
       undoable: false,
       destinations: [{ kind: 'service', id: 'town' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Cry the news.', fields: [] }),
     apply: (tx) => tx.send({}),

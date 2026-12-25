@@ -133,7 +133,7 @@ const rules = createRules({
   waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
 });
 
-const plan = { policy: signedIn.guard(rules.policy), onAnswered: rules.recordAnswer /* … */ };
+const plan = { policy: rules.policy, onAnswered: rules.recordAnswer /* … */ };
 
 // The standard choices, in the app
 const consent = {
@@ -161,6 +161,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.change': ['you', 'conversation'], // NEW: 'conversation'
 'rules.history': ['you'],
 'rules.test': ['you'],
+'rules.read-later-times': ['you'], // NEW: the times a card offers when you put it off
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
@@ -189,6 +190,10 @@ These are in the [settings file](deployment.md#images-and-settings), as in v1:
 | `approvals_lapse_days_skill`       | 14                | the same, for a skill                                                     |
 | `approvals_lapse_days_rule_change` | 14                | the same, for a rule                                                      |
 | `approvals_lapse_days_prompt`      | 14                | the same, for an instruction                                              |
+
+Until nixie reads a settings file, each is an environment setting of the same name in capitals after
+`NIXIE_`, such as `NIXIE_MANDATES_MAX_HOURS`. The client reads the 3 times to put a card off with
+`rules.read-later-times`.
 
 ### The host's commands
 
@@ -249,7 +254,7 @@ box, so saving never drops one.
   new one and offers "Save over version 5". This is built.
 - **Retire** and **Restore** each take one press. Either takes a tap when nixie may do more after
   it, such as when you retire a deny.
-- **Forget** uses the client's shared forget. A deny or an ask takes a tap.
+- **Forget** uses the client's shared forget. Forgetting any rule takes a tap.
 
 **Mandates** sit at the top of the page, the ones in force first, each with its title, its rules in
 words, its end and **End now**. **Start a mandate** takes a title, an end and 1 to 10 rules in the

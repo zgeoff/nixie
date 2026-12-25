@@ -1,6 +1,7 @@
 import type { ActAnswer, HostAction } from '@heynixie/contract/host';
 import { isOneOf } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
+import { z } from 'zod';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { HOST_ACTIONS } from './constants.ts';
 
@@ -23,18 +24,25 @@ export async function runHostAction(
       .returnType<ActAnswer>()
       .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.value }))
       .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
-      .with({ kind: 'refused' }, (refused) => ({
+      .with({ kind: 'refused' }, (refused) => describeRefusal(refused.refusal, refused.sentence))
+      .with({ kind: 'denied' }, (denied) => ({
         kind: 'refused',
-        detail: refused.sentence ?? JSON.stringify(refused.refusal),
+        reason: 'denied',
+        detail: denied.reason.text,
       }))
-      .with({ kind: 'denied' }, (denied) => ({ kind: 'refused', detail: denied.reason.text }))
-      .with({ kind: 'failed' }, (failed) => ({ kind: 'refused', detail: failed.reason }))
+      .with({ kind: 'failed' }, (failed) => ({
+        kind: 'refused',
+        reason: 'failed',
+        detail: failed.reason,
+      }))
       .with({ kind: 'invalid' }, (invalid) => ({
         kind: 'refused',
+        reason: 'invalid',
         detail: invalid.issues.map((issue) => issue.message).join('; '),
       }))
       .with({ kind: 'stopped', hasBegun: false }, () => ({
         kind: 'refused',
+        reason: 'stopped',
         detail: 'nixie stopped before it ran this command. Run it again once nixie has started.',
       }))
       .with({ kind: 'stopped' }, () => ({
@@ -64,6 +72,25 @@ export async function runHostAction(
   );
 }
 
+const codedRefusal = z.object({ code: z.string() });
+
+// What each refusal that comes with no sentence of its own means, by its code.
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  missing: 'nothing has that ID',
+  ended: 'it has already ended',
+};
+
+function describeRefusal(refusal: unknown, sentence: string | undefined): ActAnswer {
+  const code = codedRefusal.safeParse(refusal).data?.code;
+  const words = code === undefined ? undefined : REFUSAL_WORDS[code];
+
+  return {
+    kind: 'refused',
+    reason: code ?? 'refused',
+    detail: sentence ?? words ?? JSON.stringify(refusal),
+  };
+}
+
 type SentOutcome = Extract<
   Awaited<ReturnType<NixieHost['hostCommands']['actByName']>>,
   { kind: 'sent' }
@@ -80,10 +107,12 @@ function toSentAnswer(outcome: SentOutcome): ActAnswer {
     }))
     .with({ kind: 'failed' }, (failed) => ({
       kind: 'refused',
+      reason: 'failed',
       detail: `nixie couldn't send it, and nothing went out. The reason: ${failed.reason}`,
     }))
     .with({ kind: 'abandoned' }, () => ({
       kind: 'refused',
+      reason: 'abandoned',
       detail: 'this was called off before nixie sent it, so nothing went out.',
     }))
     .with({ kind: 'unknown' }, () => ({

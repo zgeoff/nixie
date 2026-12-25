@@ -59,7 +59,7 @@ function setupTest() {
   ): Feature => {
     const kit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
       uses: { notes },
     });
@@ -282,7 +282,7 @@ test("it runs a service that another service's owner uses in that owner's transa
 
   const kit = defineFeature<object>()({
     name: 'post',
-    subjects: { letter: { shortIDPrefix: 'let' } },
+    subjects: { letter: { shortIDPrefix: 'let', forget: 'plain' } },
     migrations: [],
     uses: { stamps: stamps.buildUse<PostScope>() },
   });

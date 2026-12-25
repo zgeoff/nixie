@@ -67,7 +67,7 @@ export function buildSetReminder(
         dueAtMs: input.dueAtMs,
       };
 
-      await tx.append({ kind: 'reminders.set', subject, payload: { ...payload } });
+      await tx.append({ kind: 'reminders.set', subject, copies: [], payload: { ...payload } });
       await timers.at(tx.wired, buildReminderTimer(payload));
 
       return done({

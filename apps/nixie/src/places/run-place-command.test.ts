@@ -238,7 +238,11 @@ test('it says to run the list again when a later page is refused', async () => {
         answer:
           action.input['after'] === undefined
             ? { kind: 'done', value: { places: [], nextAfter: 'plc-1' } }
-            : { kind: 'refused', detail: 'No place on the list has that ID.' },
+            : {
+                kind: 'refused',
+                reason: 'missing',
+                detail: 'No place on the list has that ID.',
+              },
       }),
     print: (line) => {
       lines.push(line);

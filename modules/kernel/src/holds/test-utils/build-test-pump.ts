@@ -32,9 +32,9 @@ export function buildTestPump(outside: PumpOutside) {
   const kit = defineFeature<object>()({
     name: 'pump',
     subjects: {
-      job: { shortIDPrefix: 'job' },
-      engine: { shortIDPrefix: 'eng' },
-      bed: { shortIDPrefix: 'bed' },
+      job: { shortIDPrefix: 'job', forget: 'plain' },
+      engine: { shortIDPrefix: 'eng', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
     },
     migrations: [],
   });
@@ -72,6 +72,7 @@ export function buildTestPump(outside: PumpOutside) {
           destinations: [{ kind: 'host', id: 'pump.test' }],
           widensAccess: false,
           uses: [ENGINE],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `${outside.sentence} ${input.bed}`, fields: [] }),
         apply: (tx, input) => tx.send({ bed: input.bed }),
@@ -84,7 +85,7 @@ export function buildTestPump(outside: PumpOutside) {
             try {
               return await outside.water(intent.bed, context.attempt);
             } catch {
-              throw new SendRefusedError('busy', { canClear: true });
+              throw new SendRefusedError('busy', { changed: 'nothing', canClear: true });
             }
           },
           record: (_tx, _intent, outcome) => {
@@ -115,7 +116,12 @@ export function buildTestPump(outside: PumpOutside) {
         apply: async (tx, input) => {
           const bed = tx.newSubject('pump.bed');
 
-          await tx.append({ kind: 'pump.bed-sown', subject: bed, payload: { bed: input.bed } });
+          await tx.append({
+            kind: 'pump.bed-sown',
+            subject: bed,
+            copies: [],
+            payload: { bed: input.bed },
+          });
 
           outside.sown.push(input.bed);
 

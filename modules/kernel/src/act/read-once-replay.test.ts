@@ -289,7 +289,7 @@ test('it answers stopped to a caller that gave up while prepare ran, and records
 test('it still names what the user changed when it repeats a secret result', async () => {
   const kit = defineFeature<object>()({
     name: 'gate',
-    subjects: { code: { shortIDPrefix: 'cod' } },
+    subjects: { code: { shortIDPrefix: 'cod', forget: 'plain' } },
     migrations: [],
   });
 

@@ -20,7 +20,9 @@ import type { PlacesOptions, PlacesTables } from './types.ts';
 export function createPlaces(options: PlacesOptions) {
   const kit = defineFeature<PlacesTables>()({
     name: 'places',
-    subjects: { place: { shortIDPrefix: 'plc' } },
+
+    // A forgotten block lets nixie reach the place again.
+    subjects: { place: { shortIDPrefix: 'plc', forget: 'widens' } },
     migrations: PLACE_MIGRATIONS,
     uses: {},
   });
@@ -38,7 +40,6 @@ export function createPlaces(options: PlacesOptions) {
       'places.lift-block': kit.operation(buildLiftBlock(options)),
     },
     projections: [kit.projection(placesProjection)],
-    forgetWidens: () => Promise.resolve(true),
   });
 
   return {

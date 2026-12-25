@@ -11,7 +11,6 @@ import type { TestForm } from './build-test-input.ts';
 import { buildTestInput } from './build-test-input.ts';
 import { formatTested } from './format-tested.ts';
 import type { BuiltRule } from './rule-form/build-rule-body.ts';
-import { RuleWordsText } from './rule-words-text.tsx';
 import type { TestInput } from './types.ts';
 
 interface TestRun {
@@ -52,9 +51,6 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
     destinationsText: '',
     priceText: '',
     usesText: '',
-    effectsText: '',
-    contactsText: '',
-    causeText: '',
   });
 
   const actorID =
@@ -152,39 +148,6 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
         />
       </label>
       <label className={field}>
-        Part of, one a line as its type, a space, then its short ID, such as tasks.task tsk_4k2p
-        <textarea
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, causeText: event.target.value });
-          }}
-          rows={2}
-          value={form.causeText}
-        />
-      </label>
-      <label className={field}>
-        Effects, one a line, when they aren't the operation's own name
-        <textarea
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, effectsText: event.target.value });
-          }}
-          rows={2}
-          value={form.effectsText}
-        />
-      </label>
-      <label className={field}>
-        Sites it contacts, one a line, such as https://api.shop.example, or any
-        <textarea
-          className={box}
-          onChange={(event) => {
-            setForm({ ...form, contactsText: event.target.value });
-          }}
-          rows={2}
-          value={form.contactsText}
-        />
-      </label>
-      <label className={field}>
         Things it uses, one a line as its type, a space, then its short ID
         <textarea
           className={box}
@@ -242,10 +205,6 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
       ) : null}
       {result === undefined ? null : (
         <dl aria-label="Test result" className={field}>
-          <dt className={pageStyles.muted}>Your draft in words</dt>
-          <dd>
-            <RuleWordsText words={result.draft.words} />
-          </dd>
           <dt className={pageStyles.muted}>With the rules in force</dt>
           <dd>{formatTested(result.current, props.names)}</dd>
           <dt className={pageStyles.muted}>With your draft</dt>

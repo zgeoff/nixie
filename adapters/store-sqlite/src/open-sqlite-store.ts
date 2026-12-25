@@ -3,7 +3,10 @@ import type { Log } from '@heynixie/logger';
 import { openReportedStore } from './open-reported-store.ts';
 import type { OpenStore, ReportedStoreOptions } from './open-reported-store.ts';
 
-export interface SqliteStoreOptions extends Pick<ReportedStoreOptions, 'writerLock'> {
+export interface SqliteStoreOptions extends Pick<
+  ReportedStoreOptions,
+  'writerLock' | 'busyTimeoutMs'
+> {
   // Gets a line for each commit hook that threw, and one when the store's thread ends on its own. The
   // write that queued the hook still returns its result.
   readonly log: Log;

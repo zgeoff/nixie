@@ -1,5 +1,7 @@
+import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
+import type { RuleSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -56,6 +58,15 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 // What a host command does to the places you know, as a rule's effects.
 export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
 
+// What the host's commands do with rules, cards and mandates, as a rule's effects.
+export const HOST_RULE_OPERATIONS = [
+  'rules.list',
+  'rules.list-standing',
+  'rules.end-mandate',
+  'kernel.questions',
+  'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
@@ -68,27 +79,34 @@ export const PAID_TOOLS = {
   'calls.minute': { label: 'Calls', day: 5, month: 50 },
 } as const;
 
-// The longest a mandate the conversation proposes may last.
-export const MAX_MANDATE_HOURS = 24;
-
-// Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
-export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
+// The settings of the rules and the approvals that a deployment leaves out.
+export const RULE_SETTINGS = {
+  suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
+  maxMandateHours: 24,
+  laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
+  lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
+} as const satisfies RuleSettings;
 
 // How long a copy of a model request stays, and the room all of them may take.
 export const REQUEST_COPY_DAYS = 7;
 export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
 
-// A change to what the assistant knows or may do waits two weeks for your answer.
-export const LONG_QUESTION_OPERATIONS = [
-  'skills.write',
-  'skills.edit',
-  'skills.retire',
-  'skills.restore',
-  'rules.change',
-  'rules.grant',
-  'rules.suggest',
-  'instructions.change',
-] as const satisfies readonly (keyof NixieOperations)[];
+// The changes to what the assistant knows or may do, by the setting that says how long each waits for
+// your answer.
+export const LONG_QUESTIONS = {
+  skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+  ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
+  prompt: ['instructions.change'],
+} as const satisfies Partial<
+  Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
+>;
+
+export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
+
+// What asks whatever a rule says, beside what widens access. A feature that has such an effect adds
+// it. Those of places widen access, so they ask anyway. Here a task's card can name each among what
+// may still ask.
+export const ALWAYS_ASK: readonly Effect[] = ['places.propose', 'places.propose-contact'];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';

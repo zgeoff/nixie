@@ -509,6 +509,7 @@ test("it charges nothing while the user's allowances can't be read, and says so"
       kind: 'spending.settings-changed',
       subject: tx.newSubject('spending.settings'),
       clear: { settings: { version: 2, keys: ['allowances'] } },
+      copies: [],
       payload: { values: { allowances: 'a lot' } },
     });
   });

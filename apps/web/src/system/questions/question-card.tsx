@@ -30,11 +30,13 @@ import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
+import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickChoiceLabel } from './pick-choice-label.ts';
+import { pickDrawingVersion } from './pick-drawing-version.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { ProgramPart } from './program-part.tsx';
@@ -80,8 +82,6 @@ interface CardAnswer extends GivenAnswer {
   // the rule to save once the approval stands
   readonly offer?: RuleOffer;
 }
-
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
 
 const card = css({
   backgroundColor: 'canvas',
@@ -193,9 +193,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [savedRule, setSavedRule] = useState<SavedRule | null>(null);
 
-  // what the card said when you last answered it, to set beside a new drawing
-  const [answeredDrawing, setAnsweredDrawing] = useState<Drawing | null>(null);
-  const version = question.description.kind === 'drawn' ? question.description.version : null;
+  // what the card said as it first showed, to set beside a new drawing
+  const [first] = useState(question);
+  const version = pickDrawingVersion(question);
   const words = usePrivateWords(question.actionID, version);
   const drawn = question.description.kind === 'drawn' ? question.description.value : null;
   const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
@@ -230,8 +230,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     onMutate: () => {
-      setAnsweredDrawing(drawn);
-
       lists.keepAnswered();
       props.onBusy?.(question, true);
     },
@@ -257,8 +255,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     onError: () => {
       props.onSettled(question, { kind: 'failed' });
     },
-    onSettled: () => {
-      props.onBusy?.(question, isEditing || isRejecting || hasTicksOff);
+    onSettled: (result) => {
+      const isSettled = result !== undefined && isSettledAnswer(result);
+
+      props.onBusy?.(question, !isSettled && (isEditing || isRejecting || hasTicksOff));
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -301,11 +301,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields });
   const sentence = description?.sentence ?? question.operation;
+  const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
   const changes =
-    answeredDrawing === null || drawn === null || !isStale
+    first.description.kind !== 'drawn' || drawn === null
       ? []
-      : collectDescriptionChanges(answeredDrawing, drawn);
+      : collectDescriptionChanges(first.description.value, drawn);
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
   const isSuggestion = question.operation === ruleParts?.suggestOperation;
@@ -333,7 +334,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
       {props.fold === undefined ? null : <CardLine fold={props.fold} sentence={sentence} />}
-      {outcome === null && isStale ? (
+      {outcome === null && isWhole && hasChanged ? (
         <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
           <DescriptionChanges changes={changes} />
@@ -540,6 +541,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     </section>
   );
 }
+
+type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
 
 function isEditable(field: Drawing['fields'][number]): boolean {
   return 'edit' in field && (field.edit?.kind === 'text' || field.edit?.kind === 'schema');

@@ -55,14 +55,30 @@ test.each<[string, RuleBody]>([
 ])(
   'it turns a rule %s into a draft and back to the same rule, with nothing in the JSON box',
   (_name, body) => {
-    const draft = buildRuleDraft(body, 'Australia/Sydney');
+    const draft = buildRuleDraft(body, 'Australia/Sydney', 'tasks.task');
+    const back = buildRuleBody(draft, 'Australia/Sydney', 'tasks.task');
 
-    expect({ rest: draft.rest, back: buildRuleBody(draft, 'Australia/Sydney') }).toStrictEqual({
-      rest: '',
-      back: { kind: 'built', body },
-    });
+    expect({ rest: draft.rest, back }).toStrictEqual({ rest: '', back: { kind: 'built', body } });
   },
 );
+
+test('it shows a thing of the implied type by its ID alone, unless the ID would read as more', () => {
+  const draft = buildRuleDraft(
+    {
+      name: 'a',
+      ruling: 'ask',
+      subjects: [
+        { type: 'tasks.task', id: 'task-1' },
+        { type: 'tasks.task', id: 'seed order' },
+        { type: 'desk.account', id: 'acc-1' },
+      ],
+    },
+    'UTC',
+    'tasks.task',
+  );
+
+  expect(draft.partOf).toBe('task-1\ntasks.task seed order\ndesk.account acc-1');
+});
 
 test.each<[string, RuleBody, unknown]>([
   [
@@ -108,10 +124,10 @@ test.each<[string, RuleBody, unknown]>([
     { except: [{ actors: ['host'] }] },
   ],
 ])('it keeps %s in the JSON box, and saves it as it was', (_name, body, rest) => {
-  const draft = buildRuleDraft(body, 'UTC');
+  const draft = buildRuleDraft(body, 'UTC', null);
   const shown: unknown = JSON.parse(draft.rest);
 
-  expect({ rest: shown, back: buildRuleBody(draft, 'UTC') }).toStrictEqual({
+  expect({ rest: shown, back: buildRuleBody(draft, 'UTC', null) }).toStrictEqual({
     rest,
     back: { kind: 'built', body },
   });

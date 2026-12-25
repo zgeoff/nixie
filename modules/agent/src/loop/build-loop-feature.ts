@@ -113,8 +113,8 @@ function defineLoopKit(guest: GuestUse | null) {
   return defineFeature<LoopTables>()({
     name: AGENT_SERVICE,
     subjects: {
-      thread: { shortIDPrefix: 'agt' },
-      ask: { shortIDPrefix: 'ask', neverForgotten: true },
+      thread: { shortIDPrefix: 'agt', forget: 'plain' },
+      ask: { shortIDPrefix: 'ask', forget: 'never' },
     },
     migrations: [
       { name: 'create-records', up: createLoopTables },

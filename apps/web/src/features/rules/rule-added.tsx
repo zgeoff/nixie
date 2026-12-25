@@ -8,7 +8,6 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';
@@ -18,6 +17,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildNarrowedRule } from './build-narrowed-rule.ts';
 import { collectRulePlaces } from './collect-rule-places.ts';
 import type { RuleBody } from './rule-form/types.ts';
+import { useRuleNames } from './use-rule-names.ts';
 
 const box = css({
   alignItems: 'flex-start',
@@ -33,7 +33,6 @@ const box = css({
 export function RuleAdded(props: RuleAddedProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
-  const actors = useActors();
   const [held, setHeld] = useState<SavedRule>(props.saved);
   const [isUndone, setUndone] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string> | null>(null);
@@ -45,6 +44,9 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   const current = listed.data?.find(
     (rule) => rule.rule === held.rule && rule.version === held.version,
   );
+
+  const words = current?.words?.words ?? held.words;
+  const names = useRuleNames(words);
 
   const readAgain = (): Promise<unknown> =>
     queryClient.invalidateQueries({ queryKey: buildOperationKey('rules.list') });
@@ -91,8 +93,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
       <p role="status">
         {held.version === props.saved.version || current?.words?.words !== undefined ? (
           <>
-            Rule added:{' '}
-            <RuleSentence names={actors.labels} sentence={current?.words?.words ?? held.words} />
+            Rule added: <RuleSentence names={names} sentence={words} />
           </>
         ) : (
           'Rule changed. It covers only the places you kept.'

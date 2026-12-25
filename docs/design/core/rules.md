@@ -67,8 +67,8 @@ impact: (input, tx) => ({
   destinations: [{ kind: 'address', id: 'robin@shop.example' }], // whom it reaches
   contacts: ['https://api.mail.example'], // where the request goes
   effects: ['mail.send'], // what this one action does, out of those the operation lists
-  uses: [account], // things a rule can name
-  price: 12.5, // in the distribution's currency; null when no rate is known
+  uses: [account], // things a rule can name; an operation that sends always says, and [] is none
+  price: 12.5, // in the distribution's currency; null when no rate is known, and 0 for a free send
 }),
 content: ['body'], // on the operation: free text, which no condition reads and no offered rule pins
 ```
@@ -116,7 +116,7 @@ const rules = createRules({
 
 const plan = {
   features: [rules.feature],
-  policy: signedIn.guard(rules.policy), // the devices design owns the guard
+  policy: rules.policy, // the host puts the devices guard in front of it
   onAnswered: rules.recordAnswer,
 };
 ```
@@ -131,8 +131,8 @@ interface RulesOptions {
   readZone: WiredReadPort<[], string>;
 }
 
-// rules.grant, which the assistant calls with a subject of any type, offers that subject's rules on one
-// card. The distribution asks the feature that owns the subject what it was given.
+// rules.grant offers the rules of a subject of any type on one card. Only the rules' own worker calls
+// it. The distribution asks the feature that owns the subject what it was given.
 interface GrantWiring {
   // null for a subject with no grant, such as one that is missing or has ended
   read: WiredReadPort<[subject: SubjectRef], Grant | null>;
@@ -145,9 +145,14 @@ interface Grant {
   actorID: string; // whom its runs act as
   runsAgain: boolean; // a subject with one run and no more is offered no rules
   operations: readonly string[]; // each one it was given by name; none when it was given everything
+  places: readonly string[]; // what its tools may reach outside nixie, as parseGrantPlaces gives them
+  settings: readonly GrantSetting[]; // each limit, skill and account that its card shows
+  had: { operations; places } | null; // before a change that gives it more. null: its first card
 }
 
-rules.readGrantProposal(wired, subject, grant); // → the changes in words, writing none
+// In the commit that writes the subject. The rules' worker then opens the card.
+// → { changes, mayStillAsk, refused, … } in words, or null when no card is due
+rules.offerGrant(wired, subject, grant);
 rules.takeBackGrant(wired, subject); // the feature that owns the subject calls it as the subject ends
 
 // The log's place of the event that put the place on the list, or null when it isn't on it.
@@ -178,6 +183,9 @@ interface ConsentOptions {
   // operation. One that widens access or always asks takes 'recent' when no name here says otherwise.
   // 'none' for the whole table: nixie has no way to take a tap, so nothing needs one.
   tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
+
+  // The actors whose approval counts as a recent tap and never as a fresh one, such as the host's.
+  recentWithoutTap?: readonly string[];
 
   // Whether the evidence is good enough. Devices already checked what it covers.
   isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean;
@@ -303,6 +311,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   does nothing for an action that changes data or widens access, and `alwaysAsk` wins over it.
 - `alwaysAsk` is checked against the effects of the one action, not against all that its operation
   lists.
+- An allow rule that you wrote yourself lifts the ask for widening and for `alwaysAsk`, as the
+  [rules sketch](../features/rules.md#what-always-asks) says. A deny, an ask rule and an unknown
+  price still win over it.
 - Your own action never meets a rule or the `alwaysAsk` list. It takes the tap that approving it
   would.
 - A rule that can't be read asks about every action, and no `allow` gets past it. `neverAsk` does.
@@ -384,8 +395,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
-- Forgetting a rule in force widens when retiring it would. Forgetting one that can't be read always
-  widens, because it may be a deny.
+- Forgetting a rule always widens, an allow and a retired rule included. The feature declares it
+  once for every rule, and a rule may be a deny.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
   because access widens at that moment. The rules page is to show it.
 
@@ -454,10 +465,6 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
   so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
   known".
-- **An allow rule that lifts an ask.** An action that widens access or has an effect on `alwaysAsk`
-  asks, whatever an allow rule says. A rule that you wrote yourself is to lift that ask when it
-  names each effect that asks, with no `*`, or says `widensAccess: true`. For an action that widens
-  access, it is to name every effect of the action.
 - **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
   has one yet.
 - **The end of an ask or a deny on the rules page.** nixie records it, and the page doesn't show it.
