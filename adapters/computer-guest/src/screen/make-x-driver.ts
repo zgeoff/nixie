@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { PICTURE_QUALITY } from '../page/take-picture.ts';
 import { buildXdotoolArgv } from './build-xdotool-argv.ts';
 import { parseActiveWindow } from './parse-active-window.ts';
 import { parseFrameExtents } from './parse-frame-extents.ts';
@@ -13,7 +14,8 @@ export interface XDriverOptions {
   // command rejects.
   readonly runTool: (argv: readonly string[]) => Promise<string>;
 
-  // where the screenshot tool writes its picture, a path that the display's user can write
+  // Where the screenshot tool writes its picture, a path that the display's user can write. Its
+  // ending names the kind of picture.
   readonly shotPath: string;
 }
 
@@ -33,7 +35,7 @@ export function makeXDriver(options: XDriverOptions): DesktopDriver {
       }
     },
     capture: async () => {
-      await options.runTool(['scrot', '-o', '-z', options.shotPath]);
+      await options.runTool(['scrot', '-o', '-z', '-q', String(PICTURE_QUALITY), options.shotPath]);
 
       return readFile(options.shotPath);
     },

@@ -15,22 +15,21 @@ export interface PictureClip {
 
 const PICTURE_LIMIT_MS = 10_000;
 
-// What the tab's window shows, or one part of it.
+// The JPEG quality of a whole window or screen, which keeps its words sharp enough to read.
+export const PICTURE_QUALITY = 80;
+
+// What the tab's window shows as a JPEG, or one part of it as a PNG, which loses nothing.
 export async function takePicture(page: Page, clip?: PictureClip): Promise<Picture> {
   const bytes = await page.screenshot({
-    type: 'png',
     timeout: PICTURE_LIMIT_MS,
-    ...(clip === undefined ? {} : { clip }),
+    ...(clip === undefined ? { type: 'jpeg', quality: PICTURE_QUALITY } : { type: 'png', clip }),
   });
 
   return readPicture(bytes);
 }
 
-// A PNG holds its width and height at these places of its first chunk.
-export function readPicture(bytes: Buffer): Picture {
-  return {
-    base64: bytes.toString('base64'),
-    width: bytes.readUInt32BE(16),
-    height: bytes.readUInt32BE(20),
-  };
+export async function readPicture(bytes: Uint8Array): Promise<Picture> {
+  const size = await new Bun.Image(bytes).metadata();
+
+  return { base64: bytes.toBase64(), width: size.width, height: size.height };
 }

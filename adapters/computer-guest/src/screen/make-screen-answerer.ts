@@ -51,7 +51,7 @@ export function makeScreenAnswerer(options: ScreenAnswererOptions): AnswerScreen
 async function takeScreen(options: ScreenAnswererOptions): Promise<Picture> {
   const bytes = await options.driver.capture();
 
-  return readPicture(Buffer.from(bytes));
+  return readPicture(bytes);
 }
 
 type ScreenActAsk = Exclude<ScreenAsk, { kind: 'screen' }>;

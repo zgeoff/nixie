@@ -5,6 +5,10 @@ import { match } from 'ts-pattern';
 import { pickPausedVerdict } from './pick-paused-verdict.ts';
 import type { GateOptions, GateRefusal, LeavingRequest, RequestGate } from './types.ts';
 
+interface HeldForms {
+  hasKept: boolean;
+}
+
 // Holds every request that Chromium makes until it was scanned, for every tab, frame and worker, and
 // again for each redirect. The session is the whole browser's: its hold sits closest to the network,
 // so a new tab's first request passes it, and the cookies are already on what it sees.
@@ -19,10 +23,11 @@ export async function startRequestGate(
   const session = await browser.newBrowserCDPSession();
 
   const refusals = new Map<string, GateRefusal>();
+  const formHolds = new Map<string, HeldForms>();
 
   session.on('Fetch.requestPaused', (paused) => {
     ignoreRejection(
-      settleRequest({ context, session, options, refusals }, paused),
+      settleRequest({ context, session, options, refusals, formHolds }, paused),
       'the browser has closed',
     );
   });
@@ -51,6 +56,18 @@ export async function startRequestGate(
 
       return refusal;
     },
+    holdForms: (frameID) => {
+      const held: HeldForms = { hasKept: false };
+
+      formHolds.set(frameID, held);
+
+      return {
+        hasKept: () => held.hasKept,
+        release: () => {
+          formHolds.delete(frameID);
+        },
+      };
+    },
   };
 }
 
@@ -72,10 +89,23 @@ interface OpenGate {
   readonly session: CDPSession;
   readonly options: GateOptions;
   readonly refusals: Map<string, GateRefusal>;
+
+  // by the frame
+  readonly formHolds: Map<string, HeldForms>;
 }
 
 async function settleRequest(gate: OpenGate, paused: PausedPayload): Promise<void> {
   const isPageLoad = paused.resourceType === 'Document';
+  const forms = isPageLoad ? gate.formHolds.get(paused.frameId) : undefined;
+
+  // before anyone hears of the request, because it never leaves
+  if (forms !== undefined && paused.request.method !== 'GET') {
+    forms.hasKept = true;
+
+    await failRequest(gate.session, paused.requestId);
+
+    return;
+  }
 
   const checked = await toSettledResult(checkRequest(paused, isPageLoad, gate.options));
 
@@ -99,8 +129,12 @@ async function settleRequest(gate: OpenGate, paused: PausedPayload): Promise<voi
     gate.refusals.set(paused.frameId, refusal);
   }
 
-  await gate.session.send('Fetch.failRequest', {
-    requestId: paused.requestId,
+  await failRequest(gate.session, paused.requestId);
+}
+
+async function failRequest(session: CDPSession, requestID: string): Promise<void> {
+  await session.send('Fetch.failRequest', {
+    requestId: requestID,
     errorReason: 'BlockedByClient',
   });
 }

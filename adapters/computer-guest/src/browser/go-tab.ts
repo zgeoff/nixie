@@ -6,8 +6,6 @@ import { buildStop } from './build-stop.ts';
 import { settleErrorPage } from './settle-error-page.ts';
 import type { Tab } from './types.ts';
 
-const LOAD_LIMIT_MS = 30_000;
-
 // a page that fetches its content after it loads, as a search page does, has none before
 const QUIET_LIMIT_MS = 3000;
 
@@ -25,12 +23,7 @@ export async function goTab(tab: Tab, trip: TabTrip): Promise<TabReply> {
   // an earlier refusal says nothing about this load
   tab.gate.takeRefusal(tab.frameID);
 
-  const options = { timeout: LOAD_LIMIT_MS, waitUntil: 'commit' } as const;
-
-  const trying =
-    trip.address === null ? tab.page.reload(options) : tab.page.goto(trip.address, options);
-
-  const went = await toSettledResult(trying);
+  const went = await toSettledResult(loadPage(tab, trip.address));
 
   if (went.status === 'rejected') {
     return stopTrip(tab, went.reason);
@@ -39,6 +32,35 @@ export async function goTab(tab: Tab, trip: TabTrip): Promise<TabReply> {
   await awaitSettledPage(tab, QUIET_LIMIT_MS);
 
   return readTabReply(tab, { withPicture: trip.withPicture, hasActed: false });
+}
+
+const LOAD_OPTIONS = { timeout: 30_000, waitUntil: 'commit' } as const;
+
+async function loadPage(tab: Tab, address: string | null): Promise<void> {
+  await (address === null ? reloadPage(tab) : tab.page.goto(address, LOAD_OPTIONS));
+}
+
+// Chromium sends the form again when it reloads a page that a form brought, which could order or pay
+// twice. The gate keeps that request in, and the page's address is then loaded as a link would.
+async function reloadPage(tab: Tab): Promise<void> {
+  const address = tab.page.url();
+  const hold = tab.gate.holdForms(tab.frameID);
+
+  try {
+    await tab.page.reload(LOAD_OPTIONS);
+  } catch (error) {
+    if (!hold.hasKept()) {
+      throw error;
+    }
+  } finally {
+    hold.release();
+  }
+
+  if (hold.hasKept()) {
+    await settleErrorPage(tab);
+
+    await tab.page.goto(address, LOAD_OPTIONS);
+  }
 }
 
 async function stopTrip(tab: Tab, reason: unknown): Promise<TabReply> {
