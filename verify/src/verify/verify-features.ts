@@ -87,6 +87,11 @@ export const verifyFeatures = [
     summary: 'Tell a browser that something waits, and stay silent while you look',
     area: 'Work',
   },
+  {
+    name: 'web',
+    summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',

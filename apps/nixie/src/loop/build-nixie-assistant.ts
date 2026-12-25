@@ -8,6 +8,7 @@ import {
   toSentenceStart,
 } from '@heynixie/agent';
 import type {
+  AgentOptions,
   AgentService,
   AgentSurface,
   PricedRequest,
@@ -93,8 +94,14 @@ export interface NixieAssistantNeeds {
   // Hears what each model request used as it ends.
   readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
 
+  // Hears of each transcript that a thread opens, with the one that ended.
+  readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
+
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
+
+  // The fetched pages that a code run may read.
+  readonly pages: NonNullable<CodeWiring['pages']>;
 
   // Each card that waits for the user.
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
@@ -252,6 +259,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
     notes: { subjectType: 'notebook.note', read: keeping.readText },
+    pages: needs.pages,
     readSkill: skilling.readFolder,
   });
 
@@ -347,6 +355,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,
+    onTranscriptOpened: needs.onTranscriptOpened,
     words,
     ownerName,
     onUpdate: workingLine.onUpdate,

@@ -1,10 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const ONE_TRY =
-  'only a push to a browser is sent, and the push services of the story answer each one at its first try';
-
-const NEVER_UNKNOWN =
-  'only a push to a browser is sent, and one that nobody can tell the end of fails, so nixie never asks about it or looks for it';
+const NO_SEND =
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -21,14 +18,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NEVER_UNKNOWN,
-  'kernel.send-held':
-    'only a push to a browser is sent, and its rule allows it before each try, so nothing holds one for an answer',
-  'kernel.send-probed': NEVER_UNKNOWN,
-  'kernel.send-restored': ONE_TRY,
-  'kernel.send-retry-scheduled': ONE_TRY,
-  'kernel.send-unknown': NEVER_UNKNOWN,
-  'kernel.send-working': NEVER_UNKNOWN,
+  'kernel.send-answered': NO_SEND,
+  'kernel.send-held': NO_SEND,
+  'kernel.send-probed': NO_SEND,
+  'kernel.send-restored': NO_SEND,
+  'kernel.send-retry-scheduled': NO_SEND,
+  'kernel.send-unknown': NO_SEND,
+  'kernel.send-working': NO_SEND,
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -49,8 +45,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
-  'spending.credited':
-    'only a charge that the service never billed is given back, and a minute of a call always counts',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',

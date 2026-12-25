@@ -247,11 +247,15 @@ modelChoice.buildAgentModel({
   the operation run, and its `check` refuses any other call as `locked` when `isSessionOpen` says no
   for the asking session.
 
-The column `calls` holds v1's fixed list and nothing else: the tools that start loaded in the
+The column `calls` holds a fixed list and nothing else: the tools that start loaded in the
 conversation, those that read a thread or a calendar, the one that starts a task, and
-`calls.goodbye`. It never holds `calls.ring`, nor `agent.read-results`, which opens a result that a
-turn has put away. A call has no turns, so none of its results is put away. A call hands longer work
-to a task.
+`calls.goodbye`. A call hands longer work to a task. These tools stay out of the list:
+
+- `web.search` and `web.fetch`. They keep each link and page with the transcript of the thread that
+  asked, and a call's thread has no transcript. A call hands a search to a task.
+- `agent.read-results`, which opens a result that a turn has put away. A call has no turns, so none
+  of its results is put away.
+- `calls.ring`.
 
 A call opens none of the files that you uploaded, and it can't ask about a recording. v1's list
 leaves out the tool that listens to one, because that tool doesn't start loaded. A task that a call

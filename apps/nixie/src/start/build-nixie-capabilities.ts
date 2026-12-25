@@ -29,8 +29,8 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
 
-  // A call has a fixed list: what the conversation has from the start, the record of a thread, what
-  // starts a task, and the goodbye. It hands longer work to a task.
+  // A call has a fixed list: what the conversation has from the start but the web, whose pages need a
+  // transcript, the record of a thread, what starts a task, and the goodbye.
   const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
   const scripters = options.hasScripts ? threads : [];
@@ -239,6 +239,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'calls.brief': ['conversation'],
     'calls.list': callers,
     'calls.goodbye': ['calls'],
+    'web.fetch': threads,
+    'web.search': threads,
+    'web.connection': ['you'],
+    'web.connect': ['you'],
+    'web.disconnect': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
