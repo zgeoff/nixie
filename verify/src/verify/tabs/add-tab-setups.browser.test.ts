@@ -4,7 +4,9 @@ import { buildRunPaths, local, runIDSchema } from '@wringer/core';
 import { waitFor } from '@zgeoff/testing';
 import { chromium } from 'playwright-core';
 import invariant from 'tiny-invariant';
-import { addSoftwarePasskeys } from './add-software-passkeys.ts';
+import { addGoogleStandIn } from './add-google-stand-in.ts';
+import { addPasskeyHolder } from './add-passkey-holder.ts';
+import { addTabSetups } from './add-tab-setups.ts';
 
 function setupTest() {
   const passkeyPage = `<button>Make and tap</button><p role="status"></p><script>
@@ -36,6 +38,19 @@ function setupTest() {
     fetch: () => new Response(passkeyPage, { headers: { 'content-type': 'text/html' } }),
   });
 
+  const standIn = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request) => {
+      const url = new URL(request.url);
+
+      return new Response(`<p>The stand-in was asked for ${url.pathname}${url.search}</p>`, {
+        headers: { 'content-type': 'text/html' },
+      });
+    },
+  });
+
+  onTestFinished(() => standIn.stop(true));
   onTestFinished(() => server.stop(true));
 
   const chromePath = Bun.which('google-chrome') ?? Bun.which('chromium');
@@ -47,7 +62,12 @@ function setupTest() {
 
     // Starts the page that the driver's commands act on, in the browser at the path.
     startPage: async (executablePath: string) => {
-      const configured = addSoftwarePasskeys(browser({ executablePath })).configure({});
+      const driver = addTabSetups(browser({ executablePath }), [
+        addPasskeyHolder,
+        addGoogleStandIn,
+      ]);
+
+      const configured = driver.configure({});
 
       invariant(configured.ok, 'the browser takes an empty target config');
 
@@ -56,7 +76,7 @@ function setupTest() {
       const page = await configured.prepared.startService('page', {
         target: 'local',
         access: 'read-write',
-        endpoints: {},
+        endpoints: { googlePage: standIn.url.origin },
         run: {
           id: runID,
           paths: buildRunPaths('/var/empty', runID),
@@ -116,6 +136,28 @@ test('it makes a passkey and taps it in the new tab after a reset', async () => 
 
     expect(shown).toMatchObject({ snapshot: expect.stringContaining('Tapped the passkey') });
   });
+});
+
+test('it sends a tab that leaves for the sign-in page of Google to the stand-in, with what was asked', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.startPage(ctx.chromePath);
+
+  await page.call('goto', { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=pear' });
+
+  const shown = await page.call('snapshot', null);
+
+  expect(shown).toMatchObject({
+    snapshot: expect.stringContaining('was asked for /o/oauth2/v2/auth?state=pear'),
+  });
+});
+
+test('it opens no other page of Google', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.startPage(ctx.chromePath);
+
+  await expect(page.call('goto', { url: 'https://console.google.com/' })).rejects.toThrow();
 });
 
 test('it leaves the browser library as it was after a start, and after a start that fails', async () => {

@@ -1,12 +1,15 @@
 import { WringerError } from '@wringer/core';
-import type { Driver, ServiceInstance, ServiceMethod } from '@wringer/core';
+import type { Driver, Endpoints, ServiceInstance, ServiceMethod } from '@wringer/core';
 import { ignoreRejection } from '@zgeoff/std';
-import type { Page } from 'playwright-core';
+import type { CDPSession, Page } from 'playwright-core';
 
-// Gives each tab of the driver's browser a holder of passkeys that says yes to every sheet, as a
-// person with a finger on it does. Each tab has its own, which goes when the tab closes.
-export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
+// Changes how one tab behaves, through its own connection to the browser.
+export type TabSetup = (session: CDPSession, endpoints: Endpoints) => Promise<void>;
+
+// Runs each setup on each tab of the driver's browser before a command reaches the tab.
+export function addTabSetups<Name extends string, Client, ConfigInput>(
   driver: Driver<Name, Client, ConfigInput>,
+  setups: readonly TabSetup[],
 ): Driver<Name, Client, ConfigInput> {
   return {
     ...driver,
@@ -24,22 +27,34 @@ export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
         prepared: {
           ...prepared,
           startService: (name, parts) =>
-            startWithPasskeys(() => prepared.startService(name, parts)),
+            startWithSetups(
+              () => prepared.startService(name, parts),
+              async (session) => {
+                for (const setUp of setups) {
+                  await setUp(session, parts.endpoints);
+                }
+              },
+            ),
         },
       };
     },
   };
 }
 
+type SessionSetup = (session: CDPSession) => Promise<void>;
+
 // The driver launches the browser itself and hands it to nobody, so the launch is wrapped for as
 // long as the driver starts.
-async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise<ServiceInstance> {
+async function startWithSetups(
+  start: () => Promise<ServiceInstance>,
+  setUp: SessionSetup,
+): Promise<ServiceInstance> {
   const playwright = await import('playwright-core');
 
   const chromium = playwright.chromium;
   const launch = chromium.launch.bind(chromium);
 
-  const adding = new Map<Page, Promise<void>>();
+  const waiting = new Map<Page, Promise<void>>();
 
   chromium.launch = async (options) => {
     const browser = await launch(options);
@@ -47,15 +62,15 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
     // a reset opens a new context, so each one is watched
     browser.on('context', (context) => {
       context.on('page', (page) => {
-        const added = addPasskeyHolder(page, adding);
+        const added = setUpTab(page, setUp, waiting);
 
         // the next command reports a failure, which until then has no handler
         ignoreRejection(added, 'the next command reports it');
 
-        adding.set(page, added);
+        waiting.set(page, added);
 
         page.once('close', () => {
-          adding.delete(page);
+          waiting.delete(page);
         });
       });
     });
@@ -66,56 +81,49 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
   try {
     const service = await start();
 
-    return { ...service, methods: waitForHolders(service.methods, adding) };
+    return { ...service, methods: waitForTabs(service.methods, waiting) };
   } finally {
     // the library's own launch is on its class, so it shows again
     Reflect.deleteProperty(chromium, 'launch');
   }
 }
 
-// Takes the tab off the list once it has its holder. A tab that got none stays on it until it closes.
-async function addPasskeyHolder(page: Page, adding: Map<Page, Promise<void>>): Promise<void> {
+// Takes the tab off the list once it is set up. A tab that failed stays on it until it closes.
+async function setUpTab(
+  page: Page,
+  setUp: SessionSetup,
+  waiting: Map<Page, Promise<void>>,
+): Promise<void> {
   try {
     const session = await page.context().newCDPSession(page);
 
-    await session.send('WebAuthn.enable');
-
-    await session.send('WebAuthn.addVirtualAuthenticator', {
-      options: {
-        protocol: 'ctap2',
-        transport: 'internal',
-        hasResidentKey: true,
-        hasUserVerification: true,
-        hasPrf: true,
-        isUserVerified: true,
-        automaticPresenceSimulation: true,
-      },
-    });
+    await setUp(session);
   } catch (error) {
-    // a tab that closed at once needs none
+    // a tab that closed at once needs nothing
     if (!page.isClosed()) {
       throw new WringerError('environment', {
-        message: `A tab got no software passkey holder: ${String(error)}`,
+        message: `A tab could not be set up for a check: ${String(error)}`,
         hint: 'Run `up --restart` to start a new browser.',
       });
     }
   }
 
-  adding.delete(page);
+  waiting.delete(page);
 }
 
-// Makes each call wait until every tab has its holder, so no page asks for a passkey before.
-function waitForHolders(
+// Makes each call wait until every tab is set up, so no page asks for a passkey or leaves for Google
+// before.
+function waitForTabs(
   methods: ServiceInstance['methods'],
-  adding: ReadonlyMap<Page, Promise<void>>,
+  waiting: ReadonlyMap<Page, Promise<void>>,
 ): ServiceInstance['methods'] {
   return Object.fromEntries(
     Object.entries(methods).map(([name, run]): [string, ServiceMethod] => [
       name,
       async (args, signal) => {
         // another tab can open during the wait
-        while (adding.size > 0) {
-          await Promise.all(adding.values());
+        while (waiting.size > 0) {
+          await Promise.all(waiting.values());
         }
 
         return run(args, signal);
