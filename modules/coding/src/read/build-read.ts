@@ -12,6 +12,7 @@ import { describeCodingRefusal } from '../refusals/describe-coding-refusal.ts';
 import { pickFollowedRefusal } from '../refusals/pick-followed-refusal.ts';
 import { codingIDField } from '../sessions/coding-id-field.ts';
 import { readService } from '../state/read-service.ts';
+import { readSessionWords } from '../state/read-session-words.ts';
 import { readSession } from '../state/read-session.ts';
 import type { CodingParts, CodingScope, SessionRow } from '../types.ts';
 import { collectTurns } from './collect-turns.ts';
@@ -168,6 +169,10 @@ export function buildRead(
         return done({ kind: 'not-begun' as const, state: await readStartState(tx, session) });
       }
 
+      // What this reads repeats the session's words, so a forget of the session erases the result too.
+      // nixie knows that a result holds them once the call opens them.
+      await readSessionWords(tx, [session]);
+
       return tx.send({
         externalID: session.external_id,
         prompt: input.prompt === true,
@@ -205,14 +210,11 @@ export function buildRead(
           ...(intent.turns === 0 ? {} : { turns: pickTurns(session.turns, intent.turns) }),
         };
       },
-      record: async (_tx, _intent, outcome) => {
-        await Promise.resolve();
+      record: (_tx, _intent, outcome) => {
+        const read =
+          outcome.kind === 'done' && outcome.sent !== null ? done(outcome.sent) : undefined;
 
-        if (outcome.kind !== 'done' || outcome.sent === null) {
-          return;
-        }
-
-        return done(outcome.sent);
+        return Promise.resolve(read);
       },
     },
   };

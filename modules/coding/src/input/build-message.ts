@@ -1,14 +1,16 @@
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { pickTries } from '../call/pick-tries.ts';
 import { runServiceCall } from '../call/run-service-call.ts';
 import { CODING_KINDS, INPUT_CHARS, KEY_WINDOW_MS, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
+import { writeUnanswered } from '../record/write-unanswered.ts';
 import { codingRefusal } from '../refusals/coding-refusal.ts';
 import type { CodingRefusal } from '../refusals/coding-refusal.ts';
 import { describeCodingRefusal } from '../refusals/describe-coding-refusal.ts';
 import { codingIDField } from '../sessions/coding-id-field.ts';
+import { readSession } from '../state/read-session.ts';
 import { toCodingID } from '../to-coding-id.ts';
 import type { CodingParts, CodingScope } from '../types.ts';
 import { inputIntent } from './input-intent.ts';
@@ -32,7 +34,9 @@ const messageInput = z.strictObject({
 
 const messageOutput = z.object({
   codingID: field.id(SESSION_SUBJECT_TYPE),
-  messageID: z.string(),
+
+  // The service's own ID.
+  messageID: field.outsideText(),
 });
 
 const DESCRIPTION = [
@@ -115,27 +119,45 @@ export function buildMessage(
         return { messageRef: sent.value.messageRef };
       },
       record: async (tx, intent, outcome) => {
-        const sessionID = intent.codingID;
         const messageRef = outcome.kind === 'done' ? (outcome.sent?.messageRef ?? null) : null;
 
-        if (messageRef === null) {
-          await writeCodingEvent(tx, {
-            kind: CODING_KINDS.messageFailed,
-            sessionID,
-            clear: { actionID: intent.actionID },
-          });
+        await writeMessageOutcome(tx, intent, messageRef);
 
-          return;
-        }
-
-        await writeCodingEvent(tx, {
-          kind: CODING_KINDS.messageSent,
-          sessionID,
-          clear: { actionID: intent.actionID, threadID: intent.threadID, messageRef },
-        });
-
-        return done({ codingID: toCodingID(sessionID), messageID: messageRef });
+        return messageRef === null
+          ? undefined
+          : done({ codingID: toCodingID(intent.codingID), messageID: messageRef });
       },
     },
   };
+}
+
+async function writeMessageOutcome(
+  tx: WriteTx<CodingScope>,
+  intent: MessageIntent,
+  messageRef: string | null,
+): Promise<void> {
+  const sessionID = intent.codingID;
+
+  if (messageRef === null) {
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.messageFailed,
+      sessionID,
+      clear: { actionID: intent.actionID },
+    });
+
+    return;
+  }
+
+  await writeCodingEvent(tx, {
+    kind: CODING_KINDS.messageSent,
+    sessionID,
+    clear: { actionID: intent.actionID, threadID: intent.threadID, messageRef },
+  });
+
+  const session = await readSession(tx, sessionID);
+
+  // The session ended while the message was out, so its end could not name this one.
+  if (session !== null && session.is_followed === 0 && session.state === 'ended') {
+    await writeUnanswered(tx, session, tx.nowMs);
+  }
 }

@@ -13,9 +13,8 @@ const fields = z.strictObject({
     .describe('A short name for the work, such as "Seed calculator".'),
   brief: z
     .string()
-    .trim()
-    .min(1)
     .max(BRIEF_CHARS)
+    .regex(/\S/u, 'say what to do')
     .describe(
       'For a new session, its first input, word for word: what to do and how to tell that it is done. For one you join, a note for you and {{ owner.name }} that the session never sees.',
     ),

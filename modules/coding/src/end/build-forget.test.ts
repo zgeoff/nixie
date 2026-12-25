@@ -40,3 +40,24 @@ test('it refuses to forget a session that nixie still follows', async () => {
 
   expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'still-followed' } });
 });
+
+test('it leaves nothing of what a read and a search gave once you forget the session', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { lastReply: 'The latch is cast iron.' });
+
+  await ctx.readAs('home', 'coding.read', { codingID });
+  await ctx.readAs('home', 'coding.find-sessions', {});
+  await ctx.readAs(null, 'coding.stop', { codingID });
+  await ctx.readAs(null, 'coding.forget', { codingID });
+
+  const logged = await ctx.readLoggedText();
+
+  expect(
+    ['The latch is cast iron.', 'Fix the gate'].filter((words) => logged.includes(words)),
+  ).toStrictEqual([]);
+});

@@ -112,3 +112,31 @@ test('it hears the answer when the reply to the message was lost', async () => {
     after: [{ value: { what: 'answered', text: 'Half way.' } }],
   });
 });
+
+test('it hears that a session ended while the message to it was still out', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.openThread('side');
+
+  const codingID = await ctx.start('home');
+
+  const held = ctx.outside.holdNextReply('message');
+  const sending = ctx.readAs('side', 'coding.message', { codingID, text: 'How far are you?' });
+
+  await held.reached;
+
+  ctx.outside.changeSession('session-1', { state: 'ended' });
+
+  await ctx.runWorker('coding.follow');
+
+  held.release();
+
+  await sending;
+
+  await ctx.runWorker('coding.follow');
+
+  const side = await ctx.readHeard('side');
+
+  expect(side).toMatchObject([{ value: { what: 'unanswered' }, isWaking: true }]);
+});

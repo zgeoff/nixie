@@ -27,7 +27,11 @@ const STATE_STANDS_MS = 60_000;
 export function createFollower(parts: CodingParts): Follower {
   const lookedAtMs = new Map<string, number>();
 
-  const runRound = async (context: Context, followed: readonly SessionRow[]): Promise<boolean> => {
+  const runRound = async (
+    context: Context,
+    serviceID: string,
+    followed: readonly SessionRow[],
+  ): Promise<boolean> => {
     await readNewSessions(context, parts, followed);
 
     const page = await readTrail(context, parts, pickWaitMs(context, followed));
@@ -42,7 +46,7 @@ export function createFollower(parts: CodingParts): Follower {
 
     const states = await readStates(context, parts, due);
 
-    await context.write((tx) => writePage(tx, page, states));
+    await context.write((tx) => writePage(tx, serviceID, page, states));
 
     for (const session of due) {
       lookedAtMs.set(session.session_id, context.atMs);
@@ -70,7 +74,7 @@ export function createFollower(parts: CodingParts): Follower {
         followed: await readFollowed(tx),
       }));
 
-      const canRead = read.service !== null && parts.service !== null && read.followed.length > 0;
+      const canRead = parts.service !== null && read.followed.length > 0;
 
       const ids = new Set(read.followed.map((session) => session.session_id));
 
@@ -86,7 +90,10 @@ export function createFollower(parts: CodingParts): Follower {
       await tellDue(context, parts, canTell);
 
       // A round that failed still tells what is saved.
-      const round = canRead ? runRound(context, read.followed) : Promise.resolve(false);
+      const round =
+        read.service !== null && canRead
+          ? runRound(context, read.service.serviceID, read.followed)
+          : Promise.resolve(false);
 
       const settled = await toSettledResult(round);
 

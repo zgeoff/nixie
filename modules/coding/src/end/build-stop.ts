@@ -138,26 +138,20 @@ export function buildStop(
       record: async (tx, intent, outcome) => {
         const session = await readSession(tx, intent.codingID);
 
-        const isFollowed = session?.is_followed === 1;
-
-        if (outcome.kind !== 'done') {
-          if (session !== null && isFollowed) {
-            await writeStopWanted(tx, session);
-          }
-
-          return;
+        if (session?.is_followed === 1) {
+          await (outcome.kind === 'done'
+            ? writeEnd(tx, session, {
+                reason: 'stopped',
+                atMs: tx.nowMs,
+                text: null,
+                stoppedBy: intent.threadID,
+              })
+            : writeStopWanted(tx, session));
         }
 
-        if (session !== null && isFollowed) {
-          await writeEnd(tx, session, {
-            reason: 'stopped',
-            atMs: tx.nowMs,
-            text: null,
-            stoppedBy: intent.threadID,
-          });
-        }
-
-        return done({ codingID: toCodingID(intent.codingID), state: 'ended' as const });
+        return outcome.kind === 'done'
+          ? done({ codingID: toCodingID(intent.codingID), state: 'ended' as const })
+          : undefined;
       },
     },
   };

@@ -4,6 +4,9 @@ import { WATCHED_EVENTS } from '../constants.ts';
 const common = {
   codingID: z.string(),
 
+  // The service that was connected then.
+  serviceID: z.string(),
+
   // The event that keeps its name, its brief and its repository.
   wordsID: z.string(),
   threadID: z.string().nullable(),

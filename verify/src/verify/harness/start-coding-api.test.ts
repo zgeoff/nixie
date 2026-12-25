@@ -64,7 +64,12 @@ test('it writes what a session does into the trail that nixie reads', async () =
     options: { prompt: false, turns: 0 },
   });
 
-  expect({ trail: JSON.parse(trail.text), read: JSON.parse(read.text) }).toMatchObject({
+  const answers: Record<string, unknown> = {
+    trail: JSON.parse(trail.text),
+    read: JSON.parse(read.text),
+  };
+
+  expect(answers).toMatchObject({
     trail: {
       value: {
         events: [

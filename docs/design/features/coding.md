@@ -261,8 +261,9 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
   `kernel.pause({ only: { type: 'coding.session', id } })`. The feature has no pause of its own.
 - The stored state can be a minute old, so `check` refuses only what nixie's own store settles. The
   attempt of a steer reads the live state first, and throws `SendRefusedError` with
-  `changed: 'nothing'` when the session waits. The attempt of a join does the same when the session
-  has ended, is out of reach or runs on a target that isn't listed.
+  `changed: 'nothing'` when the session waits. A session that begins to wait between that look and
+  the typing still gets the text. The attempt of a join does the same when the session has ended, is
+  out of reach or runs on a target that isn't listed.
 - `coding.stop` is a send only for a started session that has begun. A joined one is let go in
   `apply`. While the start is still out, `apply` marks the stop as wanted and returns `stopping`,
   and `letGo` does the rest.
@@ -400,6 +401,7 @@ A round that finds nothing and moves no cursor writes nothing.
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | a stop while the start is out                                                  | The start ends as above. When a session exists, `letGo` stops it                                              |
 | a stop that the service doesn't answer                                         | It fails, the session stays on the page, and `letGo` tries again                                              |
+| another service, or a machine taken off, while a start waits                   | The start ends and sends nothing. One that may have gone goes out again, to the same service only             |
 | a stop of the thread that started it                                           | The session goes on. You or the thread above can stop it                                                      |
 | the start's action is stopped or forgotten after an attempt that may have gone | The session becomes `lost`. The page says to look for it in the service, because nixie has no ID to stop      |
 | a forget                                                                       | It is refused while nixie follows the session, so stop the session first. Then its name, notes and answers go |

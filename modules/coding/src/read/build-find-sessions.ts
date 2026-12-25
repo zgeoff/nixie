@@ -8,6 +8,7 @@ import { toContacts } from '../connection/to-contacts.ts';
 import { CODING_KINDS, READS_CODING, SEND_WAIT_MS, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
 import { readService } from '../state/read-service.ts';
+import { readSessionWords } from '../state/read-session-words.ts';
 import { toCodingID } from '../to-coding-id.ts';
 import type { CodingParts, CodingScope, ReachableSession, SessionRow } from '../types.ts';
 
@@ -92,33 +93,37 @@ export function buildFindSessions(
 
         return listed.kind === 'missing' ? [] : listed.value;
       },
-      record: async (tx, _intent, outcome) => {
-        if (outcome.kind !== 'done' || outcome.sent === null) {
-          return;
-        }
-
-        const sessions: FindOutput['sessions'] = [];
-
-        for (const found of outcome.sent) {
-          if (found.state !== 'ended') {
-            const row = await writeFound(tx, found);
-
-            sessions.push({
-              codingID: toCodingID(row.sessionID),
-              name: found.name,
-              target: found.target,
-              folder: found.folder,
-              state: found.state,
-              isFollowed: row.isFollowed,
-              followedBy: row.isFollowed ? row.threadID : null,
-            });
-          }
-        }
-
-        return done({ sessions });
-      },
+      record: async (tx, _intent, outcome) =>
+        outcome.kind === 'done' && outcome.sent !== null
+          ? done({ sessions: await writeFoundSessions(tx, outcome.sent) })
+          : undefined,
     },
   };
+}
+
+async function writeFoundSessions(
+  tx: WriteTx<CodingScope>,
+  listed: readonly ReachableSession[],
+): Promise<FindOutput['sessions']> {
+  const sessions: FindOutput['sessions'] = [];
+
+  for (const found of listed) {
+    if (found.state !== 'ended') {
+      const row = await writeFound(tx, found);
+
+      sessions.push({
+        codingID: toCodingID(row.sessionID),
+        name: found.name,
+        target: found.target,
+        folder: found.folder,
+        state: found.state,
+        isFollowed: row.isFollowed,
+        followedBy: row.isFollowed ? row.threadID : null,
+      });
+    }
+  }
+
+  return sessions;
 }
 
 interface FoundRow {
@@ -142,17 +147,19 @@ async function writeFound(tx: WriteTx<CodingScope>, found: ReachableSession): Pr
   if (row === undefined || isOutdated(row, found)) {
     const sessionID = row?.session_id ?? tx.newSubject(SESSION_SUBJECT_TYPE).id;
 
-    if (found.state !== 'ended') {
-      await writeCodingEvent(tx, {
-        kind: CODING_KINDS.found,
-        sessionID,
-        clear: { externalID: found.sessionID, target: found.target, state: found.state },
-        payload: { name: found.name },
-      });
-    }
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.found,
+      sessionID,
+      clear: { externalID: found.sessionID, target: found.target, state: found.state },
+      payload: { name: found.name },
+    });
 
     return { sessionID, isFollowed: false, threadID: null };
   }
+
+  // The list repeats the session's name, so a forget of the session erases this result too. nixie knows
+  // that a result holds a session's words once the call opens them.
+  await readSessionWords(tx, [row]);
 
   return {
     sessionID: row.session_id,
@@ -161,7 +168,10 @@ async function writeFound(tx: WriteTx<CodingScope>, found: ReachableSession): Pr
   };
 }
 
-// The card for joining shows the state, so one that nixie only found is kept as it was last seen.
+// The card for joining shows the state, so one that nixie only found is kept as it was last seen. One
+// that ended can run again in the service.
 function isOutdated(row: SessionRow, found: ReachableSession): boolean {
-  return row.how === 'found' && (row.state !== found.state || row.target !== found.target);
+  const isKept = row.is_followed === 1 || (row.how !== 'found' && row.state !== 'ended');
+
+  return !isKept && (row.state !== found.state || row.target !== found.target);
 }

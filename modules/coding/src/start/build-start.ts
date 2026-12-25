@@ -118,6 +118,7 @@ export function buildStart(
           return tx.send({
             kind: 'join',
             codingID,
+            serviceID: join.service.serviceID,
             externalID: join.externalID,
             wordsID,
             threadID,
@@ -146,7 +147,13 @@ export function buildStart(
             payload: { name: input.name, brief: input.brief, repo: { ...repo } },
           });
 
-          return tx.send({ kind: 'start', codingID: session.id, wordsID, ...details });
+          return tx.send({
+            kind: 'start',
+            codingID: session.id,
+            serviceID: start.service.serviceID,
+            wordsID,
+            ...details,
+          });
         })
         .exhaustive();
     },

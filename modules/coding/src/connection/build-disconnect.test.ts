@@ -54,3 +54,28 @@ test('it refuses a second service, and keeps the sessions for a new key of the s
     listed: { sessions: [{ state: 'running' }] },
   });
 });
+
+test('it marks no new key as refused when the service refused the old one', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.setFailure('read', { kind: 'key-refused', reason: 'expired' });
+
+  const held = ctx.outside.holdNextReply('read');
+  const reading = ctx.sendAs('home', 'coding.read', { codingID });
+
+  await held.reached;
+
+  await ctx.connect({ key: 'plum-plum-plum-plum' });
+
+  held.release();
+
+  await reading;
+
+  const service = await ctx.readAs(null, 'coding.read-service', {});
+
+  expect(JSON.stringify(service)).not.toContain('expired');
+});

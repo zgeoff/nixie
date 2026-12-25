@@ -3,6 +3,7 @@ import { CODING_KINDS, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import type { CodingScope, SessionRow } from '../types.ts';
 import { writeCodingEvent } from './write-coding-event.ts';
 import { writeHappened } from './write-happened.ts';
+import { writeUnanswered } from './write-unanswered.ts';
 
 interface End {
   readonly reason: 'ended' | 'stopped';
@@ -23,29 +24,7 @@ export async function writeEnd(
 ): Promise<void> {
   const sessionID = session.session_id;
 
-  const unanswered = await tx.db
-    .selectFrom('coding_questions')
-    .select('message_ref')
-    .where('session_id', '=', sessionID)
-    .where('message_ref', 'is not', null)
-    .where('message_ref', 'not in', (known) =>
-      known
-        .selectFrom('coding_history')
-        .select('message_ref')
-        .where('session_id', '=', sessionID)
-        .where('message_ref', 'is not', null),
-    )
-    .execute();
-
-  for (const question of unanswered) {
-    await writeHappened(tx, session, {
-      what: 'unanswered',
-      atMs: end.atMs,
-      eventKey: null,
-      messageRef: question.message_ref,
-      text: 'the session ended',
-    });
-  }
+  await writeUnanswered(tx, session, end.atMs);
 
   await writeHappened(tx, session, {
     what: 'ended',

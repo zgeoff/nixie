@@ -6,7 +6,7 @@ import { CODING_KINDS } from '../constants.ts';
 import { CODING_CLEARS } from '../record/coding-clears.ts';
 import type { CodingTables } from '../types.ts';
 
-const KINDS = [CODING_KINDS.steered, CODING_KINDS.messageSent, CODING_KINDS.told] as const;
+const KINDS = [CODING_KINDS.steered, CODING_KINDS.answerDue, CODING_KINDS.told] as const;
 
 // How often in a row a session woke a thread that wrote to it. What you write to the session starts
 // each count again.
@@ -21,7 +21,7 @@ export const roundsProjection: Projection<CodingTables> = {
     const sessionID = event.subject.id;
 
     await match(event.kind)
-      .with(CODING_KINDS.steered, CODING_KINDS.messageSent, async (kind) => {
+      .with(CODING_KINDS.steered, CODING_KINDS.answerDue, async (kind) => {
         const clear = parseStored(kind, CODING_CLEARS[kind], event.clear);
 
         await applyWritten(db, sessionID, clear.threadID);

@@ -10,9 +10,17 @@ import { writeTrailEvents } from './write-trail-events.ts';
 // Saves one page of the trail with the states read after it, and the place that nixie read up to.
 export async function writePage(
   tx: WriteTx<CodingScope>,
+  serviceID: string,
   page: TrailPage,
   states: ReadonlyMap<string, LiveState>,
 ): Promise<void> {
+  const service = await readService(tx);
+
+  // You connected another service while the read was out.
+  if (service?.serviceID !== serviceID) {
+    return;
+  }
+
   // A session that was let go while the read was out is left alone.
   const followed = await readFollowed(tx);
 
@@ -30,9 +38,7 @@ export async function writePage(
     }
   }
 
-  const service = await readService(tx);
-
-  if (service !== null && page.cursor !== '' && service.cursor !== page.cursor) {
+  if (page.cursor !== '' && service.cursor !== page.cursor) {
     await tx.append({
       kind: CODING_KINDS.trailRead,
       subject: { type: SERVICE_SUBJECT_TYPE, id: service.serviceID },

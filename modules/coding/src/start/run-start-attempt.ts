@@ -8,7 +8,7 @@ import { startPayload } from '../record/start-payload.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
 import { readKeptWords } from '../state/read-kept-words.ts';
 import { readSession } from '../state/read-session.ts';
-import type { CodingScope, SessionState } from '../types.ts';
+import type { CodingScope, ConnectedService, ServiceReply, SessionState } from '../types.ts';
 import type { StartIntent } from './start-intent.ts';
 
 // The session as the service answered, and the place in its trail just before the start.
@@ -31,6 +31,8 @@ export function runStartAttempt(
     .with({ kind: 'join' }, (join) => runJoin(context, parts, join))
     .exhaustive();
 }
+
+const STOPPED_EARLY = 'The session was stopped before it began.';
 
 type Intent<Kind extends StartIntent['kind']> = Extract<StartIntent, { kind: Kind }>;
 
@@ -57,27 +59,30 @@ async function runStart(
   // A kept place means that an earlier attempt may have started the session. This one then goes out
   // even after a stop, because the repeat is how nixie learns which session to stop.
   if (keptCursor === null && kept.session?.is_stop_wanted === 1) {
-    throw new SendRefusedError('The session was stopped before it began.', { changed: 'nothing' });
+    throw new SendRefusedError(STOPPED_EARLY, { changed: 'nothing' });
   }
 
-  const cursor =
-    keptCursor === null ? await readStartCursor(context, parts, intent.codingID) : keptCursor;
+  const cursor = await readStartCursor(context, parts, intent.codingID, keptCursor);
 
   try {
-    const started = await runServiceCall(context, parts, (called) =>
-      called.service.start(
-        called.line,
-        {
-          name: words.name,
-          prompt: words.brief,
-          repo: words.repo,
-          target: intent.target,
-          agent: intent.agent,
-          model: intent.model,
-        },
-        context.key,
-      ),
-    );
+    const started = await runServiceCall(context, parts, (called) => {
+      // A repeat goes out to a machine that you took off since, as after a stop.
+      const target = keptCursor === null ? intent.target : null;
+      const refusal = pickServiceRefusal(called.connected, intent, target);
+
+      const brief = {
+        name: words.name,
+        prompt: words.brief,
+        repo: words.repo,
+        target: intent.target,
+        agent: intent.agent,
+        model: intent.model,
+      };
+
+      return refusal === null
+        ? called.service.start(called.line, brief, context.key)
+        : Promise.resolve(refusal);
+    });
 
     if (started.kind === 'missing') {
       throw new SendRefusedError('The coding service has no such machine or agent.', {
@@ -95,7 +100,13 @@ async function runStart(
     // A refused start spends its place. One that an earlier attempt took stays, because that attempt
     // may have gone.
     if (error instanceof SendRefusedError && keptCursor === null) {
-      await writeStartCursor(context, intent.codingID, null);
+      await context.write((tx) =>
+        writeCodingEvent(tx, {
+          kind: CODING_KINDS.startTried,
+          sessionID: intent.codingID,
+          clear: { cursor: null },
+        }),
+      );
     }
 
     throw error;
@@ -107,10 +118,28 @@ async function readStartCursor(
   context: Context,
   parts: CallParts,
   codingID: string,
+  keptCursor: string | null,
 ): Promise<string> {
+  if (keptCursor !== null) {
+    return keptCursor;
+  }
+
   const cursor = await readCursor(context, parts);
 
-  await writeStartCursor(context, codingID, cursor);
+  await context.write(async (tx) => {
+    const session = await readSession(tx, codingID);
+
+    // The stop came while the service was asked for the place.
+    if (session?.is_stop_wanted === 1) {
+      throw new SendRefusedError(STOPPED_EARLY, { changed: 'nothing' });
+    }
+
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.startTried,
+      sessionID: codingID,
+      clear: { cursor },
+    });
+  });
 
   return cursor;
 }
@@ -127,14 +156,22 @@ async function readCursor(context: Context, parts: CallParts): Promise<string> {
   return read.value;
 }
 
-function writeStartCursor(
-  context: Context,
-  sessionID: string,
-  cursor: string | null,
-): Promise<string> {
-  return context.write((tx) =>
-    writeCodingEvent(tx, { kind: CODING_KINDS.startTried, sessionID, clear: { cursor } }),
-  );
+type Refused = Extract<ServiceReply<never>, { kind: 'refused' }>;
+
+// Why this service may not get the call now, or null when it may. You can connect another service, or
+// take a machine off, while a send waits.
+function pickServiceRefusal(
+  connected: ConnectedService,
+  intent: Pick<StartIntent, 'serviceID'>,
+  target: string | null,
+): Refused | null {
+  if (connected.serviceID !== intent.serviceID) {
+    return { kind: 'refused', reason: 'another service was connected since', canClear: false };
+  }
+
+  return target === null || connected.targets.includes(target)
+    ? null
+    : { kind: 'refused', reason: 'nixie may not use its machine', canClear: false };
 }
 
 // Sends the session nothing. The place is taken before the look, so nothing in between is missed.
@@ -151,9 +188,9 @@ async function runJoin(
       turns: 0,
     });
 
-    return reply.kind === 'ok' && !called.connected.targets.includes(reply.value.target)
-      ? { kind: 'refused', reason: 'nixie may not use its machine', canClear: false }
-      : reply;
+    const target = reply.kind === 'ok' ? reply.value.target : null;
+
+    return pickServiceRefusal(called.connected, intent, target) ?? reply;
   });
 
   if (read.kind === 'missing' || read.value.state === 'ended') {

@@ -4,6 +4,7 @@ import { wordsPayload } from '../record/words-payload.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
 import { readFollowedByExternalID } from '../state/read-followed-by-external-id.ts';
 import { readKeptWords } from '../state/read-kept-words.ts';
+import { readService } from '../state/read-service.ts';
 import { toCodingID } from '../to-coding-id.ts';
 import type { CodingID, CodingScope, SessionState } from '../types.ts';
 import type { StartedSession } from './run-start-attempt.ts';
@@ -80,6 +81,17 @@ export async function writeStartOutcome(
     },
     payload: { name: words.name, brief: words.brief ?? '' },
   });
+
+  const service = await readService(tx);
+
+  // The disconnect let go of what nixie followed then, and this one landed after it.
+  if (service?.serviceID !== intent.serviceID) {
+    await writeCodingEvent(tx, {
+      kind: CODING_KINDS.letGo,
+      sessionID,
+      clear: { reason: 'disconnected' },
+    });
+  }
 
   return { kind: 'bound', codingID: toCodingID(sessionID), state: started.state };
 }

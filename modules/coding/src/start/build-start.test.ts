@@ -260,3 +260,87 @@ test('it stops a session that was stopped while its start was out', async () => 
     sessions: [{ state: 'ended' }],
   });
 });
+
+test('it gives the session its brief with each space and line as it was written', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home', { brief: '  Fit the latch.\n' });
+
+  expect(ctx.outside.listSessions()).toMatchObject([{ prompt: '  Fit the latch.\n' }]);
+});
+
+test('it starts nothing once you stop the session before the start goes out', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const held = ctx.outside.holdNextReply('readCursor');
+
+  const starting = ctx.callAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
+
+  await held.reached;
+
+  const codingID = await ctx.readSessionID('Fix the gate');
+
+  await ctx.readAs(null, 'coding.stop', { codingID });
+
+  held.release();
+
+  await starting;
+
+  expect(ctx.outside.listSessions()).toStrictEqual([]);
+});
+
+test('it starts nothing on a machine that you took off while the start waited', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.setFailure('start', { kind: 'key-refused', reason: 'expired' });
+
+  await ctx.sendAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+    target: 'attic/default',
+  });
+
+  ctx.outside.setFailure('start', null);
+
+  await ctx.connect({ targets: ['studio/default'] });
+  await ctx.advance(60_000);
+
+  expect(ctx.outside.listSessions()).toStrictEqual([]);
+});
+
+test('it follows no session whose start lands after you disconnect the service', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const held = ctx.outside.holdNextReply('start');
+
+  const starting = ctx.callAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
+
+  await held.reached;
+
+  await ctx.readAs(null, 'coding.disconnect', {});
+  await ctx.connect({ url: 'https://other.example' });
+
+  held.release();
+
+  await starting;
+
+  const listed = await ctx.readAs(null, 'coding.list', {});
+
+  expect(listed).toStrictEqual({ sessions: [] });
+});

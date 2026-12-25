@@ -1,6 +1,7 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { WorkerContext } from '@heynixie/kernel';
 import { runServiceCall } from '../call/run-service-call.ts';
+import { ServiceSilentError } from '../call/service-silent-error.ts';
 import type { CodingParts, CodingScope, SessionRow } from '../types.ts';
 import type { LiveState } from './types.ts';
 
@@ -47,6 +48,11 @@ async function readState(
           atMs,
         };
   } catch (error) {
+    // One machine that doesn't answer holds up no other session.
+    if (error instanceof ServiceSilentError) {
+      return null;
+    }
+
     // Only a refused key asks for a wait, and it stops the round.
     if (error instanceof SendRefusedError && error.retryAfterMs === null) {
       return null;

@@ -802,6 +802,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -809,9 +810,6 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/conversation": {
@@ -1359,7 +1357,6 @@
       "name": "@heynixie/verify",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/coding": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",

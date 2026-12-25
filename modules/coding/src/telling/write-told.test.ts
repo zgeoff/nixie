@@ -353,3 +353,122 @@ test('it hears a session while nixie is paused, and lets a stop through', async 
     calls: ['start', 'stop'],
   });
 });
+
+test('it hears one session while the machine of another gives no answer', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+  await ctx.start('home', { name: 'Paint the shed' });
+
+  ctx.outside.silenceSession('session-1');
+  ctx.outside.changeSession('session-1', { state: 'idle' });
+  ctx.outside.say('session-2', { kind: 'note', label: 'blocked', text: 'The tin is empty.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const heard = await ctx.readHeard('home');
+
+  expect(heard).toMatchObject([{ value: { name: 'Paint the shed', text: 'The tin is empty.' } }]);
+});
+
+test('it hears a new question of a session that still waits', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { state: 'waiting', question: 'Oak or pine?' });
+
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.changeSession('session-1', { question: 'Nails or screws?' });
+
+  await ctx.runWorker('coding.follow');
+  await ctx.runWorker('coding.follow');
+
+  const heard = await ctx.readHeard('home');
+
+  expect(heard).toMatchObject([
+    { value: { what: 'waiting', text: 'Oak or pine?' } },
+    { value: { what: 'waiting', text: 'Nails or screws?' } },
+  ]);
+});
+
+test('it shows the question of a session that waited when you joined it, and wakes nobody', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.addSession({ sessionID: 'shed', state: 'waiting', question: 'Red or green?' });
+
+  const codingID = await ctx.join('home', 'Paint the shed');
+
+  await ctx.runWorker('coding.follow');
+
+  const page = await ctx.readAs(null, 'coding.open', { codingID });
+  const heard = await ctx.readHeard('home');
+
+  expect({ page, heard }).toMatchObject({
+    page: { state: 'waiting', question: 'Red or green?' },
+    heard: [],
+  });
+});
+
+test('it hears the end of a session that had ended before its start came back', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.loseNextReply('start');
+
+  await ctx.sendAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
+
+  ctx.outside.changeSession('session-1', { state: 'ended', lastReply: 'It closes.' });
+
+  await ctx.advance(60_000);
+  await ctx.runWorker('coding.follow');
+
+  const heard = await ctx.readHeard('home');
+  const atWork = await ctx.readAs(null, 'coding.list', {});
+
+  expect({ heard, atWork }).toMatchObject({
+    heard: [{ value: { what: 'ended', text: 'It closes.' }, isWaking: true }],
+    atWork: { sessions: [] },
+  });
+});
+
+test('it counts a round for what a session says while a steer is still out', async () => {
+  const ctx = await startCodingHost({ wakeLimit: 1 });
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  await ctx.readAs('home', 'coding.steer', { codingID, text: 'Go on.' });
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'decision', text: 'One.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const held = ctx.outside.holdNextReply('steer');
+  const steering = ctx.readAs('home', 'coding.steer', { codingID, text: 'Go on.' });
+
+  await held.reached;
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'decision', text: 'Two.' });
+
+  await ctx.runWorker('coding.follow');
+
+  held.release();
+
+  await steering;
+
+  const heard = await ctx.readHeard('home');
+
+  expect(heard.map((message) => message.isWaking)).toStrictEqual([true, false]);
+});

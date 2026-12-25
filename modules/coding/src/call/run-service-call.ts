@@ -60,7 +60,7 @@ export async function runServiceCall<Value>(
   const isSilent = reply.kind === 'unknown' || reply.kind === 'refused';
 
   if (refused !== connected.keyRefused && !isSilent) {
-    await context.write((tx) => writeKeyRefused(tx, connected.keyRef, refused));
+    await context.write((tx) => writeKeyRefused(tx, connected, refused));
   }
 
   return match<ServiceReply<Value>, CallAnswer<Value>>(reply)

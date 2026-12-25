@@ -53,7 +53,7 @@ export async function readNotes(
 
   for (const row of rows) {
     const label = pickLabel(row.kind);
-    const characters = [...(texts.get(row.event_id) ?? '')];
+    const characters = (texts.get(row.event_id) ?? '').match(/./gsu) ?? [];
     const part = place?.seq === row.seq ? place.part : 1;
     const start = (part - 1) * PAGE_CHARS;
 

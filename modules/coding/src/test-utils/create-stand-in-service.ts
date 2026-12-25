@@ -54,6 +54,12 @@ type StandInCalls = {
     : never;
 };
 
+interface HeldReply {
+  // Settles once the call has come and the service has done what it asks.
+  readonly reached: Promise<void>;
+  readonly release: () => void;
+}
+
 export interface StandInService {
   readonly service: StandInCalls;
 
@@ -82,9 +88,17 @@ export interface StandInService {
   // Answers each such call this way, with nothing done, until it is set to null.
   readonly setFailure: (call: CallName, failure: Failure | null) => void;
 
+  // Leaves each read of the session with no answer, as when its machine is off.
+  readonly silenceSession: (sessionID: string) => void;
+
+  // Does what the next such call asks, and holds the answer to it.
+  readonly holdNextReply: (call: CallName) => HeldReply;
+
   // Does what the next such call asks, and loses the answer to it.
   readonly loseNextReply: (call: CallName) => void;
 }
+
+const NO_ANSWER = { kind: 'unknown', reason: 'no answer came' } as const;
 
 // A coding service with nothing behind it, whose sessions do only what the test says.
 export function createStandInService(
@@ -98,12 +112,18 @@ export function createStandInService(
   const asked = new Map<string, string>();
   const failures = new Map<CallName, Failure>();
   const lost = new Set<CallName>();
+  const silent = new Set<string>();
+
+  const held = new Map<
+    CallName,
+    { readonly reach: () => void; readonly released: Promise<void> }
+  >();
 
   const calls: StandInCall[] = [];
   const trail: TrailEvent[] = [];
   const signedIn: { principal: string | null } = { principal: null };
 
-  const answer = <Value>(
+  const answer = async <Value>(
     line: StandInLine,
     called: StandInCall,
     work: () => ServiceReply<Value>,
@@ -116,18 +136,17 @@ export function createStandInService(
       calls.push(called);
     }
 
-    const failure = failures.get(called.call);
+    const isSilent = called.call === 'read' && silent.has(called.sessionID ?? '');
+    const failure = isSilent ? NO_ANSWER : failures.get(called.call);
+    const reply = failure ?? work();
+    const hold = held.get(called.call);
 
-    if (failure !== undefined) {
-      return Promise.resolve(failure);
-    }
+    held.delete(called.call);
+    hold?.reach();
 
-    const reply = work();
-    const isLost = lost.delete(called.call);
+    await hold?.released;
 
-    return isLost
-      ? Promise.resolve({ kind: 'unknown', reason: 'no answer came' })
-      : Promise.resolve(reply);
+    return lost.delete(called.call) ? NO_ANSWER : reply;
   };
 
   const withSession = <Value>(
@@ -258,6 +277,17 @@ export function createStandInService(
       } else {
         failures.set(call, failure);
       }
+    },
+    silenceSession: (sessionID) => {
+      silent.add(sessionID);
+    },
+    holdNextReply: (call) => {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+
+      held.set(call, { reach: reached.resolve, released: released.promise });
+
+      return { reached: reached.promise, release: released.resolve };
     },
     loseNextReply: (call) => {
       lost.add(call);

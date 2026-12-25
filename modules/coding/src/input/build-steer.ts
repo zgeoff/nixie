@@ -86,6 +86,13 @@ export function buildSteer(
         payload: { text: input.text },
       });
 
+      // Written before the text goes out, so what the session says at once counts as a round.
+      await writeCodingEvent(tx, {
+        kind: CODING_KINDS.steered,
+        sessionID: input.codingID,
+        clear: { threadID: plan.intent.threadID },
+      });
+
       return tx.send({ ...plan.intent, wordsID });
     },
     send: {
@@ -123,18 +130,11 @@ export function buildSteer(
 
         return null;
       },
-      record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done') {
-          return;
-        }
+      record: (_tx, intent, outcome) => {
+        const steered =
+          outcome.kind === 'done' ? done({ codingID: toCodingID(intent.codingID) }) : undefined;
 
-        await writeCodingEvent(tx, {
-          kind: CODING_KINDS.steered,
-          sessionID: intent.codingID,
-          clear: { threadID: intent.threadID },
-        });
-
-        return done({ codingID: toCodingID(intent.codingID) });
+        return Promise.resolve(steered);
       },
     },
   };
