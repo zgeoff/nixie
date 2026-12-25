@@ -1,6 +1,6 @@
 export type EventAnswer = 'accepted' | 'declined' | 'needsAction' | 'tentative';
 
-export interface EventGuest {
+interface EventGuest {
   // In its one form, or null when nixie can't write it as an address.
   readonly address: string | null;
 

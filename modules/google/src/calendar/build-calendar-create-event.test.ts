@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { startCalendarHost } from '../test-utils/calendar/start-calendar-host.ts';
 
 async function setupTest() {
@@ -177,7 +178,7 @@ test('it finds its own event behind a duplicate, and refuses one that is not its
     if (request.method === 'POST' && request.address.includes('/events') && hidden.count === 1) {
       hidden.count = 0;
 
-      const body = JSON.parse(request.body);
+      const body = z.object({ id: z.string() }).parse(JSON.parse(request.body));
 
       ctx.calendar.seed(ctx.address, {
         id: body.id,

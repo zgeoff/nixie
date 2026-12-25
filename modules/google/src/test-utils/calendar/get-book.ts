@@ -1,4 +1,4 @@
-import type { CalendarBook, CalendarState } from './types.ts';
+import type { CalendarBook, CalendarState, StoredEvent } from './types.ts';
 
 // The calendars of an account, which has one of its own from the start.
 export function getBook(state: Pick<CalendarState, 'books'>, account: string): CalendarBook {
@@ -18,7 +18,7 @@ export function getBook(state: Pick<CalendarState, 'books'>, account: string): C
         primary: true,
       },
     ],
-    events: new Map([[account, new Map()]]),
+    events: new Map([[account, new Map<string, StoredEvent>()]]),
   };
 
   state.books.set(account, book);

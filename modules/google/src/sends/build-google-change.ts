@@ -39,7 +39,7 @@ export interface AskedChange<Input> {
 }
 
 // What a change will do, once it is known that it can.
-export interface PlannedChange<Plan> {
+interface PlannedChange<Plan> {
   readonly kind: 'planned';
   readonly plan: Plan;
 
@@ -49,7 +49,7 @@ export interface PlannedChange<Plan> {
   readonly undoable: boolean;
 }
 
-export type ChangePlan<Plan> =
+type ChangePlan<Plan> =
   | PlannedChange<Plan>
   | InvalidInput
   | { readonly kind: 'refused'; readonly refusal: ItemRefusal };

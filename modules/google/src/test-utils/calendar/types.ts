@@ -42,7 +42,7 @@ export interface SeededEvent extends Partial<
   readonly organizer?: string | null;
 }
 
-export interface StoredCalendar {
+interface StoredCalendar {
   readonly id: string;
   readonly summary: string;
   readonly accessRole: 'freeBusyReader' | 'reader' | 'writer' | 'owner';
