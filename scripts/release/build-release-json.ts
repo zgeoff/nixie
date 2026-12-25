@@ -6,7 +6,7 @@ export interface ReleaseFacts {
   readonly commit: string;
 
   // Each as <repository>@sha256:<digest>.
-  readonly images: Readonly<Record<'nixie' | 'backup' | 'code' | 'draw', string>>;
+  readonly images: Readonly<Record<'nixie' | 'backup' | 'code' | 'computer' | 'draw', string>>;
   readonly changes: ReleaseChanges;
 }
 
@@ -23,6 +23,7 @@ export function buildReleaseJSON(facts: ReleaseFacts) {
       nixie: formatTaggedImage(facts.images.nixie, facts.version),
       backup: formatTaggedImage(facts.images.backup, facts.version),
       code: formatTaggedImage(facts.images.code, facts.version),
+      computer: formatTaggedImage(facts.images.computer, facts.version),
       draw: formatTaggedImage(facts.images.draw, facts.version),
     },
     since: changes.since,

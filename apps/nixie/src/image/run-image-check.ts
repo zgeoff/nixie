@@ -216,17 +216,19 @@ if (import.meta.main) {
 
   if (image === undefined || image === '') {
     console.error(
-      'usage: NIXIE_IMAGE=<image reference> [CODE_IMAGE=<image reference>] [RENDER_IMAGE=<image reference>] bun run-image-check.ts',
+      'usage: NIXIE_IMAGE=<image reference> [CODE_IMAGE=<image reference>] [COMPUTER_IMAGE=<image reference>] [RENDER_IMAGE=<image reference>] bun run-image-check.ts',
     );
 
     process.exit(2);
   }
 
   const code = process.env['CODE_IMAGE'] ?? '';
+  const computer = process.env['COMPUTER_IMAGE'] ?? '';
   const draw = process.env['RENDER_IMAGE'] ?? '';
 
   const exitCode = await runImageCheck(image, {
     ...(code === '' ? {} : { code }),
+    ...(computer === '' ? {} : { computer }),
     ...(draw === '' ? {} : { draw }),
   });
 

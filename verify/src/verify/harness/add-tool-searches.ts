@@ -58,8 +58,9 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
+    const isOfComputer = name.startsWith('computer_');
 
-    if (!waiting.has(name) || searched.has(name)) {
+    if ((!waiting.has(name) && !isOfComputer) || searched.has(name)) {
       return [reply];
     }
 
