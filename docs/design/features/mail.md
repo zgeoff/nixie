@@ -33,8 +33,8 @@ export function createMail(options: MailOptions) {
     name: 'mail',
     subjects: {
       mail: { shortIDPrefix: 'mai' },
-      thread: { shortIDPrefix: 'mth' },
-      mailbox: { shortIDPrefix: 'mbx' },
+      thread: { shortIDPrefix: 'mth', neverForgotten: true }, // it holds no words
+      mailbox: { shortIDPrefix: 'mbx', neverForgotten: true }, // mail.disconnect ends it
     },
     migrations: MAIL_MIGRATIONS,
     uses: {
@@ -142,7 +142,8 @@ has no mail page.
   isUnread?: true;
   limit?: number; // 1 to 50, 20 when left out
   before?: string; // the next of the page before
-} → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread }[]; next: string | null }
+} → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread; state? }[]; next: string | null }
+  // state, on sent mail alone: 'queued', 'sent', 'failed', or 'unsure' when nobody can tell
 
 'mail.read': { mailID; part?: number }
   → { from; to; toTotal; cc; ccTotal; subject; threadID; text; part; parts;
@@ -224,7 +225,9 @@ send: {
   attempt: sendThroughHost,
   probe: findByMessageID, // landed or unknown, and never missing
   foundID: (sent) => sent.hostID,
-  waitMs: 15_000,
+  timeLimitMs: 60_000, // an attempt that hears nothing for this long is given up on
+  settlesWithinMs: 10_000, // then the probe looks
+  waitMs: 150_000, // longer than a silent attempt, the settling and a silent probe together
   record: async (tx, intent, outcome) => {
     await (outcome.kind === 'done' || outcome.mayHaveGone
       ? triggers.endForAsker(tx.wired, intent.mailID, tx.nowMs + intent.replyWakeMs)
@@ -238,6 +241,7 @@ send: {
 - **The card** says "Send a mail to Sam" and shows the people, the subject, the text, each file with
   its size, such as `plan.pdf (1.2 MiB)`, and how long an answer wakes the assistant. That line adds
   "the default" when the assistant named no length. You can edit the subject and the text.
+  `describe` reads each size with `files.readInfo` and puts it in the label of the file's line.
 - **A reply** is refused when the original has no sender address that a mail can go to.
 - **A fast reply** always finds its thread and its wait, because both are stored before the mail
   goes.
@@ -310,10 +314,13 @@ interface MailHost {
   begin: (out: Outside) => Promise<HostCursor>;
   readChanges: (out: Outside, cursor: HostCursor) => Promise<HostChanges>;
   send: (out: Outside, mail: OutgoingMail) => Promise<{ hostID: string }>;
-  findSent: (out: Outside, messageID: string) => Promise<{ hostID: string } | null>;
+  readSent: (out: Outside, messageID: string) => Promise<{ hostID: string } | null>;
 }
 
-type Outside = Pick<AttemptContext, 'network' | 'signal'> & { secret: SealedSecret };
+type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
+  secret: SealedSecret;
+  address: string; // the mailbox's own, which picks the sender and whose mail is read
+};
 ```
 
 The service can name a regional host only once nixie talks to it. The network refuses that host with
@@ -350,6 +357,8 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 | `mail.sent`, `mail.failed`               | `mail.mail`    | service's ID, or whether it may have gone     | nothing                                                                          |
 | `mail.opened`                            | `mail.mail`    | nothing                                       | nothing                                                                          |
 
+- `mail.thread-started` stands on each `mail.thread` and holds nothing, because the kernel gives a
+  subject its short ID when an event is written on it.
 - A reply sends the original's Message-ID and the IDs it answers in its `In-Reply-To` and
   `References` headers, so it joins the thread in the other person's mailbox too. A digest can't
   give an ID back, so both are kept sealed.
@@ -369,6 +378,7 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 - With none connected, it shows a form: the address and the token.
 - With one connected, it shows the address, since when, the token's fingerprint, and Disconnect.
 - Below, it lists received or sent mail, newest first: the person, the subject, the time and Forget.
+  A sent mail that didn't go, or that nobody can tell about, says so.
 
 The module also names a mail for other pages, such as the mail "Saturday" on the activity page.
 
