@@ -50,3 +50,19 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 
 // v1 also matched a tool by the name its model saw, which this prefix starts.
 export const V1_SDK_PREFIX = 'mcp__nixie__';
+
+// What v1 filled into a prompt, or named as a part of one, and this release has no more, each with why.
+export const RETIRED_NAMES: ReadonlyMap<string, string> = new Map([
+  [
+    'skillCatalog',
+    'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'deferredTools',
+    'the list of tools to load now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'task.reportTargetSentence',
+    'a report now always goes to the conversation, so the import leaves out the sentence that says where',
+  ],
+]);
