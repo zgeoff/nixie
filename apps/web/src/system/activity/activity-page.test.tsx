@@ -82,6 +82,8 @@ test('it names a rule once when the reason names it, and each cause once', async
         ],
         rulings: [
           {
+            check: 'new',
+            atMs: 1_800_000_000_000,
             phase: 'commit',
             ruling: {
               kind: 'allow',

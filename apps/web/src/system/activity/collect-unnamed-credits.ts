@@ -4,7 +4,7 @@ export function collectUnnamedCredits(
   reason: string,
   credits: readonly string[],
 ): readonly string[] {
-  return credits.filter((credit) => !isNamed(reason, credit.replaceAll(/[“”]/gu, '')));
+  return credits.filter((credit) => !isNamed(reason, credit.replace(/“(?<name>.*)”/su, '$<name>')));
 }
 
 // A longer name that starts or ends with this one is another rule.

@@ -9,6 +9,12 @@ test.each([
     unnamed: [],
   },
   {
+    name: 'nothing when the reason names a rule that has quotes in its name',
+    reason: 'the rule say “hi” allows garden.water',
+    credits: ['the rule “say “hi””'],
+    unnamed: [],
+  },
+  {
     name: 'a rule that the reason leaves out',
     reason: 'the rule allow-beds allows garden.water',
     credits: ['the rule “allow-beds”', 'the rule “spring”'],
