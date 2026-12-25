@@ -307,7 +307,7 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   when the directory has no entry for it. The import of the rules leaves these two out, because
   `deny-blocked` does their work. The history keeps their changes
   [without the lists](import-from-v1.md), so those records hold no place that you later forget. The
-  old records of an entry that doesn't come over, such as one you removed, keep no words either,
+  old records of a place that has no entry here, such as one you removed, keep no words either,
   because nothing could forget them.
 - When one of the two rules stopped a call, the answer to it can name the places on the list, and it
   stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
