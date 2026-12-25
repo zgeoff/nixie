@@ -12,10 +12,5 @@ export function collectShownProviders(
 }
 
 function isBroken(provider: ShownProvider): boolean {
-  return (
-    provider.state === 'ended' ||
-    provider.state === 'key-refused' ||
-    provider.warning !== null ||
-    provider.cap !== null
-  );
+  return provider.state === 'ended' || provider.state === 'key-refused';
 }

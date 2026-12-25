@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EFFORTS, LEAST_MODEL_WINDOW, MOST_PICTURE_BYTES } from '../constants.ts';
+import { EFFORTS, MOST_PICTURE_BYTES } from '../constants.ts';
 
 const dollars = z.number().nonnegative();
 
@@ -36,10 +36,7 @@ const pictures = z.strictObject({
 
 // What the user types of one model. It holds no address and no key, which the provider sets.
 export const addedModelSchema = z.strictObject({
-  contextWindow: z
-    .int()
-    .min(LEAST_MODEL_WINDOW)
-    .describe('The tokens that the model can hold, such as 256000.'),
+  contextWindow: z.int().positive().describe('The tokens that the model can hold, such as 256000.'),
   efforts: z
     .array(z.enum(EFFORTS))
     .min(1)

@@ -5,7 +5,7 @@ import type { OwnModel, OwnModelDraft, OwnRates, RatesDraft } from './types.ts';
 export function parseOwnModelDraft(
   draft: OwnModelDraft,
 ): { readonly model: OwnModel } | { readonly issue: string } {
-  const contextWindow = parseCount(draft.contextWindow, 1000);
+  const contextWindow = parseCount(draft.contextWindow, 1);
 
   if (contextWindow === null) {
     return { issue: 'Give the context window in tokens, such as 256000.' };

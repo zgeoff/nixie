@@ -43,7 +43,7 @@ export interface OfferedModel {
   readonly canLoadTools?: boolean;
 }
 
-// What the user typed of a model that a provider's list lacks, or has wrong.
+// What the user typed of a model that a provider's list lacks.
 export type AddedModel = z.infer<typeof addedModelSchema>;
 
 export interface AddedEntry {
@@ -136,13 +136,16 @@ export interface Provider<Profile> {
   // Whether a choice may name the one provider behind this one that answers.
   readonly canPinUpstream?: true;
 
+  // Whether it bills a plan of the user's, which they sign in to.
+  readonly isPlan?: true;
+
   // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
   readonly pricesFrom?: string;
 
   // added is the user's own entry for the model.
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => Profile;
 
-  // Dollars, or null when no price is known. The prices of added stand in for the list's.
+  // Dollars, or null when no price is known. A model with an entry of the user's costs what added says.
   readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
 }
 
@@ -156,9 +159,6 @@ export interface TaskModel {
 
   // When to pick it, for whoever starts a task.
   readonly about: string;
-
-  // Starting a task on it asks the user.
-  readonly asksFirst: boolean;
 }
 
 // null for the task role: whatever the conversation runs on. null for small: it is off.
@@ -207,7 +207,7 @@ export interface ModelsDeps<Profile> {
   readonly credentials: Credentials;
   readonly first: FirstModel | null;
 
-  // How many days before a key's last one the user hears of it.
+  // How many days before a key's last one the assistant hears of it.
   readonly warnDays: number;
 }
 
@@ -234,12 +234,6 @@ export interface ProviderRow {
 
   // When it refused the credential it has now.
   refused_at_ms: number | null;
-
-  // When a request for this model found no credit left or the plan used up, and which of the two. null
-  // once one for it succeeds.
-  capped_at_ms: number | null;
-  capped_model: string | null;
-  capped_by: 'billing' | 'quota' | null;
 
   // Of the deployment's key file, as nixie last read it.
   taken_digest: string | null;

@@ -19,7 +19,7 @@ async function setupTest() {
   };
 }
 
-test('it lists only the names, what each is for and which ask first', async () => {
+test('it lists only the names and what each is for', async () => {
   const ctx = await setupTest();
 
   const choice = { provider: 'orchard', model: 'pear-1' };
@@ -29,7 +29,7 @@ test('it lists only the names, what each is for and which ask first', async () =
   await ctx.act('models.choose', {
     taskModels: {
       swift: { choice, about: 'Quick summaries' },
-      careful: { choice, about: 'Slow and thorough', asksFirst: true },
+      careful: { choice, about: 'Slow and thorough' },
     },
   });
 
@@ -41,8 +41,8 @@ test('it lists only the names, what each is for and which ask first', async () =
       kind: 'done',
       value: {
         models: [
-          { name: 'swift', about: 'Quick summaries', asksFirst: false },
-          { name: 'careful', about: 'Slow and thorough', asksFirst: true },
+          { name: 'swift', about: 'Quick summaries' },
+          { name: 'careful', about: 'Slow and thorough' },
         ],
       },
     },

@@ -1,0 +1,123 @@
+import { expect, test } from 'bun:test';
+import { readNixieSettings } from '../config/read-nixie-settings.ts';
+import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
+
+function setupTest() {
+  const attic = {
+    id: 'attic',
+    name: 'Attic server',
+    api: 'anthropic-messages',
+    base_url: 'http://attic.example:11434/v1',
+    model: 'moss-7b',
+    context_window: 128_000,
+    within: '192.0.2.20/32',
+    key_path: '/run/secrets/attic-key',
+  };
+
+  const sandbox = {
+    NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
+    NIXIE_IMPD_TOKEN_PATH: '/run/secrets/impd-token',
+    NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+  };
+
+  return {
+    attic,
+    readPicked: (models: readonly object[], more: Readonly<Record<string, string>> = {}) =>
+      pickModelSettings(
+        readNixieSettings({ ...sandbox, NIXIE_HOME_MODELS: JSON.stringify(models), ...more })
+          .settings,
+      ),
+  };
+}
+
+test('it takes each listed server with its key file, and sends pictures only to one that sees them', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked([
+    ctx.attic,
+    { ...ctx.attic, id: 'shed', name: 'Shed server', sees_pictures: true },
+  ]);
+
+  const attic = {
+    id: 'attic',
+    name: 'Attic server',
+    profile: {
+      api: 'anthropic-messages',
+      model: 'moss-7b',
+      baseURL: 'http://attic.example:11434/v1',
+      credential: { kind: 'api_key' },
+      effort: 'medium',
+      cacheLifetime: 'short',
+    },
+    contextWindow: 128_000,
+    within: '192.0.2.20/32',
+    keyPath: '/run/secrets/attic-key',
+  };
+
+  expect(picked).toStrictEqual({
+    kind: 'set',
+    settings: expect.objectContaining({
+      choice: null,
+      home: null,
+      homeModels: [
+        { ...attic, pictures: null },
+        { ...attic, id: 'shed', name: 'Shed server' },
+      ],
+    }),
+  });
+});
+
+test.each([
+  ['by its address', { NIXIE_MODEL_BASE_URL: 'http://attic.example:11434/v1' }],
+  ['by its model alone', {}],
+])('it starts on a listed server that the first model names %s', (_how, more) => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked([ctx.attic], {
+    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_MODEL: 'moss-7b',
+    NIXIE_MODEL_EFFORT: 'high',
+    ...more,
+  });
+
+  expect(picked).toMatchObject({
+    kind: 'set',
+    settings: {
+      choice: { provider: 'attic', model: 'moss-7b', effort: 'high' },
+      home: null,
+      homeModels: [{ id: 'attic' }],
+    },
+  });
+});
+
+test('it refuses a second key file for a listed server', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked([ctx.attic], {
+    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_MODEL: 'moss-7b',
+    NIXIE_MODEL_EFFORT: 'high',
+    NIXIE_MODEL_KEY_PATH: '/run/secrets/other-key',
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      'NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset NIXIE_MODEL_KEY_PATH and set it there',
+  });
+});
+
+test.each([
+  [{ id: 'openrouter' }, /^openrouter in NIXIE_HOME_MODELS takes the ID of a provider/u],
+  [{ id: 'home' }, /^home in NIXIE_HOME_MODELS takes the ID of a provider/u],
+  [{ base_url: 'https://openrouter.ai/api/v1' }, /has the address of openrouter/u],
+  [{ within: '192.0.2.0/24' }, /takes its key over plain http/u],
+  [{ base_url: 'attic' }, /set baseURL to the provider's https URL; baseURL is base_url$/u],
+])('it refuses a listed server with %p', (change, issue) => {
+  const ctx = setupTest();
+
+  expect(ctx.readPicked([{ ...ctx.attic, ...change }])).toStrictEqual({
+    kind: 'invalid',
+    issue: expect.stringMatching(issue),
+  });
+});

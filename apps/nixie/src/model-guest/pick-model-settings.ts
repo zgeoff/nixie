@@ -7,7 +7,10 @@ import {
   pickProviderID,
 } from '@heynixie/model-provider';
 import type { FirstModel } from '@heynixie/models';
+import { isOneOf } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { pickHomeModels } from '../start/pick-home-models.ts';
+import type { ListedHomeModel } from '../start/pick-home-models.ts';
 import type { NixieEnvSettings } from '../types.ts';
 
 interface HomeModel {
@@ -27,6 +30,9 @@ export interface NixieModelSettings {
 
   // the model at home, or null when the settings name a provider that nixie ships with
   readonly home: HomeModel | null;
+
+  // the model servers that the settings list, beside home
+  readonly homeModels: readonly ListedHomeModel[];
 
   // the file holding the provider's key, or null for a model at home that takes none
   readonly keyPath: string | null;
@@ -68,6 +74,13 @@ const HOME_ONLY = [
 export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
   const api = settings.NIXIE_MODEL_API;
   const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
+  const picked = pickHomeModels(settings);
+
+  if (picked.kind === 'invalid') {
+    return picked;
+  }
+
+  const homeModels = picked.models;
 
   const sandbox = {
     impdURL: String(settings.NIXIE_IMPD_URL),
@@ -80,7 +93,10 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     const canRun = SANDBOX_REQUIRED.every((name) => settings[name] !== undefined);
 
     if (canRun) {
-      return { kind: 'set', settings: { choice: null, home: null, keyPath: null, ...sandbox } };
+      return {
+        kind: 'set',
+        settings: { choice: null, home: null, homeModels, keyPath: null, ...sandbox },
+      };
     }
 
     return codeImage === null
@@ -109,6 +125,12 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     model,
     credential: settings.NIXIE_MODEL_CREDENTIAL,
   });
+
+  const listedHome = findListedHome(homeModels, settings, listedAddress);
+
+  if (listedHome !== null) {
+    return pickFromListedHome(listedHome, settings, { homeModels, ...sandbox });
+  }
 
   const baseURL = settings.NIXIE_MODEL_BASE_URL ?? listedAddress;
 
@@ -205,7 +227,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const choice = { provider, model: profile.model, effort: profile.effort };
 
   if (provider !== 'home') {
-    return { kind: 'set', settings: { choice, home: null, keyPath, ...sandbox } };
+    return { kind: 'set', settings: { choice, home: null, homeModels, keyPath, ...sandbox } };
   }
 
   // Without this, a mistyped address of a known provider would get its key.
@@ -218,5 +240,61 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
 
   const home = { profile, contextWindow, ...(within === undefined ? {} : { within }), ...seen };
 
-  return { kind: 'set', settings: { choice, home, keyPath, ...sandbox } };
+  return { kind: 'set', settings: { choice, home, homeModels, keyPath, ...sandbox } };
+}
+
+// The listed server that NIXIE_MODEL names, by its address, or by its API and model when no address is
+// set and no provider that nixie knows lists it.
+function findListedHome(
+  homeModels: readonly ListedHomeModel[],
+  settings: NixieEnvSettings,
+  listedAddress: string | null,
+): ListedHomeModel | null {
+  const baseURL = settings.NIXIE_MODEL_BASE_URL;
+
+  const found = homeModels.find(
+    (home) =>
+      home.profile.api === settings.NIXIE_MODEL_API &&
+      home.profile.model === settings.NIXIE_MODEL &&
+      (baseURL === undefined ? listedAddress === null : home.profile.baseURL === baseURL),
+  );
+
+  return found ?? null;
+}
+
+const LISTED_ALREADY = ['NIXIE_MODEL_CREDENTIAL', 'NIXIE_MODEL_KEY_PATH', ...HOME_ONLY] as const;
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+function pickFromListedHome(
+  home: ListedHomeModel,
+  settings: NixieEnvSettings,
+  rest: Omit<NixieModelSettings, 'choice' | 'home' | 'keyPath'>,
+): PickedModelSettings {
+  const unwanted = LISTED_ALREADY.find((name) => settings[name] !== undefined);
+
+  if (unwanted !== undefined) {
+    return {
+      kind: 'invalid',
+      issue: `NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset ${unwanted} and set it there`,
+    };
+  }
+
+  const effort = settings.NIXIE_MODEL_EFFORT;
+
+  if (effort === undefined || !isOneOf(effort, EFFORTS)) {
+    return {
+      kind: 'invalid',
+      issue: 'set NIXIE_MODEL_EFFORT to low, medium, high, xhigh or max',
+    };
+  }
+
+  return {
+    kind: 'set',
+    settings: {
+      choice: { provider: home.id, model: home.profile.model, effort },
+      home: null,
+      keyPath: null,
+      ...rest,
+    },
+  };
 }
