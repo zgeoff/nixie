@@ -6,6 +6,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_stage',
   'code_run',
   'files_send',
+  'instructions_edit',
+  'instructions_read',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',

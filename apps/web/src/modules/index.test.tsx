@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
@@ -200,7 +200,7 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <FilesPage />
+      <FilesPage kind={undefined} onKind={() => {}} />
     </LiveProvider>,
     {
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
@@ -230,7 +230,7 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
   expect(markBefore).toBeNull();
 });
 
-test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {
+test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -253,15 +253,23 @@ test('it says that the whole code run goes before you forget its file, then forg
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
-  const rendered = renderWithRouter(<FilesPage />, {
+  const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
     nixie: stub.nixie,
     modules: [filesModule, codeModule],
   });
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
+  await rendered.findByText(
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+  );
+
   await user.click(forget);
-  await rendered.findByText(/Forgetting a file forgets the whole code run/u);
+
+  const question = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  await within(question).findByText(/Forgetting a file forgets the whole code run/u);
+
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);

@@ -72,10 +72,10 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "skills, images, the computer and mail, until their ports"
+        "feature": "images, the computer and mail, until their ports"
       },
       "parts": [
         {
@@ -96,14 +96,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "c2c46107d9b8",
+          "digest": "eb60db2e59c5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -217,10 +217,10 @@
       ]
     },
     {
-      "what": "v1 offers prompt_read and the forget tools, which v2 lacks",
+      "what": "v1 offers the forget tools, which v2 lacks",
       "why": {
         "kind": "feature",
-        "feature": "reading its own prompt and forgetting a message, until their ports"
+        "feature": "forgetting a message, until its port"
       },
       "parts": [
         {
@@ -228,13 +228,6 @@
           "thread": "conversation",
           "part": "the tool forget_message",
           "digest": "604c505bdfab",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool prompt_read",
-          "digest": "713dcffb9440",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -249,6 +242,43 @@
           "thread": "conversation",
           "part": "the tool forget_retry",
           "digest": "ca6051d42e36",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers instructions_read, instructions_list and instructions_edit, where v1 offers prompt_read alone here, because it edits a prompt only with a repository to open a pull request on",
+      "why": {
+        "kind": "choice",
+        "choice": "A card takes the place of the pull request, so the assistant can always suggest a change"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool prompt_read",
+          "digest": "713dcffb9440",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_edit",
+          "digest": "3d1c85a0e34f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_list",
+          "digest": "2c9649faab9f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_read",
+          "digest": "37e7d09411df",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1334,14 +1364,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "c2c46107d9b8",
+          "digest": "eb60db2e59c5",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [6]
         },
         {

@@ -263,6 +263,42 @@ test('it calls each named tool before the reply, and searches for each first', (
   ]);
 });
 
+test('it proposes the words for the end of a part, against the version it read', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The change waits for you.',
+      promptAppend: {
+        prompt: 'session',
+        part: 'conversation',
+        text: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'instructions_read', limit: 1 } },
+    { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'tool_search', input: { query: 'instructions_edit', limit: 1 } },
+    {
+      name: 'instructions_edit',
+      input: {
+        prompt: 'session',
+        part: 'conversation',
+        version: null,
+        append: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    'The change waits for you.',
+  ]);
+});
+
 test('it gives the task it creates the only tools it may use, and keeps it open', () => {
   const replies = buildScriptedReplies(
     {
@@ -358,7 +394,9 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', file: 'fle_b2' }],
+        skills: ['charts'],
         send: true,
+        caption: 'The rows',
       },
     },
     { nowMs: () => 0 },
@@ -380,10 +418,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', fileID: 'fle_b2' }],
+        skills: ['charts'],
       },
     },
     { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
-    { name: 'files_send', input: { fileID: 'fle_a1' } },
+    { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
     'Here is the chart.',
   ]);
 });

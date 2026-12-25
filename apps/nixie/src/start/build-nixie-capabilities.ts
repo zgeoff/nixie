@@ -180,8 +180,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notebook.list-linking': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
-    'instructions.read': ['you'],
-    'instructions.change': ['you'],
+    'instructions.list': ['you', 'conversation'],
+    'instructions.read': ['you', 'conversation'],
+    'instructions.versions': ['you'],
+
+    // No starter rule allows it, so a change that the conversation proposes asks you.
+    'instructions.edit': ['you', 'conversation'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'code.read-sent': ['you'],

@@ -1,4 +1,4 @@
-import type { ModelThreads } from '@heynixie/agent';
+import type { ModelThreads, SummaryTarget } from '@heynixie/agent';
 import type { Actor, SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
 import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
@@ -87,6 +87,13 @@ export interface CreateTasksOptions {
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
+
+  // The words that ask a task's model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.

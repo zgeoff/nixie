@@ -20,8 +20,11 @@ each file that the model sends, as the [files map](feature-files.md) says.
   [files map](feature-files.md) says.
 - forgotten-input: the user forgets a file that a program read. What the program printed goes, and
   the files it wrote stay.
-- inputs: a program reads a note, a fetched page or a skill. Can't be driven: the app can't give a
-  program any of them yet.
+- skill: a program reads the files of each skill that the call names, under `/skills/`. nixie
+  refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
+  off.
+- inputs: a program reads a note or a fetched page. Can't be driven: the app can't give a program
+  either of them.
 - script: the model runs the same program from a script. Can't be driven: `action script-reply`
   can't queue a script.
 
@@ -59,6 +62,19 @@ bun verify browser goto /activity
 bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
 bun verify browser snapshot --until-text 'was forgotten'
 ```
+
+To check a skill, save `kites` as the [skills map](feature-skills.md) says. Queue a program that
+reads it, and send a message:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"cat /skills/kites/SKILL.md","skills":["kites"]}' --text 'I read the kite skill.'
+bun verify browser snapshot --until-text 'I read the kite skill.'
+bun verify model input
+```
+
+Then switch the skill off on `/skills`. Queue the same program with other words in `--text`, and
+send another message. Expect `No skill kites is on your skill list.` in the result that
+`model input` prints.
 
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.

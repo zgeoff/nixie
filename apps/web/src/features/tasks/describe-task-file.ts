@@ -14,5 +14,5 @@ export async function describeTaskFile(
 
   const name = await nameTaskSubject({ type: 'tasks.task', id: taskID }, read);
 
-  return { label: `From ${name}`, to: '/tasks' };
+  return { label: `From ${name}`, to: `/tasks/${encodeURIComponent(taskID)}` };
 }

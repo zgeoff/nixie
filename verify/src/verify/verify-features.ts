@@ -11,6 +11,11 @@ export const verifyFeatures = [
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
   {
+    name: 'instructions',
+    summary: 'Write the persona, and change a prompt part by part',
+    area: 'Conversation',
+  },
+  {
     name: 'skills',
     summary: 'Read, change, switch off and undo a skill',
     area: 'Conversation',
@@ -50,5 +55,5 @@ export const verifyFeatures = [
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
-  { name: 'files', summary: 'Open a file that a code run made, and forget it', area: 'Work' },
+  { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
 ] as const;
