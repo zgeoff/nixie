@@ -248,6 +248,22 @@ test('it tells a browser of a waiting card, unasked, once no page was on screen 
   ]);
 });
 
+test('it tells a browser that the assistant asks you to take over the computer', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  await notified.askToTakeOver();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  expect(phone.listReceived()).toStrictEqual([
+    {
+      text: 'nixie has 1 thing for you.',
+      link: 'https://nixie.example/approvals',
+      isLoud: true,
+    },
+  ]);
+});
+
 test('it sends nothing to a browser that signed out', async () => {
   const notified = await startNotifiedNixie();
   const laptop = await notified.addBrowser('Seed ledger laptop');
