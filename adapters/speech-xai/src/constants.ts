@@ -11,3 +11,6 @@ export const CLEAR_LIMIT_MS = 5000;
 
 // 24 kHz, mono, 16-bit, which the browser plays and records as it is.
 export const SOUND_FORMAT = { type: 'audio/pcm', rate: 24_000 };
+
+// 20 ms of it, which the browser sends at a time.
+export const FRAME_BYTES = 960;

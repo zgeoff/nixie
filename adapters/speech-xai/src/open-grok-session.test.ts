@@ -130,13 +130,15 @@ test('it plays the sound of a reply as it comes, and gives its words once the br
 test('it passes the microphone on, and finds the speech itself while a reply plays', async () => {
   const ctx = await setupTest();
 
-  ctx.session.hear(new Uint8Array([1, 2]));
+  const frame = new Uint8Array(960).fill(7);
+
+  ctx.session.hear(frame);
 
   await ctx.reply('r1', 'Tuesday.');
   await ctx.noteBrowser('drained:1');
 
   expect(ctx.socket.sent).toStrictEqual([
-    { type: 'input_audio_buffer.append', audio: 'AQI=' },
+    { type: 'input_audio_buffer.append', audio: Buffer.from(frame).toString('base64') },
     { type: 'session.update', session: { turn_detection: null } },
     { type: 'session.update', session: { turn_detection: { type: 'server_vad' } } },
   ]);
@@ -354,7 +356,7 @@ test('it says a line at once when nothing is said, and after the reply when one 
       {
         type: 'response.create',
         response: {
-          instructions: 'Say these exact words, and nothing else: "The frost comes tonight."',
+          instructions: 'Speak this notice verbatim: "The frost comes tonight."',
         },
       },
     ],
@@ -380,6 +382,104 @@ test('it gives background as words of the user side, and asks for no reply to it
       },
     },
   ]);
+});
+
+test('it asks the user to repeat at once when the service fails during an interruption', async () => {
+  const ctx = await setupTest();
+
+  await ctx.reply('r1', 'Tuesday.');
+  await ctx.noteBrowser('overlap');
+
+  ctx.events.length = 0;
+
+  await ctx.emit(
+    { type: 'error', error: { code: 'rate_limit_exceeded' } },
+    {
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: 'old',
+      transcript: 'Half a word',
+    },
+  );
+
+  expect({ events: ctx.events, isClosed: ctx.socket.isClosed() }).toStrictEqual({
+    events: [{ kind: 'signal', text: 'retry:commit' }],
+    isClosed: false,
+  });
+});
+
+test('it records that sound with no words had no transcript', async () => {
+  const ctx = await setupTest();
+
+  await ctx.emit(
+    { type: 'response.created', response: { id: 'r1' } },
+    { type: 'response.output_audio.delta', response_id: 'r1', item_id: 'i1', delta: 'AQI=' },
+    { type: 'response.done', response: { id: 'r1', status: 'completed' } },
+  );
+
+  await ctx.noteBrowser('drained:1');
+
+  expect(ctx.events).toContainEqual({
+    kind: 'spoke',
+    text: '[Transcript unavailable]',
+    isCutShort: false,
+  });
+});
+
+test('it plays nothing that comes between two replies', async () => {
+  const ctx = await setupTest();
+
+  await ctx.emit({ type: 'response.output_audio.delta', delta: 'AQI=' });
+
+  expect(ctx.events).toStrictEqual([]);
+});
+
+test('it takes no tool request that lacks its arguments', async () => {
+  const ctx = await setupTest();
+
+  await ctx.emit(
+    { type: 'response.created', response: { id: 'r1' } },
+    { type: 'response.function_call_arguments.done', call_id: 'c1', name: 'garden_dig' },
+    { type: 'response.done', response: { id: 'r1', status: 'completed' } },
+  );
+
+  expect({
+    asks: ctx.events.filter((event) => event.kind === 'asks'),
+    isClosed: ctx.socket.isClosed(),
+  }).toStrictEqual({ asks: [], isClosed: false });
+});
+
+test('it drops the session when the model asks for a tool it was not given', async () => {
+  const ctx = await setupTest();
+
+  await ctx.emit(
+    { type: 'response.created', response: { id: 'r1' } },
+    {
+      type: 'response.function_call_arguments.done',
+      call_id: 'c1',
+      name: 'garden_burn',
+      arguments: '{}',
+    },
+  );
+
+  expect(ctx.readReason()).toBe('the model asked for an unknown tool');
+});
+
+test('it drops the session on a microphone frame of the wrong size', async () => {
+  const ctx = await setupTest();
+
+  ctx.session.hear(new Uint8Array(100));
+
+  await waitForQuiet();
+
+  expect(ctx.readReason()).toBe('the browser sent a sound frame of the wrong size');
+});
+
+test('it drops the session on a signal of the browser that it does not know', async () => {
+  const ctx = await setupTest();
+
+  await ctx.noteBrowser('louder');
+
+  expect(ctx.readReason()).toBe('the browser sent an unknown signal');
 });
 
 test('it says that a reply failed, so the page can ask the user to repeat', async () => {

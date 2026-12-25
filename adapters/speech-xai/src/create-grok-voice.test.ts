@@ -57,6 +57,7 @@ test('it opens the model that was chosen, and says how to speak before anything 
       {
         type: 'session.update',
         session: {
+          resumption: { enabled: false },
           instructions: 'Speak briefly.',
           voice: 'eve',
           turn_detection: { type: 'server_vad' },

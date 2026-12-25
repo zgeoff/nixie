@@ -1,6 +1,6 @@
 import type { Clock, NetworkSocket } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { CLEAR_LIMIT_MS, SETTLE_LIMIT_MS, SOUND_FORMAT } from './constants.ts';
+import { CLEAR_LIMIT_MS, FRAME_BYTES, SETTLE_LIMIT_MS, SOUND_FORMAT } from './constants.ts';
 import { createEventStream } from './create-event-stream.ts';
 import { createTurns } from './create-turns.ts';
 import { parseServiceEvent } from './parse-service-event.ts';
@@ -33,6 +33,16 @@ interface Reply {
   transcript: string;
   requests: GrokRequest[];
 }
+
+// What the record says of sound that the service gave no words for.
+const NO_TRANSCRIPT = '[Transcript unavailable]';
+
+const REPLY_PARTS: ReadonlySet<string> = new Set([
+  'response.output_audio.delta',
+  'response.audio.delta',
+  'response.output_audio_transcript.done',
+  'response.function_call_arguments.done',
+]);
 
 // Takes over a socket, and resolves once the service is ready to hear.
 export async function openGrokSession(options: SessionOptions): Promise<GrokSession> {
@@ -115,8 +125,10 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
   };
 
   const endSpeech = (how: SpeechEnding): void => {
-    if (reply.transcript !== '') {
-      stream.put({ kind: 'spoke', text: reply.transcript, isCutShort: how.isCutShort });
+    const text = reply.transcript === '' && reply.isPlaying ? NO_TRANSCRIPT : reply.transcript;
+
+    if (text !== '') {
+      stream.put({ kind: 'spoke', text, isCutShort: how.isCutShort });
     }
 
     reply.transcript = '';
@@ -171,7 +183,7 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
       return;
     }
 
-    turns.requestReply(`Say these exact words, and nothing else: ${JSON.stringify(notice)}`);
+    turns.requestReply(`Speak this notice verbatim: ${JSON.stringify(notice)}`);
   };
 
   // The service didn't settle the interruption, so its sound is dropped and the user says it again.
@@ -199,17 +211,24 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
   };
 
   const noteBrowser = (text: string): void => {
-    if (text === `drained:${String(reply.number)}` && reply.isFinished) {
-      turns.signal('drained');
+    if (text.startsWith('drained:')) {
+      // An older reply may drain late.
+      if (text === `drained:${String(reply.number)}` && reply.isFinished) {
+        turns.signal('drained');
 
-      endSpeech({ isCutShort: false });
+        endSpeech({ isCutShort: false });
 
-      soundItems.clear();
+        soundItems.clear();
 
-      goOn();
-    } else if ((text === 'overlap' || text === 'quiet') && turns.signal(text)) {
-      settleLimit?.stop();
-      settleLimit = startTimer(SETTLE_LIMIT_MS, giveUpTurn);
+        goOn();
+      }
+    } else if (text === 'overlap' || text === 'quiet') {
+      if (turns.signal(text)) {
+        settleLimit?.stop();
+        settleLimit = startTimer(SETTLE_LIMIT_MS, giveUpTurn);
+      }
+    } else {
+      close(new Error('the browser sent an unknown signal'));
     }
   };
 
@@ -282,13 +301,26 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
 
   const noteRequest = (event: ServiceEvent): void => {
     const id = event.call_id;
+    const name = event.name;
 
-    if (id === undefined || event.name === undefined || event.arguments === undefined) {
-      close(new Error('the service asked for a tool without its name, its ID or its arguments'));
-    } else if (turns.acceptsTools() && !askedCalls.has(id)) {
-      askedCalls.add(id);
-      reply.requests.push({ id, name: event.name, input: event.arguments });
+    if (
+      !turns.acceptsTools() ||
+      id === undefined ||
+      name === undefined ||
+      event.arguments === undefined ||
+      askedCalls.has(id)
+    ) {
+      return;
     }
+
+    if (!opening.tools.some((tool) => tool.name === name)) {
+      close(new Error('the model asked for an unknown tool'));
+
+      return;
+    }
+
+    askedCalls.add(id);
+    reply.requests.push({ id, name, input: event.arguments });
   };
 
   const finishReply = (event: ServiceEvent): void => {
@@ -378,8 +410,10 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
   };
 
   const readWhileOpen = (event: ServiceEvent): void => {
-    // Of a reply that was cut short.
-    if (event.response_id !== undefined && event.response_id !== reply.id) {
+    // Of a reply that was cut short, or that nobody began.
+    const isOfOtherReply = event.response_id !== undefined && event.response_id !== reply.id;
+
+    if (isOfOtherReply || (reply.id === null && REPLY_PARTS.has(event.type))) {
       return;
     }
 
@@ -463,6 +497,7 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
   send({
     type: 'session.update',
     session: {
+      resumption: { enabled: false },
       instructions: opening.instructions,
       voice: opening.voice,
       turn_detection: { type: 'server_vad' },
@@ -483,6 +518,12 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
   return {
     events: stream.events,
     hear: (sound) => {
+      if (sound.length !== FRAME_BYTES) {
+        close(new Error('the browser sent a sound frame of the wrong size'));
+
+        return;
+      }
+
       send({
         type: 'input_audio_buffer.append',
         audio: Buffer.from(sound).toString('base64'),
