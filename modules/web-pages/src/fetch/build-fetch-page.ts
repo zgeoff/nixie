@@ -20,8 +20,9 @@ import { readSitePage } from './read-site-page.ts';
 import type { FetchDeps, FetchEnd } from './types.ts';
 import { writeFetchEnd } from './write-fetch-end.ts';
 
-// The attempt's own limits end first. This one is for a sandbox that never opens.
-const ATTEMPT_LIMIT_MS = 180_000;
+// What an attempt gets beside the time limit of its fetch. The attempt's own limits end first, so this
+// is for a sandbox that never opens.
+const SANDBOX_LIMIT_MS = 165_000;
 
 export function buildFetchPage(
   deps: FetchDeps,
@@ -84,7 +85,7 @@ export function buildFetchPage(
       intent: fetchIntent,
       retry: { kind: 'repeatable' },
       waitMs: 30_000,
-      timeLimitMs: ATTEMPT_LIMIT_MS,
+      timeLimitMs: deps.settings.timeLimitMs + SANDBOX_LIMIT_MS,
       lane: () => ({ name: 'pages', atOnce: 1 }),
       attempt: (intent, context) => readSitePage(deps, intent, context),
       record: (tx, intent, outcome) =>

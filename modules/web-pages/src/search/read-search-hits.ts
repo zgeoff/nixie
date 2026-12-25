@@ -21,6 +21,8 @@ export interface SearchDeps extends Pick<WebOptions, 'clock' | 'search'> {
   ) => Promise<SealedSecret | null>;
 }
 
+const SEARCH_LIMIT_MS = 15_000;
+
 // Asks the provider up to 3 times within the time limit, under the one charge.
 export async function readSearchHits(
   deps: SearchDeps,
@@ -36,7 +38,7 @@ export async function readSearchHits(
     return { reply: { kind: 'no-key' }, mayBeBilled };
   }
 
-  using limit = startTimeLimit(deps.clock, deps.settings.timeLimitMs, context.signal);
+  using limit = startTimeLimit(deps.clock, SEARCH_LIMIT_MS, context.signal);
 
   const input = {
     query: intent.query,

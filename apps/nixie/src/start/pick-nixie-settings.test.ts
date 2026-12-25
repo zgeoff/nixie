@@ -35,6 +35,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -66,6 +67,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -93,6 +95,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -137,6 +140,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       filesDir: '/data/files',
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -170,7 +174,24 @@ test("it reads what a start's network may reach", () => {
         deniedRanges: ['198.51.100.0/24'],
         localOrigins: ['http://localhost:11434'],
       },
+      web: { limits: {}, search: {} },
     },
+  });
+});
+
+test('it hands a start the limits of web search and fetch', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WEB_FETCH_CACHE_MS: '0',
+      NIXIE_SEARCH_PRICE_MICROS: '15000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    settings: { web: { limits: { copyMs: 0 }, search: { dollars: 0.015 } } },
   });
 });
 
@@ -197,6 +218,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -268,6 +290,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -348,6 +371,7 @@ test('it installs with model and serve settings set, since install runs and serv
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -409,6 +433,7 @@ test.each([
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -452,6 +477,7 @@ test('it installs with a code image and no model, since install reads neither', 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      web: { limits: {}, search: {} },
     },
   });
 });

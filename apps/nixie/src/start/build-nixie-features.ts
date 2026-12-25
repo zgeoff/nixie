@@ -165,7 +165,7 @@ export function buildNixieFeatures(
   });
 
   const web = buildNixieWeb(parts, {
-    search: createKagiSearch(),
+    search: createKagiSearch(parts.web?.search),
     secretsService,
     paid: spending.paidFor('web.search'),
     threads: assistant.threads,

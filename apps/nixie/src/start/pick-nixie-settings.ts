@@ -4,6 +4,8 @@ import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import { pickWebSettings } from './pick-web-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions } from './types.ts';
 
 interface BackupSettings {
@@ -56,6 +58,9 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // What web search and fetch run with. Install reads none of it.
+  readonly web: NixieWebSettings;
 }
 
 export type PickedSettings =
@@ -93,6 +98,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        web: pickWebSettings({}),
       },
     };
   }
@@ -139,6 +145,7 @@ export function pickNixieSettings(
       filesDir,
       backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
+      web: pickWebSettings(settings),
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),

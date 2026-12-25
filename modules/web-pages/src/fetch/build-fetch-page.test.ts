@@ -335,6 +335,38 @@ test('it fetches an http URL over http when no https connection opens', async ()
   ]);
 });
 
+test('it follows a redirect to an http URL over http, with no https try first', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writeRedirect('https://tides.test/spring', 'http://quay.test/spring');
+  ctx.writePage('http://quay.test/spring', 'High at 6.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect(ctx.requests).toStrictEqual(['https://tides.test/spring', 'http://quay.test/spring']);
+});
+
+test('it names nixie to the site, and asks for Markdown, then HTML, then plain text', async () => {
+  const ctx = await startWebHost();
+
+  const sent: Record<string, string>[] = [];
+
+  ctx.writeSite('https://tides.test/spring', (request) => {
+    sent.push(Object.fromEntries(request.headers));
+
+    return new Response('High at 6.', { headers: { 'content-type': 'text/plain' } });
+  });
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect(sent).toStrictEqual([
+    {
+      'user-agent': expect.stringContaining('nixie'),
+      accept: expect.stringMatching(/^text\/markdown, text\/html;q=0\.9,.*text\/plain;q=0\.8/u),
+    },
+  ]);
+});
+
 test('it says that a site could not be reached', async () => {
   const ctx = await startWebHost();
 

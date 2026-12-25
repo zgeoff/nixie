@@ -17,8 +17,12 @@ export interface NixieWebNeeds {
 
 // Web search, and pages, which nixie reads in a sandbox of its own. With no sandboxes
 // every fetch refuses and says so.
-export function buildNixieWeb(parts: Pick<NixieParts, 'clock' | 'pages'>, needs: NixieWebNeeds) {
+export function buildNixieWeb(
+  parts: Pick<NixieParts, 'clock' | 'pages' | 'web'>,
+  needs: NixieWebNeeds,
+) {
   return createWebPages({
+    settings: parts.web?.limits ?? {},
     clock: parts.clock,
     reader: parts.pages?.reader ?? null,
     search: needs.search,

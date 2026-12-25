@@ -24,6 +24,7 @@ import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
 
@@ -162,6 +163,9 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // What web search and fetch run with. Left out, each limit keeps its usual value.
+  readonly web?: NixieWebSettings;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
