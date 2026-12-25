@@ -3,6 +3,10 @@ export interface WindowFacts {
 
   // When the wait's last news woke its thread, or will, or null when it never did.
   readonly lastWakeAtMs: number | null;
+
+  // When that wake was given. A held wake can fall due as new news comes, so its own time can't tell
+  // whether this look gave it.
+  readonly lastWakeSetAtMs: number | null;
 }
 
 export interface Hearing<W> {
@@ -27,6 +31,12 @@ function pickWakeAtMs(wait: WindowFacts, nowMs: number): number {
 
   if (lastMs === null) {
     return nowMs;
+  }
+
+  // A source fires all the news of one look in one commit, and the thread reads it together. So the
+  // wake that this look gave takes the rest of its news, and no second window starts.
+  if (wait.lastWakeSetAtMs === nowMs) {
+    return lastMs;
   }
 
   // A wake still to come takes this news too.

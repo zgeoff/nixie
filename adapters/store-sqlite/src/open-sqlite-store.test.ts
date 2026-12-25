@@ -25,6 +25,7 @@ import {
 import { toSettledResult } from '@zgeoff/std';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import type { SqliteStore } from './open-reported-store.ts';
 import { openSqliteStore } from './open-sqlite-store.ts';
 import { openBusyReader } from './test-utils/open-busy-reader.ts';
 import { openLockHolder } from './test-utils/open-lock-holder.ts';
@@ -324,6 +325,41 @@ test('it refuses scrub while a reader holds the write-ahead log', async () => {
   expect(refusal).toMatchObject({
     message: expect.stringContaining('a reader kept the write-ahead log from being cleared'),
   });
+});
+
+test.each([
+  { title: 'scrubs', end: (store: SqliteStore) => store.scrub() },
+  { title: 'closes', end: (store: SqliteStore) => store.close() },
+])('it $title only once its read of the whole store has ended', async (row) => {
+  const ctx = setupTest();
+  const ends: string[] = [];
+
+  const store = await ctx.openStore();
+
+  const recordEnd = async (work: Promise<unknown>, name: string) => {
+    await work;
+
+    ends.push(name);
+  };
+
+  const reading = recordEnd(store.readDamage(), 'read');
+  const ending = recordEnd(row.end(store), 'ended');
+
+  await Promise.all([reading, ending]);
+
+  expect(ends).toStrictEqual(['read', 'ended']);
+});
+
+test('it reads no closed store for damage', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  await store.close();
+
+  const refusal = await readRejection(store.readDamage());
+
+  expect(refusal).toMatchObject({ message: 'the store is closed' });
 });
 
 test('it leaves no deleted value in the database or its log after scrub', async () => {

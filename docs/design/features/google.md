@@ -50,9 +50,9 @@ await you.act('google.connect', {}); // → { authorizeURL, expiresAtMs }
 - **Mail that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears so. This was
   asked for, and v1 had no such limit. The time counts from the request when no card was needed. A
   calendar change has no end time, as in v1.
-- **Each mail arrives as a message of its own.** The first wakes at once, and one wake covers the
-  rest of the window. Forgetting one mail then removes only that one, which was asked for. v1 joined
-  them into one text.
+- **Each mail arrives as a message of its own.** The mail of the first look wakes at once, and one
+  wake covers the rest of the window. Forgetting one mail then removes only that one, which was
+  asked for. v1 joined them into one text.
 - **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
   one, with what it matches and when it ends. In v2 a trigger fires with one message for every wait
   that hears it, so the message can't name one. The assistant finds the wait with `triggers_list`.

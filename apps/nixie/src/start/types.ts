@@ -2,17 +2,9 @@ import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
+import type { PartCheck } from '@heynixie/health';
 import type { LiveFeeds } from '@heynixie/http-surface';
-import type {
-  Actor,
-  AnyScope,
-  Clock,
-  Feature,
-  HealthCheck,
-  IDSource,
-  KeyRing,
-  Log,
-} from '@heynixie/kernel';
+import type { Actor, AnyScope, Clock, Feature, IDSource, KeyRing, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
@@ -118,7 +110,7 @@ export interface NixieHostDeps {
 
   // The health of what the start opened, such as the store and its disk. Left out, health tells of
   // failing work alone.
-  readonly checks?: readonly HealthCheck[];
+  readonly checks?: readonly PartCheck[];
 
   // What backups reach the store and the disk through. Left out, backups are off.
   readonly backups?: BackupSource;

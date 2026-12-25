@@ -713,16 +713,24 @@ test('it reports backups ready within twice the interval of a restart, after an 
   });
 });
 
-test('it says nothing of the last backup before its first look, then that none reached storage', async () => {
+test('it says that it has not looked before its first round, then that no backup reached storage', async () => {
   const ctx = await setupTest();
-  const before = await ctx.readHealth();
+
+  const before = ctx.readHasLooked();
 
   await ctx.round();
 
-  expect({ before, after: await ctx.readHealth() }).toStrictEqual({
-    before: { isReady: true },
-    after: { isReady: true, note: 'No backup has reached storage yet.' },
+  expect({ before, after: ctx.readHasLooked(), health: await ctx.readHealth() }).toStrictEqual({
+    before: false,
+    after: true,
+    health: { isReady: true, note: 'No backup has reached storage yet.' },
   });
+});
+
+test('it needs no look while backups are off', async () => {
+  const ctx = await setupTest({ isOff: true });
+
+  expect(ctx.readHasLooked()).toBeTrue();
 });
 
 test('it gives a notice of a backup that nobody took for an interval, until storage takes one', async () => {

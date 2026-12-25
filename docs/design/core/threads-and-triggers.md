@@ -37,7 +37,7 @@ under its own titles.
 | The same match for the same target replaces the wait, and keeps its start and its last wake                              | kept while the wait stands. After its end, setting it again makes a new wait                                                                                           | `#setWakeRuleInTransaction replaces a live rule with the same match and target in place`                                                |
 | Setting a wait shows up to 20 matches of the last 10 minutes, and wakes for none of them                                 | kept                                                                                                                                                                   | The wake-set tool's tests. Built in part: no feature gives `readRecent`, so no match shows                                              |
 | A window is 15 minutes when none is given, or the time to the end when that is shorter. An end is at least 1 minute away | kept                                                                                                                                                                   | `wake-rules-config-schema.test.ts` for the default, and a new one for the shorter window                                                |
-| The first match wakes at once. Later ones inside the window come together in one wake                                    | changed: each arrives as its own message at once, can be read, and wakes the thread when the window ends. The owner chose separate messages                            | `#collectReadyWakes lets a rule that is not ready join the wake of a ready one`                                                         |
+| The first match wakes at once. Later ones inside the window come together in one wake                                    | changed: each is a message of its own, readable at once, and wakes the thread when the window ends. News of one look shares a wake. The owner chose separate messages  | `#collectReadyWakes lets a rule that is not ready join the wake of a ready one`                                                         |
 | Two waits of one target that match one arrival wake it once                                                              | kept                                                                                                                                                                   | `it wakes a target once when 2 of its rules match`                                                                                      |
 | News counts by when the host received it, so a late poll still wakes for mail that came before the end                   | kept                                                                                                                                                                   | `it ignores mail that the host received at or after the rule expired`, `it ignores mail that the host received before the rule was set` |
 | Ending a wait keeps what it already matched                                                                              | kept                                                                                                                                                                   | `#runWakeFlush still wakes for the match of a rule that was cancelled`                                                                  |
@@ -147,7 +147,13 @@ interface Trigger {
 
 ```ts
 // On threads.runners.use, about the feature's own threads. It counts the waits that can still fire.
+// It leaves out a wait from setWaitForAsker that has woken the thread once, though that wait can
+// wake the thread again.
 await kit.uses.runner.countWaits(wired, threadID); // → 1
+
+// Stops each wait that never ends by itself. A wait with an end stays, and so does one whose
+// trigger comes once. One from setWaitForAsker stays too, and the feature that set it ends it.
+await kit.uses.runner.stopEndlessWaits(tx.wired, threadID); // → 1, how many it stopped
 ```
 
 ### Whoever asked hears the answer
