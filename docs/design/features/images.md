@@ -279,8 +279,9 @@ const draw = kit.operation({
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
-  Google bills no request that it answers with an error. OpenAI doesn't say, so a server error from
-  it counts as billed, apart from a 503, which it answers before it draws.
+  Google bills no request that it answers with an error. OpenAI doesn't say whether it does, so
+  nixie counts a server error from OpenAI as billed. A 503 counts as unbilled, because OpenAI
+  answers it before it draws.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, when
@@ -351,7 +352,7 @@ is forgotten.
 | `images.disconnected`              | provider                                                                     | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
-the name. `images_sources` holds what each import came from, a file as a rule, and what is behind a
+the name. `images_sources` holds the source of each import, usually a file, and the sources of a
 picture that another feature kept. `images_keys` holds each provider's ref. None of them holds your
 words. The profiles, their prices and the default are kept with `settingsFor`.
 
@@ -388,11 +389,13 @@ forgotten picture always stays.
 - The picture keeps the ID that v1 gave it, so an old message still names it. It also keeps its
   prompt, its newest name, its pin, its profile and model, its time, and the picture it was edited
   from.
-- A picture that v1 had forgotten stays out, and so does one whose key is lost. The report counts
-  both. An edit of such a picture comes in without the link back.
-- A picture counts as your photo when it came from a photo, or was drawn from one that does. It also
-  counts as one when a code run made it from a file that it was given, and when v1 doesn't say what
-  it was made from, so nixie asks before it leaves.
+- A picture that v1 had forgotten stays out, and so does one that can't be decrypted. The report
+  counts both. An edit of such a picture comes in without the link back.
+- nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as your
+  photo when:
+  - it came from a photo, or was drawn from a picture that counts as one;
+  - a code run made it from a file that the code run was given; or
+  - v1 doesn't say what it was made from.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 

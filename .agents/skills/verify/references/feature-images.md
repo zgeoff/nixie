@@ -6,13 +6,14 @@ each picture in one library, which the user browses on the Images page.
 ## Sub-features
 
 - list: the Images page shows the pinned pictures, and every picture once the user ticks "Show all".
-  Each tile says how the picture came, such as "Edit" or "Imported photo".
+  Each tile has a label for how the picture came, such as "Edit" or "Imported photo".
 - open: a press on a tile shows the picture in full size, with its name, its prompt and an "Edited
   from" link to the picture that an edit started from.
 - forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
-  and its link then says "Forgotten".
-- settings: "Drawing settings" takes a key for each provider. It also sets the model and the prices
-  of each profile, and which profile is the default. It stands open while no provider is connected.
+  with "Forgotten" on its link.
+- settings: under "Drawing settings", the user saves a key for each provider, sets the model and the
+  prices of each profile, and picks the default profile. The section stands open while no provider
+  is connected.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 
@@ -23,10 +24,10 @@ each picture in one library, which the user browses on the Images page.
 
 ## How to drive it
 
-A stand-in draws every picture on `local`, so any key works. Saving a key takes a passkey, so add
-one first, as the [sign-in map](feature-sign-in.md) says. Open the page, and take the refs of the
-field "API key" and its "Save" under "OpenAI" from the snapshot. The assistant has no tool for
-drawing until you save a key there:
+The assistant has no tool for drawing until you save a provider's key. A stand-in draws every
+picture on `local`, so any key works. Saving a key takes a passkey, so add a passkey first, as the
+[sign-in map](feature-sign-in.md) says. Then open the page, and save a key under "OpenAI", with the
+refs of the field "API key" and its "Save" from the snapshot:
 
 ```wringer
 bun verify browser goto /images
