@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { standInAccounts } from './constants.ts';
+import { mailControlRoutes } from './mail-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -473,6 +474,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
+  ...mailControlRoutes,
   deliverGmail: {
     path: '/control/deliver-gmail',
     input: z.strictObject({

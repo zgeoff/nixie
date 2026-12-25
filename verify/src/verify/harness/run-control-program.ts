@@ -12,6 +12,7 @@ import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
+import { startMailAPI } from './start-mail-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startSpeechAPI } from './start-speech-api.ts';
@@ -145,6 +146,12 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // Where the real model answers, a person may connect a mailbox of their own.
+  const mail =
+    options.realModelURL === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
+
+  stack.defer(() => mail?.stop());
+
   // A mail that comes carries the time on nixie's clock.
   const google =
     options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
@@ -170,6 +177,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://openrouter.ai': model.url,
             'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
+            ...mail?.standIns,
             ...google?.standIns,
           }),
     },
@@ -281,6 +289,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         model.reset(kind);
         signIn?.update('waiting');
+        mail?.reset();
         texts?.messages.splice(0);
       },
       afterStart: async () => {
@@ -322,6 +331,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       model,
       texts,
       signIn,
+      mail,
       google,
       speech,
       log,

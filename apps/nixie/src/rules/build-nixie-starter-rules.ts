@@ -222,6 +222,13 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       note: 'Changing what your screens show never asks.',
     },
     {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
       name: 'allow-text-forget',
       ruling: 'allow',
       effects: ['texts.forget'],

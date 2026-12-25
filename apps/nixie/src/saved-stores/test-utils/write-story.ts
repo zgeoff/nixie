@@ -7,6 +7,7 @@ import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -70,6 +71,7 @@ export async function writeStory(
   desktop.web.set(STORY_SITE, {});
 
   const staging = createTestStaging();
+  const mailbox = createFastmailMailbox(clock.now);
   const speech = createGrokStandIn();
 
   const start = async () => {
@@ -79,6 +81,7 @@ export async function writeStory(
       purpose: 'write',
       runtime: desktop.runtime,
       staging,
+      mailbox,
       speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
@@ -146,6 +149,7 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        mailbox,
         backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();

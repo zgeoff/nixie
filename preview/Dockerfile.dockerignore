@@ -14,8 +14,6 @@
 !apps
 !preview
 !verify
-# the commit of the checkout, which the preview says over http
-!.git/HEAD
 **/node_modules
 **/dist
 **/*.tsbuildinfo
