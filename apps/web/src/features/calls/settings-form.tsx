@@ -72,7 +72,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
         />
       </label>
       <p className={pageStyles.muted}>
-        Another model clears the price. No call starts until you set one.
+        Another model clears the price. The cost of a call is unknown until you set one.
       </p>
       <label className={pageStyles.form}>
         Seconds a ring waits{' '}
@@ -116,13 +116,6 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           edit({ reconnectLine });
         }}
         value={draft.reconnectLine}
-      />
-      <TextField
-        label="What the call says when its allowance is used up"
-        onChange={(allowanceLine) => {
-          edit({ allowanceLine });
-        }}
-        value={draft.allowanceLine}
       />
       <button
         className={pageStyles.button}

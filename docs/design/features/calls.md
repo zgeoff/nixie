@@ -37,8 +37,11 @@ await act('calls.goodbye', {}); // ends the call once the goodbye has played
 
 - **You can change what the assistant is told on a call,** on the [Instructions](instructions.md)
   page. v1 fixes five sentences in its code. This was asked for.
-- **You set calls up on the call page:** the key, the model, the voice, the price, the rings and the
-  two lines that the call can say. v1 reads them from files as it starts.
+- **You set calls up on the call page:** the key, the model, the voice, the price, the rings and
+  what the call says after a drop. v1 reads them from files as it starts.
+- **What a call costs never stops it.** nixie records the cost of each minute and shows it. With no
+  price set, the cost shows as unknown. v1 starts no call without a price, and refuses or ends a
+  call that its call budgets have no room for.
 - **The words stay closed until you press "Show the words".** v1 shows live captions through the
   whole call. You're listening, so they mostly pull your eyes to the screen, and they still help
   with a name or a number you didn't catch.
@@ -84,7 +87,8 @@ Everything else stays as in v1. These are easy to overlook:
   and a new speech session isn't given it.
 - The assistant can tell which of your screens carries the call, once the call is live.
 - An open page shows nothing for a ring by itself. The notification leads to the answer screen.
-- The provider can also charge for text, so your allowance doesn't cap its invoice.
+- The provider can also charge for text, so its invoice can be higher than the cost that nixie
+  shows.
 
 ## The detail
 
@@ -155,7 +159,6 @@ const calls = createCalls({
   clock,
   log, // nixie's own log, for a drop and its reason
   ownerName, // for the texts that the assistant reads
-  readZone, // for the refusal that says when the allowance starts again
   conversationThreadID: CONVERSATION_THREAD_ID,
   // NEW: the prompt of a call, with your persona. CALL_PROMPT holds v1's words
   renderInstructions: () => instructing.render('call', {}),
@@ -210,21 +213,21 @@ modelChoice.buildAgentModel({
 
 ### Operations
 
-| Operation    | Gives                                                        | Refuses                                                                                                                                                |
-| ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `start`      | `callID`, `threadID`                                         | `not-connected`, `no-price`, `call-running`, `no-room`                                                                                                 |
-| `answer`     | `callID`, `threadID`                                         | `not-found`, `ring-over`, also once another browser answered. Until the call connects, the same browser may answer it again                            |
-| `decline`    | who ended it                                                 | `not-found`, `answered`                                                                                                                                |
-| `hang-up`    | who ended it, with the first reason kept                     | `not-found`, `locked`                                                                                                                                  |
-| `listen`     | the call, for the connection                                 | `not-found`, `other-tab`                                                                                                                               |
-| `read`       | what the page shows, below                                   |                                                                                                                                                        |
-| `change`     | the settings                                                 | `no-voice`                                                                                                                                             |
-| `connect`    | nothing. A wrong key shows at its first call                 | nothing                                                                                                                                                |
-| `disconnect` | whether a key was kept. It ends a live call                  | nothing                                                                                                                                                |
-| `ring`       | `callID`                                                     | in this order: `do-not-disturb`, `quiet-hours`, `call-running`, `no-browser`, `too-many` past the hour's limit, `not-connected`, `no-price`, `no-room` |
-| `brief`      | nothing                                                      | `not-found`, `ended`                                                                                                                                   |
-| `list`       | 20 calls a page, newest first, and whether older ones follow |                                                                                                                                                        |
-| `goodbye`    | nothing                                                      |                                                                                                                                                        |
+| Operation    | Gives                                                        | Refuses                                                                                                                         |
+| ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `start`      | `callID`, `threadID`                                         | `not-connected`, `call-running`                                                                                                 |
+| `answer`     | `callID`, `threadID`                                         | `not-found`, `ring-over`, also once another browser answered. Until the call connects, the same browser may answer it again     |
+| `decline`    | who ended it                                                 | `not-found`, `answered`                                                                                                         |
+| `hang-up`    | who ended it, with the first reason kept                     | `not-found`, `locked`                                                                                                           |
+| `listen`     | the call, for the connection                                 | `not-found`, `other-tab`                                                                                                        |
+| `read`       | what the page shows, below                                   |                                                                                                                                 |
+| `change`     | the settings                                                 | `no-voice`                                                                                                                      |
+| `connect`    | nothing. A wrong key shows at its first call                 | nothing                                                                                                                         |
+| `disconnect` | whether a key was kept. It ends a live call                  | nothing                                                                                                                         |
+| `ring`       | `callID`                                                     | in this order: `do-not-disturb`, `quiet-hours`, `call-running`, `no-browser`, `too-many` past the hour's limit, `not-connected` |
+| `brief`      | nothing                                                      | `not-found`, `ended`                                                                                                            |
+| `list`       | 20 calls a page, newest first, and whether older ones follow |                                                                                                                                 |
+| `goodbye`    | nothing                                                      |                                                                                                                                 |
 
 - A ring's `reason` is 1 to 500 characters. A brief is 1 to 4,000.
 - `read`, `list` and `listen` change nothing. `start`, `answer`, `decline`, `hang-up`, `ring` and
@@ -256,12 +259,12 @@ starts reports to the conversation, as every task does.
 
 ### From start to end
 
-| State        | Begins with                                                         | Ends when                                                                              |
-| ------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ringing`    | `calls.ring`                                                        | a browser answers, you decline, the ring's time passes, or the push reached no browser |
-| `connecting` | `calls.start` or `calls.answer`                                     | the speech service is ready, or 30 seconds pass                                        |
-| `live`       | the first ready speech session, and the first charge                | whatever ends the call                                                                 |
-| `ended`      | one of `you`, `nixie`, `allowance`, `missed`, `declined`, `dropped` | never. A second end keeps the first reason                                             |
+| State        | Begins with                                            | Ends when                                                                              |
+| ------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `ringing`    | `calls.ring`                                           | a browser answers, you decline, the ring's time passes, or the push reached no browser |
+| `connecting` | `calls.start` or `calls.answer`                        | the speech service is ready, or 30 seconds pass                                        |
+| `live`       | the first ready speech session, and the first charge   | whatever ends the call                                                                 |
+| `ended`      | one of `you`, `nixie`, `missed`, `declined`, `dropped` | never. A second end keeps the first reason                                             |
 
 - **The thread** opens with the call, with the conversation as its starter. While the call rings, a
   brief waits there and starts no step. Starting or answering wakes the thread.
@@ -270,8 +273,8 @@ starts reports to the conversation, as every task does.
   For a ring that nobody answered it finishes the thread.
 - **The minutes** count from the first time the call was live, a dropped connection included. Each
   started minute is charged once, under the call and the minute. The first is charged in the commit
-  that makes the call live. The allowance is on the [spending](spending.md) page. With no room for
-  the next, the call says the allowance line and ends.
+  that makes the call live. A charge refuses nothing. It records the price that the call began with,
+  or null when none was set, which the [spending](spending.md) page shows as an unknown cost.
 - **The summary** is one ask, over at most the last 32,000 characters of the transcript. The report
   gives the summary and the thread to read. When the ask gives no answer, the report says that there
   is no summary, and lists what the call's actions came to. An ask that ends as `forgotten` gave no
@@ -303,7 +306,7 @@ interface SpeechService {
   readonly name: string;
   readonly origin: string;
   readonly keySites: Binding;
-  readonly defaults: { readonly model: string }; // no price, so you set one before the first call
+  readonly defaults: { readonly model: string }; // no price, so the cost is unknown until you set one
   readonly voices: readonly string[]; // the first is the default
   readonly open: (opening: Opening, context: SpeechContext) => Promise<Opened>; // 12 seconds
 }
@@ -413,14 +416,13 @@ const sound: LiveConnection = {
   charged and end. A second table, `calls_speech`, has one row with the kept key. The settings are
   kept with the settings package:
 
-  | Setting                             | Starts as                                                              |
-  | ----------------------------------- | ---------------------------------------------------------------------- |
-  | `model`, `voice`                    | what the adapter ships with                                            |
-  | `dollarsPerMinute`                  | nothing, and no call starts until you set one. Another model clears it |
-  | `doNotDisturb`, `ringsInQuietHours` | off                                                                    |
-  | `ringSeconds`, `ringsPerHour`       | 45 and 3                                                               |
-  | `reconnectLine`                     | "I dropped out for a second."                                          |
-  | `allowanceLine`                     | "The calls budget is used up for now, so I need to end this call."     |
+  | Setting                             | Starts as                                                                   |
+  | ----------------------------------- | --------------------------------------------------------------------------- |
+  | `model`, `voice`                    | what the adapter ships with                                                 |
+  | `dollarsPerMinute`                  | nothing, and the cost is unknown until you set one. Another model clears it |
+  | `doNotDisturb`, `ringsInQuietHours` | off                                                                         |
+  | `ringSeconds`, `ringsPerHour`       | 45 and 3                                                                    |
+  | `reconnectLine`                     | "I dropped out for a second."                                               |
 
 - "One call at a time" is a check on that table, in the commit that opens a call.
 - The words live in the thread's record. Your words are marked as spoken, so they never pass for
@@ -514,11 +516,12 @@ refused, the others still come across, and the report names it.
 - Do not disturb comes from v1's own table.
 - How long a ring waits, whether it may come in quiet hours and how many come in an hour are from
   the `voice` section of v1's config file.
-- The voice, the model and the price of a minute are from `voice/voice.yaml`, and the two lines that
-  the call can say are from `voice/lines.yaml`. The price comes across only where v1 charged it,
-  with a provider, a voice and a model beside it. With no `voice` section calls were off, so nothing
-  of the two files comes across.
-- The allowance of a call comes across with the other [allowances](spending.md).
+- The voice, the model and the price of a minute are from `voice/voice.yaml`, and what the call says
+  after a drop is from `voice/lines.yaml`. The price comes across only where v1 charged it, with a
+  provider, a voice and a model beside it. With no `voice` section calls were off, so nothing of the
+  two files comes across.
+- v1's budgets for calls stay behind, and so does the line that a call said when one ran out. The
+  report names both.
 - The key stays behind. The report asks you to connect the speech service again.
 - Past calls stay in the history that the import keeps. `calls.list` doesn't give them.
 - A rule on v1's `call.ring` or `call.hang_up` names `calls.ring` or `calls.goodbye`.
@@ -574,4 +577,5 @@ In `bun verify`, with a speech service that answers from a script:
 4. Let the assistant ring. Answer once, decline once, and leave one until it ends. Turn on do not
    disturb, and the ring is refused.
 5. Restart nixie during a call, and the call comes back.
-6. Use up the allowance, and the call says so and ends.
+6. Choose another model, which clears the price, and start a call. It goes on past its first minute,
+   and the page says that the cost is unknown.

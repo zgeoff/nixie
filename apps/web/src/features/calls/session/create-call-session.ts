@@ -65,7 +65,6 @@ const IDLE: CallSnapshot = {
 const CALL_ENDS = [
   'you',
   'nixie',
-  'allowance',
   'missed',
   'declined',
   'dropped',

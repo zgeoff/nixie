@@ -5,7 +5,6 @@ import { describeStartError } from './describe-start-error.ts';
 
 test.each([
   ['not-connected', 'This nixie has no speech service to call through.'],
-  ['no-price', 'Calls have no price set yet, so none can start.'],
   ['call-running', 'A call is already running.'],
   ['ring-over', 'This call is no longer ringing. Another device answered it, or it ended.'],
   ['not-found', 'This call is no longer ringing. Another device answered it, or it ended.'],
@@ -19,15 +18,15 @@ test.each([
   expect(describeStartError(error)).toBe(text);
 });
 
-test("it gives nixie's own sentence for a spent allowance, which names when calls start again", () => {
+test("it gives nixie's own sentence for any other refusal", () => {
   const error = new ActionFailureError('calls.start', {
     kind: 'refused',
     actionID: 'action-1',
-    refusal: { kind: 'no-room' },
-    sentence: 'The calls budget is used up until Monday.',
+    refusal: { kind: 'locked' },
+    sentence: 'Unlock this browser first.',
   });
 
-  expect(describeStartError(error)).toBe('The calls budget is used up until Monday.');
+  expect(describeStartError(error)).toBe('Unlock this browser first.');
 });
 
 test('it names the rule that denies a call', () => {

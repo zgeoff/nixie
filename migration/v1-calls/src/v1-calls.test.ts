@@ -52,7 +52,7 @@ function setupTest(files: V1Files) {
   };
 }
 
-test('it sets calls as v1 had them, and asks for the key again', async () => {
+test('it sets calls as v1 had them, asks for the key again, and names the line that it leaves out', async () => {
   const ctx = setupTest({
     isOn: 1,
     config: `voice:\n  provider: grok-voice\n  ring_seconds: 30\n  ring_in_quiet_hours: true\n  rings_per_hour: 2\n`,
@@ -65,6 +65,7 @@ test('it sets calls as v1 had them, and asks for the key again', async () => {
   expect({
     inputs: ctx.acts.map((act) => act.input),
     pending: report?.pending,
+    left: report?.unrepresentable,
     accounted: report?.accounted,
   }).toStrictEqual({
     inputs: [
@@ -75,13 +76,15 @@ test('it sets calls as v1 had them, and asks for the key again', async () => {
       { voice: 'luna' },
       { model: 'speaker-2', dollarsPerMinute: 0.05 },
       { reconnectLine: 'I am back.' },
-      { allowanceLine: 'That is all for today.' },
     ],
     pending: [
       {
         what: 'calls.connect',
         detail: 'the import brings no key: connect the speech service on the Calls page',
       },
+    ],
+    left: [
+      { what: 'voice/lines.yaml.budget', detail: 'left out, because no cost ends a call in v2' },
     ],
     accounted: {
       call_do_not_disturb: {

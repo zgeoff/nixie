@@ -11,7 +11,6 @@ import {
   TAKE_RESULTS_MS,
   TICK_MS,
 } from '../constants.ts';
-import { countOwedMinutes } from '../end/count-owed-minutes.ts';
 import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
@@ -30,7 +29,6 @@ interface SessionParts {
   readonly browser: JoinedBrowser;
   readonly speech: SpeechSession;
   readonly given: Given;
-  readonly allowanceLine: string;
 
   // The call or the step is over.
   readonly over: AbortSignal;
@@ -69,24 +67,19 @@ export async function runSession(
   const mail = createMailbox<Happening>();
   const gate = createSoundGate(session.browser, clock, over);
 
-  // Who ends the call once the goodbye has played, and the timer that ends it in any case.
-  const goodbye: { by: 'nixie' | 'allowance' | null; timer: AbortController | null } = {
-    by: null,
-    timer: null,
-  };
-
+  // The timer that ends the call after a goodbye, or null while nobody has said one.
+  const goodbye: { timer: AbortController | null } = { timer: null };
   let toolReplies = 0;
 
   const end = (why: SessionEnd): void => {
     mail.put({ kind: 'ended', end: why });
   };
 
-  const startGoodbye = async (by: 'nixie' | 'allowance', afterMs: number): Promise<void> => {
+  const startGoodbye = async (afterMs: number): Promise<void> => {
     goodbye.timer?.abort();
 
     const timer = new AbortController();
 
-    goodbye.by = by;
     goodbye.timer = timer;
 
     await clock.sleep(afterMs, AbortSignal.any([timer.signal, over]));
@@ -97,17 +90,14 @@ export async function runSession(
   };
 
   const callOffGoodbye = (): void => {
-    if (goodbye.by === 'nixie') {
-      goodbye.timer?.abort();
-      goodbye.by = null;
-      goodbye.timer = null;
-    }
+    goodbye.timer?.abort();
+    goodbye.timer = null;
 
     parts.goodbyes.delete(callID);
   };
 
-  const endCall = async (by: 'nixie' | 'allowance'): Promise<SessionEnd> => {
-    await step.commit((tx) => writeCallEnd(tx, parts, { callID, endedBy: by }));
+  const endAfterGoodbye = async (): Promise<SessionEnd> => {
+    await step.commit((tx) => writeCallEnd(tx, parts, { callID, endedBy: 'nixie' }));
 
     return 'over';
   };
@@ -251,7 +241,7 @@ export async function runSession(
           return Promise.resolve('speech-gone' as const);
         }
 
-        if (goodbye.by === null) {
+        if (goodbye.timer === null) {
           startAnswer(asked.id, asked.requests);
         }
 
@@ -260,12 +250,8 @@ export async function runSession(
       .with({ kind: 'quiet' }, () => {
         toolReplies = 0;
 
-        if (goodbye.by === 'allowance') {
-          return endCall('allowance');
-        }
-
-        if (goodbye.by === 'nixie') {
-          void startGoodbye('nixie', AFTER_GOODBYE_MS);
+        if (goodbye.timer !== null) {
+          void startGoodbye(AFTER_GOODBYE_MS);
         }
 
         return Promise.resolve(null);
@@ -281,13 +267,12 @@ export async function runSession(
       return 'over';
     }
 
-    const seen = await step.commit(async (tx) => {
+    const lines = await step.commit(async (tx) => {
       const call = await readCall(tx, callID);
 
-      const room =
-        call !== null && countOwedMinutes(call, tx.nowMs) > 0
-          ? await writeOwedMinutes(tx, parts, call)
-          : { kind: 'room' as const };
+      if (call !== null) {
+        await writeOwedMinutes(tx, parts, call);
+      }
 
       const words: string[] = [];
 
@@ -301,20 +286,15 @@ export async function runSession(
 
       await tx.take(messages);
 
-      return { room, words };
+      return words;
     });
 
     for (const message of messages) {
       session.given.messageIDs.add(message.id);
     }
 
-    for (const words of seen.words) {
+    for (const words of lines) {
       session.speech.say(`Background information only: ${JSON.stringify(words)}`, 'background');
-    }
-
-    if (seen.room.kind === 'no-room' && goodbye.by !== 'allowance') {
-      session.speech.say(session.allowanceLine, 'aloud');
-      void startGoodbye('allowance', LONGEST_GOODBYE_MS);
     }
 
     return null;
@@ -341,23 +321,21 @@ export async function runSession(
     match(happening)
       .with({ kind: 'speech' }, (speech) => hearEvent(speech.event))
       .with({ kind: 'ended' }, (ended) =>
-        ended.end === 'speech-gone' && goodbye.by !== null
-          ? endCall(goodbye.by)
+        ended.end === 'speech-gone' && goodbye.timer !== null
+          ? endAfterGoodbye()
           : Promise.resolve(ended.end),
       )
       .with({ kind: 'tick' }, runTick)
       .with({ kind: 'forgot' }, lookForForgotten)
       .with({ kind: 'took-results' }, () => {
-        if (parts.goodbyes.has(callID) && goodbye.by !== 'allowance') {
-          void startGoodbye('nixie', LONGEST_GOODBYE_MS);
+        if (parts.goodbyes.has(callID)) {
+          void startGoodbye(LONGEST_GOODBYE_MS);
         }
 
         return Promise.resolve(null);
       })
       .with({ kind: 'goodbye-over' }, (played) =>
-        played.timer === goodbye.timer && goodbye.by !== null
-          ? endCall(goodbye.by)
-          : Promise.resolve(null),
+        played.timer === goodbye.timer ? endAfterGoodbye() : Promise.resolve(null),
       )
       .exhaustive();
 

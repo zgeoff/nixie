@@ -277,73 +277,36 @@ test('it charges each minute as it starts, while a drop lasts too', async () => 
   ]);
 });
 
-test('it says the allowance line and ends once there is no room for the next minute', async () => {
+test('it carries a call with no price set, and records each of its minutes with an unknown cost', async () => {
   const ctx = await setupTest();
-  const live = await ctx.startLive();
 
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
+  await ctx.act('calls.change', { dollarsPerMinute: null });
+
+  const live = await ctx.startLive();
 
   await ctx.pass(61_000);
 
-  const said = live.session.said.at(-1);
-
-  live.session.emit({ kind: 'quiet' });
-
-  await ctx.settle();
-
-  expect({ said, calls: await ctx.listCalls() }).toStrictEqual({
-    said: {
-      text: 'The calls budget is used up for now, so I need to end this call.',
-      how: 'aloud',
-    },
-    calls: [expect.objectContaining({ endedBy: 'allowance', minutes: 1 })],
-  });
-});
-
-test('it says the allowance line once when the service takes a goodbye after it', async () => {
-  const ctx = await setupTest();
-
-  ctx.speech.setNext('takes-no-results');
-
-  const live = await ctx.startLive();
-
-  await ctx.pass(59_000);
-
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
-
-  live.session.emit({
-    kind: 'asks',
-    id: 'one',
-    requests: [{ id: 'bye', name: 'calls.goodbye', input: '{}' }],
-  });
-
-  await ctx.pass(2500);
-
-  live.session.takeResults();
-
-  await ctx.settle();
-  await ctx.pass(2000);
-
-  expect(live.session.said).toStrictEqual([
-    { text: 'The calls budget is used up for now, so I need to end this call.', how: 'aloud' },
-  ]);
-});
-
-test('it ends a call that has no room for its first minute, and says why', async () => {
-  const ctx = await setupTest();
-  const callID = await ctx.start();
-
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: null });
-
-  await ctx.join(callID);
-
   expect({
+    charges: [...ctx.paid.charges],
     calls: await ctx.listCalls(),
-    told: ctx.listTold().at(-1)?.words,
   }).toStrictEqual({
-    calls: [expect.objectContaining({ endedBy: 'allowance', minutes: 0 })],
-    told: `The call ${callID} ended because the allowance for calls ran out.`,
+    charges: [
+      [`${live.callID}/1`, null],
+      [`${live.callID}/2`, null],
+    ],
+    calls: [expect.objectContaining({ endedBy: null, minutes: 2 })],
   });
+});
+
+test('it rings with no price set', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('calls.change', { dollarsPerMinute: null });
+
+  const callID = await ctx.ring();
+  const read = await ctx.act('calls.read', {});
+
+  expect(read).toMatchObject({ call: { callID, state: 'ringing' } });
 });
 
 test('it tells the browser that the speech service dropped', async () => {
@@ -1027,15 +990,13 @@ test('it ends a live call as the key is erased, and offers no ring without one',
   });
 });
 
-test('it clears the price for another model, and starts no call until you set one', async () => {
+test('it clears the price for another model, and does not bring it back with the first one', async () => {
   const ctx = await setupTest();
   const changed = await ctx.act('calls.change', { model: 'speaker-3' });
-  const refused = await ctx.act('calls.start', { tabID: 'tab-one-1' });
   const back = await ctx.act('calls.change', { model: 'speaker-2' });
 
-  expect({ changed, refused, back }).toStrictEqual({
+  expect({ changed, back }).toStrictEqual({
     changed: expect.objectContaining({ model: 'speaker-3', dollarsPerMinute: null }),
-    refused: { refused: { kind: 'no-price' } },
     back: expect.objectContaining({ model: 'speaker-2', dollarsPerMinute: null }),
   });
 });
@@ -1060,18 +1021,6 @@ test('it refuses a voice that the service lacks', async () => {
 
   expect(seen).toStrictEqual({
     refused: { kind: 'no-voice' },
-  });
-});
-
-test('it says until when calls have stopped, with the date in your zone', async () => {
-  const ctx = await setupTest();
-
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
-
-  const seen = await ctx.act('calls.start', { tabID: 'tab-one-1' });
-
-  expect(seen).toStrictEqual({
-    refused: { kind: 'no-room', period: 'day', resetsOn: '2031-03-06', today: '2031-03-05' },
   });
 });
 

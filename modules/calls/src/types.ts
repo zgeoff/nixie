@@ -105,7 +105,7 @@ export interface SpeechService {
   // Where the key may go, and the header it goes in.
   readonly keySites: Sites;
 
-  // No price, so no call starts until the user sets what a minute costs.
+  // No price, so the cost of a call is unknown until the user sets what a minute costs.
   readonly defaults: { readonly model: string };
 
   // The first is the default.
@@ -118,19 +118,15 @@ export interface SpeechService {
 // ---------------------------------------------------------------------------------------------
 // What the feature needs of others.
 
-interface NoRoom {
-  readonly kind: 'no-room';
-  readonly period: 'day' | 'week' | 'month';
+interface Charge {
+  readonly key: string;
 
-  // The date a call works again, such as 2026-11-04, or null when it waits for the user.
-  readonly resetsOn: string | null;
+  // null when nobody has said what a minute costs.
+  readonly dollars: number | null;
 }
 
-export type Room = { readonly kind: 'room' } | NoRoom;
-
 export interface PaidPort {
-  readonly readRoom: WiredReadPort<[dollars: number], Room>;
-  readonly charge: WiredPort<[charge: { readonly key: string; readonly dollars: number }], Room>;
+  readonly charge: WiredPort<[charge: Charge], void>;
 }
 
 export interface CallsOptions {
@@ -152,9 +148,6 @@ export interface CallsOptions {
     threadID: string,
   ) => Promise<string | null>;
   readonly renderInstructions: (wired: WiredRead) => Promise<string>;
-
-  // The user's IANA zone, which a day of the allowance is in.
-  readonly readZone: (wired: WiredRead) => Promise<string>;
 
   // The session that asks, from the cause of its action.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
@@ -196,7 +189,9 @@ export interface CallRow {
   tab_id: string | null;
   model: string;
   voice: string;
-  dollars_per_minute: number;
+
+  // null for a call that began with no price set.
+  dollars_per_minute: number | null;
   ring_ends_at_ms: number | null;
   live_at_ms: number | null;
 
@@ -237,7 +232,6 @@ type CallsValues = {
   readonly ringSeconds: number;
   readonly ringsPerHour: number;
   readonly reconnectLine: string;
-  readonly allowanceLine: string;
 };
 
 export type CallsSettings = Settings<'calls', 'settings', CallsTables, CallsValues>;

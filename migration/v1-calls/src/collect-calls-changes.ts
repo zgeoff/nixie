@@ -120,12 +120,21 @@ const linesFile = z.strictObject({
   budget: z.string().min(1).exactOptional(),
 });
 
-const LINE_FIELDS: Fields = { reconnect: 'reconnectLine', budget: 'allowanceLine' };
+const LINE_FIELDS: Fields = { reconnect: 'reconnectLine' };
 
 function collectLinesFile(text: string | null): CallsPlan {
   const file = parseFile(text, linesFile);
 
-  return file === null
-    ? buildUnreadablePlan(LINES_PATH)
-    : collectFields(file, LINES_PATH, LINE_FIELDS);
+  if (file === null) {
+    return buildUnreadablePlan(LINES_PATH);
+  }
+
+  const kept = collectFields(file, LINES_PATH, LINE_FIELDS);
+
+  const dropped =
+    file.budget === undefined
+      ? []
+      : [{ what: `${LINES_PATH}.budget`, detail: 'left out, because no cost ends a call in v2' }];
+
+  return { changes: kept.changes, unrepresentable: dropped };
 }

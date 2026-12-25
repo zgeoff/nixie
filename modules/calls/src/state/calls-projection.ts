@@ -13,7 +13,7 @@ const opened = z.object({
   threadID: z.string(),
   model: z.string(),
   voice: z.string(),
-  dollarsPerMinute: z.number(),
+  dollarsPerMinute: z.number().nullable(),
   ringEndsAtMs: z.int().nullable(),
 });
 

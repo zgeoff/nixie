@@ -13,9 +13,7 @@ const input = z.strictObject({ tabID: CALL_FIELDS.tabID });
 
 const refusal = z.discriminatedUnion('kind', [
   CALL_REFUSALS.notConnected,
-  CALL_REFUSALS.noPrice,
   CALL_REFUSALS.callRunning,
-  CALL_REFUSALS.noRoom,
 ]);
 
 export function buildStart(
@@ -36,7 +34,7 @@ export function buildStart(
     impact: () => CALL_IMPACTS.changes,
     describe: () => ({ sentence: 'Start a call', fields: [] }),
     apply: async (tx, given) => {
-      const refused = await readStartRefusal(tx, parts);
+      const refused = await readStartRefusal(tx);
 
       if (refused !== null) {
         return refuse(refused);

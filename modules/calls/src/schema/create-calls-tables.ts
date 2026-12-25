@@ -16,7 +16,7 @@ export async function createCallsTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('tab_id', 'text')
     .addColumn('model', 'text', (column) => column.notNull())
     .addColumn('voice', 'text', (column) => column.notNull())
-    .addColumn('dollars_per_minute', 'real', (column) => column.notNull())
+    .addColumn('dollars_per_minute', 'real')
     .addColumn('ring_ends_at_ms', 'integer')
     .addColumn('live_at_ms', 'integer')
     .addColumn('minutes', 'integer', (column) => column.notNull())

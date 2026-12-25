@@ -103,7 +103,6 @@ export async function runCarriedCall(
         browser,
         speech,
         given: opened.given,
-        allowanceLine: started.allowanceLine,
         over,
         work,
       });
@@ -131,11 +130,10 @@ export async function runCarriedCall(
 interface Connected {
   // What the call says as the session opens, or null to wait for the user.
   readonly firstLine: string | null;
-  readonly allowanceLine: string;
 }
 
-// Notes that the call has a speech session. The first one makes it live and charges its first minute,
-// and with no room for that the call ends, which gives null.
+// Notes that the call has a speech session. The first one makes it live and charges its first minute.
+// It gives null for a call that has ended meanwhile.
 function writeConnected(
   parts: CallParts,
   step: CallStep,
@@ -151,13 +149,7 @@ function writeConnected(
     const isFirst = call.live_at_ms === null;
 
     if (isFirst) {
-      const room = await writeOwedMinutes(tx, parts, { ...call, live_at_ms: tx.nowMs });
-
-      if (room.kind === 'no-room') {
-        await writeCallEnd(tx, parts, { callID, endedBy: 'allowance' });
-
-        return null;
-      }
+      await writeOwedMinutes(tx, parts, { ...call, live_at_ms: tx.nowMs });
     }
 
     await tx.append({
@@ -168,9 +160,6 @@ function writeConnected(
 
     const settings = await parts.settings.read(tx);
 
-    return {
-      firstLine: isFirst ? await readReason(tx, call) : settings.values.reconnectLine,
-      allowanceLine: settings.values.allowanceLine,
-    };
+    return { firstLine: isFirst ? await readReason(tx, call) : settings.values.reconnectLine };
   });
 }

@@ -198,6 +198,20 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
+test('it carries a call with no price set', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  const call = await ctx.startCall();
+  const read = await ctx.desk.act('calls.read', {});
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { call: { callID: call.callID, state: 'live' } },
+  });
+});
+
 test('it shows a skill on a call before the first use of a tool that the skill covers', async () => {
   const ctx = await setupTest();
 

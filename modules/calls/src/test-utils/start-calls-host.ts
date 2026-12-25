@@ -29,8 +29,8 @@ interface World {
   readonly lockedSessions: Set<string>;
 }
 
-// Calls on the real kernel, threads, asks and secrets, with a speech service, an allowance and
-// notifications that the test plays.
+// Calls on the real kernel, threads, asks and secrets, with a speech service, a record of
+// the costs and notifications that the test plays.
 export async function startCallsHost() {
   const speech = createScriptedSpeech();
   const paid = createTestPaid();
@@ -73,7 +73,6 @@ export async function startCallsHost() {
         return Promise.resolve(words);
       },
       renderInstructions: () => Promise.resolve('Talk like a gardener.'),
-      readZone: () => Promise.resolve('Asia/Tokyo'),
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
       countRingable: () => Promise.resolve(world.ringable),
@@ -248,7 +247,7 @@ export async function startCallsHost() {
     },
     listSummaryRequests: () => summaries.requests,
 
-    // Keeps the key and sets the price of a minute, since no call starts without either.
+    // Keeps the key, since no call starts without it, and sets the price of a minute.
     connect: async () => {
       await act('calls.connect', { key: 'thistle-key-77' });
       await act('calls.change', { dollarsPerMinute: 0.25 });

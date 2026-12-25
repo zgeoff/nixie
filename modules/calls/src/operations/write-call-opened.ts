@@ -1,5 +1,4 @@
 import type { SubjectID, WriteTx } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { toCallThreadID } from '../state/to-call-thread-id.ts';
 import type { CallParts, CallsScope } from '../types.ts';
@@ -27,9 +26,6 @@ export async function writeCallOpened(
   const settings = await parts.settings.read(tx);
 
   const values = settings.values;
-
-  invariant(values.dollarsPerMinute !== null, 'no call opens without a price');
-
   const subject = tx.newSubject(CALL_SUBJECT_TYPE);
   const threadID = toCallThreadID(subject.id);
 

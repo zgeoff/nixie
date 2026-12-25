@@ -32,8 +32,6 @@ const refusal = z.discriminatedUnion('kind', [
   CALL_REFUSALS.noBrowser,
   CALL_REFUSALS.tooMany,
   CALL_REFUSALS.notConnected,
-  CALL_REFUSALS.noPrice,
-  CALL_REFUSALS.noRoom,
 ]);
 
 export function buildRing(

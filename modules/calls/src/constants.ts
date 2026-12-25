@@ -13,7 +13,7 @@ export const CALL_KINDS = {
 } as const;
 
 export const KEY_CHANGED = 'calls.key-changed';
-export const CALL_ENDS = ['you', 'nixie', 'allowance', 'missed', 'declined', 'dropped'] as const;
+export const CALL_ENDS = ['you', 'nixie', 'missed', 'declined', 'dropped'] as const;
 export const HOUR_MS = 60 * 60 * 1000;
 export const MINUTE_MS = 60 * 1000;
 

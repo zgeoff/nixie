@@ -1,20 +1,10 @@
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { formatNoRoom } from './format-no-room.ts';
 
 // Every reason that an operation of calls gives.
 export const CALL_REFUSALS = {
   notConnected: buildBareRefusal('not-connected'),
-  noPrice: buildBareRefusal('no-price'),
   callRunning: buildBareRefusal('call-running'),
-  noRoom: z.object({
-    kind: z.literal('no-room'),
-    period: z.enum(['day', 'week', 'month']),
-    resetsOn: z.string().nullable(),
-
-    // The user's date as it refused, such as 2026-11-04.
-    today: z.string(),
-  }),
   doNotDisturb: buildBareRefusal('do-not-disturb'),
   quietHours: buildBareRefusal('quiet-hours'),
   noBrowser: buildBareRefusal('no-browser'),
@@ -40,12 +30,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
       { kind: 'not-connected' },
       () => "nixie can't make calls until a key is pasted on the Calls page.",
     )
-    .with(
-      { kind: 'no-price' },
-      () => 'No call starts until the Calls page says what a minute costs.',
-    )
     .with({ kind: 'call-running' }, () => 'A call is already going on or ringing.')
-    .with({ kind: 'no-room' }, formatNoRoom)
     .with({ kind: 'do-not-disturb' }, () => 'Do not disturb is on. Send a message instead.')
     .with({ kind: 'quiet-hours' }, () => 'It is within the quiet hours. Send a message instead.')
     .with(

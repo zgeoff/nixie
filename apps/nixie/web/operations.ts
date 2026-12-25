@@ -182,7 +182,6 @@ declare module '@heynixie/contract' {
         readonly ringSeconds?: number;
         readonly ringsPerHour?: number;
         readonly reconnectLine?: string;
-        readonly allowanceLine?: string;
       };
       readonly output: {
         readonly model: string;
@@ -193,7 +192,6 @@ declare module '@heynixie/contract' {
         readonly ringSeconds: number;
         readonly ringsPerHour: number;
         readonly reconnectLine: string;
-        readonly allowanceLine: string;
       };
       readonly refusal: {
         readonly kind: 'no-voice';
@@ -218,7 +216,7 @@ declare module '@heynixie/contract' {
         readonly callID: string;
       };
       readonly output: {
-        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
       };
       readonly refusal:
         | {
@@ -245,7 +243,7 @@ declare module '@heynixie/contract' {
         readonly callID: string;
       };
       readonly output: {
-        readonly endedBy: 'you' | 'nixie' | 'allowance' | 'missed' | 'declined' | 'dropped';
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
       };
       readonly refusal:
         | {
@@ -296,7 +294,6 @@ declare module '@heynixie/contract' {
           readonly ringSeconds: number;
           readonly ringsPerHour: number;
           readonly reconnectLine: string;
-          readonly allowanceLine: string;
         };
         readonly call: {
           // field: id of calls.call
@@ -327,16 +324,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'not-connected';
           }
         | {
-            readonly kind: 'no-price';
-          }
-        | {
             readonly kind: 'call-running';
-          }
-        | {
-            readonly kind: 'no-room';
-            readonly period: 'day' | 'week' | 'month';
-            readonly resetsOn: string | null;
-            readonly today: string;
           };
     };
 

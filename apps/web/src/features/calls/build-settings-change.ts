@@ -10,7 +10,6 @@ export interface SettingsDraft {
   readonly ringSeconds: string;
   readonly ringsPerHour: string;
   readonly reconnectLine: string;
-  readonly allowanceLine: string;
 }
 
 type Change = InputOf<'calls.change'>;
@@ -24,7 +23,6 @@ export function toSettingsDraft(settings: CallsRead['settings']): SettingsDraft 
     ringSeconds: String(settings.ringSeconds),
     ringsPerHour: String(settings.ringsPerHour),
     reconnectLine: settings.reconnectLine,
-    allowanceLine: settings.allowanceLine,
   };
 }
 
@@ -38,7 +36,6 @@ export function buildSettingsChange(settings: CallsRead['settings'], draft: Sett
     ringSeconds: Number(draft.ringSeconds),
     ringsPerHour: Number(draft.ringsPerHour),
     reconnectLine: draft.reconnectLine,
-    allowanceLine: draft.allowanceLine,
   };
 
   return {
@@ -53,6 +50,5 @@ export function buildSettingsChange(settings: CallsRead['settings'], draft: Sett
     ...(next.ringSeconds === settings.ringSeconds ? {} : { ringSeconds: next.ringSeconds }),
     ...(next.ringsPerHour === settings.ringsPerHour ? {} : { ringsPerHour: next.ringsPerHour }),
     ...(next.reconnectLine === settings.reconnectLine ? {} : { reconnectLine: next.reconnectLine }),
-    ...(next.allowanceLine === settings.allowanceLine ? {} : { allowanceLine: next.allowanceLine }),
   };
 }

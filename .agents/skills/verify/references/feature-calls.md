@@ -7,7 +7,8 @@ afterwards.
 ## Sub-features
 
 - setup: `/calls` takes the key of the speech service, then the price of a minute, the voice and the
-  other settings. No call starts before both the key and the price are saved.
+  other settings. No call starts before the key is saved. With no price, a call starts and its cost
+  is unknown. Another model clears the price.
 - call: "Start a call" connects, and the page shows the time, "Mute", "Hang up" and "Show the
   words".
 - bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
@@ -19,7 +20,7 @@ afterwards.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
   first, because it ends the call.
-- allowance: a call ends when the allowance for calls has no room for its next minute.
+- cost: `/spending` shows what the minutes of calls cost.
 - summary: the conversation hears that the call ended. When somebody spoke on it, a summary follows.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
@@ -84,8 +85,7 @@ bun verify db query "select call_id, state, ended_by from calls_calls order by o
 ```
 
 To miss a ring, run `bun verify action advance-clock --minutes 1`. To have one refused, tick "Do not
-disturb" on `/calls` first. To use up the allowance, save a day's amount for "Calls" on `/spending`
-that holds one more minute, then let a call run past a minute.
+disturb" on `/calls` first.
 
 ## Gotchas
 

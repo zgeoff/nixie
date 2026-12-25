@@ -614,12 +614,12 @@ test('#hangUp ends the call as you, and stops the microphone, the sound and the 
 test('#hangUp keeps the reason of a call that nixie ended first', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('calls.hang-up', { endedBy: 'allowance' });
+  ctx.stub.updateValue('calls.hang-up', { endedBy: 'nixie' });
 
   await ctx.session.start();
   await ctx.session.hangUp();
 
-  expect(ctx.session.readSnapshot().endedBy).toBe('allowance');
+  expect(ctx.session.readSnapshot().endedBy).toBe('nixie');
 });
 
 test('#hangUp sends one request when you press twice', async () => {

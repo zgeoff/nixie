@@ -37,5 +37,5 @@ export async function readRingRefusal(
     ringsPerHour: values.ringsPerHour,
   });
 
-  return refusal ?? readStartRefusal(tx, parts);
+  return refusal ?? readStartRefusal(tx);
 }

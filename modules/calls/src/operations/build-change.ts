@@ -18,7 +18,6 @@ const LABELS = {
   ringSeconds: 'Seconds a ring waits',
   ringsPerHour: 'Rings in an hour',
   reconnectLine: 'After a drop',
-  allowanceLine: 'When the allowance is used up',
 } as const satisfies Record<keyof typeof CALLS_VALUES.shape, string>;
 
 // A call that is going on keeps the model, the voice and the price that it began with.

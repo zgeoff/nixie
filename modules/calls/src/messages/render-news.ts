@@ -53,7 +53,6 @@ function renderEndedBy(endedBy: CallEnd | null, name: string): string {
   return match(endedBy)
     .with('you', () => `when ${name} hung up`)
     .with('nixie', () => 'when you hung up')
-    .with('allowance', () => 'because the allowance for calls ran out')
     .with('missed', () => `because ${name} did not answer`)
     .with('declined', () => `because ${name} declined`)
     .with('dropped', null, () => 'because the connection dropped')

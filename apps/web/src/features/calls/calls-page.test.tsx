@@ -564,6 +564,28 @@ test('it keeps a setting that you have not saved when you turn do not disturb on
   expect(rendered.getByRole('combobox', { name: 'Voice' })).toHaveValue('finch');
 });
 
+test('it says that the cost is unknown with no price set, and lets you call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { dollarsPerMinute: null } }));
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  expect({
+    canStart: !start.hasAttribute('disabled'),
+    words: rendered.queryAllByText(/The cost of a call is unknown until you set one\./u).length,
+  }).toStrictEqual({ canStart: true, words: 1 });
+});
+
 test('it saves only the setting that you changed', async () => {
   const ctx = setupTest();
 

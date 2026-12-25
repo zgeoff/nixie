@@ -232,12 +232,21 @@ export function buildNixieFeatures(
     openTools: assistant.agent.openTools,
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.renderCallPrompt,
-    readZone,
     isSessionOpen: devices.isSessionOpen,
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),
     readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
-    paid: spending.paidFor('calls.minute'),
+
+    // Spending keeps no unknown price, and what it answers never stops a call.
+    paid: {
+      charge: async (wired, charge) => {
+        if (charge.dollars !== null) {
+          await spending
+            .paidFor('calls.minute')
+            .charge(wired, { key: charge.key, dollars: charge.dollars });
+        }
+      },
+    },
   });
 
   // Each source adds itself here, with the page where the user deals with it.

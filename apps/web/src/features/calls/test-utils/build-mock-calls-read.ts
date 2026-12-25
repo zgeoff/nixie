@@ -23,7 +23,6 @@ export function buildMockCallsRead(options: MockCallsReadOptions = {}): CallsRea
       ringSeconds: 45,
       ringsPerHour: 3,
       reconnectLine: 'I lost you there.',
-      allowanceLine: 'Time is up for today.',
       ...options.settings,
     },
   };
