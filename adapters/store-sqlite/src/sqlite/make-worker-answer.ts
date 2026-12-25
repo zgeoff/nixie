@@ -158,6 +158,9 @@ const rowlessTexts = new Set<string>();
 
 const maxRowlessTexts = 4096;
 
+// A longer text is prepared each time, so the kept texts stay under 16 MB.
+const maxKeptLength = 4096;
+
 function runQuery(
   database: Database,
   sql: string,
@@ -174,11 +177,13 @@ function runQuery(
       return { rows: statement.all(...parameters) };
     }
 
-    if (rowlessTexts.size >= maxRowlessTexts) {
-      rowlessTexts.clear();
-    }
+    if (sql.length <= maxKeptLength) {
+      if (rowlessTexts.size >= maxRowlessTexts) {
+        rowlessTexts.clear();
+      }
 
-    rowlessTexts.add(sql);
+      rowlessTexts.add(sql);
+    }
 
     return runRowless(database, sql, parameters);
   } finally {

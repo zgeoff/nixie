@@ -12,7 +12,11 @@ import { startInlineNixie } from './start-inline-nixie.ts';
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-inline-'));
 
-  onTestFinished(() => {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -26,7 +30,10 @@ async function setupTest() {
       );
 
       invariant(started.kind === 'started', () => `no start: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
 
       return started.nixie;
     },
@@ -46,10 +53,8 @@ test('it keeps what you wrote for the next start on the same store, and starts n
   const second = await ctx.start();
   const read = await second.you.act('conversation.read', {});
 
-  invariant(read.kind === 'done', () => `the read ended ${read.kind}`);
-
-  expect({
-    texts: read.value.map((message) => (message.state === 'present' ? message.text : null)),
-    workers,
-  }).toStrictEqual({ texts: ['Sow the peas.'], workers: [] });
+  expect({ read, workers }).toMatchObject({
+    read: { kind: 'done', value: [{ state: 'present', text: 'Sow the peas.' }] },
+    workers: [],
+  });
 });

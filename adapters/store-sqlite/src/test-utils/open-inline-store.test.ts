@@ -9,7 +9,11 @@ import { recordWorkers } from './record-workers.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'open-inline-store-'));
 
-  onTestFinished(() => {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -17,7 +21,7 @@ function setupTest() {
     open: async (log: (event: string) => void = () => {}) => {
       const store = await openInlineStore(join(folder, 'store.db'), { log });
 
-      onTestFinished(() => store.close());
+      stack.defer(() => store.close());
 
       return store;
     },

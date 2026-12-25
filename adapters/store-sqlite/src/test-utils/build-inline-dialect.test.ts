@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +15,11 @@ import { buildInlineDialect } from './build-inline-dialect.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'inline-dialect-'));
 
-  onTestFinished(() => {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -27,7 +31,8 @@ function setupTest() {
       });
 
       invariant(opened.kind === 'opened', () => `the store did not open: ${opened.kind}`);
-      onTestFinished(() => opened.store.close());
+
+      stack.defer(() => opened.store.close());
 
       const migrated = await opened.store.runMigrations(setup.owners, 0);
 
@@ -41,11 +46,9 @@ function setupTest() {
 // The same cases as the store on its own thread, so a test on this one proves the same.
 test.each([...storeContractCases, ...commitScopeCases, ...migrationRunnerCases])(
   '#buildInlineDialect $name',
-  async (storeCase) => {
+  (storeCase) => {
     const ctx = setupTest();
 
-    await storeCase.run(ctx.open);
-
-    expect().pass();
+    return storeCase.run(ctx.open);
   },
 );

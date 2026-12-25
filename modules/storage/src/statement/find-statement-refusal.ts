@@ -5,6 +5,9 @@ import { pickStatementRefusal } from '../migrations/pick-statement-refusal.ts';
 // each length, so the texts have no end.
 const MAX_TEXTS = 4096;
 
+// Longer than nearly every query, so the kept texts stay under 16 MB.
+const MAX_KEPT_LENGTH = 4096;
+
 // The answer for each text checked lately, null for one that may run.
 const refusals = new Map<string, string | null>();
 
@@ -18,6 +21,10 @@ export function findStatementRefusal(text: string): string | null {
   }
 
   const refusal = pickStatementRefusal(parseStatementText(text)) ?? null;
+
+  if (text.length > MAX_KEPT_LENGTH) {
+    return refusal;
+  }
 
   if (refusals.size >= MAX_TEXTS) {
     refusals.clear();
