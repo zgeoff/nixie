@@ -68,6 +68,8 @@ export function createConversation(options: CreateConversationOptions) {
 
 - **Start fresh replaces the reset.** This was asked for. The assistant starts again with no memory
   of the talk, and you can still scroll back and read it. v1's reset erased it.
+- **Only the conversation can ask to forget a message or a tool call.** In v1 a task can ask it of
+  its own thread too. You still forget anything from a task's page or the task as a whole.
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
@@ -161,7 +163,9 @@ assistant forgets anything, and one rule of yours can allow it with no card.
 - `text` takes 100,000 characters at most.
 - A post [cuts in](#a-message-that-cuts-in) on the answer that the assistant is writing.
 
-`conversation.forget` gains the second input:
+`conversation.forget` gains the second input. Both are `field.id`, `messageID` for `threads.message`
+and `actionID` for `kernel.action`, because the assistant sees short IDs and nixie turns them back
+only in such a field:
 
 ```ts
 check: async (input, tx) => {
@@ -274,7 +278,7 @@ guardPolicy: (policy) =>
     input.check.kind === 'attempt' &&
     findAskingThread(input.cause) === CONVERSATION_THREAD_ID &&
     (await isStoppedSend(tx, input.check.sendID))
-      ? { kind: 'deny', reason: { text: 'You stopped the conversation before it went.', credits: [] } }
+      ? { kind: 'deny', reason: { text: 'The conversation was stopped.', credits: [] } } // for the record
       : policy(tx.wired, input),
   ),
 
@@ -295,8 +299,10 @@ loaded, and "Keep it running" leaves everything as it was.
   starts a turn when something waits to be read. You can't close the conversation.
 - A send that has begun finishes, and the assistant hears how it went once you restart.
 - A cancelled send never goes. The hold keeps it waiting while the conversation is stopped. After
-  Restart its next try is denied, and the assistant reads the reason above as the result. A send of
-  a task goes on, because the guard looks at sends of the conversation alone.
+  Restart its next try is denied. The kernel ends the send with no reason, for a rule and a stop
+  alike, so the assistant reads one neutral text for both: "nixie held this call back before it
+  went. A rule refused it, or Robin stopped the conversation." A send of a task goes on, because the
+  guard looks at sends of the conversation alone.
 - **Waiting cards stay open.** v1 takes them back. The kernel withdraws the cards of a piece of work
   only when that work ends for good, and the conversation goes on after a restart. When you approve
   one while the conversation is stopped, the action waits for Restart.
@@ -433,11 +439,13 @@ interrupt "Stop" today. These steps are left:
 2. Finish the composer: the picker, the camera, paste, drop, recordings and the notices.
 3. Let a message from you cut in, through `conversation.post`.
 4. Add `untilMs` to `agent.turns`, then draw turns with tools that open in place.
-5. Add `actionID` and the assistant to `conversation.forget`. Hold back the line about you when the
-   assistant forgets.
+5. Add `actionID` and the assistant to `conversation.forget`, with both IDs as `field.id`. Hold back
+   the line about you when the assistant forgets.
 6. Pass `renderCompaction` on to the agent. Add the link to a message and the switch.
 7. Name the interrupt "Interrupt". Add Stop with its question, `conversation.stop` and the wrap of
-   the policy, then Restart, Pause and Resume. Take `runsWhileHeld: 'user'` off the thread.
+   the policy, then Restart, Pause and Resume. Take `runsWhileHeld: 'user'` off the thread, and the
+   mode out of threads, because nothing else uses it. Give the agent's text for a send that the
+   policy denied the neutral words above.
 8. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
 

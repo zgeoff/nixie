@@ -82,7 +82,7 @@ const web = createHTTPTransport({
   },
   files: files.web, // or null
   connections: [calls.sound, computer.watch, screens.view],
-  framePages: [screens.page, mcp.page],
+  framePages: [screens.page],
   origin: 'https://nixie.example',
   clock,
   sessionRecheckMs: 30_000,

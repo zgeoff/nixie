@@ -44,8 +44,9 @@ await act('screens.preview', { screenID: 'scn_4k' }); // → a picture, and the 
 await act('screens.show', { screenID: 'scn_4k', fileID: 'fle_9t', minutes: 10 }); // covers it all
 ```
 
-So the assistant asks you in two cases: when it deletes a saved layout, and when it publishes,
-places or restores a widget that fetches from a site no rule allows. Both ask in v1 too.
+So the assistant asks you in three cases: when it deletes a saved layout, when it adds a package,
+and when it publishes, places or restores a widget that fetches from a site no rule allows. All
+three ask in v1 too.
 
 ## What changes from v1, and why
 
@@ -60,9 +61,8 @@ places or restores a widget that fetches from a site no rule allows. Both ask in
   with its session. v2 keeps a screen apart from its session.
 - **A show or an idle scene takes any picture file.** v1 takes only a picture of the image library.
   In v2 every picture is a file.
-- **A card for a package shows less.** You see one only when you take the starter rule away. It has
-  the name, the version and the registry. The publisher, the size and the hash come with the result,
-  because a v2 card shows only what nixie already holds.
+- **A card for a package shows less.** It has the name, the version and the registry. The publisher,
+  the size and the hash come with the result, because a v2 card shows only what nixie already holds.
 - **Each open tab has its own connection, and the server joins those of one session.** v1's tabs
   elect a leader that relays to the others.
 - **The screen reports over its connection.** Its size, its open pages, their errors and their reads
@@ -108,7 +108,7 @@ The feature:
 const kit = defineFeature<ScreensTables>()({
   name: 'screens',
   subjects: {
-    screen: { shortIDPrefix: 'scn', neverForgotten: true }, // you remove it
+    screen: { shortIDPrefix: 'scn', forget: 'never' }, // you remove it
     layout: { shortIDPrefix: 'lay' }, // a saved one
     widget: { shortIDPrefix: 'wdg' },
     instance: { shortIDPrefix: 'wdi' },
@@ -155,8 +155,10 @@ const screens = createScreens({
   readDeviceName: signedIn.readDeviceName,
   readLastWriter, // from the thread's record and the action behind it: the browser that sent your last message
   library: images.library, // NEW, from images. null until images lands, and then a preview can't be saved
-  limits: { projectBytes: 256 * MIB, totalBytes: 4 * GIB }, // for the files of widgets
+  // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
+  limits: { projectBytes: settings.projectsProjectBytes, totalBytes: settings.projectsTotalBytes },
   readCallSession, // NEW, from calls. Left out until calls lands
+  packageRegistry: settings.screensPackageRegistry, // where add-package reads. The public npm registry by default
   scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
 });
 
@@ -197,8 +199,7 @@ Who may call what:
 { name: 'allow-wall-screens', ruling: 'allow', actors: [actors.screen.id],
   effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
   note: 'A wall screen never waits for a question that nobody is there to answer.' },
-{ name: 'allow-package-installs', ruling: 'allow', effects: ['screens.add-package'],
-  note: 'nixie installs an exact version and checks its hash against the registry.' },
+
 ```
 
 ### Screens and layouts
@@ -347,8 +348,8 @@ img.src = nixie.image(fileID); // a declared picture
 
 - **Publish, place and restore** say what goes on which screen, and list each site that the pages
   fetch and how often.
-- **Add a package**, in a nixie without the starter rule, shows the name, the exact version and the
-  registry, and says that its code runs only inside a widget's frame.
+- **Add a package** shows the name, the exact version and the registry, and says that its code runs
+  only inside a widget's frame.
 
 ### The screen's side
 
@@ -511,7 +512,13 @@ everything that stays out.
 - Your screens and their saved layouts stay out, because every session ends with the move and a
   layout goes back only on its own screen. Sign each tablet in again, and the assistant sets its
   layout anew.
-- Packages and declared pictures aren't in v1's database, so the report lists each one to add again.
+- Declared pictures come along under their v1 IDs. The
+  [images importer](images.md#what-comes-from-v1) brings them first, and this one copies each into
+  its widget. `nixie.image()` still takes the v1 ID, so a page's own script finds them. The report
+  lists a picture that v1 no longer holds.
+- Packages come from the folder `device-packages/` beside v1's database, with their names, versions
+  and files. The importer checks each file against v1's record of it, and brings the packages before
+  it publishes a widget. The report lists a package that is missing or doesn't match.
 - A record of v1 about a tap or a placement copies its widget, so forgetting the widget erases it.
 
 ## How it's built

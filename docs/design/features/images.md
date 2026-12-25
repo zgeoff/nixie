@@ -77,8 +77,8 @@ export function createImages(options: ImagesOptions) {
     subjects: {
       image: { shortIDPrefix: 'img' },
       // A setting and a connection hold no words of yours, and a forget would leave a key behind.
-      settings: { shortIDPrefix: 'ims', neverForgotten: true },
-      connection: { shortIDPrefix: 'imc', neverForgotten: true },
+      settings: { shortIDPrefix: 'ims', forget: 'never' },
+      connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
     migrations: [...imagesSettings.migrations, ...IMAGES_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
@@ -392,7 +392,7 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
   v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
-  the files service lets an import set `isShared: true` too (NEW, in files).
+  the files service lets an import set `isShared: true` and `isListed: false` too (NEW, in files).
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
@@ -442,7 +442,7 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 ## How it's built
 
 Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
-waits for the web client's own step, which brings `Thumbnail`, for `paid` from
+waits for the web client's [thumbnails](../core/web-client.md#thumbnails), for `paid` from
 [spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,

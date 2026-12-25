@@ -206,7 +206,7 @@ const tasked = createTasks({
   readPassed: telling.readPassed, // NEW here. Time has built it: the times that went by
   toToolName, // NEW. The tool that runs an operation, for tasks.questions
   renderCompaction, // NEW here, from instructions: the words that ask for a summary
-  otherWork: [coding.readWork], // NEW. Other work that the list shows, such as coding sessions
+  otherWork: [{ label: 'Coding sessions', read: coding.readWork }], // NEW. Other work that the list shows
   wakeLimit: settings.tasks_messaging_hop_limit, // v1's setting, 20 by default
   slots: settings.tasks_runners, // v1's setting, 3 by default. How many tasks work at once
   rules: { offer /* NEW: ruling.offerGrant, below */, takeBack: ruling.takeBackGrant }, // or null
@@ -215,16 +215,16 @@ const tasked = createTasks({
 // Who may call what
 'tasks.create': ['you', 'conversation', 'tasks'], // NEW: 'tasks', for one that was given it by name
 'tasks.change': ['you', 'conversation'], // NEW
-'tasks.stop': ['you', 'conversation', 'tasks'], // NEW: 'tasks', in the same way
+'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // NEW: 'tasks', in the same way, and 'host'
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'
-'tasks.read': ['you', 'conversation'], // NEW
+'tasks.read': ['you', 'conversation', 'host'], // NEW. 'host', here and below, for its commands
 'tasks.runs': ['you', 'conversation'], // NEW
 'tasks.questions': ['you', 'conversation'],
 'tasks.message': ['conversation'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
 'tasks.post': ['you'],
 'tasks.end': ['tasks'],
-'tasks.raise-limits': ['you'],
+'tasks.raise-limits': ['you', 'host'], // NEW: 'host'
 'tasks.limits': ['you'],
 'tasks.set-limits': ['you'],
 'tasks.forget': ['you'],
@@ -292,7 +292,17 @@ What isn't listed here is built, and stays as it is.
   lastActiveAtMs: number;
 }
 // and beside the tasks
-{ otherWork: WorkRow[] } // the rows of each otherWork reader, which owns their shape
+{ otherWork: { label: string; rows: WorkRow[] }[] } // one for each reader that has not answered null
+
+interface WorkRow { // NEW, in tasks
+  subject: SubjectRef; // coding's session, as a codingID
+  name: string;
+  how: 'started' | 'joined'; // by nixie, or by somebody else and then followed
+  state: string | null; // in words, such as 'Waiting for you'. null for a joined one
+  waitsForYou: boolean; // these come first
+  lastEventAtMs: number | null;
+  href: string; // its own page
+}
 
 // tasks.read
 { taskID }
@@ -634,8 +644,10 @@ await parts.work.begin(tx.wired, threadID, {
 ### The pages
 
 - **`/tasks`** opens with the button that pauses all of nixie. Below are the conversation, the tasks
-  that work, the region "Coding sessions" that [coding](coding.md#the-page) draws, and the tasks
-  that are held or wait for their next time. You can filter by state, and clear the filter.
+  that work, a region for each reader in `otherWork`, and the tasks that are held or wait for their
+  next time. The page draws each region from its rows, as [coding](coding.md#the-page) says for
+  "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
+  events, so they change on the open page. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
   next time, how late this start came, whom it waits for, who waits for it, which task started it,
   and how many of its actions are open. Its buttons are there too.

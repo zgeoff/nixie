@@ -159,6 +159,10 @@ const remember = makeMemoryContext({
   ownerName,
 });
 
+// NEW, memory: what moments takes. Neither records that a fact was surfaced
+remembering.describeItem; // (wired, action, item) => the fact's text, or null unless you ask
+remembering.itemSearch; // { encode(query), read(wired, query, encoded) } => up to 10 facts, by words and by meaning
+
 // Who may call what
 const threads = ['conversation', 'tasks'];
 ({

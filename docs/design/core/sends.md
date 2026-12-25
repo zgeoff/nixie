@@ -167,23 +167,14 @@ send: {
 }
 ```
 
-**A tool of an outside server.** The attempt lasts seconds, and the work an hour.
+**A tool of an outside server.** Only a tool that reads, by the word of a server you trust, may be
+called again.
 
 ```ts
 send: {
   intent, // holds the form of the tool that you approved; the attempt refuses when it has changed
   retry: { kind: server.isHintTrusted && tool.isReadOnly ? 'repeatable' : 'never' },
-  attempt: async (intent, context) => {
-    const reply = await client.callTool(context.network, intent);
-    if (reply.kind !== 'working') return reply.result;
-
-    await context.write((tx) => mcp.writeTask(tx.wired, context.key, reply.taskID));
-    throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
-  },
-  probe: async (_intent, context) => {
-    const taskID = await context.read((tx) => mcp.readTask(tx.wired, context.key));
-    return taskID === null ? { kind: 'unknown' } : client.readTask(context.network, taskID);
-  },
+  attempt: (intent, context) => client.callTool(context.network, intent),
   record,
 }
 ```

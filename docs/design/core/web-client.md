@@ -82,6 +82,10 @@ interface WebModule {
     file: ListedFile,
     read: ReadAct,
   ) => Promise<{ label: string; to?: string } | null>;
+
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  markFiles?: (files: readonly ListedFile[], read: ReadAct) => Promise<ReadonlyMap<string, string>>;
 }
 
 // Two more fields of a module, for the browser lock.
@@ -124,6 +128,16 @@ type ForgetCall = {
 // In the component that shows the thread. nixie counts you as watching it for as long as the component
 // is on the page and the page is on screen. A page without it shows no thread.
 useShownThread('conversation');
+```
+
+### Thumbnails
+
+```tsx
+// Loads once it is seen, and draws nothing for a file with no thumbnail. The files and images pages
+// use it.
+<Thumbnail fileID="fle_8d1c" alt="chart.png" />;
+
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // the bytes of the server's thumbnail
 ```
 
 ### Calls and their types
@@ -361,7 +375,8 @@ The vault's module does all of this. The system half of the client knows nothing
    where somebody is acting, as in `you.act` and `step.act`.
 2. Add `usePress` with taps, once the server takes a `clientActionID`.
 3. Add stored unsent messages, then one sender for all tabs.
-4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.
+4. Add `describeForget`, `forgets` and `describeFile` with files as the first user. Then add
+   `markFiles`, `Thumbnail` and the `size` option of `openFile`.
 5. Add the vault's module, once the vault has locks.
 
 **Write these tests first:**
