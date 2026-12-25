@@ -157,9 +157,86 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
   const forgotten = await ctx.waitForResultWith('it was forgotten or damaged, or the ID is wrong');
 
   expect({ before, forgotten }).toStrictEqual({
-    before: expect.stringContaining('from before a fresh start'),
+    before: expect.stringContaining('a page ID works only in the conversation'),
     forgotten: expect.stringContaining('nixie can open no page with that ID'),
   });
+});
+
+test('it says to fetch a page again once you forget a message of its conversation', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  const posted = await ctx.ask('Read the page of the tides.');
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.act('conversation.forget', posted);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
+    { text: 'I have to fetch it again.' },
+  );
+
+  await ctx.ask('Read that page again.');
+
+  const result = await ctx.waitForResultWith('nixie can open no page with that ID');
+
+  expect(result).toInclude(
+    'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+  );
+});
+
+test('it opens no address with the saved search key as its login, asked for or redirected to', async () => {
+  const ctx = await startWebJourney();
+
+  const toKeyURL = (address: string) =>
+    ctx.toURL(address).replace('http://', 'http://pear-pear-pear-pear@');
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: toKeyURL('quay.test/in') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'Both addresses hold a secret.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', toKeyURL('quay.test/in'));
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+
+  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (kept)'),
+    redirected: expect.stringContaining('redirected to an address that holds a secret (kept)'),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test('it opens no address whose login you saved as the search key before you approved the fetch', async () => {
+  const ctx = await startWebJourney();
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about pages', ruling: 'ask', effects: ['web.fetch'] },
+  });
+
+  const url = ctx.toURL('tides.test/spring').replace('http://', 'http://pear-pear-pear-pear@');
+
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'A card waits.' });
+
+  await ctx.ask('Read the page of the tides.');
+  await ctx.waitForResult(2);
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.approve();
+  await ctx.waitForRefused('web.fetch');
+
+  expect(ctx.requests).toStrictEqual([]);
 });
 
 test('it never reaches a site that a rule denies, asked for or redirected to', async () => {

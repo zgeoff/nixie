@@ -14,7 +14,7 @@ import type { FetchOutput } from './fetch-output.ts';
 import { fetchRefusal } from './fetch-refusal.ts';
 import type { FetchRefusal } from './fetch-refusal.ts';
 import { pickPageView } from './pick-page-view.ts';
-import { readFetchFault } from './read-fetch-fault.ts';
+import { readAddressFault, readFetchFault } from './read-fetch-fault.ts';
 import { readFetchTarget } from './read-fetch-target.ts';
 import { readShownAddress } from './read-shown-address.ts';
 import { readSitePage } from './read-site-page.ts';
@@ -57,6 +57,13 @@ export function buildFetchPage(
 
       if (target.kind === 'page') {
         return pickPageView(target.page, target.view, false);
+      }
+
+      // A key can be saved while the call waits for an approval, and what is sent holds no login to scan.
+      const fault = await readAddressFault(deps, tx, target);
+
+      if (fault !== undefined) {
+        return fault;
       }
 
       if (target.recent !== null) {

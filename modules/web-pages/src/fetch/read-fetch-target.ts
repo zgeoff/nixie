@@ -107,7 +107,7 @@ function refuseTarget(refusal: FetchRefusal): FetchTarget {
 const PAGE_REASONS: Readonly<Record<Exclude<PageRead['kind'], 'page'>, string>> = {
   dropped: 'nixie removed that page to make room for newer ones, so fetch it again by its URL',
   elsewhere:
-    'that page ID is from before a fresh start or from another conversation, so fetch the page again by its URL',
+    'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
   unknown:
     'nixie can open no page with that ID, because it was forgotten or damaged, or the ID is wrong, so fetch the page again by its URL',
 };

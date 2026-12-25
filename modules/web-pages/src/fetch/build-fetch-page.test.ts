@@ -279,6 +279,42 @@ test('it finds a secret in the form of the URL that it would send', async () => 
   expect([result, ctx.requests]).toMatchObject([{ refusal: { kind: 'refused' } }, []]);
 });
 
+test.each([
+  ['user name', 'https://hush@tides.test/spring'],
+  ['password', 'https://gate:hush@tides.test/spring'],
+  ['user name with a tab inside', 'https://hu\tsh@tides.test/spring'],
+])('it refuses a URL that holds a secret as its %s, and sends nothing', async (_, url) => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const result = await ctx.fetch({ url });
+
+  expect([result, ctx.requests]).toMatchObject([
+    {
+      refusal: {
+        kind: 'refused',
+        reason: 'the address holds a secret (a kept secret), so nixie did not fetch it',
+      },
+    },
+    [],
+  ]);
+});
+
+test('it goes to a URL that the user typed with a secret as its login', async () => {
+  const ctx = await startWebHost();
+
+  ctx.state.typed.add('https://hush@tides.test/spring');
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const result = await ctx.fetch({ url: 'https://hush@tides.test/spring' });
+
+  expect([result, ctx.requests]).toMatchObject([
+    { value: { text: 'High at 6.' } },
+    ['https://tides.test/spring'],
+  ]);
+});
+
 test('it goes to a URL with a secret that the user typed, and where that redirects', async () => {
   const ctx = await startWebHost();
 
@@ -308,6 +344,29 @@ test('it never follows a redirect to an address with a secret that nobody typed'
       },
     },
     1,
+  ]);
+});
+
+test.each([
+  ['user name', 'https://hush@quay.test/in'],
+  ['password', 'https://gate:hush@quay.test/in'],
+])('it never follows a redirect to an address with a secret as its %s', async (_, target) => {
+  const ctx = await startWebHost();
+
+  ctx.writeRedirect('https://tides.test/spring', target);
+  ctx.writePage('https://quay.test/in', 'High at 6.');
+
+  const result = await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect([result, ctx.requests]).toMatchObject([
+    {
+      refusal: {
+        kind: 'refused',
+        reason:
+          'tides.test redirected to an address that holds a secret (a kept secret), so nixie did not fetch it',
+      },
+    },
+    ['https://tides.test/spring'],
   ]);
 });
 
@@ -746,7 +805,11 @@ test('it opens no page of another conversation', async () => {
 
   expect([page, link, ctx.requests.length]).toMatchObject([
     {
-      refusal: { kind: 'unknown-id', reason: expect.stringContaining('from another conversation') },
+      refusal: {
+        kind: 'unknown-id',
+        reason:
+          'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+      },
     },
     { refusal: { kind: 'unknown-id' } },
     1,
@@ -845,7 +908,11 @@ test('it opens no page or link of a transcript that ended', async () => {
 
   expect([page, link]).toMatchObject([
     {
-      refusal: { kind: 'unknown-id', reason: expect.stringContaining('from before a fresh start') },
+      refusal: {
+        kind: 'unknown-id',
+        reason:
+          'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+      },
     },
     { refusal: { kind: 'unknown-id' } },
   ]);

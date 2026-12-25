@@ -190,7 +190,7 @@ test('it opens no link and no page of an earlier call on the next one', async ()
 
   expect({ link, again, requests: ctx.requests }).toStrictEqual({
     link: expect.stringContaining('L1 is no link of this conversation'),
-    again: expect.stringContaining('that page ID is from before a fresh start'),
+    again: expect.stringContaining('a page ID works only in the conversation'),
     requests: ['127.0.0.1/api/v1/search', 'tides.test/spring'],
   });
 });
