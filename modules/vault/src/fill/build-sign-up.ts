@@ -22,6 +22,7 @@ import { findBadRules } from './find-bad-rules.ts';
 import { readPageTarget } from './read-fill-target.ts';
 import type { FillPageTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
+import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeFailedPage } from './write-failed-page.ts';
 
 // Keeps the password before anything is typed. The entry goes again when nothing was.
@@ -124,33 +125,33 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
           await writeEntryEnd(tx, plan, entry, { old: 'dropped' });
         }
 
-        if (sent === null) {
-          return;
-        }
+        const recordSent = async (attempt: FillAttempt) => {
+          const keptFor = isUnsent ? null : entry;
 
-        const keptFor = isUnsent ? null : entry;
+          await writeFailedPage(tx, plan.files, attempt.page, keptFor);
 
-        await writeFailedPage(tx, plan.files, sent.page, keptFor);
+          if (attempt.kind !== 'pressed') {
+            return isUnsent
+              ? attempt.refusal
+              : refuseVault(
+                  attempt.refusal.refusal.kind,
+                  `${attempt.refusal.refusal.message} The account stays pending in the vault until its first sign-in.`,
+                );
+          }
 
-        if (sent.kind !== 'pressed') {
-          return isUnsent
-            ? sent.refusal
-            : refuseVault(
-                sent.refusal.refusal.kind,
-                `${sent.refusal.refusal.message} The account stays pending in the vault until its first sign-in.`,
-              );
-        }
+          if (attempt.hasMoved && entry !== null) {
+            await writeEntryReady(tx, plan, entry);
+          }
 
-        if (sent.hasMoved && entry !== null) {
-          await writeEntryReady(tx, plan, entry);
-        }
+          return done({
+            status: pickSignInStatus(attempt),
+            entryID: intent.entryID,
+            isPending: !attempt.hasMoved,
+            ...buildFillResult(attempt, buildStayedMessage(plan.ownerName)),
+          });
+        };
 
-        return done({
-          status: pickSignInStatus(sent),
-          entryID: intent.entryID,
-          isPending: !sent.hasMoved,
-          ...buildFillResult(sent, buildStayedMessage(plan.ownerName)),
-        });
+        return sent === null ? undefined : recordSent(sent);
       },
     },
   });

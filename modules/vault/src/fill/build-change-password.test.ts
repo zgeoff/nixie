@@ -45,6 +45,7 @@ test('it types the old password and a new one, and keeps the new one when the pa
   expect({
     result,
     typed: ctx.browser.typed,
+    isNew: !made.includes('low-tide-at-dawn'),
     revealed,
     count: await ctx.countSecrets(),
   }).toMatchObject({
@@ -54,8 +55,9 @@ test('it types the old password and a new one, and keeps the new one when the pa
     },
     typed: [
       { control: 'E2', value: 'low-tide-at-dawn' },
-      { control: 'E3', value: expect.not.stringContaining('low-tide-at-dawn') },
+      { control: 'E3', value: made },
     ],
+    isNew: true,
     revealed: { kind: 'done', value: { value: made } },
     count: 1,
   });

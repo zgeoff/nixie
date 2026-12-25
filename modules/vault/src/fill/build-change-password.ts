@@ -20,6 +20,7 @@ import { findBadRules } from './find-bad-rules.ts';
 import { readFillTarget } from './read-fill-target.ts';
 import type { FillTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
+import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeChangeEnd } from './write-change-end.ts';
 import { writeFailedPage } from './write-failed-page.ts';
 
@@ -130,27 +131,27 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
           await writeChangeEnd(tx, plan, entry, isTaken && isSame);
         }
 
-        if (sent === null) {
-          return;
-        }
+        const recordSent = async (attempt: FillAttempt) => {
+          await writeFailedPage(tx, plan.files, attempt.page, entry);
 
-        await writeFailedPage(tx, plan.files, sent.page, entry);
+          if (attempt.kind !== 'pressed') {
+            return attempt.refusal;
+          }
 
-        if (sent.kind !== 'pressed') {
-          return sent.refusal;
-        }
+          if (isTaken && !isSame) {
+            return refuseVault(
+              'entry-changed',
+              `That account changed in the vault while the site took a new password, so the vault may no longer hold the password that works. Reset the password through the site, then ask ${plan.ownerName} to put it in the vault.`,
+            );
+          }
 
-        if (isTaken && !isSame) {
-          return refuseVault(
-            'entry-changed',
-            `That account changed in the vault while the site took a new password, so the vault may no longer hold the password that works. Reset the password through the site, then ask ${plan.ownerName} to put it in the vault.`,
-          );
-        }
+          return done({
+            status: isTaken ? ('changed' as const) : ('stayed' as const),
+            ...buildFillResult(attempt, STAYED),
+          });
+        };
 
-        return done({
-          status: isTaken ? ('changed' as const) : ('stayed' as const),
-          ...buildFillResult(sent, STAYED),
-        });
+        return sent === null ? undefined : recordSent(sent);
       },
     },
   });

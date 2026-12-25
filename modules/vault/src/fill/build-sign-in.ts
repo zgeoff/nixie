@@ -13,6 +13,7 @@ import { buildFillSend } from './build-fill-send.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
+import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeFailedPage } from './write-failed-page.ts';
 
 const PURPOSE = { purpose: 'sign-in' } as const;
@@ -80,31 +81,31 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
     send: {
       ...buildFillSend(plan),
       record: async (tx, intent, outcome) => {
-        const sent = outcome.kind === 'done' ? outcome.sent : null;
-
-        if (sent === null) {
-          return;
-        }
-
         const entry = await readEntry(tx, intent.entryID);
 
-        await writeFailedPage(tx, plan.files, sent.page, entry);
+        const recordSent = async (sent: FillAttempt) => {
+          await writeFailedPage(tx, plan.files, sent.page, entry);
 
-        if (sent.kind !== 'pressed') {
-          return sent.refusal;
-        }
+          if (sent.kind !== 'pressed') {
+            return sent.refusal;
+          }
 
-        if (sent.hasMoved && entry !== null) {
-          await writeEntryReady(tx, plan, entry);
-        }
+          if (sent.hasMoved && entry !== null) {
+            await writeEntryReady(tx, plan, entry);
+          }
 
-        return done({
-          status: pickSignInStatus(sent),
-          ...buildFillResult(
-            sent,
-            `The page stayed after the submit, so the site did not take the password. Ask ${plan.ownerName} to fix the password in the vault, and do not guess another one.`,
-          ),
-        });
+          return done({
+            status: pickSignInStatus(sent),
+            ...buildFillResult(
+              sent,
+              `The page stayed after the submit, so the site did not take the password. Ask ${plan.ownerName} to fix the password in the vault, and do not guess another one.`,
+            ),
+          });
+        };
+
+        const attempt = outcome.kind === 'done' ? outcome.sent : null;
+
+        return attempt === null ? undefined : recordSent(attempt);
       },
     },
   });

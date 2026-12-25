@@ -56,19 +56,17 @@ test('it opens an account under a name that nobody has', async () => {
 test('it repeats a password on the reminder page alone', async () => {
   const ctx = setupTest();
 
-  const readPage = async (path: string): Promise<string | undefined> => {
+  const readHasPassword = async (path: string): Promise<boolean | undefined> => {
     const answered = await ctx.accounts.answer(new Request(`https://tide-shop.example${path}`));
+    const text = await answered?.text();
 
-    return answered?.text();
+    return text?.includes('low-tide-at-dawn');
   };
 
   expect([
-    await readPage('/account?name=marlow'),
-    await readPage('/reminder?name=marlow'),
-  ]).toStrictEqual([
-    expect.not.stringContaining('low-tide-at-dawn'),
-    expect.stringContaining('low-tide-at-dawn'),
-  ]);
+    await readHasPassword('/account?name=marlow'),
+    await readHasPassword('/reminder?name=marlow'),
+  ]).toStrictEqual([false, true]);
 });
 
 test('it leaves every other page to the shop', async () => {

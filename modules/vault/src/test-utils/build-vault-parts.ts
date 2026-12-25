@@ -2,10 +2,9 @@ import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { timers } from '@heynixie/timers';
 import type { VaultOptions } from '../create-vault.ts';
-import type { PageView } from '../types.ts';
 
 type EntryOptions = Pick<
-  VaultOptions<PageView>,
+  VaultOptions,
   'browser' | 'failedPagesKept' | 'isWider' | 'ownerName' | 'pendingNoticeAfterMs' | 'takesCards'
 >;
 
