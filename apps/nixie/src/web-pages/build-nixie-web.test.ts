@@ -249,6 +249,20 @@ test('it refuses an address whose login has the shape of a key that nixie does n
   });
 });
 
+test('it refuses an address whose login is a key only at its own site', async () => {
+  const ctx = await startWebJourney();
+
+  const url = `https://gate:AKCp${buildKey('alphanumeric', 69)}@harbour.jfrog.io/spring`;
+
+  ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'It holds a key.' });
+
+  await ctx.ask('Read the page of the harbour.');
+
+  const result = await ctx.waitForResult(2);
+
+  expect(result).toInclude('the address holds a secret (artifactory-api-key)');
+});
+
 test.each(['gate@', 'gate:marrow@'])(
   'it opens an address with the ordinary login %s',
   async (login) => {

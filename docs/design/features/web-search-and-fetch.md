@@ -323,7 +323,7 @@ interface SearchProvider {
 - **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
   price. `content` is `[]`, so a rule can read the query. The charge names its own event in
   `recordsUse`, so a call that changes nothing may write it.
-- **Refusals:** `check` refuses with no key. `record` refuses with `session-ended` when the thread
+- **Refusals:** `check` refuses with no key. `record` refuses with `started-afresh` when the thread
   opened a new transcript, or the call ended, during the search. The others are the provider's
   `rate-limited`, `refused`, `failed` and `no-answer`. The provider's own words are marked as
   outside text.

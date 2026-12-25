@@ -92,7 +92,7 @@ export function buildSearch(
       const transcript = await deps.readTranscript(tx.wired, tx.action);
 
       if (transcript === null) {
-        return refuse({ kind: 'session-ended' as const });
+        return refuse({ kind: 'started-afresh' as const });
       }
 
       await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
@@ -182,7 +182,7 @@ async function writeSearchEnd(
   const transcript = await deps.readTranscript(tx.wired, { cause: intent.cause });
 
   if (transcript?.id !== intent.transcriptID) {
-    return refuse({ kind: 'session-ended' as const });
+    return refuse({ kind: 'started-afresh' as const });
   }
 
   const numbers = await writeLinkNumbers(
