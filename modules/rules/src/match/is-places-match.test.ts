@@ -403,7 +403,7 @@ test.each<PlacesRow>([
     listed: [{ kind: 'address', in: ['\u{39F}\u{3A3}*'] }],
     destinations: [{ kind: 'address', id: '\u{3BF}\u{3C3}\u{3B1}@post.example' }],
     contacts: [],
-    covers: true,
+    covers: false,
     catches: true,
   },
   {
@@ -411,7 +411,7 @@ test.each<PlacesRow>([
     listed: [{ kind: 'address', in: ['\u{3BF}\u{3C2}@post.example'] }],
     destinations: [{ kind: 'address', id: '\u{3BF}\u{3C3}@post.example' }],
     contacts: [],
-    covers: true,
+    covers: false,
     catches: true,
   },
   {

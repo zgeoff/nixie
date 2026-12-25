@@ -134,8 +134,8 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
 }
 
 // An allow covers the exact value alone, because the operation acts on that. An ask or a deny also
-// catches text that only looks the same, text in other capitals, and a number or a true or false as its
-// text, which an operation can take as one.
+// catches text that only looks the same, text in other capitals, a true or false as its text, and a number
+// as any text that reads as it, such as 10.50, which an operation can take as one.
 function isSameScalar(
   listed: string | number | boolean,
   value: unknown,
@@ -144,13 +144,28 @@ function isSameScalar(
   const isScalar =
     typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 
-  return !isCovering && isScalar
-    ? toLower(String(listed)) === toLower(String(value))
-    : listed === value;
+  if (isCovering || !isScalar) {
+    return listed === value;
+  }
+
+  return (
+    toLower(String(listed)) === toLower(String(value)) ||
+    isNumberText(listed, value) ||
+    isNumberText(value, listed)
+  );
 }
 
 function toLower(text: string): string {
   return text.normalize('NFC').toLowerCase().normalize('NFC');
+}
+
+function isNumberText(number: unknown, text: unknown): boolean {
+  return (
+    typeof number === 'number' &&
+    typeof text === 'string' &&
+    text.trim() !== '' &&
+    Number(text) === number
+  );
 }
 
 // An ask or a deny meets the pattern as it is written too, because lower case changes some letters by

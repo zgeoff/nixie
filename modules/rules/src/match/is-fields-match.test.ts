@@ -57,6 +57,8 @@ test.each<{ readonly check: RuleCheck; readonly topic: string }>([
 test.each<{ readonly check: RuleCheck; readonly value: unknown }>([
   { check: { arg: 'code', op: 'eq', value: 13 }, value: '13' },
   { check: { arg: 'code', op: 'eq', value: '13' }, value: 13 },
+  { check: { arg: 'code', op: 'eq', value: '10.50' }, value: 10.5 },
+  { check: { arg: 'code', op: 'eq', value: 0.5 }, value: '.5' },
   { check: { arg: 'code', op: 'in', value: [7, 13] }, value: ['13'] },
   { check: { arg: 'code', op: 'eq', value: true }, value: 'true' },
   { check: { arg: 'code', op: 'eq', value: 'true' }, value: true },
