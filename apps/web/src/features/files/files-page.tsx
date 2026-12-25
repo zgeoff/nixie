@@ -1,4 +1,6 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { OutputOf } from '@heynixie/contract';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { InfiniteData } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -13,6 +15,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
 import { OlderFiles } from './older-files.tsx';
+import { omitForgottenFiles } from './omit-forgotten-files.ts';
 import type { FileKind } from './types.ts';
 import { useFileMarks } from './use-file-marks.ts';
 
@@ -23,6 +26,7 @@ export interface FilesPageProps {
 
 const pageSize = 30;
 const firstPage: number | null = null;
+const listKey = [...buildOperationKey('files.list'), 'pages'];
 
 const page = css({
   display: 'flex',
@@ -45,13 +49,14 @@ const grid = css({
 // The files that nixie's features saved, the last saved first, or only the images or the rest.
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const kind = props.kind;
 
   // the last forget on this page, whose file has left the list
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   const listed = useInfiniteQuery({
-    queryKey: [...buildOperationKey('files.list'), 'pages', kind ?? 'all'],
+    queryKey: [...listKey, kind ?? 'all'],
     queryFn: (context) =>
       runRead(nixie, 'files.list', {
         limit: pageSize,
@@ -67,6 +72,26 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const loadOlder = useCallback(() => {
     void fetchNextPage();
   }, [fetchNextPage]);
+
+  // Takes the tiles away at once, whatever becomes of the next read of the list, which the live updates
+  // start.
+  const dropForgotten = async (
+    file: OutputOf<'files.list'>['files'][number],
+    takesAllMadeWith: boolean,
+  ): Promise<void> => {
+    // A read in flight may hold the list from before the forget, and puts back what it found when it
+    // is cancelled, so it goes first.
+    await queryClient.cancelQueries({ queryKey: listKey });
+
+    queryClient.setQueriesData<InfiniteData<OutputOf<'files.list'>, number | null>>(
+      { queryKey: listKey },
+      (list) =>
+        list && {
+          ...list,
+          pages: list.pages.map((part) => omitForgottenFiles(part, file, takesAllMadeWith)),
+        },
+    );
+  };
 
   const pages = listed.data?.pages.map((part) => part.files) ?? [];
   const files = pages.flat();
@@ -105,8 +130,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
             file={file}
             key={file.file}
             mark={marks.get(file.file) ?? null}
-            onForgotten={(mayLeaveQuotes) => {
+            onForgotten={(mayLeaveQuotes, takesAllMadeWith) => {
               setForgotten({ mayLeaveQuotes });
+              void dropForgotten(file, takesAllMadeWith);
             }}
           />
         ))}

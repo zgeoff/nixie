@@ -114,8 +114,10 @@ v1, so a forget of the code run keeps v1's own record of the send.
 
 ### When something arrives in the middle
 
-- **A file is forgotten while its tile shows.** The page watches `events.erased` and reads the list
-  again, so the tile goes. An open that was on its way says "The file is gone."
+- **A file is forgotten while its tile shows.** After a forget on this page, its tiles go at once,
+  and stay away when the list can't be read again. After a forget anywhere else, the page watches
+  `events.erased` and reads the list again once, so the tile goes. An open that was on its way says
+  "The file is gone."
 - **A forget of a code run takes files on other pages of the list.** Each loaded page is read again,
   so every tile of the code run goes.
 - **You change the filter while a page loads.** Each filter has its own query, so a late answer
