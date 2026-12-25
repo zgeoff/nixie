@@ -269,3 +269,87 @@ test('it counts the wakes from the start again once something else wakes the thr
 
   expect(heard.at(-1)?.isWaking).toBe(true);
 });
+
+test('it goes on waking a thread for a session that the thread never writes to', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+
+  for (const count of Array.from({ length: 25 }).keys()) {
+    ctx.outside.say('session-1', {
+      kind: 'note',
+      label: 'blocked',
+      text: `Hinge ${String(count)} is gone.`,
+    });
+
+    await ctx.runWorker('coding.follow');
+  }
+
+  const heard = await ctx.readHeard('home');
+
+  expect(heard.filter((message) => message.isWaking)).toHaveLength(25);
+});
+
+test('it keeps what a paused session says until you resume it', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  const only = { type: 'coding.session', id: codingID };
+
+  await ctx.readAs(null, 'kernel.pause', { only });
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The hinge is gone.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const inPause = await ctx.readHeard('home');
+  const page = await ctx.readAs(null, 'coding.open', { codingID });
+
+  await ctx.readAs(null, 'kernel.resume', { only });
+  await ctx.runWorker('coding.follow');
+
+  const after = await ctx.readHeard('home');
+
+  expect({ inPause, page, after }).toMatchObject({
+    inPause: [],
+    page: { isPaused: true, history: [{ what: 'blocked', text: 'The hinge is gone.' }] },
+    after: [{ value: { what: 'blocked', text: 'The hinge is gone.' }, isWaking: true }],
+  });
+});
+
+test('it hears a session while nixie is paused, and lets a stop through', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  await ctx.readAs(null, 'kernel.pause', {});
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The hinge is gone.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const steered = await ctx.sendAs('home', 'coding.steer', { codingID, text: 'Use wire.' });
+  const heard = await ctx.readHeard('home');
+  const stopped = await ctx.readAs(null, 'coding.stop', { codingID });
+
+  await ctx.readAs(null, 'kernel.resume', {});
+  await ctx.advance(0);
+
+  expect({
+    steered,
+    heard,
+    stopped,
+    calls: ctx.outside.calls.map((call) => call.call).filter((call) => call !== 'read'),
+  }).toMatchObject({
+    steered: { kind: 'sending' },
+    heard: [{ value: { what: 'blocked' } }],
+    stopped: { state: 'ended' },
+    calls: ['start', 'stop'],
+  });
+});
