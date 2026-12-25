@@ -1,5 +1,6 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
 export { codeModule } from '../features/code/code-module.ts';
+export { codingModule } from '../features/coding/coding-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';

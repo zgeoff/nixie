@@ -115,7 +115,7 @@ export interface TrailPage {
   readonly events: readonly TrailEvent[];
 }
 
-export interface ReadOptions {
+interface ReadOptions {
   readonly prompt: boolean;
 
   // How many of the newest turns to give, or 0 for none.
@@ -195,9 +195,9 @@ export interface CodingOptions {
   readonly readRecord: ReadRecord;
 }
 
-export type Keys = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
+type Keys = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
 
-export type SessionMessages = Threads<{ readonly happened: typeof sessionHappened }>;
+type SessionMessages = Threads<{ readonly happened: typeof sessionHappened }>;
 
 export interface CodingParts {
   readonly service: CodingService | null;
@@ -227,7 +227,7 @@ export interface ConnectedService {
   readonly keyRefused: string | null;
 }
 
-export interface ServiceRow {
+interface ServiceRow {
   service_id: string;
   url: string;
   origin: string;
@@ -243,7 +243,7 @@ export interface ServiceRow {
   key_refused: string | null;
 }
 
-export type SessionHow = 'found' | 'started' | 'joined';
+type SessionHow = 'found' | 'started' | 'joined';
 
 // starting: its start is still out. failed: the start failed, and no session exists. lost: the start
 // may have reached the service, and nixie has no name for the session.
@@ -302,7 +302,7 @@ export interface HistoryRow {
 }
 
 // A message that waits for an answer.
-export interface QuestionRow {
+interface QuestionRow {
   action_id: string;
   session_id: string;
 
@@ -314,7 +314,7 @@ export interface QuestionRow {
 }
 
 // How often in a row one session woke one thread that wrote to it.
-export interface RoundsRow {
+interface RoundsRow {
   session_id: string;
   thread_id: string;
   rounds: number;

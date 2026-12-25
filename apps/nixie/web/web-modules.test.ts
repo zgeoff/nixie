@@ -36,6 +36,12 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-'])(
   },
 );
 
+test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  expect(watches).toContainEqual({ eventKindPrefix: 'coding.', operations: ['tasks.list'] });
+});
+
 test('it reads the zone nixie is set to from one module', () => {
   const readers = webModules.filter((module) => module.readZone !== undefined);
 
