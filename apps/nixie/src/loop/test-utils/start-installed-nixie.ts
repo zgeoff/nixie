@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,14 +8,16 @@ import invariant from 'tiny-invariant';
 import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 // An installed store in a folder of its own, and the real start on it. null starts with no model, so
 // nothing answers.
 export async function startInstalledNixie() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-installed-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -43,7 +44,10 @@ export async function startInstalledNixie() {
     );
 
     invariant(started.kind === 'started', JSON.stringify(started));
-    onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+    stack.defer(async () => {
+      await started.nixie.stop({ graceMs: 0 });
+    });
 
     return { nixie: started.nixie, requests: scripted.requests };
   };

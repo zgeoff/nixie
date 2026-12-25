@@ -99,7 +99,7 @@ export function startStandInServer(options: StandInOptions): StandInServer {
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
 
-  onTestFinished(() => site.stop(true));
+  onTestFinished(makeStopSite({ site }));
 
   const origin = `http://127.0.0.1:${String(site.port)}`;
 
@@ -113,4 +113,20 @@ function toEscapedJSON(value: unknown): string {
   const code = (112).toString(16).padStart(4, '0');
 
   return JSON.stringify(value).replaceAll('p', `\\u${code}`);
+}
+
+interface HeldSite {
+  site: Bun.Server<undefined> | null;
+}
+
+// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
+// cleanup lets go of the server that it stops, whose tools can reach the test's whole host.
+function makeStopSite(held: HeldSite): () => Promise<void> {
+  return async () => {
+    const site = held.site;
+
+    held.site = null;
+
+    await site?.stop(true);
+  };
 }

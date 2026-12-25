@@ -556,7 +556,13 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
 
     const unlisted = { ...route, model: 'home-moss', effort: 'medium' } as const;
 
-    for (const profile of profiles) {
+    for (const [index, profile] of profiles.entries()) {
+      // Bun collects late in a process whose heap is large, and the 3,109 requests of the openrouter
+      // route can leave 234 MiB of garbage there.
+      if (index % 100 === 99) {
+        Bun.gc(true);
+      }
+
       await readAnswer(
         { ...profile, cacheLifetime: 'long' },
         buildRequest(profile.model, row.turn),

@@ -471,9 +471,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 ## Not built yet
 
 - **The starter rules of features that the standard distribution doesn't have:**
-  [mail](../features/mail.md), [places](../features/places.md), [the wallet](../features/wallet.md),
-  [images](../features/images.md), [notifications](../features/notifications.md),
-  [coding](../features/coding.md) and [wall screens](../features/wall-screens.md).
+  [mail](../features/mail.md), [the wallet](../features/wallet.md) and
+  [coding](../features/coding.md).
 - **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
   so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
   known".
