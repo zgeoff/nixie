@@ -98,7 +98,7 @@ const kit = defineFeature<ComputerTables>()({
   name: 'computer',
   subjects: {
     desktop: { shortIDPrefix: 'dsk', forget: 'never' },
-    view: { shortIDPrefix: 'vue' },
+    view: { shortIDPrefix: 'vue', forget: 'plain' },
     clearing: { shortIDPrefix: 'clr', forget: 'never' }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
@@ -146,7 +146,7 @@ const computer = createComputer({
   image, // NEW setting NIXIE_COMPUTER_IMAGE, by digest
   limits,
   clock,
-  threadID: CONVERSATION_ID,
+  threadID: CONVERSATION_THREAD_ID,
   ownerName: settings.ownerName,
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
@@ -215,6 +215,7 @@ const click = kit.operation({
       contacts: [], // the browser sends it. nixie sends nothing of its own
       effects: target.isLink ? ['computer.fetch'] : ['computer.fetch', 'computer.send'],
       uses: [DESKTOP], // so a take-over makes it wait
+      price: 0,
     };
   },
   describe: describeClick, // the site, the control and the tab, in words
@@ -244,7 +245,9 @@ const click = kit.operation({
 // still to clear. An action can't open the desktop once its thread is forgotten, or the view it
 // answered with. The next newest is tried then, so a forgotten page doesn't lock the others.
 async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
-  if (opening === null) throw new SendRefusedError('no page is open. Open one first');
+  if (opening === null) {
+    throw new SendRefusedError('no page is open. Open one first', { changed: 'nothing' });
+  }
 
   // kit.uses.desktop.open('main', { action, … }) for each, until one may
   const desktop = await openWithNewest(opening.actionIDs, {
@@ -252,7 +255,9 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
     whenMoving: 'refuse',
   });
 
-  if (desktop === null) throw new SendRefusedError('the computer is moving to a new version');
+  if (desktop === null) {
+    throw new SendRefusedError('the computer is moving to a new version', { changed: 'nothing' });
+  }
 
   await clearSites(desktop, opening.facts.origins, signal); // after a forget in the vault
 
@@ -286,10 +291,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   network of a sandbox belongs to [a named action](../../architecture/sandbox-network.md), so it
   ends with that action.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
-- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
-  refused ones look at the take-over in `check`: `browser-open`, `browser-navigate`,
-  `browser-reload`, `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`,
-  `write-file` and `export-file`.
+- Every send here has `price: 0`. Every operation that waits or is refused while you hold the
+  computer has `uses: [DESKTOP]`, and every other send, a hand-back too, has `uses: []`. The refused
+  ones look at the take-over in `check`: `browser-open`, `browser-navigate`, `browser-reload`,
+  `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and
+  `export-file`.
 
 ### The browser
 
@@ -303,7 +309,7 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                                                         |
 | `browser-close`      | `tabID`                                                  |                                                                                                                                                                                                         |
 | `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. A read                                                                                                               |
-| `browser-click`      | `viewID`, `control`                                      | A link is plain when its address is in the page and no script handles it                                                                                                                                |
+| `browser-click`      | `viewID`, `control`                                      | A plain link has a web address and no `onclick`. nixie opens the address itself, so no script of the page sees a click                                                                                  |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
 
 - The words mark each control in its place, as in v1, such as `[E4 textbox "Search"]`, and
@@ -402,7 +408,7 @@ const watch: LiveConnection = {
 };
 
 const takeOver = kit.operation({
-  // It uses no desktop in its impact, so its own hold doesn't stop it.
+  // Its impact has uses: [] and price: 0. It leaves the desktop out, so its own hold doesn't stop it.
   apply: async (tx, input) => {
     await tx.hold(DESKTOP, 'computer.taken-over'); // from here no new act starts
 

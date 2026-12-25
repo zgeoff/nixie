@@ -27,6 +27,7 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { openSqliteStore } from './open-sqlite-store.ts';
 import { openBusyReader } from './test-utils/open-busy-reader.ts';
+import { openLockHolder } from './test-utils/open-lock-holder.ts';
 import { openTestStore } from './test-utils/open-test-store.ts';
 import { recordWorkers } from './test-utils/record-workers.ts';
 
@@ -122,7 +123,28 @@ test('it opens the store again after the first holder closes it', async () => {
   expect(actual2).toMatchObject({ kind: 'opened' });
 });
 
-test('it returns unreadable for a file that is not a database', async () => {
+test('it returns locked while another program locks the store, and opens it once that has ended', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.openStore();
+
+  await first.close();
+
+  const holder = openLockHolder(ctx.path, 'whole-store');
+
+  const whileLocked = await openSqliteStore(ctx.path, { log: () => {}, busyTimeoutMs: 20 });
+
+  holder.close();
+
+  const after = await ctx.open();
+
+  expect({ whileLocked, after: after.kind }).toStrictEqual({
+    whileLocked: { kind: 'locked', path: ctx.path },
+    after: 'opened',
+  });
+});
+
+test('it returns unreadable and damaged for a file that is not a database', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.path, 'these bytes are not a database file, only plain text that fills a page');
@@ -133,6 +155,7 @@ test('it returns unreadable for a file that is not a database', async () => {
     kind: 'unreadable',
     path: ctx.path,
     reason: expect.any(String),
+    isDamaged: true,
   });
 });
 
