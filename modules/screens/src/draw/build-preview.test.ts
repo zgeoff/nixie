@@ -217,6 +217,40 @@ test('it gives an error once when the page that is open on the screen and its dr
   });
 });
 
+test('it gives each error the time when its page reported it', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  const shownID = scene.layout?.regions[0]?.page?.shownID;
+
+  invariant(shownID !== undefined, 'the region shows a page');
+
+  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  ctx.advance(60_000);
+  tab.report({ kind: 'error', shownID, message: 'moon is not defined' });
+  ctx.advance(60_000);
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: {
+      errors: [
+        { region: 'main', atMs: Date.UTC(2030, 0, 1), message: 'tide is not defined' },
+        { region: 'main', atMs: Date.UTC(2030, 0, 1) + 60_000, message: 'moon is not defined' },
+      ],
+    },
+  });
+});
+
 test('it draws a covering text alone, without the pages under it', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');

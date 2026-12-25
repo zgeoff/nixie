@@ -34,7 +34,9 @@ const input = z.strictObject({
   minutes: minutesField,
   atEnd: z
     .enum(['blank', 'previous'])
-    .describe('What the region shows once the minutes are over. blank when left out.')
+    .describe(
+      'What the region shows once the minutes are over: blank, or previous for the content that this call replaced, if its own minutes have not passed by then. blank when left out.',
+    )
     .optional(),
 });
 

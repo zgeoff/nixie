@@ -7528,7 +7528,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last 20 errors that the page of each region reported, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.
     // effects: screens.preview
     readonly 'screens.preview': {
       readonly input: {
@@ -7544,6 +7544,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
@@ -7585,6 +7588,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
