@@ -25,7 +25,7 @@ export interface FileTileProps {
   // what a module says of the file, such as "Sent to you"
   readonly mark: string | null;
 
-  // takesAllMadeWith says that every file made with this one went too
+  // The second argument is true when every file made with this one went too.
   readonly onForgotten: (mayLeaveQuotes: boolean, takesAllMadeWith: boolean) => void;
 }
 

@@ -37,7 +37,7 @@ export interface ForgetConfirmationProps {
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
 
-  // ran is the forget that nixie ran, which may have taken more than the subject
+  // The second argument is the forget that nixie ran, which may have taken more than the subject.
   readonly onForgotten: (mayLeaveQuotes: boolean, ran: ForgetCall) => void;
 }
 

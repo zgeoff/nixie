@@ -79,6 +79,8 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     file: OutputOf<'files.list'>['files'][number],
     takesAllMadeWith: boolean,
   ): Promise<void> => {
+    const isReading = queryClient.isFetching({ queryKey: listKey }) > 0;
+
     // A read in flight may hold the list from before the forget, and puts back what it found when it
     // is cancelled, so it goes first.
     await queryClient.cancelQueries({ queryKey: listKey });
@@ -91,6 +93,11 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           pages: list.pages.map((part) => omitForgottenFiles(part, file, takesAllMadeWith)),
         },
     );
+
+    // The cancelled read may have been the last one that the live updates owed the page.
+    if (isReading) {
+      await queryClient.invalidateQueries({ queryKey: listKey });
+    }
   };
 
   const pages = listed.data?.pages.map((part) => part.files) ?? [];

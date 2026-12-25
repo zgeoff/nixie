@@ -90,7 +90,6 @@ function setupTest() {
     },
     countLists: () => stub.calls.filter((call) => call.operation === 'files.list').length,
 
-    // The names on the tiles, in order.
     listTiles: (rendered: ReturnType<typeof renderWithRouter>) =>
       rendered.queryAllByRole('listitem').map((tile) => tile.getAttribute('aria-label')),
     openThumbnail,
@@ -768,6 +767,53 @@ test('it takes every tile of a forgotten code run away at once, and reads the li
     readsBeforeBurst: 0,
     reads: 1,
   });
+});
+
+test('it reads the list again when a forget ends while the list is on its way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await user.click(forget);
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  // The erases reach the page before the answer to the forget, so the read after them is on its way
+  // when the forget ends.
+  ctx.pushErases(3);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  ctx.release('files.list');
+  ctx.updateValue('files.list', { files: [ctx.buildFile('seeds')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['seeds.csv']);
+  });
+
+  late.resolve();
 });
 
 test('it keeps a forgotten file away when the list cannot be read again', async () => {
