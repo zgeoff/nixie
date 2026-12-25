@@ -6,7 +6,7 @@ function setupTest() {
     limits: {
       what: 'models.limits',
       detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
+        "v1's day and month turn limits, written or default, don't come over: v2 has no setting for them. To keep its unanswered request limit or its model calls per turn, set NIXIE_UNANSWERED_REQUESTS or NIXIE_MODEL_CALLS_PER_TURN. Its task run limits convert through the tasks importer",
     },
     daily: {
       api: 'anthropic-messages',
@@ -25,7 +25,7 @@ function setupTest() {
   };
 }
 
-test('it turns the roles, each selectable model and a profile that nothing names into choices', () => {
+test('it turns the roles and each selectable model into choices, and leaves behind one that asks or that nothing names', () => {
   const ctx = setupTest();
 
   const conversion = collectModelsConversion({
@@ -64,44 +64,24 @@ test('it turns the roles, each selectable model and a profile that nothing names
         what: 'models.selectable.deep',
         operation: 'models.choose',
         input: {
-          taskModels: { deep: { choice: large, about: 'The deep model', asksFirst: false } },
+          taskModels: { deep: { choice: large, about: 'The deep model' } },
         },
         provider: 'anthropic-key',
       },
+    ],
+    unrepresentable: [
       {
         what: 'models.selectable.deepest',
-        operation: 'models.choose',
-        input: {
-          taskModels: { deepest: { choice: large, about: 'The dear one', asksFirst: true } },
-        },
-        provider: 'anthropic-key',
-        note: {
-          what: 'models.selectable.deepest.ask',
-          detail:
-            'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
-        },
+        detail:
+          "its ask kept every v1 task off it, and v2 has no such mark, so it didn't come over: add it in the app if a task may use it",
       },
       {
         what: 'models.profiles.spare',
-        operation: 'models.choose',
-        input: {
-          taskModels: {
-            spare: {
-              choice: small,
-              about: 'A model that v1 had, and that nothing there named.',
-              asksFirst: true,
-            },
-          },
-        },
-        provider: 'openai-key',
-        note: {
-          what: 'models.profiles.spare.ask',
-          detail:
-            'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it',
-        },
+        detail:
+          "nothing in v1 named this profile, so it didn't come over: add its model in the app if you want it",
       },
+      ctx.limits,
     ],
-    unrepresentable: [ctx.limits],
   });
 });
 
@@ -121,7 +101,7 @@ test('it reports a profile with an address of its own once, and each role that n
       {
         what: 'models.profiles.daily',
         detail:
-          'it runs at an address that only the deployment sets: set the NIXIE_MODEL settings to it, and its prices do not come over',
+          'it runs at an address that only the deployment sets: set NIXIE_HOME_MODELS or the NIXIE_MODEL settings to it, and its prices do not come over',
       },
       ctx.limits,
     ],
@@ -272,23 +252,6 @@ test('it gives tasks the smaller window of the conversation, whose model they ra
   ]);
 });
 
-test('it reports a window that is too small for v2', () => {
-  const ctx = setupTest();
-
-  const conversion = collectModelsConversion({
-    profiles: { daily: ctx.daily, quick: { ...ctx.quick, context_window: 40_000 } },
-    roles: { conversation: 'daily', task: 'quick' },
-  });
-
-  expect(conversion.unrepresentable).toStrictEqual([
-    {
-      what: 'models.roles.task.context_window',
-      detail: 'v2 takes no window below 50,000 tokens',
-    },
-    ctx.limits,
-  ]);
-});
-
 test('it leaves out a price that the profiles of a model disagree on, and says so', () => {
   const ctx = setupTest();
 
@@ -368,7 +331,7 @@ test('it takes no price for a pinned profile that has none from one pinned elsew
       cheap: { ...own, provider_pin: 'plot-a', prices: { input: 0.1, output: 0.4 } },
       dear: { ...own, provider_pin: 'plot-b' },
     },
-    roles: { conversation: 'cheap' },
+    roles: { conversation: 'cheap', task: 'dear' },
   });
 
   expect({
@@ -380,68 +343,26 @@ test('it takes no price for a pinned profile that has none from one pinned elsew
   });
 });
 
-test('it reports a window too small to keep for each model that had it', () => {
+test('it brings only the task models that v1 let a task use, and names each other one', () => {
   const ctx = setupTest();
 
   const conversion = collectModelsConversion({
-    profiles: { daily: ctx.daily, short: { ...ctx.daily, context_window: 40_000 } },
-    roles: { conversation: 'daily', task: 'short' },
-    selectable: { short: { profile: 'short', description: 'For a note.' } },
-  });
-
-  expect(conversion.unrepresentable.map((item) => item.what)).toStrictEqual([
-    'models.roles.task.context_window',
-    'models.selectable.short.context_window',
-    'models.limits',
-  ]);
-});
-
-test('it lets a task start freely only on the models that v1 ran tasks on, and reports each other one', () => {
-  const ctx = setupTest();
-
-  const conversion = collectModelsConversion({
-    profiles: { daily: ctx.daily, quick: ctx.quick, spare: ctx.quick },
+    profiles: { daily: ctx.daily, quick: { ...ctx.quick, model: 'thistle-2' } },
     roles: { conversation: 'daily' },
     selectable: {
       unmarked: { profile: 'daily', description: 'For a plan.' },
-      open: { profile: 'quick', description: 'For a list.', ask: false },
+      open: { profile: 'daily', description: 'For a list.', ask: false },
       marked: { profile: 'quick', description: 'For a book.', ask: true },
       misspelt: { profile: 'quick', description: 'For a map.', ask: 'yes' },
     },
-  });
-
-  const written = conversion.changes.map((change) => JSON.stringify(change.input));
-
-  expect({
-    freeNames: written
-      .filter((input) => input.includes('"asksFirst":false'))
-      .map((input) => /"taskModels":\{"(?<name>\w+)"/u.exec(input)?.groups?.['name']),
-    noted: conversion.changes.flatMap((change) => change.note?.what ?? []),
-  }).toStrictEqual({
-    freeNames: ['unmarked', 'open'],
-    noted: [
-      'models.selectable.marked.ask',
-      'models.selectable.misspelt.ask',
-      'models.profiles.spare.ask',
-    ],
-  });
-});
-
-test('it keeps the model of the list when a profile that nothing names has its name', () => {
-  const ctx = setupTest();
-
-  const conversion = collectModelsConversion({
-    profiles: { daily: ctx.daily, swift: ctx.quick },
-    roles: { conversation: 'daily' },
-    selectable: { swift: { profile: 'daily', description: 'For a list.' } },
   });
 
   expect({
     changes: conversion.changes.map((change) => change.what),
     unrepresentable: conversion.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
-    changes: ['models.roles.conversation', 'models.selectable.swift'],
-    unrepresentable: ['models.profiles.swift', 'models.limits'],
+    changes: ['models.roles.conversation', 'models.selectable.unmarked', 'models.selectable.open'],
+    unrepresentable: ['models.selectable.marked', 'models.selectable.misspelt', 'models.limits'],
   });
 });
 

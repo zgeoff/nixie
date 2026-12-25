@@ -4,9 +4,6 @@ import { findListedModel } from './find-listed-model.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
 
-// The least that models.choose takes.
-const LEAST_WINDOW = 50_000;
-
 // The window of each role that v1 kept below what its model holds. v1 kept it in the profile, and
 // ran tasks on the conversation's when no profile was theirs.
 export function collectWindowChanges(
@@ -19,13 +16,10 @@ export function collectWindowChanges(
 
   for (const role of ['conversation', 'task'] as const) {
     const window = pickSmallerWindow(profiles, pickRoleProfile(roles, role));
-    const what = `models.roles.${role}.context_window`;
 
-    if (window !== null && window.tokens < LEAST_WINDOW) {
-      unrepresentable.push({ what, detail: 'v2 takes no window below 50,000 tokens' });
-    } else if (window !== null) {
+    if (window !== null) {
       changes.push({
-        what,
+        what: `models.roles.${role}.context_window`,
         operation: 'models.choose',
         input: { contextWindows: { [role]: window.tokens } },
         provider: window.provider,
@@ -33,19 +27,16 @@ export function collectWindowChanges(
     }
   }
 
-  // Every model for tasks takes the one window for tasks, unless that one didn't come across.
+  // Every model for tasks takes the one window for tasks.
   const forTasks = pickSmallerWindow(profiles, pickRoleProfile(roles, 'task'))?.tokens;
 
   for (const [name, entry] of Object.entries(selectable)) {
     const profileID = isRecord(entry) ? entry['profile'] : undefined;
     const window = pickSmallerWindow(profiles, profileID);
-    const what = `models.selectable.${name}.context_window`;
 
-    if (window !== null && window.tokens < LEAST_WINDOW) {
-      unrepresentable.push({ what, detail: 'v2 takes no window below 50,000 tokens' });
-    } else if (window !== null && window.tokens !== forTasks) {
+    if (window !== null && window.tokens !== forTasks) {
       unrepresentable.push({
-        what,
+        what: `models.selectable.${name}.context_window`,
         detail: 'v2 has one window for all tasks: set that one in the app to keep this smaller one',
       });
     }
