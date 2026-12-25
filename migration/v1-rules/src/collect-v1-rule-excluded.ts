@@ -1,3 +1,4 @@
+import { PLACE_BLOCK_RULE_IDS } from './constants.ts';
 import type { Excluded, V1RuleSource } from './types.ts';
 
 // The v1 rule rows the conversion reads and doesn't write as rules, each with its reason. A rule in
@@ -5,12 +6,21 @@ import type { Excluded, V1RuleSource } from './types.ts';
 export function collectV1RuleExcluded(source: V1RuleSource, expired: number): readonly Excluded[] {
   const removed = source.rules.filter((rule) => rule.rule_hash === null).length;
 
+  const placeBlocks = source.rules.filter(
+    (rule) => rule.rule_hash !== null && PLACE_BLOCK_RULE_IDS.has(rule.rule_id),
+  ).length;
+
   return [
     { table: 'rules', rows: expired, reason: 'an in-force rule that had expired by the import' },
     {
       table: 'rules',
       rows: removed,
       reason: 'a removed rule; its records stay in imported history',
+    },
+    {
+      table: 'rules',
+      rows: placeBlocks,
+      reason: 'a list of blocked places; the places importer brings in each place it names',
     },
     {
       table: 'runtime_rules',
