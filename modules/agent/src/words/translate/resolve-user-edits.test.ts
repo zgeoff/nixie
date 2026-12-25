@@ -55,9 +55,12 @@ test('it gives each new value as a model reads its field', async () => {
 test('it leaves out an edit that an old message kept with no value', async () => {
   const ctx = setupTest();
 
-  const kept: ActionResult = JSON.parse(
-    '{"kind":"done","actionID":"a-1","value":null,"edits":[{"path":["text"],"label":"Text","isPrivate":true}]}',
-  );
+  const kept = z.custom<ActionResult>().parse({
+    kind: 'done',
+    actionID: 'a-1',
+    value: null,
+    edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
+  });
 
   const shown = await ctx.resolve(kept);
 
