@@ -59,6 +59,7 @@ export function createMail(options: MailOptions) {
       'mail.save-attachment': kit.operation(buildSaveAttachment()),
       'mail.send': kit.operation(buildSendMail(options)),
       'mail.reply': kit.operation(buildReplyToMail(options)), // the same send, with the same effect
+      'mail.forget': kit.operation(buildForgetMail()),
       'mail.connect': kit.operation(buildConnectMailbox(options)),
       'mail.disconnect': kit.operation(buildDisconnectMailbox()),
       'mail.read-mailbox': kit.operation(buildReadMailbox()),
@@ -160,6 +161,8 @@ has no mail page.
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send
 
+'mail.forget': { mailID } → null // for you alone, from the page
+
 'mail.connect': { address; token } → { mailboxID } // secret: { input: ['token'] }, so no log keeps it
 'mail.disconnect': {} → null
 'mail.read-mailbox': {} → { mailboxID; address; connectedAtMs; tokenFingerprint } | null
@@ -171,12 +174,14 @@ has no mail page.
 | `mail.read`               | a read. `recordsUse` names `mail.opened`  | unknown, forgotten, no such part, unreadable HTML with no text                    |
 | `mail.save-attachment`    | an undoable change inside nixie           | unknown, forgotten, no such number, one past the first 25 MiB                     |
 | `mail.send`, `mail.reply` | can't be undone, and goes to each address | a bad address, a file the caller can't open, too many bytes, a forgotten original |
+| `mail.forget`             | can't be undone                           | unknown, or already forgotten                                                     |
 | `mail.connect`            | widens access, so it takes a tap          | a bad address, or another address while one is connected                          |
 | `mail.disconnect`         | a change inside nixie                     | nothing is connected                                                              |
 
 - With no mailbox connected, `isOffered` hides `mail.send` and `mail.reply`, and a wait for
-  `mail.arrived` is refused. The tools that read stay while nixie keeps any mail, so the assistant
-  can read it after you disconnect. The page's own operations are always offered.
+  `mail.arrived` is refused. `mail.list`, `mail.read`, `mail.save-attachment` and `mail.forget` stay
+  while nixie keeps any mail. `isOffered` hides a tool from your browser too, so it never hides
+  `mail.connect`, `mail.disconnect` and `mail.read-mailbox`, which the page needs.
 - Everything that came from a mail is `field.outsideText()`: names, addresses, the subject, the text
   and attachment names. A saved attachment is an untrusted file that the calling thread may open.
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
@@ -401,7 +406,8 @@ or late send, it gets the result as for every other send.
 ```ts
 const mail = createMail({
   host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
-  // NEW, in the web feature: each link in a text becomes a link ID
+  // NEW, in the web feature: each link in a text becomes a link ID. Null in an app without the web
+  // feature: each link's address then stands beside its words
   // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
   tagLinks: web.tagLinks,
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
@@ -420,6 +426,7 @@ createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant':
 'mail.send': threads,
 'mail.reply': threads,
 'mail.arrived': threads, // the trigger, which joins NIXIE_TRIGGERS too
+'mail.forget': ['you'],
 'mail.connect': ['you'],
 'mail.disconnect': ['you'],
 'mail.read-mailbox': ['you'],
@@ -442,7 +449,8 @@ sends are built too. The steps left, after [places](places.md):
 6. The page, and the trigger's `formatMatch` once threads takes it.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
-thorough.
+thorough. The code that builds a raw mail and its header words is in `libs/mail-text` (NEW), which
+[Google](google.md) shares.
 
 Port these v1 tests to prove it:
 
