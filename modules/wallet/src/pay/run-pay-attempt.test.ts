@@ -90,6 +90,24 @@ test('it is unconfirmed when the bank’s check was still open, and says to look
   });
 });
 
+test('it is paid, and leaves out the page of the bank’s check, once the check has passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    text: 'Waiting for your bank',
+    landing: { bankCheck: 'passed' },
+  });
+
+  const result = await ctx.pay();
+
+  expect(result).toHaveProperty('value', {
+    status: 'paid',
+    purchaseID: expect.any(String),
+    charged: '8.98 USD',
+  });
+});
+
 test('it refuses, and keeps no purchase, when a control went before anything was typed', async () => {
   const ctx = await setupTest();
 

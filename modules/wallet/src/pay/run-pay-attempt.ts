@@ -20,7 +20,12 @@ export type PayAttempt =
       // a copy of the page, stored and not yet a file, or null when nixie could make none
       readonly page: StagedFile | null;
     }
-  | { readonly kind: 'paid'; readonly text: string }
+  | {
+      readonly kind: 'paid';
+
+      // what the page shows after the payment, or null when nixie read none
+      readonly text: string | null;
+    }
 
   // Something was typed, and nobody can tell what came of it.
   | {
@@ -76,8 +81,6 @@ export async function runPayAttempt<View extends CheckoutView>(
       : { kind: 'unsent', refusal: buildStopRefusal(report.at), page };
   }
 
-  const text = report.page.text;
-
   const landing = await readLanding(plan, ready, context.signal);
 
   if (landing === null) {
@@ -85,11 +88,13 @@ export async function runPayAttempt<View extends CheckoutView>(
       kind: 'unconfirmed',
       reason:
         'nixie pressed pay and could not read the page after that, so the payment may have gone through',
-      text,
+      text: report.page.text,
       page: null,
     };
   }
 
+  // The page was read as pay was pressed, so after a bank's check it still shows the check.
+  const text = landing.bankCheck === 'passed' ? null : report.page.text;
   const issue = pickLandingIssue(landing, ready.view.origin);
 
   return issue === null
