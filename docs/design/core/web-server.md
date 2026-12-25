@@ -374,8 +374,8 @@ devices, files, secrets and whatever takes a tap's key.
 - **Connections and framed pages in use.** The server has both, as
   [connections, frames and sign-in returns](web-connections.md) says. No feature gives it one.
 - **The working line and the notifier.** Nothing reads `watchers` or `readLastShownAtMs`, and no
-  feature sends a preview of its own. [Notifications](../features/notifications.md) needs the
-  second.
+  feature sends a preview of its own. [Notifications](../features/notifications.md) needs
+  `readLastShownAtMs`.
 - **A session for a screen.** The standard distribution has no such kind.
   [Wall screens](../features/wall-screens.md) are to add it.
 - **A service worker.** The web client has none, so the server has no rule for its file.

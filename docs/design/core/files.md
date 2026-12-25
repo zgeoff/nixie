@@ -41,7 +41,7 @@ under its own titles.
 | (new)                                                                                       | new           | The conversation opens every file you uploaded. A task opens only what it made or was given                                                                                               |
 | Shows a picture whole, or one part of it enlarged, and keeps no copy                        | kept          | `it shows only the region, enlarged to the long edge`, `it adds no pixel when the shares add up with a rounding error`                                                                    |
 | Shows a picture whose bytes happen to hold a card code                                      | kept          | `it shows a drawn image whose bytes hold a card code`. The [secrets](./secrets.md) design owns the scrub                                                                                  |
-| Lists code-run files newest first, 30 a page, by all, images or other                       | changed       | The list holds every feature's files. The order is by when each was saved                                                                                                                 |
+| Lists code-run files newest first, 30 a page, by all, images or other                       | changed       | The list holds every feature's files, ordered by when each was saved                                                                                                                      |
 | Leaves working files and forgotten files out of the list                                    | kept          | `it leaves out the kept streams of a run`                                                                                                                                                 |
 | Serves a 512-pixel WebP thumbnail, made on each read and kept nowhere                       | kept          | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                                                                                        |
 | Serves anything but a picture as plain bytes, so a browser never runs it                    | kept          | `#files.read serves a type that is not an image as application/octet-stream`                                                                                                              |
@@ -395,8 +395,8 @@ No part of this service calls an outside service.
   second case is an example. [Images](../features/images.md) is to add one.
 - No Compose or Kubernetes recipe exists. The [deployment design](../features/deployment.md) covers
   them.
-- Nobody measures in a test how long a cut of a 25-million-pixel picture blocks the event loop. The
-  target is under 50 ms.
+- No test measures how long a cut of a 25-million-pixel picture blocks the event loop. The target is
+  under 50 ms.
 
 ## Out of scope
 

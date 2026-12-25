@@ -281,8 +281,8 @@ After a restore:
 
 - No task sets `maxActions`, so no task run has a limit on its actions. `web.fetch` is not built
   either, so the second case is an example.
-- No feature is a phone call. A test runs a stand-in runner in its place, with `runsWhileHeld: true`
-  and an open socket.
+- No feature makes phone calls. A test uses a stand-in runner, with `runsWhileHeld: true` and an
+  open socket.
 - No feature calls `hear`, `wasTyped`, `readThreadsThatMay` or `readDelivered`.
 - No page shows what `threads.read-restored` returns.
 

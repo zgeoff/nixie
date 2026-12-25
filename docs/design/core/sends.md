@@ -7,8 +7,8 @@
 
 A send is how an action changes or reads something outside nixie. The kernel commits what to send
 with the action, attempts it after the commit, and never repeats one that may have gone. A silent
-service stops no send to another one, and a read that gets no answer fails without asking you. A
-send ends in good time and says what is known.
+service never stops a send to another one, and a read that gets no answer fails without asking you.
+A send ends in good time and says what is known.
 
 A send that may have gone goes again only on proof that it never arrived, or when a repeat can do no
 harm. Unless it is found done, its outcome says that it may have gone.

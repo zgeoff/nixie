@@ -60,10 +60,10 @@ start. When the host answers only later, that kind alone stays closed until nixi
 
 ## Time limits
 
-Each call to the host has a time limit, and so does each command of a carry-over. A feature's own
-command in a sandbox has none here, so the feature sets one. The limit for taking an image is far
-longer, because the host may have to pull it. A carry-over as a whole has no limit, because a large
-disk takes minutes.
+Each call to the host has a time limit, and so does each command of a carry-over. The service sets
+no limit on a feature's own command in a sandbox, so the feature sets one. The limit for taking an
+image is far longer, because the host may have to pull it. A carry-over as a whole has no limit,
+because a large disk takes minutes.
 
 A destroy that has begun never waits behind another call for the same sandbox. The runtime ends that
 call, or a wake that hangs would keep its sandbox alive for good.

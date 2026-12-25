@@ -232,8 +232,8 @@ type NewModelEvents = {
 };
 ```
 
-The choices are settings of the feature. A provider counts as connected when you connected it last,
-rather than disconnected it, and secrets still keeps its credential.
+The choices are settings of the feature. A provider counts as connected when you haven't
+disconnected it since you last connected it, and secrets still keeps its credential.
 
 ## Two cases against the contract
 

@@ -166,7 +166,7 @@ On SIGTERM, in this order:
    another start refuses with `already-running` until this nixie is gone.
 
 - The start exits 0 when nothing was aborted and no step failed, and 1 otherwise.
-- A deployment allows 45 seconds or more.
+- A deployment waits 45 seconds or more after SIGTERM before it kills nixie.
 
 ### What arrives in the middle
 

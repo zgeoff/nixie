@@ -52,7 +52,7 @@ the kernel calls `log.append(tx, draft)` for it. The log gives the event the hig
 The event, its key, its references, its attachments and every projection's rows commit together, or
 not at all. `append` throws on a malformed draft, on an `events.` kind, on a subject type outside
 the kind's owner, on a short ID another subject holds, and on a kind that no projection lists. A
-failed append takes the caller's whole write with it, also when the caller catches the error,
+failed append takes the caller's whole write with it, even when the caller catches the error,
 because an append is part of the change it records.
 
 ## Erasing

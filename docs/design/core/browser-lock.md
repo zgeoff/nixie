@@ -37,7 +37,7 @@ under its own titles.
 | A page covers itself when you leave it, and checks before it shows anything again | kept          | `it covers the page when it comes back online after the idle time passes on the clock it is given`, `it keeps form input when the user switches back before the deadline` |
 | A lock you press reaches nixie when the browser's storage is full                 | kept          | `it locks the session when the browser has no storage left`                                                                                                               |
 | A lock that can't be timed counts as locked                                       | kept          | None found                                                                                                                                                                |
-| "Lock now" asks first when it would end a call                                    | built in part | None found. The page asks each module, and no feature is a call                                                                                                           |
+| "Lock now" asks first when it would end a call                                    | built in part | None found. The page asks each module, and no feature makes calls                                                                                                         |
 | A call ends when you lock by hand, and goes on after an idle lock                 | not built     | It comes with [calls](../features/calls.md)                                                                                                                               |
 
 ## Contracts

@@ -25,17 +25,17 @@ A transaction may wait only for the database. A write that waits for a request, 
 rolls back with an `OutsideWaitError`, because every other read and write waits behind it. Code that
 needs an outside answer gets it before the transaction opens.
 
-A second connection for reads would let a long read run beside a write. Only a copy of the store has
-one, because it takes seconds. Other reads have none, because no measurement shows that they wait
-long enough behind writes for anyone to notice.
+A second connection for reads would let a long read run beside a write. Only a copy of the store
+uses one, because the copy takes seconds. Other reads have none, because no measurement shows that
+they wait long enough behind writes for anyone to notice.
 
 ## Migrations
 
 The start runs the missing migrations of every feature in one transaction, so a failure leaves the
 store as it was. The store records a checksum of each migration it ran. It refuses to open when this
 nixie holds another text of a migration that ran, or lacks one of a feature that it has, because the
-tables may then differ from what the code expects. The migrations of a feature that was left out
-stop nothing.
+tables may then differ from what the code expects. The store still opens when it ran migrations of a
+feature that was left out.
 
 ## Scrubbing
 

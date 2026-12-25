@@ -213,8 +213,8 @@ config for a whole file, or in a disable comment above a single line.
   the kernel's one plug-in point.
 
 The check allows the exceptions in
-[`pick-name-leaks.ts`](../../scripts/boundaries/pick-name-leaks.ts), each with its reason, such as a
-time, which is a kind of field in the kernel.
+[`pick-name-leaks.ts`](../../scripts/boundaries/pick-name-leaks.ts), each with its reason. For
+example, the kernel may write `time`, because a time is a kind of field there.
 
 `bun run test` refuses:
 

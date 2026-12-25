@@ -29,9 +29,9 @@ makes nixie ask the user.
 
 An answer names the version of the card it was given for, and the kernel draws the card again before
 it takes the answer. When the card reads differently now, an answer that lets something run gets
-`stale`, so the user never approves words they didn't see. So does an answer that a send happened.
-The version covers private words too, though the card shows only that they are there. An approval
-that leaves them closed is still refused when they changed.
+`stale`, so the user never approves words they didn't see. An answer that a send happened gets
+`stale` then too. The version covers private words too, though the card shows only that they are
+there. An approval that leaves them closed is still refused when they changed.
 
 An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
 off the page in two places:

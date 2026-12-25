@@ -417,7 +417,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 ## Not built yet
 
-- **Leaving out any one feature.** No test takes each feature out of `apps/nixie` in turn, and shows
+- **Leaving out any one feature.** No test takes each feature out of `apps/nixie` in turn and shows
   that what is left builds and starts, or fails with a type error that names the port.
 - No distribution installs the MCP feature, so no tool set has tools that come and go outside a
   test.

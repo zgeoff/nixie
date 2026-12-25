@@ -388,7 +388,7 @@ The vault's module does all of this. The system half of the client knows nothing
   notebook.
 - **The spans of an unsent message.** The composer can't tell a paste from typing, so a message that
   waits keeps no spans.
-- No feature is a phone call, so nothing gives `describeLock` or `OnCover`.
+- No feature makes phone calls, so nothing gives `describeLock` or `OnCover`.
 - No test answers a card on one device and looks for it on another.
 
 ## Out of scope

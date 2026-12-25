@@ -374,8 +374,7 @@ happens to its network.
 
 ## Not built yet
 
-- No feature is a tool server, mail, a call or a payment, as
-  [the four cases](#four-features-against-the-contract) describe them.
+- No product feature does what [the four cases](#four-features-against-the-contract) describe.
 - No test shows that a deny added after a lost answer leaves the probe alone when you did the action
   yourself, that a send to a private address fails at once, or that a turn stops when
   `NIXIE_EGRESS_DENY` covers its model.

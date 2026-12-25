@@ -356,7 +356,7 @@ Setting and ending:
   }
   ```
 
-  Five features need it: [tasks](../features/tasks.md), [mail](../features/mail.md),
+  These features need it: [tasks](../features/tasks.md), [mail](../features/mail.md),
   [Google](../features/google.md), [texts](../features/texts.md) and
   [wall screens](../features/wall-screens.md).
 

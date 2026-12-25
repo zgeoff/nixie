@@ -245,7 +245,7 @@ An `except` block reads the lists the other way to its rule.
 
 The first six rows are built, and hold nine rules. The rows that name a feature's page come with
 that feature. None covers `devices.sign-out-all`, because the [devices guard](devices-and-taps.md)
-always allows it from the host. A feature's page owns its own.
+always allows it from the host. A feature's page owns the starter rules of that feature.
 
 | Starter rules                                                                                                | With no question, they let                                                                   |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |

@@ -7,8 +7,8 @@ feature that renames a field or makes a new one required can stop nixie from sta
 store. Every reader accepts every shape a kept store holds, and a check that opens older stores
 catches an author who forgets. A start that is refused tells you the way back.
 
-No saved store is kept until the user asks for the first one, on the day they move to v2. Until
-then, change a stored shape freely, and write no reader for the old one.
+No saved store is kept until you ask for the first one, on the day you move to v2. Until then,
+change a stored shape freely, and write no reader for the old one.
 
 [Events and forgetting](events-and-forgetting.md) covers what erases an event.
 
@@ -240,8 +240,7 @@ needs its reader's default too.
   stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
-- The user asks for store 0001 on the day they move to v2. Old data keeps opening from that store
-  on.
+- You ask for store 0001 on the day you move to v2. Old data keeps opening from that store on.
 - Until then, a test saves a store in a temporary folder and opens it, so the check itself is
   proven.
 - CI opens a copy of every saved store with today's code, a clock stopped at `atMs` and no worker
@@ -314,6 +313,6 @@ needs its reader's default too.
 
 ## Not built yet
 
-- Store 0001 waits for the user to ask for it, so `apps/nixie/saved-stores/` holds `shapes.txt` and
-  no store.
+- Store 0001 waits for you to ask for it, so `apps/nixie/saved-stores/` holds `shapes.txt` and no
+  store.
 - No story writes a denial with `freesKey`, so the field has no line in `shapes.txt`.

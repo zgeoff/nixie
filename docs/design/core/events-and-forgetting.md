@@ -346,8 +346,9 @@ files, or the code run, by themselves.
 ## Not built yet
 
 - No feature fetches web pages, so the page in [the case](#shape) is an example.
-- No one test forgets a page and then follows a message that only quotes a result drawn from it, a
-  copy of a copy, and the input of the action that opened the page. Separate tests cover the parts.
+- No single test forgets a page and then follows a message that only quotes a result drawn from it,
+  a copy of a copy, and the input of the action that opened the page. Separate tests cover the
+  parts.
 - No test compares every row of a feature's tables, live and rebuilt, on the log that the tests of a
   forget leave.
 

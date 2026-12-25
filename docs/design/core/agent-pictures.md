@@ -233,7 +233,7 @@ still name the file to look at it again.
 
 ## Not built yet
 
-- The conversation can't send which words you pasted: `conversation.post` takes no `pasted`.
+- The conversation can't send which words you pasted, because `conversation.post` takes no `pasted`.
 - The standard distribution passes no `pictureLimits`, so every kind of thread has the model's
   limit.
 - Nobody has recorded a real picture going from a message to an answer on each provider's API, or
