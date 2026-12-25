@@ -15,6 +15,7 @@ import { controlRoutes } from './harness/control-routes.ts';
 import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { modelServiceAction } from './model-service-action.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
@@ -386,15 +387,7 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updateSpeechService.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
     })
-    .action({
-      name: 'model-service',
-      summary:
-        "Make the model's service refuse each request as overloaded with --state off, or answer again with --state on. A restart from `up` or `reset-data` brings it back",
-      effect: 'write',
-      input: controlRoutes.updateModelService.input,
-      data: controlRoutes.updateModelService.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateModelService, input),
-    })
+    .action(modelServiceAction)
     .command({
       path: ['speech', 'sessions'],
       summary:
