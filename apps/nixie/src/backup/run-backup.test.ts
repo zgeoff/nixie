@@ -86,12 +86,18 @@ test.each([{ locks: 'whole-store' }, { locks: 'writes' }] as const)(
 
     const code = await ctx.backup('saved', 50);
 
-    expect({ code, lines: ctx.lines, hasBackup: ctx.readHasFile('saved') }).toStrictEqual({
+    expect({
+      code,
+      lines: ctx.lines,
+      hasBackup: ctx.readHasFile('saved'),
+      hasPartial: ctx.readHasFile('saved.partial'),
+    }).toStrictEqual({
       code: 1,
       lines: [
         `refused store-locked: ${ctx.dataPath} is locked by a nixie that did not answer at ${ctx.socketPath}, by a restore, or by another program, such as a database tool; try again once it has ended`,
       ],
       hasBackup: false,
+      hasPartial: false,
     });
   },
 );
