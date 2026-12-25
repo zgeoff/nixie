@@ -100,6 +100,9 @@ export interface ListedFile {
 export interface FileOrigin {
   readonly label: string;
   readonly to?: string;
+
+  // What a forget of the file takes with it, which the page shows before you press anything.
+  readonly forgetNote?: string;
 }
 
 interface ModuleProviderProps {
@@ -230,6 +233,9 @@ export interface WebModule<Feature extends string> {
   // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
   // while it has nothing to say.
   readonly Notice?: ComponentType;
+
+  // One line under a forget that is done, such as whether a backup still holds what you forgot.
+  readonly AfterForget?: ComponentType;
 
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.

@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { createV1GoogleContents } from '@heynixie/v1-google/test-utils';
 import type { V1ConnectionSeed } from '@heynixie/v1-google/test-utils';
 import { runImport } from '@heynixie/v1-import';
@@ -84,6 +87,9 @@ export interface CombinedImportCopy {
   // the test's own copy of the import's outcome, which it may change
   readonly outcome: ImportOutcome;
 
+  // what holds the source's one passkey, which it made at https://nixie.example
+  readonly authenticator: TestAuthenticator;
+
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
   readonly rootKeyPath: string;
@@ -108,6 +114,7 @@ export async function copyCombinedV1Import(
   return {
     fixture: structuredClone(combined.fixture),
     outcome: structuredClone(combined.outcome),
+    authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
   };
@@ -116,6 +123,7 @@ export async function copyCombinedV1Import(
 interface CombinedImport {
   readonly fixture: CombinedV1Fixture;
   readonly outcome: ImportOutcome;
+  readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
 }
@@ -227,6 +235,19 @@ async function writeCombinedImport(
     connections: v1Rules?.connections ?? [],
   });
 
+  const authenticator = await createTestAuthenticator();
+
+  const passkeys = buildV1PasskeyContents([
+    buildMockV1Passkey({
+      credentialID: authenticator.credentialID,
+      publicKey: authenticator.publicKey,
+      origin: 'https://nixie.example',
+      label: 'Shed laptop',
+      registeredAtMs: nowMs - 86_400_000,
+      lastUsedAtMs: nowMs - 3_600_000,
+    }),
+  ]);
+
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
@@ -250,6 +271,7 @@ async function writeCombinedImport(
       ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
+      ...passkeys.extraSQL,
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
@@ -293,6 +315,7 @@ async function writeCombinedImport(
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
+    authenticator,
     data: readFileSync(dataPath),
     rootKey: readFileSync(rootKeyPath),
   };

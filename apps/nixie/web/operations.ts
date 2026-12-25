@@ -93,7 +93,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read.
+    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.
     // effects: backups.read
     readonly 'backups.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -118,6 +118,12 @@ declare module '@heynixie/contract' {
               readonly atMs: number;
             } | null;
             readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
+            readonly notice: {
+              readonly cause: 'failed' | 'late';
+
+              // field: time
+              readonly sinceMs: number;
+            } | null;
           };
       readonly refusal: never;
     };
@@ -173,7 +179,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.
+    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It reads each skill you name in skills, under /skills/. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file, and up to 4 images.
     // effects: code.run
     readonly 'code.run': {
       readonly input: {
@@ -183,8 +189,12 @@ declare module '@heynixie/contract' {
           readonly path: string;
 
           // field: file
-          readonly fileID: string;
+          readonly fileID?: string;
+
+          // field: id of notebook.note
+          readonly noteID?: string;
         }[];
+        readonly skills?: readonly string[];
       };
       readonly output: {
         readonly kind: 'ran';
@@ -230,7 +240,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
+    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file and the output that a code run printed.
     // effects: code.send-file
     readonly 'code.send-file': {
       readonly input: {
@@ -507,19 +517,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Renames a signed-in device by its session ID from devices.list.
-    // effects: devices.rename
-    readonly 'devices.rename': {
-      readonly input: {
-        readonly sessionID: string;
-        readonly deviceName: string;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'not-found';
-      };
-    };
-
     // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
@@ -578,7 +575,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
+    // Lists the files that features saved, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. It leaves out uploads and files whose record is damaged, unless you pass file or madeWith. A damaged one then has no name.
     // effects: files.list
     readonly 'files.list': {
       readonly input: {
@@ -815,70 +812,152 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
-    // effects: instructions.change
-    readonly 'instructions.change': {
-      readonly input:
-        | {
-            readonly kind: 'persona';
-
-            // field: owner-text
-            readonly text: string;
-            readonly base: number | null;
-          }
-        | {
-            readonly kind: 'override';
-            readonly prompt: 'session' | 'task';
-            readonly parts: Readonly<Record<string, string>>;
-            readonly template: string | null;
-            readonly base: number | null;
-          };
+    // Edits one part of a prompt that says how you work, or your persona, and returns the new version. Use it for guidance that a skill or a memory cannot carry. For how you talk with {{ owner.name }}, edit the conversation part of session. Read the text and its version with instructions_read first. The change holds from the next turn on. Each text can hold up to 1,048,576 characters.
+    // effects: instructions.edit
+    readonly 'instructions.edit': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
       readonly output: {
         readonly version: number;
+        readonly issues: readonly {
+          readonly path: readonly string[];
+          readonly message: string;
+        }[];
       };
       readonly refusal:
         | {
-            readonly code: 'stale';
+            readonly kind: 'stale';
             readonly current: number | null;
           }
         | {
-            readonly code: 'unchanged';
+            readonly kind: 'unchanged';
           }
         | {
-            readonly code: 'damaged';
+            readonly kind: 'no-match';
+            readonly change: number;
+          }
+        | {
+            readonly kind: 'many-matches';
+            readonly change: number;
+            readonly count: number;
+          }
+        | {
+            readonly kind: 'too-long';
+          }
+        | {
+            readonly kind: 'issues';
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+          }
+        | {
+            readonly kind: 'damaged';
             readonly detail: string;
           };
     };
 
-    // Returns the persona and the override of each prompt, each with the version a change names.
-    // effects: instructions.read
-    readonly 'instructions.read': {
+    // Lists the prompts that say how you work, each with its version, whether the words {{ owner.name }} approved are in use, and what became of its safety part. Use it to find the name of a prompt before you read it with instructions_read. The persona is always there, so it is not in the list.
+    // effects: instructions.list
+    readonly 'instructions.list': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly persona: {
-          readonly text: string;
-          readonly version: number;
-        } | null;
-        readonly session: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
-        readonly task: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
+        readonly prompts: readonly {
+          readonly prompt: string;
+          readonly version: number | null;
+          readonly isHere: boolean;
+          readonly isUsed: boolean;
+          readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+        }[];
       };
       readonly refusal: never;
+    };
+
+    // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
+    // effects: instructions.read
+    readonly 'instructions.read': {
+      readonly input: {
+        readonly prompt: string;
+        readonly version?: number;
+      };
+      readonly output:
+        | {
+            readonly prompt: 'persona';
+            readonly version: number | null;
+
+            // field: owner-text
+            readonly text: string;
+          }
+        | {
+            readonly prompt: string;
+            readonly version: number | null;
+            readonly isUsed: boolean;
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+            readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+            readonly parts: readonly {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+              readonly name: string;
+            }[];
+            readonly template: {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+            };
+          };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
+    };
+
+    // Returns every version of the persona or a prompt, oldest first, with who made it, when and why.
+    // effects: instructions.versions
+    readonly 'instructions.versions': {
+      readonly input: {
+        readonly prompt: string;
+      };
+      readonly output: {
+        readonly versions: readonly {
+          readonly version: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+          readonly reason: string | null;
+          readonly isForgotten: boolean;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
     };
 
     // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. A summary is null when it was forgotten or is private. What {{ owner.name }} only looked at is left out.
@@ -3348,90 +3427,50 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.
-    // effects: notebook.edit
-    readonly 'notebook.edit': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version?: number;
-        readonly title?: string;
-        readonly body?: string;
-        readonly tags?: readonly string[];
-        readonly isPrivate?: boolean;
-      };
-      readonly output: {
-        readonly kind: 'edited';
-
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'unchanged';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly version: number;
-          }
-        | {
-            readonly kind: 'stale';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly version: number;
-          }
-        | {
-            readonly kind: 'retired';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-          }
-        | {
-            readonly kind: 'not-found';
-          };
-    };
-
-    // Finds the notes whose title, body or tags hold your text, the most recently edited first, and returns each with its ID, title, tags and version. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.
+    // Finds notes in your notebook, 20 a page, best first, and returns each with its ID, title, tags, version and the text around the best match. It ranks notes by their words and their meaning. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list. A note written or edited a few seconds ago matches by its words only, until isMeaningPartial turns false. When next is not null, more notes are left.
     // effects: notebook.find
     readonly 'notebook.find': {
       readonly input: {
-        readonly text?: string;
-        readonly tag?: string;
+        readonly query: string;
+        readonly by?: 'words' | 'meaning' | 'both';
+        readonly tags?: readonly string[];
         readonly include?: 'current' | 'all';
-        readonly limit?: number;
-        readonly after?: {
-          // field: time
-          readonly editedAtMs: number;
-
+        readonly after?: number;
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly notes: readonly {
           // field: id of notebook.note
           readonly noteID: string;
-        };
-      };
-      readonly output: readonly {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly shortID: string;
-        readonly state: 'active' | 'retired' | 'forgotten';
-        readonly version: number;
-        readonly title: string | null;
-        readonly tags: readonly string[];
-        readonly isPrivate: boolean;
+          readonly shortID: string;
+          readonly version: number;
 
-        // field: time
-        readonly editedAtMs: number;
-      }[];
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+          readonly isRetired: boolean;
+          readonly linkedFromCount: number;
+          readonly title: string;
+          readonly tags: readonly string[];
+          readonly isChecklist: boolean;
+          readonly match: string | null;
+          readonly score?: number;
+          readonly similarity?: number;
+        }[];
+        readonly next: number | null;
+        readonly searchedBy: 'words' | 'meaning' | 'both';
+        readonly isMeaningPartial: boolean;
+      };
       readonly refusal: never;
     };
 
-    // Forgets one of your notes for good, with every version and every link to or from it. Use it for a note you no longer need. It can't be undone, so to keep a note out of the way, use notebook_retire.
+    // Forgets a note for good: erases every version of it and its own links. Links from other notes to it stay, and notebook_list_broken_links lists them. It cannot be undone, so {{ owner.name }} is asked first. To put a note away and keep it, use notebook_retire.
     // effects: notebook.forget
     readonly 'notebook.forget': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
-        readonly version: number;
+        readonly version?: number;
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -3439,259 +3478,274 @@ declare module '@heynixie/contract' {
       };
       readonly refusal:
         | {
-            readonly kind: 'already-forgotten';
+            readonly kind: 'not-found';
           }
         | {
             readonly kind: 'stale';
             readonly version: number;
-          }
-        | {
-            readonly kind: 'not-found';
           };
     };
 
-    // Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.
-    // effects: notebook.link
-    readonly 'notebook.link': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly fromNoteID: string;
-        readonly to: {
-          readonly kind: 'note' | 'event';
-
-          // field: id of notebook.note
-          readonly noteID?: string;
-          readonly eventID?: string;
-        };
-        readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-        readonly reason?: string;
-      };
-      readonly output: {
-        readonly kind: 'linked';
-        readonly linkID: string;
-        readonly noteIDs: readonly string[];
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'already-linked';
-            readonly linkID: string;
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'not-found';
-            readonly which: 'from' | 'to';
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'same-note';
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'cycle';
-            readonly noteIDs: readonly string[];
-          };
-    };
-
-    // Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.
+    // Lists the notes in your notebook by their last edit, 20 a page, and returns each with its ID, title, tags, version and how many notes link to it. Use it to see what the notebook holds, or to find old notes to tidy with order oldest. To look for something, use notebook_find. When next is not null, more notes are left.
     // effects: notebook.list
     readonly 'notebook.list': {
       readonly input: {
+        readonly tags?: readonly string[];
+        readonly order?: 'newest' | 'oldest';
         readonly include?: 'current' | 'all';
-        readonly limit?: number;
-        readonly after?: {
-          // field: time
-          readonly editedAtMs: number;
-
+        readonly after?: string;
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly notes: readonly {
           // field: id of notebook.note
           readonly noteID: string;
-        };
-      };
-      readonly output: readonly {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly shortID: string;
-        readonly state: 'active' | 'retired' | 'forgotten';
-        readonly version: number;
-        readonly title: string | null;
-        readonly tags: readonly string[];
-        readonly isPrivate: boolean;
+          readonly shortID: string;
+          readonly version: number;
 
-        // field: time
-        readonly editedAtMs: number;
-      }[];
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+          readonly isRetired: boolean;
+          readonly linkedFromCount: number;
+          readonly title: string;
+          readonly tags: readonly string[];
+          readonly isChecklist: boolean;
+        }[];
+        readonly next: string | null;
+      };
       readonly refusal: never;
     };
 
-    // Opens a note, and returns its title, tags, whole body and version, with the links to and from it. Use it before you edit or forget a note, because both take the version you read. To see how the note changed, use notebook_versions.
+    // Lists the links in your notebook whose target was forgotten, up to 50, and how many there are. The links of the note edited longest ago come first. Use it to tidy the notebook. Take each one away with notebook_unlink, or link the note to something else.
+    // effects: notebook.list-broken-links
+    readonly 'notebook.list-broken-links': {
+      readonly input: {
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly links: readonly {
+          readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+          readonly item: number | null;
+          readonly reason: string | null;
+          readonly isReasonDamaged?: true;
+          readonly isReasonHidden?: true;
+
+          // field: id of notebook.note
+          readonly fromNoteID: string;
+          readonly title: string;
+
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+
+          // field: subject
+          readonly to: {
+            readonly type: string;
+            readonly id: string;
+          };
+        }[];
+        readonly total: number;
+      };
+      readonly refusal: never;
+    };
+
+    // Lists the notes that link to a record.
+    // effects: notebook.list-linking
+    readonly 'notebook.list-linking': {
+      readonly input: {
+        // field: subject
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
+      };
+      readonly output: {
+        readonly notes: readonly (
+          | {
+              readonly kind: 'note';
+
+              // field: id of notebook.note
+              readonly noteID: string;
+              readonly title: string;
+              readonly types: readonly (
+                | 'supersedes'
+                | 'disputes'
+                | 'part-of'
+                | 'cites'
+                | 'related'
+              )[];
+            }
+          | {
+              readonly kind: 'private';
+            }
+        )[];
+      };
+      readonly refusal: never;
+    };
+
+    // Opens the text of a private note.
+    // effects: notebook.open-private
+    readonly 'notebook.open-private': {
+      readonly input: {
+        // field: id of notebook.note
+        readonly noteID: string;
+        readonly version?: number;
+      };
+      readonly output: {
+        readonly kind: 'opened';
+        readonly body: string;
+        readonly openItems: string | null;
+        readonly previousBody: string | null;
+        readonly openedBeforeAtMs: number | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly version: number;
+          }
+        | {
+            readonly kind: 'not-private';
+          };
+    };
+
+    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt is when {{ owner.name }} last opened it, or null.
     // effects: notebook.read
     readonly 'notebook.read': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
+        readonly version?: number;
+        readonly part?: number | 'all';
+        readonly find?: string;
+        readonly includeChecked?: boolean;
+        readonly showPrivate?: boolean;
       };
       readonly output:
         | {
-            readonly kind: 'found';
-            readonly note:
-              | {
-                  // field: id of notebook.note
-                  readonly noteID: string;
-                  readonly shortID: string;
-                  readonly state: 'active' | 'retired';
-                  readonly version: number;
-                  readonly title: string;
-                  readonly body: string;
-                  readonly tags: readonly string[];
-                  readonly isPrivate: boolean;
+            readonly kind: 'note';
 
-                  // field: time
-                  readonly createdAtMs: number;
+            // field: id of notebook.note
+            readonly noteID: string;
+            readonly shortID: string;
+            readonly version: number;
+            readonly newestVersion: number;
+            readonly versionCount: number;
 
-                  // field: time
-                  readonly editedAtMs: number;
-                  readonly retiredAtMs: number | null;
-                  readonly links: readonly {
-                    readonly linkID: string;
+            // field: time
+            readonly versionAtMs: number;
+            readonly title: string;
+            readonly tags: readonly string[];
+            readonly isPrivate: boolean;
+            readonly isRetired: boolean;
+            readonly isChecklist: boolean;
+            readonly checkedCount: number;
+            readonly body: string | null;
+            readonly part: number;
+            readonly parts: number;
+            readonly matches?: readonly {
+              readonly part: number;
+              readonly text: string;
+            }[];
+            readonly links?: readonly {
+              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+              readonly item: number | null;
+              readonly reason: string | null;
+              readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
-                    // field: id of notebook.note
-                    readonly fromNoteID: string;
-                    readonly to:
-                      | {
-                          readonly kind: 'note';
+              // field: subject
+              readonly to: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly title: string | null;
+              readonly isGone: boolean;
+              readonly isPrivate: boolean;
+            }[];
+            readonly linkCount?: number;
+            readonly linkedFrom?: readonly {
+              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+              readonly item: number | null;
+              readonly reason: string | null;
+              readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
-                          // field: id of notebook.note
-                          readonly noteID: string;
-                        }
-                      | {
-                          readonly kind: 'event';
-                          readonly eventID: string;
-                        };
-                    readonly toNoteID: string | null;
-                    readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-                    readonly reason: string | null;
-
-                    // field: time
-                    readonly atMs: number;
-                  }[];
-                  readonly linkedFrom: readonly {
-                    readonly linkID: string;
-
-                    // field: id of notebook.note
-                    readonly fromNoteID: string;
-                    readonly to:
-                      | {
-                          readonly kind: 'note';
-
-                          // field: id of notebook.note
-                          readonly noteID: string;
-                        }
-                      | {
-                          readonly kind: 'event';
-                          readonly eventID: string;
-                        };
-                    readonly toNoteID: string | null;
-                    readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-                    readonly reason: string | null;
-
-                    // field: time
-                    readonly atMs: number;
-                  }[];
-                }
-              | {
-                  // field: id of notebook.note
-                  readonly noteID: string;
-                  readonly shortID: string;
-                  readonly state: 'forgotten';
-                  readonly version: number;
-
-                  // field: time
-                  readonly createdAtMs: number;
-
-                  // field: time
-                  readonly editedAtMs: number;
-                  readonly forgottenAtMs: number | null;
-                };
+              // field: id of notebook.note
+              readonly fromNoteID: string;
+              readonly title: string | null;
+              readonly isPrivate: boolean;
+            }[];
+            readonly linkedFromCount?: number;
+            readonly retireAtMs: number | null;
+            readonly retiredAtMs: number | null;
+            readonly readAtMs: number | null;
+            readonly privateOpenedAtMs: number | null;
           }
         | {
-            readonly kind: 'not-found';
-          };
-      readonly refusal: never;
-    };
+            readonly kind: 'private';
 
-    // Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless you ask for all. Use it for a note that no longer needs your attention, such as finished research. You can still read it, with every version and link, but not edit it, and no tool brings it back. To erase a note, use notebook_forget.
-    // effects: notebook.retire
-    readonly 'notebook.retire': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly noteID: string;
-      };
-      readonly output: {
-        readonly kind: 'retired';
-      };
+            // field: id of notebook.note
+            readonly noteID: string;
+          };
       readonly refusal:
         | {
-            readonly kind: 'already-retired';
+            readonly kind: 'not-found';
           }
         | {
-            readonly kind: 'not-found';
+            readonly kind: 'no-version';
+            readonly version: number;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly parts: number;
+          }
+        | {
+            readonly kind: 'no-part';
+            readonly parts: number;
           };
     };
 
-    // Lists every version of a note, oldest first, each with its text. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.
+    // Lists the versions of a note, newest first, 50 a page, each with its time, who wrote it, the model that wrote it and its length in characters. Use it to see how a note changed, or to find the version to read with notebook_read. When next is not null, older versions are left.
     // effects: notebook.versions
     readonly 'notebook.versions': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
+        readonly after?: number;
+        readonly showPrivate?: boolean;
       };
       readonly output:
         | {
-            readonly kind: 'found';
-            readonly versions: readonly (
-              | {
-                  readonly version: number;
-                  readonly eventID: string;
+            readonly kind: 'versions';
 
-                  // field: time
-                  readonly atMs: number;
-                  readonly actorID: string;
-                  readonly isPrivate: boolean;
-                  readonly title: string | null;
-                  readonly body: string | null;
-                  readonly tags: readonly string[] | null;
-                }
-              | {
-                  readonly version: number;
+            // field: id of notebook.note
+            readonly noteID: string;
+            readonly isPrivate: boolean;
+            readonly versions: readonly {
+              readonly version: number;
 
-                  // field: time
-                  readonly atMs: number;
-                  readonly actorID: string;
-                }
-            )[];
+              // field: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly writer: string | null;
+              readonly model: string | null;
+              readonly characters: number | null;
+            }[];
+            readonly next: number | null;
           }
         | {
-            readonly kind: 'not-found';
+            readonly kind: 'private';
+
+            // field: id of notebook.note
+            readonly noteID: string;
           };
-      readonly refusal: never;
-    };
-
-    // Writes a new note and returns its ID. You see a note only when you open it or find it, so give it a descriptive title and tags. Check notebook_find first when a note on this may exist, and extend that one with notebook_edit. To connect related notes, use notebook_link.
-    // effects: notebook.write
-    readonly 'notebook.write': {
-      readonly input: {
-        readonly title: string;
-        readonly body: string;
-        readonly tags?: readonly string[];
-        readonly isPrivate?: boolean;
+      readonly refusal: {
+        readonly kind: 'not-found';
       };
-      readonly output: {
-        readonly kind: 'written';
-
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version: 1;
-      };
-      readonly refusal: never;
     };
 
     // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.

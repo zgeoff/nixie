@@ -598,6 +598,26 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
   });
 });
 
+test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+  await ctx.run(['start']);
+
+  const [copy] = ctx.readUpgradeCopies();
+
+  invariant(copy !== undefined, 'the upgrade left no copy');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(
+      /; nixie starts held, and runs its work again once you resume it$/u,
+    ),
+  });
+});
+
 test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
   const ctx = setupTest();
 
@@ -733,6 +753,21 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
+test("it names the notebook's limits and their defaults in the usage line", async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['grow']);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: [
+      expect.stringMatching(
+        /; NIXIE_NOTEBOOK_MAX_NOTES \(default 250\) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) the most characters of one;/u,
+      ),
+    ],
+  });
+});
+
 test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async () => {
   const ctx = setupTest();
 
@@ -794,7 +829,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id>, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
     ),
   ]);
 });
@@ -878,10 +913,15 @@ test('it sets no allowance for a caller of the host socket', async () => {
   await ctx.writeInstalledStore();
   await ctx.startRunning();
 
-  const asked = await requestAction(ctx.socketPath, fetch, {
-    operation: 'spending.set-allowance',
-    input: { tool: 'web.search', period: 'day', dollars: 5 },
-  });
+  const asked = await requestAction(
+    ctx.socketPath,
+    fetch,
+    {
+      operation: 'spending.set-allowance',
+      input: { tool: 'web.search', period: 'day', dollars: 5 },
+    },
+    5000,
+  );
 
   expect(asked).toStrictEqual({ kind: 'failed', detail: 'this nixie has no such command' });
 });
@@ -916,6 +956,99 @@ test("it refuses a host backup into a relative folder, so the host's working fol
       reason: 'not-absolute',
       detail: 'saved is not an absolute path; name the folder by its absolute path',
     },
+  });
+});
+
+test('it lists the browsers of a running nixie as JSON, and renames one by its session ID', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const served = await ctx.startServed();
+  const device = await served.enrolDevice();
+  const renamed = await ctx.run(['session-label', device.sessionID, 'Hall', 'tablet']);
+
+  const renamedLine = ctx.lines.at(-1);
+
+  const listed = await ctx.run(['sessions']);
+
+  const sessions: unknown = JSON.parse(ctx.lines.at(-1) ?? '');
+
+  expect({ renamed, renamedLine, listed, sessions }).toStrictEqual({
+    renamed: 0,
+    renamedLine: JSON.stringify({ sessionID: device.sessionID, label: 'Hall tablet' }),
+    listed: 0,
+    sessions: [
+      {
+        sessionID: device.sessionID,
+        sessionKind: 'app',
+        deviceName: 'Hall tablet',
+        createdAtMs: expect.any(Number),
+        lastUsedAtMs: expect.any(Number),
+        issuedOn: null,
+        lock: 'open',
+      },
+    ],
+  });
+});
+
+test('it lists no passkey of a new nixie, and removes none it does not hold', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const listed = await ctx.run(['passkeys']);
+  const revoked = await ctx.run(['passkeys', 'revoke', 'missing']);
+
+  expect({ listed, revoked, lines: ctx.lines.slice(-2) }).toStrictEqual({
+    listed: 0,
+    revoked: 1,
+    lines: ['[]', 'refused: No passkey has that ID.'],
+  });
+});
+
+// The host's own capability holds the first two, and no command names them. It holds neither of the
+// next two. The last name is one that a command does run, spelt another way.
+test.each([
+  'devices.sign-out-all',
+  'devices.issue-operator-code',
+  'devices.revoke',
+  'rules.change',
+  'devices.list ',
+])('it refuses %p by name over the host socket, and changes nothing', async (operation) => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const served = await ctx.startServed();
+  const device = await served.enrolDevice();
+
+  const refused = await requestAction(
+    ctx.socketPath,
+    fetch,
+    { operation, input: { sessionID: device.sessionID } },
+    5000,
+  );
+
+  await ctx.run(['sessions']);
+
+  const sessions: unknown = JSON.parse(ctx.lines.at(-1) ?? '');
+
+  expect({ refused, sessions }).toStrictEqual({
+    refused: { kind: 'failed', detail: 'this nixie has no such command' },
+    sessions: [expect.objectContaining({ sessionID: device.sessionID })],
+  });
+});
+
+test('it lists the browsers when a setting is refused, because you may need them to get back in', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['sessions'], { NIXIE_OWNER_ZONE: 'Shed/Upper' });
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 1,
+    line: `refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`,
   });
 });
 
@@ -2798,7 +2931,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
         { part: 'google', isReady: true },
@@ -2846,7 +2979,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
       expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'google', isReady: true },

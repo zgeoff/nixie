@@ -1,75 +1,75 @@
 import { z } from 'zod';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// Only two prompts can hold an override, and a forgotten event gives no shape. So the edits of one
-// override cover each mix of parts and template, and the first writes cover the two common ones.
+// The persona written and edited, one prompt written and forgotten, and one with a part, two parts, a
+// part put back, and a layout, each edit with a reason and without.
 export const INSTRUCTIONS_STORY: StoryPart = {
   feature: 'instructions',
   write: async (nixie) => {
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'task',
-      parts: {},
-      template: 'Plan the surprise party.',
-      base: null,
+      part: 'instructions',
+      version: null,
+      body: 'Plan the surprise party.',
     });
 
     await forgetOnlyPrompt(nixie);
 
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'task',
-      parts: {},
-      template: 'You are {{ task.name }}. Leave the shed tidy.',
-      base: null,
+      part: '_template',
+      version: null,
+      body: 'You are {{ task.name }}. Leave the shed tidy.',
+      reason: 'The shed was left open.',
     });
 
-    await nixie.act('instructions.change', { kind: 'persona', text: 'Be brief.', base: null });
-    await nixie.act('instructions.change', { kind: 'persona', text: 'Be kind.', base: 1 });
+    await nixie.act('instructions.edit', { prompt: 'persona', version: null, body: 'Be brief.' });
 
-    await nixie.act('instructions.change', {
-      kind: 'override',
-      prompt: 'session',
-      parts: { conversation: 'Name each plant in full.' },
-      template: null,
-      base: null,
+    await nixie.act('instructions.edit', {
+      prompt: 'persona',
+      version: 1,
+      changes: [{ find: 'brief', replace: 'kind' }],
+      reason: 'Brief came out as cold.',
     });
 
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'session',
-      parts: { output: 'Write in full sentences.' },
-      template: null,
-      base: 1,
+      part: 'conversation',
+      version: null,
+      body: 'Name each plant in full.',
     });
 
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'session',
-      parts: {},
-      template: null,
-      base: 2,
+      part: 'output',
+      version: 1,
+      append: ' Write in full sentences.',
     });
 
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'session',
-      parts: {},
-      template: '{{ parts.conversation }}{{ parts.safety }}',
-      base: 3,
+      part: 'conversation',
+      version: 2,
+      reset: true,
     });
 
     // Last, so the read gives back an override that holds both.
-    await nixie.act('instructions.change', {
-      kind: 'override',
+    await nixie.act('instructions.edit', {
       prompt: 'session',
-      parts: { conversation: 'Name each plant in full.', output: 'Write in full sentences.' },
-      template: '{{ parts.conversation }}{{ parts.output }}{{ parts.safety }}',
-      base: 4,
+      part: '_template',
+      version: 3,
+      body: '{{ parts.output }}{{ parts.safety }}',
     });
   },
-  reads: [{ operation: 'instructions.read', input: {} }],
-  dataKeys: ['payload.body.parts', 'input.parts'],
+  reads: [
+    { operation: 'instructions.list', input: {} },
+    { operation: 'instructions.read', input: { prompt: 'persona' } },
+    { operation: 'instructions.read', input: { prompt: 'session' } },
+    { operation: 'instructions.read', input: { prompt: 'task' } },
+    { operation: 'instructions.versions', input: { prompt: 'persona' } },
+    { operation: 'instructions.versions', input: { prompt: 'session' } },
+  ],
+  dataKeys: ['payload.body.parts'],
 };
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
@@ -78,7 +78,7 @@ const forgotten = z.object({ erasedEvents: z.int().positive() });
 const activityPage = z.object({ records: z.tuple([changeRecord]) });
 
 // No instructions operation answers with a prompt's ID, so the forget takes it from the record of
-// the change that wrote it. The list of records leaves out a routine read.
+// the edit that wrote it. The list of records leaves out a routine read.
 async function forgetOnlyPrompt(nixie: StoryNixie): Promise<void> {
   const page = await nixie.act('kernel.activity', { newestFirst: true, limit: 1 });
 

@@ -1,6 +1,7 @@
-import type { Harness, LoopOptions, Outage, WriteUpdate } from '@heynixie/agent';
+import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
+import type { LiveFeeds } from '@heynixie/http-surface';
 import type {
   Actor,
   AnyScope,
@@ -124,9 +125,9 @@ export interface NixieHostDeps {
   // install and import need.
   readonly encoder?: Encoder;
 
-  // Gets each step of every thread's running turn, such as the previews the served live stream
-  // carries. Left out, nobody watches.
-  readonly onUpdate?: WriteUpdate;
+  // The open pages of the web client, which get each step of the conversation's running turn and the
+  // working line. Left out, nobody watches.
+  readonly live?: Pick<LiveFeeds, 'watchers' | 'previewsFor' | 'writeTurnPreview'>;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
@@ -201,6 +202,9 @@ export interface NixiePlanOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
+  // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
+  readonly passkeyWindowMinutes?: number;
+
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
 
@@ -216,6 +220,12 @@ export interface NixiePlanOptions {
 
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
+
+  // How many notes the notebook holds, the retired ones too. Left out, it is 250.
+  readonly maxNotes?: number;
+
+  // The most characters one note holds. Left out, it is 50,000.
+  readonly noteChars?: number;
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;

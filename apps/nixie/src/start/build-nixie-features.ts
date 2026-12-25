@@ -65,6 +65,9 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
+    ...(parts.passkeyWindowMinutes === undefined
+      ? {}
+      : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -175,6 +178,7 @@ export function buildNixieFeatures(
     },
     googleStatus: google.statusContext,
     readDeviceName: devices.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -196,6 +200,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   const health = createHealth({

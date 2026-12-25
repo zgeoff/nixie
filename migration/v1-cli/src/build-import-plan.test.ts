@@ -42,10 +42,11 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   };
 
   // Starts the imported store as nixie start does.
-  const startNixie = async () => {
+  const startNixie = async (parts: { readonly origin?: string } = {}) => {
     const started = await startNixieHost(
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
+        ...parts,
         clock,
         ids: systemIDs,
         model,
@@ -83,6 +84,35 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       await nixie.stop({ graceMs: 0 });
 
       nixie = await startNixie();
+    },
+
+    // Stops nixie and starts the same store again, served to browsers at an address.
+    restartAt: async (origin: string) => {
+      await nixie.stop({ graceMs: 0 });
+
+      nixie = await startNixie({ origin });
+    },
+    listPasskeys: () => nixie.you.act('devices.list-passkeys', {}),
+
+    // Taps the passkey that v1 held, in the one signed-in browser.
+    tapV1Passkey: async () => {
+      const purpose = { kind: 'act', operation: 'rules.change', inputDigest: 'a rule' } as const;
+
+      const listed = await nixie.you.act('devices.list', {});
+
+      invariant(listed.kind === 'done', () => `the list of browsers ended ${listed.kind}`);
+
+      const sessionID = listed.value[0]?.sessionID;
+
+      invariant(sessionID !== undefined, 'no browser is signed in');
+
+      const asked = await nixie.devices.taps.ask({ sessionID, purpose });
+
+      invariant(asked.kind === 'asked', () => `no tap was asked for: ${asked.kind}`);
+
+      const evidence = await copy.authenticator.assert(asked.options);
+
+      return nixie.devices.taps.verify({ sessionID, purpose, evidence });
     },
     readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
@@ -306,6 +336,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('tasks.create', { name, brief: `${name}.` }),
+    readRecordAsAssistant: () =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['threads.read'], {
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
+        })
+        .act('threads.read', {}),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -828,6 +864,22 @@ test.each([
   },
 );
 
+test('it refuses the assistant the read of earlier messages that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'no-log', outcome: 'deny', tools: ['log.read'] }],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const read = await ctx.readRecordAsAssistant();
+
+  expect({ report: ctx.outcome.manifest.conversions['rules'], read }).toMatchObject({
+    report: { applied: [{ what: 'v1 rule no-log' }] },
+    read: { kind: 'denied' },
+  });
+});
+
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
   const ctx = await setupTest({
     rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
@@ -883,6 +935,48 @@ test('it signs a device in with that code, unasked, on an imported store', async
   expect(enrolled).toMatchObject({
     kind: 'done',
     value: { kind: 'enrolled', sessionID: expect.any(String) },
+  });
+});
+
+test('it lists a v1 passkey under its ID, with its name and its times', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.listPasskeys();
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [{ type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' }],
+    value: [
+      {
+        passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
+        label: 'Shed laptop',
+        isSynced: false,
+        allowedBy: 'host-code',
+        addedAtMs: ctx.fixture.startsAtMs - 86_400_000,
+        lastUsedAtMs: ctx.fixture.startsAtMs - 3_600_000,
+        endedAtMs: null,
+        neededFor: [],
+      },
+    ],
+  });
+});
+
+test('it takes a tap of a v1 passkey while nixie keeps its address', async () => {
+  const ctx = await setupTest();
+
+  await ctx.restartAt('https://nixie.example');
+
+  const issued = await ctx.issueOperatorCode();
+
+  invariant(issued.kind === 'done', 'the host issued no code');
+
+  await ctx.enrol(issued.value.code);
+
+  const tapped = await ctx.tapV1Passkey();
+
+  expect(tapped).toMatchObject({
+    kind: 'tapped',
+    passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
   });
 });
 
@@ -1302,8 +1396,11 @@ test.each([
       'google.mail-label',
       'threads.wait',
       'notebook.edit',
+      'notebook.edit-checklist',
       'notebook.link',
       'notebook.retire',
+      'notebook.unlink',
+      'notebook.restore',
       'notebook.write',
       'kernel.withdraw',
       'rules.propose-mandate',
@@ -1341,6 +1438,7 @@ test.each([
     'deny' as const,
     'read',
     [
+      'threads.read',
       'google.calendar-list',
       'google.calendar-list-events',
       'google.calendar-read-event',
@@ -1353,9 +1451,11 @@ test.each([
       'threads.list-waits',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1363,6 +1463,7 @@ test.each([
       'skills.read',
       'tasks.list',
       'time.now',
+      'agent.read-results',
       'notebook.list',
     ],
   ],
@@ -1371,6 +1472,7 @@ test.each([
     'allow' as const,
     'read',
     [
+      'threads.read',
       'google.calendar-list',
       'google.calendar-list-events',
       'google.calendar-read-event',
@@ -1383,9 +1485,11 @@ test.each([
       'threads.list-waits',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1791,7 +1895,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
 
   expect(free.toSorted()).toStrictEqual([
     'agent.interrupt',
-    'agent.read-results',
     'agent.transcript',
     'agent.turns',
     'backups.read',
@@ -1828,8 +1931,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'google.turn-off',
     'google.turn-on',
     'health.read',
-    'instructions.change',
+    'instructions.edit',
+    'instructions.list',
     'instructions.read',
+    'instructions.versions',
     'kernel.activity',
     'kernel.actors',
     'kernel.answer',
@@ -1856,6 +1961,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.read-copy',
     'models.read-sign-in',
     'models.set-model',
+    'notebook.list-linking',
+    'notebook.open-private',
     'places.lift-block',
     'places.mark',
     'places.rename',
@@ -1886,7 +1993,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
-    'threads.read',
     'threads.read-restored',
     'vault.add-lock-copy',
     'vault.read-lock',

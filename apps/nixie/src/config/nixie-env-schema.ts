@@ -41,6 +41,15 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const maxNotes = buildSetting('must be how many notes the notebook holds, such as 250', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const noteChars = buildSetting(
+  'must be the most characters one note holds, such as 50000',
+  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
@@ -61,7 +70,11 @@ const tokens = buildSetting('must be a whole number of tokens, or 0', (value) =>
   parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
 );
 
-const daysOrZero = buildSetting('must be a number of days, or 0', (value) =>
+const count = buildSetting('must be a whole number above 0', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const days = buildSetting('must be a number of days, or 0', (value) =>
   parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
 );
 
@@ -108,11 +121,21 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
-const approvals = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const displayCurrency = buildSetting(
+  'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
+);
+
+const ratesURL = buildSetting(
+  'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
+);
+
+const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
-const days = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
+const wholeDays = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
   parseWholeNumber(value, 1, 36_500),
 );
 
@@ -129,10 +152,6 @@ const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00
   /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(value) ? value : null,
 );
 
-const count = buildSetting('must be a whole number, 1 or more', (value) =>
-  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
-);
-
 const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
   parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
 );
@@ -146,22 +165,15 @@ const searchURL = buildSetting(
   (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
 );
 
-const displayCurrency = buildSetting(
-  'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
-  (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
-);
-
-const ratesURL = buildSetting(
-  'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
-  (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
-);
-
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
+  NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
+  NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_LISTEN: listen,
@@ -186,7 +198,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_WITHIN: network,
   NIXIE_MODEL_SEES_PICTURES: yesOrNo,
   NIXIE_HOME_MODELS: homeModels,
-  NIXIE_KEY_WARN_DAYS: daysOrZero,
+  NIXIE_KEY_WARN_DAYS: days,
   NIXIE_COMPACTION_THRESHOLD: share,
   NIXIE_COMPACTION_HEADS_UP: share,
   NIXIE_COMPACTION_SUMMARY_TOKENS: summaryTokens,
@@ -200,17 +212,17 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
-  NIXIE_PROPOSED_RULES_APPROVALS: approvals,
-  NIXIE_PROPOSED_RULES_WINDOW_DAYS: days,
-  NIXIE_PROPOSED_RULES_QUIET_DAYS: days,
+  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,
   NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
   NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
   NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
-  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_WEB_FETCH_BODY_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
@@ -231,9 +243,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_GOOGLE_BREAK_NOTICE: duration,
   NIXIE_WAKE_RULES_WINDOW: duration,
   NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
-  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

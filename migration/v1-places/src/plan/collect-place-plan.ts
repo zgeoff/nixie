@@ -1,17 +1,13 @@
-import type { JsonObject } from '@heynixie/events';
 import type { PlaceAddedBy } from '@heynixie/places';
 import type {
   Excluded,
   PlacePlan,
   PlannedPlace,
   Refusal,
-  V1BlockRuleChange,
   V1PlaceRecord,
   V1PlaceRow,
   V1PlaceSource,
 } from '../types.ts';
-import { buildLeftOutPayload } from './build-left-out-payload.ts';
-import { buildRuleChangePayload, isKnownReason } from './build-rule-change-payload.ts';
 import { collectV1Blocks } from './collect-v1-blocks.ts';
 import type { V1Block } from './collect-v1-blocks.ts';
 import { resolveV1Entry } from './resolve-v1-entry.ts';
@@ -105,24 +101,12 @@ export function collectPlacePlan(source: V1PlaceSource): PlacePlan {
     .filter((block) => !members.has(block.text))
     .map((block) => buildUnlisted(block, source.headAtMs, sequences.get(block.text) ?? []));
 
-  const places = [...listed, ...unlisted].toSorted((left, right) => left.atMs - right.atMs);
-  const leftOut = collectLeftOutPayloads(source.records, places);
-
   return {
-    places,
-    historyPayloads: new Map([
-      ...leftOut,
-      ...source.blockRuleChanges.map(
-        (change) => [change.sequence, buildRuleChangePayload(change)] as const,
-      ),
-    ]),
-    hasOldBlocks: source.blockRuleChanges.length > 0 || source.blockRules.length > 0,
+    places: [...listed, ...unlisted].toSorted((left, right) => left.atMs - right.atMs),
+    hasBlockRuleChanges: source.hasBlockRuleChanges,
+    hasOldBlocks: source.hasBlockRuleChanges || source.blockRules.length > 0,
     refusals: [...refusals, ...blocked.refusals],
-    excluded: [
-      ...collectExcluded(reasons, source.removalCount),
-      ...collectLeftOutWords(leftOut.size),
-      ...collectRuleChangeParts(source.blockRuleChanges),
-    ],
+    excluded: collectExcluded(reasons, source.removalCount),
   };
 }
 
@@ -224,25 +208,6 @@ function buildUnlisted(
   };
 }
 
-// The records that name no place that comes in, and so would keep words that nothing could forget.
-function collectLeftOutPayloads(
-  records: readonly V1PlaceRecord[],
-  places: readonly PlannedPlace[],
-): ReadonlyMap<number, JsonObject> {
-  const tied = new Set(places.flatMap((place) => place.sequences));
-  const payloads = new Map<number, JsonObject>();
-
-  for (const record of records) {
-    const payload = tied.has(record.sequence) ? null : buildLeftOutPayload(record);
-
-    if (payload !== null) {
-      payloads.set(record.sequence, payload);
-    }
-  }
-
-  return payloads;
-}
-
 function collectExcluded(reasons: readonly string[], removalCount: number): readonly Excluded[] {
   const places = [...Map.groupBy(reasons, (reason) => reason)].map(([reason, rows]) => ({
     table: 'places',
@@ -260,36 +225,4 @@ function collectExcluded(reasons: readonly string[], removalCount: number): read
           reason: 'the removal of a place, which stays out with it',
         },
       ];
-}
-
-function collectLeftOutWords(rows: number): readonly Excluded[] {
-  return rows === 0
-    ? []
-    : [
-        {
-          table: 'records',
-          rows,
-          reason:
-            "the words in an old record of a place that doesn't come in, because no forget could reach them; the record stays, and says what happened and when",
-        },
-      ];
-}
-
-// What the history loses of v1's changes to its block rules. Each record stays, so none of these
-// rows is left out whole.
-function collectRuleChangeParts(changes: readonly V1BlockRuleChange[]): readonly Excluded[] {
-  return [
-    {
-      table: 'records',
-      rows: changes.filter((change) => change.hasRule).length,
-      reason:
-        'the list in a change to a rule of blocked places, which places alone keeps, so that a forget reaches it; the record stays, and says who changed the rule and when',
-    },
-    {
-      table: 'records',
-      rows: changes.filter((change) => !isKnownReason(change.reason)).length,
-      reason:
-        'the reason in a change to a rule of blocked places, when it is not one of the two that v1 gives for a place added or removed; it could name a place',
-    },
-  ].filter((entry) => entry.rows > 0);
 }

@@ -67,13 +67,27 @@ export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 // What a host command does to the places you know, as a rule's effects.
 export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
 
-// What the host's commands do with rules, cards and mandates, as a rule's effects.
-export const HOST_RULE_OPERATIONS = [
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
   'rules.list-standing',
   'rules.end-mandate',
   'kernel.questions',
   'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
+  'places.list',
+  ...HOST_PLACE_OPERATIONS,
+  'spending.read',
+  'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
 // What sign-in does, as a rule's effects, before a client has a session.
@@ -87,6 +101,9 @@ export const PAID_TOOLS = {
   'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
   'calls.minute': { label: 'Calls', day: 5, month: 50 },
 } as const;
+
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
 // The settings of the rules and the approvals that a deployment leaves out.
 export const RULE_SETTINGS = {
@@ -108,15 +125,12 @@ export const WAKE_SETTINGS = {
   replyExpiryMs: 7 * 24 * 60 * 60 * 1000,
 } as const satisfies WakeSettings;
 
-// Where the rate of the second currency comes from until you name another site.
-export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
-
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.
 export const LONG_QUESTIONS = {
   skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
   ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
-  prompt: ['instructions.change'],
+  prompt: ['instructions.edit'],
 } as const satisfies Partial<
   Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
 >;

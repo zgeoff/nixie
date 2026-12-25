@@ -18,9 +18,9 @@ interface TapSource {
   readonly isPresent: ConsentOptions['isPresent'];
 }
 
-// The host issues sign-in codes, marks places known and answers a card by rule alone, because nobody
-// is there to ask. Its answer counts as a recent tap, so only a card that takes a fresh one waits for
-// your browser.
+// One tap covers the next ten minutes. The host issues sign-in codes, marks places known and answers
+// cards by rule alone, because nobody is there to ask. Its answer counts as a recent tap, so only a
+// card that takes a fresh one waits for your browser.
 export function buildNixieConsent(
   actors: Actors,
   taps: TapSource,

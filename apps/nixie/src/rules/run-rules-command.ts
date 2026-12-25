@@ -1,8 +1,8 @@
-import type { ActAnswer, HostAction } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { HOST_ACTIONS } from '../host/constants.ts';
+import type { HOST_ACTIONS } from '../start/constants.ts';
 import type { RulesArgs, RulesCommandName } from './parse-rules-args.ts';
 import { toRulesListing } from './to-rules-listing.ts';
 
@@ -12,7 +12,7 @@ export interface RulesCommand {
   readonly print: (line: string) => void;
 
   // Asks the nixie that runs beside the socket to act as the host.
-  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<ActAnswer>>;
+  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<HostActionAnswer>>;
 }
 
 type Outcome =

@@ -111,8 +111,6 @@ interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>; // ties an old record to its copy
-  // what the history keeps of each old record whose words a later forget couldn't reach
-  readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>; // old events
   readonly convert?: (source: V1Source, session: ConversionSession) => Promise<ConversionReport>;
   readonly verify: (source: V1Source, target: StagedStore) => Promise<readonly Mismatch[]>;
@@ -187,8 +185,8 @@ doesn't know stays in the history, and the report lists it too.
 | Kept keys                                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
 | Google's sign-ins                                             | `secrets.importKept`, then old events of each account under its v1 ID. An account waits for you to sign in again, and one that was off stays off                    | built                                              |
 | The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
-| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                                     | with the vault                                     |
-| Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                                             | to build                                           |
+| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                      | with the vault                                     |
+| Passkeys                                                      | old events of the devices service, with their public keys, their v1 IDs and the address each was made at. Each one works only while nixie keeps that address        | built                                              |
 | Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
@@ -225,16 +223,10 @@ The gaps in the importers that exist:
   with the fact, as in [memory](memory.md).
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item
   of a list.
-- The definitions importer drops your words for the summary. Bring them over as the prompt
-  `compaction` of [instructions](instructions.md).
-- It writes a whole prompt with `instructions.change`. That becomes `instructions.edit`, which takes
-  one part, so a prompt with several parts is several edits, each with the version from the last
-  one.
-- It leaves out each skill that v1 kept from the conversation, and a task that names one loses it.
-  Write the skill as well, then call `skills.switch` with `isOn: false`, as in [skills](skills.md).
-- It runs after the tasks importer. Run it before, because `tasks.create` refuses a skill that it
-  doesn't know. In a task's list, `devices:widgets` becomes `screens:widgets`, which comes with
-  [wall screens](wall-screens.md).
+- The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
+- It runs after the tasks importer. When you bring over the skills that a task names, run it before,
+  because the design of `tasks.create` refuses a skill that it doesn't know. Write `devices:widgets`
+  in a task's list as `screens:widgets`, which comes with [wall screens](wall-screens.md).
 
 Bring the vault over in one write, in this order. `importLocks` takes the locks and returns the IDs
 of their keys, and `importKept` takes the values and names those keys as `sealed.keyID`. The

@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/v1-devices",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's passkeys",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/devices": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/v1-import": "workspace:*"
+  },
+  "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

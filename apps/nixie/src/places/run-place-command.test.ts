@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HostAction } from '@heynixie/contract/host';
 import { readSocketPath, requestAction } from '@heynixie/local-server';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -71,8 +72,8 @@ async function setupTest() {
       });
     },
     run,
-    act: (operation: string, input: Readonly<Record<string, unknown>>) =>
-      requestAction(readSocketPath(installed.dataPath), fetch, { operation, input }),
+    act: (operation: string, input: HostAction['input']) =>
+      requestAction(readSocketPath(installed.dataPath), fetch, { operation, input }, 60_000),
     places: async (...args: readonly string[]) => {
       const ran = await run(['places', ...args]);
 

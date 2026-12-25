@@ -1,16 +1,24 @@
-import type { ActAnswer, HostAction } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import { isOneOf } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { HOST_ACTIONS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
-import { HOST_ACTIONS } from './constants.ts';
+
+const refusalSchema = z.object({ code: z.string() });
+
+// what a refusal that brings no sentence means, by its code
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  missing: 'nothing has that ID',
+  ended: 'it has already ended',
+};
 
 // Runs one of the operations behind a host command as the host's own actor, so the rules judge it. A
 // name behind none of them gives null, though the host's capability may reach it.
 export async function runHostAction(
   hostCommands: Pick<NixieHost['hostCommands'], 'actByName'>,
   action: HostAction,
-): Promise<ActAnswer | null> {
+): Promise<HostActionAnswer | null> {
   const operation = action.operation;
 
   if (!isOneOf(operation, HOST_ACTIONS)) {
@@ -21,10 +29,19 @@ export async function runHostAction(
 
   return (
     match(result)
-      .returnType<ActAnswer>()
-      .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.value }))
+      .returnType<HostActionAnswer>()
+      .with({ kind: 'done' }, (done) => ({ kind: 'done', value: toJSONValue(done.value) }))
       .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
-      .with({ kind: 'refused' }, (refused) => describeRefusal(refused.refusal, refused.sentence))
+      .with({ kind: 'refused' }, (refused) => {
+        const code = refusalSchema.safeParse(refused.refusal).data?.code;
+        const words = code === undefined ? undefined : REFUSAL_WORDS[code];
+
+        return {
+          kind: 'refused',
+          reason: code ?? 'refused',
+          detail: refused.sentence ?? words ?? JSON.stringify(refused.refusal),
+        };
+      })
       .with({ kind: 'denied' }, (denied) => ({
         kind: 'refused',
         reason: 'denied',
@@ -72,23 +89,11 @@ export async function runHostAction(
   );
 }
 
-const codedRefusal = z.object({ code: z.string() });
+// A field that holds undefined goes, because JSON can't carry one.
+function toJSONValue(value: unknown): z.output<ReturnType<typeof z.json>> {
+  const text = JSON.stringify(value ?? null);
 
-// What each refusal that comes with no sentence of its own means, by its code.
-const REFUSAL_WORDS: Readonly<Record<string, string>> = {
-  missing: 'nothing has that ID',
-  ended: 'it has already ended',
-};
-
-function describeRefusal(refusal: unknown, sentence: string | undefined): ActAnswer {
-  const code = codedRefusal.safeParse(refusal).data?.code;
-  const words = code === undefined ? undefined : REFUSAL_WORDS[code];
-
-  return {
-    kind: 'refused',
-    reason: code ?? 'refused',
-    detail: sentence ?? words ?? JSON.stringify(refusal),
-  };
+  return z.json().parse(JSON.parse(text));
 }
 
 type SentOutcome = Extract<
@@ -96,10 +101,10 @@ type SentOutcome = Extract<
   { kind: 'sent' }
 >['outcome'];
 
-function toSentAnswer(outcome: SentOutcome): ActAnswer {
+function toSentAnswer(outcome: SentOutcome): HostActionAnswer {
   return match(outcome)
-    .returnType<ActAnswer>()
-    .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.sent }))
+    .returnType<HostActionAnswer>()
+    .with({ kind: 'done' }, (done) => ({ kind: 'done', value: toJSONValue(done.sent) }))
     .with({ kind: P.union('failed', 'abandoned'), mayHaveGone: true }, () => ({
       kind: 'unfinished',
       detail:

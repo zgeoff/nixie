@@ -10,7 +10,7 @@ test.each([
     'refused: The shed is locked.',
   ],
   [
-    { kind: 'refused', reason: 'missing', detail: 'No shed \u001B[2J\u009B2J\nhere.' },
+    { kind: 'refused', reason: 'locked', detail: 'No shed \u001B[2J\u009B2J\nhere.' },
     1,
     String.raw`refused: No shed \u001b[2J\u009b2J\u000ahere.`,
   ],

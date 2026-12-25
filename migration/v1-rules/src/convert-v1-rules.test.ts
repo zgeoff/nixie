@@ -161,6 +161,42 @@ test('it names a renamed v1 tool by its v2 operation', () => {
   ]);
 });
 
+test.each([
+  {
+    outcome: 'deny',
+    effects: ['threads.read', 'agent.read-results'],
+    attention: [
+      "v1's log.read showed what tools returned too, so the rule holds agent.read-results too",
+    ],
+  },
+  {
+    outcome: 'ask',
+    effects: ['threads.read', 'agent.read-results'],
+    attention: [
+      "v1's log.read showed what tools returned too, so the rule holds agent.read-results too",
+    ],
+  },
+  { outcome: 'allow', effects: ['threads.read'], attention: [] },
+])('it gives a v1 $outcome on log.read the reads that v2 does its work with', (row) => {
+  const source = buildMockV1RuleSource([
+    { id: 'the-log', outcome: row.outcome, tools: ['log.read'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['threads.read', []],
+      ['agent.read-results', []],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    {
+      input: { body: { ruling: row.outcome, effects: row.effects } },
+      attention: row.attention,
+    },
+  ]);
+});
+
 test('it lists a deny that names only tools v2 does not have as matching nothing', () => {
   const source = buildMockV1RuleSource([
     { id: 'no-folds', outcome: 'deny', tools: ['memory.set_fold'] },
@@ -291,6 +327,81 @@ test('it leaves a hold on task messages to the operations v2 has installed', () 
 
   expect(convertV1Rules(source, context).changes).toMatchObject([
     { input: { body: { effects: ['tasks.message'] } } },
+  ]);
+});
+
+test.each([
+  ['after', 't*'],
+  ['from', '2027*'],
+  ['include', 'tools'],
+  ['to', '2027*'],
+])(
+  "it lets go of a deny's check on the %s of log.read, which takes other values in v2, and says so",
+  (arg, value) => {
+    const source = buildMockV1RuleSource([
+      {
+        id: 'no-log',
+        outcome: 'deny',
+        tools: ['log.read'],
+        checks: [{ arg, op: 'matches', value }],
+      },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([['threads.read', []]]),
+      arguments: new Map([['threads.read', new Set([arg])]]),
+    });
+
+    const changes = convertV1Rules(source, context).changes;
+
+    expect(
+      changes.map((change) => ({
+        body: change.input.kind === 'write' ? change.input.body : null,
+        attention: change.attention,
+      })),
+    ).toStrictEqual([
+      {
+        body: { name: 'no-log', ruling: 'deny', actors: ['assistant'], effects: ['threads.read'] },
+        attention: [
+          `v1's check on ${arg} reads an argument that takes other values in v2, so the rule now holds every such call`,
+        ],
+      },
+    ]);
+  },
+);
+
+test('it keeps out an allow that checks the start time of log.read, which v2 judges as a number', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'one-day',
+      outcome: 'allow',
+      tools: ['log.read'],
+      checks: [{ arg: 'from', op: 'eq', value: 1_801_440_000_000 }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([['threads.read', []]]),
+    arguments: new Map([['threads.read', new Set(['from'])]]),
+  });
+
+  expect(convertV1Rules(source, context)).toMatchObject({
+    changes: [],
+    unrepresentable: [
+      { v1RuleID: 'one-day', reason: 'it checks from, which takes other values in v2' },
+    ],
+  });
+});
+
+test('it holds the list of tasks for a deny on the list of their runs, since it shows the newest report', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-runs', outcome: 'deny', tools: ['task.list_runs'] },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['tasks.list', []]]) });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'deny', effects: ['tasks.list'] } } },
   ]);
 });
 

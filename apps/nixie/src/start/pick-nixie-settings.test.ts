@@ -184,6 +184,19 @@ test('it starts with the second currency and where its rate comes from', () => {
   });
 });
 
+test('it starts with how many minutes one passkey tap covers', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_PASSKEY_WINDOW_MINUTES: '3',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { passkeyWindowMinutes: 3 } });
+});
+
 test('it starts with the files folder set, so the files keep their bytes there', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -291,6 +304,23 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       web: { limits: {}, search: {} },
       ownerName: 'Robin Ashgrove',
     },
+  });
+});
+
+test("it passes the notebook's limits on to a start", () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTEBOOK_MAX_NOTES: '400',
+      NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { maxNotes: 400, noteChars: 20_000 },
   });
 });
 

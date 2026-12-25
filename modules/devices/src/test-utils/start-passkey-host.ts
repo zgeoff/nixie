@@ -7,6 +7,7 @@ import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { createDevices } from '../create-devices.ts';
 import type {
   DeviceOperations,
+  DevicesOptions,
   DevicesService,
   PasskeyAddition,
   PasskeyPort,
@@ -24,7 +25,10 @@ const OWNER = { id: 'owner', label: 'Owner' };
 
 // A host with the devices service alone, served at one address, with helpers that throw unless the
 // call ends as the happy path.
-export async function startPasskeyHost(origin = 'https://nixie.example') {
+export async function startPasskeyHost(
+  origin = 'https://nixie.example',
+  settings: Pick<DevicesOptions, 'passkeyWindowMinutes'> = {},
+) {
   const lockedByHand: string[] = [];
 
   // What another service heard in the write of each passkey, with how the passkey stood in that write.
@@ -38,6 +42,7 @@ export async function startPasskeyHost(origin = 'https://nixie.example') {
 
   const create = (address: string): DevicesService & PasskeyReads =>
     createDevices({
+      ...settings,
       passkeyHooks: {
         onAdded: async (wired: WiredTx, added: PasskeyAddition) => {
           const isLive = await device.isPasskeyLive(wired, added.passkeyID);

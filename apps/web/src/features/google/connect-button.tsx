@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
-import { useFreshPress } from '../../system/act/use-fresh-press.ts';
+import { useSecretPress } from '../../system/act/use-secret-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -19,7 +19,7 @@ export interface ConnectButtonProps {
 // you leave, because the return from Google takes no press of yours. The address of Google's page is a
 // secret, so nixie keeps no copy of it.
 export function ConnectButton(props: ConnectButtonProps): ReactNode {
-  const press = useFreshPress('google.connect');
+  const press = useSecretPress('google.connect');
 
   const connect = useMutation({
     mutationFn: () => runOperation(press, props.input),

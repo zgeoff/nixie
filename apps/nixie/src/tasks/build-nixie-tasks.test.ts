@@ -815,13 +815,18 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_restore',
       'memory_retire',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
@@ -856,13 +861,18 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_restore',
       'memory_retire',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
@@ -894,6 +904,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_look',
       'files_send',
       'google_list_accounts',
+      'instructions_edit',
+      'instructions_list',
+      'instructions_read',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -904,13 +917,18 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
@@ -1300,8 +1318,8 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'log_read',
     'memory_edit',
     'memory_remember',
-    'notebook_find',
-    'notebook_list',
+    'notebook_edit',
+    'notebook_write',
     'reminders_edit',
     'reminders_set',
     'reminders_snooze',
@@ -1360,7 +1378,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     conversation: {
       name: 'notebook_write',
       isError: false,
-      text: expect.stringContaining('"kind":"written"'),
+      text: expect.stringContaining('"version":1'),
     },
   });
 });
@@ -1412,7 +1430,7 @@ test("it judges each task's run by your rule for that one task, so the same call
       isError: true,
       text: "Your human's rule `no fern notes` refuses this call, so it did not run.",
     },
-    roses: { isError: false, text: expect.stringContaining('"kind":"written"') },
+    roses: { isError: false, text: expect.stringContaining('"version":1') },
   });
 });
 
@@ -2222,5 +2240,33 @@ test("it reports a failed task with the provider's own error fenced as outside t
     heard: expect.stringMatching(
       /^(?![\s\S]*again)[\s\S]*The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/iu,
     ),
+  });
+});
+
+test('it lists a mandate that waits when the assistant asks for rule changes, as the tool says', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'rules_propose_mandate',
+          input: { title: 'Water the beds', rules: [{ ruling: 'allow', effects: ['notebook.*'] }] },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'proposals_list', input: { family: 'rule_change' } }] },
+    { text: 'It waits for you.' },
+  ]);
+
+  await ctx.post('May you write notes today?');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(3);
+  });
+
+  const waiting = await ctx.readOpenQuestionCount();
+
+  expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
+    waiting: 1,
+    listed: expect.stringContaining('Water the beds'),
   });
 });

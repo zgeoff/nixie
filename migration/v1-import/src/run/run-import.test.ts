@@ -280,26 +280,6 @@ test('it refuses a history reference for a sequence v1 never wrote', async () =>
   expect(outcome).toMatchObject({ kind: 'refused', code: 'staging-failed' });
 });
 
-test.each([
-  { case: 'a sequence v1 never wrote', importers: 1, sequence: 99 },
-  { case: 'a record that another importer gives one for', importers: 2, sequence: 2 },
-])('it refuses a history payload for $case', async (entry) => {
-  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
-
-  const replacing = Array.from({ length: entry.importers }, (_, index) => ({
-    name: `synthetic-${String(index)}`,
-    tables: [],
-    check: () => Promise.resolve([]),
-    historyPayloads: () => Promise.resolve(new Map([[entry.sequence, { note: 'SYNTH' }]])),
-    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
-    verify: () => Promise.resolve([]),
-  }));
-
-  const outcome = await runImport(ctx.options, replacing, createTestTarget());
-
-  expect(outcome).toMatchObject({ kind: 'refused', code: 'staging-failed' });
-});
-
 test('it refuses a deployment key that opens no record, and writes nothing', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(8)).toString('base64'));
   const outcome = await runImport(ctx.options, [], createTestTarget());

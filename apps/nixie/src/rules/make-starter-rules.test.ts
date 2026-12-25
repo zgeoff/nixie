@@ -224,6 +224,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
+    'devices.revoke-passkey': { passkeyID: 'passkey-1' },
     'rules.list': {},
     'rules.list-standing': {},
     'rules.end-mandate': { mandate: 'man_4k2' },

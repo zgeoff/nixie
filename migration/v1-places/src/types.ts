@@ -1,4 +1,3 @@
-import type { JsonObject } from '@heynixie/events';
 import type { PlaceAddedBy, PlaceAddedClear, PlaceLevel } from '@heynixie/places';
 
 // One row of v1's directory, with its removal joined in.
@@ -33,9 +32,6 @@ export interface V1PlaceRecord {
   // null when only a sealed part named the place, and v1 no longer has its key
   readonly placeID: string | null;
 
-  // the part in clear, which holds the domain and the name of a site or a mail domain
-  readonly payload: Readonly<Record<string, unknown>>;
-
   // the opened sealed part, or null when there is none or its key is gone
   readonly fields: Readonly<Record<string, unknown>> | null;
 }
@@ -51,24 +47,14 @@ export interface V1BlockRule {
   readonly changedAtMs: number | null;
 }
 
-// A record of a change to one of the two block rules, whether the rule is still in force or not.
-export interface V1BlockRuleChange {
-  readonly sequence: number;
-  readonly changeID: string;
-  readonly ruleID: string;
-  readonly changedBy: 'owner' | 'nixie';
-  readonly reason: string;
-
-  // whether the record holds the rule as it then was; a removal of the rule holds none
-  readonly hasRule: boolean;
-}
-
 export interface V1PlaceSource {
   readonly rows: readonly V1PlaceRow[];
   readonly removalCount: number;
   readonly records: readonly V1PlaceRecord[];
   readonly blockRules: readonly V1BlockRule[];
-  readonly blockRuleChanges: readonly V1BlockRuleChange[];
+
+  // whether v1 has a record of a change to one of the two block rules, in force or not
+  readonly hasBlockRuleChanges: boolean;
   readonly headAtMs: number;
 }
 
@@ -103,9 +89,8 @@ export interface PlacePlan {
   // the oldest first
   readonly places: readonly PlannedPlace[];
 
-  // All that the history keeps of each change to a block rule, and of each record that holds words of a
-  // place that doesn't come in, by the sequence of the v1 record.
-  readonly historyPayloads: ReadonlyMap<number, JsonObject>;
+  // whether the history keeps a list of blocked places in an old record of a rule
+  readonly hasBlockRuleChanges: boolean;
 
   // whether an answer in an old conversation may name a place that v1 blocked
   readonly hasOldBlocks: boolean;

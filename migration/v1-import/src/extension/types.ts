@@ -1,4 +1,4 @@
-import type { EventLog, JsonObject, Reference } from '@heynixie/events';
+import type { EventLog, Reference } from '@heynixie/events';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { V1Value } from '../source/types.ts';
 
@@ -175,11 +175,6 @@ export interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
-
-  // Before history is written: all that a v1 record's history event keeps of its content, by v1
-  // sequence. It stands in place of v1's payload, and of its sealed fields, attachments, decision and
-  // action hash. Use it for words that a v2 item alone should keep, so a forget of the item reaches them.
-  readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
 
   // Writes the feature's state as events through `importEvents`, in the staged store.
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>;

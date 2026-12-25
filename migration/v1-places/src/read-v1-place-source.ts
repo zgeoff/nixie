@@ -2,13 +2,7 @@ import type { V1Source } from '@heynixie/v1-import/extension';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { V1_BLOCK_RULE_IDS } from './constants.ts';
-import type {
-  V1BlockRule,
-  V1BlockRuleChange,
-  V1PlaceRecord,
-  V1PlaceRow,
-  V1PlaceSource,
-} from './types.ts';
+import type { V1BlockRule, V1PlaceRecord, V1PlaceRow, V1PlaceSource } from './types.ts';
 
 const tableRow = z.object({ name: z.string() });
 const countRow = z.object({ count: z.int() });
@@ -33,7 +27,7 @@ export async function readV1PlaceSource(source: V1Source): Promise<V1PlaceSource
 
     // With a directory and no rules table, the read throws, because the blocks would be lost.
     blockRules: hasPlaces || tables.has('rules') ? readBlockRules(source) : [],
-    blockRuleChanges: readBlockRuleChanges(source),
+    hasBlockRuleChanges: hasBlockRuleChanges(source),
     headAtMs: source.head.recordedAtMs,
   };
 }
@@ -116,7 +110,6 @@ async function readRecords(source: V1Source): Promise<readonly V1PlaceRecord[]> 
         pickText(payload, 'placeID') ??
         pickText(payload, 'contactID') ??
         pickText(fields, 'placeID'),
-      payload,
       fields,
     });
   }
@@ -181,42 +174,15 @@ function readBlockRules(source: V1Source): readonly V1BlockRule[] {
     });
 }
 
-const changeRow = z.object({ sequence: z.int(), payload: z.string() });
-const anyRuleChange = z.object({ ruleID: z.string() });
+const changeRow = z.object({ payload: z.string() });
+const ruleChange = z.object({ ruleID: z.string() });
 
-const blockRuleChange = z.object({
-  changeID: z.string(),
-  ruleID: z.string(),
-  ruleHash: z.string().nullable(),
-  sentence: z.string().nullable(),
-  changedBy: z.enum(['owner', 'nixie']),
-  reason: z.string(),
-});
-
-// Every change to a block rule that v1 ever recorded, without the list that each one holds.
-function readBlockRuleChanges(source: V1Source): readonly V1BlockRuleChange[] {
+function hasBlockRuleChanges(source: V1Source): boolean {
   return source
-    .all(
-      `SELECT sequence, payload FROM records
-        WHERE kind = 'rules.runtime_changed'
-        ORDER BY sequence`,
-    )
-    .map((value) => {
-      const row = changeRow.parse(value);
+    .all("SELECT payload FROM records WHERE kind = 'rules.runtime_changed'")
+    .some((value) => {
+      const change = ruleChange.parse(parseRecord(changeRow.parse(value).payload));
 
-      return { sequence: row.sequence, payload: parseRecord(row.payload) };
-    })
-    .filter((row) => isOneOf(anyRuleChange.parse(row.payload).ruleID, V1_BLOCK_RULE_IDS))
-    .map((row) => {
-      const change = blockRuleChange.parse(row.payload);
-
-      return {
-        sequence: row.sequence,
-        changeID: change.changeID,
-        ruleID: change.ruleID,
-        changedBy: change.changedBy,
-        reason: change.reason,
-        hasRule: change.ruleHash !== null || change.sentence !== null,
-      };
+      return isOneOf(change.ruleID, V1_BLOCK_RULE_IDS);
     });
 }

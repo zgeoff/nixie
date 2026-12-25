@@ -46,6 +46,9 @@ const proposedPlaceSchema = z.strictObject({
   why: z.string().min(1),
 });
 
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
+
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
   body: z.string().min(1),
@@ -53,6 +56,18 @@ const writtenNotesSchema = z.strictObject({
   // the second note is private, and links to the first
   privateTitle: z.string().min(1),
   privateBody: z.string().min(1),
+});
+
+const failedSetSchema = z.strictObject({ set: z.int(), failure: z.string() });
+
+// a snapshot in storage, as the job's own list tells of it. The job didn't make one with nulls
+const storedBackupSchema = z.strictObject({
+  repository: z.enum(['data', 'key']),
+  snapshotID: z.string(),
+  time: z.string(),
+  set: z.int().nullable(),
+  why: z.string().nullable(),
+  publish: z.int().nullable(),
 });
 
 // 100 years, which keeps the due time a date that JavaScript can write
@@ -64,6 +79,14 @@ const modelSchema = z.enum(['real', 'scripted']);
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
+});
 
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
@@ -163,6 +186,12 @@ export const controlRoutes = {
     input: z.strictObject({
       text: z.string().min(1),
 
+      // how long the reply waits in real time, which keeps its turn open
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
+
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
@@ -242,6 +271,9 @@ export const controlRoutes = {
         .optional(),
       skillRetire: z.string().min(1).optional(),
 
+      // the model asks for a backup, then reads how the backups are, before its reply
+      backup: z.boolean().optional(),
+
       // a program the model runs with the code tool before its reply; with `send`, it then sends the
       // first file the program wrote
       codeRun: z
@@ -251,7 +283,13 @@ export const controlRoutes = {
 
           // files that nixie holds, which the program reads at each path
           files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
         })
         .optional(),
 
@@ -263,6 +301,9 @@ export const controlRoutes = {
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
+
+      // the tools the model calls in order, each with its whole input, before its reply
+      toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
@@ -292,6 +333,9 @@ export const controlRoutes = {
           as: z.enum(['google_doc', 'text']).default('text'),
         })
         .optional(),
+
+      // words that the model proposes to add to the end of one part of a prompt before its reply
+      promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
@@ -311,6 +355,30 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  shipBackup: {
+    path: '/control/ship-backup',
+
+    // absent, storage works; broken storage refuses the job
+    input: z.strictObject({ storage: z.enum(['works', 'broken']).optional() }),
+
+    // the number of each copy that reached storage, and of each that didn't
+    output: z.strictObject({ published: z.array(z.int()), failed: z.array(failedSetSchema) }),
+  },
+  backups: {
+    path: '/control/backups',
+    input: z.strictObject({}),
+    output: z.strictObject({ backups: z.array(storedBackupSchema) }),
+  },
+  restoreBackup: {
+    path: '/control/restore-backup',
+
+    // setStoreAside restores with the backup's own keys, as a backup newer than the store needs
+    input: z.strictObject({
+      snapshot: z.string().min(1),
+      setStoreAside: z.boolean().optional(),
+    }),
+    output: z.strictObject({ restored: z.string() }),
   },
   updatePlanSignIn: {
     path: '/control/update-plan-sign-in',

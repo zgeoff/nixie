@@ -21,6 +21,9 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.snooze': { kind: 'renamed', operation: 'reminders.snooze' },
   'reminder.skip': { kind: 'renamed', operation: 'reminders.skip' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
+  'notebook.check': { kind: 'renamed', operation: 'notebook.list-broken-links' },
+  'notebook.edit_checklist': { kind: 'renamed', operation: 'notebook.edit-checklist' },
+  'notebook.unretire': { kind: 'renamed', operation: 'notebook.restore' },
   'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
   'task.close': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.undefine'] },
@@ -35,6 +38,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
   'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
   'file.send': { kind: 'renamed', operation: 'code.send-file' },
+  'log.read': { kind: 'renamed', operation: 'threads.read' },
   'log.read_image': { kind: 'renamed', operation: 'files.look' },
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
@@ -96,6 +100,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task and its schedule with tasks.list, so name that',
+    successor: 'tasks.list',
   },
   'task.report': {
     kind: 'gone',
@@ -120,12 +125,4 @@ export const V1_TOOL_NAMES: V1ToolNames = {
     kind: 'gone',
     fix: 'this release has no list of unused items, so remove the name',
   },
-  'notebook.check': { kind: 'gone', fix: 'this release has no link check, so remove the name' },
-  'notebook.edit_checklist': {
-    kind: 'gone',
-    fix: 'this release has no checklists and changes a note with notebook.edit, so name that',
-    successor: 'notebook.edit',
-  },
-  'notebook.unlink': { kind: 'gone', fix: 'this release has no unlink, so remove the name' },
-  'notebook.walk': { kind: 'gone', fix: 'this release has no link walk, so remove the name' },
 };
