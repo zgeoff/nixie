@@ -150,7 +150,7 @@ const vault = createVault({
 ```
 
 The key holder that secrets asks, `passkeyHooks`, which devices takes as one option, and the web
-server's `locks` option are wired already. [The vault's locks](vault-locks.md) shows them. The
+server's `tapKeys` option are wired already. [The vault's locks](vault-locks.md) shows them. The
 [rules](rules.md) list everything that always asks, in every feature.
 
 ```ts
@@ -199,7 +199,7 @@ nixie picks the fields, never the assistant. A role is `username`, `password`, `
 
 ### The operations of the assistant
 
-Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false` and
+Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false`, `price: 0` and
 `uses: [entry, group, desktop]`. So a rule can name one entry or a group, and a take-over of the
 computer makes the fill wait.
 

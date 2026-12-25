@@ -42,7 +42,11 @@ export function createConversation(options: CreateConversationOptions) {
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
-    subjects: { window: { shortIDPrefix: 'win' } },
+    subjects: {
+      window: { shortIDPrefix: 'win', forget: 'plain' },
+      stop: { shortIDPrefix: 'cvs', forget: 'never' }, // NEW. A forget would let the stopped sends go
+    },
+    migrations: CHAT_MIGRATIONS,
     uses: {
       chat,
       messages: threads.messages.use(CHAT_MESSAGE_TYPES),
@@ -268,7 +272,11 @@ await nixie.act('kernel.resume', { only: thread }); // built
 
 // conversation.stop, in one commit
 await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
-await tx.append({ kind: 'conversation.stopped', subject, clear: { sendIDs } }); // NEW
+await tx.append({
+  kind: 'conversation.stopped', // NEW
+  subject: tx.newSubject('conversation.stop'),
+  clear: { sendIDs },
+});
 
 // NEW. What the conversation returns beside its feature, in the same shape as makeGuard in
 // devices. The kernel asks the policy before each try of a send.
@@ -283,7 +291,7 @@ guardPolicy: (policy) =>
   ),
 
 // The distribution
-policy: chatting.guardPolicy(signedIn.guard(ruling.policy)), // NEW
+policy: chatting.guardPolicy(ruling.policy), // NEW. nixie puts the check of the lock in front by itself
 ```
 
 **Interrupt** ends the turn that is under way. Queued sends, cards and timers stay, and your next
@@ -307,7 +315,8 @@ loaded, and "Keep it running" leaves everything as it was.
   only when that work ends for good, and the conversation goes on after a restart. When you approve
   one while the conversation is stopped, the action waits for Restart.
 - The policy is wrapped because the kernel has no call that cancels one send, and it asks the policy
-  before each try. Devices wraps the policy in the same way.
+  before each try. The app wraps it by hand, because the conversation is a feature. nixie puts the
+  `guard` of each service, such as the one of devices, in front by itself.
 - When the turn waits for a script, either control stops that script within a second. When nixie
   restarts in that second, it stops the script after it starts again. The turn ends once the stop is
   stored, up to a second after your press. When nixie can't store it for 5 seconds, the turn ends
@@ -380,16 +389,17 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   reload drops them, because nixie stores whole replies only.
 - When the assistant forgets something, a line under that turn says so, such as "Removed a message
   of yours at nixie's request". It comes from the `conversation.forget` action.
-- A message to or from a task is one line, such as "Received a message from Seed prices", which
-  links to it on the task's page. The author of such a message carries the ID of its thread, and any
-  web module can say what page a thread has. Tasks does that for its own threads:
+- A message to or from a task is one line, such as 'Received a message from the task "Seed prices"',
+  which links to it on the task's page. Such a message carries the ID of the task's thread, which
+  sent it or got it, and any web module can say what page a thread has. Tasks does that for its own
+  threads:
 
   ```ts
-  // conversation.read, on a message
-  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it or that it tells of
+  // conversation.read, on a message from a task. One that went to a task gives threadID in the same way
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it, got it or that it tells of
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
-  describeThread({ threadID, atMs }, read) // → { label: 'Seed prices', to: '/tasks/…' }
+  describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }
   ```
 
 - A line from any other feature, such as a saved memory, stands at the end of the turn it happened
