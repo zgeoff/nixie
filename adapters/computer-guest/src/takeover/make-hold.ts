@@ -31,7 +31,14 @@ export function makeHold(options: HoldOptions): Hold {
 
   return {
     begin: async () => {
-      held.browser = await options.keeper.open();
+      const browser = await options.keeper.open();
+
+      // Another page of the person goes on with the same take-over.
+      if (held.browser !== null) {
+        return { kind: 'done' };
+      }
+
+      held.browser = browser;
 
       const front = await readFront(options.screen);
 

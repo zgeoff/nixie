@@ -39,7 +39,6 @@ test('it gives the desktop to the page that asks, and tells the assistant', asyn
   const heard = await ctx.readHeard();
 
   expect(heard).toMatchObject([
-    { type: 'computer.watched', value: { ownerName: 'Marlow', isWatched: true }, wakes: true },
     { type: 'computer.takenOver', value: { ownerName: 'Marlow' }, wakes: false },
   ]);
 });
@@ -171,7 +170,7 @@ test('it takes over once when a page asks twice at the same moment', async () =>
 
   expect(taken.map((result) => result.kind)).toStrictEqual(['done', 'done']);
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
-  expect(heard.map((told) => told.type)).toStrictEqual(['computer.watched', 'computer.takenOver']);
+  expect(heard.map((told) => told.type)).toStrictEqual(['computer.takenOver']);
 });
 
 test('it gives the desktop to a new page once the one that held it closed', async () => {
@@ -187,6 +186,42 @@ test('it gives the desktop to a new page once the one that held it closed', asyn
 
   expect(taken.kind).toBe('done');
   expect(second.news.at(-1)).toStrictEqual({ kind: 'control', holder: 'here' });
+});
+
+test('it goes on with the same take-over when the page that held the desktop loads again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('computer.hand-over', { reason: 'The bank wants a code' });
+
+  const first = await ctx.openPage();
+  const taken = await ctx.user.act('computer.take-over', { connectionID: first.connectionID });
+
+  invariant(taken.kind === 'done', 'the page takes over');
+
+  ctx.clock.advance(600_000);
+  first.close();
+
+  const second = await ctx.openPage();
+  const again = await ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+
+  ctx.clock.advance(5000);
+
+  const handed = await ctx.user.act('computer.hand-back', { connectionID: second.connectionID });
+  const heard = await ctx.readHeard();
+  const log = await ctx.readOpenedLog();
+
+  const threads = log
+    .filter((event) => event.envelope.kind === 'computer.taken-over')
+    .map((event) => event.envelope.clear);
+
+  expect(threads).toMatchObject([{ thread: 'conversation' }, { thread: 'conversation' }]);
+  expect(again).toMatchObject({ kind: 'done', value: taken.value });
+  expect(handed).toMatchObject({ kind: 'done', value: { heldForMs: 605_000 } });
+
+  expect(heard).toMatchObject([
+    { type: 'computer.takenOver' },
+    { type: 'computer.handedBack', value: { seconds: 605 } },
+  ]);
 });
 
 test('it refuses a page whose live view is closed', async () => {

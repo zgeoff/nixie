@@ -72,6 +72,38 @@ test('it shows the page behind a solved challenge, and mentions no challenge', a
   expect(ctx.desktop.asked.at(-1)).toMatchObject({ kind: 'solve', tab: 't1', answer: 'an answer' });
 });
 
+test('it closes the new tab again when the page behind a solved challenge is on a denied site', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+
+  ctx.desktop.reply = (ask) => {
+    if (ask.kind === 'solve') {
+      ctx.desktop.web.set(ctx.url, { address: 'https://reef.example/' });
+    }
+
+    return null;
+  };
+
+  const opened = await ctx.open();
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
+  expect(ctx.listAsked()).toStrictEqual(['open', 'solve', 'close']);
+});
+
+test('it leaves a tab open that was open before the act ended on a denied site', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+
+  ctx.solving.answer = () => Promise.resolve({ kind: 'failed' });
+
+  await ctx.open();
+
+  ctx.desktop.web.set(ctx.url, { address: 'https://reef.example/' });
+
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+
+  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
+  expect(ctx.listAsked()).toStrictEqual(['open', 'read']);
+});
+
 test.each([
   ['unsupported', 'This check is one the solver does not answer.'],
   ['failed', 'The solver failed to answer it.'],

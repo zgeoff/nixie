@@ -11,8 +11,6 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
-import { LISTED_ACTORS } from '../start/constants.ts';
-import { buildNixieStarterRules } from './build-nixie-starter-rules.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -1249,20 +1247,23 @@ test('it lets the assistant run commands on its computer with no question, and a
   }).toStrictEqual({ command: 'allow', click: 'ask' });
 });
 
-test('it allows the solver only on an installation that names one, and only at its own site', () => {
-  const none = buildNixieStarterRules(LISTED_ACTORS, null);
-  const named = buildNixieStarterRules(LISTED_ACTORS, 'solver.example');
+test('it lets the assistant send a challenge to the solver with no question, and only to its own site', async () => {
+  const ctx = await setupTest();
+
+  const testSend = async (host: string) => {
+    const tested = await ctx.testRuling({
+      operation: 'computer.send',
+      changesData: true,
+      undoable: false,
+      effects: ['computer.send'],
+      destinations: [{ kind: 'host', id: host }],
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
 
   expect({
-    none: none.filter((rule) => rule.name === 'allow-solving'),
-    named: named.filter((rule) => rule.name === 'allow-solving'),
-  }).toMatchObject({
-    none: [],
-    named: [
-      {
-        effects: ['computer.fetch', 'computer.send'],
-        impact: { destinations: [{ kind: 'host', in: ['solver.example'] }] },
-      },
-    ],
-  });
+    solver: await testSend('api.capsolver.com'),
+    other: await testSend('other.capsolver.com'),
+  }).toStrictEqual({ solver: 'allow', other: 'ask' });
 });

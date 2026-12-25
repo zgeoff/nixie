@@ -13,7 +13,7 @@ export function buildScreenClick(plan: ScreenPlan) {
     input: z.strictObject({
       ...screenInput,
       button: z
-        .enum(['left', 'middle', 'right'])
+        .enum(['left', 'right'])
         .optional()
         .describe('The mouse button. left when left out.'),
     }),

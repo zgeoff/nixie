@@ -59,11 +59,8 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
 // leaves these out, because the user's own rules decide. The solver's host is the site that answers a
-// page's challenge, or null for an installation that names none.
-export function buildNixieStarterRules(
-  actors: Actors,
-  solverHost: string | null,
-): readonly RuleBody[] {
+// page's challenge. An installation without a solver has its rule too, so one set up later may be asked.
+export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
@@ -119,16 +116,12 @@ export function buildNixieStarterRules(
       ],
       note: 'Closing a tab, and asking you to take over the computer, never ask.',
     },
-    ...(solverHost === null ? [] : [buildSolvingRule(solverHost)]),
+    {
+      name: 'allow-solving',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send'],
+      impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
+      note: "Sending a page's challenge to the solver that you set never asks.",
+    },
   ];
-}
-
-function buildSolvingRule(solverHost: string): RuleBody {
-  return {
-    name: 'allow-solving',
-    ruling: 'allow',
-    effects: ['computer.fetch', 'computer.send'],
-    impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
-    note: "Sending a page's challenge to the solver that you set never asks.",
-  };
 }

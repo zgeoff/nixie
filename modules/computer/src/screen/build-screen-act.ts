@@ -4,7 +4,12 @@ import type { z } from 'zod';
 import type { ActRefusal } from '../act/act-refusal.ts';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import { buildRefused } from '../act/refuse-act.ts';
-import { checkScreenTarget, readScreenTarget, requireScreenTarget } from './read-screen-target.ts';
+import {
+  checkScreenTarget,
+  formatHeldSince,
+  readScreenTarget,
+  requireScreenTarget,
+} from './read-screen-target.ts';
 import type { ScreenTarget } from './read-screen-target.ts';
 import { runScreenAsk } from './run-screen-ask.ts';
 import type { ScreenAsk, ScreenPlan } from './run-screen-ask.ts';
@@ -41,7 +46,7 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
     opens: 'last',
     whileHeld: act.isLook ? 'refused' : 'waits',
     check: async (input, tx) => {
-      const fault = await checkScreenTarget(tx, input.viewID);
+      const fault = await checkScreenTarget(tx, input.viewID, plan.ownerName);
 
       return fault ?? act.check?.(input);
     },
@@ -62,8 +67,12 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
     attempt: async (context, input) => {
       const target = await context.read((tx) => readScreenTarget(tx, input.viewID));
 
-      return target === null
-        ? buildRefused('screen-changed', 'That view is gone. Take a new screenshot.')
+      if (target === null) {
+        return buildRefused('screen-changed', 'That view is gone. Take a new screenshot.');
+      }
+
+      return target.wasHeldSince
+        ? buildRefused('screen-changed', formatHeldSince(plan.ownerName))
         : runScreenAsk(plan, context, {
             view: target.view,
             buildAsk: (expect) => act.buildAsk(input, expect),

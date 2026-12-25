@@ -601,7 +601,6 @@ test('it reads the solver of page challenges, its key file and the language that
   expect(picked).toMatchObject({
     kind: 'picked',
     settings: {
-      solverHost: 'api.capsolver.com',
       solverKeyPath: '/keys/solver.key',
       computerLocale: 'en-AU',
     },
@@ -649,7 +648,7 @@ test.each([
   expect(picked).toStrictEqual({ kind: 'refused', reason: 'captcha-solver', detail: row.detail });
 });
 
-test('it installs with the site of the solver, for the rule that lets nixie ask it, and no key', () => {
+test('it installs with a solver that has no key yet', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
@@ -659,8 +658,5 @@ test('it installs with the site of the solver, for the rule that lets nixie ask 
     'install',
   );
 
-  expect(picked).toMatchObject({
-    kind: 'picked',
-    settings: { solverHost: 'api.capsolver.com' },
-  });
+  expect(picked.kind).toBe('picked');
 });

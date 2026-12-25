@@ -264,7 +264,7 @@ async function openHost(
     ...started.model,
     computerSettings: {
       locale: settings.computerLocale ?? null,
-      solver: buildSolver(settings.solverKeyPath, mounted, deps.log),
+      solver: buildSolver(settings.solverKeyPath, mounted),
       handBackAfterMs: settings.handBackAfterMs ?? null,
       handOverLapsesAfterMs: settings.handOverLapsesAfterMs ?? null,
     },
@@ -352,19 +352,12 @@ function pickErrorPath(error: unknown): LogFields {
 }
 
 // Reads its key from the mounted file at each challenge.
-function buildSolver(
-  keyPath: string | undefined,
-  mounted: MountedFiles,
-  log: Log,
-): ChallengeSolver | null {
+function buildSolver(keyPath: string | undefined, mounted: MountedFiles): ChallengeSolver | null {
   return keyPath === undefined
     ? null
     : createCapsolver({
         readKey: () => readMountedSecret(keyPath, mounted),
         clock: systemClock,
-        onFailure: (reason) => {
-          log('computer.solver_failed', { reason }, 'warn');
-        },
       });
 }
 

@@ -38,12 +38,16 @@ export async function openDesktop(
   plan: DesktopPlan,
   context: OpeningContext,
   by: 'last' | 'own',
+  signal: AbortSignal = context.signal,
 ): Promise<Desktop> {
   const end = startAct(plan);
 
   try {
-    const sandbox = await (by === 'own' ? openOwn(plan, context) : openLast(plan, context));
-    const desktop = await connectWith(plan, sandbox, context);
+    const sandbox = await (by === 'own'
+      ? openOwn(plan, context, signal)
+      : openLast(plan, context, signal));
+
+    const desktop = await connectWith(plan, sandbox, { write: context.write, signal });
 
     return {
       ...desktop,
@@ -108,10 +112,15 @@ async function readFactsOrClose(
 const MOVING =
   'the computer is moving to a new disk and cannot be used yet; try again in a few minutes';
 
-async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
+async function openOwn(
+  plan: DesktopPlan,
+  context: OpeningContext,
+  signal: AbortSignal,
+): Promise<OpenSandbox> {
   const sandbox = await requireSandboxes(plan).open(DESKTOP_KEY, {
     attempt: context,
     whenMoving: 'refuse',
+    signal,
   });
 
   if (sandbox === null) {
@@ -129,9 +138,13 @@ function requireSandboxes(plan: DesktopPlan): Pick<PersistentSandboxes, 'open'> 
   return plan.sandboxes;
 }
 
-async function openLast(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
+async function openLast(
+  plan: DesktopPlan,
+  context: OpeningContext,
+  signal: AbortSignal,
+): Promise<OpenSandbox> {
   const openings = await context.read(readOpenings);
-  const sandbox = await openWithLast(plan, openings, context.signal);
+  const sandbox = await openWithLast(plan, openings, signal);
 
   if (sandbox === 'none') {
     throw new SendRefusedError('no page is open, so open one with computer_browser_open first', {

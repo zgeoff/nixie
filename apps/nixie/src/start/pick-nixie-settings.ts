@@ -1,4 +1,3 @@
-import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -27,10 +26,7 @@ interface NixieServeSettings {
 
 // The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
 // when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<
-  NixiePlanOptions,
-  'ownerName' | 'solverHost' | 'wakeAfterMs'
-> {
+export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -101,9 +97,6 @@ export function pickNixieSettings(
   const homeZone = settings.NIXIE_OWNER_ZONE;
   const wakeAfterMs = settings.NIXIE_WAKE_AFTER;
 
-  // The one service that the setting takes.
-  const solverHost = settings.NIXIE_CAPTCHA_SOLVER === undefined ? null : CAPSOLVER_HOST;
-
   if (command === 'install') {
     return {
       kind: 'picked',
@@ -119,7 +112,6 @@ export function pickNixieSettings(
         backup: null,
         network: pickNetworkSettings({}),
         ruleSettings: pickRuleSettings(settings),
-        ...(solverHost === null ? {} : { solverHost }),
       },
     };
   }
@@ -149,11 +141,12 @@ export function pickNixieSettings(
     };
   }
 
+  const solver = settings.NIXIE_CAPTCHA_SOLVER;
   const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
 
-  if ((solverHost === null) !== (solverKeyPath === undefined)) {
+  if ((solver === undefined) !== (solverKeyPath === undefined)) {
     const [set, missing] =
-      solverHost === null
+      solver === undefined
         ? (['NIXIE_CAPTCHA_SOLVER_KEY_PATH', 'NIXIE_CAPTCHA_SOLVER'] as const)
         : (['NIXIE_CAPTCHA_SOLVER', 'NIXIE_CAPTCHA_SOLVER_KEY_PATH'] as const);
 
@@ -186,7 +179,6 @@ export function pickNixieSettings(
       network: pickNetworkSettings(settings),
       ruleSettings: pickRuleSettings(settings),
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
-      ...(solverHost === null ? {} : { solverHost }),
       ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
       ...(computerLocale === undefined ? {} : { computerLocale }),
       ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),

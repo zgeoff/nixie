@@ -51,6 +51,53 @@ test('it leaves out a command that you approved for files that changed since', a
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['write-file', 'write-file']);
 });
 
+test('it runs a command that you approved after another was left out, which changed no file', async () => {
+  const ctx = await startComputerHost({ policy: askAbout('computer.run') });
+
+  await ctx.assistant.act('computer.run', { command: 'cat early.md' });
+  await ctx.assistant.act('computer.write-file', { path: 'notes.md', text: 'tide' });
+  await ctx.assistant.act('computer.run', { command: 'cat notes.md' });
+
+  // the oldest card first, whose command is left out
+  await ctx.approve();
+
+  await waitForQuiet();
+
+  await ctx.approve();
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked).toMatchObject([
+      { kind: 'write-file' },
+      { kind: 'run', command: 'cat notes.md' },
+    ]);
+  });
+});
+
+test('it gives up on a silent desktop 30 seconds past the limit of the command', async () => {
+  const ctx = await startComputerHost();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'run' ? new Promise(() => {}) : null);
+
+  const running = ctx.assistant.act('computer.run', { command: 'ls', timeoutSeconds: 10 });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked).toHaveLength(1);
+  });
+
+  ctx.clock.advance(39_999);
+
+  await waitForQuiet();
+
+  const early = [...ctx.desktop.gaveUp];
+
+  ctx.clock.advance(1);
+
+  const ran = await running;
+
+  expect(early).toBeEmpty();
+  expect(ran).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
+});
+
 test('it refuses a command behind one that failed, which may have changed files', async () => {
   const ctx = await startComputerHost();
 

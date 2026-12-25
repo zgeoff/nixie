@@ -10,7 +10,8 @@ export interface TellWatchingPlan extends TellPlan {
 
 const ROUND_MS = 2000;
 
-// Tells the assistant that nobody watches any more, because a live connection writes nothing itself.
+// Tells the assistant that the user watches, and that nobody does any more, because a live connection
+// writes nothing itself.
 export function createTellWatching(plan: TellWatchingPlan): Worker<ComputerScope> {
   return {
     name: 'tell-watching',
@@ -18,40 +19,31 @@ export function createTellWatching(plan: TellWatchingPlan): Worker<ComputerScope
     runsWhileHeld: true,
     work: async (context) => {
       const live = plan.live;
+      const isWatched = live.watches.size > 0;
 
-      if (!live.isToldWatched || !isLeft(live, context.atMs)) {
+      if (isWatched === live.isToldWatched || (!isWatched && isReopening(live, context.atMs))) {
         return;
       }
 
       await context.write((tx) =>
         tellThread(plan, null, (threadID) =>
           plan.deliver(tx.wired, threadID, 'watched', {
-            key: `unwatched/${tx.newID()}`,
-            value: { ownerName: toSentenceStart(plan.ownerName), isWatched: false },
+            key: `watched/${tx.newID()}`,
+            value: { ownerName: toSentenceStart(plan.ownerName), isWatched },
             copies: [],
             wake: true,
           }),
         ),
       );
 
-      live.isToldWatched = false;
+      live.isToldWatched = isWatched;
     },
   };
 }
 
-// How long a page has to open its connection once its operation ran.
-const EXPECTED_FOR_MS = 60_000;
-
-// A page opens its live view again after a hand-back.
 const HANDED_BACK_FOR_MS = 2000;
 
-function isLeft(live: LiveDesk, nowMs: number): boolean {
-  const isExpected = [...live.expected.values()].some(
-    (expected) => expected.atMs + EXPECTED_FOR_MS > nowMs,
-  );
-
-  const isHandedBack =
-    live.handedBackAtMs !== null && live.handedBackAtMs + HANDED_BACK_FOR_MS > nowMs;
-
-  return live.watches.size === 0 && !isExpected && !isHandedBack;
+// Whether a hand-back was a moment ago, after which a page opens its live view again.
+function isReopening(live: LiveDesk, nowMs: number): boolean {
+  return live.handedBackAtMs !== null && live.handedBackAtMs + HANDED_BACK_FOR_MS > nowMs;
 }

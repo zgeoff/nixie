@@ -34,15 +34,7 @@ function setupTest(replies: readonly unknown[]) {
     },
   };
 
-  const failures: string[] = [];
-
-  const solver = createCapsolver({
-    readKey: () => Promise.resolve('a made-up key'),
-    clock,
-    onFailure: (reason) => {
-      failures.push(reason);
-    },
-  });
+  const solver = createCapsolver({ readKey: () => Promise.resolve('a made-up key'), clock });
 
   const solve = async (family = 'turnstile') => {
     const answer: { value?: Awaited<ReturnType<typeof solver.solve>> } = {};
@@ -62,7 +54,7 @@ function setupTest(replies: readonly unknown[]) {
     return answer.value;
   };
 
-  return { clock, sent, failures, solve, solver, context, abort };
+  return { clock, sent, solve, solver, context, abort };
 }
 
 test.each([
@@ -123,12 +115,10 @@ test('it gives up after 60 seconds', async () => {
     answer,
     polls: ctx.sent.length - 1,
     waitedMs: ctx.clock.now(),
-    failures: ctx.failures,
   }).toStrictEqual({
     answer: { kind: 'timeout' },
     polls: 30,
     waitedMs: 60_000,
-    failures: ['the service had no answer in time'],
   });
 });
 
@@ -137,13 +127,10 @@ test('it says that the balance is out, for whoever can top it up', async () => {
 
   const answer = await ctx.solve();
 
-  expect({ answer, failures: ctx.failures }).toStrictEqual({
-    answer: { kind: 'balance' },
-    failures: ['ERROR_ZERO_BALANCE'],
-  });
+  expect(answer).toStrictEqual({ kind: 'balance' });
 });
 
-test('it says that the service gave up on a widget it had taken', async () => {
+test('it fails when the service gives up on a widget it had taken', async () => {
   const ctx = setupTest([
     { errorId: 0, taskId: 'task' },
     { errorId: 1, errorCode: 'ERROR_CAPTCHA_UNSOLVABLE' },
@@ -151,10 +138,7 @@ test('it says that the service gave up on a widget it had taken', async () => {
 
   const answer = await ctx.solve();
 
-  expect({ answer, failures: ctx.failures }).toStrictEqual({
-    answer: { kind: 'failed' },
-    failures: ['ERROR_CAPTCHA_UNSOLVABLE'],
-  });
+  expect(answer).toStrictEqual({ kind: 'failed' });
 });
 
 test('it throws when the act that asked is over', async () => {
@@ -168,24 +152,21 @@ test('it throws when the act that asked is over', async () => {
   );
 
   await expect(solving).rejects.toThrow('the act is over');
-
-  expect(ctx.failures).toBeEmpty();
 });
 
 test.each([
-  ['the key is refused', { errorId: 1, errorCode: 'ERROR_KEY_DENIED' }, 'ERROR_KEY_DENIED'],
-  ['no task comes back', { errorId: 0 }, 'the service made no task'],
-  ['an error page comes back', '<html>bad gateway</html>', expect.stringContaining('JSON')],
-  ['the service is out of reach', new Error('no route'), 'no route'],
-])('it fails when %s, and says why', async (_name, reply, reason) => {
+  ['the key is refused', { errorId: 1, errorCode: 'ERROR_KEY_DENIED' }],
+  ['no task comes back', { errorId: 0 }],
+  ['an error page comes back', '<html>bad gateway</html>'],
+  ['the service is out of reach', new Error('no route')],
+])('it fails when %s', async (_name, reply) => {
   const ctx = setupTest([reply]);
 
   const answer = await ctx.solve();
 
-  expect({ answer, sent: ctx.sent.length, failures: ctx.failures }).toStrictEqual({
+  expect({ answer, sent: ctx.sent.length }).toStrictEqual({
     answer: { kind: 'failed' },
     sent: 1,
-    failures: [reason],
   });
 });
 

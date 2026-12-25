@@ -2,8 +2,8 @@ import { STORY_MARK, STORY_SITE } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // The conversation opens a page, pictures the screen, writes a file and runs a command. It asks the
-// user to take over twice: the user answers one ask and hands back, and the assistant takes the other
-// ask back.
+// user to take over twice: the user opens the live view, answers one ask and hands back, and the
+// assistant takes the other ask back.
 export const COMPUTER_STORY: StoryPart = {
   feature: 'computer',
   write: async (nixie) => {
@@ -20,6 +20,7 @@ export const COMPUTER_STORY: StoryPart = {
 
     const connectionID = await nixie.openLiveView();
 
+    await nixie.runWorker('computer.tell-watching');
     await nixie.act('computer.take-over', { connectionID });
     await nixie.act('computer.hand-back', { connectionID });
 

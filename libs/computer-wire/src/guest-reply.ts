@@ -131,6 +131,9 @@ const STOP_REASONS = [
   'unknown-keys',
   'no-download',
 
+  // the desktop's disk took no more
+  'disk-full',
+
   // the kernel stopped a process of the desktop for memory meanwhile
   'out-of-memory',
   'failed',
@@ -175,7 +178,8 @@ export const guestReply = z.discriminatedUnion('kind', [
     front,
   }),
 
-  // The picture is null when it failed after the input had landed.
+  // The picture is null when it failed after the input had landed, or when a browser window is in front
+  // and the guest can't tell which page it shows.
   z.strictObject({
     kind: z.literal('screen'),
     picture: picture.nullable(),

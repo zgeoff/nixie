@@ -106,7 +106,6 @@ test('it ends a take-over that nobody used for 30 minutes', async () => {
       how: 'idle',
       seconds: 1800,
       front: 'browser tab t1',
-      text: expect.stringContaining('what the window says'),
     },
   });
 });
@@ -232,6 +231,138 @@ test('it keeps the desktop open for 30 minutes after a long take-over', async ()
   await ctx.runWorker('computer.stay-awake');
 
   expect([soon.includes('end'), ctx.readAsked().includes('end')]).toStrictEqual([false, true]);
+});
+
+test('it keeps the desktop open under a command that runs past the 30 minutes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.runWorker('computer.stay-awake');
+
+  ctx.clock.advance(28 * 60_000);
+
+  const guest = Promise.withResolvers<null>();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'run' ? guest.promise : null);
+
+  const running = ctx.assistant.act('computer.run', { command: 'make', timeoutSeconds: 300 });
+
+  await waitFor(() => {
+    expect(ctx.readAsked()).toContain('run');
+  });
+
+  ctx.clock.advance(3 * 60_000);
+
+  await ctx.runWorker('computer.stay-awake');
+
+  guest.resolve(null);
+
+  const ran = await running;
+
+  expect(ran.kind).toBe('done');
+  expect(ctx.readAsked()).toStrictEqual(['open', 'run']);
+});
+
+test('it starts no new guest for a use that came after it joined the one that ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.runWorker('computer.stay-awake');
+  await ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+  await ctx.runWorker('computer.stay-awake');
+
+  ctx.desktop.end();
+
+  await waitForQuiet();
+
+  await ctx.runWorker('computer.stay-awake');
+
+  expect(ctx.desktop.connections.size).toBe(0);
+});
+
+test('it wakes no desktop for a use from before nixie started', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+
+  ctx.desktop.end();
+
+  const next = await ctx.restartComputer();
+
+  await next.runWorker('computer.stay-awake');
+
+  expect(ctx.desktop.hellos).toHaveLength(1);
+});
+
+test('it keeps the desktop open after a take-over that is its first use since nixie started', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+
+  ctx.desktop.end();
+
+  const next = await ctx.restartComputer();
+  const page = await next.openPage();
+
+  await next.user.act('computer.take-over', { connectionID: page.connectionID });
+  await next.runWorker('computer.stay-awake');
+  await next.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  page.close();
+  next.clock.advance(60_000);
+
+  await next.runWorker('computer.stay-awake');
+
+  expect(ctx.desktop.connections.size).toBe(1);
+});
+
+test.each([
+  [
+    'leaves out the words of a web page',
+    {
+      kind: 'browser',
+      tab: 't1',
+      page: 2,
+      address: 'https://reef.example/',
+      title: 'Reef',
+    },
+    { front: 'browser tab t1' },
+  ],
+  [
+    'gives the words of the terminal',
+    { kind: 'terminal' },
+    { front: 'the terminal', text: expect.stringContaining('what the window says') },
+  ],
+] as const)('it %s in front when a take-over ends by itself', async (_does, front, words) => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  ctx.desktop.front = front;
+
+  ctx.clock.advance(30 * 60_000);
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard.at(-1)).toStrictEqual({
+    type: 'computer.handedBack',
+    value: {
+      ownerName: 'Marlow',
+      how: 'idle',
+      seconds: 1800,
+      hasRestarted: false,
+      sites: expect.stringContaining('tide.example'),
+      tabs: expect.stringContaining('t1 tide.example'),
+      ...words,
+    },
+    wakes: true,
+  });
 });
 
 test('it leaves the desktop with a page that took over while the first was ending', async () => {
