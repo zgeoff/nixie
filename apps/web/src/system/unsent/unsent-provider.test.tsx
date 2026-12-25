@@ -20,7 +20,7 @@ function setupTest() {
   const streams = buildLiveStreams();
   const page = buildStubPage();
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     sends: [buildMessageSend('conversation.post', (message) => ({ text: message.text }))],
   };

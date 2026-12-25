@@ -37,7 +37,7 @@ export interface SignedInAppProps {
   readonly laterTimes?: LaterSettings;
 
   // the content modules this build includes, in the order the bar lists them
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
 
   // the time in epoch milliseconds, from the clock the entry point passes in
   readonly now: () => number;

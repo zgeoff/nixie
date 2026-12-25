@@ -49,30 +49,28 @@ export interface RuleProposal {
   readonly elsewhere: string;
 }
 
-// A task as the rules read it: its own subject, the type of its runs, and the operations it was given
-// by name, which are none for a task that was given everything.
+// What rules for a task would cover: the type of its runs, and the operations it was given by name,
+// which are none for a task that was given everything.
 export interface TaskGrant {
+  // the task in full words, as they stand inside a sentence, such as: the task "Sort mail"
   readonly name: string;
-  readonly task: SubjectRef;
   readonly runType: string;
   readonly operations: readonly string[];
 
   // the places outside nixie that its tools may reach
   readonly places: readonly string[];
 
-  // false for a one-off that started at once
-  readonly startsLater: boolean;
-
-  // Each limit, cap, skill and account that the user's yes covers beside its tools and places.
+  // each limit, skill and account that the card shows, with what stood before a change, or null
   readonly settings: readonly TaskSetting[];
 
-  // What the user agreed to before, for a change that gives a task more, or null for its first card.
-  readonly agreed: {
-    readonly operations: readonly string[];
-    readonly places: readonly string[];
-  } | null;
+  // the tools and places before a change that gives the task more, or null for a first card
+  readonly had: Pick<TaskGrant, 'operations' | 'places'> | null;
+
+  // false for a one-off that started at once
+  readonly runsAgain: boolean;
 }
 
+// One line of the card for what a task has beside its tools and places.
 export interface TaskSetting {
   readonly label: string;
 
@@ -81,17 +79,11 @@ export interface TaskSetting {
   readonly after: readonly string[];
 }
 
-// What became of the card for a task. not-needed: the user's rules allow all of it by now.
-export interface TaskAnswer {
-  readonly task: SubjectRef;
-  readonly answer: 'yes' | 'no' | 'not-needed';
-}
-
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
   // Has nixie ask the user for the rules that let the task run without asking, on one card in place of any
-  // that waits, and says what it asks. Null when no card is due.
-  readonly offer: WiredPort<[grant: TaskGrant], RuleProposal | null>;
+  // that waits, and says what it asks. Null when none are due.
+  readonly offer: WiredPort<[task: SubjectRef, grant: TaskGrant], RuleProposal | null>;
 
   // Each place in the one form that rules compare, or why one of them is no place.
   readonly parsePlaces: (
@@ -107,7 +99,7 @@ export interface TaskRules {
   ) => readonly string[];
 
   // Takes out of what a yes added each tool and place that the task no longer has.
-  readonly trim: WiredPort<[grant: TaskGrant], void>;
+  readonly trim: WiredPort<[task: SubjectRef, grant: TaskGrant], void>;
 
   // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
@@ -229,6 +221,10 @@ export interface CreateTasksOptions {
   // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
   readonly readCarriedTaskID?: () => string | null;
 
+  // What every task keeps of the feature that tells the time: all its operations, by their area, and
+  // the triggers that any wait of a task may hear.
+  readonly time: { readonly area: string; readonly triggers: readonly string[] };
+
   // The user's configured name, such as your human.
   readonly ownerName: string;
 
@@ -243,12 +239,8 @@ export interface CreateTasksOptions {
   // How many messages in a row threads may wake each other with, as the threads service counts them.
   readonly wakeLimit: number;
 
-  // The kinds of place that a tool sends to, by its operation, or null for one that sends nothing. Left
-  // out, no tool does.
-  readonly readPlaceKinds?: WiredReadPort<[operation: string], readonly string[] | null>;
-
-  // Left out, a new task proposes no rules.
-  readonly rules?: TaskRules;
+  // The rules that let a task run without asking, or null in an app whose tasks propose none.
+  readonly rules: TaskRules | null;
 
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;

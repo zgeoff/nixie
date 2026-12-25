@@ -301,6 +301,7 @@ export function createSessionStandIn(): SessionStandIn {
       allowed.add(`${operation} ${by}`);
     },
     canRunLocked,
+    operations: { enrol: 'devices.enrol', signOut: 'devices.sign-out' },
     unlock: (request) => {
       const session = findSession(request.sessionID);
 

@@ -63,17 +63,20 @@ test.each([
     picked: ['time.now', 'tasks.send', 'kernel.withdraw', 'agent.read-results'],
   },
 ])('it gives $title', (row) => {
-  const picked = pickRunOperations({ actions: row.actions, isOngoing: row.isOngoing }, [
-    'web.get',
-    'notebook.read',
-    'time.now',
-    'tasks.create',
-    'tasks.send',
-    'tasks.stop',
-    'tasks.end',
-    'kernel.withdraw',
-    'agent.read-results',
-  ]);
+  const picked = pickRunOperations(
+    { actions: row.actions, isOngoing: row.isOngoing, kept: ['time'] },
+    [
+      'web.get',
+      'notebook.read',
+      'time.now',
+      'tasks.create',
+      'tasks.send',
+      'tasks.stop',
+      'tasks.end',
+      'kernel.withdraw',
+      'agent.read-results',
+    ],
+  );
 
   expect(picked).toStrictEqual([...row.picked]);
 });

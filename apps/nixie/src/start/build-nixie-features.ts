@@ -10,7 +10,7 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { createRules } from '@heynixie/rules';
-import type { RuledTask } from '@heynixie/rules';
+import type { Grant } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createVault } from '@heynixie/vault';
@@ -115,10 +115,12 @@ export function buildNixieFeatures(
       isPresent: signedIn.isPresent,
     }),
     readZone,
-    readTask: async (wired, taskID): Promise<RuledTask | null> => {
-      const grant = await assistant.readTaskGrant(wired, taskID);
+    grants: {
+      read: async (wired, subject): Promise<Grant | null> => {
+        const grant = await assistant.readTaskGrant(wired, subject);
 
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+      },
     },
     onTaskAnswered: (wired, answered) => assistant.recordGrantAnswer(wired, answered),
   });

@@ -15,6 +15,7 @@ import { TaskPage } from './task-page.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { useTaskNotices } from './use-task-notices.tsx';
 
+// The distribution also watches each feature that a task can wait for.
 const WATCHES: readonly LiveWatch[] = [
   {
     eventKindPrefix: 'tasks.',
@@ -26,8 +27,6 @@ const WATCHES: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.held', operations: TASK_READS },
   { eventKindPrefix: 'kernel.released', operations: TASK_READS },
   { eventKindPrefix: 'kernel.question-', operations: TASK_READS },
-  { eventKindPrefix: 'time.', operations: TASK_READS },
-  { eventKindPrefix: 'conversation.quiet-', operations: TASK_READS },
 
   // a task's turn begins, uses tools and ends
   { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
@@ -36,7 +35,7 @@ const WATCHES: readonly LiveWatch[] = [
   { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
 ];
 
-export const tasksModule: WebModule = {
+export const tasksModule: WebModule<'tasks'> = {
   name: 'tasks',
   nav: [{ label: 'Tasks', to: '/tasks' }],
   needs: ['tasks.list'],

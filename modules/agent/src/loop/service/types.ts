@@ -17,8 +17,8 @@ import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   AgentSurface,
   OpenedSurfaces,
+  SurfaceOptions,
   ToolListOptions,
-  WordingOptions,
   WordsHost,
 } from '../../surfaces/types.ts';
 import type {
@@ -199,7 +199,7 @@ export interface LoopServiceOptions<Profile> {
 }
 
 export interface AgentOptions<Profile>
-  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, WordingOptions {
+  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, SurfaceOptions {
   // The ways its models use the operations, such as the regular tools. Each stands by itself, so a line
   // taken out is a surface that is gone.
   readonly surfaces: readonly AgentSurface[];

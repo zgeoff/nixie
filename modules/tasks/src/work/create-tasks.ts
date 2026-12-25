@@ -1,7 +1,7 @@
 import { agent } from '@heynixie/agent';
 import type { ModelReply } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -178,8 +178,8 @@ export function createTasks(options: CreateTasksOptions) {
   return {
     feature,
 
-    // What the card for a task asks for, or null once it has ended.
-    readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
+    // What rules for a task would cover, or null once it has ended.
+    readTaskGrant: kit.readPort((tx, subject: SubjectRef) => readTaskGrant(tx, parts, subject)),
 
     // Hears what became of the card for a task, in the commit that settles it.
     recordGrantAnswer: kit.port((tx, answered: TaskAnswer) =>

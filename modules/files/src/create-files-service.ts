@@ -391,6 +391,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   });
 
   const readThreadFile: ThreadFiles = {
+    subjectType: FILE_SUBJECT_TYPE,
     readInfo: async (threadID, fileID, wired) => {
       const saved =
         wired === undefined
@@ -419,6 +420,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 
   const web: FilesWeb = {
+    operations: { upload: 'files.upload', open: 'files.open' },
     writeUpload: async (fileID, upload) => {
       const held = heldFiles.get(fileID);
 

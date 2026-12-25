@@ -3,12 +3,6 @@ import { collectWatchedOperations } from '../../system/modules/collect-watched-o
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { tasksModule } from './tasks-module.tsx';
 
-test('it lists the tasks again when the next time of a quiet conversation moves', () => {
-  expect(collectWatchedOperations(tasksModule.watches ?? [], 'conversation.quiet-armed')).toContain(
-    'tasks.list',
-  );
-});
-
 test.each(['agent.turn-ended', 'agent.input', 'threads.delivered'])(
   'it reads the tasks and their threads again on %s, which shows a task that you interrupted or that went on',
   (eventKind) => {

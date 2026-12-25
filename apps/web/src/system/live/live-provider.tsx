@@ -14,6 +14,7 @@ import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpContext } from './catch-up-context.ts';
+import { ERASED_EVENT_KIND } from './constants.ts';
 import { createLiveFeed } from './create-live-feed.ts';
 import { createReadBatcher } from './create-read-batcher.ts';
 import { LiveFeedContext } from './live-feed-context.ts';
@@ -40,7 +41,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
-  { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
 
   // Activity reads up to 200 records a page.
   { eventKindPrefix: '', operations: ['kernel.activity'], isBursty: true },
@@ -82,7 +83,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         return true;
       }
 
-      if (event?.eventKind === 'events.erased' && erasableOperations.has(operation)) {
+      if (event?.eventKind === ERASED_EVENT_KIND && erasableOperations.has(operation)) {
         await Promise.all([
           queryClient.resetQueries({ queryKey: buildOperationKey(operation) }),
           queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY }),

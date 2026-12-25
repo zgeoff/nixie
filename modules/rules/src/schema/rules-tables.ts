@@ -31,10 +31,10 @@ interface TaskRuleRow {
   readonly leaves_some: 0 | 1;
 }
 
-interface TaskOfferRow {
+interface GrantOfferRow {
   readonly offer_id: string;
-  readonly task_type: string;
-  readonly task_id: string;
+  readonly subject_type: string;
+  readonly subject_id: string;
 }
 
 interface AnswerRow {
@@ -69,7 +69,7 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
   readonly rules_lapses: LapseRow;
   readonly rules_mandate_rules: MandateRuleRow;
   readonly rules_task_rules: TaskRuleRow;
-  readonly rules_task_offers: TaskOfferRow;
+  readonly rules_grant_offers: GrantOfferRow;
   readonly rules_answers: AnswerRow;
   readonly rules_suggestions: SuggestionRow;
   readonly rules_mandates: MandateRow;
@@ -83,5 +83,5 @@ export interface RulesScope {
     | 'rules.answer'
     | 'rules.suggestion'
     | 'rules.mandate'
-    | 'rules.task-offer';
+    | 'rules.grant-offer';
 }

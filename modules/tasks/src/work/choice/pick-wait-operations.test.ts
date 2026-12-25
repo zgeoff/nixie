@@ -9,5 +9,5 @@ test.each([
 ])('it lets a task given $actions wait for $picked', (row) => {
   const triggers = ['time.at', 'mail.arrived', 'mail.sent', 'door.opened'];
 
-  expect(pickWaitOperations(row.actions, triggers)).toStrictEqual(row.picked);
+  expect(pickWaitOperations(row.actions, triggers, { area: 'time' })).toStrictEqual(row.picked);
 });

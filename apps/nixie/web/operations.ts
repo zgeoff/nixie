@@ -4377,9 +4377,9 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Takes back the rules that one approved card gave a task, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
-    // effects: rules.take-back-task
-    readonly 'rules.take-back-task': {
+    // Takes back the rules that one approved card wrote, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
+    // effects: rules.take-back-grant
+    readonly 'rules.take-back-grant': {
       readonly input: {
         // field: id of kernel.action
         readonly grantActionID: string;

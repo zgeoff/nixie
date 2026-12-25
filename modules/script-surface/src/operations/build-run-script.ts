@@ -10,7 +10,7 @@ import {
   SCRIPT_SUBJECT_TYPE,
 } from '../constants.ts';
 import type { ScriptsScope } from '../types.ts';
-import { EXECUTE_DESCRIPTION } from './execute-description.ts';
+import { buildExecuteDescription } from './build-execute-description.ts';
 import type { ScriptPorts } from './types.ts';
 
 const runInput = z.strictObject({
@@ -18,7 +18,7 @@ const runInput = z.strictObject({
     .string()
     .min(1)
     .max(CODE_LIMIT_CHARACTERS)
-    .describe('The program, as the body of an async function. Its return value comes back to you.'),
+    .describe('The script, as the body of an async function. Its return value comes back to you.'),
 });
 
 const runOutput = z.object({ scriptID: field.id(SCRIPT_SUBJECT_TYPE) });
@@ -30,7 +30,7 @@ export function buildRunScript(
   ports: ScriptPorts,
 ): Operation<ScriptsScope, RunInput, z.infer<typeof runOutput>> {
   return {
-    description: EXECUTE_DESCRIPTION,
+    description: buildExecuteDescription({ abilities: [], example: null }),
     toolName: EXECUTE_TOOL,
     input: runInput,
     content: ['code'],

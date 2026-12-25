@@ -136,6 +136,7 @@ function setupTest() {
 
           const strict = createRules({
             maxMandateHours: 24,
+            grants: null,
             readZone: () => Promise.resolve('UTC'),
             consent: { ...consent, alwaysAsk },
           });
