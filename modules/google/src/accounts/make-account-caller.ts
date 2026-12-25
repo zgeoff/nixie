@@ -36,11 +36,15 @@ export function makeAccountCaller(parts: CallerParts): CallAccount {
     const account = now.account;
 
     if (account === null) {
-      throw new SendRefusedError('This Google account is no longer connected to nixie.');
+      throw new SendRefusedError('This Google account is no longer connected to nixie.', {
+        changed: 'nothing',
+      });
     }
 
     if (!account.isOn) {
-      throw new SendRefusedError('This Google account is turned off in nixie.');
+      throw new SendRefusedError('This Google account is turned off in nixie.', {
+        changed: 'nothing',
+      });
     }
 
     if (account.state === 'ended') {

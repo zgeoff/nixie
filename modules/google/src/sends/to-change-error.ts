@@ -2,7 +2,6 @@ import { SendRefusedError } from '@heynixie/kernel';
 import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { GoogleAnswerError } from '../wire/google-answer-error.ts';
-import { pickEarlierChange } from '../wire/pick-earlier-change.ts';
 import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
 
@@ -15,7 +14,7 @@ export function toChangeError(error: unknown, accountID: string, ownerName: stri
         { kind: 'sign-in-again', accountID: accountIDSchema.parse(accountID) },
         ownerName,
       ),
-      pickEarlierChange(error.mayHaveChanged),
+      { changed: error.changed },
     );
   }
 

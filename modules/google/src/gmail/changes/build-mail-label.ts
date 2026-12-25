@@ -13,7 +13,6 @@ import type { GoogleScope } from '../../types.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
-import { pickEarlierChange } from '../../wire/pick-earlier-change.ts';
 import {
   CHANGE_LIMIT_MS,
   CHANGE_TRIES,
@@ -133,6 +132,7 @@ export function buildMailLabel(
           choice.kind === 'refused'
             ? []
             : [{ type: ACCOUNT_SUBJECT_TYPE, id: choice.account.accountID }],
+        price: 0,
         effects: [LABEL_EFFECT],
       };
     },
@@ -193,10 +193,9 @@ export function buildMailLabel(
           return await writeLabels(gmail, intent);
         } catch (error) {
           throw error instanceof GoogleAnswerError && error.isMissing
-            ? new SendRefusedError(
-                'Gmail no longer has one of these threads.',
-                pickEarlierChange(error.reply.hasChanged),
-              )
+            ? new SendRefusedError('Gmail no longer has one of these threads.', {
+                changed: error.reply.changed,
+              })
             : toChangeError(error, intent.accountID, options.ownerName);
         }
       },

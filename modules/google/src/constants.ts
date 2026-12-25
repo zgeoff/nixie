@@ -53,9 +53,11 @@ export const DAY_MS = 24 * 60 * 60_000;
 // How long nixie keeps the words of an item after it last showed the item.
 export const KEEP_SEEN_MS = 90 * DAY_MS;
 
-export const READS_ACCOUNTS: Impact = {
+export const READS_ACCOUNTS = {
   changesData: false,
   undoable: true,
   destinations: [],
   widensAccess: false,
-};
+  uses: [],
+  price: 0,
+} as const satisfies Impact;

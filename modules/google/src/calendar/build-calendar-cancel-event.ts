@@ -80,7 +80,9 @@ export function buildCalendarCancelEvent(deps: ServiceDeps) {
         const isOurs = await readIsOurs(line, event);
 
         if (!isOurs) {
-          throw new SendRefusedError('Another account organizes the event now.');
+          throw new SendRefusedError('Another account organizes the event now.', {
+            changed: 'nothing',
+          });
         }
 
         const sendUpdates = checkReached(event, [], line);

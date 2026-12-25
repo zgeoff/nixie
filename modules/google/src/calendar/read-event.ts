@@ -23,7 +23,10 @@ export async function readEvent(
   const event = parseEvent(reply.body, { calendarID: place.calendarID, address: line.address });
 
   if (event === null) {
-    throw new SendRefusedError('Google answered with no event.', { canClear: true });
+    throw new SendRefusedError('Google answered with no event.', {
+      changed: 'nothing',
+      canClear: true,
+    });
   }
 
   return event;

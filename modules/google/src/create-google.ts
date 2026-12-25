@@ -16,6 +16,7 @@ import { buildCalendarOperations } from './calendar/build-calendar-operations.ts
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
 import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
+import { formatMailMatch } from './gmail/arrivals/format-mail-match.ts';
 import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
 import { readWaitCopies } from './gmail/arrivals/read-wait-copies.ts';
 import { readWaitRefusal } from './gmail/arrivals/read-wait-refusal.ts';
@@ -87,15 +88,15 @@ export function createGoogle(options: GoogleOptions) {
     name: 'google',
     subjects: {
       // You remove a client, which erases its secret.
-      client: { shortIDPrefix: 'gcl', neverForgotten: true },
+      client: { shortIDPrefix: 'gcl', forget: 'never' },
 
       // google.forget-account ends the sign-in too.
-      account: { shortIDPrefix: 'gac', neverForgotten: true },
-      message: { shortIDPrefix: 'gms' },
-      thread: { shortIDPrefix: 'gth' },
-      draft: { shortIDPrefix: 'gdr' },
-      event: { shortIDPrefix: 'gev' },
-      file: { shortIDPrefix: 'gfi' },
+      account: { shortIDPrefix: 'gac', forget: 'never' },
+      message: { shortIDPrefix: 'gms', forget: 'plain' },
+      thread: { shortIDPrefix: 'gth', forget: 'plain' },
+      draft: { shortIDPrefix: 'gdr', forget: 'plain' },
+      event: { shortIDPrefix: 'gev', forget: 'plain' },
+      file: { shortIDPrefix: 'gfi', forget: 'plain' },
     },
     migrations: GOOGLE_MIGRATIONS,
     uses: {
@@ -113,6 +114,7 @@ export function createGoogle(options: GoogleOptions) {
         offers: MAIL_OFFERS,
         checkWait: (tx, asked) => readWaitRefusal(tx, asked.match, options.ownerName),
         readCopies: (tx, asked) => readWaitCopies(tx, asked.match),
+        readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
       }),
       due: timers.use<GoogleScope>({
         onDue: (tx, due): Promise<void> =>

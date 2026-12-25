@@ -49,7 +49,7 @@ export interface SendDeps {
   readonly files: Pick<Files, 'readBytes' | 'readInfo'>;
   readonly triggers: Pick<
     OfferedTriggers<typeof MAIL_OFFERS>,
-    'endForAsker' | 'setForAsker' | 'stopForAsker'
+    'limitWaitForAsker' | 'setWaitForAsker' | 'stopWaitForAsker'
   >;
 }
 
@@ -160,6 +160,7 @@ export function buildSendOperation<Input>(
         destinations: people.map((id) => ({ kind: 'address', id })),
         contacts: [GMAIL_ORIGIN],
         uses: mail === null ? [] : [{ type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID }],
+        price: 0,
         effects: [SEND_EFFECT],
       };
     },
@@ -200,10 +201,8 @@ export function buildSendOperation<Input>(
       await tx.append({
         kind: MAIL_KINDS.queued,
         subject,
-        references: [
-          { role: 'copies', target: { type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID } },
-        ],
         clear: { accountID: mail.accountID },
+        copies: [{ type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID }],
       });
 
       const replyWakeMs = readReplyWakeMs(input);
@@ -211,7 +210,7 @@ export function buildSendOperation<Input>(
       const wait =
         replyWakeMs === null
           ? null
-          : await deps.triggers.setForAsker(tx.wired, tx.action, {
+          : await deps.triggers.setWaitForAsker(tx.wired, tx.action, {
               key: subject.id,
               name: 'mail-arrived',
               match: { accountID: mail.accountID, answersID: subject.id },
@@ -245,7 +244,9 @@ export function buildSendOperation<Input>(
         const named = collectPeople(intent).map((address) => `address ${address}`);
 
         if (allowed.toSorted().join('\n') !== named.toSorted().join('\n')) {
-          throw new SendRefusedError('It goes to other people than your rules allowed.');
+          throw new SendRefusedError('It goes to other people than your rules allowed.', {
+            changed: 'nothing',
+          });
         }
 
         const gmail = createGmail(deps.callAccount, context, intent.accountID);
@@ -303,8 +304,8 @@ export function buildSendOperation<Input>(
             : (sent?.startedAtMs ?? tx.nowMs) + intent.replyWakeMs;
 
         await (untilMs === null
-          ? deps.triggers.stopForAsker(tx.wired, subject.id)
-          : deps.triggers.endForAsker(tx.wired, subject.id, untilMs));
+          ? deps.triggers.stopWaitForAsker(tx.wired, subject.id)
+          : deps.triggers.limitWaitForAsker(tx.wired, subject.id, untilMs));
 
         const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
 
@@ -312,7 +313,6 @@ export function buildSendOperation<Input>(
           await tx.append({
             kind: MAIL_KINDS.sent,
             subject,
-            references: [{ role: 'copies', target: account }],
             clear: {
               threadDigest: buildItemDigest(tx, {
                 type: THREAD_SUBJECT_TYPE,
@@ -321,6 +321,7 @@ export function buildSendOperation<Input>(
               }),
             },
             payload: { googleID: sent?.googleID ?? null, threadGoogleID },
+            copies: [account],
           });
         }
 

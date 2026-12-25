@@ -32,7 +32,7 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
   return {
     name: 'check-accounts',
     everyMs: DAY_MS,
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     wakesOn: { kinds: [ACCOUNT_KINDS.signedIn, ACCOUNT_KINDS.changed] },
     reaches: async (tx) => {
       const accounts = await readAccounts(tx);
@@ -142,12 +142,11 @@ async function checkAccount(
 
     if (state === null) {
       const retryAfterMs = reply.kind === 'rate-limited' ? reply.retryAfterMs : null;
-      const wait = retryAfterMs === null ? {} : { retryAfterMs };
 
-      throw new SendRefusedError(
-        `Google answered the check of ${permission} with ${reply.kind}`,
-        wait,
-      );
+      throw new SendRefusedError(`Google answered the check of ${permission} with ${reply.kind}`, {
+        changed: 'nothing',
+        ...(retryAfterMs === null ? {} : { retryAfterMs }),
+      });
     }
 
     found[permission] = state;

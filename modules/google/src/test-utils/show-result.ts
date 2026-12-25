@@ -13,7 +13,7 @@ export async function showResult(
 
   const surfaceHost = createSurfaceHost({
     host: host.getHost().host,
-    findOperation: capability.findListing,
+    findListing: capability.findListing,
   });
 
   const listing = capability.findListing(operation);
@@ -24,7 +24,7 @@ export async function showResult(
     surfaceHost,
     {
       ownerName: 'Wren',
-      threadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
     },
     { listing, result, threadID: 'home', zone: 'UTC' },
   );

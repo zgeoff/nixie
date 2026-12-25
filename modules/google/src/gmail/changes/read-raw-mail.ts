@@ -53,7 +53,7 @@ async function readNewMail(parts: RawParts, mail: MailToWrite): Promise<Uint8Arr
     const read = await parts.files.readBytes(parts.context, fileID);
 
     if (read.kind !== 'read') {
-      throw new SendRefusedError('One of its files is gone.');
+      throw new SendRefusedError('One of its files is gone.', { changed: 'nothing' });
     }
 
     files.push({ name: read.file.name, mediaType: read.file.mediaType, bytes: read.bytes });
@@ -74,7 +74,7 @@ async function readNewMail(parts: RawParts, mail: MailToWrite): Promise<Uint8Arr
   });
 
   if (raw === null) {
-    throw new SendRefusedError('An address in it can go in no mail.');
+    throw new SendRefusedError('An address in it can go in no mail.', { changed: 'nothing' });
   }
 
   return raw;
@@ -93,7 +93,7 @@ async function readReferences(parts: RawParts, mail: MailToWrite): Promise<reado
   const saved = await parts.context.read((tx) => readSeen(tx, answered.itemID));
 
   if (saved === null) {
-    throw new SendRefusedError('The mail that it answers was forgotten.');
+    throw new SendRefusedError('The mail that it answers was forgotten.', { changed: 'nothing' });
   }
 
   const message = await parts.gmail.readMessage(answered.googleID, 'metadata');
@@ -110,6 +110,7 @@ async function readReferences(parts: RawParts, mail: MailToWrite): Promise<reado
   ) {
     throw new SendRefusedError(
       'The people of the mail that it answers are no longer the ones that were checked. Read the mail again, then answer it.',
+      { changed: 'nothing' },
     );
   }
 
@@ -129,7 +130,7 @@ async function readDraftMail(parts: RawParts, mail: MailToWrite): Promise<Uint8A
   const saved = mail.draft;
 
   if (saved === null) {
-    throw new SendRefusedError(DRAFT_CHANGED);
+    throw new SendRefusedError(DRAFT_CHANGED, { changed: 'nothing' });
   }
 
   const draft = await parts.gmail.readDraft(saved.googleID);
@@ -142,7 +143,7 @@ async function readDraftMail(parts: RawParts, mail: MailToWrite): Promise<Uint8A
     people === null ||
     !isSame(collectPeople(people), collectPeople(mail))
   ) {
-    throw new SendRefusedError(DRAFT_CHANGED);
+    throw new SendRefusedError(DRAFT_CHANGED, { changed: 'nothing' });
   }
 
   return buildDraftRaw(draft.raw, {
@@ -155,7 +156,9 @@ async function readDraftMail(parts: RawParts, mail: MailToWrite): Promise<Uint8A
 
 function toRefusal(error: unknown, signal: AbortSignal): SendRefusedError {
   if (signal.aborted) {
-    return new SendRefusedError('No answer came from Google, so nothing was sent.');
+    return new SendRefusedError('No answer came from Google, so nothing was sent.', {
+      changed: 'nothing',
+    });
   }
 
   if (error instanceof SendRefusedError) {
@@ -163,12 +166,15 @@ function toRefusal(error: unknown, signal: AbortSignal): SendRefusedError {
   }
 
   if (error instanceof GoogleAnswerError && error.isMissing) {
-    return new SendRefusedError('Gmail no longer has the mail or the draft that it needs.');
+    return new SendRefusedError('Gmail no longer has the mail or the draft that it needs.', {
+      changed: 'nothing',
+    });
   }
 
   return new SendRefusedError(
     "nixie couldn't read what it needs from Gmail, so nothing was sent.",
     {
+      changed: 'nothing',
       canClear: !(error instanceof GoogleAnswerError),
     },
   );

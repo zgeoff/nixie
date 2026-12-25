@@ -45,9 +45,9 @@ export async function writeSeen<const Type extends ItemType>(
   await tx.append({
     kind: SEEN_KIND,
     subject,
-    references: [{ role: 'copies', target: { type: 'google.account', id: item.accountID } }],
     clear: { accountID: item.accountID, digest, version: item.version },
     payload: { googleID: item.googleID, facts: item.facts },
+    copies: [{ type: 'google.account', id: item.accountID }],
   });
 
   return subject.id;

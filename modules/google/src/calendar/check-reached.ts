@@ -16,7 +16,7 @@ export function checkReached(
   const live = pickGuests(event);
 
   if (live.hasUnread || !isSamePeople(collectReached(live.guests, added), line.destinations)) {
-    throw new SendRefusedError(GUESTS_CHANGED);
+    throw new SendRefusedError(GUESTS_CHANGED, { changed: 'nothing' });
   }
 
   return line.destinations.length === 0 ? 'none' : 'all';

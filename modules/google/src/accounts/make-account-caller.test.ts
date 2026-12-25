@@ -84,13 +84,15 @@ test('it sends nothing for an account that is off or that you forgot', async () 
   await ctx.act('google.turn-off', { accountID: ctx.accountID });
 
   await expect(ctx.call({ url: 'https://www.googleapis.com/drive/v3/files' })).rejects.toThrow(
-    new SendRefusedError('This Google account is turned off in nixie.'),
+    new SendRefusedError('This Google account is turned off in nixie.', { changed: 'nothing' }),
   );
 
   await ctx.act('google.forget-account', { accountID: ctx.accountID });
 
   await expect(ctx.call({ url: 'https://www.googleapis.com/drive/v3/files' })).rejects.toThrow(
-    new SendRefusedError('This Google account is no longer connected to nixie.'),
+    new SendRefusedError('This Google account is no longer connected to nixie.', {
+      changed: 'nothing',
+    }),
   );
 
   expect(ctx.sent).toStrictEqual([]);

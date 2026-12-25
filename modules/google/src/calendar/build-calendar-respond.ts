@@ -88,7 +88,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
     attempt: (plan, line): Promise<ChangedEvent> =>
       runOnLatestEvent(line, plan, (event) => {
         if (event === null) {
-          throw new SendRefusedError(EVENT_GONE);
+          throw new SendRefusedError(EVENT_GONE, { changed: 'nothing' });
         }
 
         if (event.ownAnswer === plan.answer) {
@@ -96,16 +96,21 @@ export function buildCalendarRespond(deps: ServiceDeps) {
         }
 
         if (event.status === 'cancelled') {
-          throw new SendRefusedError('The event was cancelled since, so nixie sent no answer.');
+          throw new SendRefusedError('The event was cancelled since, so nixie sent no answer.', {
+            changed: 'nothing',
+          });
         }
 
         if (event.ownAnswer === null) {
-          throw new SendRefusedError('This account is no guest of the event any more.');
+          throw new SendRefusedError('This account is no guest of the event any more.', {
+            changed: 'nothing',
+          });
         }
 
         if (event.organizer === null || !isSamePeople([event.organizer], line.destinations)) {
           throw new SendRefusedError(
             'Another person organizes the event now, so nixie sent no answer. Read the event again with calendar_read_event, then ask again.',
+            { changed: 'nothing' },
           );
         }
 

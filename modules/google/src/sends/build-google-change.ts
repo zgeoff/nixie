@@ -171,7 +171,14 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       const read = await readPlan(tx, input, tx.action.onlyUses);
 
       if (read.kind !== 'planned') {
-        return { changesData: true, undoable: false, destinations: [], widensAccess: false };
+        return {
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+          uses: [],
+          price: 0,
+        };
       }
 
       return {
@@ -181,6 +188,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         widensAccess: false,
         contacts: [APIS_ORIGIN],
         uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: read.account.accountID }],
+        price: 0,
         effects: [read.planned.effect],
       };
     },

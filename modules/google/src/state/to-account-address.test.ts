@@ -15,13 +15,13 @@ async function setupTest() {
 
   const surfaceHost = createSurfaceHost({
     host: host.getHost().host,
-    findOperation: capability.findListing,
+    findListing: capability.findListing,
   });
 
   const options = {
     ownerName: 'Wren',
     startsLoaded: 'all' as const,
-    threadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
+    readThreadNames: (_wired: unknown, threadID: string) => Promise.resolve({ other: threadID }),
   };
 
   return {
@@ -59,7 +59,7 @@ async function setupTest() {
       return surfaceHost.read((wired) =>
         openSurfaces(surfaceHost, options, []).wordMessage(wired, message, {
           threadID: 'home',
-          findOperation: () => null,
+          findListing: () => null,
         }),
       );
     },

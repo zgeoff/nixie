@@ -52,6 +52,7 @@ export async function runOnLatestEvent<End>(
   }
 
   throw new SendRefusedError('The event kept changing while nixie wrote to it.', {
+    changed: 'nothing',
     canClear: true,
   });
 }

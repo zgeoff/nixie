@@ -41,7 +41,7 @@ export function buildCalendarReadEvent(deps: ServiceDeps) {
       const event = await readEvent(line, parseEventFacts(asked.item));
 
       if (event === null) {
-        throw new SendRefusedError(EVENT_GONE);
+        throw new SendRefusedError(EVENT_GONE, { changed: 'nothing' });
       }
 
       const isOurs = await readIsOurs(line, event);

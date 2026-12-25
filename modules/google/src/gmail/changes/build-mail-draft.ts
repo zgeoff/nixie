@@ -120,6 +120,7 @@ export function buildMailDraft(
           found.kind === 'refused'
             ? []
             : [{ type: ACCOUNT_SUBJECT_TYPE, id: found.mail.accountID }],
+        price: 0,
         effects: [DRAFT_EFFECT],
       };
     },

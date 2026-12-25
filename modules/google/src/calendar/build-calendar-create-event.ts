@@ -121,7 +121,7 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
       }
 
       if (!isSamePeople(plan.guests, line.destinations)) {
-        throw new SendRefusedError(GUESTS_CHANGED);
+        throw new SendRefusedError(GUESTS_CHANGED, { changed: 'nothing' });
       }
 
       const reply = await line.ask({
@@ -135,11 +135,16 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
         return parseChangedEvent(reply.body, { ...place, address: line.address }, true);
       }
 
+      if (reply.status !== 409) {
+        throw toRefusedError(reply);
+      }
+
       // Another try of this send made it in the meantime.
-      const late = reply.status === 409 ? await readMade(line, place) : null;
+      const late = await readMade(line, place);
 
       if (late === null) {
-        throw toRefusedError(reply);
+        // Google holds an event under this ID and doesn't show it, so it may be the one of that try.
+        throw toRefusedError({ ...reply, changed: 'unknown' });
       }
 
       return late;
@@ -203,7 +208,9 @@ async function readMade(
   }
 
   if (!hasMark(event.marks, line.mark)) {
-    throw new SendRefusedError('Google already has another event under the ID of this one.');
+    throw new SendRefusedError('Google already has another event under the ID of this one.', {
+      changed: 'nothing',
+    });
   }
 
   return toChangedEvent(event, true);

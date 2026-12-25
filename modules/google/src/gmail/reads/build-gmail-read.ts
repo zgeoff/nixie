@@ -211,7 +211,10 @@ function toReadEnd(error: unknown): Exclude<ReadEnd<never>, { kind: 'found' }> {
   }
 
   if (error instanceof SendRefusedError && (error.retryAfterMs ?? 0) > LONGEST_WAIT_MS) {
-    throw new SendRefusedError(error.message, { retryAfterMs: error.retryAfterMs ?? 0 });
+    throw new SendRefusedError(error.message, {
+      changed: 'nothing',
+      retryAfterMs: error.retryAfterMs ?? 0,
+    });
   }
 
   if (!(error instanceof GoogleAnswerError)) {

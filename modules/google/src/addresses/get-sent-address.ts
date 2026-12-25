@@ -7,7 +7,7 @@ export function getSentAddress(address: string): string {
   const sent = toSentAddress(address);
 
   if (sent === null) {
-    throw new SendRefusedError('An address in it can go in no mail.');
+    throw new SendRefusedError('An address in it can go in no mail.', { changed: 'nothing' });
   }
 
   return sent;

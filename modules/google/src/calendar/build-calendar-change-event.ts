@@ -102,7 +102,7 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
     attempt: (plan, line): Promise<ChangedEvent> =>
       runOnLatestEvent(line, plan, async (event) => {
         if (event === null) {
-          throw new SendRefusedError(EVENT_GONE);
+          throw new SendRefusedError(EVENT_GONE, { changed: 'nothing' });
         }
 
         // An earlier try of this send went through.
@@ -111,13 +111,17 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
         }
 
         if (event.status === 'cancelled') {
-          throw new SendRefusedError('The event was cancelled since, so nixie changed nothing.');
+          throw new SendRefusedError('The event was cancelled since, so nixie changed nothing.', {
+            changed: 'nothing',
+          });
         }
 
         const isOurs = await readIsOurs(line, event);
 
         if (!isOurs) {
-          throw new SendRefusedError('Another account organizes the event now.');
+          throw new SendRefusedError('Another account organizes the event now.', {
+            changed: 'nothing',
+          });
         }
 
         const sendUpdates = checkReached(event, plan.addGuests, line);

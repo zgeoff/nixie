@@ -71,6 +71,7 @@ export async function writeSignedIn(
       endsAtMs: signedIn.endsAtMs,
     },
     payload: { address: toAccountAddress(identity.email) },
+    copies: [],
   });
 
   if (known !== null) {
