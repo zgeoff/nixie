@@ -408,6 +408,21 @@ test('it shows what each account may be used for, and which tools a missing perm
   ]);
 });
 
+test('it shows the short ID of an account, which the health of nixie names it by', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.list-accounts', {
+    accounts: [buildMockGoogleAccount({ shortID: 'gac_8s1d' })],
+    forgotten: [],
+  });
+
+  const page = ctx.renderPage();
+
+  const row = await page.findByRole('listitem', { name: 'sam@garden.example' });
+
+  expect(within(row).getByText('gac_8s1d')).toBeInTheDocument();
+});
+
 test('it shows how an account stands, when it broke and when it last worked', async () => {
   const ctx = setupTest();
 

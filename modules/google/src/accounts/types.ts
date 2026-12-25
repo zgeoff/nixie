@@ -27,6 +27,9 @@ export interface AccountMemory {
   // The accounts whose sign-in Google refused right after it renewed, until a worker writes it down,
   // each with the seq of that sign-in.
   readonly refused: Map<string, number>;
+
+  // The short ID of each account that a worker saw fail, for the health of nixie, which reads no store.
+  readonly shortIDs: Map<string, string>;
 }
 
 // What it takes to note that an account broke.

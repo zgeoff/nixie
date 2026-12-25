@@ -318,7 +318,8 @@ test('it waits as long as Google asks, for that account alone', async () => {
 
 test('it tells the health of nixie which account keeps failing, until a poll succeeds', async () => {
   const ctx = await setupTest();
-  const accountID = await ctx.connect(ctx.robin);
+
+  await ctx.connect(ctx.robin);
 
   const check = () => ctx.getFeature().check.check(new AbortController().signal);
   const history = 'https://gmail.googleapis.com/gmail/v1/users/me/history';
@@ -339,12 +340,13 @@ test('it tells the health of nixie which account keeps failing, until a poll suc
   await ctx.advance(240_000);
 
   const mended = await check();
+  const listed = await ctx.listAccounts();
 
   expect([second, third, mended]).toStrictEqual([
     { isReady: true },
     {
       isReady: false,
-      reason: `Google keeps failing the look for new mail of ${String(accountID)}.`,
+      reason: `Google keeps failing the look for new mail of ${String(listed.accounts[0]?.shortID)}.`,
     },
     { isReady: true },
   ]);

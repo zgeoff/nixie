@@ -2,6 +2,7 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import type { CallAccount } from '../accounts/make-account-caller.ts';
+import type { ReadAccountShortID } from '../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../accounts/to-account-reach.ts';
 import type { AccountMemory, BreakParts } from '../accounts/types.ts';
 import { writeRefusedAccounts } from '../accounts/write-refused-accounts.ts';
@@ -23,7 +24,8 @@ import { PROBE_REQUESTS } from './probe-requests.ts';
 
 interface CheckParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused' | 'retries'>;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused' | 'retries' | 'shortIDs'>;
+  readonly readShortID: ReadAccountShortID;
 }
 
 // Makes one cheap read for each permission of each account that is on, once a day and right after a
@@ -85,6 +87,10 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
           checked.reason instanceof SendRefusedError ? checked.reason.retryAfterMs : null;
 
         failures.push(checked.reason);
+
+        const shortID = await context.read((tx) => parts.readShortID(tx, account.accountID));
+
+        parts.memory.shortIDs.set(account.accountID, shortID);
 
         retries.set(
           account.accountID,

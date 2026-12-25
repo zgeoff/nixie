@@ -979,6 +979,7 @@ declare module '@heynixie/contract' {
           readonly brokenSinceMs: number | null;
           readonly lastWorkedAtMs: number | null;
           readonly endsAtMs: number | null;
+          readonly shortID: string;
           readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
         }[];
         readonly forgotten: readonly {

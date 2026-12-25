@@ -3,6 +3,7 @@ import type {
   ActionOrigin,
   Clock,
   SubjectID,
+  SubjectRef,
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
@@ -26,6 +27,9 @@ export interface GoogleOptions {
 
   // The user's time zone, which a card shows each time in.
   readonly readZone: WiredReadPort<[], string>;
+
+  // The ID that the assistant reads for an account, which the page and the health of nixie show too.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
 
   // Where Google sends your browser back to, or null while nixie has no web address.
   readonly returnURL: string | null;

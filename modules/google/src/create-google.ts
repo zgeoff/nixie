@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { makeAccountCaller } from './accounts/make-account-caller.ts';
 import { makeAccountNews } from './accounts/make-account-news.ts';
 import { makePatientCaller } from './accounts/make-patient-caller.ts';
+import { makeShortIDRead } from './accounts/make-short-id-read.ts';
 import type { AccountMemory, NewsDesk } from './accounts/types.ts';
 import { writeChangedSignIn } from './accounts/write-changed-sign-in.ts';
 import { writeDueNews } from './accounts/write-due-news.ts';
@@ -57,8 +58,10 @@ export function createGoogle(options: GoogleOptions) {
     retries: new Map(),
     polls: new Map(),
     refused: new Map(),
+    shortIDs: new Map(),
   };
 
+  const readShortID = makeShortIDRead(options);
   const accountNews = makeAccountNews(options);
   const reader = options.reader;
 
@@ -187,7 +190,11 @@ export function createGoogle(options: GoogleOptions) {
       'google.turn-on': kit.operation(buildTurnAccount('on', breakParts)),
       'google.forget-account': kit.operation(buildForgetAccount(signIns, desk)),
       'google.list-accounts': kit.operation(
-        buildListAccounts(signIns, (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null),
+        buildListAccounts({
+          signIns,
+          readShortID,
+          readLastWorkedAtMs: (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null,
+        }),
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
       ...gmail,
@@ -206,10 +213,11 @@ export function createGoogle(options: GoogleOptions) {
           ...breakParts,
           callAccount,
           triggers: kit.uses.triggers,
+          readShortID,
           everyMs: options.gmailPollIntervalMs,
         }),
       ),
-      kit.worker(buildCheckAccounts({ ...breakParts, callAccount })),
+      kit.worker(buildCheckAccounts({ ...breakParts, callAccount, readShortID })),
       kit.worker(buildDropOldCopies()),
     ],
   });

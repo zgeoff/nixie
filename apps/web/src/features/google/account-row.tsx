@@ -29,6 +29,7 @@ export function AccountRow(props: AccountRowProps): ReactNode {
   return (
     <li aria-label={account.address} className={pageStyles.row}>
       <span>{account.address}</span>
+      <span className={pageStyles.muted}>{account.shortID}</span>
       <span>{formatAccountState(account, nixie.now())}</span>
       {account.endsAtMs === null ? null : (
         <span className={pageStyles.muted}>

@@ -78,6 +78,7 @@ function setupTest() {
         ownerName: 'Wren',
         clock: manualClock(0),
         readZone: () => Promise.resolve('Pacific/Auckland'),
+        readShortID: () => Promise.resolve('gac_4k2p'),
         returnURL,
         tagLinks: null,
         reader: null,

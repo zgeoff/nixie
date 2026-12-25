@@ -141,6 +141,7 @@ export function buildNixieFeatures(
 
   const google = buildNixieGoogle(parts, {
     readZone,
+    readShortID: (wired, subject) => assistant.readShortID(wired, subject),
     tagLinks: (wired, action, read) => web.tagLinks(wired, action, read),
   });
 

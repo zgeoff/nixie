@@ -101,6 +101,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       sleep: (durationMs, signal) => running.clock.sleep(durationMs, signal),
     },
     readZone: () => Promise.resolve('Pacific/Auckland'),
+    readShortID: (wired, subject) => now.host.host.shortIDs.readShortID(subject, wired),
     returnURL: 'https://nixie.example.org/sign-in/return',
     breakNoticeMs: 2 * DAY_MS,
     ...changed,

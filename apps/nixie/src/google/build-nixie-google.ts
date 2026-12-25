@@ -10,7 +10,7 @@ import type { NixieParts } from '../start/types.ts';
 // send your browser back to, so no account can be connected.
 export function buildNixieGoogle(
   parts: Pick<NixieParts, 'clock' | 'google' | 'origin' | 'ownerName' | 'pages' | 'wakes'>,
-  ports: Pick<GoogleOptions, 'readZone'> & {
+  ports: Pick<GoogleOptions, 'readShortID' | 'readZone'> & {
     readonly tagLinks: NonNullable<GoogleOptions['tagLinks']>;
   },
 ) {
