@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { startWebHost } from '../test-utils/start-web-host.ts';
 
 test('it returns the text of a page, and its links as IDs', async () => {
@@ -458,6 +460,57 @@ test('it leaves a site alone for as long as the site asks, and says until when',
     { value: { status: 429, text: 'Slow down.' } },
     { refusal: { kind: 'paused', host: 'tides.test', untilMs: 60_000 } },
     1,
+  ]);
+});
+
+test('it ends the pause of every site when you forget a page', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'Slow down.', {
+    status: 429,
+    headers: { 'content-type': 'text/plain', 'retry-after': '60' },
+  });
+
+  ctx.writePage('https://tides.test/neap', 'Low at noon.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  const pageID = await ctx.readNewestPageID();
+
+  await ctx.act('kernel.forget', { subject: { type: 'web.page', id: pageID } });
+
+  const result = await ctx.fetch({ url: 'https://tides.test/neap' });
+
+  expect(result).toMatchObject({ value: { text: 'Low at noon.' } });
+});
+
+test('it asks for a second page only once it has the first', async () => {
+  const ctx = await startWebHost();
+
+  const gate = Promise.withResolvers<Response>();
+
+  ctx.writeSite('https://tides.test/spring', () => gate.promise);
+  ctx.writePage('https://quay.test/', 'The quay.');
+
+  const first = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toStrictEqual(['https://tides.test/spring']);
+  });
+
+  const second = ctx.fetch({ url: 'https://quay.test/' });
+
+  await waitForQuiet();
+
+  const asked = [...ctx.requests];
+
+  gate.resolve(new Response('High at 6.', { headers: { 'content-type': 'text/plain' } }));
+
+  await Promise.all([first, second]);
+
+  expect([asked, ctx.requests]).toStrictEqual([
+    ['https://tides.test/spring'],
+    ['https://tides.test/spring', 'https://quay.test/'],
   ]);
 });
 

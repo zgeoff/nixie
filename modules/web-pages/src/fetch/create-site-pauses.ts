@@ -8,6 +8,9 @@ export interface SitePauses {
   // Pauses the site for as long as it asked, or for the usual time when it named none. It never
   // shortens a pause.
   readonly set: (site: string, retryAfterMs: number | null) => void;
+
+  // Ends every pause, and forgets the names of the sites.
+  readonly clear: () => void;
 }
 
 // The sites that asked to be left alone for a while. It holds their names in memory alone.
@@ -36,6 +39,9 @@ export function createSitePauses(
       if (pauseMs > 0) {
         endsAtMs.set(site, Math.max(end, endsAtMs.get(site) ?? end));
       }
+    },
+    clear: () => {
+      endsAtMs.clear();
     },
   };
 }

@@ -92,7 +92,7 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 
 ```ts
 // modules/web-pages. NEW, because @heynixie/web is the client
-export function createWeb(options: WebOptions) {
+export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
@@ -146,7 +146,7 @@ The app wires it and says who may call what:
 
 ```ts
 // apps/nixie
-const web = createWeb({
+const web = createWebPages({
   clock, // for the pauses, the waits between tries and the 15 seconds
   reader, // adapters/page-reader (NEW), or null without sandboxes: each fetch then refuses and says why
   search: createKagiSearch(settings.search), // adapters/search-kagi (NEW)

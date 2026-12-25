@@ -85,7 +85,7 @@ export function buildFetchPage(
       retry: { kind: 'repeatable' },
       waitMs: 30_000,
       timeLimitMs: ATTEMPT_LIMIT_MS,
-      lane: () => ({ name: 'pages', atOnce: 3 }),
+      lane: () => ({ name: 'pages', atOnce: 1 }),
       attempt: (intent, context) => readSitePage(deps, intent, context),
       record: (tx, intent, outcome) =>
         outcome.kind === 'done' && outcome.sent !== null

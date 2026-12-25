@@ -63,3 +63,16 @@ test('it keeps the pause of one site apart from another', () => {
 
   expect(ctx.pauses.readEndMs('gulls.test')).toBeNull();
 });
+
+test('it ends every pause when they are cleared', () => {
+  const ctx = setupTest();
+
+  ctx.pauses.set('tides.test', 20_000);
+  ctx.pauses.set('gulls.test', 20_000);
+  ctx.pauses.clear();
+
+  expect([ctx.pauses.readEndMs('tides.test'), ctx.pauses.readEndMs('gulls.test')]).toStrictEqual([
+    null,
+    null,
+  ]);
+});
