@@ -5,7 +5,7 @@ test.each([
   { stage: { moderation_stage: 'input' }, isBilled: false },
   { stage: { moderation_stage: 'output' }, isBilled: true },
   { stage: { moderation_stage: 'unknown' }, isBilled: true },
-  { stage: undefined, isBilled: false },
+  { stage: undefined, isBilled: true },
 ])('it reads a block at $stage as a refusal that was billed: $isBilled', (row) => {
   const reply = parseOpenAIReply(
     new Response(null, { status: 400 }),
@@ -26,15 +26,43 @@ test.each([
   });
 });
 
-test('it names the status of another error, which cost nothing', () => {
+test.each([
+  { status: 400, isBilled: false },
+  { status: 503, isBilled: false },
+  { status: 408, isBilled: true },
+  { status: 500, isBilled: true },
+  { status: 504, isBilled: true },
+])('it names the status of another error, and says whether it may be billed: $status', (row) => {
   const reply = parseOpenAIReply(
-    new Response(null, { status: 500 }),
+    new Response(null, { status: row.status }),
     JSON.stringify({ error: { message: 'The server had an error.' } }),
   );
 
   expect(reply).toStrictEqual({
     kind: 'failed',
-    message: 'OpenAI answered 500: The server had an error.',
+    message: `OpenAI answered ${String(row.status)}: The server had an error.`,
+    isBilled: row.isBilled,
+  });
+});
+
+test('it reads an error about the prompt alone as a refusal that cost nothing', () => {
+  const reply = parseOpenAIReply(
+    new Response(null, { status: 400 }),
+    JSON.stringify({ error: { type: 'image_generation_user_error', message: 'Too vague.' } }),
+  );
+
+  expect(reply).toStrictEqual({ kind: 'refused', message: 'Too vague.', isBilled: false });
+});
+
+test.each([401, 403])('it leaves out what OpenAI says of a key it refuses with %d', (status) => {
+  const reply = parseOpenAIReply(
+    new Response(null, { status }),
+    JSON.stringify({ error: { message: 'Incorrect API key provided: pear****pear.' } }),
+  );
+
+  expect(reply).toStrictEqual({
+    kind: 'failed',
+    message: 'OpenAI refused the API key.',
     isBilled: false,
   });
 });

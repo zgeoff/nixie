@@ -19,6 +19,11 @@ export function parseGeminiReply(
     return parseInteraction(body);
   }
 
+  if (response.status === 401 || response.status === 403) {
+    // Google's own words can quote part of the key.
+    return { kind: 'failed', message: 'Google refused the API key.', isBilled: false };
+  }
+
   const said = errorReply.safeParse(body).data?.error.message ?? 'it gave no reason';
 
   if (response.status === 400 && BLOCKED_WORDS.test(said)) {
@@ -27,6 +32,7 @@ export function parseGeminiReply(
 
   const message = `Gemini answered ${String(response.status)}: ${said}`;
 
+  // Google bills no request that it answers with an error.
   return response.status === 429
     ? { kind: 'rate-limited', retryAfterMs: parseRetryAfterMs(response.headers), message }
     : { kind: 'failed', message, isBilled: false };

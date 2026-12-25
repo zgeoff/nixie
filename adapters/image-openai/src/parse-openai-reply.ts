@@ -37,16 +37,24 @@ export function parseOpenAIReply(
         };
   }
 
+  if (response.status === 401 || response.status === 403) {
+    // OpenAI's own words can quote part of the key.
+    return { kind: 'failed', message: 'OpenAI refused the API key.', isBilled: false };
+  }
+
   const error = errorReply.safeParse(body).data?.error;
   const said = error?.message ?? 'it gave no reason';
+  const isBlocked = error?.code === 'moderation_blocked';
 
-  if (error?.code === 'moderation_blocked' || error?.type === 'image_generation_user_error') {
+  if (isBlocked || error?.type === 'image_generation_user_error') {
+    const stage = error.moderation_details?.moderation_stage ?? null;
+
     return {
       kind: 'refused',
       message: said,
 
-      // A block of the output comes after the picture was drawn.
-      isBilled: (error.moderation_details?.moderation_stage ?? 'input') !== 'input',
+      // A block of the output comes after the picture was drawn, and OpenAI can leave the stage out.
+      isBilled: stage === null ? isBlocked : stage !== 'input',
     };
   }
 
@@ -54,5 +62,11 @@ export function parseOpenAIReply(
 
   return response.status === 429
     ? { kind: 'rate-limited', retryAfterMs: parseRetryAfterMs(response.headers), message }
-    : { kind: 'failed', message, isBilled: false };
+    : { kind: 'failed', message, isBilled: canBeBilled(response.status) };
+}
+
+// OpenAI doesn't say whether a draw that its server failed is billed, and the picture may have been
+// drawn by then. An overloaded server answers 503 before it draws.
+function canBeBilled(status: number): boolean {
+  return status === 408 || (status >= 500 && status !== 503);
 }

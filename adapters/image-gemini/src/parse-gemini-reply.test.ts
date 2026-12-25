@@ -44,6 +44,19 @@ test.each([
   });
 });
 
+test.each([401, 403])('it leaves out what Google says of a key it refuses with %d', (status) => {
+  const reply = parseGeminiReply(
+    new Response(null, { status }),
+    JSON.stringify({ error: { message: 'API key pear****pear is not valid.' } }),
+  );
+
+  expect(reply).toStrictEqual({
+    kind: 'failed',
+    message: 'Google refused the API key.',
+    isBilled: false,
+  });
+});
+
 test('it reads a rate limit with the time that it names', () => {
   const reply = parseGeminiReply(
     new Response(null, { status: 429, headers: { 'retry-after': '7' } }),
