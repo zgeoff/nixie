@@ -1197,7 +1197,7 @@ test.each([
     'a deny on policy_widen holds a proposal of places and tasks.create',
     'deny' as const,
     'policy_widen',
-    ['places.propose', 'places.lift-block', 'tasks.create'],
+    ['places.propose', 'places.propose-contact', 'tasks.create'],
   ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',

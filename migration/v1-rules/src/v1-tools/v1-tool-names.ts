@@ -36,16 +36,8 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
   'place.list': { kind: 'renamed', operation: 'places.list' },
-  'place.propose': {
-    kind: 'renamed',
-    operation: 'places.propose',
-    mergedWith: ['contact.mark_known'],
-  },
-  'contact.mark_known': {
-    kind: 'renamed',
-    operation: 'places.propose',
-    mergedWith: ['place.propose'],
-  },
+  'place.propose': { kind: 'renamed', operation: 'places.propose' },
+  'contact.mark_known': { kind: 'renamed', operation: 'places.propose-contact' },
   'place.narrow': { kind: 'renamed', operation: 'places.block' },
   'task.list_runs': {
     kind: 'gone',
