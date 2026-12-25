@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { ThreadCall, ThreadCalls } from '@heynixie/agent';
+import type { ThreadToolUse, ThreadToolUses } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
@@ -18,7 +18,7 @@ async function setupTest() {
   const scripted = buildScriptedProvider();
   const sent: SentLine[] = [];
 
-  const turns = new Map<string, ThreadCalls>();
+  const turns = new Map<string, ThreadToolUses>();
 
   const cards: { cause: readonly SubjectRef[] }[] = [];
 
@@ -34,7 +34,7 @@ async function setupTest() {
       now: () => testHost.clock.now(),
       sleep: (durationMs, signal) => testHost.clock.sleep(durationMs, signal),
     },
-    readCalls: (_wired, query) => {
+    readToolUses: (_wired, query) => {
       const read = turns.get(query.threadID) ?? { turn: null, calls: [] };
 
       return Promise.resolve({ ...read, calls: read.calls.slice(-query.limit) });
@@ -66,7 +66,7 @@ async function setupTest() {
 
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -128,6 +128,7 @@ async function setupTest() {
     watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
     surfaces: [],
+    startsLoaded: 'all',
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
     ownerName: 'Robin',
@@ -151,7 +152,7 @@ async function setupTest() {
 
     invariant(read?.turn, 'a tool runs in a turn');
 
-    const call: ThreadCall = {
+    const call: ThreadToolUse = {
       seq: read.calls.length,
       turnID: read.turn.turnID,
       atMs: testHost.clock.now(),
@@ -227,7 +228,12 @@ async function setupTest() {
       const dug = await testHost.write(garden, async (tx) => {
         const bed = tx.newSubject('garden.bed');
 
-        await tx.append({ kind: 'garden.bed-dug', subject: bed, payload: { note: 'by the wall' } });
+        await tx.append({
+          kind: 'garden.bed-dug',
+          subject: bed,
+          copies: [],
+          payload: { note: 'by the wall' },
+        });
 
         return bed;
       });

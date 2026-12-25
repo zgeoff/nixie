@@ -71,7 +71,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
     const seen = await context.read(async (tx) => {
       const query = { threadID: turn.threadID, turn: 'open', limit: CALLS_READ } as const;
 
-      const read = await options.readCalls(tx.wired, query);
+      const read = await options.readToolUses(tx.wired, query);
       const persona = await options.readPersona(tx.wired);
 
       return { read, persona };
@@ -221,7 +221,7 @@ async function readStart(
   options: WorkingLineOptions,
   turn: OpenTurn,
 ): Promise<TurnStart | null> {
-  const read = await options.readCalls(tx.wired, {
+  const read = await options.readToolUses(tx.wired, {
     threadID: turn.threadID,
     turn: 'open',
     limit: 0,

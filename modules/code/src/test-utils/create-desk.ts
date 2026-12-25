@@ -65,7 +65,7 @@ export function createDesk() {
     async (tx, action: ActionOrigin, id: string): Promise<CodeText | 'not-allowed' | null> => {
       const subject = { type: 'desk.note', id };
 
-      if (!action.holds('desk.read', [subject])) {
+      if (!action.mayUse('desk.read', [subject])) {
         return 'not-allowed';
       }
 

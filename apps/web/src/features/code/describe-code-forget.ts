@@ -77,12 +77,21 @@ async function describeAction(
     );
   }
 
-  const sentence =
-    result?.kind === 'failed'
-      ? 'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.'
-      : "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.";
+  if (result?.kind !== 'failed') {
+    return buildDescription(
+      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+    );
+  }
 
-  return buildDescription(sentence);
+  if (result.isPrivate === true) {
+    return buildDescription(
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+    );
+  }
+
+  return buildDescription(
+    'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
+  );
 }
 
 function buildDescription(sentence: string): ForgetDescription<'code'> {

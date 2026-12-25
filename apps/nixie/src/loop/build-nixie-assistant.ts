@@ -234,7 +234,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const workingLine = buildNixieWorkingLine(parts, {
-    readCalls: (wired, query) => running.readCalls(wired, query),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: instructing.readPersona,
   });

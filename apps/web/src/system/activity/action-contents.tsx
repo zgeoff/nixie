@@ -20,6 +20,9 @@ export interface ActionContentsProps {
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
+
+  // The conversation alone lets you forget what a tool was given and what came back.
+  readonly offersForget?: boolean;
 }
 
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
@@ -80,19 +83,15 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     <div className={contents}>
       {isPrivate ? <PrivateWordsControl words={{ ...words, opened }} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
-      {props.shows === 'input' ? null : (
-        <>
-          <ContentsSection contents={shown.result} title="Result" />
-          {read.data.input.kind === 'forgotten' ? null : (
-            <ActionForgetControl
-              actionID={props.actionID}
-              onForgotten={setMayLeaveQuotes}
-              openedPrivateResult={opened?.result ?? null}
-            />
-          )}
-          {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
-        </>
-      )}
+      {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
+      {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
+        <ActionForgetControl
+          actionID={props.actionID}
+          onForgotten={setMayLeaveQuotes}
+          opened={opened}
+        />
+      ) : null}
+      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
     </div>
   );
 }

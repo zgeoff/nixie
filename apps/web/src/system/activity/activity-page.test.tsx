@@ -62,7 +62,7 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
     },
   });
 
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: stub.nixie });
 
   const row = await rendered.findByRole('listitem');
 
@@ -102,7 +102,7 @@ test('it names a rule once when the reason names it, and each cause once', async
     isStoppedEarly: false,
   });
 
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
+  const rendered = renderWithRouter(<ActivityPage />, {
     nixie: ctx.nixie,
     modules: [
       {
@@ -133,9 +133,21 @@ test('it names a rule once when the reason names it, and each cause once', async
   expect(cause).toHaveTextContent(/^· for the bed “Kale”$/u);
 });
 
+test('it offers no forget on an open row', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByRole('region', { name: 'Result' });
+
+  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+});
+
 test('it reads what an action was given and returned only once you open its row, and shows it as text', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
 
   const row = await rendered.findByRole('button', { name: /^Run a program/u });
 
@@ -160,7 +172,7 @@ test('it reads what an action was given and returned only once you open its row,
 
 test('it drops what a row held once you close it, and reads it again when you open it', async () => {
   const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
 
   const row = await rendered.findByRole('button', { name: /^Run a program/u });
 
@@ -189,7 +201,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage actionID={null} />
+      <ActivityPage />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -223,7 +235,7 @@ test('it hides what an open row held as soon as something is forgotten, while it
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage actionID={null} />
+      <ActivityPage />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -246,7 +258,7 @@ test('it drops what a row held when you close it while it reads the row again', 
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage actionID={null} />
+      <ActivityPage />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -277,7 +289,7 @@ test('it hides what an open row held when nixie fails to read it again after a f
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage actionID={null} />
+      <ActivityPage />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -300,7 +312,7 @@ test('it reads an open row again when an action ends, and never after its own re
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <ActivityPage actionID={null} />
+      <ActivityPage />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -320,277 +332,4 @@ test('it reads an open row again when an action ends, and never after its own re
   });
 
   expect(ctx.countReads()).toBe(opened + 1);
-});
-
-test('it forgets an action from its row, and drops its words with no live updates', async () => {
-  const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
-
-  const row = await rendered.findByRole('button', { name: /^Run a program/u });
-
-  await ctx.user.click(row);
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
-
-  await waitFor(() => {
-    expect(confirm).toBeEnabled();
-  });
-
-  ctx.stub.updateValue('kernel.forget', {
-    erasedEvents: 2,
-    erasedResults: 1,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
-    mayLeaveQuotes: true,
-  });
-
-  ctx.stub.updateValue('kernel.result', {
-    result: {
-      kind: 'failed',
-      actionID: 'action-1',
-      reason: 'the result of this action was forgotten',
-    },
-    input: { kind: 'forgotten' },
-    card: null,
-  });
-
-  await ctx.user.click(confirm);
-  await rendered.findByText('This was forgotten.');
-
-  expect({
-    forgets: ctx.stub.calls
-      .filter((call) => call.operation === 'kernel.forget')
-      .map((call) => call.input),
-    words: rendered.queryByText('nine', { exact: false }),
-    notice: rendered.getByRole('status').textContent,
-    forget: rendered.queryByRole('button', { name: 'Forget' }),
-  }).toStrictEqual({
-    forgets: [{ subject: { type: 'kernel.action', id: 'action-1' } }],
-    words: null,
-    notice: 'One of its records was damaged, so a message that quotes it may stay.',
-    forget: null,
-  });
-});
-
-test.each([
-  {
-    name: 'a tool call',
-    operation: 'garden.water',
-    text: 'What nixie wrote to make this call stays in its own record.',
-  },
-  {
-    name: 'a code run',
-    operation: 'code.run',
-    text: "The program stays in nixie's own record, and the caption of each file it sent stays too.",
-  },
-])('it says what stays of $name before you forget it, ahead of what may repeat it', async (row) => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [
-      buildMockActionRecord({
-        id: 'action-1',
-        operation: row.operation,
-        summary: { sentence: 'Run a program', fields: [] },
-        cause: [{ type: 'threads.thread', id: 'conversation' }],
-      }),
-    ],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
-    nixie: ctx.nixie,
-    modules: [{ name: 'shed', programOperations: ['code.run'] }],
-  });
-
-  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
-
-  await ctx.user.click(opener);
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const dialog = await rendered.findByRole('group', { name: 'Forget this action' });
-
-  expect(dialog).toHaveTextContent(
-    `An action that has not happened yet never will. ${row.text} Other text that repeats it stays`,
-  );
-});
-
-test('it says that the files of a code run may stay when nixie cannot check them or read the action again', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [
-      buildMockActionRecord({
-        id: 'action-1',
-        operation: 'code.run',
-        summary: { sentence: 'Run a program', fields: [] },
-      }),
-    ],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
-    nixie: ctx.nixie,
-    modules: [
-      {
-        name: 'shed',
-        programOperations: ['code.run'],
-        describeForget: () => Promise.reject(new Error('the shed is locked')),
-      },
-    ],
-  });
-
-  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
-
-  await ctx.user.click(opener);
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  await expect(
-    rendered.findByText(/nixie couldn't check what this run wrote/u),
-  ).resolves.toBeInTheDocument();
-});
-
-test('it hands a private result that you opened to the forget, reads it once, and takes it back once you hide it', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
-    input: { kind: 'private' },
-    card: null,
-  });
-
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, {
-    nixie: ctx.nixie,
-    modules: [
-      {
-        name: 'shed',
-        describeForget: (_subject, _read, openedPrivateResult) =>
-          Promise.resolve({
-            lines: [{ sentence: `Opened: ${JSON.stringify(openedPrivateResult)}`, items: [] }],
-          }),
-      },
-    ],
-  });
-
-  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
-
-  await ctx.user.click(opener);
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-  await rendered.findByText('Opened: null');
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'done', actionID: 'action-1', value: { run: 'run-1' }, isPrivate: true },
-    input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
-  await rendered.findByText(/^Opened: .*"run":"run-1"/u);
-  await ctx.user.click(rendered.getByRole('button', { name: 'Hide private' }));
-  await rendered.findByText('Opened: null');
-
-  // the row's own read, and the one that you pressed for
-  expect(ctx.countReads()).toBe(2);
-});
-
-test('it says nothing of a call when you forget your own action', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [
-      buildMockActionRecord({
-        id: 'action-1',
-        actorID: 'actor-you',
-        summary: { sentence: 'Run a program', fields: [] },
-        cause: [{ type: 'threads.thread', id: 'conversation' }],
-      }),
-    ],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const rendered = renderWithRouter(<ActivityPage actionID={null} />, { nixie: ctx.nixie });
-
-  const opener = await rendered.findByRole('button', { name: /^Run a program/u });
-
-  await ctx.user.click(opener);
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await ctx.user.click(forget);
-
-  const dialog = await rendered.findByRole('group', { name: 'Forget this action' });
-
-  expect(dialog).toHaveTextContent('never will. Other text that repeats it stays');
-});
-
-test('it shows the one action a link names, already open, above a link to the whole list', async () => {
-  const ctx = setupTest();
-  const rendered = renderWithRouter(<ActivityPage actionID="action-1" />, { nixie: ctx.nixie });
-
-  const result = await rendered.findByRole('region', { name: 'Result' });
-
-  expect({
-    result: result.querySelector('pre')?.textContent,
-    rows: rendered.getAllByRole('listitem').length,
-    asked: ctx.stub.calls
-      .filter((call) => call.operation === 'kernel.activity')
-      .map((call) => call.input),
-    link: rendered.getByRole('link', { name: 'Show everything nixie did' }).getAttribute('href'),
-  }).toStrictEqual({
-    result: 'nine\nten',
-    rows: 1,
-    asked: [{ actionID: 'action-1' }],
-    link: '/activity',
-  });
-});
-
-test('it says that nixie has no record of an action that a link names', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const rendered = renderWithRouter(<ActivityPage actionID="action-9" />, { nixie: ctx.nixie });
-
-  const status = await rendered.findByRole('status');
-
-  expect({ status: status.textContent, rows: rendered.queryAllByRole('listitem') }).toStrictEqual({
-    status: 'nixie has no record of this action.',
-    rows: [],
-  });
 });

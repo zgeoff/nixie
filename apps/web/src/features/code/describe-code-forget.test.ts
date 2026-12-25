@@ -170,6 +170,27 @@ test('it takes the action alone, and says what stays, once the result of a code 
   });
 });
 
+test('it takes the action alone, and says how to take the rest, while the result of a code run is private', async () => {
+  const ctx = setupTest([]);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
+  );
+
+  const described = await ctx.describe('kernel.action', 'action-1');
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+        items: [],
+      },
+    ],
+  });
+});
+
 test('it says what stays when a code run finishes while you decide', async () => {
   const ctx = setupTest([]);
 

@@ -1,9 +1,9 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 
 // The calls as the model reads them, one a line. The words come with known secrets already cut, so
 // a cut here never leaves a part of one.
 export function formatCalls(
-  calls: readonly Pick<ThreadCall, 'name' | 'input' | 'outcome' | 'result'>[],
+  calls: readonly Pick<ThreadToolUse, 'name' | 'input' | 'outcome' | 'result'>[],
 ): string {
   return calls
     .map((call) => {
