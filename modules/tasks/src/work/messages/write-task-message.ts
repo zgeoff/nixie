@@ -15,6 +15,7 @@ import type { RefusedMessage } from './build-message-refusal.ts';
 import { readMessageReceiver } from './read-message-receiver.ts';
 import type { MessageReceiver } from './read-message-receiver.ts';
 import { renderHeldNote } from './render-held-note.ts';
+import { writeEndlessWaitsStopped } from './write-endless-waits-stopped.ts';
 import { writeTaskWoken } from './write-task-woken.ts';
 
 export interface TaskMessage {
@@ -106,12 +107,13 @@ async function writeDelivered(
 ): Promise<Sent> {
   const threadID = findAskingThread(tx.action.cause);
   const task = receiver.kind === 'task' ? receiver.task : null;
+  const isFromUser = message.from === null && threadID === null;
 
   const answered =
     task === null
       ? []
       : await readAnsweredAsks(tx, task.task_id, {
-          isUser: message.from === null && threadID === null,
+          isUser: isFromUser,
           asked: message.from?.task_id ?? CONVERSATION_ID,
         });
 
@@ -154,6 +156,13 @@ async function writeDelivered(
 
   if (task !== null && delivered.wakes) {
     await writeTaskWoken(tx, task);
+
+    if (isFromUser) {
+      await writeEndlessWaitsStopped(tx, parts, task, {
+        threadID: receiver.threadID,
+        messageID: delivered.messageID,
+      });
+    }
   }
 
   return {

@@ -373,6 +373,21 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many minutes one passkey tap counts for. 10 by default.',
   },
+  NIXIE_CODING_TOOL_WAIT_MS: {
+    shape: 'integer',
+    about:
+      'How many milliseconds a steer or a message to a coding session waits for its outcome. 5000 by default.',
+  },
+  NIXIE_CODING_WAKE_STARTED: {
+    shape: 'list',
+    about:
+      'What wakes the assistant from a coding session that it started: waiting, idle, blocked, decision, ended or gone. All of them by default, and none on its own turns them off.',
+  },
+  NIXIE_CODING_WAKE_JOINED: {
+    shape: 'list',
+    about:
+      'What wakes the assistant from a coding session that it joined, in the same words. waiting, ended and gone by default.',
+  },
   NIXIE_NOTEBOOK_MAX_NOTES: {
     shape: 'integer',
     about: 'How many notes the notebook holds. 250 by default.',

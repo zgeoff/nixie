@@ -75,6 +75,7 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         caller: readText(row, 'caller'),
         state: readText(row, 'state'),
       })),
+    codingTasks: readCodingTasks(source),
     keyDefinitionIDs: source
       .all('SELECT source_key FROM trigger_keys')
       .map((row) => readText(row, 'source_key'))
@@ -121,6 +122,20 @@ function readOptionalText(row: unknown, column: string): string | null {
 
 function readOptionalInteger(row: unknown, column: string): number | null {
   return readValue(row, column) === null ? null : readInteger(row, column);
+}
+
+// A v1 from before coding sessions has no table of them.
+function readCodingTasks(source: V1Source): V1TaskSource['codingTasks'] {
+  const [table] = source.all(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'coding_sessions'",
+  );
+
+  return table === undefined
+    ? []
+    : source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
+        task_id: readText(row, 'task_id'),
+        is_open: readOptionalInteger(row, 'unbound_at') === null,
+      }));
 }
 
 // What v1 recorded as it last read its definitions folder. A record from before it listed the tasks says

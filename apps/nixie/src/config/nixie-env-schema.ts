@@ -1,3 +1,4 @@
+import { WATCHED_EVENTS } from '@heynixie/coding';
 import { LOG_LEVELS } from '@heynixie/logger';
 import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import { parseHomeModels } from './parse-home-models.ts';
 import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
 import { parseToolOverrides } from './parse-tool-overrides.ts';
+import { parseWakes } from './parse-wakes.ts';
 
 // The most minutes that a safe integer of milliseconds holds.
 const MAX_MINUTES = Math.floor(Number.MAX_SAFE_INTEGER / 60_000);
@@ -90,6 +92,15 @@ const toolOverrides = z
 
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
+);
+
+const milliseconds = buildSetting('must be a whole number of milliseconds above 0', (value) =>
+  parseWholeNumber(value, 1, 600_000),
+);
+
+const wakes = buildSetting(
+  `must hold any of ${WATCHED_EVENTS.join(', ')}, split on commas or spaces, or be none`,
+  parseWakes,
 );
 
 const share = buildSetting('must be a share above 0 and up to 1, such as 0.8', (value) =>
@@ -345,6 +356,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_MCP_LISTING_TIMEOUT_SECONDS: seconds,
   NIXIE_MCP_RESULT_TEXT_CHARS: characters,
   NIXIE_MCP_TOOL_OVERRIDES: toolOverrides,
+  NIXIE_CODING_TOOL_WAIT_MS: milliseconds,
+  NIXIE_CODING_WAKE_STARTED: wakes,
+  NIXIE_CODING_WAKE_JOINED: wakes,
   NIXIE_NOTICE_PRESENCE_SECONDS: seconds,
   NIXIE_NOTICE_BATCH_SECONDS: seconds,
   NIXIE_SCREENS_PACKAGE_REGISTRY: registry,

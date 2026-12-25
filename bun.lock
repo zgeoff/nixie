@@ -28,6 +28,20 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/coding-atc": {
+      "name": "@heynixie/coding-atc",
+      "version": "0.0.0",
+      "dependencies": {
+        "@atcx/client": "catalog:",
+        "@atcx/contract": "catalog:",
+        "@heynixie/kernel": "workspace:*",
+        "@orpc/server": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/computer-guest": {
       "name": "@heynixie/computer-guest",
       "version": "0.0.0",
@@ -314,6 +328,8 @@
         "@heynixie/backups": "workspace:*",
         "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
+        "@heynixie/coding": "workspace:*",
+        "@heynixie/coding-atc": "workspace:*",
         "@heynixie/computer": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
@@ -611,6 +627,7 @@
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/v1-calls": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
+        "@heynixie/v1-coding": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-devices": "workspace:*",
@@ -656,6 +673,27 @@
       },
       "devDependencies": {
         "@heynixie/conversation": "workspace:*",
+      },
+    },
+    "migration/v1-coding": {
+      "name": "@heynixie/v1-coding",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/coding": "workspace:*",
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-comparison": {
@@ -1062,6 +1100,20 @@
       "devDependencies": {
         "@heynixie/sandbox": "workspace:*",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/coding": {
+      "name": "@heynixie/coding",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "modules/computer": {
@@ -1754,6 +1806,7 @@
       "name": "@heynixie/verify",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/google": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
@@ -1773,14 +1826,18 @@
         "@zgeoff/std": "catalog:",
         "playwright-core": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/kernel": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
   },
   "catalog": {
+    "@atcx/client": "10.0.0-rc.4",
+    "@atcx/contract": "10.0.0-rc.4",
     "@babel/core": "8.1.5",
     "@cfworker/json-schema": "4.1.8",
     "@earendil-works/pi-ai": "1.11.0",
@@ -1843,6 +1900,10 @@
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
 
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
+
+    "@atcx/client": ["@atcx/client@10.0.0-rc.4", "", { "dependencies": { "@atcx/contract": "^10.0.0-rc.4", "@orpc/client": "2.0.0-beta.55", "@standard-server/peer": "0.16.0" } }, "sha512-dWWidXOBBLmP2oeOxJqAjmbPmdCXd7m5PgVOLXHdpMzex8T4LsdlJLDylWufKKidFaUFy/FNPYLtkcf4JmtWEg=="],
+
+    "@atcx/contract": ["@atcx/contract@10.0.0-rc.4", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-i+iU4LWXYANSZD1cOhvktFwYN+GUs/HNsd33XImdBlab3PsjraNvJTf+M1Uu9m/uF/F81haOAJ32arJUDGDmxg=="],
 
     "@aws-sdk/client-bedrock-runtime": ["@aws-sdk/client-bedrock-runtime@3.1127.0", "", { "dependencies": { "@aws-sdk/core": "^3.977.9", "@aws-sdk/credential-provider-node": "^3.972.82", "@aws-sdk/eventstream-handler-node": "^3.972.34", "@aws-sdk/middleware-eventstream": "^3.972.29", "@aws-sdk/middleware-websocket": "^3.972.52", "@aws-sdk/token-providers": "3.1127.0", "@aws-sdk/types": "^3.974.5", "@smithy/core": "^3.33.3", "@smithy/fetch-http-handler": "^5.7.2", "@smithy/node-http-handler": "^4.11.3", "@smithy/types": "^4.17.2", "tslib": "^2.6.2" } }, "sha512-IDl/lrPb90aH+pZFHGNDmgH9nAUQj5PlZH1sJ3w7RikctyjHSnY3oNjZhrLoaBoQn/rNK0zsP6OHEqEhj2tdLA=="],
 
@@ -2034,6 +2095,10 @@
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
+    "@heynixie/coding": ["@heynixie/coding@workspace:modules/coding"],
+
+    "@heynixie/coding-atc": ["@heynixie/coding-atc@workspace:adapters/coding-atc"],
+
     "@heynixie/computer": ["@heynixie/computer@workspace:modules/computer"],
 
     "@heynixie/computer-guest": ["@heynixie/computer-guest@workspace:adapters/computer-guest"],
@@ -2177,6 +2242,8 @@
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
     "@heynixie/v1-code": ["@heynixie/v1-code@workspace:migration/v1-code"],
+
+    "@heynixie/v1-coding": ["@heynixie/v1-coding@workspace:migration/v1-coding"],
 
     "@heynixie/v1-comparison": ["@heynixie/v1-comparison@workspace:migration/v1-comparison"],
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
 
@@ -491,6 +492,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
+  ...codingControlRoutes,
   ...mailControlRoutes,
   deliverGmail: {
     path: '/control/deliver-gmail',

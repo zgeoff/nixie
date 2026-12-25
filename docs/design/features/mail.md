@@ -305,7 +305,8 @@ await triggers.fire(tx.wired, 'arrived', {
 **A wait for a task.** Threads narrows a wait by the tools that the task run was given, and
 `mail.arrived` stands among those as a tool does. A task that has `mail.arrived` and lacks
 `mail.read` learns the sender and the subject, and can report them. The wait for a reply hears by
-the task kind's row alone, so it needs no entry. Either wait keeps a one-off task open.
+the task kind's row alone, so it needs no entry. Either wait keeps a one-off task open, the wait for
+a reply only until the first one comes.
 
 ### The port to a mail service
 

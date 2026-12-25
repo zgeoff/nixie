@@ -1,4 +1,5 @@
 import { createBackups } from '@heynixie/backups';
+import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
@@ -20,6 +21,7 @@ import { createScreens } from '@heynixie/screens';
 import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
@@ -30,6 +32,8 @@ import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
+import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -159,6 +163,10 @@ export function buildNixieFeatures(
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
+    isShippedNote: makeShippedNoteCheck(
+      buildNixieStarterRules(actors, CAPSOLVER_HOST),
+      parts.isImportedNote,
+    ),
     placeLists: {
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
@@ -218,6 +226,7 @@ export function buildNixieFeatures(
   });
 
   const assistant = buildNixieAssistant(actors, parts, {
+    codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
     files,
     secretsService,
     ruling,

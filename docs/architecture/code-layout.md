@@ -50,6 +50,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/backups`            | feature      | backups on a schedule and after each forget: which set is due, what became of each one, and whether the newest still opens                                             | `./test-utils`                                             |
 | `modules/calls`              | feature      | calls: the user talks with the assistant out loud from a browser, the assistant can ring, and a summary follows                                                        | `./test-utils`                                             |
 | `modules/code`               | feature      | the code the model runs in a sandbox                                                                                                                                   | `./import`, `./test-utils`                                 |
+| `modules/coding`             | feature      | coding sessions in the outside service the user connects: what nixie starts or joins there, what each one says, and who hears it                                       | `./test-utils`                                             |
 | `modules/computer`           | feature      | the assistant's desktop: its browser, its screen, its commands and files, the live view and the take-over                                                              | `./test-utils`                                             |
 | `modules/conversation`       | feature      | the local conversation and its delivered messages                                                                                                                      | `./import`, `./test-utils`                                 |
 | `modules/google`             | feature      | the user's Google accounts: the sign-ins, which account an action uses, the news of one that breaks, and the tools for Gmail, Google Calendar and Google Drive         | `./import`, `./test-utils`, `./test-utils/stand-in-google` |
@@ -89,6 +90,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `libs/script-replay`         | lib          | runs a script from its start against what it already heard, and says what it wants next                                                                                | `./pick-used-functions`, `./test-utils`                    |
 | `libs/text-edit`             | lib          | applies one edit to a text: a new text, changes to its passages, or an addition at its end; and finds a character that hides text                                      |                                                            |
 | `libs/wire`                  | lib          | the frames that carry a guest's requests                                                                                                                               |                                                            |
+| `adapters/coding-atc`        | adapter      | coding sessions through an atc gateway                                                                                                                                 | `./test-utils`                                             |
 | `adapters/computer-guest`    | adapter      | the program that runs the assistant's desktop in its sandbox: the browser, the screen, the terminal and the files                                                      |                                                            |
 | `adapters/draw-chromium`     | adapter      | the program that draws a screen in Chromium and unpacks a package, inside a sandbox with no network                                                                    |                                                            |
 | `adapters/encoder-onnx`      | adapter      | the text encoder on the ONNX runtime                                                                                                                                   |                                                            |
@@ -115,6 +117,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-calls`         | migration    | the import extension for v1's voice settings and its do not disturb switch                                                                                             | `./test-utils`                                             |
 | `migration/v1-cli`           | migration    | the `nixie-v1-import` bin                                                                                                                                              |                                                            |
 | `migration/v1-code`          | migration    | the import extension for v1's code files and their sends                                                                                                               | `./test-utils`                                             |
+| `migration/v1-coding`        | migration    | the import extension for v1's coding sessions                                                                                                                          |                                                            |
 | `migration/v1-comparison`    | migration    | the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again                       |                                                            |
 | `migration/v1-conversation`  | migration    | the import extension for v1's conversation                                                                                                                             |                                                            |
 | `migration/v1-definitions`   | migration    | the import extension for v1's definitions: written skills, and the user's persona, prompt overrides and skills                                                         |                                                            |
@@ -234,8 +237,9 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   the files of the secrets service that seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
-  `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
-  library outside `modules/rules`, and `re2js` outside the scan in `modules/secrets`;
+  `adapters/sandbox-imp`, atc's client outside `adapters/coding-atc`, the provider package outside
+  `adapters/model-provider/src/guest/`, the CEL library outside `modules/rules`, and `re2js` outside
+  the scan in `modules/secrets`;
 - an import of a `test-utils` file, or of another package's `./test-utils` subpath, from any file
   but a test or another test helper;
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in

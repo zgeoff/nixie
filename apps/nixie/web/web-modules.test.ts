@@ -36,6 +36,12 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
   },
 );
 
+test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  expect(watches).toContainEqual({ eventKindPrefix: 'coding.', operations: ['tasks.list'] });
+});
+
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
   // The page of the conversation hears of each erase itself, and the computer's shows a live picture.
   // None of the others shows words that a forget can take: they hold browsers, amounts, settings,
@@ -45,6 +51,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'computer.watch',
     'calls.read',
     'code.read-sent',
+    'coding.read-service',
     'devices.list',
     'devices.list-passkeys',
     'devices.read-lock',

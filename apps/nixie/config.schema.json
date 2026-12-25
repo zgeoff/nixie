@@ -404,6 +404,24 @@
       "description": "How many minutes one passkey tap counts for. 10 by default.",
       "type": ["integer", "null"]
     },
+    "coding_tool_wait_ms": {
+      "description": "How many milliseconds a steer or a message to a coding session waits for its outcome. 5000 by default.",
+      "type": ["integer", "null"]
+    },
+    "coding_wake_started": {
+      "description": "What wakes the assistant from a coding session that it started: waiting, idle, blocked, decision, ended or gone. All of them by default, and none on its own turns them off.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "coding_wake_joined": {
+      "description": "What wakes the assistant from a coding session that it joined, in the same words. waiting, ended and gone by default.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
     "notebook_max_notes": {
       "description": "How many notes the notebook holds. 250 by default.",
       "type": ["integer", "null"]

@@ -7,6 +7,9 @@ import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
 import { z } from 'zod';
 import { checkNixie } from './check-nixie.ts';
+import { codingServiceAction } from './coding/coding-service-action.ts';
+import { codingSessionAction } from './coding/coding-session-action.ts';
+import { codingSessionsCommand } from './coding/coding-sessions-command.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
@@ -294,6 +297,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action(codingServiceAction)
+    .action(codingSessionAction)
+    .command(codingSessionsCommand)
     .action({
       name: 'deliver-mail',
       summary:

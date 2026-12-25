@@ -23,8 +23,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a rule that changes while a send waits, or a send that asks you midway, writes it, and no part of the story does either',
   'kernel.send-restored':
     'only a restore of a store with an open send writes it, and the part that restores one has none',
-  'kernel.send-retry-scheduled':
-    'only a send that nixie may repeat, and that fails at first, writes it, and the story has none',
   'kernel.send-working':
     'only a provider that says it is still at work writes it, and none in the story does',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',

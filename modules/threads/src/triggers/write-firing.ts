@@ -109,6 +109,7 @@ interface Listener extends WaitRow {
   // For pickHearings.
   readonly windowMs: number;
   readonly lastWakeAtMs: number | null;
+  readonly lastWakeSetAtMs: number | null;
 }
 
 // The waits that hear this firing, oldest first. A wait whose match no longer fits the trigger is
@@ -179,6 +180,7 @@ async function readListeners(
         broken,
         windowMs: row.window_ms,
         lastWakeAtMs: row.last_wake_at_ms,
+        lastWakeSetAtMs: row.last_wake_set_at_ms,
       });
     }
   }

@@ -247,6 +247,37 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
 
+    // The label over a rule's note on the card that asks you to retire the rule for the assistant.
+    readNoteLabel: async (name: string) => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'kernel.questions']);
+
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find((candidate) => candidate.body?.name === name);
+
+      invariant(rule !== undefined, () => `no rule is named ${name}`);
+
+      const asked = await nixie.host
+        .capability(nixie.actors.assistant, ['rules.change'])
+        .act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+
+      invariant(asked.kind === 'asked', () => `the change ended ${asked.kind}`);
+
+      const questions = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held change has a card');
+
+      return question.description.value.fields.find(
+        (shown) => 'value' in shown && shown.value === rule.body?.note,
+      )?.label;
+    },
+
     // Approves each converted allow, which waits as a question once the import ends.
     approveImportedRules: async () => {
       const owner = nixie.host.capability(nixie.actors.owner, [
@@ -468,6 +499,7 @@ test('it writes the starter rules first, then converts the models and the defini
     'spending',
     'calls',
     'tasks',
+    'coding',
     'rules',
     'mcp',
     'screens',
@@ -1053,6 +1085,34 @@ test('it refuses the assistant the read of earlier messages that an imported v1 
     report: { applied: [{ what: 'v1 rule no-log' }] },
     read: { kind: 'denied' },
   });
+});
+
+test.each([
+  ["a starter rule as nixie's", 'deny-blocked', 'Rule note by nixie'],
+  ["a rule that v1 shipped as nixie's", 'ask-delete', 'Rule note by nixie'],
+  ['a rule that you wrote in v1 as yours', 'keep-notes', 'Rule note by you'],
+])('it reads the note of %s after an import', async (_title, name, label) => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'ask-delete',
+        outcome: 'ask',
+        tools: ['notebook.retire'],
+        note: 'Ask before any other deletion.',
+      },
+      {
+        id: 'keep-notes',
+        outcome: 'deny',
+        tools: ['notebook.forget'],
+        note: 'My notes stay for good.',
+      },
+    ],
+    toolEffects: null,
+  });
+
+  const noteLabel = await ctx.readNoteLabel(name);
+
+  expect(noteLabel).toBe(label);
 });
 
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
@@ -1968,6 +2028,20 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'calls.start',
     'code.forget',
     'code.read-sent',
+    'coding.close',
+    'coding.connect',
+    'coding.disconnect',
+    'coding.find-sessions',
+    'coding.forget',
+    'coding.list',
+    'coding.message',
+    'coding.open',
+    'coding.read',
+    'coding.read-service',
+    'coding.start',
+    'coding.steer',
+    'coding.stop',
+    'coding.watch',
     'computer.browser-click',
     'computer.browser-close',
     'computer.browser-download',

@@ -218,6 +218,38 @@ test('it wakes for a reply that comes within a time shorter than the window betw
   expect(ctx.state.seen).toHaveLength(1);
 });
 
+test('it wakes at once for a reply that comes after the window of two replies of one look', async () => {
+  const ctx = await startMailHost({
+    settings: { hostPollIntervalMs: 20_000, wakeWindowMs: 120_000, replyExpiryMs: 3_600_000 },
+  });
+
+  await ctx.connect();
+
+  await ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the mail went out');
+
+  ctx.deliver({ inReplyTo, messageID: 'first@example.org' });
+  ctx.deliver({ inReplyTo, messageID: 'second@example.org' });
+
+  await ctx.advance(20_000);
+  await ctx.advance(140_000);
+
+  const before = ctx.state.seen.length;
+
+  ctx.deliver({ inReplyTo, messageID: 'third@example.org' });
+
+  await ctx.advance(20_000);
+
+  expect({ before, after: ctx.state.seen.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
 test('it holds the second reply to a mail back until the window of the settings is over', async () => {
   const ctx = await startMailHost({
     settings: { hostPollIntervalMs: 20_000, wakeWindowMs: 120_000, replyExpiryMs: 3_600_000 },
