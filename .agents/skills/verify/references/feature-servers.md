@@ -9,7 +9,8 @@ nixie's own. The page is `/servers`.
   tools. Each tool is marked "only reads" or "changes things".
 - connect: "Connect a server" opens a form that takes the name, the address, a client ID and scopes,
   and shows the return address to register. "Connect it" takes a passkey, and the server then needs
-  you to sign in. nixie refuses an address on its own machine that `NIXIE_LOCAL_ORIGINS` names.
+  you to sign in. nixie refuses an address on its own machine, even one that `NIXIE_LOCAL_ORIGINS`
+  names.
 - change: the same form filled in. A new address, range or client ends the sign-in, and so does
   taking a scope away.
 - disconnect: removes the server, its tools and its sign-in after a confirmation.
