@@ -416,8 +416,8 @@ sent with.
   one for each change.
 - **15 minutes of silence ends a request.** A model can think for minutes without a word, so a short
   limit would cut good answers. Bun's own `fetch` ended a stream after 5 minutes of silence in a
-  test, so the sandbox passes `timeout: false` on its request to nixie. nixie sets no other limit on
-  the request to the provider.
+  test, so the sandbox passes `timeout: false` on its request to nixie. nixie's request to the
+  provider has no limit but `silentAfterMs`.
 - **Tool results stay in the transcript until a compaction.** Turned down: clearing old ones sooner.
   Regular wakes keep the prompt cache warm, and a change in the middle of the transcript loses it.
 - **Assumes each model API takes a tool whose form arrives after the request's first bytes, without

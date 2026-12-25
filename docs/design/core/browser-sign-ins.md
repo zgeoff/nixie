@@ -170,11 +170,11 @@ type NewSignInEvents = {
   the session that approved it, which the action names in `approvedBy`. The tap is taken by that
   action.
 - No action, log line or error holds a code, a verifier or a token. An event holds a verifier or a
-  token only sealed.
+  token only in sealed form.
 - The state is 32 random bytes, kept as a digest. The verifier is kept sealed. PKCE is always S256.
-- A sign-in lasts 10 minutes. A return after that is refused as `expired`. A late return runs the
-  failure hook. When no return comes, the page works out the end from `expiresAtMs`, and a worker
-  ends the sign-in 24 hours after that with no hook.
+- A sign-in lasts 10 minutes. A return after that is refused as `expired`, and runs the failure
+  hook. When no return comes, the page works out the end from `expiresAtMs`, and a worker ends the
+  sign-in 24 hours after that and runs no hook.
 - The feature lists `authorizeURL` as secret output, so the kernel keeps nothing of it. When the
   page lost the address, connect again. A new `begin` by the same feature and session, for the same
   `replaces` or else the same token site, ends the older one with no hook.

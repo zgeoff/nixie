@@ -381,8 +381,8 @@ The vault's module does all of this. The system half of the client knows nothing
 - **One microphone part**, which the system half owns. It asks the browser for the microphone and
   follows it for every page. [Calls](../features/calls.md), [voice](../features/voice.md) and
   [wall screens](../features/wall-screens.md) need it.
-- **A card above every page.** You find a new open card on the questions page, the conversation
-  links to it with a count, and nothing brings it above the page you are on.
+- **A card above every page.** You find a new open card on the questions page, and the conversation
+  links to it with a count. Nothing brings it above the page you are on.
 - **Pages for limits and for devices** in the system half.
 - **A module's lines about a forget,** for memory, tasks and every other feature but files and the
   notebook.

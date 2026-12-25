@@ -272,9 +272,9 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - An event of the secrets service that seals a secret, or may, keeps its payload whole. The clear
   part, the subject and the references of an event are never scrubbed, so a feature must put no
   secret in them.
-- A reply loses the secret of its own request at any length, also inside a picture. nixie looks for
-  no other value in a picture, because a cut would break it. A picture is PNG, JPEG, WebP or GIF by
-  its type and by its first bytes.
+- nixie scrubs a request's own secret from the reply at any length, also inside a picture. It looks
+  for no other value in a picture, because a cut would break the picture. A picture is PNG, JPEG,
+  WebP or GIF by its type and by its first bytes.
 - The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
   `[secret removed]`.
 - What a sandbox sends out is also scanned for the public shapes of keys. Page traffic is scanned

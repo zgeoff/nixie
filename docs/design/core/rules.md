@@ -26,8 +26,8 @@ flowchart LR
 
 ## Behaviours
 
-v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers all
-but two of them, named under [Not built yet](#not-built-yet), under its own titles.
+v2 does every row, except where a row says otherwise. The tests named are v1's. v2 covers them under
+its own titles, except the two named under [Not built yet](#not-built-yet).
 
 | What v1 does                                                                                                                | v2        | v1 test, or the reason for a change                                                                                                                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

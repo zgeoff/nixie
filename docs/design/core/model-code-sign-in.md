@@ -119,5 +119,5 @@ type CodeSignInEvents = {
 
 ## Not built yet
 
-- Nobody has made a real ChatGPT sign-in, answered a message with it and renewed it. One needs a
+- Nobody has made a real ChatGPT sign-in, answered a message with it and renewed it. That takes a
   real account.

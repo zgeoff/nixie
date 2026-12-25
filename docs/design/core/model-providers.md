@@ -473,5 +473,4 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - **Notices.** Nothing reads `readWaiting`, so a key near its last day or a sign-in that ended shows
   on the page and in the thread that waits, and no notice tells you.
   [Notifications](../features/notifications.md) is to read it.
-
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.
