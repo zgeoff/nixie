@@ -43,7 +43,7 @@ flowchart LR
 ### A runner
 
 ```ts
-threads.runners.use({ slots: 1, runsWhileHeld: 'user', runStep }); // the conversation
+threads.runners.use({ slots: 1, runsWhileHeld: 'user', runStep }); // a thread that answers you in a pause
 threads.runners.use({ slots: 4, followsStarter: true, runStep }); // scripts
 
 interface RunnerOptions<S extends Scope> {
@@ -91,16 +91,12 @@ interface Step<S extends Scope> {
     operation: string,
     input: unknown,
     options?: { signal?: AbortSignal },
-  ) => Promise<ActionResult | OverLimit>;
+  ) => Promise<ActionResult>;
 
   // True for an action asked for before a restore, with none recorded under its key, that may reach
   // outside. askedSeq: the place in the log where it was asked for.
   mayHaveActed: (key: string, operation: string, askedSeq: number) => Promise<boolean>;
 }
-type OverLimit = { kind: 'over-limit'; operation: string; max: number };
-
-// How often one task run may act, by operation. An operation left out has no limit.
-type NewRun = { /* …existing */ maxActions?: Readonly<Record<string, number>> };
 
 type StepTx<S extends Scope> = {
   // …existing: take
@@ -192,10 +188,9 @@ A thread that follows its starter:
 
 - The table is read at each step, for the kind of the thread that started it, with the operations
   that a connected server brought. Taking a row away stops the thread too, and so does a rule.
-- The `operations`, `onlyUses` and `maxActions` of the task run that started it are copied once, as
-  it starts. A later narrowing of that task run doesn't reach it.
-- Its actions count toward that task run, also after the task run has ended.
-- A starter that follows another in turn passes on the same kind and the same count.
+- The `operations` and `onlyUses` of the task run that started it are copied once, as it starts. A
+  later narrowing of that task run doesn't reach it.
+- A starter that follows another in turn passes on the same kind.
 
 Reads:
 
@@ -236,17 +231,16 @@ After a restore:
 | a crash or restart     | Runs again, and in a pause too under `runsWhileHeld`                                                                                                         | `act` returns what its keys became, and the count holds | Reads the table again                                  |
 | a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                                        | May commit in that time                                 | the same                                               |
 | a silent service       | The runner's own network rules, in [background network](./background-network.md)                                                                             | The send's own limit                                    | the same                                               |
-| the same request twice | Two wakes before it runs are one step                                                                                                                        | One key, one action, one count                          | Its starter's key makes one thread                     |
-| an older store         | None is kept yet, so each stored time says whether its turn is open                                                                                          | A task run with no `maxActions` has no limits           | A thread stored without a starter keeps its own column |
+| the same request twice | Two wakes before it runs are one step                                                                                                                        | One key, one action                                     | Its starter's key makes one thread                     |
+| an older store         | None is kept yet, so each stored time says whether its turn is open                                                                                          | Nothing to read                                         | A thread stored without a starter keeps its own column |
 
 ## Contracts shared with other pieces
 
 | Contract                                                                  | Owner                                                        | Who relies on it                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `Step`, `StepEnd`, `Sender`, `hear`, `endsBatch`                          | threads                                                      | the agent, calls, tasks                                                       |
-| `runsWhileHeld` on a runner                                               | threads                                                      | the conversation takes `'user'`, and a call takes `true`                      |
+| `runsWhileHeld` on a runner                                               | threads                                                      | a call takes `true`                                                           |
 | `followsStarter`                                                          | threads                                                      | [scripts](../../architecture/scripts.md)                                      |
-| `OverLimit`                                                               | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
 | `step.network`                                                            | the kernel, in [background network](./background-network.md) | runners                                                                       |
 | `readLastForgetSeq`                                                       | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
 | `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered`   | [kernel actions](../../architecture/actions.md)              | threads                                                                       |
@@ -285,7 +279,8 @@ After a restore:
 1. Messages left unread, and `forgotten`, once the kernel has `readLastForgetSeq`. The agent needs
    both before the rest.
 2. `StepEnd` with `isTurnOpen`, and `runsWhileHeld: 'user'`.
-3. `maxActions` and `OverLimit`, then `followsStarter` over it.
+3. `followsStarter`. Take the built `maxActions` and `OverLimit` out, because no feature sets a
+   limit.
 4. `hear` and the reads, then `threads.restored`, once the kernel has `Host.restoredFrom`.
 
 First tests, each on a real store: a retry of your turn goes on in a pause while a mail waits; a
@@ -298,8 +293,7 @@ Calls and scripts come later, so a stand-in runner takes the place of each here.
 
 - [ ] Both cases above pass as tests on a real store.
 - [ ] In a pause, a mail and an idle wake start no step, and your message starts one.
-- [ ] A task run at its limit gets `over-limit`, from `act` and from a thread it started with
-      `followsStarter`.
+
 - [ ] A call goes on through a pause, with its socket open.
 - [ ] A brought operation reaches a runner with `followsStarter`, with no row added for it.
 - [ ] `threads.read-restored` lists the same threads before and after the resume.
