@@ -49,10 +49,19 @@ export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string |
   const effects = parseLines(draft.effects);
   const destinations = parsePlaceLines(draft.places);
 
-  const checks = draft.checks
-    .filter((check) => check.arg.trim() !== '')
-    .map((check) => parseCheckValue(check));
+  // A row with nothing in it says nothing. One for left-out says something with no value.
+  const rows = draft.checks.filter(
+    (check) => check.op === 'left-out' || check.arg.trim() !== '' || check.value.trim() !== '',
+  );
 
+  if (rows.some((check) => check.arg.trim() === '')) {
+    return {
+      kind: 'invalid',
+      message: 'Say which argument each check looks at, or remove the check.',
+    };
+  }
+
+  const checks = rows.map((check) => parseCheckValue(check));
   const unread = checks.find((check) => check === null);
 
   if (unread === null) {
