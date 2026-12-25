@@ -264,6 +264,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'notebook.retire': { noteID: 'note-1' },
     'places.mark': { place: 'shop.example' },
     'places.remove': { placeID: 'place-1' },
+    'texts.forget': { textID: 'text-1' },
+    'texts.send': { to: '+15550100001', body: 'The beans are in.' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
