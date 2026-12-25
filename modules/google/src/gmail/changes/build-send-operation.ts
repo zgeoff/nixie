@@ -310,20 +310,24 @@ export function buildSendOperation<Input>(
 
         const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
 
-        if (threadGoogleID !== null && mayHaveGone) {
-          await tx.append({
-            kind: MAIL_KINDS.sent,
-            subject,
-            clear: {
-              threadDigest: buildItemDigest(tx, {
-                type: THREAD_SUBJECT_TYPE,
-                accountID: intent.accountID,
-                googleID: threadGoogleID,
-              }),
-            },
-            payload: { googleID: sent?.googleID ?? null, threadGoogleID },
-            copies: [account],
-          });
+        const gone =
+          threadGoogleID === null || !mayHaveGone
+            ? null
+            : ({
+                kind: MAIL_KINDS.sent,
+                clear: {
+                  threadDigest: buildItemDigest(tx, {
+                    type: THREAD_SUBJECT_TYPE,
+                    accountID: intent.accountID,
+                    googleID: threadGoogleID,
+                  }),
+                },
+                payload: { googleID: sent?.googleID ?? null, threadGoogleID },
+                copies: [account],
+              } as const);
+
+        if (gone !== null) {
+          await tx.append({ ...gone, subject });
         }
 
         if (!isDone) {
@@ -351,12 +355,25 @@ export function buildSendOperation<Input>(
                 },
               });
 
+        // A search can have given the mail an ID of its own before the look found it. A wait for an
+        // answer may name that ID too.
+        if (gone !== null && seen !== null && seen.messageID !== subject.id) {
+          const found = { type: MESSAGE_SUBJECT_TYPE, id: seen.messageID } as const;
+
+          await tx.append({
+            kind: MAIL_KINDS.queued,
+            subject: found,
+            clear: { accountID: intent.accountID },
+            copies: [account],
+          });
+
+          await tx.append({ ...gone, subject: found });
+        }
+
         const waitID = untilMs === null ? null : intent.waitID;
 
         return done({
           accountID: accountIDSchema.parse(intent.accountID),
-
-          // A search can have given the mail an ID of its own before the look found it.
           messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
           threadID: seen?.threadID ?? null,
           replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),

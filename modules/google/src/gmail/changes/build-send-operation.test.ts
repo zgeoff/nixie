@@ -334,7 +334,10 @@ test('it returns the ID that a search gave a mail before nixie found that it wen
 
   await ctx.advance(300_000);
 
+  const wait = await ctx.waitForMail({ accountID: ctx.accountID, answersID: messageID });
+
   expect(ctx.listNotices()).toMatchObject([{ kind: 'done', value: { messageID } }]);
+  expect(wait.kind).toBe('done');
 });
 
 test('it asks you about a mail that Google never heard, and sends nothing again', async () => {

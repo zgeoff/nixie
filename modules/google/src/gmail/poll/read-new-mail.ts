@@ -17,33 +17,33 @@ const LEFT_OUT: ReadonlySet<string> = new Set(['SENT', 'DRAFT', 'SPAM', 'TRASH']
 // Reads what came to a mailbox since the last poll, and the threads that nixie sent mail into since
 // then, where an answer can be older than nixie's own record of the mail.
 export async function readNewMail(
-  gmail: Pick<Gmail, 'readAdded' | 'readList' | 'readMessage' | 'readPlace' | 'readThread'>,
+  gmail: Pick<Gmail, 'readAdded' | 'readList' | 'readMessage' | 'readPlace' | 'readThreadIDs'>,
   start: PollStart,
 ): Promise<NewMail> {
   const added = await readChanges(gmail, start.last);
 
-  const mails = new Map<string, GmailMessage>();
-
-  for (const id of new Set(added.ids)) {
-    const mail = await readOrNull(() => gmail.readMessage(id, 'metadata'));
-
-    if (mail !== null) {
-      mails.set(mail.id, mail);
-    }
-  }
+  const ids = new Set(added.ids);
 
   for (const threadID of start.sentThreads) {
-    const thread = await readOrNull(() => gmail.readThread(threadID));
+    const inThread = await readOrNull(() => gmail.readThreadIDs(threadID));
 
-    for (const mail of thread ?? []) {
-      mails.set(mail.id, mail);
+    for (const id of inThread ?? []) {
+      ids.add(id);
     }
   }
 
-  return {
-    place: added.place,
-    mails: [...mails.values()].filter((mail) => !mail.labels.some((label) => LEFT_OUT.has(label))),
-  };
+  const mails: GmailMessage[] = [];
+
+  // Each mail alone, because a stranger's thread can be too large to read whole.
+  for (const id of ids) {
+    const mail = await readOrNull(() => gmail.readMessage(id, 'metadata'));
+
+    if (mail !== null && !mail.labels.some((label) => LEFT_OUT.has(label))) {
+      mails.push(mail);
+    }
+  }
+
+  return { place: added.place, mails };
 }
 
 interface Changes {

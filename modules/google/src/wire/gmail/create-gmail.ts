@@ -65,8 +65,8 @@ export interface Gmail {
   readonly readMessage: (id: string, format: 'full' | 'metadata') => Promise<GmailMessage>;
   readonly readAttachment: (messageID: string, attachmentID: string) => Promise<Uint8Array>;
 
-  // The headers of each message in the thread.
-  readonly readThread: (id: string) => Promise<readonly GmailMessage[]>;
+  // Gmail's IDs of the messages in the thread.
+  readonly readThreadIDs: (id: string) => Promise<readonly string[]>;
 
   readonly readLabels: () => Promise<readonly GmailLabel[]>;
   readonly createLabel: (name: string) => Promise<string>;
@@ -113,7 +113,7 @@ const listSchema = z.object({
 });
 
 const attachmentSchema = z.object({ data: z.string() });
-const threadSchema = z.object({ messages: z.array(z.unknown()) });
+const threadSchema = z.object({ messages: z.array(idSchema) });
 const labelSchema = z.object({ id: z.string(), name: z.string() });
 
 const labelsSchema = z.object({
@@ -187,12 +187,10 @@ export function createGmail(
 
       return new Uint8Array(Buffer.from(attachmentSchema.parse(body).data, 'base64url'));
     },
-    readThread: async (id) => {
-      const body = await ask(`threads/${encodeURIComponent(id)}`, {
-        query: HEADERS_ALONE,
-      });
+    readThreadIDs: async (id) => {
+      const body = await ask(`threads/${encodeURIComponent(id)}`, { query: { format: 'minimal' } });
 
-      return threadSchema.parse(body).messages.map((message) => parseGmailMessage(message));
+      return threadSchema.parse(body).messages.map((message) => message.id);
     },
     readLabels: async () => {
       const body = await ask('labels');

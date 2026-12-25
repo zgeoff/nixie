@@ -410,9 +410,10 @@ copies.
   because the poll cites this action as `coveredBy`.
 - **Turning on** widens access. **Turning off** keeps the waits.
 - **Forgetting an account** removes the sign-in, which tells Google, and erases the account, the
-  saved copies of its items, its waits and the messages of its wakes. Queued sends of it end. The
-  page shows the erasure apart from Google's answer, which is confirmed, waiting, refused, unknown
-  or never asked, from `accounts.list`.
+  saved copies of its items, its waits and the messages of its wakes. Queued sends of it end. What a
+  send was to say stays sealed in the log, as [forgetting](../core/events-and-forgetting.md) says.
+  The page shows the erasure apart from Google's answer, which is confirmed, waiting, refused,
+  unknown or never asked, from `accounts.list`.
 
 ```ts
 // in the apply of google.connect
