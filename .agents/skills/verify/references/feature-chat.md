@@ -42,7 +42,7 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   tool to find its own "Forget" button, which forgets the tool's input and result.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
-  yours at nixie's request."
+  yours at nixie’s request." Type the curved apostrophe when you wait for that text.
 - start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
