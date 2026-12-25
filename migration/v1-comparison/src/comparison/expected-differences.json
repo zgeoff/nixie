@@ -1151,27 +1151,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "5e26ebc2eb0f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "d7d35471ee53",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "23cf3b776ce3",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool time_now",
           "digest": "72e0742da061",
           "steps": [6]
@@ -1314,13 +1293,6 @@
           "thread": "task",
           "part": "the tool log_read",
           "digest": "469ccecd5cf2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_restore",
-          "digest": "eaefbc14b9fc",
           "steps": [6]
         }
       ]
@@ -1666,7 +1638,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "606fa09182b4",
+          "digest": "b2670f8a5399",
           "steps": [6]
         },
         {
