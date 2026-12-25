@@ -38,7 +38,7 @@ function setupTest() {
   };
 
   return {
-    renderTimeline: (threadID: string, modules: readonly WebModule[]) =>
+    renderTimeline: (threadID: string, modules: readonly WebModule<string>[]) =>
       render(<Timeline threadID={threadID} />, { nixie: buildStubNixie({}).nixie, modules }),
   };
 }

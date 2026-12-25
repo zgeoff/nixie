@@ -10,7 +10,7 @@ import type { ConsentOptions } from './types.ts';
 function setupTest() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { key: { shortIDPrefix: 'key' } },
+    subjects: { key: { shortIDPrefix: 'key', forget: 'plain' } },
     migrations: [],
   });
 

@@ -33,7 +33,10 @@ async function setupTest() {
   const buildShelf = () => {
     const kit = defineFeature<object>()({
       name: 'shelf',
-      subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
+      subjects: {
+        book: { shortIDPrefix: 'bok', forget: 'plain' },
+        reader: { shortIDPrefix: 'rdr', forget: 'plain' },
+      },
       migrations: [],
     });
 
@@ -48,7 +51,7 @@ async function setupTest() {
       apply: async (tx, input) => {
         const book = tx.newSubject('shelf.book');
 
-        await tx.append({ kind: 'shelf.book-lent', subject: book, payload: {} });
+        await tx.append({ kind: 'shelf.book-lent', subject: book, copies: [], payload: {} });
 
         return done({ bookID: book.id, reader: input.reader });
       },
@@ -94,6 +97,8 @@ async function setupTest() {
         undoable: false,
         destinations: [{ kind: 'email', id: input.to }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       }),
       describe: () => ({ sentence: 'Post a book.', fields: [] }),
       apply: (tx, input) => tx.send({ to: input.to }),
@@ -132,6 +137,8 @@ async function setupTest() {
         undoable: false,
         destinations: [{ kind: 'service', id: 'courier' }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       }),
       describe: () => ({ sentence: 'Send a book.', fields: [] }),
       apply: (tx) => tx.send({}),
@@ -247,7 +254,12 @@ async function setupTest() {
     weigh: (shelfName: string) => host.capability().act('shelf.weigh', { shelf: shelfName }),
     shelveBook: () =>
       host.write(shelf, (tx) =>
-        tx.append({ kind: 'shelf.book-lent', subject: tx.newSubject('shelf.book'), payload: {} }),
+        tx.append({
+          kind: 'shelf.book-lent',
+          subject: tx.newSubject('shelf.book'),
+          copies: [],
+          payload: {},
+        }),
       ),
     inspect: (bookEventID: string) => host.capability().act('shelf.inspect', { bookEventID }),
 

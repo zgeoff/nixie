@@ -28,11 +28,9 @@ export async function writeOpened(
   await tx.append({
     kind: COMPUTER_KINDS.opened,
     subject: desktop,
-    references: [
-      { role: 'copies', target: { type: 'kernel.action', id: note.actionID } },
-      ...(note.threadID === null
-        ? []
-        : [{ role: 'copies', target: { type: THREAD_SUBJECT_TYPE, id: note.threadID } }]),
+    copies: [
+      { type: 'kernel.action', id: note.actionID },
+      ...(note.threadID === null ? [] : [{ type: THREAD_SUBJECT_TYPE, id: note.threadID }]),
     ],
     clear: { action: note.actionID, isNewDisk: note.isNewDisk },
   });

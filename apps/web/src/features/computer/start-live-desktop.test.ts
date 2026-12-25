@@ -14,7 +14,12 @@ function setupTest() {
   const copied: string[] = [];
 
   const run = startLiveDesktop(
-    { openSocket: sockets.openSocket, startTimer: timer.startTimer },
+    {
+      openSocket: sockets.openSocket,
+      startTimer: timer.startTimer,
+      startLastingTimer: timer.startTimer,
+      sessionSignal: new AbortController().signal,
+    },
     {
       canvas: document.createElement('canvas'),
       startViewer: viewers.startViewer,

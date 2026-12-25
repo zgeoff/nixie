@@ -73,6 +73,8 @@ export function buildTakeOver(
       destinations: [],
       contacts: 'any',
       effects: ['computer.take-over'],
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Take over the computer', fields: [] }),
     apply: async (tx, asked) => {
@@ -102,7 +104,7 @@ export function buildTakeOver(
         const watch = live.watches.get(intent.connectionID);
 
         if (watch === undefined) {
-          throw new SendRefusedError(PAGE_CLOSED.message);
+          throw new SendRefusedError(PAGE_CLOSED.message, { changed: 'nothing' });
         }
 
         const reply = await watch.guest.ask({ kind: 'take-over' }, { signal: context.signal });

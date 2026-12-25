@@ -28,6 +28,7 @@ async function setupTest() {
           kind: 'instructions.prompt-edited',
           subject: { type: 'instructions.prompt', id: promptID },
           clear: { versions: { change: 'edit', version: 2 } },
+          copies: [],
           payload: { body: { kind: 7 } },
         }),
       ),

@@ -188,6 +188,7 @@ async function writeCreated(
       },
       limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
     },
+    copies: [],
     payload: { name: input.name, brief: input.brief },
   });
 

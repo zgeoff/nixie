@@ -77,8 +77,8 @@ const signedIn = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [signedIn /* …the rest */];
-const policy = signedIn.guard(rules.policy); // the rules hold tapLevels, and get isPresent from here
+const services = [signedIn /* …the rest */]; // the host puts signedIn's guard in front of the policy
+const policy = rules.policy; // the rules hold tapLevels, and get isPresent from signedIn
 ```
 
 ```ts
@@ -286,8 +286,8 @@ Sessions:
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
   it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
   before the server answers anything but health, and stops when it fails.
-- Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
-  action that ends it.
+- Sessions, codes and passkeys are declared with `forget: 'never'`, so a forget of one is refused
+  and names the action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a
   refusal, each at most once an hour.
 - A fixed token holds only its kind's column of the capabilities table, has no session and can't
@@ -307,6 +307,8 @@ Taps:
 - A window ends with its session, its passkey, any change of the lock, and a restart. It is read
   against the lock as it stands, so an idle lock that nobody noticed ends it. Unlocking and setting
   the lock open none.
+- The devices service brings its guard as `Service.guard`, and the host puts it in front of the
+  distribution's policy. Turning devices on turns the guard on.
 - The guard reads the session in the cause, in the write that commits. It refuses a new action, and
   an answer to a card, when that session has ended, or is locked and `canRunLocked` is false. It
   takes away a tap or a window whose passkey has ended, one whose `lockNumber` no longer holds, and

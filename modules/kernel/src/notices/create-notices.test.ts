@@ -20,7 +20,7 @@ type Reply = () => OutboxReceipt;
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'mail',
-    subjects: { letter: { shortIDPrefix: 'ltr' } },
+    subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
     migrations: [],
   });
 
@@ -42,13 +42,18 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'carrier' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Ship a parcel to ${input.to}.`, fields: [] }),
     apply: (tx, input) => tx.send(input),
     send: {
       intent: z.object({ to: z.string() }),
       retry: { kind: 'never' },
-      attempt: () => Promise.reject(new SendRefusedError('the van is full', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the van is full', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });
@@ -60,6 +65,7 @@ async function setupTest() {
     await tx.append({
       kind: 'mail.notice-received',
       subject: tx.newSubject('mail.letter'),
+      copies: [],
       payload: { actionID: notice.actionID },
     });
 

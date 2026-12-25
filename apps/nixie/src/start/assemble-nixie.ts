@@ -10,8 +10,8 @@ export type Nixie = ReturnType<typeof assembleNixie>;
 
 const POLICY_TIMEOUT_MS = 5000;
 
-// The host's plan over the features and the tables, under the policy that the rules build, which a
-// signed-out device never reaches.
+// The host's plan over the features and the tables, under the policy that the rules build. The devices
+// service guards it, so a signed-out device never reaches it.
 export function assembleNixie(
   actors: Actors,
   parts: Pick<NixieParts, 'network' | 'solverHost'>,
@@ -27,7 +27,7 @@ export function assembleNixie(
     features: tables.features,
     services,
     capabilities,
-    policy: built.signedIn.guard(built.ruling.policy),
+    policy: built.ruling.policy,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     you: actors.owner.id,

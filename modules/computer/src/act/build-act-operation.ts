@@ -146,9 +146,11 @@ export function buildActOperation<Input extends object, Output, Value>(
         // An act through the last opening reaches no site of its own but the ones it names.
         contacts: spec.opens === 'own' ? 'any' : [],
         ...(reach.effects === undefined ? {} : { effects: reach.effects }),
-        ...(control === null || spec.whileHeld === 'runs'
-          ? {}
-          : { uses: [{ type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id }] }),
+        uses:
+          control === null || spec.whileHeld === 'runs'
+            ? []
+            : [{ type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id }],
+        price: 0,
       };
     },
     describe: spec.describe,

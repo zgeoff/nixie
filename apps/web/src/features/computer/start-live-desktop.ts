@@ -50,7 +50,7 @@ export const MOVING_RETRY_MS = 2000;
 
 // Shows the desktop live on the canvas until it ends or the caller stops it.
 export function startLiveDesktop(
-  nixie: Pick<NixieClient, 'openSocket' | 'startTimer'>,
+  nixie: Pick<NixieClient, 'openSocket' | 'sessionSignal' | 'startLastingTimer' | 'startTimer'>,
   options: LiveDesktopOptions,
 ): LiveDesktopRun {
   const state: RunState = {

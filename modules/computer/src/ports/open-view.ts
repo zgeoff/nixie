@@ -17,7 +17,7 @@ export async function openView(plan: DesktopPlan, view: BrowserView): Promise<Op
   const opening = view.opening;
 
   if (opening === null) {
-    throw new SendRefusedError('the page is closed, so open it again');
+    throw new SendRefusedError('the page is closed, so open it again', { changed: 'nothing' });
   }
 
   const sandbox = await openWithLast(
@@ -26,7 +26,7 @@ export async function openView(plan: DesktopPlan, view: BrowserView): Promise<Op
   );
 
   if (sandbox === 'none' || sandbox === null) {
-    throw new SendRefusedError('the page is closed, so open it again');
+    throw new SendRefusedError('the page is closed, so open it again', { changed: 'nothing' });
   }
 
   const desktop = await connectDesktop(plan, sandbox, {
@@ -39,7 +39,7 @@ export async function openView(plan: DesktopPlan, view: BrowserView): Promise<Op
   if (desktop.guest.guest !== view.guest) {
     await desktop[Symbol.asyncDispose]();
 
-    throw new SendRefusedError('the page is closed, so open it again');
+    throw new SendRefusedError('the page is closed, so open it again', { changed: 'nothing' });
   }
 
   const [tab = '', page = ''] = view.tab.split('.');

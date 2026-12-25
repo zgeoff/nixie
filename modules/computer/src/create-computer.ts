@@ -77,9 +77,9 @@ export function createComputer(options: ComputerOptions) {
   const kit = defineFeature<ComputerTables>()({
     name: 'computer',
     subjects: {
-      desktop: { shortIDPrefix: 'dsk', neverForgotten: true },
-      view: { shortIDPrefix: 'vue' },
-      clearing: { shortIDPrefix: 'clr', neverForgotten: true },
+      desktop: { shortIDPrefix: 'dsk', forget: 'never' },
+      view: { shortIDPrefix: 'vue', forget: 'plain' },
+      clearing: { shortIDPrefix: 'clr', forget: 'never' },
     },
     migrations: COMPUTER_MIGRATIONS,
     uses: {
@@ -167,6 +167,7 @@ export function createComputer(options: ComputerOptions) {
     await tx.append({
       kind: COMPUTER_KINDS.siteNoted,
       subject: tx.newSubject(CLEARING_SUBJECT_TYPE),
+      copies: [],
       payload: { origins: [...origins] },
     });
   });

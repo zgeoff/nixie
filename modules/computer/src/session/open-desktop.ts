@@ -115,7 +115,7 @@ async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<Open
   });
 
   if (sandbox === null) {
-    throw new SendRefusedError(MOVING);
+    throw new SendRefusedError(MOVING, { changed: 'nothing' });
   }
 
   return sandbox;
@@ -123,7 +123,7 @@ async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<Open
 
 function requireSandboxes(plan: DesktopPlan): Pick<PersistentSandboxes, 'open'> {
   if (plan.sandboxes === null) {
-    throw new SendRefusedError('this nixie has no computer');
+    throw new SendRefusedError('this nixie has no computer', { changed: 'nothing' });
   }
 
   return plan.sandboxes;
@@ -134,11 +134,13 @@ async function openLast(plan: DesktopPlan, context: OpeningContext): Promise<Ope
   const sandbox = await openWithLast(plan, openings, context.signal);
 
   if (sandbox === 'none') {
-    throw new SendRefusedError('no page is open, so open one with computer_browser_open first');
+    throw new SendRefusedError('no page is open, so open one with computer_browser_open first', {
+      changed: 'nothing',
+    });
   }
 
   if (sandbox === null) {
-    throw new SendRefusedError(MOVING);
+    throw new SendRefusedError(MOVING, { changed: 'nothing' });
   }
 
   return sandbox;
@@ -247,6 +249,8 @@ async function clearSites(
   const reply = await guest.ask({ kind: 'clear-sites', origins: [...facts.origins] }, { signal });
 
   if (reply.kind !== 'done') {
-    throw new SendRefusedError('a sign-in that is to go from the browser is still there');
+    throw new SendRefusedError('a sign-in that is to go from the browser is still there', {
+      changed: 'nothing',
+    });
   }
 }

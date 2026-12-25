@@ -42,7 +42,7 @@ export async function writeHandBack(
   const ended = await tx.append({
     kind: COMPUTER_KINDS.handedBack,
     subject: desktop,
-    references: [{ role: 'copies', target: { type: THREAD_SUBJECT_TYPE, id: threadID } }],
+    copies: [{ type: THREAD_SUBJECT_TYPE, id: threadID }],
     clear: { how: handBack.how },
     payload: { tabs: read?.tabs ?? [], origins: read?.origins ?? [] },
   });

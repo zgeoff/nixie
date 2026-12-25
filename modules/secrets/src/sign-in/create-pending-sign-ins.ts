@@ -105,9 +105,7 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
       payload,
 
       // A forget of the action takes the sign-in with it.
-      references: [
-        { role: 'copies', target: { type: 'kernel.action', id: asked.pending.actionID } },
-      ],
+      copies: [{ type: 'kernel.action', id: asked.pending.actionID }],
     });
 
     return { signIn: subject.id, expiresAtMs };

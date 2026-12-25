@@ -70,7 +70,7 @@ export function buildHandOver(
       await tx.append({
         kind: COMPUTER_KINDS.asked,
         subject: await requireDesktop(tx),
-        references: [{ role: 'copies', target: { type: THREAD_SUBJECT_TYPE, id: threadID } }],
+        copies: [{ type: THREAD_SUBJECT_TYPE, id: threadID }],
         clear: { thread: threadID, lapsesAtMs },
         payload: { reason: asked.reason },
       });

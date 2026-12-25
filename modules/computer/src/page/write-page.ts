@@ -49,6 +49,7 @@ export async function writePage(
   await tx.append({
     kind: COMPUTER_KINDS.viewed,
     subject: view,
+    copies: [],
     clear: {
       kind: 'page',
       guest: opened.guest,

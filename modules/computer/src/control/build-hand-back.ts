@@ -119,6 +119,8 @@ function buildEnding<Input>(
       destinations: [],
       contacts: 'any',
       effects: [ending.effect],
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: ending.sentence, fields: [] }),
     apply: async (tx, asked) => {
