@@ -18,6 +18,11 @@ import { createVerifyRegistry } from './create-verify-registry.ts';
 // The prod target on a kubectl that answers for a nixie with this health, and on an address that
 // answers from a loopback server and keeps each request but the health probe.
 async function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  // registered before the folders' own cleanup, because a detach reads the run from the repo
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = createTempDir('nixie-verify-prod').path;
   const binPath = join(folder, 'bin');
   const requests: string[] = [];
@@ -35,6 +40,8 @@ async function setupTest() {
   };
 
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
+
+  stack.defer(() => server.stop(true));
 
   const repo = await createGitRepo(readGitEnv(folder), [
     { message: 'feat: start', files: { 'readme.txt': 'a shed\n' } },
@@ -113,10 +120,8 @@ async function setupTest() {
   };
 
   // An attached run keeps a supervisor that writes into the repo until detach.
-  onTestFinished(async () => {
+  stack.defer(async () => {
     await run(['detach']);
-
-    await server.stop(true);
   });
 
   return { requests, run, writeKubectl };
