@@ -7,6 +7,7 @@ import {
   devicesModule,
   filesModule,
   googleModule,
+  healthModule,
   imagesModule,
   instructionsModule,
   memoryModule,
@@ -76,5 +77,6 @@ export const webModules: readonly WebModule<string>[] = [
   notificationsModule,
   webPagesModule,
   vaultModule,
+  healthModule,
   backupsModule,
 ];
