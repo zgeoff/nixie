@@ -60,7 +60,8 @@ test.each([
               version: 1,
               sequence: 2,
               atMs: 2000,
-              isByOwner: true,
+              madeBy: 'owner',
+              words: { isByOwner: true, isOwn: true, model: null },
               subject: 'self',
               untilMs: null,
               citedSequences: [],
@@ -107,7 +108,8 @@ test('#buildMemoryRecords cites a message, leaves out a record with nothing to c
               version: 1,
               sequence: 3,
               atMs: 3000,
-              isByOwner: true,
+              madeBy: 'owner',
+              words: { isByOwner: true, isOwn: true, model: null },
               subject: 'self',
               untilMs: null,
               citedSequences: [1, 2],
@@ -157,7 +159,8 @@ test.each(['lost', 'discarded'] as const)(
                 version: 2,
                 sequence: 3,
                 atMs: 3000,
-                isByOwner: true,
+                madeBy: 'owner',
+                words: { isByOwner: true, isOwn: true, model: null },
                 subject: 'self',
                 untilMs: null,
                 citedSequences: [],
@@ -205,7 +208,8 @@ test('#buildMemoryRecords refuses an item memory would refuse, saying how to get
               version: 0,
               sequence: 3,
               atMs: 3000,
-              isByOwner: true,
+              madeBy: 'owner',
+              words: { isByOwner: true, isOwn: true, model: null },
               subject: 'self',
               untilMs: null,
               citedSequences: [],
@@ -253,7 +257,8 @@ test('#buildMemoryRecords credits a lapse retire to the system, not a person', (
               version: 1,
               sequence: 2,
               atMs: 2000,
-              isByOwner: true,
+              madeBy: 'owner',
+              words: { isByOwner: true, isOwn: true, model: null },
               subject: 'self',
               untilMs: null,
               citedSequences: [],
@@ -301,7 +306,8 @@ test('#buildMemoryRecords imports a forgotten version as erased at its erase tim
               version: 1,
               sequence: 3,
               atMs: 3000,
-              isByOwner: true,
+              madeBy: 'owner',
+              words: { isByOwner: true, isOwn: true, model: null },
               subject: 'self',
               untilMs: null,
               citedSequences: [],
@@ -317,5 +323,56 @@ test('#buildMemoryRecords imports a forgotten version as erased at its erase tim
 
   expect(built.records.map((record) => [record.clear?.['v1'], record.content])).toStrictEqual([
     [undefined, { kind: 'erased', erasedAtMs: 9000 }],
+  ]);
+});
+
+test('#buildMemoryRecords keeps both quotes of a version, the one the fact came from first', () => {
+  const ctx = setupTest();
+
+  const built = buildMemoryRecords(
+    {
+      refusals: [],
+      inaccessible: [],
+      items: [
+        {
+          itemID: 'item-1',
+          shortID: 'kfern',
+          isForgotten: false,
+          skippedVersions: 0,
+          labelSequences: [],
+          labelsGone: { removed: [], discarded: [], lost: [] },
+          retired: null,
+          pinned: null,
+          versions: [
+            {
+              version: 1,
+              sequence: 3,
+              atMs: 3000,
+              madeBy: 'assistant',
+              words: { isByOwner: false, isOwn: true, model: null },
+              subject: 'owner',
+              untilMs: null,
+              citedSequences: [],
+              quotes: [
+                { sequence: 1, quote: 'the ferns are thirsty' },
+                { sequence: 2, quote: 'remember that' },
+              ],
+              content: {
+                kind: 'present',
+                text: 'Waters the ferns',
+                gist: '',
+                topic: '',
+                triggers: [],
+              },
+            },
+          ],
+        },
+      ],
+    },
+    ctx.identity,
+  );
+
+  expect(built.records.map((record) => record.content)).toMatchObject([
+    { payload: { body: { quote: 'the ferns are thirsty\nremember that' } } },
   ]);
 });

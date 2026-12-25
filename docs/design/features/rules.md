@@ -74,17 +74,17 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 
 Some actions ask you every time, and "Always allow" never shows on their cards. The app lists them:
 
-| What asks                                                        | Name in the code                               | In v1 |
-| ---------------------------------------------------------------- | ---------------------------------------------- | ----- |
-| a rule or a mandate that lets nixie do more                      | none, because all that lets nixie do more asks | asks  |
-| marking places known or blocked, when the assistant proposes it  | `places.propose`                               | asks  |
-| marking one contact known, when the assistant proposes it        | `places.propose-contact`                       | asks  |
-| adding a site to a saved password                                | `vault.add-site`                               | asks  |
-| opening a locked password                                        | `vault.open-locked`                            | asks  |
-| opening a locked card                                            | `wallet.open-locked`                           | asks  |
-| a payment that repeats an unconfirmed one                        | `wallet.repeat-unconfirmed`                    | asks  |
-| a payment whose total nixie can't be sure of                     | `wallet.unclear-total`                         | asks  |
-| a task that may write facts about the assistant itself in Memory | `tasks.give-own-note`                          | asks  |
+| What asks                                                              | Name in the code                               | In v1 |
+| ---------------------------------------------------------------------- | ---------------------------------------------- | ----- |
+| a rule or a mandate that lets nixie do more                            | none, because all that lets nixie do more asks | asks  |
+| marking places known or blocked, when the assistant proposes it        | `places.propose`                               | asks  |
+| marking one contact known, when the assistant proposes it              | `places.propose-contact`                       | asks  |
+| adding a site to a saved password                                      | `vault.add-site`                               | asks  |
+| opening a locked password                                              | `vault.open-locked`                            | asks  |
+| opening a locked card                                                  | `wallet.open-locked`                           | asks  |
+| a payment that repeats an unconfirmed one                              | `wallet.repeat-unconfirmed`                    | asks  |
+| a payment whose total nixie can't be sure of, or with no exchange rate | `wallet.unclear-total`                         | asks  |
+| a task that may write facts about the assistant itself in Memory       | `tasks.give-own-note`                          | asks  |
 
 Anything else that lets nixie do more asks too, on the list or not.
 

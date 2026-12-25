@@ -13,6 +13,7 @@ import type {
   Log,
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
@@ -219,6 +220,9 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
+  // How much of memory each turn gets. Each one left out takes memory's own default.
+  readonly memory?: NixieMemorySettings;
+
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
   readonly maxNotes?: number;
 
@@ -243,6 +247,8 @@ export interface NixiePlanOptions {
   // The same of all widgets together. Left out, it is 4 GiB.
   readonly projectsTotalBytes?: number;
 }
+
+export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to

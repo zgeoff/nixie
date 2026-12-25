@@ -17,7 +17,7 @@ test('it masks each record a call cites, and leaves the rest of the call', () =>
               {
                 kind: 'call' as const,
                 name: 'memory_remember',
-                input: { gist: 'Peas go 3 cm deep', from: ['k4b2q', 'p9xa1'] },
+                input: { gist: 'Peas go 3 cm deep', sourceIDs: ['k4b2q', 'p9xa1'] },
               },
               { kind: 'call' as const, name: 'memory_recall', input: { query: 'peas' } },
             ],
@@ -42,7 +42,7 @@ test('it masks each record a call cites, and leaves the rest of the call', () =>
               {
                 kind: 'call',
                 name: 'memory_remember',
-                input: { gist: 'Peas go 3 cm deep', from: ['<id>', '<id>'] },
+                input: { gist: 'Peas go 3 cm deep', sourceIDs: ['<id>', '<id>'] },
               },
               { kind: 'call', name: 'memory_recall', input: { query: 'peas' } },
             ],

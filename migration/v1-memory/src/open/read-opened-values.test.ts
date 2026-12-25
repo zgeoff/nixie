@@ -35,6 +35,7 @@ function setupTest() {
         intent_evidence: null,
         origin: 'conversation',
         source: 'owner',
+        model: null,
         sequence: 10,
         recorded_at: 1000,
         until: null,
@@ -54,6 +55,7 @@ function setupTest() {
         intent_evidence: null,
         origin: 'conversation',
         source: 'owner',
+        model: null,
         sequence: 20,
         recorded_at: 2000,
         until: null,
@@ -93,6 +95,7 @@ function setupTest() {
     ],
     openProposals: 0,
     purgingItemIDs: new Set(),
+    bridges: new Set(),
     quotedKeyIDs: new Map([[4, 'record-key-4']]),
     forgettingSequences: new Set(),
   };

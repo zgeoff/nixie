@@ -4,13 +4,13 @@ import { contentFields } from './content-fields.ts';
 
 test('it lists the length limit of each trigger in the schema a caller sends', () => {
   expect(z.toJSONSchema(contentFields.triggers, { io: 'input' })).toMatchObject({
-    items: { type: 'string', maxLength: 100 },
+    items: { type: 'string', maxLength: 60 },
   });
 });
 
 test.each([
   { name: 'a trigger of only spaces', triggers: ['   '] },
-  { name: 'a trigger longer than 100 characters', triggers: ['g'.repeat(101)] },
+  { name: 'a trigger longer than 60 characters', triggers: ['g'.repeat(61)] },
 ])('it refuses $name', (row) => {
   expect(contentFields.triggers.safeParse(row.triggers).success).toBe(false);
 });
