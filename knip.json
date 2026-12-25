@@ -18,8 +18,11 @@
     "apps/nixie/web/tsconfig.json": ["unlisted"]
   },
   "workspaces": {
-    // the interruption tests start the import child by its path
-    "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
+    // the interruption tests start the import child by its path, and the distribution's imported
+    // journeys start the schema seed by its path
+    "migration/v1-import": {
+      "entry": ["src/test-utils/run-import-child.ts", "src/test-utils/seed-newest-v1-schema.ts"]
+    },
     // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
     // names the config that builds the page of previews from its entry; the browser loads the
     // service worker by its path

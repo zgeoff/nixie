@@ -5,8 +5,8 @@ import type { V1Snapshot } from './read-v1-snapshot.ts';
 import { isWellFormedKind } from './v1-record-kinds.ts';
 import type { V1TableHome } from './v1-tables.ts';
 
-// The v1 schema this importer reads: the migration count of upstream main at 47e72bf47.
-export const supportedSchemaVersion = 132;
+// The v1 schema this importer reads: the number of v1's newest migration.
+export const supportedSchemaVersion = 133;
 
 export interface TableClaims {
   // Tables each importer accounts for, keyed by importer name.
@@ -40,7 +40,7 @@ export function collectSourceRefusals(
     return [
       {
         code: 'schema-unsupported',
-        detail: `the source is at v1 schema version ${String(source.schemaVersion)}, and this importer reads only ${String(supportedSchemaVersion)}; upgrade v1 to upstream 47e72bf47, stop it, and take a new fingerprint`,
+        detail: `the source is at v1 schema version ${String(source.schemaVersion)}, and this importer reads only ${String(supportedSchemaVersion)}; start v1's last release once on the store, stop it, and take a new fingerprint`,
       },
     ];
   }

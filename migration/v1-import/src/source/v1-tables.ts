@@ -1,4 +1,4 @@
-// Every table of v1's nixie.db at schema 132 and where its rows go. Only a `feature` table needs an
+// Every table of v1's nixie.db at schema 133 and where its rows go. Only a `feature` table needs an
 // importer; `no-feature-yet` rows wait in the v1 source until v2 has the feature.
 export type V1TableHome =
   | { readonly kind: 'feature'; readonly feature: string }

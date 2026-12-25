@@ -75,7 +75,7 @@ test('it refuses a table v1 never had, naming it', () => {
     {
       code: 'table-unknown',
       detail:
-        'v1 at schema version 132 has no table garden_beds (0 rows); import only a source the supported v1 release wrote',
+        'v1 at schema version 133 has no table garden_beds (0 rows); import only a source the supported v1 release wrote',
     },
   ]);
 });

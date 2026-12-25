@@ -15,7 +15,7 @@ export interface V1DatabaseContents {
   readonly extraSQL?: readonly string[];
 }
 
-// Writes a synthetic v1 source, at schema version 132 unless told otherwise, into a directory: `nixie.db` with the
+// Writes a synthetic v1 source, at schema version 133 unless told otherwise, into a directory: `nixie.db` with the
 // record tables, and `keys.db` with the wrapped keys. Both are closed when this returns.
 export function createV1Database(directory: string, contents: V1DatabaseContents): void {
   const nixie = new Database(join(directory, 'nixie.db'), { create: true, strict: true });
@@ -27,7 +27,7 @@ export function createV1Database(directory: string, contents: V1DatabaseContents
   nixie.run('create table schema_version (id integer primary key, version integer not null)');
 
   nixie.run('insert into schema_version (id, version) values (1, ?)', [
-    contents.schemaVersion ?? 132,
+    contents.schemaVersion ?? 133,
   ]);
 
   nixie.run(`create table records (

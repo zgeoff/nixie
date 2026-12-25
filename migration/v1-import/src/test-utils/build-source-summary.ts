@@ -4,7 +4,7 @@ import { buildV1Record } from './build-v1-record.ts';
 // A clean v1 source at the supported schema with one record and nothing open.
 export function buildSourceSummary(overrides: Partial<SourceSummary> = {}): SourceSummary {
   return {
-    schemaVersion: 132,
+    schemaVersion: 133,
     records: [buildV1Record({ sequence: 1 })],
     openErasureIDs: [],
     purgedKeyCount: 0,

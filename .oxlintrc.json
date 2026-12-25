@@ -36,7 +36,7 @@
           // the offline import reads a stopped v1 copy, and writes synthetic v1 copies for its tests
           "v1-reader": [
             "migration/v1-import/src/source/open-v1-database.ts",
-            "migration/v1-import/src/test-utils/create-v1-database.ts"
+            "migration/v1-import/src/test-utils/{create-v1-database,seed-newest-v1-schema}.ts"
           ],
           "event-log": ["modules/events/**"],
           // the offline import decrypts v1 data, and seals synthetic v1 data for its tests

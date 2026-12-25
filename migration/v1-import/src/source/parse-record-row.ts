@@ -1,6 +1,6 @@
 import type { V1Attachment, V1Record } from '../types.ts';
 
-// Thrown when a v1 row does not have the shape of schema version 132. The source check refuses
+// Thrown when a v1 row does not have the shape of schema version 133. The source check refuses
 // any other version first, so this means a damaged copy.
 export class V1RowError extends Error {
   constructor(message: string) {

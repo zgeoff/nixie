@@ -397,7 +397,7 @@ test('it refuses content that opens with its key but is not v1 content as damage
 
 test('it refuses an unsupported schema version before it finds the other database unreadable', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
-    schemaVersion: 131,
+    schemaVersion: 132,
     keysBytes: new TextEncoder().encode('SYNTH-not-a-database'),
   });
 

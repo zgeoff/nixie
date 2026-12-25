@@ -83,7 +83,7 @@ export function collectTableInventory(
   if (unknown.length > 0) {
     refusals.push({
       code: 'table-unknown',
-      detail: `v1 at schema version 132 has no table ${unknown.join(', ')}; import only a source the supported v1 release wrote`,
+      detail: `v1 at schema version 133 has no table ${unknown.join(', ')}; import only a source the supported v1 release wrote`,
     });
   }
 
