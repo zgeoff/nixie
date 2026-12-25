@@ -8,21 +8,21 @@ export interface CorrectedFacts {
 }
 
 // Whom a call reaches beside the server, and what it costs, as the user's correction reads its
-// arguments. The price is null, which asks, when the argument that holds it has no amount in it.
+// arguments. The price is null, which means unknown, unless the correction names the argument that holds
+// it and that holds an amount, because a server never says what a call costs.
 export function buildCorrectedFacts(
   correction: ToolCorrection | null,
   input: JsonObject,
 ): CorrectedFacts {
-  // A server never says what a call costs, so without a word of the user's it counts as nothing.
   if (correction === null) {
-    return { recipients: [], price: 0 };
+    return { recipients: [], price: null };
   }
 
   return {
     recipients: Object.entries(correction.destinations).flatMap(([name, kind]) =>
       toRecipients(input[name]).map((id) => ({ kind, id })),
     ),
-    price: correction.amount === null ? 0 : toAmount(input[correction.amount]),
+    price: correction.amount === null ? null : toAmount(input[correction.amount]),
   };
 }
 

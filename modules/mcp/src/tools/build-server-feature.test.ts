@@ -537,7 +537,7 @@ test('it refuses a call before it leaves while the server can not be reached, an
   });
 });
 
-test('it names the server alone as where a call goes, its site as the contact, no price, and what its hints say of the tool', async () => {
+test('it names the server alone as where a call goes, its site as the contact, an unknown price, and what its hints say of the tool', async () => {
   const ctx = await setupTest({
     tools: [
       buildTool({ name: 'look', annotations: { readOnlyHint: true } }),
@@ -553,7 +553,7 @@ test('it names the server alone as where a call goes, its site as the contact, n
   const shared = {
     destinations: [{ kind: 'server', id: 'orchard' }],
     contacts: [{ origin: 'https://orchard.example', within: null }],
-    price: 0,
+    price: null,
   };
 
   expect([...ctx.judged.values()]).toMatchObject([

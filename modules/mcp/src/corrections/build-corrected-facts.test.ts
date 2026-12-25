@@ -17,10 +17,10 @@ function setupTest() {
   return { correction };
 }
 
-test('it names no recipient and no cost for a tool that nothing corrects', () => {
+test('it names no recipient and an unknown price for a tool that nothing corrects', () => {
   expect(buildCorrectedFacts(null, { to: 'ada@example.com', total: 5 })).toStrictEqual({
     recipients: [],
-    price: 0,
+    price: null,
   });
 });
 
@@ -50,6 +50,7 @@ test.each<[string, JsonObject, { kind: string; id: string }[]]>([
 
 test.each<[string, JsonObject, number | null]>([
   ['the amount', { total: 12.5 }, 12.5],
+  ['nothing for an amount of 0', { total: 0 }, 0],
   ['unknown when the amount is missing', {}, null],
   ['unknown for an amount in words', { total: '12.5' }, null],
   ['unknown for an amount below 0', { total: -1 }, null],
@@ -59,9 +60,9 @@ test.each<[string, JsonObject, number | null]>([
   expect(buildCorrectedFacts(ctx.correction, input)).toStrictEqual({ recipients: [], price });
 });
 
-test('it takes a price of 0 when the correction names no amount', () => {
+test('it takes the price as unknown when the correction names no amount', () => {
   const ctx = setupTest();
   const facts = buildCorrectedFacts({ ...ctx.correction, amount: null }, { total: 5 });
 
-  expect(facts).toStrictEqual({ recipients: [], price: 0 });
+  expect(facts).toStrictEqual({ recipients: [], price: null });
 });

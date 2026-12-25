@@ -148,8 +148,9 @@ mcp_tool_overrides:
 - The recipients join the server among the destinations of the call, and the amount is its price. A
   rule for `server garden` alone then no longer covers the call, and a rule on people or on a price
   can.
-- Without a correction of the amount, the price is 0, because a server never says what a call costs.
-  An allow rule with a price limit and no places can then cover the call.
+- Without a correction of the amount, the price is unknown, because a server never says what a call
+  costs. An allow rule that names a price then doesn't cover the call, and an ask or a deny rule
+  that names one does. A rule that names no price judges the call as if it had none.
 - With `repeat_key`, the assistant never sees that argument. nixie fills it with the send's key, and
   sends a lost call again for up to 24 hours.
 - With `check`, nixie calls the tool it names with the same arguments after a lost call. An answer
@@ -233,7 +234,7 @@ interface ListedServer {
   check: () => findTrouble(server), // refuses before anybody is asked to approve
   // The server is the destination, so a rule for `server garden` covers the call. Its origin and range
   // are the contact, and a block of the site catches that. A correction adds recipients.
-  // uses names the server. price is 0, or the amount that a correction names
+  // uses names the server. price is null, or the amount that a correction names
   impact,
   // undoable is true for a read, and when destructiveHint is false
   describe, // basis: tool.version
