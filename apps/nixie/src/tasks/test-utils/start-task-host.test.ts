@@ -6838,3 +6838,177 @@ test('it keeps the next time of a one-off until the late start after an outage i
     ],
   });
 });
+
+test('it still tells you of a change whose words are damaged, and says that it cannot read them', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  await ctx.damageClear('tasks.created');
+
+  const notices = await ctx.readNotices();
+
+  expect(notices).toStrictEqual([
+    expect.objectContaining({
+      kind: 'scheduled',
+      name: null,
+      isUnreadable: true,
+      startsWhen: null,
+      nextAtMs: ctx.startMs + 3_600_000,
+    }),
+  ]);
+});
+
+test('it names the task that the assistant stopped in what it tells you, with nothing that starts it', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const notices = await ctx.readNotices();
+
+  expect(notices).toStrictEqual([
+    expect.objectContaining({ kind: 'removed', name: 'Sow', startsWhen: null, nextAtMs: null }),
+  ]);
+});
+
+test('it holds a task that names no accounts to those of that moment, and starts it for none that comes later', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.accounts.push(
+    { type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 },
+    { type: 'post.box', id: 'blue', name: 'Blue box', connectedAtMs: 0 },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    when: { on: 'post.arrived', match: {} },
+    actions: ['post.arrived'],
+  });
+
+  await ctx.pass(1000);
+
+  const connectedAtMs = ctx.clock.now();
+
+  ctx.accounts.push({ type: 'post.box', id: 'green', name: 'Green box', connectedAtMs });
+
+  ctx.script(
+    { text: 'Read one.', when: ctx.isFor('Tiles') },
+    { text: 'Read two.', when: ctx.isFor('Tiles') },
+  );
+
+  await ctx.takeInLetter('green', 'wren');
+
+  const later = ctx.countTaskRequests('Tiles');
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('blue', 'robin');
+
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ later, own: ctx.countTaskRequests('Tiles'), read }).toStrictEqual({
+    later: 0,
+    own: 2,
+    read: expect.objectContaining({ accounts: ['Red box', 'Blue box'] }),
+  });
+});
+
+test('it gives a task no account that you connect while the card for the task is open', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 });
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    when: { on: 'post.arrived', match: {} },
+    actions: ['post.arrived'],
+  });
+
+  await ctx.pass(60_000);
+
+  const connectedAtMs = ctx.clock.now();
+
+  ctx.accounts.push({ type: 'post.box', id: 'blue', name: 'Blue box', connectedAtMs });
+  ctx.script({ text: 'It is set.', when: ctx.isForConversation });
+
+  await ctx.answer('approve');
+
+  ctx.script({ text: 'Read.', when: ctx.isFor('Tiles') });
+
+  await ctx.takeInLetter('blue', 'wren');
+
+  const blue = ctx.countTaskRequests('Tiles');
+
+  await ctx.takeInLetter('red', 'robin');
+
+  expect({ blue, red: ctx.countTaskRequests('Tiles') }).toStrictEqual({ blue: 0, red: 1 });
+});
+
+test('it gives a task no other account once the only one it has is gone', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.accounts.push(
+    { type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 },
+    { type: 'post.box', id: 'blue', name: 'Blue box', connectedAtMs: 0 },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    accounts: ['Red box'],
+    when: { on: 'post.arrived', match: {} },
+    actions: ['post.arrived'],
+  });
+
+  ctx.accounts.shift();
+
+  await ctx.takeInLetter('blue', 'wren');
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: task.state }).toStrictEqual({
+    requests: 0,
+    state: 'waiting',
+  });
+});
+
+test('it refuses an account that nobody connected before it asks you, and makes no task', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 });
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    accounts: ['Green box'],
+    when: { on: 'post.arrived', match: {} },
+    actions: ['post.arrived'],
+  });
+
+  const told = ctx.requests.at(-1)?.messages.findLast((message) => message.role === 'result');
+
+  expect({
+    told,
+    asked: await ctx.readQuestions(),
+    tasks: await ctx.readTasks(),
+  }).toStrictEqual({
+    told: expect.objectContaining({ isError: true, text: expect.stringContaining('Green box') }),
+    asked: [],
+    tasks: [],
+  });
+});
