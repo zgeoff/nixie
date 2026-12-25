@@ -4378,13 +4378,15 @@ test('it leaves a one-off waiting after your message for a time and for a letter
   const task = await ctx.readTask(taskID);
   const waits = await ctx.act('threads.list-waits', {});
 
-  expect({ state: task.state, waits, read: ctx.readTaskInputs('Tiles').join('\n') }).toStrictEqual({
+  const wasTold = ctx.readTaskInputs('Tiles').some((text) => text.includes('nixie stopped'));
+
+  expect({ state: task.state, waits, wasTold }).toStrictEqual({
     state: 'waiting',
     waits: [
       expect.objectContaining({ on: 'time.at' }),
       expect.objectContaining({ on: 'post.arrived' }),
     ],
-    read: expect.not.stringContaining('nixie stopped'),
+    wasTold: false,
   });
 });
 
