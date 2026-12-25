@@ -1,7 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { ServiceContext } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { DEVICES_SERVICE, SESSION_IDLE_MS } from './constants.ts';
+import { DEFAULT_PASSKEY_WINDOW_MINUTES, DEVICES_SERVICE, SESSION_IDLE_MS } from './constants.ts';
 import { makeGuard } from './guard/make-guard.ts';
 import { createSessionWaits } from './life/create-session-waits.ts';
 import { waitUntilClosed } from './life/wait-until-closed.ts';
@@ -88,7 +88,16 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
   });
 
   const address = options.origin === null ? null : parsePasskeyAddress(options.origin);
-  const taps = createTaps({ kit, address, transport: options.transport, inputs, readContext });
+
+  const taps = createTaps({
+    kit,
+    address,
+    transport: options.transport,
+    inputs,
+    windowMs: (options.passkeyWindowMinutes ?? DEFAULT_PASSKEY_WINDOW_MINUTES) * 60_000,
+    readContext,
+  });
+
   const passkeyEndParts = { hooks: options.passkeyHooks, onEnded: taps.endPasskey };
 
   const passkeys = createPasskeys({
@@ -174,7 +183,6 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
           await writeSessionEnds(tx, endParts, {
             sessionIDs: lapsed.map((row) => row.session_id),
             how: 'lapsed',
-            endsDescendants: false,
             by: DEVICES_SERVICE,
           });
         }

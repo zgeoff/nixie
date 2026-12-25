@@ -40,6 +40,10 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const minutes = buildSetting('must be a whole number of minutes, such as 10', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
@@ -66,6 +70,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_LISTEN: listen,

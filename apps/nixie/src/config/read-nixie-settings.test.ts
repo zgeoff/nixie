@@ -117,6 +117,8 @@ test.each([
     '200k',
     "must be the model's context window in tokens, such as 200000",
   ],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '0', 'must be a whole number of minutes, such as 10'],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '10m', 'must be a whole number of minutes, such as 10'],
   [
     'NIXIE_HOST_ADDRESSES',
     'shed.example',

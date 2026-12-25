@@ -149,6 +149,9 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
+  readonly passkeyWindowMinutes?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
