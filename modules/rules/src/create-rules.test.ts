@@ -119,7 +119,8 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       neverStanding: [],
       leftOutOfOfferedRules: [],
       tapLevels,
-      isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
+      isPresent: (presence, level) =>
+        presence.evidence === 'every-time' || presence.evidence === level,
       latestWordWins: true,
       questionLimitMs: 60_000,
     },
@@ -296,7 +297,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         seenDescriptionVersion: question.description.version,
       };
 
-      for (const level of ['none', 'recent', 'fresh'] as const) {
+      for (const level of ['none', 'recent', 'every-time'] as const) {
         const pressed = await page.act('kernel.answer', answer, {
           once: 'press-1',
           ...(level === 'none' ? {} : { presence: { transport: 'push', evidence: level } }),
@@ -870,9 +871,9 @@ test.each([
   { takes: 'none', tapLevels: {}, act: 'write' },
   { takes: 'recent', tapLevels: {}, act: 'widen' },
   { takes: 'none', tapLevels: { 'rules.change': 'none' }, act: 'widen' },
-  { takes: 'fresh', tapLevels: { 'rules.change': 'fresh' }, act: 'widen' },
+  { takes: 'every-time', tapLevels: { 'rules.change': 'every-time' }, act: 'widen' },
   { takes: 'recent', tapLevels: { 'notebook.write': 'recent' }, act: 'write' },
-  { takes: 'fresh', tapLevels: { 'notebook.write': 'fresh' }, act: 'write' },
+  { takes: 'every-time', tapLevels: { 'notebook.write': 'every-time' }, act: 'write' },
 ] as const)(
   'it names $takes on the card as the weakest tap that approves a $act under $tapLevels',
   async (row) => {

@@ -86,14 +86,14 @@ const rules = createRules({
     neverStanding: ['computer.send'],
     tapLevels: {
       'devices.issue-code': 'none',
-      'devices.revoke-passkey': 'fresh',
-      'devices.set-auto-lock': 'fresh',
-      'secrets.reveal': 'fresh',
-      'vault.set-up-lock': 'fresh',
-      'vault.add-lock-copy': 'fresh',
-      'vault.replace-recovery-copy': 'fresh',
-      'vault.open-locked': 'fresh',
-      'wallet.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
+      'devices.revoke-passkey': 'every-time',
+      'devices.set-auto-lock': 'every-time',
+      'secrets.reveal': 'every-time',
+      'vault.set-up-lock': 'every-time',
+      'vault.add-lock-copy': 'every-time',
+      'vault.replace-recovery-copy': 'every-time',
+      'vault.open-locked': 'every-time',
+      'wallet.open-locked': 'every-time', // and each other effect that opens or unlocks a locked secret
     },
     isPresent: signedIn.isPresent, // from devices
     latestWordWins: true,
@@ -180,11 +180,11 @@ interface ConsentOptions {
   tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
 
   // Whether the evidence is good enough. Devices already checked what it covers.
-  isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean;
+  isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean;
 }
 
-// 'recent': a tap inside the window. 'fresh': a tap made for this one action.
-type Tap = 'none' | 'recent' | 'fresh';
+// 'recent': a tap inside the window. 'every-time': a tap made for this one action.
+type Tap = 'none' | 'recent' | 'every-time';
 
 // Something else a card can do about the action. The client runs it as you, then approves the action.
 interface CardOffer {
@@ -199,7 +199,7 @@ interface CardOffer {
 ```ts
 // The detail of an ask, which the kernel passes on unread.
 {
-  answerTakes: 'none' | 'recent' | 'fresh', // on every ask
+  answerTakes: 'none' | 'recent' | 'every-time', // on every ask
   held: { by: 'no-rule' }, // …or the rule, or the failed condition
   always: { name: 'always mail.send', ruling: 'allow' /* … */ }, // left out when nothing is offered
   alwaysWords: 'Let the assistant …',
@@ -207,7 +207,7 @@ interface CardOffer {
 }
 
 // A deny that a tap would lift. It uses up no key, so the same press works after the tap.
-{ kind: 'deny', canRetry: true, reason: { text, credits: [], detail: { level: 'recent' | 'fresh' } } }
+{ kind: 'deny', canRetry: true, reason: { text, credits: [], detail: { level: 'recent' | 'every-time' } } }
 
 // Exported for each surface that words a held or refused action. Null when no rule had a part in it.
 // The name is the one you set, as it opens a sentence.
@@ -272,7 +272,7 @@ the starter rules in place of these, as [Import from v1](../features/import-from
 The assistant asks to pay with a locked card, and an allow rule covers the shop and the price.
 `wallet.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
 standing rule. You answer with a tap from two minutes ago, and the policy refuses it with
-`level: 'fresh'` and `canRetry`. The client asks for the tap, and the same press goes through.
+`level: 'every-time'` and `canRetry`. The client asks for the tap, and the same press goes through.
 
 ## Constraints
 

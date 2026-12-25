@@ -22,8 +22,8 @@ interface WidenByRule {
   readonly operations: readonly string[];
 }
 
-// recent: a tap inside the window. fresh: a tap made for this one action.
-export type Tap = 'none' | 'recent' | 'fresh';
+// recent: a tap inside the window. every-time: a tap made for this one action.
+export type Tap = 'none' | 'recent' | 'every-time';
 
 // Everything the distribution chooses about consent. The package has no default for any of it.
 export interface ConsentOptions {

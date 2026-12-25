@@ -191,14 +191,14 @@ type TapEvidence =
   | { kind: 'tap'; passkeyID: string; lockNumber: number }
   | { kind: 'window'; passkeyID: string; lockNumber: number; untilMs: number };
 
-// What the rules ask. 'recent' takes a tap or the window, and 'fresh' a tap alone.
-isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean; // compares no digest and no time
+// What the rules ask. 'recent' takes a tap or the window, and 'every-time' a tap alone.
+isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean; // compares no digest and no time
 ```
 
 The distribution's `tapLevels` says what takes a tap, and the [rules](./rules.md) apply it. For this
-module it holds `'none'` for `devices.issue-code`, and `'fresh'` for `devices.revoke-passkey` and
-`devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole table,
-so an install writes its starter rules with no tap.
+module it holds `'none'` for `devices.issue-code`, and `'every-time'` for `devices.revoke-passkey`
+and `devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole
+table, so an install writes its starter rules with no tap.
 
 ### Passkeys
 

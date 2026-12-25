@@ -157,13 +157,13 @@ server's `tapKeys` option are wired already. [The vault's locks](vault-locks.md)
 // Consent.
 alwaysAsk: ['vault.add-site', 'vault.open-locked'],
 tapLevels: {
-  'vault.open-locked': 'fresh', // a sign-in or a password change with a locked entry
-  'vault.unlock': 'fresh',
-  'vault.end-locked': 'fresh', // you forget a locked entry, or replace its password
-  'vault.set-up-lock': 'fresh', // once, at the first lock
-  'vault.add-lock-copy': 'fresh',
-  'vault.replace-recovery-copy': 'fresh',
-  'secrets.reveal': 'fresh',
+  'vault.open-locked': 'every-time', // a sign-in or a password change with a locked entry
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time', // you forget a locked entry, or replace its password
+  'vault.set-up-lock': 'every-time', // once, at the first lock
+  'vault.add-lock-copy': 'every-time',
+  'vault.replace-recovery-copy': 'every-time',
+  'secrets.reveal': 'every-time',
   'vault.forget': 'recent',
   'vault.widen-group': 'recent',
 },

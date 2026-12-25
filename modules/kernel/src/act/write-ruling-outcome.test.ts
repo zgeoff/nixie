@@ -97,7 +97,7 @@ async function setupTest() {
       if (needsTap && !isTapped) {
         return Promise.resolve({
           kind: 'deny',
-          reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+          reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
           ...(wants.canRetry ? { canRetry: true } : {}),
         });
       }
@@ -122,7 +122,7 @@ async function setupTest() {
     wants,
     expiring,
     passing,
-    tap: { transport: 'push', evidence: { level: 'fresh' } } satisfies Presence,
+    tap: { transport: 'push', evidence: { level: 'every-time' } } satisfies Presence,
     askToLend: async (operation: 'garden.lend' | 'garden.lend-key' = 'garden.lend') => {
       const asked = await you.act(operation, { gate: 'north' });
 
@@ -167,7 +167,7 @@ test('it lets an action refused for a tap through under the same key once a tap 
     refused: {
       kind: 'denied',
       actionID: expect.any(String),
-      reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+      reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
       canRetry: true,
     },
     found: null,
@@ -277,7 +277,7 @@ test('it leaves the card open when the tap runs out before the approval commits'
         result: {
           kind: 'denied',
           actionID: asked.actionID,
-          reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+          reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
           canRetry: true,
         },
       },
@@ -323,7 +323,7 @@ test('it holds no approval whose tap runs out before the hold, and holds it unde
     refused: {
       kind: 'denied',
       actionID: expect.any(String),
-      reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+      reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
       canRetry: true,
     },
     held: {
@@ -349,7 +349,7 @@ test('it settles an approval whose tap runs out once the prepare has begun, with
       result: {
         kind: 'denied',
         actionID: asked.actionID,
-        reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+        reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
       },
     },
     sources: expect.any(Array),
@@ -434,7 +434,7 @@ test('it keeps the key of an action refused after its prepare ran, so the prepar
     refused: {
       kind: 'denied',
       actionID: expect.any(String),
-      reason: { text: 'it needs a tap', credits: [], detail: { level: 'fresh' } },
+      reason: { text: 'it needs a tap', credits: [], detail: { level: 'every-time' } },
     },
     repeated: refused,
     prepared: ['weld'],
