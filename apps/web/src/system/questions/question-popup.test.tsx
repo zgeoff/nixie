@@ -567,7 +567,7 @@ test('it keeps a card you dismissed away when it is answered on the page of appr
   expect(rendered.queryByRole('complementary')).toBeNull();
 });
 
-test('it shows what became of a card of a thread over that thread alone, once you are back on it', async () => {
+test('it forgets what became of a card of a thread once you leave that thread', async () => {
   const ctx = setupTest();
 
   const question = buildMockQuestion({
@@ -592,13 +592,12 @@ test('it shows what became of a card of a thread over that thread alone, once yo
   const isShownElsewhere = rendered.queryByRole('complementary') !== null;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+  await rendered.findByText('the thread');
 
-  const ended = await rendered.findByText(/It was already answered: rejected\./u);
-
-  expect({ isShownElsewhere, role: ended.getAttribute('role') }).toStrictEqual({
-    isShownElsewhere: false,
-    role: 'status',
-  });
+  expect({
+    isShownElsewhere,
+    isShownBack: rendered.queryByRole('complementary') !== null,
+  }).toStrictEqual({ isShownElsewhere: false, isShownBack: false });
 });
 
 test('it shows no card over the page of approvals, which holds it already', async () => {

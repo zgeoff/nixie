@@ -92,23 +92,15 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
     return threadID !== null && (shownIDs.includes(threadID) || isAnywhere(modules, threadID));
   };
 
-  // A card that popped up once is held on every page, also one that doesn't draw it, so you see what
-  // became of it when you come back, wherever it was answered.
+  // A page that shows a card itself doesn't draw it here, but the card stays held, so you see what became
+  // of it when you come back, wherever it was answered.
+  const page = useQuestionCards({ state: 'open' }, isOverPage);
+  const offPage = page.cards.filter((card) => !isCardOnPage(card.question, path));
   const [poppedIDs, setPoppedIDs] = useState<ReadonlySet<string>>(new Set());
-
-  const page = useQuestionCards(
-    { state: 'open' },
-    (question) => poppedIDs.has(question.id) || isOverPage(question),
-  );
-
-  const drawable = page.cards.filter(
-    (card) => isOverPage(card.question) && !isCardOnPage(card.question, path),
-  );
-
   const dismissed = useDismissedCards();
   const [frontID, setFrontID] = useState<string | null>(null);
 
-  const cards = collectPopupCards(drawable, {
+  const cards = collectPopupCards(offPage, {
     dismissedIDs: dismissed.ids,
     poppedIDs,
     nowMs: page.nowMs,
