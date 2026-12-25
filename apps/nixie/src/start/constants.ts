@@ -55,14 +55,19 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
-// What the host's commands do by name, each through act, for when no browser can sign in. The host
-// socket runs no other operation by name.
-export const HOST_ACTIONS = [
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
   'rules.list-standing',
   'rules.end-mandate',
   'kernel.questions',
   'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
   'spending.read',
   'spending.list-charges',
 ] as const satisfies readonly (keyof NixieOperations)[];
