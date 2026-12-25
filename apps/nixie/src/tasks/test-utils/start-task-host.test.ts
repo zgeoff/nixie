@@ -6116,3 +6116,426 @@ test('it keeps the news of a task for the next start of the one that started it'
     garden: expect.objectContaining({ report: 'All sown.' }),
   });
 });
+
+test('it refuses a message of a task to itself, to an ID that no task has, and one with no words', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const own = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: own, text: 'Hello.' } },
+        { name: 'tasks_message', input: { to: 'tsk_0000', text: 'Hello.' } },
+        { name: 'tasks_message', input: { to: 'conversation', text: '  ' } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I told nobody.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Sow')(request));
+
+  expect(last?.messages.filter((message) => message.role === 'result')).toStrictEqual([
+    expect.objectContaining({ isError: true, text: 'A task cannot message itself.' }),
+    expect.objectContaining({
+      isError: true,
+      text: 'No task has that ID. Check the ID with tasks_list.',
+    }),
+    expect.objectContaining({
+      isError: true,
+      text: expect.stringContaining('Set text to the message, in 1 to 8000 characters.'),
+    }),
+  ]);
+});
+
+test('it keeps a task waiting for the answer to a question that came past the wake limit and woke nobody', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'Sow them.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'I told it.', when: ctx.isFor('Keeper') },
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Start.' });
+
+  const asker = await ctx.readTask(sow);
+  const listed = await ctx.readRuns({ taskID: sow });
+
+  expect({
+    asked: ctx.countTaskRequests('Keeper'),
+    waitsFor: asker.waitsFor,
+    ended: listed.runs,
+  }).toStrictEqual({
+    asked: 2,
+    waitsFor: [{ kind: 'answer', what: 'Keeper', sinceMs: ctx.startMs }],
+    ended: [],
+  });
+});
+
+test('it says nothing more of a question that you closed with a message, once the task it went to ends', async () => {
+  const ctx = await startTaskHost();
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'Let me look.', when: ctx.isFor('Keeper') },
+    { text: 'Then I go on.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: sow, text: 'Start.' });
+  await ctx.act('tasks.post', { to: sow, text: 'It is dry.' });
+
+  const before = await ctx.readTask(sow);
+
+  await ctx.act('tasks.stop', { taskID: keeper });
+
+  expect({
+    waitsFor: before.waitsFor,
+    requests: ctx.countTaskRequests('Sow'),
+    heard: ctx.readTaskInputs('Sow').at(-1),
+  }).toStrictEqual({
+    waitsFor: [],
+    requests: 3,
+    heard: expect.stringContaining('It is dry.'),
+  });
+});
+
+test('it shows nobody waiting on a task once the task that asked it is stopped', async () => {
+  const ctx = await startTaskHost();
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'Let me look.', when: ctx.isFor('Keeper') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const before = await ctx.readTask(keeper);
+
+  await ctx.act('tasks.stop', { taskID: sow });
+
+  const after = await ctx.readTask(keeper);
+
+  expect({ before: before.waitedForBy, after: after.waitedForBy }).toStrictEqual({
+    before: [{ taskID: sow, name: 'Sow' }],
+    after: [],
+  });
+});
+
+test('it starts no work when you resume a resting task that nothing came to', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+  await ctx.act('kernel.pause', { only });
+
+  const paused = await ctx.readTask(taskID);
+
+  await ctx.act('kernel.resume', { only });
+  await ctx.pass(60_000);
+
+  const resumed = await ctx.readTask(taskID);
+
+  expect({
+    states: [paused.state, resumed.state],
+    requests: ctx.countTaskRequests('Sow'),
+  }).toStrictEqual({ states: ['paused', 'waiting'], requests: 1 });
+});
+
+test('it lets the turn of a task that you pause end, and reads what comes next only once you resume it', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: ['yard_plant'],
+  });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      gate: gate.promise,
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Sown green ones.', when: ctx.isFor('Sow') },
+    { text: 'Sown blue ones.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+  await ctx.act('kernel.pause', { only });
+
+  gate.resolve();
+
+  await ctx.settle();
+  await ctx.act('tasks.post', { to: taskID, text: 'The blue ones too.' });
+
+  const paused = await ctx.readTask(taskID);
+
+  const during = ctx.countTaskRequests('Sow');
+
+  await ctx.act('kernel.resume', { only });
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    paused: { state: paused.state, report: paused.report, requests: during },
+    after: { state: after.state, report: after.report, requests: ctx.countTaskRequests('Sow') },
+    heard: ctx.readTaskInputs('Sow').at(-1),
+  }).toStrictEqual({
+    paused: { state: 'paused', report: 'Sown green ones.', requests: 2 },
+    after: { state: 'waiting', report: 'Sown blue ones.', requests: 3 },
+    heard: expect.stringContaining('The blue ones too.'),
+  });
+});
+
+test('it goes on as if nothing happened when you resume a task before its turn ends', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      gate: gate.promise,
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  await ctx.act('kernel.pause', { only });
+  await ctx.act('kernel.resume', { only });
+
+  const resumed = await ctx.readTask(taskID);
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    resumed: resumed.state,
+    after: { state: after.state, report: after.report, requests: ctx.countTaskRequests('Sow') },
+  }).toStrictEqual({
+    resumed: 'running',
+    after: { state: 'done', report: 'Sown.', requests: 2 },
+  });
+});
+
+test('it changes nothing when you interrupt a task that rests or one that you paused', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const threadID = `tasks/${taskID}`;
+
+  ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+  await ctx.attempt('agent.interrupt', { threadID });
+
+  const resting = await ctx.readTask(taskID);
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.attempt('agent.interrupt', { threadID });
+
+  const paused = await ctx.readTask(taskID);
+
+  expect({
+    resting: [resting.state, resting.problem],
+    paused: [paused.state, paused.problem],
+    requests: ctx.countTaskRequests('Sow'),
+  }).toStrictEqual({ resting: ['waiting', null], paused: ['paused', null], requests: 1 });
+});
+
+test('it leaves the open card of a task that you pause', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'I asked.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const before = await ctx.readQuestions();
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+
+  const after = await ctx.readQuestions();
+
+  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
+    before: ['yard.plant'],
+    after: before,
+  });
+});
+
+test('it drops the time that a task set itself to wait for once you stop the task', async () => {
+  const ctx = await startTaskHost();
+
+  const when = { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } };
+
+  ctx.script(
+    { toolUses: [{ name: 'triggers_set', input: { when } }], when: ctx.isFor('Sow') },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    actions: ['triggers_set'],
+  });
+
+  const waiting = await ctx.readTask(taskID);
+
+  await ctx.act('tasks.stop', { taskID });
+  await ctx.pass(3_600_000);
+
+  const stopped = await ctx.readTask(taskID);
+
+  expect({
+    waiting: waiting.waitsFor.map((one) => one.kind),
+    stopped: { state: stopped.state, waitsFor: stopped.waitsFor },
+    requests: ctx.countTaskRequests('Sow'),
+  }).toStrictEqual({
+    waiting: ['trigger'],
+    stopped: { state: 'stopped', waitsFor: [] },
+    requests: 2,
+  });
+});
+
+test('it refuses to stop a task that ended or that nobody made, and to raise the limits of the last', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Dig') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const done = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const failed = await ctx.createTask({ name: 'Dig', brief: 'Dig a bed.' });
+
+  const stops = [
+    await ctx.attempt('tasks.stop', { taskID: done }),
+    await ctx.attempt('tasks.stop', { taskID: failed }),
+    await ctx.attempt('tasks.stop', { taskID: 'nobody' }),
+  ];
+
+  const raised = await ctx.attempt('tasks.raise-limits', { taskID: 'nobody', turns: 5 });
+
+  expect([...stops, raised]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'ended', state: 'done' } },
+    { kind: 'refused', refusal: { kind: 'ended', state: 'failed' } },
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+    { kind: 'refused', refusal: { kind: 'not-found' } },
+  ]);
+});
+
+test('it starts the one task that you resume in a pause of all nixie at its time, and no other', async () => {
+  const ctx = await startTaskHost();
+
+  const daily = { brief: 'Do it.', when: ctx.daily, actions: [] };
+
+  const sow = await ctx.createTask({ ...daily, name: 'Sow' });
+
+  await ctx.createTask({ ...daily, name: 'Dig' });
+
+  ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
+
+  await ctx.act('kernel.pause', {});
+  await ctx.act('kernel.resume', { only: { type: 'tasks.task', id: sow } });
+  await ctx.pass(3_600_000);
+
+  const task = await ctx.readTask(sow);
+
+  expect({ report: task.report, other: ctx.countTaskRequests('Dig') }).toStrictEqual({
+    report: 'Sown.',
+    other: 0,
+  });
+});
