@@ -1,92 +1,47 @@
 import type { ApplyTx, NoIntent } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
-import type { ConnectedServer, Keys, MCPScope, ServerAddress, SignIns } from '../types.ts';
-import { buildSites } from './build-sites.ts';
+import { isSameAddress } from '../address/is-same-address.ts';
+import type { ConnectedServer, MCPScope, ServerAddress, SignIns } from '../types.ts';
 import type { ConnectInput } from './connect-input.ts';
-
-export interface AccessParts {
-  readonly keys: Pick<Keys, 'put' | 'remove'>;
-  readonly signIns: Pick<SignIns, 'remove'>;
-}
 
 interface AskedAccess {
   readonly address: ServerAddress;
+
+  // The server that a change found.
   readonly before: ConnectedServer | null;
 }
 
-type StoredAccess =
-  | { readonly kind: 'key'; readonly keyRef: string }
-  | {
-      readonly kind: 'sign-in';
-      readonly clientID: string;
-      readonly scopes: string[];
-      readonly keepsSignIn: boolean;
-    };
+interface StoredAccess {
+  readonly clientID: string;
+  readonly scopes: string[];
+  readonly keepsSignIn: boolean;
+}
 
-// Keeps the key or the way to sign in that a connect or a change gives, and takes away what it no
-// longer needs. before is the server that a change found.
+// Gives the way to sign in as the log keeps it, and ends a sign-in that the change is no longer about.
 export async function writeAccess(
   tx: ApplyTx<MCPScope, NoIntent>,
-  parts: AccessParts,
-  input: ConnectInput,
+  signIns: Pick<SignIns, 'remove'>,
+  signIn: ConnectInput['signIn'],
   asked: AskedAccess,
 ): Promise<StoredAccess> {
-  const old = asked.before?.access ?? null;
+  const keepsSignIn = isSignInKept(asked, signIn);
+  const tokenRef = asked.before?.access.tokenRef ?? null;
 
-  if (input.signIn !== undefined) {
-    const keepsSignIn = isSignInKept(asked.before, asked.address, input.signIn);
-
-    if (old?.kind === 'key') {
-      await parts.keys.remove(tx, old.keyRef);
-    }
-
-    if (old?.kind === 'sign-in' && old.tokenRef !== null && !keepsSignIn) {
-      await parts.signIns.remove(tx, old.tokenRef);
-    }
-
-    return {
-      kind: 'sign-in',
-      clientID: input.signIn.clientID,
-      scopes: [...input.signIn.scopes],
-      keepsSignIn,
-    };
+  if (tokenRef !== null && !keepsSignIn) {
+    await signIns.remove(tx, tokenRef);
   }
 
-  if (old?.kind === 'sign-in' && old.tokenRef !== null) {
-    await parts.signIns.remove(tx, old.tokenRef);
-  }
-
-  const keyRef = old?.kind === 'key' ? old.keyRef : null;
-
-  if (input.key === undefined) {
-    invariant(keyRef !== null, 'a change without a key is of a server that has one');
-
-    return { kind: 'key', keyRef };
-  }
-
-  const kept = await parts.keys.put(tx, {
-    ...(keyRef === null ? { label: `the key of ${input.server}` } : { ref: keyRef }),
-    value: input.key,
-    sites: buildSites(asked.address),
-  });
-
-  return { kind: 'key', keyRef: kept.ref };
+  return { clientID: signIn.clientID, scopes: [...signIn.scopes], keepsSignIn };
 }
 
 // A token stays only while it goes to the same place, for the same client, and grants no more than
 // asked for now.
-function isSignInKept(
-  before: ConnectedServer | null,
-  address: ServerAddress,
-  signIn: NonNullable<ConnectInput['signIn']>,
-): boolean {
-  const old = before?.access;
+function isSignInKept(asked: AskedAccess, signIn: ConnectInput['signIn']): boolean {
+  const before = asked.before;
 
   return (
-    old?.kind === 'sign-in' &&
-    before?.address.url === address.url &&
-    before.address.within === address.within &&
-    old.clientID === signIn.clientID &&
-    old.scopes.every((scope) => signIn.scopes.includes(scope))
+    before !== null &&
+    isSameAddress(before.address, asked.address) &&
+    before.access.clientID === signIn.clientID &&
+    before.access.scopes.every((scope) => signIn.scopes.includes(scope))
   );
 }

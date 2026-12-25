@@ -20,7 +20,7 @@ function setupTest(read: Partial<ServersRead>) {
       returnURL: 'https://nixie.example/sign-in/return',
       ...read,
     },
-    'mcp.connect': { server: 'orchard', state: 'listing' },
+    'mcp.connect': { server: 'orchard', state: 'needs-sign-in' },
     'mcp.find-sign-in': { site: 'accounts.example' },
     'mcp.sign-in': { authorizeURL: 'https://accounts.example/authorize?state=1', expiresAtMs: 1 },
     'mcp.disconnect': true,
@@ -50,18 +50,19 @@ test('it says that no server is connected, and shows the form', async () => {
   ]).toStrictEqual([expect.anything(), expect.anything(), null]);
 });
 
-test('it connects a server with a key, then takes the key off the page', async () => {
+test('it connects a server by its client, then empties the form', async () => {
   const ctx = setupTest({});
 
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'orchard');
   await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://orchard.example/mcp');
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
+  await ctx.user.type(ctx.page.getByLabelText('Client ID'), 'nixie-orchard');
+  await ctx.user.type(ctx.page.getByLabelText(/^Scopes/u), 'trees.read trees.write');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
 
   await waitFor(() => {
-    expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+    expect(ctx.page.getByLabelText('Client ID')).toHaveValue('');
   });
 
   expect(ctx.readPresses()).toStrictEqual([
@@ -70,13 +71,13 @@ test('it connects a server with a key, then takes the key off the page', async (
       input: {
         server: 'orchard',
         url: 'https://orchard.example/mcp',
-        key: 'pear-pear-pear',
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read', 'trees.write'] },
       },
     },
   ]);
 });
 
-test('it asks for the name, the address and the key before it connects a server', async () => {
+test('it asks for the name, the address and the client ID before it connects a server', async () => {
   const ctx = setupTest({});
 
   const connect = await ctx.page.findByRole('button', { name: 'Connect it' });
@@ -86,35 +87,28 @@ test('it asks for the name, the address and the key before it connects a server'
   expect([
     ctx.page.getByLabelText('Name').hasAttribute('required'),
     ctx.page.getByLabelText('Address').hasAttribute('required'),
-    ctx.page.getByLabelText('Key').hasAttribute('required'),
+    ctx.page.getByLabelText('Client ID').hasAttribute('required'),
     ctx.readPresses(),
   ]).toStrictEqual([true, true, true, []]);
 });
 
-test('it shows the return address beside the client ID of a server that you sign in to', async () => {
+test('it shows the return address beside the client ID', async () => {
   const ctx = setupTest({});
 
-  const choice = await ctx.page.findByLabelText('By signing in');
-
-  await ctx.user.click(choice);
+  const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
 
   expect([
-    ctx.page.queryByText('https://nixie.example/sign-in/return'),
-    ctx.page.queryByLabelText('Client ID'),
-    ctx.page.queryByLabelText('Key'),
-  ]).toStrictEqual([expect.anything(), expect.anything(), null]);
+    within(form).queryByText('https://nixie.example/sign-in/return'),
+    within(form).queryByLabelText('Client ID'),
+  ]).toStrictEqual([expect.anything(), expect.anything()]);
 });
 
 test('it says that a sign-in needs a web address when nixie has none', async () => {
   const ctx = setupTest({ returnURL: null });
 
-  const choice = await ctx.page.findByLabelText('By signing in');
+  const note = await ctx.page.findByRole('note');
 
-  await ctx.user.click(choice);
-
-  expect(ctx.page.getByRole('note').textContent).toBe(
-    'A sign-in needs nixie to have a web address of its own.',
-  );
+  expect(note.textContent).toBe('A sign-in needs nixie to have a web address of its own.');
 });
 
 test('it says why you can not sign in to a server while nixie has no web address', async () => {
@@ -145,20 +139,20 @@ test('it says why a server was not connected, and keeps what you typed', async (
 
   ctx.stub.updateResult('mcp.connect', {
     kind: 'invalid',
-    issues: [{ path: ['key'], message: 'paste the key alone' }],
+    issues: [{ path: ['url'], message: 'write an https address' }],
   });
 
   const name = await ctx.page.findByLabelText('Name');
 
   await ctx.user.type(name, 'orchard');
-  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://orchard.example/mcp');
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'http://orchard.example/mcp');
+  await ctx.user.type(ctx.page.getByLabelText('Client ID'), 'nixie-orchard');
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
 
   const alert = await ctx.page.findByRole('alert');
 
   expect([alert.textContent, name]).toStrictEqual([
-    'The server was not connected. nixie refused it: paste the key alone.',
+    'The server was not connected. nixie refused it: write an https address.',
     expect.toSatisfy((field: HTMLInputElement) => field.value === 'orchard'),
   ]);
 });
@@ -209,7 +203,7 @@ test('it says what keeps a server from working and when nixie tries it again', a
     servers: [
       buildMockServer({
         isUnhealthy: true,
-        trouble: { reason: 'the server refused the key', nextTryAtMs: 1_800_000_060_000 },
+        trouble: { reason: 'the server refused the sign-in', nextTryAtMs: 1_800_000_060_000 },
       }),
     ],
   });
@@ -218,7 +212,7 @@ test('it says what keeps a server from working and when nixie tries it again', a
 
   expect([status.textContent, status.querySelector('time')?.dateTime]).toStrictEqual([
     expect.stringContaining(
-      'nixie keeps failing to list its tools: the server refused the key. It tries again',
+      'nixie keeps failing to list its tools: the server refused the sign-in. It tries again',
     ),
     '2027-01-15T08:01:00.000Z',
   ]);
@@ -298,7 +292,7 @@ test('it says why a sign-in did not start, and opens no site', async () => {
   ]);
 });
 
-test('it changes a server from what it holds, and keeps the key that you leave empty', async () => {
+test('it changes a server from what it holds, its client and scopes among it', async () => {
   const ctx = setupTest({
     servers: [buildMockServer({ about: 'Counts trees.', within: '10.0.0.0/8' })],
   });
@@ -322,6 +316,7 @@ test('it changes a server from what it holds, and keeps the key that you leave e
         url: 'https://orchard.example/tools',
         about: 'Counts trees.',
         within: '10.0.0.0/8',
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
         replaces: true,
       },
     },

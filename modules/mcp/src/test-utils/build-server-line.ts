@@ -12,7 +12,6 @@ export function buildServerLine(replies: readonly (Response | JsonObject)[]) {
   const line: ServerLine = {
     url: 'https://orchard.example/mcp',
     secret: { [sealedSecretMark]: true },
-    access: 'key',
     network: {
       fetch: (_url, init) => {
         const reply = left.shift();

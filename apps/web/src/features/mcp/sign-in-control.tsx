@@ -59,7 +59,5 @@ function pickLabel(server: ShownServer, isOpening: boolean): string {
     return 'Opening the sign-in site…';
   }
 
-  return server.signIn?.isEnded === true || server.access === 'signed-in'
-    ? 'Sign in again'
-    : 'Sign in';
+  return server.signIn.isEnded || server.access === 'signed-in' ? 'Sign in again' : 'Sign in';
 }

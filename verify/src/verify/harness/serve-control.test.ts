@@ -24,7 +24,7 @@ function setupTest() {
     advanceClock: (advance) => note('advanceClock', advance),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
-    toolServer: () => note('toolServer', { url: '', key: '', state: 'on' }),
+    toolServer: () => note('toolServer', { url: '', state: 'on' }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

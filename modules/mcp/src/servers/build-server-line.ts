@@ -1,21 +1,16 @@
 import type { FeatureNetwork } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import type { ConnectedServer, Seals, ServerLine } from '../types.ts';
+import type { ConnectedServer, ServerLine, SignIns } from '../types.ts';
 
 // A server that needs a sign-in has no line, so the caller asks about that first.
 export function buildServerLine(
   server: ConnectedServer,
   network: FeatureNetwork,
-  seals: Seals,
+  signIns: Pick<SignIns, 'seal'>,
 ): ServerLine {
-  const access = server.access;
-  const line = { url: server.address.url, network, access: access.kind };
+  const tokenRef = server.access.tokenRef;
 
-  if (access.kind === 'key') {
-    return { ...line, secret: seals.keys.seal(access.keyRef) };
-  }
+  invariant(tokenRef !== null, 'a server that you signed in to has a token');
 
-  invariant(access.tokenRef !== null, 'a server that you signed in to has a token');
-
-  return { ...line, secret: seals.signIns.seal(access.tokenRef) };
+  return { url: server.address.url, network, secret: signIns.seal(tokenRef) };
 }

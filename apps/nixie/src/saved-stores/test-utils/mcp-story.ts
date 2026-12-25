@@ -3,15 +3,15 @@ import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { addStoryPasskey } from './add-story-passkey.ts';
-import { STORY_TOOL_KEYS } from './answer-story-tools.ts';
+import { STORY_CODES } from './answer-story-tools.ts';
 import { HOUR_MS } from './constants.ts';
 import { enrolStoryDevice } from './enrol-story-device.ts';
 import { STORY_ACCOUNTS } from './story-secrets.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTap } from './write-story-tap.ts';
 
-// A server with a key whose tools change with it, one that refuses its first key until nixie
-// calls it unhealthy, one that you sign in to twice and whose site then ends the sign-in, and one that you
+// A server whose tools change once you sign in again, one that refuses its first token until nixie calls
+// it unhealthy, one that you sign in to twice and whose site then ends the sign-in, and one that you
 // disconnected.
 export const MCP_STORY: StoryPart = {
   feature: 'mcp',
@@ -19,26 +19,24 @@ export const MCP_STORY: StoryPart = {
   write: async (nixie) => {
     const browser = await enrolBrowser(nixie);
 
-    await actWithTap(browser, 'mcp.connect', {
+    const orchard = {
       server: 'orchard',
       url: 'https://trees.orchard.test/mcp',
-      key: STORY_TOOL_KEYS.spring,
+      signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+    };
+
+    await actWithTap(browser, 'mcp.connect', {
+      ...orchard,
       about: 'Counts and prunes the trees.',
     });
 
-    await nixie.runWorker('mcp.list-tools');
+    await signIn(browser, 'orchard', STORY_CODES.spring);
+
     await nixie.act('orchard.count-trees', { row: 'north' });
     await nixie.act('orchard.prune', { tree: 'the old pear' });
 
-    await actWithTap(browser, 'mcp.connect', {
-      server: 'orchard',
-      url: 'https://trees.orchard.test/mcp',
-      key: STORY_TOOL_KEYS.autumn,
-      replaces: true,
-    });
-
-    await nixie.runWorker('mcp.list-tools');
-
+    await actWithTap(browser, 'mcp.connect', { ...orchard, replaces: true });
+    await signIn(browser, 'orchard', STORY_CODES.autumn);
     await writeSignedInServer(browser);
     await writeRefusedServer(browser);
 
@@ -48,8 +46,8 @@ export const MCP_STORY: StoryPart = {
     await actWithTap(browser, 'mcp.connect', {
       server: 'pond',
       url: 'https://pond.orchard.test/mcp',
-      key: STORY_TOOL_KEYS.spring,
       within: '192.168.7.0/24',
+      signIn: { clientID: 'nixie-pond', scopes: [] },
     });
 
     await nixie.act('mcp.disconnect', { server: 'pond' });
@@ -96,38 +94,26 @@ async function actWithTap(
   return browser.nixie.actOn(browser.sessionID, operation, input, presence);
 }
 
-async function writeSignedInServer(browser: StoryBrowser): Promise<void> {
-  const nixie = browser.nixie;
+// Signs in to a server that you connected, which then lists its tools.
+async function signIn(browser: StoryBrowser, server: string, code: string): Promise<void> {
+  await browser.nixie.act('mcp.find-sign-in', { server });
 
-  await actWithTap(browser, 'mcp.connect', {
-    server: 'meadow',
-    url: 'https://meadow.orchard.test/mcp',
-    signIn: { clientID: 'nixie-meadow', scopes: ['trees.read'] },
-  });
-
-  await nixie.act('mcp.find-sign-in', { server: 'meadow' });
-
-  const declined = await writeReturn(browser, null);
-
-  invariant(declined === 'refused', 'the site said that you declined');
-
-  const finished = await writeReturn(browser, 'code-foxglove');
+  const finished = await writeReturn(browser, server, code);
 
   invariant(finished === 'finished', 'the site gave a token');
 
-  await nixie.runWorker('mcp.list-tools');
-
-  // The next renewal comes after the token ran out, and the site refuses it.
-  nixie.advance(8 * 24 * HOUR_MS);
-
-  await nixie.runWorker('secrets.renew-sign-ins');
+  await browser.nixie.runWorker('mcp.list-tools');
 }
 
 const begunSignIn = z.object({ authorizeURL: z.string() });
 
 // Begins a sign-in and comes back from the site, with a code or with word that you declined.
-async function writeReturn(browser: StoryBrowser, code: string | null): Promise<string> {
-  const begun = await actWithTap(browser, 'mcp.sign-in', { server: 'meadow' });
+async function writeReturn(
+  browser: StoryBrowser,
+  server: string,
+  code: string | null,
+): Promise<string> {
+  const begun = await actWithTap(browser, 'mcp.sign-in', { server });
 
   const page = new URL(begunSignIn.parse(begun).authorizeURL);
 
@@ -142,27 +128,47 @@ async function writeReturn(browser: StoryBrowser, code: string | null): Promise<
   return finished.kind;
 }
 
+async function writeSignedInServer(browser: StoryBrowser): Promise<void> {
+  const nixie = browser.nixie;
+
+  await actWithTap(browser, 'mcp.connect', {
+    server: 'meadow',
+    url: 'https://meadow.orchard.test/mcp',
+    signIn: { clientID: 'nixie-meadow', scopes: ['trees.read'] },
+  });
+
+  await nixie.act('mcp.find-sign-in', { server: 'meadow' });
+
+  const declined = await writeReturn(browser, 'meadow', null);
+
+  invariant(declined === 'refused', 'the site said that you declined');
+
+  await signIn(browser, 'meadow', STORY_CODES.meadow);
+
+  // The next renewal comes after the token ran out, and the site refuses it.
+  nixie.advance(8 * 24 * HOUR_MS);
+
+  await nixie.runWorker('secrets.renew-sign-ins');
+}
+
 async function writeRefusedServer(browser: StoryBrowser): Promise<void> {
   const nixie = browser.nixie;
 
   await actWithTap(browser, 'mcp.connect', {
     server: 'marsh',
     url: 'https://marsh.orchard.test/mcp',
-    key: 'a-key-that-the-server-refuses',
+    signIn: { clientID: 'nixie-marsh', scopes: ['trees.read'] },
   });
 
-  for (let failure = 0; failure < 3; failure += 1) {
-    await nixie.runWorker('mcp.list-tools').catch(() => {});
+  await signIn(browser, 'marsh', STORY_CODES.wilted).catch(() => {});
 
+  for (let failure = 0; failure < 2; failure += 1) {
     nixie.advance(HOUR_MS);
+
+    await nixie.runWorker('mcp.list-tools').catch(() => {});
   }
 
-  await actWithTap(browser, 'mcp.connect', {
-    server: 'marsh',
-    url: 'https://marsh.orchard.test/mcp',
-    key: STORY_TOOL_KEYS.autumn,
-    replaces: true,
-  });
+  nixie.advance(HOUR_MS);
 
-  await nixie.runWorker('mcp.list-tools');
+  await signIn(browser, 'marsh', STORY_CODES.autumn);
 }

@@ -5,15 +5,26 @@ export interface ToolServer {
   readonly origin: string;
   readonly url: string;
 
-  // the key that it takes, which protects nothing
-  readonly key: string;
+  // the token that it takes, which protects nothing
+  readonly token: string;
+
+  // the server and its sign-in, as the test build of nixie takes them for a new store
+  readonly signedIn: string;
 
   readonly readState: () => ToolServerState;
   readonly update: (state: ToolServerState) => void;
   readonly stop: () => Promise<void>;
 }
 
-const KEY = 'a-made-up-key';
+export interface ToolServerOptions {
+  // a certificate for localhost, because nixie renews a sign-in only over https
+  readonly tls: { readonly cert: string; readonly key: string };
+
+  // 0 takes a free port
+  readonly port: number;
+}
+
+const TOKEN = 'a-made-up-token';
 
 // It allows arguments that it doesn't name, which nixie refuses.
 const waterForm = {
@@ -55,20 +66,25 @@ const requestSchema = z.object({
   params: z.object({ name: z.string().optional() }).default({}),
 });
 
-// An outside tool server on a local port, with a key, that a check connects on the Servers page.
-export function startToolServer(): ToolServer {
+// An outside tool server on a local port, with the site that renews the sign-in to it. A new store of
+// the test build is signed in to it already.
+export function startToolServer(options: ToolServerOptions): ToolServer {
   const running: { state: ToolServerState; tools: readonly object[] } = {
     state: 'on',
     tools: TOOLS.on,
   };
 
   const answerRequest = async (request: Request): Promise<Response> => {
+    if (new URL(request.url).pathname === '/token') {
+      return Response.json({ access_token: TOKEN, token_type: 'Bearer', expires_in: 3600 });
+    }
+
     if (running.state === 'off') {
       return new Response('closed', { status: 503 });
     }
 
-    if (request.headers.get('authorization') !== `Bearer ${KEY}`) {
-      return new Response('no key', { status: 401 });
+    if (request.headers.get('authorization') !== `Bearer ${TOKEN}`) {
+      return new Response('no token', { status: 401 });
     }
 
     const sent: unknown = await request.json();
@@ -83,13 +99,29 @@ export function startToolServer(): ToolServer {
     return Response.json({ jsonrpc: '2.0', id: asked.id, result });
   };
 
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
-  const origin = `http://127.0.0.1:${String(server.port)}`;
+  const server = Bun.serve({
+    hostname: 'localhost',
+    port: options.port,
+    tls: options.tls,
+    fetch: answerRequest,
+  });
+
+  const origin = `https://localhost:${String(server.port)}`;
+  const url = `${origin}/mcp`;
 
   return {
     origin,
-    url: `${origin}/mcp`,
-    key: KEY,
+    url,
+    token: TOKEN,
+    signedIn: JSON.stringify({
+      name: 'greenhouse',
+      url,
+      about: 'Waters the beds and draws plans of them.',
+      clientID: 'nixie-greenhouse',
+      scopes: ['beds'],
+      site: { issuer: origin, authorizeURL: `${origin}/authorize`, tokenURL: `${origin}/token` },
+      refreshToken: 'a-made-up-refresh-token',
+    }),
     readState: () => running.state,
     update: (state) => {
       running.state = state;

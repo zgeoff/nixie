@@ -92,7 +92,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         server.update(asked.state);
       }
 
-      return { url: server.url, key: server.key, state: server.readState() };
+      return { url: server.url, state: server.readState() };
     },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),

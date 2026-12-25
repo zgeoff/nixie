@@ -1,21 +1,21 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { waitFor } from '@zgeoff/testing';
 import { startMCPHost } from '../src/mcp/test-utils/start-mcp-host.ts';
+import { startSignInDoor } from '../src/mcp/test-utils/start-sign-in-door.ts';
 
 // The variable holds the address on loopback of the MCP project's own server,
-// @modelcontextprotocol/server-everything. It takes no key, so the test puts one of its own in front.
+// @modelcontextprotocol/server-everything. It takes no sign-in, so the test puts one of its own in front.
 test.skipIf(process.env['NIXIE_MCP_REAL_SERVER'] === undefined).each(['current', 'older'] as const)(
-  'it connects a server that somebody else wrote in the %s form, uses it and disconnects it, with no restart',
+  'it lists a server that somebody else wrote in the %s form, uses it and disconnects it, with no restart',
   async (speaks) => {
-    const key = 'fig-fig-fig-fig-fig';
     const target = process.env['NIXIE_MCP_REAL_SERVER'] ?? '';
     const seen: string[] = [];
 
-    const answerWithKey = async (request: Request): Promise<Response> => {
+    const door = await startSignInDoor(async (request, token) => {
       const headers = new Headers(request.headers);
 
-      const isKeyRight = headers.get('authorization') === `Bearer ${key}`;
+      const isTokenRight = headers.get('authorization') === `Bearer ${token}`;
 
       // An older server knows nothing of the current form.
       const isKnown = speaks === 'current' || headers.get('mcp-method') === null;
@@ -25,27 +25,19 @@ test.skipIf(process.env['NIXIE_MCP_REAL_SERVER'] === undefined).each(['current',
 
       const body = await request.arrayBuffer();
 
-      if (!isKeyRight || !isKnown) {
-        return new Response('no', { status: isKeyRight ? 400 : 401 });
+      if (!isTokenRight || !isKnown) {
+        return new Response('no', { status: isTokenRight ? 400 : 401 });
       }
 
       seen.push(new URL(request.url).pathname);
 
       return fetch(target, { method: request.method, headers, body });
-    };
+    });
 
-    const door = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerWithKey });
-
-    onTestFinished(() => door.stop(true));
-
-    const origin = `http://127.0.0.1:${String(door.port)}`;
-
-    const host = await startMCPHost([origin]);
-
-    await host.you.actByName('mcp.connect', { server: 'real', url: `${origin}/mcp`, key });
+    const host = await startMCPHost('real', door);
 
     await waitFor(() => {
-      expect(host.listTools('real')).toContain('real.echo');
+      expect(host.listTools()).toContain('real.echo');
     });
 
     await host.chooseSearchingModel();
@@ -68,9 +60,9 @@ test.skipIf(process.env['NIXIE_MCP_REAL_SERVER'] === undefined).each(['current',
       result: host.requests.at(-1)?.messages.at(-1),
       picture,
       disconnected,
-      left: host.listTools('real'),
+      left: host.listTools(),
       paths: [...new Set(seen)],
-      hasKey: [exported, lines, spoken].map((text) => text.includes(key)),
+      hasToken: [exported, lines, spoken].map((text) => text.includes('token-1-of-the-orchard')),
     }).toStrictEqual({
       result: expect.objectContaining({
         isError: false,
@@ -89,7 +81,7 @@ test.skipIf(process.env['NIXIE_MCP_REAL_SERVER'] === undefined).each(['current',
       },
       left: [],
       paths: ['/mcp'],
-      hasKey: [false, false, false],
+      hasToken: [false, false, false],
     });
   },
 );

@@ -1,14 +1,14 @@
 import { toServerAddress } from '../address/to-server-address.ts';
 import type { ConnectedServer, ListedTool, SignInAccess } from '../types.ts';
 
-// The orchard server, connected with a key and not listed yet, with what the test changes.
+// The orchard server, signed in to and not listed yet, with what the test changes.
 export function buildConnectedServer(changed: Partial<ConnectedServer> = {}): ConnectedServer {
   return {
     name: 'orchard',
     about: null,
     id: 'server-1',
     address: toServerAddress('https://orchard.example/mcp', null),
-    access: { kind: 'key', keyRef: 'key-1' },
+    access: buildSignInAccess({ tokenRef: 'token-1' }),
     coveredBy: null,
     listing: null,
     listingID: null,
@@ -35,7 +35,6 @@ export function buildListedTool(changed: Partial<ListedTool> = {}): ListedTool {
 // A way to sign in that nobody has used yet.
 export function buildSignInAccess(changed: Partial<SignInAccess> = {}): SignInAccess {
   return {
-    kind: 'sign-in',
     clientID: 'nixie-orchard',
     scopes: ['trees.read'],
     site: null,

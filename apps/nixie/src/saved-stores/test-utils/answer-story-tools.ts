@@ -2,12 +2,21 @@ import { createStandIn } from '@heynixie/mcp/test-utils';
 import type { StandInTool } from '@heynixie/mcp/test-utils';
 import { STORY_MARK } from './constants.ts';
 
-// The keys that the story's tool servers take. Each opens another list of tools, so a server's tools
-// change when you replace its key.
-export const STORY_TOOL_KEYS = {
-  spring: `${STORY_MARK}-spring-tools-key`,
-  autumn: `${STORY_MARK}-autumn-tools-key`,
+// The tokens that the story's tool servers take, but for the wilted one. Each opens another list of
+// tools, so a server's tools change when you sign in again.
+export const STORY_TOOL_TOKENS = {
+  spring: `${STORY_MARK}-spring-tools-token`,
+  autumn: `${STORY_MARK}-autumn-tools-token`,
   meadow: `${STORY_MARK}-meadow-tools-token`,
+  wilted: `${STORY_MARK}-wilted-tools-token`,
+} as const;
+
+// The code that the site sends your browser back with for each token.
+export const STORY_CODES = {
+  spring: 'code-primrose',
+  autumn: 'code-aster',
+  meadow: 'code-foxglove',
+  wilted: 'code-bracken',
 } as const;
 
 const COUNT: StandInTool = {
@@ -46,18 +55,18 @@ const ODD: StandInTool = {
 };
 
 const TOOLS: ReadonlyMap<string, readonly StandInTool[]> = new Map([
-  [STORY_TOOL_KEYS.spring, [COUNT, PRUNE, ODD]],
-  [STORY_TOOL_KEYS.autumn, [COUNT]],
-  [STORY_TOOL_KEYS.meadow, [PRUNE]],
+  [STORY_TOOL_TOKENS.spring, [COUNT, PRUNE, ODD]],
+  [STORY_TOOL_TOKENS.autumn, [COUNT]],
+  [STORY_TOOL_TOKENS.meadow, [PRUNE]],
 ]);
 
-// The tool server of the story. Any other key is refused.
+// The tool server of the story. Any other token is refused.
 export async function answerStoryTools(request: Request): Promise<Response> {
-  const key = (request.headers.get('authorization') ?? '').replace(/^Bearer /u, '');
-  const tools = TOOLS.get(key);
+  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /u, '');
+  const tools = TOOLS.get(token);
 
   const server = createStandIn({
-    key: tools === undefined ? STORY_TOOL_KEYS.spring : key,
+    key: tools === undefined ? STORY_TOOL_TOKENS.spring : token,
     tools: tools ?? [],
   });
 

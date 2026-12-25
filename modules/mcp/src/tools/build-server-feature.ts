@@ -11,7 +11,7 @@ import { withLimit } from '../limit/with-limit.ts';
 import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { buildServerLine } from '../servers/build-server-line.ts';
 import type { ServerTrouble } from '../servers/find-trouble.ts';
-import type { ConnectedServer, ListedTool, MCPLimits, Seals } from '../types.ts';
+import type { ConnectedServer, ListedTool, MCPLimits, SignIns } from '../types.ts';
 import { callTool } from '../wire/call-tool.ts';
 import { buildToolVersion } from './build-tool-version.ts';
 import { collectTextArguments } from './collect-text-arguments.ts';
@@ -19,7 +19,7 @@ import { toInputSchema } from './to-input-schema.ts';
 import { toOutputSchema } from './to-output-schema.ts';
 
 export interface ServerFeatureParts {
-  readonly seals: Seals;
+  readonly signIns: Pick<SignIns, 'seal'>;
   readonly files: Pick<Files, 'save' | 'stage'>;
   readonly clock: Clock;
   readonly limits: MCPLimits;
@@ -144,7 +144,7 @@ function buildTool(
           );
         }
 
-        const line = buildServerLine(server, context.network, parts.seals);
+        const line = buildServerLine(server, context.network, parts.signIns);
 
         const reply = await withLimit(
           {
@@ -212,12 +212,8 @@ function buildFacts(server: ConnectedServer, tool: ListedTool, version: string) 
       undoable: tool.isUndoable,
       widensAccess: false,
 
-      // The host too, so a rule that allows a tool from now on names where it goes, and a server that
-      // takes the name later at another address gets nothing by it.
-      destinations: [
-        { kind: 'server', id: server.name },
-        { kind: 'host', id: new URL(server.address.origin).hostname },
-      ],
+      // The server alone, so one rule for it covers the call. A block of its site catches the contact.
+      destinations: [{ kind: 'server', id: server.name }],
       contacts: [toServerContact(server.address)],
     }),
     describe: (input: JsonObject) => ({

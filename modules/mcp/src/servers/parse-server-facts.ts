@@ -12,10 +12,7 @@ const addressSchema = z.object({
   within: z.string().nullable(),
 });
 
-const keySchema = z.object({ kind: z.literal('key'), keyRef: z.string() });
-
-const signInSchema = z.object({
-  kind: z.literal('sign-in'),
+const accessSchema = z.object({
   clientID: z.string(),
   scopes: z.array(z.string()),
 
@@ -30,7 +27,7 @@ const factsSchema = z.object({
   // null for a server that an import brought.
   connectedBy: z.string().nullable(),
   address: addressSchema,
-  access: z.discriminatedUnion('kind', [keySchema, signInSchema]),
+  access: accessSchema,
 });
 
 type ParsedFacts = Pick<ConnectedServer, 'about' | 'access' | 'address' | 'coveredBy' | 'name'>;
@@ -42,27 +39,16 @@ export function parseServerFacts(
   before: ConnectedServer | null,
 ): ParsedFacts {
   const facts = parseStored(kind, factsSchema, payload);
-  const access = facts.access;
-  const kept = before?.access.kind === 'sign-in' ? before.access : null;
+  const { keepsSignIn, ...signIn } = facts.access;
 
-  const shared = {
+  return {
     name: facts.name,
     about: facts.about,
     address: facts.address,
     coveredBy: facts.connectedBy === null ? null : toTagged<ActionID>(facts.connectedBy),
-  };
-
-  if (access.kind === 'key') {
-    return { ...shared, access };
-  }
-
-  const signIn = { kind: access.kind, clientID: access.clientID, scopes: access.scopes };
-
-  return {
-    ...shared,
     access:
-      access.keepsSignIn && kept !== null
-        ? { ...kept, ...signIn }
+      keepsSignIn && before !== null
+        ? { ...before.access, ...signIn }
         : { ...signIn, site: null, begun: null, tokenRef: null, isEnded: false },
   };
 }

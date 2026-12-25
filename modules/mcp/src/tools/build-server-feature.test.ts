@@ -5,6 +5,7 @@ import { buildPaintingTool, buildTool } from '../test-utils/build-tool.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
 import type { StandInOptions } from '../test-utils/create-stand-in.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
+import { withSignInSites } from '../test-utils/with-sign-in-sites.ts';
 
 async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
   const server = createStandIn({ key: 'pear-pear-pear-pear', ...options });
@@ -22,7 +23,7 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
   } = { answer: null, isSilent: false };
 
   const ctx = await startOrchardHost({
-    findSite: () => (request) => {
+    findSite: withSignInSites(() => (request) => {
       if (outside.isSilent) {
         return new Promise(() => {});
       }
@@ -30,7 +31,7 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
       return request.headers.get('mcp-method') === 'tools/call' && outside.answer !== null
         ? outside.answer(request)
         : server.answerRequest(request);
-    },
+    }),
     policy: (_wired, input) => {
       if (input.operation.startsWith('orchard.')) {
         judged.set(input.operation, input.impact);
@@ -43,13 +44,7 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
     },
   });
 
-  await ctx.you().act('mcp.connect', {
-    server: 'orchard',
-    url: 'https://orchard.example/mcp',
-    key: 'pear-pear-pear-pear',
-  });
-
-  await waitForQuiet();
+  await ctx.connectServer();
 
   // The listing is over, so what comes next is the test's own.
   const listedCount = server.requests.length;
@@ -278,7 +273,7 @@ test('it refuses a call before it leaves while the server can not be reached, an
   });
 });
 
-test('it tells the rules the server and its host, and what its hints say of the tool', async () => {
+test('it names the server alone as where a call goes, its site as the contact, and what its hints say of the tool', async () => {
   const ctx = await setupTest({
     tools: [
       buildTool({ name: 'look', annotations: { readOnlyHint: true } }),
@@ -292,10 +287,7 @@ test('it tells the rules the server and its host, and what its hints say of the 
   await ctx.you().actByName('orchard.gather', {});
 
   const shared = {
-    destinations: [
-      { kind: 'server', id: 'orchard' },
-      { kind: 'host', id: 'orchard.example' },
-    ],
+    destinations: [{ kind: 'server', id: 'orchard' }],
     contacts: [{ origin: 'https://orchard.example', within: null }],
   };
 

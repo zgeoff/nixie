@@ -1,7 +1,7 @@
 import type { MemoryProjection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { MCP_KINDS } from '../constants.ts';
-import type { ConnectedServer } from '../types.ts';
+import type { ConnectedServer, ServerAddress } from '../types.ts';
 import type { ServerTimes } from './collect-listings.ts';
 import { parseHealthChanged } from './parse-health-changed.ts';
 import { parseListed } from './parse-listed.ts';
@@ -16,6 +16,9 @@ export interface ServerList {
   readonly findByID: (id: string) => ConnectedServer | null;
   readonly findNamed: (name: string) => ConnectedServer | null;
 
+  // Where the server that had this name last was as the user disconnected it, or null when none had it.
+  readonly findLeftAddress: (name: string) => ServerAddress | null;
+
   // When each server was asked last, by its ID, kept by whoever asks. A restart asks each again, and so
   // does a change of the server or its sign-in, which takes its entry away.
   readonly times: Map<string, ServerTimes>;
@@ -28,6 +31,7 @@ export interface ServerList {
 export function createServerList(): ServerList {
   const held = new Map<string, ConnectedServer>();
   const times = new Map<string, ServerTimes>();
+  const leftAddresses = new Map<string, ServerAddress>();
 
   const listeners: (() => void)[] = [];
 
@@ -58,6 +62,7 @@ export function createServerList(): ServerList {
     list,
     findByID: (id) => held.get(id) ?? null,
     findNamed: (name) => list().find((server) => server.name === name) ?? null,
+    findLeftAddress: (name) => leftAddresses.get(name) ?? null,
     times,
     onChanged: (listener) => {
       listeners.push(listener);
@@ -129,6 +134,12 @@ export function createServerList(): ServerList {
             }));
           })
           .with(MCP_KINDS.disconnected, () => {
+            const server = held.get(id);
+
+            if (server !== undefined) {
+              leftAddresses.set(server.name, server.address);
+            }
+
             held.delete(id);
             times.delete(id);
           })
@@ -143,6 +154,7 @@ export function createServerList(): ServerList {
       clear: () => {
         held.clear();
         times.clear();
+        leftAddresses.clear();
       },
     },
   };
@@ -150,9 +162,7 @@ export function createServerList(): ServerList {
 
 function withSignIn(
   server: ConnectedServer,
-  changed: Partial<Extract<ConnectedServer['access'], { kind: 'sign-in' }>>,
+  changed: Partial<ConnectedServer['access']>,
 ): ConnectedServer {
-  return server.access.kind === 'sign-in'
-    ? { ...server, access: { ...server.access, ...changed } }
-    : server;
+  return { ...server, access: { ...server.access, ...changed } };
 }

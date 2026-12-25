@@ -42,12 +42,12 @@ export function buildMCPImportEvents(
       ...(server.within === null ? {} : { within: server.within }),
     });
 
-    const signIn = read.data?.signIn;
+    if (!read.success) {
+      leftOut.push({
+        name: server.name,
+        reason: read.error.issues.map((issue) => issue.message).join('; '),
+      });
 
-    if (!read.success || signIn === undefined) {
-      const reason = read.error?.issues.map((issue) => issue.message).join('; ') ?? '';
-
-      leftOut.push({ name: server.name, reason });
       continue;
     }
 
@@ -68,9 +68,8 @@ export function buildMCPImportEvents(
           connectedBy: null,
           address: { ...toServerAddress(read.data.url, read.data.within ?? null) },
           access: {
-            kind: 'sign-in',
-            clientID: signIn.clientID,
-            scopes: signIn.scopes,
+            clientID: read.data.signIn.clientID,
+            scopes: read.data.signIn.scopes,
             keepsSignIn: false,
           },
         },

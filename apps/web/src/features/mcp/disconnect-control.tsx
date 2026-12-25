@@ -13,7 +13,7 @@ export interface DisconnectControlProps {
   readonly server: ShownServer;
 }
 
-// Takes the server and its tools away once you confirm it, because the key goes too.
+// Takes the server and its tools away once you confirm it, because its sign-in goes too.
 export function DisconnectControl(props: DisconnectControlProps): ReactNode {
   const server = props.server;
   const press = usePress('mcp.disconnect', server);
@@ -34,10 +34,7 @@ export function DisconnectControl(props: DisconnectControlProps): ReactNode {
           className={pageStyles.confirmation}
           role="group"
         >
-          <span>
-            Disconnect {server.name}? Its tools go, and nixie drops its{' '}
-            {server.signIn === null ? 'key' : 'sign-in'}.
-          </span>
+          <span>Disconnect {server.name}? Its tools go, and nixie drops its sign-in.</span>
           <button
             disabled={disconnect.isPending}
             onClick={() => {

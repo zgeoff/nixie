@@ -1,5 +1,5 @@
 import type { ActionID, FeatureNetwork, SealedSecret } from '@heynixie/kernel';
-import type { SecretHandle, SignInHandle } from '@heynixie/secrets';
+import type { SignInHandle } from '@heynixie/secrets';
 import type { z } from 'zod';
 import type { leftOutToolSchema } from './schema/left-out-tool-schema.ts';
 import type { listedToolSchema } from './schema/listed-tool-schema.ts';
@@ -38,13 +38,7 @@ export interface Listing {
   readonly protocol: ProtocolForm;
 }
 
-interface KeyAccess {
-  readonly kind: 'key';
-  readonly keyRef: string;
-}
-
 export interface SignInAccess {
-  readonly kind: 'sign-in';
   readonly clientID: string;
   readonly scopes: readonly string[];
   readonly site: SignInSite | null;
@@ -64,7 +58,7 @@ export interface ConnectedServer {
   readonly about: string | null;
   readonly id: string;
   readonly address: ServerAddress;
-  readonly access: KeyAccess | SignInAccess;
+  readonly access: SignInAccess;
 
   // The latest action of yours that let nixie go to the address, or null for a server that an import
   // brought and that you have not signed in to.
@@ -82,22 +76,13 @@ export interface ConnectedServer {
   readonly isUnhealthy: boolean;
 }
 
-export type Keys = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
-
 export type SignIns = Pick<SignInHandle, 'begin' | 'remove' | 'seal'>;
-
-// What each server's key or token is opened with as a request leaves.
-export interface Seals {
-  readonly keys: Pick<Keys, 'seal'>;
-  readonly signIns: Pick<SignIns, 'seal'>;
-}
 
 // One server, over the network of the work that asks.
 export interface ServerLine {
   readonly url: string;
   readonly network: FeatureNetwork;
   readonly secret: SealedSecret;
-  readonly access: 'key' | 'sign-in';
 }
 
 export interface MCPLimits {

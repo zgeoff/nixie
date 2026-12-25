@@ -41,11 +41,11 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneRe
   });
 
   if (answer.kind === 'status' && answer.status >= 500) {
-    throw new ServerFaultError(buildStatusReason(answer.status, line.access));
+    throw new ServerFaultError(buildStatusReason(answer.status));
   }
 
   if (answer.kind === 'status' && (answer.error === null || isAccessRefused(answer.status))) {
-    throw buildRefusal(buildStatusReason(answer.status, line.access));
+    throw buildRefusal(buildStatusReason(answer.status));
   }
 
   if (answer.kind !== 'result') {

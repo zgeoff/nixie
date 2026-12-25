@@ -2,6 +2,7 @@ import { SendRefusedError, done, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Clock, NoIntent, Operation } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
+import { isSameAddress } from '../address/is-same-address.ts';
 import { toServerContact } from '../address/to-server-contact.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { withLimit } from '../limit/with-limit.ts';
@@ -150,11 +151,7 @@ async function writeSite(
   const server = list.findByID(intent.id);
 
   // It can be gone or changed by the time that it answered.
-  if (
-    server?.access.kind !== 'sign-in' ||
-    server.address.url !== intent.address.url ||
-    server.address.within !== intent.address.within
-  ) {
+  if (server === null || !isSameAddress(server.address, intent.address)) {
     return refuse({ kind: 'not-connected' as const, server: intent.name });
   }
 
