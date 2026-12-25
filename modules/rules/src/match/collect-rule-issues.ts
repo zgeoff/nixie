@@ -6,9 +6,8 @@ import { isPatternMatch } from './is-pattern-match.ts';
 import { normalizeHost } from './normalize-host.ts';
 import { normalizeOrigin } from './normalize-origin.ts';
 
-// What the client shows about a rule: each effect name no installed feature has, which matches no
-// action until one is installed, each cause type that nothing installed has, each list of places
-// that nothing keeps, and a condition that fails its check.
+// What the client shows about a rule: each name that nothing installed has or keeps, each place that no
+// site can match, and a condition that fails its check or compares an address with a capital.
 export function collectRuleIssues(body: RuleBody, installed: InstalledNames): readonly string[] {
   const known = installed.effects;
   const blocks = [body, ...(body.except ?? [])];
@@ -70,9 +69,14 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
   if (body.condition !== undefined) {
     const checked = checkCondition({ cel: body.condition, note: body.note });
 
-    if (!checked.ok) {
-      issues.push(`its condition fails the check (${checked.fault}: ${checked.detail})`);
-    }
+    const faults = checked.ok
+      ? checked.capitals.map(
+          (text) =>
+            `its condition compares a place with ${JSON.stringify(text)}, and nixie holds each address in lower case, so that text matches no address. Write ${JSON.stringify(text.toLowerCase())} instead`,
+        )
+      : [`its condition fails the check (${checked.fault}: ${checked.detail})`];
+
+    issues.push(...faults);
   }
 
   return issues;

@@ -3,7 +3,7 @@ import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CHANGES_TASKS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
@@ -26,7 +26,13 @@ import type { overLimitRefusal } from './create-refusal.ts';
 import { readCreatePlan } from './read-create-plan.ts';
 
 const words = z.array(z.string());
-const proposedRules = z.object({ changes: words, mayStillAsk: words, refused: words });
+
+const proposedRules = z.object({
+  changes: words,
+  mayStillAsk: words,
+  refused: words,
+  elsewhere: z.string(),
+});
 
 const createTaskOutput = z.object({
   kind: z.literal('created'),
@@ -45,7 +51,7 @@ const DESCRIPTION = [
   'Its report reaches you as a message after this turn.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant with the taskID to offer the rules on one card.',
+  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
   'To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.',
 ].join(' ');
 
@@ -130,7 +136,9 @@ export function buildCreateTask(
         ...(plan.kind === 'repeat' && plan.sentence !== null ? { sentence: plan.sentence } : {}),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
-        rules: await readRules(tx, parts, task),
+
+        // a task that was there already had its card
+        rules: plan.kind === 'new' ? await writeRulesOffered(tx, parts, task) : null,
       } as const);
     },
   };
@@ -260,11 +268,11 @@ async function writeFirstThread(
   }
 }
 
-// The rules that would let a task run without asking, for one that runs more than once and was given
-// tools by name. The starter rules already let any other task read and make changes that can be undone,
+// Offers the user the rules that would let a task run without asking, and says what they are, for one that
+// starts later or goes on and was given tools by name. The starter rules already let any other task read and make changes that can be undone,
 // and a yes to every other tool at once would go unread.
-async function readRules(
-  tx: WriteTx<TasksScope>,
+async function writeRulesOffered(
+  tx: ApplyTx<TasksScope, never>,
   parts: TaskParts,
   task: TaskItemRow,
 ): Promise<CreateTaskOutput['rules']> {
@@ -282,13 +290,17 @@ async function readRules(
     return null;
   }
 
-  const proposal = await rules.readProposal(tx.wired, subject, grant);
+  // The new task outlives the task run that made it, so stopping that run must not close its card.
+  const cause = tx.action.cause.filter((one) => one.type !== RUN_SUBJECT_TYPE);
 
-  return proposal.changes.length === 0
+  const proposal = await rules.offer(tx.wired, subject, grant, cause);
+
+  return proposal === null
     ? null
     : {
         changes: [...proposal.changes],
         mayStillAsk: [...proposal.mayStillAsk],
         refused: [...proposal.refused],
+        elsewhere: proposal.elsewhere,
       };
 }

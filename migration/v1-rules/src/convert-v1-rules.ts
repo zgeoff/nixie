@@ -1,4 +1,4 @@
-import { changeInputSchema, ruleBodySchema } from '@heynixie/rules';
+import { ruleBodySchema, ruleChangeSchema } from '@heynixie/rules';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildExportDeny } from './build-export-deny.ts';
@@ -97,7 +97,7 @@ export function convertV1Rules(source: V1RuleSource, context: ConversionContext)
       );
 
       const parsed = z
-        .tuple([changeInputSchema], changeInputSchema)
+        .tuple([ruleChangeSchema], ruleChangeSchema)
         .safeParse(bodies.map((body) => ({ kind: 'write', body })));
 
       if (!parsed.success) {

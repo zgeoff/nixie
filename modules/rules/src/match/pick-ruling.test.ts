@@ -393,13 +393,13 @@ interface PlacesRow {
 
 test.each<[string, PlacesRow]>([
   [
-    'an allow rule with places covers an action that reaches none',
+    'an allow rule with places does not cover an action that reaches none',
     {
       ruling: 'allow',
       listed: [{ kind: 'email' }],
       places: [],
-      kind: 'allow',
-      credited: 1,
+      kind: 'ask',
+      credited: 0,
     },
   ],
   [

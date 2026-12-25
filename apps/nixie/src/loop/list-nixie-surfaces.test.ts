@@ -302,6 +302,31 @@ test('it shows the assistant when a new task starts as a date, in the list of wh
   );
 });
 
+test('it keeps every part of a schedule on the card when its words would leave one out', async () => {
+  const ctx = setupTest();
+
+  const schedule = {
+    repeat: { frequency: 'daily', at: ['09:00'], starts: '2027-09-01' },
+    zone: 'owner',
+    catchUp: 'skip',
+  };
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'time.repeats', match: { schedule } } } },
+      ],
+    },
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 1 } }] },
+    { text: 'It is set.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'Wake each day from September.' });
+  await journey.waitForReply('It is set.');
+
+  expect(journey.readResults().at(-1)).toContain(`time.repeats ${JSON.stringify({ schedule })}`);
+});
+
 test('it takes the time of a listed trigger back as the time of the same trigger', async () => {
   const ctx = setupTest();
   const when = { on: 'time.at', match: { at: '2027-01-09T09:00:00+11:00 (Saturday)' } };

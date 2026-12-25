@@ -1,0 +1,268 @@
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ActionID, Feature, Service } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
+import type { RuleBody } from '@heynixie/rules';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { systemClock, toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildListedNixie } from '../start/build-listed-nixie.ts';
+import { buildNixieConsent } from '../start/build-nixie-consent.ts';
+import { ALWAYS_ASK } from '../start/constants.ts';
+import { installNixieHost } from '../start/install-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
+import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { buildNixieStarterRules } from './build-nixie-starter-rules.ts';
+import { makeStarterRules } from './make-starter-rules.ts';
+
+function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-starter-rules-'));
+
+  stack.defer(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const deps = { clock: systemClock, ids: systemIDs, log: throwHookFailure };
+
+  return {
+    writeRules: async (bodies: readonly RuleBody[], alwaysAsk: readonly string[]) => {
+      const written: unknown[] = [];
+
+      const writing = makeStarterRules(
+        bodies,
+        alwaysAsk,
+      )({
+        act: (_role, _operation, input) => {
+          written.push(input);
+
+          return Promise.resolve({
+            kind: 'done',
+            actionID: toTagged<ActionID>('action-1'),
+            sources: [],
+            value: null,
+          });
+        },
+        write: () => Promise.reject(new Error('the starter rules write no event')),
+      });
+
+      const failure = await writing.then(() => null).catch((error: unknown) => error);
+
+      return { failure, written };
+    },
+    install: async (rules: readonly RuleBody[]) => {
+      const starterRules = await import('./build-nixie-starter-rules.ts');
+
+      const shipped = spyOn(starterRules, 'buildNixieStarterRules').mockReturnValue(rules);
+
+      stack.defer(() => {
+        shipped.mockRestore();
+      });
+
+      const rootKeyPath = join(folder, 'root.key');
+
+      writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+
+      return installNixieHost(
+        { dataPath: join(folder, 'nixie.db'), rootKeyPath, homeZone: 'UTC' },
+        deps,
+      );
+    },
+
+    // What each named operation says it would do, asked of the installed operation itself in a
+    // transaction of a nixie that runs. The kernel's own operations are in no feature.
+    readImpacts: async (inputs: Readonly<Record<string, unknown>>) => {
+      const plan = buildListedNixie().plan;
+
+      const owners: readonly Feature[] = [
+        ...plan.features,
+        ...plan.services.flatMap((service: Service) => service.owner ?? []),
+      ];
+
+      const declared = new Map(owners.flatMap((owner) => Object.entries(owner.operations)));
+
+      const impactSchema = z.object({ widensAccess: z.boolean() });
+      const impacts: Record<string, boolean> = {};
+      const kit = defineFeature<object>()({ name: 'probe', subjects: {}, migrations: [] });
+
+      const probe = kit.feature({
+        operations: {
+          'probe.read': kit.operation({
+            description: 'Reads the impact of other operations.',
+            input: z.object({}),
+            output: z.null(),
+            impact: () => ({
+              changesData: false,
+              undoable: true,
+              destinations: [],
+              widensAccess: false,
+            }),
+            describe: () => ({ sentence: 'Read the impacts.', fields: [] }),
+            apply: async (tx) => {
+              for (const [name, input] of Object.entries(inputs)) {
+                const operation = declared.get(name);
+
+                invariant(operation !== undefined, `no feature installs ${name}`);
+
+                // Each operation reads its own tables, which the type of the probe's tx doesn't name.
+                const impact: unknown = await Reflect.apply(operation.impact, operation, [
+                  input,
+                  tx,
+                ]);
+
+                impacts[name] = impactSchema.parse(impact).widensAccess;
+              }
+
+              return done(null);
+            },
+          }),
+        },
+      });
+
+      const store = await writeInstalledStore(folder);
+
+      const started = await startTestNixie({
+        config: { ...store, homeZone: 'UTC' },
+        deps,
+        add: () => ({ features: [probe], rows: { 'probe.read': ['you'] } }),
+      });
+
+      invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
+
+      const read = await started.nixie.you.actByName('probe.read', {});
+
+      invariant(read.kind === 'done', `the probe ended ${JSON.stringify(read)}`);
+
+      return impacts;
+    },
+  };
+}
+
+test.each<{ title: string; body: RuleBody; message: string }>([
+  {
+    title: 'allows what lets nixie do more',
+    body: { name: 'open gate', ruling: 'allow', impact: { widensAccess: true } },
+    message: 'the starter rule open gate would allow what lets nixie do more without asking you',
+  },
+  {
+    title: 'names an effect that always asks',
+    body: { name: 'seed orders', ruling: 'allow', effects: ['shed.order'] },
+    message: 'the starter rule seed orders would allow shed.order without asking you',
+  },
+])('it refuses a starter rule that $title, and writes nothing', async (row) => {
+  const ctx = setupTest();
+
+  const wrote = await ctx.writeRules([row.body], ['shed.order']);
+
+  expect(wrote).toStrictEqual({
+    failure: expect.objectContaining({ name: 'StarterRuleError', message: row.message }),
+    written: [],
+  });
+});
+
+test('it writes a starter rule that denies an effect that always asks', async () => {
+  const ctx = setupTest();
+  const body: RuleBody = { name: 'no orders', ruling: 'deny', effects: ['shed.order'] };
+
+  const wrote = await ctx.writeRules([body], ['shed.order']);
+
+  expect(wrote).toStrictEqual({ failure: null, written: [{ kind: 'write', body }] });
+});
+
+test('it refuses to install a nixie that ships a rule that lifts a question', async () => {
+  const ctx = setupTest();
+
+  const installed = await ctx.install([
+    { name: 'open gate', ruling: 'allow', impact: { widensAccess: true } },
+  ]);
+
+  expect(installed).toStrictEqual({
+    kind: 'refused',
+    reason: 'starter-rules',
+    detail:
+      'the starter rule open gate would allow what lets nixie do more without asking you, so the store stays staged; move the file aside, then run the install again',
+  });
+});
+
+test('it ships no rule that lifts a question', async () => {
+  const ctx = setupTest();
+  const shipped = buildNixieStarterRules(buildMockActors());
+
+  const wrote = await ctx.writeRules(shipped, ALWAYS_ASK);
+
+  expect({ failure: wrote.failure, count: wrote.written.length }).toStrictEqual({
+    failure: null,
+    count: shipped.length,
+  });
+});
+
+test('it ships no rule that names an action which lets nixie do more, but for what the host does by rule alone', async () => {
+  const ctx = setupTest();
+  const actors = buildMockActors();
+
+  const named = new Set(
+    buildNixieStarterRules(actors).flatMap((rule) =>
+      rule.ruling === 'allow' ? (rule.effects ?? []) : [],
+    ),
+  );
+
+  const inputs = {
+    'reminders.cancel': { reminderID: 'reminder-1' },
+    'reminders.skip': { reminderID: 'reminder-1' },
+    'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
+    'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
+    'devices.issue-operator-code': {},
+    'rules.list': {},
+    'rules.list-standing': {},
+    'rules.end-mandate': { mandate: 'man_4k2' },
+    'log.export': { path: '/orchard.db' },
+    'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
+    'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
+    'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
+    'tasks.stop': { taskID: 'task-1' },
+    'tasks.end': { reason: 'The beds are dug.' },
+    'time.skip': { triggerID: 'trigger-1' },
+    'time.postpone': { triggerID: 'trigger-1', until: 4_000_000_000_000 },
+    'skills.write': { name: 'garden', files: [{ path: 'SKILL.md', text: 'Water at six.' }] },
+    'skills.edit': { name: 'garden', base: '1', files: [] },
+    'skills.retire': { name: 'garden', base: '1' },
+    'skills.restore': { name: 'garden', version: '1' },
+    'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
+    'notebook.retire': { noteID: 'note-1' },
+  };
+
+  const impacts = await ctx.readImpacts(inputs);
+
+  const widening = Object.entries(impacts)
+    .filter(([, widensAccess]) => widensAccess)
+    .map(([name]) => name);
+
+  const excepted = buildNixieConsent(actors, {
+    canTap: true,
+    isPresent: () => true,
+  }).widenByRule.flatMap((exception) => exception.operations);
+
+  expect({
+    // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
+    // what its card's action does.
+    unread: [...named].filter((name) => !(name in inputs)).toSorted(),
+    refused: widening.filter((name) => !excepted.includes(name)),
+    excepted,
+  }).toStrictEqual({
+    unread: ['kernel.answer', 'kernel.questions'],
+    refused: [],
+    excepted: ['devices.issue-operator-code', 'kernel.answer'],
+  });
+});

@@ -4,6 +4,9 @@ import { parseRuleSentence } from './parse-rule-sentence.ts';
 
 export interface RuleSentenceProps {
   readonly sentence: string;
+
+  // the name to show for a value that is the ID of an actor, which says nothing to you
+  readonly names?: ReadonlyMap<string, string>;
 }
 
 const code = css({ fontFamily: 'mono', fontSize: 'sm' });
@@ -18,7 +21,7 @@ export function RuleSentence(props: RuleSentenceProps): ReactNode {
 
     return part.kind === 'code' ? (
       <code className={code} key={key}>
-        {part.text}
+        {props.names?.get(part.text) ?? part.text}
       </code>
     ) : (
       <span key={key}>{part.text}</span>
