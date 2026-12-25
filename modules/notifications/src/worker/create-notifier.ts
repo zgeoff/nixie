@@ -1,4 +1,5 @@
 import type { ActionResult, NextWake, ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { KEYS_SUBJECT_TYPE, NOTICE_SUBJECT_TYPE } from '../constants.ts';
 import { pickPlan } from '../decide/pick-plan.ts';
@@ -6,9 +7,9 @@ import type { Plan } from '../decide/pick-plan.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
 import { writePushEnd } from '../push/write-push-end.ts';
-import { notificationsSettings } from '../settings/notifications-settings.ts';
 import { readKeys } from '../state/read-keys.ts';
 import { readTellState } from '../state/read-tell-state.ts';
+import type { TellState } from '../state/read-tell-state.ts';
 import { toStoredCovers } from '../state/to-stored-covers.ts';
 import type {
   NotificationsKit,
@@ -30,30 +31,29 @@ export function createNotifier(kit: NotificationsKit, options: NotificationsOpti
 
       const looked = await context.read((tx) => readPlan(tx, options, memory.firstDueAtMs));
 
-      if (looked.plan.kind !== 'notify') {
-        memory.firstDueAtMs = looked.plan.kind === 'wait' ? looked.plan.firstDueAtMs : null;
-
-        return { nextAtMs: pickEarliest([looked.nextAtMs, pickPlanTime(looked.plan)]) };
-      }
-
       // Decided again in the write, because something may have changed since the look.
-      const decided = await context.write(async (tx) => {
-        const again = await readPlan(tx, options, memory.firstDueAtMs);
+      const decided = isWritten(looked.plan)
+        ? await context.write(async (tx) => {
+            const again = await readPlan(tx, options, memory.firstDueAtMs);
 
-        if (again.plan.kind === 'notify') {
-          await writeNotice(tx, again.plan);
-        }
+            await writePlan(tx, again);
 
-        return again;
-      });
+            return again;
+          })
+        : looked;
 
-      if (decided.plan.kind === 'nothing-due' || pickPlanTime(decided.plan) === null) {
-        memory.firstDueAtMs = null;
+      memory.firstDueAtMs = decided.plan.kind === 'wait' ? decided.plan.firstDueAtMs : null;
+
+      if (decided.plan.kind === 'notify') {
+        await runAskedPushes(options, context);
       }
 
-      await runAskedPushes(options, context);
-
-      return { nextAtMs: pickEarliest([decided.nextAtMs, pickPlanTime(decided.plan)]) };
+      return {
+        nextAtMs: pickEarliest([
+          decided.nextAtMs,
+          decided.plan.kind === 'wait' ? decided.plan.untilMs : null,
+        ]),
+      };
     },
   };
 }
@@ -112,7 +112,7 @@ async function runAskedPushes(
           noticeID: push.notice_id,
           browserID: push.browser_id,
           outcome: 'refused',
-          shownCount: null,
+          toldCount: null,
         }),
       );
     }
@@ -147,6 +147,7 @@ function isUnderWay(result: ActionResult): boolean {
 
 interface PlanRead {
   readonly plan: Plan;
+  readonly state: TellState;
 
   // When a source's answer changes with no event, or null.
   readonly nextAtMs: number | null;
@@ -159,12 +160,11 @@ async function readPlan(
 ): Promise<PlanRead> {
   const state = await readTellState(tx);
 
-  if (state.browsers.length === 0) {
-    return { plan: { kind: 'nothing-due' }, nextAtMs: null };
+  if (state.browserIDs.length === 0) {
+    return { plan: { kind: 'nothing-due' }, state, nextAtMs: null };
   }
 
   const read = await readSources(tx.wired, options.sources);
-  const settings = await notificationsSettings.read(tx);
   const hold = await readHoldFacts(tx, options);
 
   return {
@@ -173,37 +173,62 @@ async function readPlan(
       ...state,
       items: read.items,
       firstDueAtMs,
-      batchMs: settings.values.batchSeconds * 1000,
+      batchMs: options.batchSeconds * 1000,
     }),
+    state,
     nextAtMs: read.nextAtMs,
   };
+}
+
+function isWritten(plan: Plan): boolean {
+  return match(plan)
+    .with({ kind: 'nothing-due' }, () => false)
+    .with({ kind: 'wait' }, (wait) => wait.startsHold)
+    .with({ kind: 'drop-held' }, { kind: 'notify' }, () => true)
+    .exhaustive();
+}
+
+async function writePlan(tx: WriteTx<NotificationsScope>, read: PlanRead): Promise<void> {
+  await match(read.plan)
+    .with({ kind: 'nothing-due' }, () => {})
+    .with({ kind: 'wait' }, async (wait) => {
+      if (wait.startsHold) {
+        await writeHeld(tx, read.state, tx.nowMs);
+      }
+    })
+    .with({ kind: 'drop-held' }, () => writeHeld(tx, read.state, null))
+    .with({ kind: 'notify' }, async (notify) => {
+      await tx.append({
+        kind: 'notifications.decided',
+        subject: tx.newSubject(NOTICE_SUBJECT_TYPE),
+        clear: {
+          ...notify.notice,
+          covers: toStoredCovers(notify.notice.covers),
+          browserIDs: [...read.state.browserIDs],
+        },
+      });
+    })
+    .exhaustive();
+}
+
+// Says since when an alert is held, on the last notice, so the next one ends it. null: it has nothing
+// left to tell of.
+async function writeHeld(
+  tx: WriteTx<NotificationsScope>,
+  state: TellState,
+  sinceMs: number | null,
+): Promise<void> {
+  invariant(state.noticeID !== null, 'the first browser that is on brings a notice');
+
+  await tx.append({
+    kind: 'notifications.held',
+    subject: { type: NOTICE_SUBJECT_TYPE, id: state.noticeID },
+    clear: { sinceMs },
+  });
 }
 
 function pickEarliest(times: readonly (number | null)[]): number | null {
   const known = times.filter((time) => time !== null);
 
   return known.length === 0 ? null : Math.min(...known);
-}
-
-function pickPlanTime(plan: Plan): number | null {
-  return match(plan)
-    .with({ kind: 'nothing-due' }, () => null)
-    .with({ kind: 'wait' }, (wait) => wait.untilMs)
-    .with({ kind: 'notify' }, (notify) => notify.heldUntilMs)
-    .exhaustive();
-}
-
-async function writeNotice(
-  tx: WriteTx<NotificationsScope>,
-  plan: Extract<Plan, { kind: 'notify' }>,
-): Promise<void> {
-  await tx.append({
-    kind: 'notifications.decided',
-    subject: tx.newSubject(NOTICE_SUBJECT_TYPE),
-    clear: {
-      ...plan.notice,
-      covers: toStoredCovers(plan.notice.covers),
-      browserIDs: [...plan.notice.browserIDs],
-    },
-  });
 }

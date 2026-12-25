@@ -2,7 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { BROWSER_SUBJECT_TYPE } from '../constants.ts';
 import type { NotificationsScope } from '../types.ts';
 
-type WhyOff = 'you' | 'replaced' | 'session-ended' | 'gone';
+type WhyOff = 'replaced' | 'session-ended' | 'gone';
 
 // Turns the browser off for good, and erases its endpoint and its keys. One that turns notifications on
 // again is a new browser, so a late answer about the old one can't remove it.

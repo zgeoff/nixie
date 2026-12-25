@@ -22,7 +22,11 @@ test('it sends one alert for what came within the wait for more', async () => {
 
   await ctx.pass(10);
 
-  const alert = { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true };
+  const alert = {
+    text: 'nixie has 2 things for you.',
+    link: `${NIXIE_ORIGIN}/approvals`,
+    isLoud: true,
+  };
 
   expect([early, ctx.listReceived(phone), ctx.listReceived(desk)]).toStrictEqual([
     [],
@@ -31,23 +35,49 @@ test('it sends one alert for what came within the wait for more', async () => {
   ]);
 });
 
-test('it links the notifications page when things wait on two pages', async () => {
+test('it counts what waits in every source', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
 
   await ctx.turnOn('phone', phone);
+
+  ctx.world.paths.push({
+    subject: { type: 'garden.bed', id: 'gravel' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+  });
+
   await ctx.addBed({ id: 'roses' });
-  await ctx.addBed({ id: 'gravel', page: '/paths' });
   await ctx.pass(30);
 
   expect(ctx.listReceived(phone)).toStrictEqual([
-    {
-      text: 'nixie has 2 things for you.',
-      link: `${NIXIE_ORIGIN}/notifications`,
-      isLoud: true,
-    },
+    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
+});
+
+test('it takes both waits from its options', async () => {
+  const ctx = await startNotificationsHost({ batchSeconds: 1, presenceSeconds: 5 });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.world.shownAtMs = ctx.now();
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(4);
+
+  const early = ctx.listReceived(phone).length;
+
+  await ctx.pass(1);
+
+  ctx.world.shownAtMs = null;
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(1);
+
+  expect([early, ctx.listReceived(phone).length]).toStrictEqual([0, 2]);
 });
 
 test('it holds an alert while a page is on screen, and sends it 2 minutes after the page goes', async () => {
@@ -89,8 +119,8 @@ test('it hides the count from a browser that locks, also when its lock came afte
   await ctx.pass(30);
 
   expect([ctx.listReceived(phone), ctx.listReceived(desk)]).toStrictEqual([
-    [{ text: 'Open nixie for an update.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
-    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [{ text: 'Open nixie for an update.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
   ]);
 });
 
@@ -109,26 +139,42 @@ test('it silently replaces the count when an item goes, and says so when none is
   await ctx.pass(30);
 
   expect(ctx.listReceived(phone)).toStrictEqual([
-    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
-    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: false },
-    { text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/notifications`, isLoud: false },
+    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+    { text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
   ]);
 });
 
-test('it says nothing of an empty count to a browser that never got one', async () => {
+test('it tells every browser that nothing waits once any got a count, and none before', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
 
   await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'moss' });
+  await ctx.removeBed('moss');
+  await ctx.pass(60);
+
+  const before = ctx.listReceived(phone).length;
+
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(30);
   await ctx.turnOn('desk', desk);
   await ctx.removeBed('roses');
   await ctx.pass(60);
 
-  expect([ctx.listReceived(phone).length, ctx.listReceived(desk)]).toStrictEqual([2, []]);
+  const none = {
+    text: 'Nothing waits for you now.',
+    link: `${NIXIE_ORIGIN}/approvals`,
+    isLoud: false,
+  };
+
+  expect([before, ctx.listReceived(phone).at(-1), ctx.listReceived(desk)]).toStrictEqual([
+    0,
+    none,
+    [none],
+  ]);
 });
 
 test('it never buzzes for what waited before the first browser was on', async () => {
@@ -147,7 +193,7 @@ test('it never buzzes for what waited before the first browser was on', async ()
 
   expect([before, ctx.listReceived(phone)]).toStrictEqual([
     0,
-    [{ text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [{ text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
   ]);
 });
 
@@ -163,8 +209,8 @@ test('it alerts for an item found late, though it is older than the last notice'
   await ctx.pass(30);
 
   expect(ctx.listReceived(phone)).toStrictEqual([
-    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
-    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
 });
 
@@ -183,7 +229,6 @@ test('it looks again at the time a source names, with no event', async () => {
     subject: { type: 'garden.bed', id: 'returned' },
     sinceMs: ctx.now() + 40_000,
     level: 'alert',
-    page: '/beds',
   });
 
   await ctx.pass(69);
@@ -218,7 +263,7 @@ test('it holds an alert through quiet hours, and still sends it after a restart 
 
   expect([during, ctx.listReceived(phone)]).toStrictEqual([
     0,
-    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
   ]);
 });
 
@@ -245,7 +290,6 @@ test('it alerts when quiet hours end for a card that came back in them with no e
     subject: { type: 'garden.bed', id: 'returned' },
     sinceMs: backAtMs,
     level: 'alert',
-    page: '/beds',
   });
 
   await ctx.skip(HOUR_MS);
@@ -258,7 +302,7 @@ test('it alerts when quiet hours end for a card that came back in them with no e
 
   expect([during, ctx.listReceived(phone)]).toStrictEqual([
     [],
-    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
   ]);
 });
 
@@ -282,6 +326,58 @@ test('it sends nothing at the end of quiet hours for a card that was answered in
   expect(ctx.listReceived(phone)).toStrictEqual([]);
 });
 
+test('it alerts when quiet hours end if anything still waits, though the card was answered and nixie restarted', async () => {
+  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.addBed({ id: 'moss', level: 'silent' });
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(60);
+
+  const isHeld = await ctx.readIsAlertHeld();
+
+  await ctx.removeBed('roses');
+  await ctx.restart();
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(60);
+
+  expect([isHeld, ctx.listReceived(phone), await ctx.readIsAlertHeld()]).toStrictEqual([
+    true,
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
+    false,
+  ]);
+});
+
+test('it drops a held alert once nothing waits, so a silent item afterwards makes no sound', async () => {
+  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(60);
+  await ctx.removeBed('roses');
+  await ctx.addBed({ id: 'moss', level: 'silent' });
+  await ctx.pass(60);
+
+  expect([ctx.listReceived(phone), await ctx.readIsAlertHeld()]).toStrictEqual([
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false }],
+    false,
+  ]);
+});
+
 test('it sends an urgent item through quiet hours, and once only', async () => {
   const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
@@ -302,7 +398,7 @@ test('it sends an urgent item through quiet hours, and once only', async () => {
   await ctx.pass(60);
 
   expect([during, ctx.listReceived(phone).length]).toStrictEqual([
-    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [{ text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
     1,
   ]);
 });
@@ -328,30 +424,33 @@ test('it sends nothing while a call is live, and sends the count once the call e
   expect([during, ctx.listReceived(phone).length]).toStrictEqual([0, 1]);
 });
 
-test('it tells a browser of a silent item once the page that held it goes', async () => {
+test('it holds a first silent count while a page is on screen, and replaces a told one at once', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
-  const desk = ctx.createBrowser();
 
   await ctx.turnOn('phone', phone);
-  await ctx.addBed({ id: 'roses' });
-  await ctx.pass(30);
-  await ctx.turnOn('desk', desk);
 
   ctx.world.shownAtMs = ctx.now();
 
   await ctx.addBed({ id: 'moss', level: 'silent' });
-  await ctx.pass(60);
+  await ctx.pass(119);
 
-  const during = [ctx.listReceived(phone).length, ctx.listReceived(desk).length];
+  const during = ctx.listReceived(phone).length;
 
-  await ctx.pass(60);
+  await ctx.pass(1);
 
-  expect([during, ctx.listReceived(phone).length, ctx.listReceived(desk)]).toStrictEqual([
-    [2, 0],
-    2,
-    [{ text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: false }],
+  ctx.world.shownAtMs = ctx.now();
+
+  await ctx.addBed({ id: 'fern', level: 'silent' });
+  await ctx.pass(30);
+
+  expect([during, ctx.listReceived(phone)]).toStrictEqual([
+    0,
+    [
+      { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+      { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+    ],
   ]);
 });
 
@@ -374,8 +473,7 @@ test('it forgets a browser that the push service says is gone', async () => {
     {
       publicKey: expect.any(String),
       isOn: false,
-      settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
-      waiting: [{ label: 'Beds', page: '/beds', count: 1 }],
+      quietHours: null,
     },
   ]);
 });
@@ -414,8 +512,7 @@ test('it keeps a browser that registered again while the push service answered t
   expect(read).toStrictEqual({
     publicKey: expect.any(String),
     isOn: true,
-    settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
-    waiting: [{ label: 'Beds', page: '/beds', count: 1 }],
+    quietHours: null,
   });
 });
 
@@ -441,8 +538,8 @@ test('it tries again after the wait that a busy push service names, and counts a
   await ctx.pass(60);
 
   expect(ctx.listReceived(phone)).toStrictEqual([
-    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
-    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
+    { text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
 });
 
@@ -471,7 +568,7 @@ test('it still alerts for a card whose alert waits for a busy push service when 
   await ctx.pass(240);
 
   expect(ctx.listReceived(phone).slice(busy)).toStrictEqual([
-    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
 });
 
@@ -570,7 +667,7 @@ test('it never repeats a push that the push service refuses for good', async () 
   expect(ctx.posted).toHaveLength(2);
 });
 
-test('it sends nothing of a push whose browser was turned off before it went', async () => {
+test('it sends nothing of a push whose session ended before it went', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
@@ -581,7 +678,7 @@ test('it sends nothing of a push whose browser was turned off before it went', a
 
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(30);
-  await ctx.actAs('phone', 'notifications.turn-off', {});
+  await ctx.endSession('phone');
 
   ctx.answers.delete(PUSH_ORIGIN);
 
@@ -607,7 +704,7 @@ test('it forgets the browser of a session that ends, and keeps the others', asyn
   expect([ctx.listReceived(phone).length, ctx.listReceived(desk).length]).toStrictEqual([0, 1]);
 });
 
-test('it erases the endpoint and the keys of a browser that is turned off', async () => {
+test('it erases the endpoint and the keys of a browser whose session ends', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
@@ -618,7 +715,7 @@ test('it erases the endpoint and the keys of a browser that is turned off', asyn
 
   const logBefore = await ctx.readOpenedLog();
 
-  await ctx.actAs('phone', 'notifications.turn-off', {});
+  await ctx.endSession('phone');
 
   const logAfter = await ctx.readOpenedLog();
 
@@ -652,7 +749,7 @@ test('it keeps one browser for a session, and one for an endpoint', async () => 
   ]);
 });
 
-test('it keeps the count that a browser shows when it registers again', async () => {
+test('it replaces the count of a browser that registered again', async () => {
   const ctx = await startNotificationsHost();
 
   const phone = ctx.createBrowser();
@@ -665,8 +762,8 @@ test('it keeps the count that a browser shows when it registers again', async ()
   await ctx.pass(30);
 
   expect(ctx.listReceived(phone)).toStrictEqual([
-    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true },
-    { text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/notifications`, isLoud: false },
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    { text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
   ]);
 });
 
@@ -730,7 +827,7 @@ test('it never sends again a push that was out when nixie crashed, and tells the
 
   expect([after, ctx.listReceived(phone)]).toStrictEqual([
     [],
-    [{ text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/notifications`, isLoud: false }],
+    [{ text: 'Nothing waits for you now.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false }],
   ]);
 });
 
@@ -849,7 +946,7 @@ test.each([
 
   expect([held, ctx.listReceived(phone)]).toStrictEqual([
     [ring],
-    [ring, { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/beds`, isLoud: true }],
+    [ring, { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
   ]);
 });
 
@@ -890,20 +987,13 @@ test('it reads what the page shows', async () => {
   const ctx = await startNotificationsHost();
 
   await ctx.turnOn('phone', ctx.createBrowser());
-  await ctx.addBed({ id: 'roses' });
-  await ctx.addBed({ id: 'beans' });
-  await ctx.addBed({ id: 'gravel', page: '/paths' });
 
   const read = await ctx.read('phone');
 
   expect(read).toStrictEqual({
     publicKey: expect.stringMatching(/^[\w-]{87}$/u),
     isOn: true,
-    settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
-    waiting: [
-      { label: 'Beds', page: '/beds', count: 2 },
-      { label: 'Paths', page: '/paths', count: 1 },
-    ],
+    quietHours: null,
   });
 });
 
@@ -913,9 +1003,7 @@ test.each([
     change: { quietHours: { from: '07:00', until: '07:00' } },
   },
   { title: 'a time that is none', change: { quietHours: { from: '24:00', until: '07:00' } } },
-  { title: 'no wait for more', change: { batchSeconds: 0 } },
-  { title: 'a wait that would alert while a page is on screen', change: { presenceSeconds: 89 } },
-  { title: 'a wait of over a day', change: { presenceSeconds: 86_401 } },
+  { title: 'a wait', change: { quietHours: null, batchSeconds: 45 } },
 ])('it refuses $title', async (row) => {
   const ctx = await startNotificationsHost();
   const changed = await ctx.actAs('phone', 'notifications.change-settings', row.change);

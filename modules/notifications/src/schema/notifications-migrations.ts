@@ -25,7 +25,6 @@ async function createTables(db: Kysely<unknown>): Promise<void> {
     .addColumn('session_id', 'text', (column) => column.notNull().unique())
     .addColumn('event_id', 'text', (column) => column.notNull())
     .addColumn('registrations', 'integer', (column) => column.notNull())
-    .addColumn('shown_count', 'integer')
     .modifyEnd(sql`strict`)
     .execute();
 
@@ -39,6 +38,8 @@ async function createTables(db: Kysely<unknown>): Promise<void> {
     )
     .addColumn('is_urgent', 'integer', (column) => column.notNull().check(sql`is_urgent in (0, 1)`))
     .addColumn('count', 'integer', (column) => column.notNull())
+    .addColumn('told_count', 'integer')
+    .addColumn('is_alert_held', 'integer', (column) => column.check(sql`is_alert_held in (0, 1)`))
     .addColumn('covers', 'text', (column) => column.notNull())
     .addColumn('link', 'text')
     .addColumn('ends_at_ms', 'integer')

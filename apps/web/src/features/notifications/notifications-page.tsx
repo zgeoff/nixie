@@ -7,14 +7,12 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { BrowserControl } from './browser-control.tsx';
 import { QuietHoursForm } from './quiet-hours-form.tsx';
 import type { BrowserPush } from './types.ts';
-import { WaitingList } from './waiting-list.tsx';
-import { WaitsForm } from './waits-form.tsx';
 
 export interface NotificationsPageProps {
   readonly push: BrowserPush;
 }
 
-// Where the user turns notifications on for this browser, and says when none may come.
+// Turns web push on for this browser, and says in which hours only what is urgent alerts.
 export function NotificationsPage(props: NotificationsPageProps): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'notifications.read', {}));
@@ -22,16 +20,16 @@ export function NotificationsPage(props: NotificationsPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Notifications</h1>
+      <h1 className={pageStyles.heading}>Notices</h1>
       <p>
-        When something waits for you and you aren't looking at nixie, nixie tells this browser how
-        many things wait, and never what they are. A browser that locks itself shows no number. Tap
-        the notification to open the page where they wait.
+        When something waits for you and no client shows nixie, nixie sends this browser a notice
+        with a count. Automatic locking hides the count even when the browser is open. Tap the
+        notice to open the approvals.
       </p>
-      {read.isPending ? <p className={pageStyles.muted}>Loading your notifications…</p> : null}
+      {read.isPending ? <p className={pageStyles.muted}>Loading your notices…</p> : null}
       {read.isError ? (
         <p role="alert">
-          Your notifications did not load. {describeRequestError(read.error)}{' '}
+          Your notices did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -46,14 +44,9 @@ export function NotificationsPage(props: NotificationsPageProps): ReactNode {
       {notifications === undefined ? null : (
         <>
           <BrowserControl publicKey={notifications.publicKey} push={props.push} />
-          <WaitingList waiting={notifications.waiting} />
           <QuietHoursForm
-            key={JSON.stringify(notifications.settings.quietHours)}
-            quietHours={notifications.settings.quietHours}
-          />
-          <WaitsForm
-            key={`${String(notifications.settings.batchSeconds)} ${String(notifications.settings.presenceSeconds)}`}
-            settings={notifications.settings}
+            key={JSON.stringify(notifications.quietHours)}
+            quietHours={notifications.quietHours}
           />
         </>
       )}

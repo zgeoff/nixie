@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { ORPCError } from '@orpc/client';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -12,18 +11,13 @@ function setupTest(read: Partial<NotificationsRead> = {}) {
   const notifications: NotificationsRead = {
     publicKey: 'orchard-key',
     isOn: false,
-    settings: { quietHours: null, batchSeconds: 30, presenceSeconds: 120 },
-    waiting: [
-      { label: 'Approvals', page: '/approvals', count: 2 },
-      { label: 'Models', page: '/models', count: 1 },
-    ],
+    quietHours: null,
     ...read,
   };
 
   const stub = buildStubNixie({
     'notifications.read': notifications,
     'notifications.turn-on': null,
-    'notifications.turn-off': null,
     'notifications.change-settings': null,
   });
 
@@ -41,14 +35,14 @@ function setupTest(read: Partial<NotificationsRead> = {}) {
   };
 }
 
-test('it registers the browser with nixie when you turn notifications on', async () => {
+test('it registers the browser with nixie when you turn notices on', async () => {
   const ctx = setupTest();
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on' });
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
 
   await ctx.user.click(turnOn);
-  await page.findByText('Notifications are on for this browser.');
+  await page.findByText('Notices are on for this browser.');
 
   expect(ctx.readPresses()).toStrictEqual([
     {
@@ -68,7 +62,7 @@ test('it sends the registration that the browser holds to nixie on a visit, befo
 
   const page = ctx.open();
 
-  await page.findByText('Notifications are on for this browser.');
+  await page.findByText('Notices are on for this browser.');
 
   expect(ctx.readPresses().map((press) => press.operation)).toStrictEqual([
     'notifications.turn-on',
@@ -89,9 +83,9 @@ test('it offers to turn on again when nixie did not take the registration that t
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on' });
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
 
-  expect([turnOn, page.queryByText('Notifications are on for this browser.')]).toStrictEqual([
+  expect([turnOn, page.queryByText('Notices are on for this browser.')]).toStrictEqual([
     turnOn,
     null,
   ]);
@@ -104,7 +98,7 @@ test('it drops a registration made with another key, and offers to turn on', asy
 
   const page = ctx.open();
 
-  await page.findByRole('button', { name: 'Turn on' });
+  await page.findByRole('button', { name: 'Turn on notices' });
 
   expect([ctx.browser.held, ctx.readPresses()]).toStrictEqual([{ kind: 'off' }, []]);
 });
@@ -113,12 +107,12 @@ test.each([
   {
     name: 'a browser with no web push',
     held: { kind: 'unsupported' } as const,
-    text: "This browser can't receive notifications. Install nixie as an app, or use another one.",
+    text: 'This browser cannot receive notices. Install nixie as an app, or use another one.',
   },
   {
     name: 'a browser that blocks nixie',
     held: { kind: 'blocked' } as const,
-    text: 'This browser blocks notifications from nixie. Allow them in its site settings.',
+    text: 'This browser blocks notices from nixie. Allow them in its site settings.',
   },
 ])('it says what to do in $name, and offers no button', async (row) => {
   const ctx = setupTest();
@@ -132,7 +126,7 @@ test.each([
   expect(page.queryByRole('button', { name: /^Turn/u })).toBeNull();
 });
 
-test('it says so when the browser fails to say whether notifications are on', async () => {
+test('it says so when the browser fails to say whether notices are on', async () => {
   const ctx = setupTest();
 
   ctx.reading.failure = new Error('the shed tablet has no storage left');
@@ -142,96 +136,49 @@ test('it says so when the browser fails to say whether notifications are on', as
   const alert = await page.findByRole('alert');
 
   expect(alert.textContent).toBe(
-    'This browser did not say whether notifications are on. Load the page again.',
+    'This browser did not say whether notices are on. Load the page again.',
   );
 });
 
-test('it says that the browser blocks notifications once you refuse its prompt', async () => {
+test('it says that the browser blocks notices once you refuse its prompt', async () => {
   const ctx = setupTest();
 
   ctx.permission.answer = 'denied';
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on' });
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
 
   await ctx.user.click(turnOn);
 
   const shown = await page.findByText(
-    'This browser blocks notifications from nixie. Allow them in its site settings.',
+    'This browser blocks notices from nixie. Allow them in its site settings.',
   );
 
   expect([shown.tagName, ctx.readPresses()]).toStrictEqual(['P', []]);
 });
 
-test("it says that notifications did not turn on when the browser's push service fails", async () => {
+test("it says that notices did not turn on when the browser's push service fails", async () => {
   const ctx = setupTest();
 
   ctx.service.failure = new DOMException('Registration failed', 'AbortError');
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on' });
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
 
   await ctx.user.click(turnOn);
 
   const alert = await page.findByRole('alert');
 
-  expect([alert.textContent, page.queryByRole('button', { name: 'Turn on' })]).toStrictEqual([
-    'Notifications did not turn on. Try again.',
-    turnOn,
-  ]);
-});
-
-test("it ends the browser's own registration, then nixie's, when you turn notifications off", async () => {
-  const ctx = setupTest();
-
-  await ctx.push.register('orchard-key');
-
-  const page = ctx.open();
-
-  const turnOff = await page.findByRole('button', { name: 'Turn off' });
-
-  await ctx.user.click(turnOff);
-  await page.findByRole('button', { name: 'Turn on' });
-
-  expect([ctx.browser.held, ctx.readPresses().at(-1)]).toStrictEqual([
-    { kind: 'off' },
-    { operation: 'notifications.turn-off', input: {} },
-  ]);
-});
-
-test('it says that nixie was not told when the browser is off and the call failed', async () => {
-  const ctx = setupTest();
-
-  await ctx.push.register('orchard-key');
-
-  const gate = ctx.stub.hold('notifications.turn-off');
-  const page = ctx.open();
-
-  const turnOff = await page.findByRole('button', { name: 'Turn off' });
-
-  await ctx.user.click(turnOff);
-
-  gate.reject(new ORPCError('FORBIDDEN'));
-
-  const alert = await page.findByRole('alert');
-
-  expect([alert.textContent, ctx.browser.held]).toStrictEqual([
-    'nixie does not know that this browser is off. This screen may not do that, so nothing changed.',
-    { kind: 'off' },
-  ]);
+  expect([
+    alert.textContent,
+    page.queryByRole('button', { name: 'Turn on notices' }),
+  ]).toStrictEqual(['Notices did not turn on. Try again.', turnOn]);
 });
 
 test('it saves your quiet hours, and clears them', async () => {
-  const ctx = setupTest({
-    settings: {
-      quietHours: { from: '22:00', until: '07:00' },
-      batchSeconds: 30,
-      presenceSeconds: 120,
-    },
-  });
-
+  const ctx = setupTest({ quietHours: { from: '22:00', until: '07:00' } });
   const page = ctx.open();
 
   const element = await page.findByRole('form', { name: 'Quiet hours' });
@@ -255,45 +202,14 @@ test('it saves your quiet hours, and clears them', async () => {
   ]);
 });
 
-test('it saves the two waits in seconds', async () => {
+test('it offers only your quiet hours once notices are on', async () => {
   const ctx = setupTest();
+
+  await ctx.push.register('orchard-key');
+
   const page = ctx.open();
 
-  const element = await page.findByRole('form', { name: 'Waits' });
+  await page.findByText('Notices are on for this browser.');
 
-  const form = within(element);
-
-  await ctx.user.clear(form.getByLabelText('Seconds to wait for more'));
-  await ctx.user.type(form.getByLabelText('Seconds to wait for more'), '45');
-  await ctx.user.click(form.getByRole('button', { name: 'Save' }));
-
-  expect(ctx.readPresses()).toStrictEqual([
-    {
-      operation: 'notifications.change-settings',
-      input: { batchSeconds: 45, presenceSeconds: 120 },
-    },
-  ]);
-});
-
-test('it links how many things wait to the page of each', async () => {
-  const ctx = setupTest();
-  const page = ctx.open();
-
-  await page.findByRole('link', { name: 'Approvals: 2' });
-
-  expect(
-    page.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
-  ).toStrictEqual([
-    ['Approvals: 2', '/approvals'],
-    ['Models: 1', '/models'],
-  ]);
-});
-
-test('it says that nothing waits when no page has anything for you', async () => {
-  const ctx = setupTest({ waiting: [] });
-  const page = ctx.open();
-
-  const text = await page.findByText('Nothing waits for you now.');
-
-  expect([text.tagName, page.queryByRole('list')]).toStrictEqual(['P', null]);
+  expect(page.getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Save']);
 });

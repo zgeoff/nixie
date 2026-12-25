@@ -12,8 +12,8 @@ import { writeStoryAnswer } from './write-story-answer.ts';
 const PUSH_ORIGIN = 'https://push.orchard.test';
 const NOTIFY = 'notifications.notify';
 
-// A phone that hears of a card and of its answer, a radio whose registration has ended, and a kettle
-// that you turned off.
+// A phone that hears of a card once quiet hours end, and of its answer, and a radio whose registration
+// has ended.
 export const NOTIFICATIONS_STORY: StoryPart = {
   feature: 'notifications',
   origin: 'https://nixie.example',
@@ -23,26 +23,23 @@ export const NOTIFICATIONS_STORY: StoryPart = {
 
     const phone = await signIn(nixie, 'phone-1');
     const radio = await signIn(nixie, 'radio-1');
-    const kettle = await signIn(nixie, 'kettle-1');
 
     const registration = createTestBrowser(PUSH_ORIGIN).registration;
 
     await turnOn(nixie, phone, { ...registration, endpoint: `${PUSH_ORIGIN}/takes` });
     await turnOn(nixie, phone, { ...registration, endpoint: `${PUSH_ORIGIN}/takes` });
     await turnOn(nixie, radio, { ...registration, endpoint: `${PUSH_ORIGIN}/ended` });
-    await turnOn(nixie, kettle, { ...registration, endpoint: `${PUSH_ORIGIN}/kettle` });
 
-    await nixie.actOn(kettle, 'notifications.turn-off', {});
-
+    // Quiet hours that hold at any time but one minute of the day.
     await nixie.actOn(phone, 'notifications.change-settings', {
-      quietHours: { from: '22:00', until: '07:00' },
-      batchSeconds: 20,
-      presenceSeconds: 100,
+      quietHours: { from: '00:00', until: '23:59' },
     });
 
+    await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
+
+    await nixie.runWorker(NOTIFY);
     await nixie.actOn(phone, 'notifications.change-settings', { quietHours: null });
 
-    await writeAskedReminders(nixie, [{ note: 'Net the cherries', hours: 40 }]);
     await writeNotice(nixie, 2);
 
     const question = await readStoryQuestion(nixie, 'Net the cherries');
@@ -75,7 +72,7 @@ async function turnOn(
   await nixie.actOn(sessionID, 'notifications.turn-on', registration);
 }
 
-const WAIT_FOR_MORE_MS = 20_000;
+const WAIT_FOR_MORE_MS = 30_000;
 
 // One round finds what is due, and the next, after the wait for more, decides and sends it. The story
 // goes on once each push has its outcome.

@@ -13,19 +13,18 @@ const START_MS = Date.parse('2031-03-05T12:00:00Z');
 export interface NotificationsHostOptions {
   readonly startMs?: number;
   readonly origin?: null;
+  readonly batchSeconds?: number;
+  readonly presenceSeconds?: number;
 
   // Whether a push asks the user first. By default it goes out.
   readonly asksForPush?: true;
 }
 
-interface Bed extends WaitingItem {
-  readonly page: string;
-}
-
 // What the test decides, and what the calls heard.
 interface World {
-  // What waits, each on one of the two pages.
-  beds: Bed[];
+  // What waits. The first of the two sources lists the beds, and the second the paths.
+  beds: WaitingItem[];
+  paths: WaitingItem[];
   nextAtMs: number | null;
   shownAtMs: number | null;
   readonly endedSessions: Set<string>;
@@ -45,12 +44,11 @@ interface NewBed {
   readonly id: string;
   readonly level?: WaitingItem['level'];
   readonly sinceMs?: number;
-  readonly page?: string;
 }
 
 type TestBrowser = ReturnType<typeof createTestBrowser>;
 
-// The feature on the real kernel with its worker running, two gardens whose beds wait, and a push
+// The feature on the real kernel with its worker running, a garden whose beds and paths wait, and a push
 // service that records what reaches it.
 export async function startNotificationsHost(options: NotificationsHostOptions = {}) {
   const passNetwork = createTestPassNetwork();
@@ -59,6 +57,7 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
 
   const world: World = {
     beds: [],
+    paths: [],
     nextAtMs: null,
     shownAtMs: null,
     endedSessions: new Set(),
@@ -80,24 +79,20 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
     },
   };
 
-  const buildSource = (label: string, page: string) => ({
-    label,
-    page,
+  const buildSource = (name: 'beds' | 'paths') => ({
     wakesOn: ['garden.bed'],
-    read: () =>
-      Promise.resolve({
-        items: world.beds.filter((bed) => bed.page === page),
-        nextAtMs: world.nextAtMs,
-      }),
+    read: () => Promise.resolve({ items: world[name], nextAtMs: world.nextAtMs }),
   });
 
   const createParts = () => ({
     garden: buildGarden(),
     secretsService: secrets.create({ alsoKnown: new Set() }),
     notifications: createNotifications({
-      sources: [buildSource('Beds', '/beds'), buildSource('Paths', '/paths')],
+      sources: [buildSource('beds'), buildSource('paths')],
       origin: options.origin === null ? null : NIXIE_ORIGIN,
       readZone: () => Promise.resolve('UTC'),
+      batchSeconds: options.batchSeconds ?? 30,
+      presenceSeconds: options.presenceSeconds ?? 120,
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionLive: (_wired, sessionID) => Promise.resolve(!world.endedSessions.has(sessionID)),
       hasLock: (_wired, sessionID) => Promise.resolve(world.lockedSessions.has(sessionID)),
@@ -214,7 +209,6 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
         subject: { type: 'garden.bed', id: bed.id },
         sinceMs: bed.sinceMs ?? running.host.clock.now(),
         level: bed.level ?? 'alert',
-        page: bed.page ?? '/beds',
       });
 
       await touchBeds();
@@ -275,6 +269,20 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
       running.host.read(running.notifications.feature, (tx) =>
         tx.db.selectFrom('notifications_pushes').select('state').orderBy('notice_seq').execute(),
       ),
+
+    // Whether the store says that an alert is held.
+    readIsAlertHeld: async () => {
+      const notice = await running.host.read(running.notifications.feature, (tx) =>
+        tx.db
+          .selectFrom('notifications_notices')
+          .select('is_alert_held')
+          .orderBy('seq', 'desc')
+          .limit(1)
+          .executeTakeFirst(),
+      );
+
+      return notice?.is_alert_held === 1;
+    },
   };
 }
 

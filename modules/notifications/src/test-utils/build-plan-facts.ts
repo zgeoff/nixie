@@ -1,7 +1,8 @@
 import type { PlanFacts } from '../decide/pick-plan.ts';
-import { BED, DESK, PHONE } from './constants.ts';
+import { BED } from './constants.ts';
 
-// One bed waits and is new, nothing holds a push, and the wait for more is over.
+// One bed waits and is new, no browser was told a count, nothing holds a push, and the wait for more is
+// over.
 export function buildPlanFacts(change: Partial<PlanFacts>): PlanFacts {
   return {
     nowMs: 100_000,
@@ -12,7 +13,10 @@ export function buildPlanFacts(change: Partial<PlanFacts>): PlanFacts {
     items: [BED],
     covered: [],
     unheard: [],
-    browsers: [PHONE, DESK],
+    isAlertHeld: false,
+    isAlertPending: false,
+    isMissed: false,
+    toldCount: 0,
     firstDueAtMs: 70_000,
     batchMs: 30_000,
     ...change,

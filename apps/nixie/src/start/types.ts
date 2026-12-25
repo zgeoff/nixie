@@ -214,6 +214,12 @@ export interface NixiePlanOptions {
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
 
+  // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
+  readonly noticePresenceSeconds?: number;
+
+  // How long nixie waits for more before it tells your browsers. Left out, it is 30 seconds.
+  readonly noticeBatchSeconds?: number;
+
   // The npm registry that the packages of widgets come from. Left out, it is the public one.
   readonly screensPackageRegistry?: string;
 

@@ -6,19 +6,14 @@ import { NotificationsPage } from './notifications-page.tsx';
 
 export const notificationsModule: WebModule<'notifications'> = {
   name: 'notifications',
-  nav: [{ label: 'Notifications', to: '/notifications' }],
+  nav: [{ label: 'Notices', to: '/notices' }],
   needs: ['notifications.read'],
   routes: (root: AnyRoute) => [
     createRoute({
       getParentRoute: () => root,
-      path: '/notifications',
+      path: '/notices',
       component: () => <NotificationsPage push={browserPush} />,
     }),
   ],
-  watches: [
-    { eventKindPrefix: 'notifications.', operations: ['notifications.read'] },
-
-    // what waits on the approvals page
-    { eventKindPrefix: 'kernel.question-', operations: ['notifications.read'] },
-  ],
+  watches: [{ eventKindPrefix: 'notifications.', operations: ['notifications.read'] }],
 };

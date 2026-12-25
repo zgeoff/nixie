@@ -51,7 +51,6 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           session_id: on.clear.sessionID,
           event_id: event.eventID,
           registrations: 1,
-          shown_count: null,
         })
         .execute();
     })
@@ -73,6 +72,10 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           level: decided.clear.level,
           is_urgent: decided.clear.isUrgent ? 1 : 0,
           count: decided.clear.count,
+
+          // Before the first browser is on, no browser shows a count.
+          told_count: decided.clear.browserIDs.length === 0 ? 0 : null,
+          is_alert_held: null,
           covers: JSON.stringify(decided.clear.covers),
           link: null,
           ends_at_ms: null,
@@ -82,6 +85,13 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .execute();
 
       await insertPushes(db, event, decided.clear.browserIDs);
+    })
+    .with({ kind: 'notifications.held' }, async (held) => {
+      await db
+        .updateTable('notifications_notices')
+        .set({ is_alert_held: held.clear.sinceMs === null ? 0 : 1 })
+        .where('notice_id', '=', subjectID)
+        .execute();
     })
     .with({ kind: 'notifications.ring-asked' }, async (ring) => {
       await db
@@ -93,6 +103,8 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           level: 'alert',
           is_urgent: 1,
           count: 0,
+          told_count: null,
+          is_alert_held: null,
           covers: '[]',
           link: ring.clear.link,
           ends_at_ms: ring.clear.endsAtMs,
@@ -111,11 +123,11 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .where('browser_id', '=', pushed.clear.browserID)
         .execute();
 
-      if (pushed.clear.shownCount !== null) {
+      if (pushed.clear.toldCount !== null) {
         await db
-          .updateTable('notifications_browsers')
-          .set({ shown_count: pushed.clear.shownCount })
-          .where('browser_id', '=', pushed.clear.browserID)
+          .updateTable('notifications_notices')
+          .set({ told_count: pushed.clear.toldCount })
+          .where('notice_id', '=', subjectID)
           .execute();
       }
     })

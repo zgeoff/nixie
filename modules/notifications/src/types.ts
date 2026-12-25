@@ -23,11 +23,6 @@ export interface WaitingRead {
 }
 
 export interface WaitingSource {
-  readonly label: string;
-
-  // The path of the page where you deal with it.
-  readonly page: string;
-
   // The subject types whose events can change the answer.
   readonly wakesOn: readonly string[];
   readonly read: WiredReadPort<[], WaitingRead>;
@@ -64,6 +59,12 @@ export interface NotificationsOptions {
 
   // The zone that quiet hours are in.
   readonly readZone: ReadZone;
+
+  // How long nixie waits for more before it tells you.
+  readonly batchSeconds: number;
+
+  // How long after a page was last on screen an alert waits.
+  readonly presenceSeconds: number;
 
   // The session that asks, from the cause of its action.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
@@ -113,9 +114,6 @@ export interface BrowserRow {
 
   // How many times it registered, which a late answer about an older registration compares.
   registrations: number;
-
-  // The count its notification shows, or null before the first.
-  shown_count: number | null;
 }
 
 export type NoticeLevel = 'silent' | 'alert';
@@ -129,6 +127,12 @@ export interface NoticeRow {
   // 1 for one that passes quiet hours.
   is_urgent: number;
   count: number;
+
+  // The count that a browser got from it, or null when none has.
+  told_count: number | null;
+
+  // Since this notice, 1 once an alert is held, and 0 once that one has nothing left to tell of.
+  is_alert_held: number | null;
 
   // The items it covers, as JSON.
   covers: string;

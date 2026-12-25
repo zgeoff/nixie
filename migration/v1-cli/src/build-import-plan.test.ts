@@ -1839,7 +1839,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'notifications.change-settings',
     'notifications.push',
     'notifications.read',
-    'notifications.turn-off',
     'notifications.turn-on',
     'reminders.forget',
     'rules.change',

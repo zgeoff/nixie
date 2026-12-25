@@ -16,8 +16,8 @@ interface HeldPush {
   readonly level: NoticeLevel;
   readonly isUrgent: boolean;
 
-  // Whether the browser shows a count now, which a silent push only replaces.
-  readonly showsCount: boolean;
+  // Whether your browsers were told a count, which a silent push only replaces.
+  readonly isCountTold: boolean;
 }
 
 const CALL_LOOKS_EVERY_MS = 30_000;
@@ -28,7 +28,7 @@ export function pickHoldUntilMs(facts: HoldFacts, push: HeldPush): number | null
     return facts.nowMs + CALL_LOOKS_EVERY_MS;
   }
 
-  const isNoticed = push.level === 'alert' || !push.showsCount;
+  const isNoticed = push.level === 'alert' || !push.isCountTold;
   const awayAtMs = facts.shownAtMs === null ? null : facts.shownAtMs + facts.presenceMs;
 
   if (isNoticed && awayAtMs !== null && facts.nowMs < awayAtMs) {

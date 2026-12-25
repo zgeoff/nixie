@@ -9,7 +9,7 @@ export type PushRegistration = InputOf<'notifications.turn-on'>;
 export type HeldPush =
   | { readonly kind: 'unsupported' }
 
-  // The user blocked notifications of this site.
+  // The user blocked notices of this site.
   | { readonly kind: 'blocked' }
   | { readonly kind: 'off' }
   | {
