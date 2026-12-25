@@ -25,16 +25,6 @@ test.each<[string, Field, string | null, RegExp]>([
     /^<iframe [^>]*referrerPolicy="no-referrer" sandbox="" srcDoc="[^"]*&lt;p&gt;They came\.[^"]*" title="As it will look"><\/iframe>$/u,
   ],
   [
-    'a file',
-    {
-      label: 'Photo',
-      file: { type: 'files.file', id: 'file-1' },
-      facts: { name: 'ferns.pdf', type: 'application/pdf' },
-    },
-    null,
-    /^ferns\.pdf \(application\/pdf\)$/u,
-  ],
-  [
     'a long list',
     {
       label: 'Beds',

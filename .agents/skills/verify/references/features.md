@@ -10,6 +10,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
+- [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
