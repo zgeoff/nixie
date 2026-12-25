@@ -16,6 +16,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -193,6 +194,21 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
     writeNote: (title: string, body: string) => writeTestNote(testHost.nixie, { title, body }),
+    runCodeOnNote: async (note: TestNote) => {
+      const written = await writeTestNote(nixie, note);
+
+      invariant(written.kind === 'done', `the note write ended ${written.kind}`);
+
+      return nixie.host
+        .capability(nixie.actors.assistant, ['notebook.read', 'code.run'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .act('code.run', {
+          language: 'bash',
+          program: 'cat note.md',
+          files: [{ path: 'note.md', noteID: written.value.noteID }],
+        });
+    },
     readSkillText: async () => {
       const read = await readYou().act('skills.read', { name: 'garden' });
 
@@ -1500,6 +1516,16 @@ test('it shows the model a time field as ISO text read in your zone', async () =
   expect(snooze?.inputSchema).toStrictEqual(
     expect.objectContaining({ properties: expect.objectContaining({ until }) }),
   );
+});
+
+test("it hands a note's text to the assistant's code, for a note named as an input file", async () => {
+  const ctx = await setupTest([]);
+  const ran = await ctx.runCodeOnNote({ title: 'Shop', body: 'Buy oats and honey.' });
+
+  expect(ran).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: expect.stringContaining('Buy oats and honey.') },
+  });
 });
 
 test("it refuses the conversation's code a file that a task's code wrote", async () => {

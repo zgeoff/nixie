@@ -178,7 +178,7 @@ test("it lets the conversation's model read an older version of a note", async (
 
 test("it erases a note's words from the user's transcript once the user forgets the note the model read", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeAsAssistant({ title: 'Locker', body: 'Combination plum.' });
+  const written = await ctx.writeAsAssistant({ title: 'Locker', body: 'Combination quokka.' });
 
   ctx.reply(
     { toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'tool_uses' },
@@ -194,7 +194,7 @@ test("it erases a note's words from the user's transcript once the user forgets 
   const before = await ctx.readTranscriptText();
 
   invariant(
-    before.includes('Locker') && before.includes('plum'),
+    before.includes('Locker') && before.includes('quokka'),
     "the model's read result shows the note's title and body in the transcript",
   );
 
@@ -206,7 +206,7 @@ test("it erases a note's words from the user's transcript once the user forgets 
 
   expect({
     isTitleShown: after.includes('Locker'),
-    isBodyShown: after.includes('plum'),
+    isBodyShown: after.includes('quokka'),
   }).toStrictEqual({
     isTitleShown: false,
     isBodyShown: false,
