@@ -43,6 +43,9 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
 
   const detail = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
+  const turnsDetail =
+    'dropped, because nixie limits no turns: a cap at the provider limits what they cost';
+
   expect({ acts: ctx.acts, report }).toStrictEqual({
     acts: [],
     report: {
@@ -59,6 +62,8 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
         { what: 'budgets.web.search-day', detail },
         { what: 'budgets.web.search-month', detail },
         { what: 'search.daily_call_cap', detail },
+        { what: 'models.limits.day.turns', detail: turnsDetail },
+        { what: 'models.limits.month.turns', detail: turnsDetail },
       ],
       accounted: {
         budgets_in_force: {
@@ -80,7 +85,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
   });
 });
 
-test("it names v1's built-in budgets and its limit on searches from a v1 that set none, and accounts for the days v1 counted", async () => {
+test("it names v1's built-in budgets and its limits on searches and turns from a v1 that set none, and accounts for the days v1 counted", async () => {
   const ctx = setupTest([], ['2026-11-02', '2026-11-03']);
 
   const report = await ctx.convert();
@@ -98,6 +103,8 @@ test("it names v1's built-in budgets and its limit on searches from a v1 that se
       'budgets.web.search-day',
       'budgets.web.search-month',
       'search.daily_call_cap',
+      'models.limits.day.turns',
+      'models.limits.month.turns',
     ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
     accounted: {
       budgets_in_force: {

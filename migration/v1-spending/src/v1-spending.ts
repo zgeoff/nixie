@@ -4,8 +4,8 @@ import { z } from 'zod';
 const BUDGETS = 'budgets_in_force';
 const SEARCH_CALLS = 'search_calls';
 
-// Drops each budget that v1 held to and its limit on searches in a day, and names them in the report.
-// What v1 charged and counted stays behind too, so each period starts from nothing.
+// Drops each budget that v1 held to and its limits on searches and on turns, and names them in the
+// report. What v1 charged and counted stays behind too, so each period starts from nothing.
 export function v1Spending(): FeatureImporter {
   return {
     name: 'spending',
@@ -37,6 +37,9 @@ function readSearchDayCount(source: V1Source): number {
 
 const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
+const TURNS_DROPPED =
+  'dropped, because nixie limits no turns: a cap at the provider limits what they cost';
+
 // The budgets that v1 held each paid tool and each call to when its definitions named no budget with
 // the same ID. They were in v1's code, so no table holds them.
 const BUILT_IN_BUDGETS = [
@@ -50,8 +53,8 @@ const BUILT_IN_BUDGETS = [
   'web.search-month',
 ];
 
-// The report always names the limit on searches: v1 kept it in its settings file, which the import
-// doesn't read, and held to 200 a day when the file named none.
+// The report always names the limits on searches and on turns: v1 kept them in its settings file,
+// which the import doesn't read, and had a number of its own for each one that the file left out.
 function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
   const dropped = [...new Set([...budgetIDs, ...BUILT_IN_BUDGETS])].toSorted();
 
@@ -61,6 +64,8 @@ function buildReport(budgetIDs: readonly string[], searchDays: number): Conversi
     unrepresentable: [
       ...dropped.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
       { what: 'search.daily_call_cap', detail: DROPPED },
+      { what: 'models.limits.day.turns', detail: TURNS_DROPPED },
+      { what: 'models.limits.month.turns', detail: TURNS_DROPPED },
     ],
     accounted: {
       [BUDGETS]: {

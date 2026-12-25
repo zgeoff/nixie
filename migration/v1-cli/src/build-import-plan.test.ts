@@ -462,7 +462,7 @@ test('it writes the starter rules first, then converts the models and the defini
   ]);
 });
 
-test("it drops v1's budgets and its limit on searches in a day, and names each one in the report", async () => {
+test("it drops v1's budgets and its limits on searches and turns, and names each one in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -484,6 +484,8 @@ test("it drops v1's budgets and its limit on searches in a day, and names each o
       'budgets.web.search-day',
       'budgets.web.search-month',
       'search.daily_call_cap',
+      'models.limits.day.turns',
+      'models.limits.month.turns',
     ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
   });
 });

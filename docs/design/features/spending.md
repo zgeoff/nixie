@@ -229,7 +229,8 @@ Nothing does. Each period starts from nothing, and what v1 charged stays behind.
 says that a cap belongs at the provider, and gives a line to each limit that it drops:
 
 - each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
-- the limit on searches in a day.
+- the limit on searches in a day;
+- the limits on turns, in a day and in a month.
 
 ## When something arrives in the middle
 
