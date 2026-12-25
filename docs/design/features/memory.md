@@ -361,7 +361,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
   nixie goes by the Unicode class of each sign. The same holds for a quote, a gist and a topic. The
   key is `tx.fingerprint` of the transcript's ID, cut to 12 characters. So each transcript has its
   own, and a block that is built again keeps its bytes.
-- **The index and the news keep one line for each fact,** in the same two parts.
+- **The index and the news keep one line for each fact,** in the same two parts, with its words in
+  quotes. A change to a pin shows the whole fact, so it is an element, and one more attribute says
+  what changed.
 - **`memory.recall` gives the exact words,** and marks those of the second part as text from
   outside, as the agent does for a web page. The assistant recalls a fact before it edits it, so an
   edit never saves the changed signs.
