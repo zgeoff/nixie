@@ -241,7 +241,7 @@ function collectRuleChangeParts(changes: readonly V1BlockRuleChange[]): readonly
       table: 'records',
       rows: changes.filter((change) => change.hasRule).length,
       reason:
-        "the list in a change to a rule of blocked places, because a forget of a place can't reach it; the record stays, and says who changed the rule and when",
+        'the list in a change to a rule of blocked places, which places alone keeps, so that a forget reaches it; the record stays, and says who changed the rule and when',
     },
     {
       table: 'records',
