@@ -105,7 +105,7 @@ test('it counts the time that a reply wakes from the attempt that sent the mail'
 
   const startedAtMs = ctx.clock.now();
 
-  void ctx.act('mail.send', {
+  void ctx.actInHome('mail.send', {
     to: ['sam@example.org'],
     subject: 'Saturday at 10',
     text: 'Does 10 suit you?',
@@ -115,8 +115,14 @@ test('it counts the time that a reply wakes from the attempt that sent the mail'
   // The attempt hears nothing for a minute, and the look after it finds the mail.
   await ctx.advance(80_000);
 
+  // The attempt can begin a step of the clock after the call.
+  const firstMs = startedAtMs + 3_600_000;
+
   expect(ctx.listNotices()).toMatchObject([
-    { kind: 'done', value: { replyWakesUntilMs: startedAtMs + 3_600_000 } },
+    {
+      kind: 'done',
+      value: { replyWakesUntilMs: expect.toBeWithin(firstMs, firstMs + 2001) },
+    },
   ]);
 });
 
@@ -141,15 +147,24 @@ test('it counts the time that a reply wakes from your answer when you alone can 
   invariant(card !== undefined, 'nixie asks whether it went');
 
   await ctx.advance(10 * 60_000, 60_000);
-
-  const answeredAtMs = ctx.clock.now();
-
   await ctx.act('kernel.answer', { questionID: card.id, choice: 'happened' });
-  await ctx.advance(1000);
 
-  expect(ctx.listNotices()).toMatchObject([
-    { kind: 'done', value: { replyWakesUntilMs: answeredAtMs + 3_600_000 } },
-  ]);
+  // More than an hour after the attempt, and less than one after your answer.
+  await ctx.advance(55 * 60_000, 60_000);
+
+  const listed = await ctx.listMail({ box: 'sent' });
+
+  const [mail] = listed.mails;
+
+  invariant(mail !== undefined, 'the mail is in the list');
+
+  const inReplyTo = `${mail.mailID}@mail.example`;
+
+  ctx.deliver({ inReplyTo });
+
+  await ctx.advance(20_000);
+
+  expect(ctx.state.seen).toHaveLength(1);
 });
 
 test('it wakes nobody for a reply once the wait that the result names is stopped', async () => {
@@ -527,7 +542,7 @@ test('it lets the caller go on after 10 seconds without an answer of the service
 
   const early = [...heard];
 
-  await ctx.advance(1000);
+  await ctx.advance(2000);
 
   await sending;
 
