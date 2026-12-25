@@ -74,17 +74,44 @@ test('it writes what a session does into the trail that nixie reads', async () =
   const trail = await ctx.service.readEvents(ctx.line, { cursor: 'g0', waitMs: 0 });
   const read = await ctx.service.read(ctx.line, sessionID, { prompt: false, turns: 0 });
 
-  expect({ trail, read }).toMatchObject({
+  const facts = { sessionID, atMs: 1_800_000_000_000 };
+
+  expect({ trail, read }).toStrictEqual({
     trail: {
+      kind: 'ok',
       value: {
+        cursor: 'g3',
         events: [
-          { kind: 'note', label: 'blocked', text: 'The tin is empty.' },
-          { kind: 'answered', messageRef: 'm1', text: 'The wide one.' },
-          { kind: 'touched' },
+          {
+            ...facts,
+            key: 'cloud.3f9a1c2e|d1',
+            kind: 'note',
+            label: 'blocked',
+            text: 'The tin is empty.',
+          },
+          {
+            ...facts,
+            key: 'cloud.3f9a1c2e|d2',
+            kind: 'answered',
+            messageRef: 'm1',
+            text: 'The wide one.',
+          },
+          { ...facts, key: 'cloud.3f9a1c2e|d3', kind: 'touched' },
         ],
       },
     },
-    read: { value: { state: 'waiting', question: 'Shall I buy paint?' } },
+    read: {
+      kind: 'ok',
+      value: {
+        target: 'studio/default',
+        name: 'Paint the shed',
+        state: 'waiting',
+        question: 'Shall I buy paint?',
+        lastReply: null,
+        prompt: null,
+        turns: [],
+      },
+    },
   });
 });
 
@@ -142,9 +169,9 @@ test('it makes the session of a start that it holds, and no other for the same s
 
   const again = await ctx.service.start(line, brief, 'start-1');
 
-  expect({ lost, again, sessions: ctx.api.list().length }).toMatchObject({
-    lost: { kind: 'unknown' },
-    again: { kind: 'ok', value: { state: 'running' } },
+  expect({ lost, again, sessions: ctx.api.list().length }).toStrictEqual({
+    lost: { kind: 'unknown', reason: 'connection_lost' },
+    again: { kind: 'ok', value: { sessionID: expect.any(String), state: 'running' } },
     sessions: 1,
   });
 });

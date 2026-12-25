@@ -10,12 +10,10 @@ import type {
   FakeATCFailure,
   FakeATCSession,
   FakeATCState,
+  FakeDaemonState,
 } from './fake-atc-state.ts';
 
 export interface FakeATCGatewayOptions {
-  // the major version of the contract the gateway serves
-  readonly major?: number;
-
   // Left out, the gateway takes any token.
   readonly token?: string;
   readonly daemons?: readonly string[];
@@ -40,8 +38,8 @@ export interface FakeATCGateway {
   // the next call of the procedure, such as `session.spawn`, answers this failure, once
   readonly failNext: (procedure: string, failure: FakeATCFailure) => void;
 
-  // how the gateway reports each daemon from now on
-  readonly setDaemonState: (daemonState: FakeATCState['daemonState']) => void;
+  // how the gateway reports a daemon, or each one, from now on
+  readonly setDaemonState: (daemonState: FakeDaemonState, name?: string) => void;
 
   // whether the gateway takes the token from now on
   readonly setTokenTaken: (isTaken: boolean) => void;
@@ -71,8 +69,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
     messages: new Map(),
     isTokenTaken: true,
     daemons: options.daemons ?? ['cloud'],
-    daemonState: 'up',
-    major: options.major ?? CONTRACT_MAJOR,
+    daemonStates: new Map(),
     nextID: 0,
     now: options.now ?? Date.now,
   };
@@ -86,13 +83,15 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         if (!call.context.isMajorMatching) {
           throw buildError(
             'protocol_mismatch',
-            `this gateway serves contract major ${state.major}`,
+            `this gateway serves contract major ${String(CONTRACT_MAJOR)}`,
           );
         }
 
         state.calls.push({ procedure, args: toArgs(call.input) });
 
-        const failure = state.failures.get(procedure)?.shift();
+        const failure = state.failures.get(procedure);
+
+        state.failures.delete(procedure);
 
         if (failure?.kind === 'code') {
           throw buildError(failure.code);
@@ -103,10 +102,6 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         }
 
         const answer = await call.next();
-
-        if (failure?.kind === 'lost') {
-          throw buildError('outcome_unknown');
-        }
 
         if (failure?.kind === 'held') {
           await new Promise<never>(() => {});
@@ -137,7 +132,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
 
     const result = await handler.handle(request, {
       prefix: '/rpc',
-      context: { isMajorMatching: major === String(state.major) },
+      context: { isMajorMatching: major === String(CONTRACT_MAJOR) },
     });
 
     return result.matched ? result.response : new Response(null, { status: 404 });
@@ -181,10 +176,12 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
       state.trail.push(...events);
     },
     failNext: (procedure, failure) => {
-      state.failures.set(procedure, [...(state.failures.get(procedure) ?? []), failure]);
+      state.failures.set(procedure, failure);
     },
-    setDaemonState: (daemonState) => {
-      state.daemonState = daemonState;
+    setDaemonState: (daemonState, name) => {
+      for (const daemon of name === undefined ? state.daemons : [name]) {
+        state.daemonStates.set(daemon, daemonState);
+      }
     },
     setTokenTaken: (isTaken) => {
       state.isTokenTaken = isTaken;
@@ -196,6 +193,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         state.messageKeys,
         state.failures,
         state.messages,
+        state.daemonStates,
       ];
 
       for (const map of kept) {
@@ -205,7 +203,6 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
       state.trail.length = 0;
       state.calls.length = 0;
       state.isTokenTaken = true;
-      state.daemonState = 'up';
     },
     stop: async () => {
       await server.stop(true);
@@ -223,13 +220,13 @@ function toArgs(input: unknown): Readonly<Record<string, unknown>> {
 function readHTTPFailure(state: FakeATCState, request: Request): number | null {
   const procedure = new URL(request.url).pathname.split('/').slice(2).join('.');
 
-  const failure = state.failures.get(procedure)?.[0];
+  const failure = state.failures.get(procedure);
 
   if (failure?.kind !== 'http') {
     return null;
   }
 
-  state.failures.get(procedure)?.shift();
+  state.failures.delete(procedure);
 
   return failure.status;
 }

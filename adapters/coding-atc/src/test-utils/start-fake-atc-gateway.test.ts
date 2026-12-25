@@ -18,8 +18,8 @@ test('it answers a fleet error with HTTP 500 and its code, as the atc gateway do
     body: JSON.stringify({ json: { session: 'no-such-session' } }),
   });
 
-  expect({ status: response.status, body: await response.json() }).toMatchObject({
+  expect({ status: response.status, body: await response.json() }).toStrictEqual({
     status: 500,
-    body: { json: { code: 'no_such_session' } },
+    body: { json: expect.objectContaining({ code: 'no_such_session' }) },
   });
 });

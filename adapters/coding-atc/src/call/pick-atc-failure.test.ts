@@ -53,15 +53,18 @@ test('#pickATCFailure gives the unknown outcome to a keyed call that a bad gatew
   });
 });
 
-test('#pickATCFailure gives the unknown outcome to a steer that a proxy answered with an error', () => {
-  const error = Object.assign(new Error('INTERNAL_SERVER_ERROR'), {
-    code: 'INTERNAL_SERVER_ERROR',
-    defined: false,
-    status: 500,
-  });
+test.each(['session.submit', 'session.kill'])(
+  '#pickATCFailure gives the unknown outcome to %s when a proxy answered with an error',
+  (procedure) => {
+    const error = Object.assign(new Error('INTERNAL_SERVER_ERROR'), {
+      code: 'INTERNAL_SERVER_ERROR',
+      defined: false,
+      status: 500,
+    });
 
-  expect(pickATCFailure(error, { procedure: 'session.submit', isKeyed: false })).toStrictEqual({
-    kind: 'unknown',
-    reason: 'gateway_failed',
-  });
-});
+    expect(pickATCFailure(error, { procedure, isKeyed: false })).toStrictEqual({
+      kind: 'unknown',
+      reason: 'gateway_failed',
+    });
+  },
+);

@@ -231,9 +231,21 @@ test('it reads a transcript of several pages, and none when no turn is asked for
   const none = await ctx.service.read(ctx.line, 'cloud.3f9a1c2e.a', { prompt: false, turns: 0 });
   const one = await ctx.service.read(ctx.line, 'cloud.3f9a1c2e.a', { prompt: false, turns: 1 });
 
-  expect({ none, one, procedures: ctx.listProcedures() }).toMatchObject({
-    none: { value: { turns: [], prompt: null } },
-    one: { value: { turns: [{ user: 'row 448', assistant: 'row 449', tools: [] }] } },
+  const facts = {
+    target: 'cloud/cloud',
+    name: 'cloud.3f9a1c2e.a',
+    state: 'running' as const,
+    question: null,
+    lastReply: null,
+    prompt: null,
+  };
+
+  expect({ none, one, procedures: ctx.listProcedures() }).toStrictEqual({
+    none: { kind: 'ok', value: { ...facts, turns: [] } },
+    one: {
+      kind: 'ok',
+      value: { ...facts, turns: [{ user: 'row 448', assistant: 'row 449', tools: [] }] },
+    },
     procedures: ['session.get', 'session.get', 'session.read', 'session.read', 'session.read'],
   });
 });
@@ -245,7 +257,18 @@ test('it gives no turns for an agent that keeps no transcript', async () => {
 
   const reply = await ctx.service.read(ctx.line, 'cloud.3f9a1c2e.a', { prompt: false, turns: 2 });
 
-  expect(reply).toMatchObject({ kind: 'ok', value: { turns: null } });
+  expect(reply).toStrictEqual({
+    kind: 'ok',
+    value: {
+      target: 'cloud/cloud',
+      name: 'cloud.3f9a1c2e.a',
+      state: 'running',
+      question: null,
+      lastReply: null,
+      prompt: null,
+      turns: null,
+    },
+  });
 });
 
 test('it says that a session is missing', async () => {
@@ -391,8 +414,21 @@ test.each([
 
   const reply = await ctx.service.readEvents(ctx.line, { cursor: 'g0', waitMs: 0 });
 
-  expect(reply).toMatchObject({
-    value: { events: [{ text: 'The first words\n[the coding service cut this text]' }] },
+  expect(reply).toStrictEqual({
+    kind: 'ok',
+    value: {
+      cursor: 'g1',
+      events: [
+        {
+          key: 'cloud.3f9a1c2e|d1',
+          sessionID: 'cloud.3f9a1c2e.a',
+          atMs: 1,
+          kind: 'answered',
+          messageRef: 'm1',
+          text: 'The first words\n[the coding service cut this text]',
+        },
+      ],
+    },
   });
 });
 
@@ -407,7 +443,15 @@ test('it reads on past a page that names no session', async () => {
 
   const reply = await ctx.service.readEvents(ctx.line, { cursor: 'g0', waitMs: 0 });
 
-  expect(reply).toMatchObject({ value: { cursor: 'g206', events: [{ kind: 'touched' }] } });
+  expect(reply).toStrictEqual({
+    kind: 'ok',
+    value: {
+      cursor: 'g206',
+      events: [
+        { key: 'cloud.3f9a1c2e|d206', sessionID: 'cloud.3f9a1c2e.a', atMs: 2, kind: 'touched' },
+      ],
+    },
+  });
 });
 
 test('it waits for the next event, and gives an empty page when none comes', async () => {
@@ -419,9 +463,64 @@ test('it waits for the next event, and gives an empty page when none comes', asy
   const first = await reading;
   const next = await ctx.service.readEvents(ctx.line, { cursor: 'g1', waitMs: 20 });
 
-  expect({ first, next }).toMatchObject({
-    first: { value: { cursor: 'g1', events: [{ kind: 'touched' }] } },
-    next: { value: { cursor: 'g1', events: [] } },
+  expect({ first, next }).toStrictEqual({
+    first: {
+      kind: 'ok',
+      value: {
+        cursor: 'g1',
+        events: [
+          { key: 'cloud.3f9a1c2e|d1', sessionID: 'cloud.3f9a1c2e.a', atMs: 2, kind: 'touched' },
+        ],
+      },
+    },
+    next: { kind: 'ok', value: { cursor: 'g1', events: [] } },
+  });
+});
+
+test('it gives no page when the key is refused while a note is read', async () => {
+  const ctx = setupTest();
+
+  ctx.gateway.failNext('note.get', { kind: 'http', status: 401 });
+
+  ctx.gateway.emit({
+    session: 'cloud.3f9a1c2e.a',
+    kind: 'note',
+    at: 1,
+    detail: 'The',
+    label: 'blocked',
+  });
+
+  const reply = await ctx.service.readEvents(ctx.line, { cursor: 'g0', waitMs: 0 });
+
+  expect(reply).toStrictEqual({ kind: 'key-refused', reason: 'it does not take this key' });
+});
+
+test('it takes the end of the trail as the newest place, past the events that one page left out', async () => {
+  const ctx = setupTest();
+  const asked: string[] = [];
+  const rest = { events: [], unavailable: [], started: [], truncated: [] };
+
+  const pages = [
+    { ...rest, cursor: 'behind', more: true },
+    { ...rest, cursor: 'newest', more: false },
+  ];
+
+  const line: ServiceLine = {
+    ...ctx.line,
+    network: {
+      fetch: (_url, init) => {
+        asked.push(String(init?.body));
+
+        return Promise.resolve(Response.json({ json: pages[asked.length - 1] }));
+      },
+    },
+  };
+
+  const reply = await ctx.service.readCursor(line);
+
+  expect({ reply, asked: asked.map((body): unknown => JSON.parse(body)) }).toStrictEqual({
+    reply: { kind: 'ok', value: 'newest' },
+    asked: [{ json: { limit: 200 } }, { json: { cursor: 'behind', limit: 200 } }],
   });
 });
 

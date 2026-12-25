@@ -1,29 +1,36 @@
-import { SendRefusedError } from '@heynixie/kernel';
 import type { ATCFleet } from '../call/connect-atc.ts';
-import type { TrailEvent } from '../types.ts';
+import { runATCCall } from '../call/run-atc-call.ts';
+import type { Reply, TrailEvent } from '../types.ts';
 
 // The whole text of a note or an answer. The trail holds a preview alone. When atc cut the text that it
-// keeps, or can't read it, this is the preview with a last line that says so.
+// keeps, or can't read it, this is the preview with a last line that says so. A refused key is no
+// answer about the text, so the event is read again under the next key.
 export async function readEventText(
   atc: ATCFleet,
   event: TrailEvent,
   signal: AbortSignal,
-): Promise<string> {
-  const preview = `${event.detail ?? ''}\n[the coding service cut this text]`;
+): Promise<Reply<string>> {
+  const read =
+    event.kind === 'note'
+      ? await runATCCall(() => atc.note.get({ note: event.note ?? event.cursor }, { signal }), {
+          procedure: 'note.get',
+          isKeyed: false,
+        })
+      : await runATCCall(
+          () => atc.answer.get({ answer: event.answer ?? event.cursor }, { signal }),
+          { procedure: 'answer.get', isKeyed: false },
+        );
 
-  try {
-    const read =
-      event.kind === 'note'
-        ? await atc.note.get({ note: event.note ?? event.cursor }, { signal })
-        : await atc.answer.get({ answer: event.answer ?? event.cursor }, { signal });
+  signal.throwIfAborted();
 
-    return read.complete ? read.text : preview;
-  } catch (error) {
-    // The work ended, or nixie's network let nothing out, so the event is read again later.
-    if (signal.aborted || error instanceof SendRefusedError) {
-      throw error;
-    }
-
-    return preview;
+  if (read.kind === 'key-refused') {
+    return read;
   }
+
+  const text =
+    read.kind === 'ok' && read.value.complete
+      ? read.value.text
+      : `${event.detail ?? ''}\n[the coding service cut this text]`;
+
+  return { kind: 'ok', value: text };
 }

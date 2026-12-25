@@ -1,5 +1,5 @@
 import type { Failure } from '../types.ts';
-import { pickATCReply } from './pick-atc-reply.ts';
+import { isUnkeyedAct, pickATCReply } from './pick-atc-reply.ts';
 
 // What is known about a call that threw.
 export interface ThrownCall {
@@ -9,10 +9,6 @@ export interface ThrownCall {
   // It sent a key that makes a repeat safe.
   readonly isKeyed: boolean;
 }
-
-// A line typed into a session may have reached the terminal when a proxy answers with an error, and
-// the call has no key to make a repeat safe, so its failure is never a refusal.
-const TYPING_PROCEDURE = 'session.submit';
 
 // atc's own errors keep their code. The client itself names an HTTP status in capitals. Anything else
 // came from the network, after the request may have left.
@@ -31,8 +27,9 @@ export function pickATCFailure(error: unknown, call: ThrownCall): Failure {
     return { kind: 'refused', canClear: false, reason: 'forbidden' };
   }
 
+  // A proxy can answer with an error after the gateway did what the call asked.
   if (code === code.toUpperCase()) {
-    return call.isKeyed || call.procedure === TYPING_PROCEDURE
+    return call.isKeyed || isUnkeyedAct(call.procedure)
       ? { kind: 'unknown', reason: 'gateway_failed' }
       : { kind: 'refused', canClear: true, reason: 'gateway_failed' };
   }

@@ -142,11 +142,32 @@ export function createATCCoding(options: ATCCodingOptions): ATCCoding {
 }
 
 const READ_EVENTS = { procedure: 'events.read', isKeyed: false } as const;
+const PAGE_EVENTS = 200;
 
+// The first page holds the newest events of each daemon. What doesn't fit on it still lies ahead of its
+// cursor, so the newest place is the end of the last page.
 async function readCursor(line: ServiceLine): Promise<Reply<string>> {
-  const page = await runATCCall(() => connectATC(line).events.read({ limit: 1 }), READ_EVENTS);
+  const atc = connectATC(line);
+  let from: { readonly cursor?: string } = {};
 
-  return page.kind === 'ok' ? { kind: 'ok', value: page.value.cursor } : page;
+  for (;;) {
+    const place = from;
+
+    const page = await runATCCall(
+      () => atc.events.read({ ...place, limit: PAGE_EVENTS }),
+      READ_EVENTS,
+    );
+
+    if (page.kind !== 'ok') {
+      return page;
+    }
+
+    if (!page.value.more) {
+      return { kind: 'ok', value: page.value.cursor };
+    }
+
+    from = { cursor: page.value.cursor };
+  }
 }
 
 async function startSession(
@@ -278,8 +299,6 @@ async function readCreatedAtMs(atc: ATCFleet, sessionID: string): Promise<number
   return read.kind === 'ok' ? read.value.session.createdAt : null;
 }
 
-const PAGE_EVENTS = 200;
-
 async function readEvents(line: ServiceLine, options: TrailOptions): Promise<Reply<TrailPage>> {
   const atc = connectATC(line);
   let cursor = options.cursor;
@@ -295,10 +314,14 @@ async function readEvents(line: ServiceLine, options: TrailOptions): Promise<Rep
 
     const events = await readSessionEvents(atc, page.value.events, line.signal);
 
+    if (events.kind !== 'ok') {
+      return events;
+    }
+
     cursor = page.value.cursor;
 
-    if (events.length > 0 || !page.value.more) {
-      return { kind: 'ok', value: { cursor, events } };
+    if (events.value.length > 0 || !page.value.more) {
+      return { kind: 'ok', value: { cursor, events: events.value } };
     }
   }
 }

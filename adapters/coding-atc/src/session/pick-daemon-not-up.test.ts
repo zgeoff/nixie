@@ -18,6 +18,14 @@ test.each([
     reply: { kind: 'refused', canClear: false, reason: 'daemon_missing' },
   },
   {
+    title: 'one of its machines is up',
+    daemons: [
+      { name: 'studio', state: 'down' },
+      { name: 'attic', state: 'up' },
+    ],
+    reply: null,
+  },
+  {
     title: 'a daemon that nixie does not use is down',
     daemons: [
       { name: 'studio', state: 'up' },
@@ -29,7 +37,7 @@ test.each([
   expect(
     pickDaemonNotUp(row.daemons, [
       { daemon: 'studio', targetID: 'default' },
-      { daemon: 'studio', targetID: 'bench' },
+      { daemon: 'attic', targetID: 'bench' },
     ]),
   ).toStrictEqual(row.reply);
 });

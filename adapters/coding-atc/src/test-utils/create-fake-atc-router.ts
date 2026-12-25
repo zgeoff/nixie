@@ -21,9 +21,7 @@ export function createFakeATCRouter(state: FakeATCState) {
     answer: { get: os.answer.get.handler((call) => readAnswer(state, call.input.answer)) },
     events: {
       read: os.events.read.handler((call) => readEvents(state, call.input)),
-      stream: os.events.stream.handler((call) =>
-        streamEvents(state, call.input.cursor, call.signal),
-      ),
+      stream: os.events.stream.handler(refuseUnimplemented),
     },
     session: {
       list: os.session.list.handler(() => ({
@@ -200,31 +198,6 @@ function toTrailEvent(event: FakeATCEvent, index: number) {
   };
 }
 
-async function* streamEvents(
-  state: FakeATCState,
-  cursor: string | undefined,
-  signal?: AbortSignal,
-) {
-  let index = cursor === undefined ? state.trail.length : Number(cursor.slice(1));
-
-  for (;;) {
-    if (signal?.aborted === true) {
-      return;
-    }
-
-    const event = state.trail[index];
-
-    if (event === undefined) {
-      await Bun.sleep(5);
-
-      continue;
-    }
-
-    yield { kind: 'event' as const, event: toTrailEvent(event, index) };
-    index += 1;
-  }
-}
-
 function toEntry(session: FakeATCSession) {
   return {
     id: toGatewaySessionID(session.id),
@@ -252,11 +225,11 @@ function toEntry(session: FakeATCSession) {
 }
 
 function listDaemons(state: FakeATCState) {
-  const daemonState = state.daemonState;
+  return state.daemons.flatMap((name) => {
+    const daemonState = state.daemonStates.get(name) ?? 'up';
 
-  return daemonState === 'missing'
-    ? []
-    : state.daemons.map((name) => ({ name, state: daemonState }));
+    return daemonState === 'missing' ? [] : [{ name, state: daemonState }];
+  });
 }
 
 function findSession(state: FakeATCState, id: string): FakeATCSession {

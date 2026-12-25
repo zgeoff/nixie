@@ -1,6 +1,6 @@
 import { startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import type { FakeATCGateway, FakeATCSession } from '@heynixie/coding-atc/test-utils';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import type { z } from 'zod';
 import type { controlRoutes } from './control-routes.ts';
 
@@ -131,7 +131,8 @@ function toShownState(session: GatewayState): string {
     .with({ state: 'blocked' }, () => 'waiting')
     .with({ state: 'exited', harness: 'suspended' }, () => 'gone')
     .with({ state: 'exited' }, () => 'ended')
-    .otherwise(() => 'idle');
+    .with({ state: P.union('idle', 'done', 'error') }, () => 'idle')
+    .exhaustive();
 }
 
 // Each text once, though nixie may send a message again under its key.
