@@ -35,14 +35,17 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
     },
     start: () =>
       cache.subscribe((event) => {
-        if (event.type !== 'observerRemoved' || !isLeftOld(event.query)) {
+        const query =
+          event.type === 'observerRemoved' ? cache.get(event.query.queryHash) : undefined;
+
+        if (query === undefined || !isLeftOld(query)) {
           return;
         }
 
         // The next page may show the same read, and takes it over within this turn.
         queueMicrotask(() => {
-          if (isLeftOld(event.query)) {
-            cache.remove(event.query);
+          if (isLeftOld(query)) {
+            cache.remove(query);
           }
         });
       }),
