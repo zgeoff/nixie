@@ -43,12 +43,13 @@ export function buildLockEntry(kit: VaultKit, plan: VaultPlan) {
 
       const entry = found.entry;
 
+      // first, for a sign-up that waits its turn, as an edit does
+      await writeEntryChange(tx, entry, { refs: entry.refs });
+
       await plan.secrets.lock(tx, [
         ...entry.refs,
         ...(entry.nextRef === null ? [] : [entry.nextRef]),
       ]);
-
-      await writeEntryChange(tx, entry, { refs: entry.refs });
 
       await tx.withdrawQuestions({ type: ENTRY_SUBJECT_TYPE, id: entry.entryID });
 

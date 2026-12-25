@@ -95,13 +95,15 @@ export function buildEditEntry(kit: VaultKit, plan: VaultPlan) {
       const [ref] = entry.refs;
       let warning: string | null = null;
 
+      // First, because a new password ends a sign-up that waits its turn, and that one removes the
+      // entry unless it changed.
+      await writeEntryChange(tx, entry, { groupID: input.groupID ?? entry.groupID });
+
       if (input.password !== undefined && ref !== undefined) {
         const kept = await plan.secrets.put(tx, { ref, value: input.password });
 
         warning = pickWarning(kept.isTooShortToScrub);
       }
-
-      await writeEntryChange(tx, entry, { groupID: input.groupID ?? entry.groupID });
 
       await tx.withdrawQuestions({ type: ENTRY_SUBJECT_TYPE, id: entry.entryID });
 

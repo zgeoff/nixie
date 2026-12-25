@@ -120,7 +120,8 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
             ? outcome.kind !== 'done' && outcome.mayHaveGone !== true
             : sent.kind === 'unsent';
 
-        if (isUnsent && entry !== null) {
+        // one that you changed meanwhile stays
+        if (isUnsent && entry?.version === intent.version) {
           await writeEntryEnd(tx, plan, entry, { old: 'dropped' });
         }
 
