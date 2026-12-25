@@ -45,7 +45,7 @@ test('it reads the tasks again as a coding session changes, because its row stan
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
   // The page of the conversation hears of each erase itself, and the computer's shows a live picture.
   // None of the others shows words that a forget can take: they hold browsers, amounts, settings,
-  // marks and how nixie's parts are.
+  // marks, how nixie's parts are, and tool servers, which you disconnect instead.
   const exempt = new Set<string>([
     'conversation.read',
     'computer.watch',
@@ -60,6 +60,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'images.read-settings',
     'mail.connect',
     'mail.read-mailbox',
+    'mcp.list-servers',
     'models.read',
     'models.read-sign-in',
     'notifications.read',

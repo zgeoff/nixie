@@ -131,6 +131,8 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
+    listServers: () =>
+      nixie.host.capability(nixie.actors.owner, ['mcp.list-servers']).act('mcp.list-servers', {}),
     readCallsSettings: async () => {
       const read = await nixie.you.act('calls.read', {});
 
@@ -499,8 +501,33 @@ test('it writes the starter rules first, then converts the models and the defini
     'tasks',
     'coding',
     'rules',
+    'mcp',
     'screens',
   ]);
+});
+
+test('it brings a v1 tool server with your description of it, which then waits for you to sign in', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.servers).toStrictEqual([{ name: 'orchard', about: 'Counts the trees.' }]);
+
+  const listed = await ctx.listServers();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      servers: [
+        {
+          name: 'orchard',
+          about: 'Counts the trees.',
+          url: 'https://orchard.example/mcp',
+          access: 'needs-sign-in',
+          signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
+          tools: null,
+        },
+      ],
+    },
+  });
 });
 
 test("it drops v1's budgets and its limits on searches and turns, and names each one in the report", async () => {
@@ -2117,6 +2144,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'mail.forget',
     'mail.read-mailbox',
     'mail.reply',
+    'mcp.connect',
+    'mcp.disconnect',
+    'mcp.find-sign-in',
+    'mcp.list-servers',
+    'mcp.sign-in',
     'memory.context',
     'memory.forget',
     'memory.list',

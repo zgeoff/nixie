@@ -1,10 +1,10 @@
 import type { NixieEnvSettings } from '../types.ts';
 
-type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mappings';
+type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mapping' | 'mappings';
 
 export interface ConfigSetting {
-  // What the settings file holds for it. The variable holds a list split on commas, and mappings as
-  // JSON.
+  // What the settings file holds for it. The variable holds a list split on commas, and one mapping or
+  // a list of them as JSON.
   readonly shape: SettingShape;
 
   // What an editor shows beside the key.
@@ -408,6 +408,20 @@ export const CONFIG_SETTINGS = {
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
+  },
+  NIXIE_MCP_LISTING_TIMEOUT_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds a tool server may take to list its tools. 10 by default.',
+  },
+  NIXIE_MCP_RESULT_TEXT_CHARS: {
+    shape: 'integer',
+    about:
+      "The most characters nixie keeps of the text a server's tool answers. 100000 by default.",
+  },
+  NIXIE_MCP_TOOL_OVERRIDES: {
+    shape: 'mapping',
+    about:
+      'What you correct of the tools of your servers, by the name of each, such as garden.water.',
   },
   NIXIE_NOTICE_PRESENCE_SECONDS: {
     shape: 'integer',

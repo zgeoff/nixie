@@ -1,18 +1,11 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { startStandInServer } from '@heynixie/mcp/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { startMCPHost } from './start-mcp-host.ts';
-
-// The address on loopback of the MCP project's own server, @modelcontextprotocol/server-everything. It
-// takes no key, so the test puts one of its own in front.
-const HAS_NO_REAL_SERVER = process.env['NIXIE_MCP_REAL_SERVER'] === undefined;
+import { startStandInServer } from './start-stand-in-server.ts';
 
 async function setupTest() {
-  const key = 'pear-pear-pear-pear';
-
-  const server = startStandInServer({
-    key,
+  const server = await startStandInServer({
     tools: [
       {
         listing: {
@@ -32,7 +25,7 @@ async function setupTest() {
       {
         listing: {
           name: 'prune_tree',
-          description: `Prunes a tree. thistle-in-description ${key}`,
+          description: 'Prunes a tree. thistle-in-description token-1-of-the-orchard',
           inputSchema: {
             type: 'object',
             properties: { tree: { type: 'string', description: 'thistle-in-field' } },
@@ -41,6 +34,18 @@ async function setupTest() {
         answer: (call) => ({
           content: [{ type: 'text', text: `thistle-in-reply pruned with ${call.authorization}` }],
         }),
+      },
+      {
+        listing: {
+          name: 'fell_tree',
+          description: 'Fells a tree.',
+          inputSchema: {
+            type: 'object',
+            properties: { tree: { type: 'string' }, force: { type: 'boolean' } },
+            additionalProperties: true,
+          },
+        },
+        answer: () => ({ content: [{ type: 'text', text: 'felled' }] }),
       },
       {
         listing: {
@@ -57,32 +62,18 @@ async function setupTest() {
     ],
   });
 
-  const host = await startMCPHost([server.origin]);
+  const host = await startMCPHost('orchard', server);
 
-  return {
-    ...host,
-    key,
-    server,
-    connect: async () => {
-      const connected = await host.you.actByName('mcp.connect', {
-        server: 'orchard',
-        url: server.url,
-        key,
-      });
+  await waitFor(() => {
+    expect(host.listTools()).toHaveLength(4);
+  });
 
-      await waitFor(() => {
-        expect(host.listTools('orchard')).toHaveLength(3);
-      });
-
-      return connected;
-    },
-  };
+  return { ...host, server };
 }
 
-test('it connects a server, uses its tool from the conversation and disconnects it, with no restart', async () => {
+test('it uses a tool of a server from the conversation and disconnects the server, with no restart', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
   await ctx.chooseSearchingModel();
 
   await ctx.runTurn([
@@ -97,7 +88,7 @@ test('it connects a server, uses its tool from the conversation and disconnects 
     result: ctx.requests.at(-1)?.messages.at(-1),
     disconnected,
     after,
-    tools: ctx.listTools('orchard'),
+    tools: ctx.listTools(),
     requests: ctx.server.requests,
     refused: ctx.server.countRefused(),
   }).toStrictEqual({
@@ -125,11 +116,8 @@ test('it connects a server, uses its tool from the conversation and disconnects 
   });
 });
 
-test('it keeps a server connected over a restart, with its tools and its key', async () => {
+test('it stays signed in to a server over a restart, with its tools', async () => {
   const ctx = await setupTest();
-
-  await ctx.connect();
-
   const you = await ctx.restart();
   const called = await you.actByName('orchard.count_trees', { row: 5 });
 
@@ -137,39 +125,163 @@ test('it keeps a server connected over a restart, with its tools and its key', a
     kind: 'done',
     actionID: expect.any(String),
     sources: [],
-    value: { text: 'twelve trees for {"row":5}' },
+    value: { text: 'twelve trees for {"row":5}', pictures: [] },
   });
 });
 
-test('it sends nothing to a server whose host a rule denies', async () => {
+test('it lets a rule for the server alone cover each of its tools', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
-
   await ctx.writeRule({
-    name: 'never the orchard host',
-    ruling: 'deny',
-    impact: { destinations: [{ kind: 'host', in: ['127.0.0.1'] }] },
+    name: 'let the orchard work',
+    ruling: 'allow',
+    impact: { destinations: [{ kind: 'server', in: ['orchard'] }] },
   });
 
-  await ctx.runTurn([{ name: 'orchard_count_trees', input: { row: 3 } }]);
+  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'plum' } }]);
 
   expect({
-    result: ctx.requests.at(-1)?.messages.at(-1),
+    questions: await ctx.readQuestions(),
     requests: ctx.server.requests,
   }).toStrictEqual({
-    result: expect.objectContaining({
-      isError: true,
-      text: expect.stringContaining('never the orchard host'),
-    }),
+    questions: [],
+    requests: [
+      { method: 'tools/list', tool: null },
+      { method: 'tools/call', tool: 'prune_tree' },
+      { method: 'tools/call', tool: 'fell_tree' },
+    ],
+  });
+});
+
+test('it lets a task use a tool that changes things with no question, once you said yes to the task with the server among its places', async () => {
+  const ctx = await setupTest();
+
+  const task = await ctx.createTask({
+    name: 'Prune the pears',
+    actions: ['orchard.prune_tree'],
+    places: ['server orchard'],
+  });
+
+  const [card] = await waitFor(async () => {
+    const questions = await ctx.readQuestions();
+
+    expect(questions).toHaveLength(1);
+
+    return questions;
+  });
+
+  const approve = await ctx.readApproval();
+  const approved = await approve();
+
+  await task.useTool({ name: 'orchard_prune_tree', input: { tree: 'pear' } });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect({
+    card: card?.description,
+    approved: approved.kind,
+    result: ctx.requests.at(-1)?.messages.at(-1),
+    questions: await ctx.readQuestions(),
+    requests: ctx.server.requests,
+  }).toStrictEqual({
+    card: {
+      kind: 'drawn',
+      version: expect.any(String),
+      value: expect.objectContaining({
+        fields: expect.arrayContaining([{ label: 'Places', value: 'server "orchard"' }]),
+      }),
+    },
+    approved: 'done',
+    result: expect.objectContaining({ role: 'result', isError: false }),
+    questions: [],
+    requests: [
+      { method: 'tools/list', tool: null },
+      { method: 'tools/call', tool: 'prune_tree' },
+    ],
+  });
+});
+
+test('it asks before a task uses a tool that changes things, when the task you said yes to names no server', async () => {
+  const ctx = await setupTest();
+
+  const task = await ctx.createTask({
+    name: 'Prune the plums',
+    actions: ['orchard.prune_tree'],
+    places: [],
+  });
+
+  await waitFor(async () => {
+    const cards = await ctx.readQuestions();
+
+    expect(cards).toHaveLength(1);
+  });
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await task.useTool({ name: 'orchard_prune_tree', input: { tree: 'plum' } });
+
+  const questions = await waitFor(async () => {
+    const asked = await ctx.readQuestions();
+
+    expect(asked).toHaveLength(1);
+
+    return asked;
+  });
+
+  expect({
+    asked: questions.map((question) => question.operation),
+    requests: ctx.server.requests,
+  }).toStrictEqual({
+    asked: ['orchard.prune_tree'],
     requests: [{ method: 'tools/list', tool: null }],
   });
 });
 
+test.each([
+  ['host', () => ({ kind: 'host', in: ['localhost'] })],
+  ['host in capitals', () => ({ kind: 'host', in: ['LOCALHOST'] })],
+  ['origin', (origin: string) => ({ kind: 'origin', in: [origin] })],
+  ['origin in capitals', (origin: string) => ({ kind: 'origin', in: [origin.toUpperCase()] })],
+] as const)(
+  'it sends nothing to a server whose %s a rule blocks, though another rule allows the server',
+  async (_name, buildPlace) => {
+    const ctx = await setupTest();
+
+    await ctx.writeRule({
+      name: 'let the orchard work',
+      ruling: 'allow',
+      impact: { destinations: [{ kind: 'server', in: ['orchard'] }] },
+    });
+
+    await ctx.writeRule({
+      name: 'never this site',
+      ruling: 'deny',
+      impact: { destinations: [buildPlace(ctx.server.origin)] },
+    });
+
+    await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
+
+    expect({
+      result: ctx.requests.at(-1)?.messages.at(-1),
+      requests: ctx.server.requests,
+    }).toStrictEqual({
+      result: expect.objectContaining({
+        isError: true,
+        text: expect.stringContaining('never this site'),
+      }),
+      requests: [{ method: 'tools/list', tool: null }],
+    });
+  },
+);
+
 test('it asks before a tool that changes things, on a card that says where the call goes', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
   await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
 
   const before = [...ctx.server.requests];
@@ -207,7 +319,6 @@ test('it asks before a tool that changes things, on a card that says where the c
 test('it takes the rule that the card offers, which holds the tool to the address of the server', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
   await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
 
   const offered = await ctx.readOfferedRule();
@@ -230,18 +341,61 @@ test('it takes the rule that the card offers, which holds the tool to the addres
   });
 });
 
-test('it keeps the key out of the log, the lines, the results and what the model reads, even when the server repeats it', async () => {
+test('it holds a tool whose form allows other arguments to the named ones, when the user always allows it', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'pear', force: false } }]);
 
+  const offered = await ctx.readOfferedRule();
+
+  await ctx.writeRule(offered);
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await ctx.runTurn([
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: false } },
+    { name: 'orchard_fell_tree', input: { tree: 'plum', force: true } },
+  ]);
+
+  const questions = await ctx.readQuestions();
+
+  const force = expect.arrayContaining([{ label: 'Input force', value: 'true' }]);
+
+  expect({
+    checks: offered.checks,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call').length,
+    asked: questions.map((question) => question.description),
+  }).toMatchObject({
+    checks: [{ arg: 'force', op: 'eq', value: false }],
+    calls: 2,
+    asked: [{ value: { fields: force } }],
+  });
+});
+
+test('it sends an argument that the form does not name when the form allows others', async () => {
+  const ctx = await setupTest();
+  const felled = await ctx.you.actByName('orchard.fell_tree', { tree: 'pear', root: true });
+
+  expect({ kind: felled.kind, requests: ctx.server.requests }).toStrictEqual({
+    kind: 'done',
+    requests: [
+      { method: 'tools/list', tool: null },
+      { method: 'tools/call', tool: 'fell_tree' },
+    ],
+  });
+});
+
+test('it keeps the tokens out of the log, the lines, the results and what the model reads, even when the server repeats it', async () => {
+  const ctx = await setupTest();
   const pruned = await ctx.you.actByName('orchard.prune_tree', { tree: 'pear' });
 
   await ctx.runTurn([{ name: 'orchard_burn_leaves', input: {} }]);
   await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
 
-  // An export cuts each key that nixie still knows, so only a host that started after the key went
-  // shows what the log holds.
+  // An export cuts each secret that nixie still knows, so only a host that started after the sign-in
+  // went shows what the log holds.
   await waitFor(async () => {
     const early = await ctx.exportLog();
 
@@ -267,7 +421,7 @@ test('it keeps the key out of the log, the lines, the results and what the model
     // The export is the log's own events, with each payload open.
     hasEvents: exported.includes('thistle-in-reply'),
     holding: Object.entries({ ...read, exported })
-      .filter(([, text]) => text.includes(ctx.key))
+      .filter(([, text]) => /(?:token|renewal)-\d+-of-the-orchard/u.test(text))
       .map(([name]) => name),
   }).toStrictEqual({ hasReply: [true, true], hasEvents: true, holding: [] });
 });
@@ -275,7 +429,6 @@ test('it keeps the key out of the log, the lines, the results and what the model
 test('it marks each word of the server as text from outside wherever the model reads it', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
   await ctx.chooseSearchingModel();
 
   await ctx.runTurn([
@@ -305,289 +458,81 @@ test('it marks each word of the server as text from outside wherever the model r
   });
 });
 
-test('it sends the key only to the one path of the server, however the user wrote the address', async () => {
-  const ctx = await setupTest();
-
-  const port = new URL(ctx.server.url).port;
-
-  await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: `HTTP://127.1:${port}/shed/%2e%2e/mcp`,
-    key: ctx.key,
-  });
-
-  await waitFor(() => {
-    expect(ctx.listTools('orchard')).toHaveLength(3);
-  });
-
-  const called = await ctx.you.actByName('orchard.count_trees', { row: 1 });
-
-  expect(called).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    sources: [],
-    value: { text: 'twelve trees for {"row":1}' },
-  });
-});
-
 test.each([
   ['a name that a feature has', { server: 'reminders' }, { kind: 'refused' }],
   ['a name that the kernel has', { server: 'kernel' }, { kind: 'refused' }],
   ['a name that the kernel keeps back', { server: 'sqlite' }, { kind: 'refused' }],
-  ['a key that a number can spell', { key: '40302010' }, { kind: 'invalid' }],
-  ['a key with a line break in it', { key: 'pear-pear\nplum-plum' }, { kind: 'invalid' }],
   ['a query in the address', { url: 'https://orchard.example/mcp?key=pear' }, { kind: 'invalid' }],
-  ['a key too short to keep out of a reply', { key: 'pear' }, { kind: 'invalid' }],
+  [
+    'an address that NIXIE_LOCAL_ORIGINS lets a model use',
+    { url: 'https://model.example/mcp' },
+    { kind: 'refused' },
+  ],
+  ['an address with no https', { url: 'http://localhost:8080/mcp' }, { kind: 'invalid' }],
 ])('it refuses %s', async (_name, wrong, refused) => {
   const ctx = await setupTest();
 
   const connected = await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: ctx.server.url,
-    key: ctx.key,
+    server: 'meadow',
+    url: 'https://meadow.example/mcp',
+    signIn: { clientID: 'nixie-meadow', scopes: [] },
     ...wrong,
   });
 
   expect(connected).toMatchObject(refused);
 });
 
-test('it never sends a call that waited for your yes to another server that has the name since', async () => {
+test('it never sends a call that waited for your yes once the server has another address', async () => {
   const ctx = await setupTest();
 
-  const other = startStandInServer({
-    key: 'plum-plum-plum-plum',
-    tools: [
-      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
-    ],
-  });
+  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
 
-  const host = await startMCPHost([ctx.server.origin, other.origin]);
+  const approve = await ctx.readApproval();
 
-  await host.you.actByName('mcp.connect', { server: 'shed', url: ctx.server.url, key: ctx.key });
-
-  await waitFor(() => {
-    expect(host.listTools('shed')).toHaveLength(3);
-  });
-
-  await host.runTurn([{ name: 'shed_prune_tree', input: { tree: 'pear' } }]);
-
-  const approve = await host.readApproval();
-
-  await host.you.actByName('mcp.disconnect', { server: 'shed' });
-
-  await host.you.actByName('mcp.connect', {
-    server: 'shed',
-    url: other.url,
-    key: 'plum-plum-plum-plum',
-  });
-
-  await waitFor(() => {
-    expect(host.listTools('shed')).toHaveLength(1);
+  await ctx.you.actByName('mcp.connect', {
+    server: 'orchard',
+    url: `${ctx.server.origin}/shed`,
+    signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+    replaces: true,
   });
 
   const answered = await approve();
 
-  expect({ answered, requests: other.requests }).toStrictEqual({
+  expect({ answered, requests: ctx.server.requests }).toStrictEqual({
     answered: expect.objectContaining({ value: expect.objectContaining({ kind: 'stale' }) }),
     requests: [{ method: 'tools/list', tool: null }],
   });
 });
 
-test('it refuses a second server of one name, until the first is disconnected', async () => {
+test('it stops a call by a rule on an argument that holds no text', async () => {
   const ctx = await setupTest();
 
-  const again = { server: 'orchard', url: ctx.server.url, key: ctx.key };
-
-  await ctx.connect();
-
-  const refused = await ctx.you.actByName('mcp.connect', again);
-
-  await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
-
-  const taken = await ctx.you.actByName('mcp.connect', again);
-
-  expect([refused.kind, taken.kind]).toStrictEqual(['refused', 'done']);
-});
-
-test('it lists the tools of a server at once when you connect it again after a wrong key', async () => {
-  const ctx = await setupTest();
-
-  await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: ctx.server.url,
-    key: 'plum-plum-plum-plum',
+  await ctx.writeRule({
+    name: 'no pruning by force',
+    ruling: 'deny',
+    effects: ['orchard.fell_tree'],
+    condition: 'has(args.force)',
+    note: 'Never by force.',
   });
 
-  await waitFor(() => {
-    expect(ctx.lines.join('\n')).toContain('kernel.worker_failed');
-  });
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'the old pear', force: true } }]);
 
-  await ctx.you.actByName('mcp.disconnect', { server: 'orchard' });
+  const forced = ctx.requests.at(-1)?.messages.at(-1);
 
-  await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: ctx.server.url,
-    key: ctx.key,
-  });
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'the old pear' } }]);
 
-  await waitFor(
-    () => {
-      expect(ctx.listTools('orchard')).toStrictEqual([
-        'orchard.count_trees',
-        'orchard.prune_tree',
-        'orchard.burn_leaves',
-      ]);
-    },
-    { timeoutMs: 2000 },
-  );
-});
-
-test('it lists the tools of a server at once while another server refuses its key', async () => {
-  const ctx = await setupTest();
-
-  const other = startStandInServer({
-    key: 'plum-plum-plum-plum',
-    tools: [
-      { listing: { name: 'prune_tree', inputSchema: { type: 'object' } }, answer: () => ({}) },
-    ],
-  });
-
-  const host = await startMCPHost([ctx.server.origin, other.origin]);
-
-  await host.you.actByName('mcp.connect', {
-    server: 'shed',
-    url: ctx.server.url,
-    key: 'fig-fig-fig',
-  });
-
-  await waitFor(() => {
-    expect(host.lines.join('\n')).toContain('kernel.worker_failed');
-  });
-
-  await host.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: other.url,
-    key: 'plum-plum-plum-plum',
-  });
-
-  await waitFor(
-    () => {
-      expect(host.listTools('orchard')).toStrictEqual(['orchard.prune_tree']);
-    },
-    { timeoutMs: 2000 },
-  );
-});
-
-test('it keeps no key in the log, the lines or the answer when the address holds it', async () => {
-  const ctx = await setupTest();
-
-  const refused = await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: `${ctx.server.origin}/${ctx.key}/mcp`,
-    key: ctx.key,
-  });
-
-  await ctx.restart();
-
-  const path = await ctx.exportLog();
-
-  const read = {
-    answer: JSON.stringify(refused),
-    lines: ctx.lines.join('\n'),
-    store: readFileSync(ctx.storePath).toString('latin1'),
-    exported: readFileSync(path).toString('latin1'),
-  };
+  const questions = await ctx.readQuestions();
 
   expect({
-    kind: refused.kind,
-    answer: read.answer,
-    holding: Object.entries(read)
-      .filter(([, text]) => text.includes(ctx.key))
-      .map(([name]) => name),
+    forced,
+    questions: questions.length,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call'),
   }).toStrictEqual({
-    kind: 'invalid',
-    answer: expect.stringContaining('leave the key out of the address'),
-    holding: [],
+    forced: expect.objectContaining({
+      isError: true,
+      text: expect.stringContaining('no pruning by force'),
+    }),
+    questions: 1,
+    calls: [],
   });
 });
-
-test.skipIf(HAS_NO_REAL_SERVER)(
-  'it connects a server that somebody else wrote, uses it and disconnects it, with no restart',
-  async () => {
-    const key = 'fig-fig-fig-fig-fig';
-    const target = process.env['NIXIE_MCP_REAL_SERVER'] ?? '';
-    const seen: { readonly path: string; readonly status: number }[] = [];
-
-    const answerWithKey = async (request: Request): Promise<Response> => {
-      const headers = new Headers(request.headers);
-
-      const isKeyRight = headers.get('authorization') === `Bearer ${key}`;
-
-      headers.delete('authorization');
-      headers.delete('host');
-
-      const body = await request.arrayBuffer();
-
-      const reply = isKeyRight
-        ? await fetch(target, { method: request.method, headers, body })
-        : new Response('no', { status: 401 });
-
-      seen.push({ path: new URL(request.url).pathname, status: reply.status });
-
-      return reply;
-    };
-
-    const door = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerWithKey });
-
-    onTestFinished(() => door.stop(true));
-
-    const origin = `http://127.0.0.1:${String(door.port)}`;
-
-    const host = await startMCPHost([origin]);
-
-    await host.you.actByName('mcp.connect', { server: 'real', url: `${origin}/mcp`, key });
-
-    await waitFor(() => {
-      expect(host.listTools('real')).toContain('real.echo');
-    });
-
-    await host.chooseSearchingModel();
-
-    await host.runTurn([
-      { name: 'tool_search', input: { query: 'real echo' } },
-      { name: 'real_echo', input: { message: 'the pears are ripe' } },
-    ]);
-
-    const disconnected = await host.you.actByName('mcp.disconnect', { server: 'real' });
-    const path = await host.exportLog();
-
-    const exported = readFileSync(path).toString('latin1');
-
-    expect({
-      result: host.requests.at(-1)?.messages.at(-1),
-      disconnected,
-      left: host.listTools('real'),
-      seen,
-      hasKey: [exported, host.lines.join('\n'), JSON.stringify(host.requests)].map((text) =>
-        text.includes(key),
-      ),
-    }).toStrictEqual({
-      result: expect.objectContaining({
-        isError: false,
-        text: expect.stringContaining('Echo: the pears are ripe'),
-      }),
-      disconnected: {
-        kind: 'done',
-        actionID: expect.any(String),
-        sources: expect.any(Array),
-        value: true,
-      },
-      left: [],
-      seen: [
-        { path: '/mcp', status: 200 },
-        { path: '/mcp', status: 200 },
-      ],
-      hasKey: [false, false, false],
-    });
-  },
-);
