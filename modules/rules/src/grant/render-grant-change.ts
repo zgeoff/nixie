@@ -40,7 +40,11 @@ export function renderGrantChange(
       ? words.replaceAll(`"${subject.type} ${subject.id}"`, `this ${noun}`)
       : words;
 
-  return unquoted
-    .replaceAll(`${subject.type} ${subject.id}`, `this ${noun}`)
-    .replaceAll(`the ${noun} ${subject.id}`, `this ${noun}`);
+  // Another subject's ID can start with this one's, so what follows must end the ID.
+  const named = new RegExp(
+    `(?:${RegExp.escape(subject.type)}|the ${noun}) ${RegExp.escape(subject.id)}(?![\\w-]|[./:@]\\w)`,
+    'gu',
+  );
+
+  return unquoted.replaceAll(named, `this ${noun}`);
 }

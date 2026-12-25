@@ -1401,6 +1401,8 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const left = await ctx.act('rules.list', {});
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
+  const value = expect.objectContaining({ sentence: 'Let the task "Sow" run without asking' });
+  const drawn = expect.objectContaining({ value });
 
   expect({ created, cards, asked, granted, again, left }).toStrictEqual({
     created: expect.objectContaining({
@@ -1408,7 +1410,13 @@ test('it offers one card for the rules of a task, and takes them back once the t
         'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
       ),
     }),
-    cards: [expect.objectContaining({ operation: 'rules.grant', actorID: 'assistant' })],
+    cards: [
+      expect.objectContaining({
+        operation: 'rules.grant',
+        actorID: 'assistant',
+        description: drawn,
+      }),
+    ],
     asked: [],
     granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),

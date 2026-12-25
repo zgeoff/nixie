@@ -100,7 +100,6 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     maxMandateHours: 24,
 
     // tasks is made below. Nobody calls a port before the host runs, so this is safe.
-    // It is asked about any subject. In an app that offers no rules, grants is null.
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
         const grant = await tasks.readTaskGrant(wired, subject);

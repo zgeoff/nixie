@@ -8,7 +8,7 @@ export const grantInputSchema = z.strictObject({
   subject: field
     .subject()
     .describe(
-      'The ID of the work the rules are for, as the result that created or listed it gives it.',
+      'The ID of the work the rules are for, such as tsk_4k2p, as the result that created or listed it gives it.',
     ),
 });
 

@@ -3867,7 +3867,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Offers {{ owner.name }} one card with the rules that let work you set up run without asking at each run, and returns the IDs of the rules once they are approved. Use it when a result lists rule changes that the work it created needs. It works only for work that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that work and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
+    // Offers {{ owner.name }} one card with the rules that let work you set up run without asking at each run, and returns the IDs of the rules once they are approved. Use it when you set up work and the result lists rule changes. It works only for work that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that work and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
     // effects: rules.grant
     readonly 'rules.grant': {
       readonly input: {

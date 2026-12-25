@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ruleBodySchema } from '../schema/rule-body-schema.ts';
 import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import type { RuleBody } from '../types.ts';
 import { collectGrantChanges } from './collect-grant-changes.ts';
@@ -296,4 +297,18 @@ test('it grants no effect that gets no standing rule, and lists what may still a
     mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
     refused: [],
   });
+});
+
+test('it proposes an allow whose name a rule may have, for a subject with a long ID', () => {
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [],
+    subject: { type: 'garden.bed', id: 'b'.repeat(200) },
+    runType: 'garden.visit',
+    actorID: 'assistant',
+    operations: [{ operation: 'garden.sow', effects: ['garden.sow'] }],
+    atMs: 0,
+  });
+
+  expect(ruleBodySchema.safeParse(proposed.changes[0]?.body).success).toBeTrue();
 });

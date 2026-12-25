@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
+import { NAME_MAX_CHARS } from '../constants.ts';
 import { toSubjectNoun } from '../grant/to-subject-noun.ts';
 import { matchRule } from '../match/match-rule.ts';
 import { isNamed } from '../policy/is-named.ts';
@@ -219,8 +220,11 @@ function buildAllowRule(
   input: GrantChangeInput,
   operations: readonly GrantedOperation[],
 ): RuleBody {
+  const name = `tools of the ${toSubjectNoun(input.subject.type)} ${input.subject.id}`;
+
   return {
-    name: `tools of the ${toSubjectNoun(input.subject.type)} ${input.subject.id}`,
+    // an ID can be longer than a rule's name may be, and the name decides nothing
+    name: name.slice(0, NAME_MAX_CHARS).trimEnd(),
     ruling: 'allow',
     ...buildGrantFields(input, operations),
   };
