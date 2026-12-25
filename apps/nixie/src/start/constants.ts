@@ -70,6 +70,10 @@ export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
   'spending.read',
   'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
 // What sign-in does, as a rule's effects, before a client has a session.

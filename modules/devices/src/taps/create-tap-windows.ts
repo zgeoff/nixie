@@ -1,4 +1,3 @@
-import { TAP_WINDOW_MS } from '../constants.ts';
 import type { TapEvidence } from './tap-evidence.ts';
 
 type WindowEvidence = Extract<TapEvidence, { kind: 'window' }>;
@@ -23,7 +22,7 @@ export interface TapWindows {
 
 // The window that a tap opens in the browser it was given in. It lives in memory, so a restart ends
 // every one.
-export function createTapWindows(now: () => number): TapWindows {
+export function createTapWindows(now: () => number, windowMs: number): TapWindows {
   const windows = new Map<string, WindowEvidence>();
 
   return {
@@ -32,7 +31,7 @@ export function createTapWindows(now: () => number): TapWindows {
         kind: 'window',
         passkeyID: tap.passkeyID,
         lockNumber: tap.lockNumber,
-        untilMs: now() + TAP_WINDOW_MS,
+        untilMs: now() + windowMs,
       });
     },
     read: (sessionID) => {

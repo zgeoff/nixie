@@ -45,6 +45,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-passkey-removal',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['devices.revoke-passkey'],
+      note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
+    },
+    {
       name: 'allow-host-approvals',
       ruling: 'allow',
       actors: [actors.host.id],
