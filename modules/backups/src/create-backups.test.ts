@@ -308,6 +308,20 @@ test('#recordReceipts lets an ask through right after the job sent the set that 
   });
 });
 
+test('#recordReceipts lets the ask go on when the folder cannot be read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.staging.setFailure(new Error('the disk is gone'));
+
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'set-waits', set: 1 } });
+});
+
 test('#recordReceipts records nothing for a set that the job has not answered for', async () => {
   const ctx = await setupTest();
 

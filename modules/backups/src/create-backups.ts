@@ -1,5 +1,6 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { HealthCheck, Log, PartReport } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
 import { BACKUP_SET_SUBJECT_TYPE, LOOK_EVERY_MS } from './constants.ts';
 import { buildReadBackups } from './operations/build-read-backups.ts';
 import { buildStageBackup } from './operations/build-stage-backup.ts';
@@ -132,9 +133,14 @@ export function createBackups(options: BackupsOptions) {
       return;
     }
 
-    const found = await source.staging.listSets();
+    // The worker reads the same folder and reports why it can't, so here the ask goes on without it.
+    const found = await toSettledResult(source.staging.listSets());
 
-    for (const staged of found) {
+    if (found.status === 'rejected') {
+      return;
+    }
+
+    for (const staged of found.value) {
       const receipt = staged.receipt;
 
       if (receipt !== null) {
