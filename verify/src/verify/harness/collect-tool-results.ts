@@ -6,6 +6,9 @@ export interface ToolResult {
 
   // the JSON the tool returned, or null for a result that holds none, such as a refused call's
   readonly value: unknown;
+
+  // the whole result, with each text that came from outside nixie
+  readonly text: string;
 }
 
 const toolUseSchema = z.looseObject({
@@ -27,9 +30,9 @@ const toolResultSchema = z.looseObject({
   content: z.union([z.string(), textPartsSchema]),
 });
 
-// The results in the request of the calls to one tool, oldest first. Each is matched to its call by
+// The results in the request of the calls to one tool, or to those whose names match, oldest first. Each is matched to its call by
 // ID, so a message that quotes a result can't stand in for one.
-export function collectToolResults(body: ScriptedBody, name: string): ToolResult[] {
+export function collectToolResults(body: ScriptedBody, name: string | RegExp): ToolResult[] {
   const blocks = (body.messages ?? []).flatMap(
     (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
   );
@@ -38,11 +41,15 @@ export function collectToolResults(body: ScriptedBody, name: string): ToolResult
 
   return blocks
     .flatMap((block) => toolUseSchema.safeParse(block).data ?? [])
-    .filter((use) => use.name === name)
+    .filter((use) => (typeof name === 'string' ? use.name === name : name.test(use.name)))
     .flatMap((use) =>
       results
         .filter((result) => result.tool_use_id === use.id)
-        .map((result) => ({ input: use.input, value: parseResultJSON(result.content) })),
+        .map((result) => ({
+          input: use.input,
+          value: parseResultJSON(result.content),
+          text: result.content,
+        })),
     );
 }
 

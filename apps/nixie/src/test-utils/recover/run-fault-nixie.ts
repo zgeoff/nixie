@@ -1,6 +1,6 @@
 // The entry of the test build that rig.config.ts declares. It starts what main.ts starts, and kills
 // it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The model's
-// requests run as processes of this host and the model's code in Docker, because the tests have no impd.
+// requests run as processes of this host, and other sandboxes in Docker, because no test has an impd.
 import { writeSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,7 @@ import { runNixieCommand } from '../../run-nixie-command.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
+import { buildSwitchedSite } from '../build-switched-site.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
@@ -22,8 +23,16 @@ const {
   NIXIE_FAULT_POINT: faultPoint,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+
+  // the image that a local build of the computer made, which has no digest that a setting could name
+  NIXIE_TEST_COMPUTER_IMAGE: computerImage,
+
+  // the port of this host that stands in for the one made-up site
+  NIXIE_TEST_SITE_PORT: sitePort,
   ...env
 } = process.env;
+
+const SITE_HOST = 'tide-shop.example';
 
 if (faultPoint !== undefined) {
   const point = parseFaultPoint(faultPoint);
@@ -68,42 +77,78 @@ process.exitCode = await runNixieCommand({
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
-    if (images.code === null) {
+    if (images.code === null && images.computer === null) {
       return buildSwitchedRuntime(processes, sandboxHostOffPath);
     }
 
-    const docker = startDockerRuntime({
+    const docker = {
       dockerPath: 'docker',
       relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
-
-      // the root and the folders that the code image's VM gives the model's code
-      root: { writablePaths: ['/work', '/opt/nixie'] },
-    });
-
-    const code: SandboxRuntime = {
-      ...docker,
-      create: async (id, spec, answer) => {
-        // printed first, so a test can find and remove a container this process leaves behind
-        console.log(`making sandbox ${id}`);
-
-        const guest = await docker.create(id, spec, answer);
-
-        return printCommands(id, guest);
-      },
-      open: async (id, spec, answer) => {
-        const guest = await docker.open(id, spec, answer);
-
-        return guest === null ? null : printCommands(id, guest);
-      },
     };
 
-    return buildSwitchedRuntime(buildSplitRuntime({ processes, code, images }), sandboxHostOffPath);
+    const code =
+      images.code === null
+        ? null
+        : printSandboxes(
+            startDockerRuntime({
+              ...docker,
+
+              // the root and the folders that the code image's VM gives the model's code
+              root: { writablePaths: ['/work', '/opt/nixie'] },
+            }),
+          );
+
+    const computer =
+      images.computer === null
+        ? null
+        : printSandboxes(startDockerRuntime({ ...docker, root: 'machine' }));
+
+    const split = buildSplitRuntime({
+      processes,
+      ...(code === null || images.code === null
+        ? {}
+        : { code: { runtime: code, ref: images.code.ref } }),
+      ...(computer === null || images.computer === null
+        ? {}
+        : {
+            computer: {
+              runtime:
+                sitePort === undefined
+                  ? computer
+                  : buildSwitchedSite(computer, { host: SITE_HOST, port: Number(sitePort) }),
+              ref: computerImage ?? images.computer.ref,
+            },
+          }),
+      images,
+    });
+
+    return buildSwitchedRuntime(split, sandboxHostOffPath);
   },
   readText: (path) => readFile(path, 'utf8'),
   readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
 });
 
 process.exit();
+
+// Prints each sandbox before it is made, so a test can find and remove a container this process leaves
+// behind, and each command.
+function printSandboxes(docker: SandboxRuntime): SandboxRuntime {
+  return {
+    ...docker,
+    create: async (id, spec, answer, forwards) => {
+      console.log(`making sandbox ${id}`);
+
+      const guest = await docker.create(id, spec, answer, forwards);
+
+      return printCommands(id, guest);
+    },
+    open: async (id, spec, answer, forwards) => {
+      const guest = await docker.open(id, spec, answer, forwards);
+
+      return guest === null ? null : printCommands(id, guest);
+    },
+  };
+}
 
 // Prints each command before the sandbox runs it, so a test can count how often a program ran, even
 // one whose sandbox is gone and whose result nixie never kept.

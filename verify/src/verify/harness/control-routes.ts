@@ -58,6 +58,12 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const computerStepSchema = z.strictObject({
+  use: z.string().min(1),
+  input: toolInputSchema.optional(),
+  control: z.string().min(1).optional(),
+});
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -139,6 +145,10 @@ export const controlRoutes = {
           send: z.boolean().optional(),
         })
         .optional(),
+
+      // the computer tools the model uses one after another before its reply, such as browser_open. A
+      // step on a page names the control, and the harness adds the IDs that the computer last showed.
+      computer: z.array(computerStepSchema).min(1).optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),

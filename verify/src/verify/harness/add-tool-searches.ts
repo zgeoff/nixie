@@ -24,7 +24,7 @@ export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedRepl
 
     const name = reply.toolUse.name;
 
-    if (!WAITING_TOOLS.has(name) || searched.has(name)) {
+    if ((!WAITING_TOOLS.has(name) && !name.startsWith('computer_')) || searched.has(name)) {
       return [reply];
     }
 

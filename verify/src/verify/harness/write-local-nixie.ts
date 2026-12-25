@@ -9,6 +9,10 @@ export interface LocalNixieOptions {
 
   // runs the model's code in Docker containers; without it, nixie has no code tools
   readonly hasCode: boolean;
+
+  // the image that a local build of the computer made, and the site that it opens; null leaves nixie
+  // without a computer
+  readonly computer: { readonly image: string; readonly sitePort: number } | null;
 }
 
 const root = join(import.meta.dir, '..', '..', '..', '..');
@@ -82,5 +86,13 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     NIXIE_IMPD_TOKEN_PATH: join(dataFolder, 'impd.token'),
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     ...(options.hasCode ? { NIXIE_CODE_IMAGE: TEST_IMAGE } : {}),
+    ...(options.computer === null
+      ? {}
+      : {
+          // nixie takes an image by its digest, and a local build has none
+          NIXIE_COMPUTER_IMAGE: `computer@sha256:${'b'.repeat(64)}`,
+          NIXIE_TEST_COMPUTER_IMAGE: options.computer.image,
+          NIXIE_TEST_SITE_PORT: String(options.computer.sitePort),
+        }),
   };
 }
