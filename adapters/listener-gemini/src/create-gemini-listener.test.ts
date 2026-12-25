@@ -246,7 +246,7 @@ test('it waits no more than 10 seconds for the delete', async () => {
   expect(answer).toBe('A door creaks twice.');
 });
 
-test('it hands on what Gemini says of a key that it refuses, and bills nothing', async () => {
+test('it hands on what Gemini says of a key that it refuses, bills nothing, and lets nobody try again', async () => {
   const ctx = setupTest();
 
   ctx.key.value = 'pear-pear-wrong';
@@ -254,7 +254,20 @@ test('it hands on what Gemini says of a key that it refuses, and bills nothing',
   await expect(ctx.ask()).rejects.toMatchObject({
     message: 'Gemini answered 400: API key not valid. Please pass a valid API key.',
     mayHaveChanged: false,
-    canClear: true,
+    canClear: false,
+  });
+});
+
+test.each([401, 403])('it takes the status %i as a refused key', async (status) => {
+  const ctx = setupTest();
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', () =>
+    Response.json({ error: { message: 'no access' } }, { status }),
+  );
+
+  await expect(ctx.ask()).rejects.toMatchObject({
+    message: `Gemini answered ${String(status)}: no access`,
+    canClear: false,
   });
 });
 

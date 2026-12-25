@@ -266,23 +266,13 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
   ]);
 });
 
-test('it tells the assistant what Gemini said of a wrong key after 3 tries, and gives the money back', async () => {
+test('it tells the assistant at once what Gemini said of a wrong key, and gives the money back', async () => {
   const ctx = await setupTest();
 
   await ctx.you.act('recordings.connect', { key: 'pear-pear-wrong' });
 
   const sent = await ctx.sendRecording('Keep this.');
-
-  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
-
-  // Each look moves the clock towards the next try.
-  await waitFor(() => {
-    ctx.clock.advance(5000);
-
-    expect(ctx.gemini.requests).toHaveLength(3);
-  });
-
-  const asked = await asking;
+  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
   const used = await ctx.readRecordingsUsed();
 
   expect([asked, used]).toMatchObject([
@@ -290,7 +280,7 @@ test('it tells the assistant what Gemini said of a wrong key after 3 tries, and 
       kind: 'sent',
       outcome: {
         kind: 'failed',
-        reason: expect.stringContaining('Gemini answered 400: API key not valid.'),
+        reason: 'Gemini answered 400: API key not valid. Please pass a valid API key.',
       },
     },
     0,

@@ -3539,7 +3539,10 @@ declare module '@heynixie/contract' {
         readonly dollarsPerQuestion?: number;
       };
       readonly output: null;
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'price-too-low';
+        readonly least: number;
+      };
     };
 
     // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.

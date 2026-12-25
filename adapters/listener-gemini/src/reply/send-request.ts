@@ -2,6 +2,7 @@ import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import { failures } from '../failures.ts';
 import type { GeminiLine } from '../types.ts';
 import { describeErrorReply } from './describe-error-reply.ts';
+import { isKeyRefused } from './is-key-refused.ts';
 
 export interface GeminiRequest {
   readonly method: 'GET' | 'POST';
@@ -25,7 +26,11 @@ export async function sendRequest(line: GeminiLine, request: GeminiRequest): Pro
   const reply = await readReply(line, request);
 
   if (reply.status !== 200) {
-    throw failures.answeredError(describeErrorReply(reply.status, reply.text));
+    const reason = describeErrorReply(reply.status, reply.text);
+
+    throw isKeyRefused(reply.status, reply.text)
+      ? failures.keyRefused(reason)
+      : failures.answeredError(reason);
   }
 
   return reply;

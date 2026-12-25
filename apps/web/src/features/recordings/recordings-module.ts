@@ -3,7 +3,7 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { RecordingsPage } from './recordings-page.tsx';
 
-export const recordingsModule: WebModule = {
+export const recordingsModule: WebModule<'recordings'> = {
   name: 'recordings',
   nav: [{ label: 'Recordings', to: '/recordings' }],
   needs: ['recordings.read'],

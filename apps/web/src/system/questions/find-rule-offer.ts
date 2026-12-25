@@ -3,6 +3,7 @@ import { pickField } from '../utils/pick-field.ts';
 import type { FieldChange } from './collect-edits.ts';
 import type { Question } from './types.ts';
 
+// oxlint-disable-next-line nixie/declared-names -- a ruling offers the rule as plain data, and its type is the one that saving it takes
 export type OfferedRule = Extract<InputOf<'rules.change'>, { kind: 'write' }>['body'];
 
 export interface RuleOffer {

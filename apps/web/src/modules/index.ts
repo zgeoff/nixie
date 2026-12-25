@@ -1,13 +1,16 @@
+export { codeModule } from '../features/code/code-module.ts';
 export { buildConversationModule } from '../features/conversation/build-conversation-module.tsx';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.ts';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
+export { useProviderNames } from '../features/models/use-provider-names.ts';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
 export { recordingsModule } from '../features/recordings/recordings-module.ts';
 export { useCanListen } from '../features/recordings/use-can-listen.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
-export { spendingModule } from '../features/spending/spending-module.ts';
+export { buildSpendingModule } from '../features/spending/build-spending-module.tsx';
 export { tasksModule } from '../features/tasks/tasks-module.ts';
+export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';

@@ -2,12 +2,13 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { buildPostInput } from './build-post-input.ts';
-import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
+import { describeMessageForget } from './describe-message-forget.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
 import { readConversationSearch } from './read-conversation-search.ts';
 
@@ -18,7 +19,9 @@ export interface ConversationModuleOptions {
 }
 
 // The conversation, on the home page, with the draft and the wait for its model kept above every page.
-export function buildConversationModule(options: ConversationModuleOptions): WebModule {
+export function buildConversationModule(
+  options: ConversationModuleOptions,
+): WebModule<'conversation'> {
   const useCanListen = options.useCanListen;
 
   const ConversationRoute = (): ReactNode => {
@@ -41,6 +44,7 @@ export function buildConversationModule(options: ConversationModuleOptions): Web
     ],
     subjects: { types: ['threads.thread', MESSAGE_SUBJECT_TYPE], name: nameConversationSubject },
     forgets: (subject) => ({ operation: 'conversation.forget', input: { messageID: subject.id } }),
+    describeForget: describeMessageForget,
     describeFile: describeConversationFile,
     erasingOperations: ['conversation.forget'],
     sends: [buildMessageSend('conversation.post', buildPostInput)],

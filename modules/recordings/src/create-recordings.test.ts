@@ -762,7 +762,7 @@ test('it reads the shipped model and prices until they are changed', async () =>
   const ctx = await setupTest();
   const shipped = await ctx.you.act('recordings.read', {});
 
-  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.002 });
+  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.02 });
 
   const changed = await ctx.you.act('recordings.read', {});
 
@@ -777,7 +777,23 @@ test('it reads the shipped model and prices until they are changed', async () =>
 
   expect([shipped, changed]).toMatchObject([
     { kind: 'done', value: values },
-    { kind: 'done', value: { ...values, model: 'fern-ear-2', dollarsPerQuestion: 0.002 } },
+    { kind: 'done', value: { ...values, model: 'fern-ear-2', dollarsPerQuestion: 0.02 } },
+  ]);
+});
+
+test('it refuses a price for a question below the shipped one, and changes nothing', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.you.act('recordings.change', {
+    model: 'fern-ear-2',
+    dollarsPerQuestion: 0.0099,
+  });
+
+  const read = await ctx.you.act('recordings.read', {});
+
+  expect([refused, read]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'price-too-low', least: 0.01 } },
+    { kind: 'done', value: { model: 'fern-ear-1' } },
   ]);
 });
 

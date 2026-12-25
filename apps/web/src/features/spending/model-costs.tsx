@@ -1,14 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatModelCost } from './format-model-cost.ts';
 import type { Shown, ShownModelCost } from './types.ts';
 
 export interface ModelCostsProps {
   readonly models: readonly ShownModelCost[];
+
+  // By a provider's ID. A provider with no name here shows its ID.
+  readonly providerNames: ReadonlyMap<string, string>;
   readonly shown: Shown;
 }
 
@@ -20,14 +20,6 @@ const table = css({
 
 // What each model cost, by its provider.
 export function ModelCosts(props: ModelCostsProps): ReactNode {
-  const nixie = useNixieClient();
-
-  // Only for the providers' names, so the page shows their IDs when the read fails.
-  const read = useQuery(buildOperationQuery(nixie, 'models.read', {}));
-
-  const nameProvider = (id: string) =>
-    read.data?.providers.find((provider) => provider.id === id)?.name ?? id;
-
   const byProvider = Map.groupBy(props.models, (model) => model.provider);
 
   return (
@@ -42,7 +34,7 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
       {[...byProvider].map(([provider, models]) => (
         <table className={table} key={provider}>
           <caption className={css({ fontWeight: 'semibold', textAlign: 'start' })}>
-            {nameProvider(provider)}
+            {props.providerNames.get(provider) ?? provider}
           </caption>
           <thead>
             <tr>

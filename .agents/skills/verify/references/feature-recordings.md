@@ -59,8 +59,6 @@ file. Read what the assistant got back with `model input`. For a task, queue `--
 ## Gotchas
 
 - The stand-in refuses a key that ends in `wrong`, as the service refuses one that it doesn't know.
-  nixie tries such a question 3 times, 30 seconds and then 2 minutes apart, so run
-  `bun verify action advance-clock --minutes 1`, and then again with 2.
 - nixie keeps a key without trying it, so a wrong key shows only at the first question.
 - The stand-in keeps what it heard until `up --restart`, also after `action reset-data`.
 - After a reload the browser forgets that it allowed the microphone, so the control starts over.

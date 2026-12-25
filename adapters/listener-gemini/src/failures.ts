@@ -1,10 +1,12 @@
 import { SendRefusedError } from '@heynixie/kernel';
 
 // What the assistant hears when no answer came. mayHaveChanged keeps the charge of a question that
-// Gemini may have billed. canClear lets nixie try again, because Gemini billed nothing.
+// Gemini may have billed. canClear has nixie try again, because Gemini billed nothing and the failure
+// may pass.
 export const failures = {
   questionTooLong: () =>
     new SendRefusedError('the question is too long for the listener, so shorten it'),
+  keyRefused: (reason: string) => new SendRefusedError(reason),
   notReached: () => new SendRefusedError('Gemini could not be reached', { canClear: true }),
   answeredError: (reason: string) => new SendRefusedError(reason, { canClear: true }),
   notTaken: () => new SendRefusedError('Gemini did not take the audio file', { canClear: true }),

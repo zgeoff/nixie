@@ -24,7 +24,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -221,6 +221,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
       ),
     listContextOperations,
+    time: TIME_OPERATIONS,
     ownerName,
     isOwner,
     prices: needs.modelChoice,

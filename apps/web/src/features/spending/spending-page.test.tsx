@@ -36,7 +36,9 @@ function setupTest(read: Partial<SpendingRead> = {}) {
     stub,
     spending,
     user: userEvent.setup(),
-    page: renderWithRouter(<SpendingPage />, { nixie: stub.nixie }),
+    page: renderWithRouter(<SpendingPage providerNames={new Map([['shed', 'Shed Models']])} />, {
+      nixie: stub.nixie,
+    }),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -226,7 +228,7 @@ test('it shows each model under its provider, and says how much of a cost it kno
 
   expect(tables.map((table) => table.textContent)).toStrictEqual([
     'orchardModelTodayThis monthfern-4cost not knownat least $3.20',
-    'shedModelTodayThis monthmoss$0.50$2.00',
+    'Shed ModelsModelTodayThis monthmoss$0.50$2.00',
   ]);
 });
 

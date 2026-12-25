@@ -9,8 +9,12 @@ import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
 import { ShowInForm } from './show-in-form.tsx';
 
+export interface SpendingPageProps {
+  readonly providerNames: ReadonlyMap<string, string>;
+}
+
 // What nixie spent: each paid tool with its allowances, then each model.
-export function SpendingPage(): ReactNode {
+export function SpendingPage(props: SpendingPageProps): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'spending.read', {}));
   const spending = read.data;
@@ -69,7 +73,11 @@ export function SpendingPage(): ReactNode {
               </ul>
             </section>
           )}
-          <ModelCosts models={spending.models} shown={spending.shown} />
+          <ModelCosts
+            models={spending.models}
+            providerNames={props.providerNames}
+            shown={spending.shown}
+          />
           {spending.shown === null ? null : (
             <ShowInForm key={spending.shown.currency} shown={spending.shown} today={spending.day} />
           )}

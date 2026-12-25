@@ -31,7 +31,8 @@ export interface Listener {
   // Where the key may go, and the header it goes in.
   readonly keySites: Sites;
 
-  // What a setting left alone has.
+  // What a setting left alone has. dollarsPerQuestion is also the least that a question may be priced
+  // at, because a lower price makes the allowance count less than the service bills.
   readonly defaults: ListenerValues;
 
   // Gives the answer, or throws SendRefusedError with the sentence for the assistant. It sets
