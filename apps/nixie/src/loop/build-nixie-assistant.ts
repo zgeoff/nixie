@@ -194,6 +194,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return Promise.resolve(whole);
     },
+    readPersona: instructing.readPersona,
     renderCompaction,
     ownerName,
     readZone,
