@@ -1,11 +1,18 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID, SubjectID, SubjectRef } from '@heynixie/kernel';
+import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
+import { openTestProcess } from '@heynixie/script-replay/test-utils';
+import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { pick } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { runLogExport } from '../host/run-log-export.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -18,10 +25,20 @@ interface CardEdit {
   readonly value: string;
 }
 
-async function setupTest(replies: readonly ScriptedReply[] = []) {
-  const testHost = await startAssistantTestHost(replies);
+async function setupTest(
+  replies: readonly ScriptedReply[] = [],
+  options: Pick<AssistantTestHostOptions, 'scripts'> = {},
+) {
+  const testHost = await startAssistantTestHost(replies, options);
 
   const nixie = testHost.nixie;
+
+  const waitForAnswer = (answer: string) =>
+    waitFor(async () => {
+      const read = await nixie.you.act('conversation.read', {});
+
+      expect(JSON.stringify(read)).toInclude(answer);
+    });
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
@@ -86,12 +103,20 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
     },
-    askBeforeNotes: () =>
+    waitForAnswer,
+
+    // Posts a message, and waits until the conversation shows the assistant's answer to it.
+    postAndWait: async (text: string, answer: string) => {
+      await nixie.you.act('conversation.post', { text });
+
+      await waitForAnswer(answer);
+    },
+    askBefore: (operation: string) =>
       nixie.you.act('rules.change', {
         kind: 'write',
-        body: { name: 'ask notes', ruling: 'ask', effects: ['notebook.write'] },
+        body: { name: `ask ${operation}`, ruling: 'ask', effects: [operation] },
       }),
-    approve: async () => {
+    approve: async (edits: readonly CardEdit[] = []) => {
       const questions = await nixie.you.act('kernel.questions', { state: 'open' });
 
       invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
@@ -100,11 +125,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       invariant(question?.description.kind === 'drawn', 'one open question has its description');
 
-      await nixie.you.act('kernel.answer', {
+      const answered = await nixie.you.act('kernel.answer', {
         questionID: question.id,
         choice: 'approve',
         seenDescriptionVersion: question.description.version,
+        edits,
       });
+
+      invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
     },
 
     // Asks to add a line to the first version of a note, under a rule that holds each edit.
@@ -163,6 +191,33 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
 
       return JSON.stringify(read.value);
+    },
+    forget: async (noteID: SubjectID<'notebook.note'>) => {
+      const forgot = await nixie.you.act('notebook.forget', { noteID });
+
+      invariant(forgot.kind === 'done', `your forget ended ${forgot.kind}`);
+    },
+    readScriptResult: async (scriptID: string) => {
+      const read = await nixie.you.actByName('scripts.result', { scriptID });
+
+      invariant(read.kind === 'done', `the read of the script ended ${read.kind}`);
+
+      return JSON.stringify(read.value);
+    },
+
+    // The kinds of the events that hold any of the words, in the whole log with each payload opened.
+    listKindsHolding: async (words: RegExp) => {
+      const path = join(mkdtempSync(join(testHost.folder, 'export-')), 'log.db');
+
+      const exported = await runLogExport(nixie.hostCommands, path);
+
+      invariant(exported.kind === 'written', `the export ended ${JSON.stringify(exported)}`);
+
+      const holding = readTableRows(path, 'events').filter((row) =>
+        words.test(JSON.stringify(row)),
+      );
+
+      return [...new Set(holding.map((row) => row['kind']))];
     },
   };
 }
@@ -363,6 +418,160 @@ test.each([
     }).toStrictEqual({
       isTitleShown: false,
       isBodyShown: false,
+    });
+  },
+);
+
+test.each([
+  {
+    name: 'a read of an ordinary note',
+    isPrivate: false,
+    operation: 'notebook.read',
+    input: {},
+    edits: [],
+    told: 'quokka',
+  },
+  {
+    name: 'a read of a private note',
+    isPrivate: true,
+    operation: 'notebook.read',
+    input: {},
+    edits: [],
+    told: 'quokka',
+  },
+  {
+    name: 'an edit of an ordinary note whose card you changed',
+    isPrivate: false,
+    operation: 'notebook.edit',
+    input: { version: 1, append: ' Oil the hinge.' },
+    edits: [{ path: ['append'], value: ' Ask the numbat.' }],
+    told: 'numbat',
+  },
+  {
+    name: 'an edit of a private note whose card you changed',
+    isPrivate: true,
+    operation: 'notebook.edit',
+    input: { version: 1, append: ' Oil the hinge.' },
+    edits: [{ path: ['append'], value: ' Ask the numbat.' }],
+    told: 'numbat',
+  },
+])(
+  'it tells the assistant in a late message what came of $name, and a forget of the note erases its words there',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const written = await ctx.writeAsAssistant({
+      title: 'Locker',
+      body: 'Combination quokka.',
+      isPrivate: row.isPrivate,
+    });
+
+    await ctx.askBefore(row.operation);
+
+    ctx.reply(
+      {
+        toolUses: [
+          {
+            name: row.operation.replace('.', '_'),
+            input: { noteID: written.noteID, ...row.input },
+          },
+        ],
+        stop: 'tool_uses',
+      },
+      { text: 'I asked you.' },
+      { text: 'I heard back.' },
+      { text: 'Nothing else.' },
+    );
+
+    await ctx.postAndWait('Open the note.', 'I asked you.');
+    await ctx.approve(row.edits);
+    await ctx.waitForAnswer('I heard back.');
+
+    const late = JSON.stringify(ctx.requests[2]?.messages.at(-1));
+
+    const kindsBefore = await ctx.listKindsHolding(/Locker|quokka|numbat/u);
+
+    await ctx.forget(written.noteID);
+    await ctx.postAndWait('What else?', 'Nothing else.');
+
+    expect({
+      late,
+      kindsBefore,
+      transcript: await ctx.readTranscriptText(),
+      nextRequest: JSON.stringify(ctx.requests.at(-1)?.messages),
+      kindsAfter: await ctx.listKindsHolding(/Locker|quokka|numbat/u),
+    }).toStrictEqual({
+      late: expect.stringContaining(row.told),
+      kindsBefore: expect.arrayContaining(['threads.delivered']),
+      transcript: expect.not.stringMatching(/Locker|quokka|numbat/u),
+      nextRequest: expect.not.stringMatching(/Locker|quokka|numbat/u),
+      kindsAfter: [],
+    });
+  },
+);
+
+test.each([
+  { name: 'an ordinary note', isPrivate: false },
+  { name: 'a private note', isPrivate: true },
+])(
+  'it tells the assistant what a script read in $name, and a forget of the note erases its words from the result and the message',
+  async (row) => {
+    const scripts = { runtime: createFakeRuntime().runtime, process: await openTestProcess() };
+
+    const ctx = await setupTest([], { scripts });
+
+    const written = await ctx.writeAsAssistant({
+      title: 'Locker',
+      body: 'Combination quokka.',
+      isPrivate: row.isPrivate,
+    });
+
+    await ctx.askBefore('notebook.read');
+
+    ctx.reply(
+      {
+        toolUses: [
+          {
+            name: 'execute',
+            input: { code: `return nixie.notebook.read({ noteID: '${written.noteID}' })` },
+          },
+        ],
+        stop: 'tool_uses',
+      },
+      { text: 'I asked you.' },
+      { text: 'I heard back.' },
+      { text: 'Nothing else.' },
+    );
+
+    await ctx.postAndWait('Open the note.', 'I asked you.');
+    await ctx.approve();
+    await ctx.waitForAnswer('I heard back.');
+
+    const [script] = await ctx.readSubjects(['scripts.started'], 1);
+
+    invariant(script !== undefined, 'the script started');
+
+    const told = JSON.stringify(ctx.requests[2]?.messages.at(-1));
+
+    const resultBefore = await ctx.readScriptResult(script.id);
+
+    await ctx.forget(written.noteID);
+    await ctx.postAndWait('What else?', 'Nothing else.');
+
+    expect({
+      told,
+      resultBefore,
+      resultAfter: await ctx.readScriptResult(script.id),
+      transcript: await ctx.readTranscriptText(),
+      nextRequest: JSON.stringify(ctx.requests.at(-1)?.messages),
+      kindsAfter: await ctx.listKindsHolding(/Locker|quokka/u),
+    }).toStrictEqual({
+      told: expect.stringContaining('quokka'),
+      resultBefore: expect.stringContaining('quokka'),
+      resultAfter: expect.not.stringMatching(/Locker|quokka/u),
+      transcript: expect.not.stringMatching(/Locker|quokka/u),
+      nextRequest: expect.not.stringMatching(/Locker|quokka/u),
+      kindsAfter: [],
     });
   },
 );
@@ -600,7 +809,7 @@ test('it says why nixie refused an edit of a private note whose card you changed
 test("it shows the words of the assistant's private note in its activity row, while the note waits and once it is written", async () => {
   const ctx = await setupTest();
 
-  await ctx.askBeforeNotes();
+  await ctx.askBefore('notebook.write');
 
   await ctx.assistant.act('notebook.write', {
     title: 'Diary',
