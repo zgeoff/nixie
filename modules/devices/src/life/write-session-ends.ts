@@ -13,23 +13,21 @@ interface Ending {
   readonly sessionIDs: readonly string[];
   readonly how: SessionEnd;
 
-  // Whether every session made from their codes ends too, and from theirs.
-  readonly endsDescendants: boolean;
-
   // The actor that ends them, or the service itself.
   readonly by: string;
 }
 
 // Ends each session that has not ended, with the unused codes made on it, and returns the sessions it
-// ended.
+// ended. Signing one out also ends every session made from its codes, and from theirs.
 export async function writeSessionEnds(
   tx: WriteTx<DeviceScope>,
   parts: EndParts,
   ending: Ending,
 ): Promise<readonly SessionRow[]> {
-  const sessions = ending.endsDescendants
-    ? await readWithDescendants(tx, ending.sessionIDs)
-    : await readSessions(tx, 'session_id', ending.sessionIDs);
+  const sessions =
+    ending.how === 'signed-out'
+      ? await readWithDescendants(tx, ending.sessionIDs)
+      : await readSessions(tx, 'session_id', ending.sessionIDs);
 
   const ended: SessionRow[] = [];
 

@@ -30,7 +30,6 @@ export function buildSignOutAll(kit: DeviceKit, endParts: EndParts) {
           : await writeSessionEnds(tx, endParts, {
               sessionIDs: sessions.map((session) => session.session_id),
               how: 'restored',
-              endsDescendants: false,
               by: tx.action.actor.id,
             });
 

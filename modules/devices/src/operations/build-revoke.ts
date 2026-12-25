@@ -30,7 +30,6 @@ export function buildRevoke(kit: DeviceKit, endParts: EndParts) {
       const ended = await writeSessionEnds(tx, endParts, {
         sessionIDs: [session.session_id],
         how: 'signed-out',
-        endsDescendants: true,
         by: tx.action.actor.id,
       });
 

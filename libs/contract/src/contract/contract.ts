@@ -118,7 +118,7 @@ const unlockedSchema = z.discriminatedUnion('kind', [
   unlockRefusedSchema,
 ]);
 
-// The device that was signed out, by name.
+// The devices that were signed out, by name, this one among them.
 const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
 
 const finishedSignInSchema = z.discriminatedUnion('kind', [
@@ -176,7 +176,7 @@ export const contract = {
     // apart.
     current: signedIn.input(z.object({})).output(currentSessionSchema),
 
-    // The devices that signed in with a code of this one stay.
+    // It also signs out every device whose code this one made.
     signOut: signedIn.input(z.object({})).output(signedOutSchema),
 
     // The options for one tap, which covers this input and no other. One try uses them up.
