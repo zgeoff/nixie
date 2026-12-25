@@ -383,7 +383,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - Each write uses `retry: { kind: 'never' }` and a probe, which only reads. It answers `landed` when
   it finds the event of this action, its mark, the answer or the cancellation. When it finds none,
   it answers `missing` for a write that emails nobody, and nixie writes again. For one that emails
-  somebody it answers `unknown`, and nixie asks you, as in v1.
+  somebody, or when Google stays silent on that second write too, it answers `unknown`, and nixie
+  asks you.
 
 ### Drive
 
@@ -475,8 +476,9 @@ that is missing, it says why and which tools that holds back.
 
 The thread in `news` gets one message, with no wake, when an account breaks, once more after
 `google_break_notice` if it is still broken, when it works again, when a grant has 3 days left, and
-when you turn an account off or on. The first says why it broke, when it last worked, which tools
-stop and where to sign in again. When you forget one, the message says that a Google account was
+when you turn an account off or on. The first says why it broke, when it last worked and where to
+sign in again. It names the tools that stop only when the grant ended, because nixie keeps trying an
+account that fails in another way. When you forget one, the message says that a Google account was
 removed, and not which.
 
 - **When an account works again,** the message counts the calls that failed and the task runs that
