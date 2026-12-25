@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
+import { FilesPage } from '../features/files/files-page.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
@@ -10,7 +11,7 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { codeModule, conversationModule, notebookModule } from './index.ts';
+import { codeModule, conversationModule, filesModule, notebookModule } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -163,4 +164,45 @@ test('it keeps the program off the card that asks to run code until you open it,
     readsBefore,
     reads: stub.calls.find((call) => call.operation === 'kernel.result')?.input,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
+});
+
+test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+    'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+  });
+
+  const rendered = renderWithRouter(<FilesPage />, {
+    nixie: stub.nixie,
+    modules: [filesModule, codeModule],
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+  await rendered.findByText(/nixie forgets the whole run/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
+
+  expect(changes).toStrictEqual([
+    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
+  ]);
 });

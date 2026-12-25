@@ -203,8 +203,9 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 
 The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
-dependencies. The rest of the client may name what the core packages declare. The rule leaves out
-the distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
+dependencies. Every file of the client may name what the core packages declare. The rule also
+refuses a link to a page that another folder under `features/` declares. The rule leaves out the
+distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.

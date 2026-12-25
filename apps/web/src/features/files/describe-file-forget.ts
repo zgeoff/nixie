@@ -1,126 +1,59 @@
-import type { OutputOf } from '@heynixie/contract';
-import { toSettledResult } from '@zgeoff/std';
-import type {
-  ForgetDescription,
-  ForgetLine,
-  ReadAct,
-  SubjectRef,
-} from '../../system/modules/types.ts';
+import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
-import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE } from './constants.ts';
+import { formatFileName } from '../../system/subjects/format-file-name.ts';
+import { FILE_SUBJECT_TYPE } from './constants.ts';
 
-// What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and a
-// message takes only the files it brought.
-export async function describeFileForget(
+// What a forget means for nixie's files. The module that owns what a file was made with adds what goes
+// with that.
+export function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'files'> | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
-    const file = await readFile(subject.id, read);
-
-    return describeOneFile(file?.madeWith ?? null, read);
+    return describeOneFile(subject.id, read);
   }
 
-  return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
+  return subject.type === MESSAGE_SUBJECT_TYPE
+    ? describeBroughtFiles(subject, read)
+    : Promise.resolve(null);
 }
 
-type FileFacts = OutputOf<'files.list'>['files'][number];
-
-async function readFile(fileID: string, read: ReadAct): Promise<FileFacts | null> {
+async function describeOneFile(fileID: string, read: ReadAct): Promise<ForgetDescription<'files'>> {
   const listed = await read('files.list', { file: fileID, limit: 1 });
 
-  return listed.files[0] ?? null;
+  const madeWith = listed.files[0]?.madeWith ?? null;
+
+  const sentences = [
+    'Each message in which nixie sent it goes too.',
+    ...(madeWith?.type === MESSAGE_SUBJECT_TYPE ? ['The message that brought it stays.'] : []),
+  ];
+
+  return {
+    lines: sentences.map((sentence) => ({ sentence, items: [] })),
+    ...(madeWith === null ? {} : { madeWith }),
+  };
 }
 
-async function describeOneFile(
-  madeWith: SubjectRef | null,
+async function describeBroughtFiles(
+  message: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
-  if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
-    const source =
-      madeWith?.type === MESSAGE_SUBJECT_TYPE ? 'The message that brought it' : 'What it came from';
+): Promise<ForgetDescription<'files'> | null> {
+  const brought = await read('files.list', { madeWith: message, limit: 100 });
 
-    const sentences = [
-      'Each message in which nixie sent it goes too.',
-      'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-      ...(madeWith === null ? [] : [`${source} stays.`]),
-    ];
-
-    return { lines: sentences.map((sentence) => ({ sentence, items: [] })) };
+  if (brought.files.length === 0) {
+    return null;
   }
-
-  // The run is known, so a list that fails still leaves the right forget, and says so.
-  const listed = await toSettledResult(read('files.list', { madeWith, limit: 100 }));
-
-  const made = listed.status === 'fulfilled' ? listed.value : { files: [], next: null };
 
   return {
     lines: [
       {
         sentence:
-          'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
-        items: made.files.map((file) => formatName(file)),
+          'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
+        items: brought.files.map((file) => formatFileName(file.name)),
       },
-      ...(made.next === null ? [] : [{ sentence: 'It wrote more files than these.', items: [] }]),
-      ...(listed.status === 'fulfilled'
+      ...(brought.next === null
         ? []
-        : [{ sentence: 'nixie could not list the files it wrote.', items: [] }]),
-      {
-        sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-        items: [],
-      },
+        : [{ sentence: 'It brought more files than these.', items: [] }]),
     ],
-    // oxlint-disable-next-line nixie/declared-names -- the page takes the action of a forget only from the module that owns the subject, which for a file is this one
-    forget: { operation: 'code.forget', input: { run: madeWith.id } },
   };
-}
-
-function formatName(file: Pick<FileFacts, 'name'>): string {
-  return file.name ?? 'a file with a damaged record';
-}
-
-async function describeMessageFiles(
-  messageID: string,
-  read: ReadAct,
-): Promise<ForgetDescription | null> {
-  // oxlint-disable-next-line nixie/declared-names -- no list of files says which ones a message holds, so the message itself has to
-  const messages = await read('conversation.read', { messageID });
-
-  const fileIDs = messages.flatMap((message) =>
-    message.messageID === messageID && message.state === 'present' ? (message.files ?? []) : [],
-  );
-
-  const found = await Promise.all(fileIDs.map((fileID) => readFile(fileID, read)));
-
-  const files = found.filter((file) => file !== null);
-  const brought = files.filter((file) => file.madeWith?.id === messageID);
-  const others = files.filter((file) => file.madeWith?.id !== messageID);
-  const written = others.filter((file) => file.madeWith?.type === CODE_RUN_SUBJECT_TYPE);
-  const kept = others.filter((file) => file.madeWith?.type !== CODE_RUN_SUBJECT_TYPE);
-
-  const lines = [
-    buildLine(
-      'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
-      brought,
-    ),
-    brought.length === 0
-      ? null
-      : {
-          sentence:
-            'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-          items: [],
-        },
-    buildLine(
-      'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
-      written,
-    ),
-    buildLine('These files stay:', kept),
-  ].filter((line) => line !== null);
-
-  return lines.length === 0 ? null : { lines };
-}
-
-function buildLine(sentence: string, files: readonly FileFacts[]): ForgetLine | null {
-  return files.length === 0 ? null : { sentence, items: files.map((file) => formatName(file)) };
 }

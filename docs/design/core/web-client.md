@@ -53,7 +53,10 @@ startWeb({
 ```
 
 ```ts
-interface WebModule {
+// A module writes its feature's name, as in WebModule<'files'>. The type then refuses another
+// feature's operation in erasingOperations, programOperations, forgets and describeForget. A list of
+// modules is of WebModule<string>.
+interface WebModule<Feature extends string> {
   // …existing fields
 
   // Left out of the bar and the routes when the session holds none of them.
@@ -64,10 +67,13 @@ interface WebModule {
 
   // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
-  forgets?: (subject: SubjectRef) => ForgetCall;
+  forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
+  describeForget?: (
+    subject: SubjectRef,
+    read: ReadAct,
+  ) => Promise<ForgetDescription<Feature> | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
@@ -75,10 +81,13 @@ interface WebModule {
     file: ListedFile,
     read: ReadAct,
   ) => Promise<{ label: string; to?: string } | null>;
+
+  // The zone nixie is set to. One module at most. With none, a page uses the browser's.
+  readZone?: (read: ReadAct) => Promise<string>;
 }
 
 // Two more fields of a module, for the browser lock.
-interface WebModule {
+interface WebModule<Feature extends string> {
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   describeLock?: (read: ReadAct) => Promise<string | null>;
@@ -89,7 +98,7 @@ interface WebModule {
 
 // Two more, for a module that keeps something only a passkey opens. In the standard app that is the
 // vault, which also brings the page "Locked secrets".
-interface WebModule {
+interface WebModule<Feature extends string> {
   // Which passkeys a press may offer, and the key to send beside its tap. One module at most.
   tapOpener?: TapOpener;
 
@@ -97,18 +106,22 @@ interface WebModule {
   readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 }
 
-interface ForgetDescription {
+interface ForgetDescription<Feature extends string> {
   lines: readonly { sentence: string; items: readonly string[] }[]; // "1 memory quotes it, and stays:"
 
   // The action to run in place of a plain forget, when what you forget was made together with more: the
-  // code run, for a file it sent. Only the module that owns the subject gives it.
-  forget?: ForgetCall;
+  // code run, for a file it sent. The page takes it from the module that owns the subject, or else from
+  // the one that owns madeWith.
+  forget?: ForgetCall<Feature>;
+
+  // What the subject was made with, from the module that owns the subject.
+  madeWith?: SubjectRef;
 }
 
 // One operation with its own input, so a wrong pair fails the type check.
-type ForgetCall = {
-  [Name in OperationName]: { operation: Name; input: InputOf<Name> };
-}[OperationName];
+type ForgetCall<Feature extends string> = {
+  [Name in OperationOf<Feature>]: { operation: Name; input: InputOf<Name> };
+}[OperationOf<Feature>];
 ```
 
 ### What a page shows
@@ -221,13 +234,17 @@ type UnsentState =
   feature, and still offers the forget.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
-  owner. The page runs one action: the `forget` that its owner describes, or else the owner's
-  `forgets`, or else `kernel.forget`.
+  owner. The page runs one action: the `forget` that its owner describes, or else the one described
+  by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`.
 - The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
-- The files module owns every file, so it answers for a file that a code run wrote. It names the
-  code run's other files, and gives `code.forget` as the action.
-- A message that sent a file of a code run is forgotten alone. The confirmation says that the file
-  stays, and where to forget it with its code run.
+- The files module owns every file and names no feature. For a file that a code run wrote, it gives
+  the code run as `madeWith`. The code module then lists the code run's other files, and gives
+  `code.forget` as the action.
+- A message that sent a file of a code run is forgotten alone. The conversation's module says that
+  the file stays, and that you can forget it on the Files page.
+- When something one feature shows changes with another feature's events, the distribution's web
+  entry adds a module that holds only that watch. The list of tasks is read again on the events of
+  `time` this way.
 
 ### A press
 

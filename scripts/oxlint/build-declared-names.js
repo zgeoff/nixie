@@ -13,6 +13,8 @@ export function buildDeclaredNames() {
       messages: {
         undeclared:
           '`{{name}}` belongs to modules/{{owner}}, and {{namer}} does not depend on it. Let the owner declare the name and pass it in, such as through the port or the option that this code already takes.',
+        route:
+          '`{{name}}` is a page of apps/web/src/features/{{owner}}, and {{namer}} does not own it. Let the module that owns the page give the link, such as from its describeFile.',
       },
       schema: [],
     },
@@ -37,6 +39,17 @@ export function buildDeclaredNames() {
             node,
             messageId: 'undeclared',
             data: { name: text, owner, namer: namer.name },
+          });
+        }
+
+        // only the web client has pages, so a path elsewhere is some other path
+        const routeOwner = namer.pages === undefined ? null : names.findRouteOwner(text);
+
+        if (routeOwner !== null && routeOwner !== namer.pages) {
+          context.report({
+            node,
+            messageId: 'route',
+            data: { name: text, owner: routeOwner, namer: namer.name },
           });
         }
       };

@@ -16,8 +16,11 @@ export function readDeclaredNames(root = repoRoot) {
     }
   }
 
+  const routeOwners = readRouteOwners(root);
+
   return {
     findOwner: (text) => findOwner(owners, text),
+    findRouteOwner: (text) => routeOwners.get(/^\/[a-z-]+/u.exec(text)?.[0]) ?? null,
     readNamer: (file) => readNamer(root, file),
   };
 }
@@ -79,6 +82,20 @@ function collectFeatureNames(source) {
   });
 }
 
+// The folder of pages that owns each path, by the path's first part. The home page is no feature's,
+// because the shell links to it too.
+function readRouteOwners(root) {
+  const features = join(root, 'apps/web/src/features');
+
+  return new Map(
+    listFolders(features).flatMap((folder) =>
+      [...readSource(join(features, folder)).matchAll(/\bpath: '(?<path>\/[a-z-]+)/gu)].map(
+        (found) => [found.groups.path, folder],
+      ),
+    ),
+  );
+}
+
 // The folder of the package that owns a name, or null for text that is no name. The start of a name,
 // such as tasks. or kernel.question-, names each event kind that it starts.
 function findOwner(owners, text) {
@@ -101,19 +118,36 @@ function readNamer(root, file) {
   const [group, folder, , area, feature] = file.split('/');
 
   if (group === 'apps' && folder === 'web') {
+    const core = readCore(root);
+
     // a folder of pages stands for the package of the same name, and the rest of the client for core
-    return area === 'features' && feature !== undefined
-      ? readPackageNamer(
-          root,
-          `modules/${feature}`,
-          `apps/web/src/features/${feature}, as modules/${feature},`,
-        )
-      : { name: 'the web client outside its features', mayName: readCore(root) };
+    if (area !== 'features' || feature === undefined) {
+      return { name: 'the web client outside its features', mayName: core, pages: null };
+    }
+
+    const namer = readPackageNamer(
+      root,
+      `modules/${feature}`,
+      `apps/web/src/features/${feature}, as modules/${feature},`,
+    );
+
+    return { ...namer, mayName: new Set([...namer.mayName, ...core]), pages: feature };
   }
 
   return folder === undefined
     ? null
     : readPackageNamer(root, `${group}/${folder}`, `${group}/${folder}`);
+}
+
+// Read as text, because lint loads this file in a runtime that may not run TypeScript.
+function readCore(root) {
+  const kinds = readFileSync(join(root, 'scripts/boundaries/reserved-kinds.ts'), 'utf8');
+
+  return new Set(
+    [...kinds.matchAll(/'modules\/(?<folder>[\w-]+)': 'core'/gu)].map(
+      (found) => found.groups.folder,
+    ),
+  );
 }
 
 function readPackageNamer(root, path, shown) {
@@ -132,15 +166,4 @@ function readPackageNamer(root, path, shown) {
         .map((name) => name.slice('@heynixie/'.length)),
     ]),
   };
-}
-
-// Read as text, because lint loads this file in a runtime that may not run TypeScript.
-function readCore(root) {
-  const kinds = readFileSync(join(root, 'scripts/boundaries/reserved-kinds.ts'), 'utf8');
-
-  return new Set(
-    [...kinds.matchAll(/'modules\/(?<folder>[\w-]+)': 'core'/gu)].map(
-      (found) => found.groups.folder,
-    ),
-  );
 }

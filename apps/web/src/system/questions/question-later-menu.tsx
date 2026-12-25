@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { runRead } from '../act/run-read.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
+import type { ReadAct } from '../modules/types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { buildLaterTimes } from './build-later-times.ts';
@@ -28,9 +30,14 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 // time of their own, on the clock of the zone nixie is set to.
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
+  const read: ReadAct = (name, input) => runRead(nixie, name, input);
+  const readZone = useWebModules().find((module) => module.readZone !== undefined)?.readZone;
 
-  // oxlint-disable-next-line nixie/declared-names -- nothing in core tells a page the zone that nixie is set to
-  const time = useQuery(buildOperationQuery(nixie, 'time.now', {}));
+  const nixieZone = useQuery({
+    queryKey: ['zone'],
+    queryFn: readZone === undefined ? skipToken : () => readZone(read),
+  });
+
   const isCatchingUp = useCatchingUp('kernel.questions');
 
   // The time the offered ones count from, or null while the menu is closed.
@@ -56,7 +63,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
     );
   }
 
-  const zone = time.data?.timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = nixieZone.data ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const offered = buildLaterTimes(nowMs, zone).filter((later) =>
     isLaterAllowed(nowMs, later.atMs, props.deadlineMs),

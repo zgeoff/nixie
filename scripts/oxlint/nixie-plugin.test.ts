@@ -425,6 +425,29 @@ test.each([
 
 test.each([
   {
+    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    source: 'const link = <Link to="/notebook/$noteID" />;\n',
+    data: {
+      name: '/notebook/$noteID',
+      owner: 'notebook',
+      namer: 'apps/web/src/features/tasks, as modules/tasks,',
+    },
+  },
+  {
+    file: 'apps/web/src/system/activity/activity-page.tsx',
+    source: "const to = '/tasks';\n",
+    data: { name: '/tasks', owner: 'tasks', namer: 'the web client outside its features' },
+  },
+])('it refuses a link to $data.name in $file, whose module does not own the page', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('declared-names', { file: row.file, source: row.source });
+
+  expect(reports).toStrictEqual([{ messageId: 'route', data: row.data }]);
+});
+
+test.each([
+  {
     what: "a package's own name",
     file: 'modules/tasks/src/constants.ts',
     source: "export const TASK = 'tasks.task';\n",
@@ -433,6 +456,26 @@ test.each([
     what: 'a name of a package that it depends on',
     file: 'modules/reminders/src/constants.ts',
     source: "export const SET = 'timers.set';\n",
+  },
+  {
+    what: "a core package's name on a feature's page",
+    file: 'apps/web/src/features/memory/memory-module.tsx',
+    source: "const type = 'files.file';\n",
+  },
+  {
+    what: "a link to the feature's own page",
+    file: 'apps/web/src/features/notebook/note-page.tsx',
+    source: "const to = '/notebook/$noteID';\n",
+  },
+  {
+    what: "a link to the shell's page and to the home page",
+    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    source: "const links = ['/activity', '/'];\n",
+  },
+  {
+    what: 'a path outside the web client that a page also has',
+    file: 'libs/contract/src/client/open-file.ts',
+    source: "const path = '/files';\n",
   },
   {
     what: "a core package's name in the web client",
