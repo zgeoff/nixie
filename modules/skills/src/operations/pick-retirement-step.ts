@@ -1,7 +1,8 @@
 import { isNameRefused } from '../lists/is-name-refused.ts';
 import { pickInForce } from '../lists/pick-in-force.ts';
 import type { RetireRefusal } from '../schema/constants.ts';
-import type { ListedSkill, RetirementRequest, SkillAsker, SkillLayer } from '../types.ts';
+import type { AnySkill, ListedSkill, RetirementRequest, SkillAsker, SkillLayer } from '../types.ts';
+import { INCLUDED_PROBLEM } from './constants.ts';
 
 export type RetirementStep =
   | { readonly kind: 'change'; readonly skill: ListedSkill }
@@ -11,16 +12,23 @@ export type RetirementStep =
 // either layer, their own first. The assistant reaches only what is its own, in its words and by its
 // choice.
 export function pickRetirementStep(
-  skills: readonly ListedSkill[],
+  skills: readonly AnySkill[],
   asker: SkillAsker,
   request: RetirementRequest,
 ): RetirementStep {
-  if (isNameRefused(skills, asker, request.name)) {
+  const named = skills.filter((skill) => skill.name === request.name);
+
+  if (named.some((skill) => skill.layer === 'included')) {
+    return { kind: 'refused', refusal: { kind: 'refused', reason: INCLUDED_PROBLEM } };
+  }
+
+  const written = named.filter((skill) => skill.layer !== 'included');
+
+  if (isNameRefused(written, asker, request.name)) {
     return { kind: 'refused', refusal: { kind: 'not-listed', skill: request.name } };
   }
 
-  const named = skills.filter((skill) => skill.name === request.name);
-  const picked = request.retired ? pickRetired(named, asker) : pickRestored(named, asker);
+  const picked = request.retired ? pickRetired(written, asker) : pickRestored(written, asker);
 
   return typeof picked === 'string'
     ? { kind: 'refused', refusal: { kind: 'refused', reason: picked } }

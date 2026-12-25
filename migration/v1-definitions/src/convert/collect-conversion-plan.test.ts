@@ -73,3 +73,55 @@ test("#collectConversionPlan brings a skill that v1's conversation doesn't list,
     unrepresentable: [],
   });
 });
+
+test('#collectConversionPlan writes each part and the layout of a prompt on its own, without what is gone', () => {
+  const ctx = setupTest();
+
+  const plan = ctx.collectPlan({
+    'nixie.yaml':
+      'format: 4\nprompts:\n  session:\n    output: prompts/output.md\n    skillCatalog: prompts/skills.md\n    safety: prompts/lost.md\n    _template: |\n      {{ persona }}{{ parts.skillCatalog }}{{ parts.output }}\n  call:\n    safety: prompts/output.md\n',
+    'prompts/output.md': 'Reply in one line.\r\n',
+    'prompts/skills.md': 'Skills: {{ skillCatalog }}\n',
+  });
+
+  expect(plan).toStrictEqual({
+    acts: [
+      {
+        what: 'prompt session output',
+        operation: 'instructions.edit',
+        input: { prompt: 'session', part: 'output', version: null, body: 'Reply in one line.' },
+      },
+      {
+        what: 'prompt session layout',
+        operation: 'instructions.edit',
+        input: {
+          prompt: 'session',
+          part: '_template',
+          version: null,
+          body: '{{ persona }}{{ parts.output }}',
+        },
+      },
+    ],
+    unrepresentable: [
+      {
+        what: 'prompt session skillCatalog',
+        detail:
+          'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+      },
+      {
+        what: 'prompt session safety',
+        detail:
+          'prompts.session.safety names prompts/lost.md, which the folder holds as no text file',
+      },
+      {
+        what: 'prompt session layout',
+        detail:
+          'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+      },
+      {
+        what: 'prompt call',
+        detail: 'this release has no call prompt; its prompts are session, task, compaction',
+      },
+    ],
+  });
+});

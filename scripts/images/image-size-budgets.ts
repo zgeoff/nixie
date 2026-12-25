@@ -6,4 +6,5 @@ export const imageSizeBudgets: Record<ImageName, number> = {
   nixie: 168,
   code: 327,
   computer: 603,
+  draw: 335,
 };

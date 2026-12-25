@@ -13,6 +13,13 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['notebook.find', 'notebook_find'],
   ['notebook.link', 'notebook_link'],
   ['notebook.forget', 'notebook_forget'],
+  ['notebook.edit_checklist', 'notebook_edit_checklist'],
+  ['notebook.read_history', 'notebook_versions'],
+  ['notebook.unlink', 'notebook_unlink'],
+  ['notebook.walk', 'notebook_walk'],
+  ['notebook.check', 'notebook_list_broken_links'],
+  ['notebook.retire', 'notebook_retire'],
+  ['notebook.unretire', 'notebook_restore'],
   ['reminder.set', 'reminders_set'],
   ['reminder.list', 'reminders_list'],
   ['reminders.list', 'reminders_list'],
@@ -28,6 +35,28 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['proposal.withdraw', 'proposals_withdraw'],
   ['skill.read', 'skills_read'],
   ['skill_read', 'skills_read'],
+  ['device.list', 'screens_list'],
+  ['device.read', 'screens_read'],
+  ['device.list_layouts', 'screens_list_layouts'],
+  ['device.show', 'screens_show'],
+  ['device.set_idle', 'screens_set_idle'],
+  ['device.layout', 'screens_set_layout'],
+  ['device.region', 'screens_place'],
+  ['device.layout_save', 'screens_save_layout'],
+  ['device.layout_restore', 'screens_restore_layout'],
+  ['device.layout_remove', 'screens_remove_layout'],
+  ['device.preview', 'screens_preview'],
+  ['device.add_package', 'screens_add_package'],
+  ['widget.write', 'screens_write_widget'],
+  ['widget.edit', 'screens_edit_widget'],
+  ['widget.publish', 'screens_publish_widget'],
+  ['widget.instantiate', 'screens_add_instance'],
+  ['widget.set_inputs', 'screens_set_inputs'],
+  ['widget.send', 'screens_send_to_page'],
+  ['widget.list', 'screens_list_widgets'],
+  ['widget.read', 'screens_read_widget'],
+  ['widget.preview', 'screens_preview_widget'],
+  ['widget.retire', 'screens_retire'],
   ['skill.write', 'skills_write'],
   ['skill.edit', 'skills_edit'],
   ['skill.retire', 'skills_retire'],
@@ -50,3 +79,19 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 
 // v1 also matched a tool by the name its model saw, which this prefix starts.
 export const V1_SDK_PREFIX = 'mcp__nixie__';
+
+// What v1 filled into a prompt, or named as a part of one, and this release has no more, each with why.
+export const RETIRED_NAMES: ReadonlyMap<string, string> = new Map([
+  [
+    'skillCatalog',
+    'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'deferredTools',
+    'the list of tools to load now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'task.reportTargetSentence',
+    'a report now always goes to the conversation, so the import leaves out the sentence that says where',
+  ],
+]);

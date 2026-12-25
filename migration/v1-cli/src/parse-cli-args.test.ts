@@ -20,7 +20,7 @@ test('it reads every option', () => {
     ),
   ).toStrictEqual({
     kind: 'valid',
-    settings: { ownerZone: null, definitionsDir: null, v1ConfigFile: null },
+    settings: { sourceDir: '/v1', ownerZone: null, definitionsDir: null, v1ConfigFile: null },
     options: {
       sourceDir: '/v1',
       keyFile: '/keys/deployment_key',

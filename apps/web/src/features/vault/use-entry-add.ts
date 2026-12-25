@@ -6,7 +6,7 @@ import type { RefObject } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import type { Press } from '../../system/act/types.ts';
-import { useUnkeptPress } from '../../system/secrets/use-unkept-press.ts';
+import { useSecretPress } from '../../system/act/use-secret-press.ts';
 
 export interface EntryAdd {
   readonly form: RefObject<HTMLFormElement | null>;
@@ -20,7 +20,7 @@ export function useEntryAdd(
   readInput: (form: HTMLFormElement | null) => InputOf<'vault.add'>,
 ): EntryAdd {
   const queryClient = useQueryClient();
-  const press = useUnkeptPress('vault.add', () => crypto.randomUUID());
+  const press = useSecretPress('vault.add', () => crypto.randomUUID());
   const form = useRef<HTMLFormElement>(null);
 
   const add = useMutation({

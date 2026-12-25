@@ -8,6 +8,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
     NIXIE_WAKE_AFTER: '15m',
+    NIXIE_NOTEBOOK_MAX_NOTES: '400',
+    NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
     NIXIE_LISTEN: '192.0.2.7',
@@ -42,6 +44,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
+    NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm/',
+    NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+    NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
     PATH: '/usr/bin',
   });
 
@@ -53,6 +58,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
       NIXIE_WAKE_AFTER: 900_000,
+      NIXIE_NOTEBOOK_MAX_NOTES: 400,
+      NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
       NIXIE_LISTEN: '192.0.2.7',
@@ -96,6 +103,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
+      NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
   });
 });
@@ -186,6 +196,8 @@ test.each([
   ['NIXIE_VAULT_PENDING_NOTICE_AFTER', '7', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],
+  ['NIXIE_NOTEBOOK_MAX_NOTES', '0', 'must be how many notes the notebook holds, such as 250'],
+  ['NIXIE_NOTEBOOK_NOTE_CHARS', '50k', 'must be the most characters one note holds, such as 50000'],
   ['NIXIE_REQUEST_COPIES', 'on', 'must be always or off'],
   ['NIXIE_REQUEST_COPIES_DAYS', '5', 'must be 3, 7 or 30'],
   ['NIXIE_REQUEST_COPIES_BYTES', '0', 'must be a whole number of bytes above 0'],
@@ -215,6 +227,8 @@ test.each([
     '200k',
     "must be the model's context window in tokens, such as 200000",
   ],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '10m', 'must be a whole number of minutes, 1 or more'],
   [
     'NIXIE_HOST_ADDRESSES',
     'shed.example',
@@ -234,8 +248,35 @@ test.each([
   ['NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES', '-1', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES', '60m', 'must be a whole number of minutes, 1 or more'],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'eur',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'USD',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_RATES_URL',
+    'ftp://rates.example.test',
+    'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  ],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'http://packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'https://me:word@packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  ['NIXIE_PROJECTS_PROJECT_BYTES', '256MiB', 'must be a whole number of bytes above 0'],
+  ['NIXIE_PROJECTS_TOTAL_BYTES', '0', 'must be a whole number of bytes above 0'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

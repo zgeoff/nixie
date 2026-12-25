@@ -179,7 +179,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file.
+    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It reads each skill you name in skills, under /skills/. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file, and up to 4 images.
     // effects: code.run
     readonly 'code.run': {
       readonly input: {
@@ -189,8 +189,12 @@ declare module '@heynixie/contract' {
           readonly path: string;
 
           // field: file
-          readonly fileID: string;
+          readonly fileID?: string;
+
+          // field: id of notebook.note
+          readonly noteID?: string;
         }[];
+        readonly skills?: readonly string[];
       };
       readonly output: {
         readonly kind: 'ran';
@@ -236,7 +240,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.
+    // Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file and the output that a code run printed.
     // effects: code.send-file
     readonly 'code.send-file': {
       readonly input: {
@@ -503,7 +507,7 @@ declare module '@heynixie/contract' {
     readonly 'devices.issue-code': {
       readonly input: {
         readonly clientActionID: string;
-        readonly sessionKind?: 'app';
+        readonly sessionKind?: 'app' | 'screen';
       };
       readonly output:
         | {
@@ -593,19 +597,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Renames a signed-in device by its session ID from devices.list.
-    // effects: devices.rename
-    readonly 'devices.rename': {
-      readonly input: {
-        readonly sessionID: string;
-        readonly deviceName: string;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'not-found';
-      };
-    };
-
     // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
@@ -664,7 +655,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the files nixie keeps, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. A file whose record is damaged has no name.
+    // Lists the files that features saved, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. It leaves out uploads and files whose record is damaged, unless you pass file or madeWith. A damaged one then has no name.
     // effects: files.list
     readonly 'files.list': {
       readonly input: {
@@ -764,70 +755,152 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
-    // effects: instructions.change
-    readonly 'instructions.change': {
-      readonly input:
-        | {
-            readonly kind: 'persona';
-
-            // field: owner-text
-            readonly text: string;
-            readonly base: number | null;
-          }
-        | {
-            readonly kind: 'override';
-            readonly prompt: 'session' | 'task';
-            readonly parts: Readonly<Record<string, string>>;
-            readonly template: string | null;
-            readonly base: number | null;
-          };
+    // Edits one part of a prompt that says how you work, or your persona, and returns the new version. Use it for guidance that a skill or a memory cannot carry. For how you talk with {{ owner.name }}, edit the conversation part of session. Read the text and its version with instructions_read first. The change holds from the next turn on. Each text can hold up to 1,048,576 characters.
+    // effects: instructions.edit
+    readonly 'instructions.edit': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
       readonly output: {
         readonly version: number;
+        readonly issues: readonly {
+          readonly path: readonly string[];
+          readonly message: string;
+        }[];
       };
       readonly refusal:
         | {
-            readonly code: 'stale';
+            readonly kind: 'stale';
             readonly current: number | null;
           }
         | {
-            readonly code: 'unchanged';
+            readonly kind: 'unchanged';
           }
         | {
-            readonly code: 'damaged';
+            readonly kind: 'no-match';
+            readonly change: number;
+          }
+        | {
+            readonly kind: 'many-matches';
+            readonly change: number;
+            readonly count: number;
+          }
+        | {
+            readonly kind: 'too-long';
+          }
+        | {
+            readonly kind: 'issues';
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+          }
+        | {
+            readonly kind: 'damaged';
             readonly detail: string;
           };
     };
 
-    // Returns the persona and the override of each prompt, each with the version a change names.
-    // effects: instructions.read
-    readonly 'instructions.read': {
+    // Lists the prompts that say how you work, each with its version, whether the words {{ owner.name }} approved are in use, and what became of its safety part. Use it to find the name of a prompt before you read it with instructions_read. The persona is always there, so it is not in the list.
+    // effects: instructions.list
+    readonly 'instructions.list': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly persona: {
-          readonly text: string;
-          readonly version: number;
-        } | null;
-        readonly session: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
-        readonly task: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
+        readonly prompts: readonly {
+          readonly prompt: string;
+          readonly version: number | null;
+          readonly isHere: boolean;
+          readonly isUsed: boolean;
+          readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+        }[];
       };
       readonly refusal: never;
+    };
+
+    // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
+    // effects: instructions.read
+    readonly 'instructions.read': {
+      readonly input: {
+        readonly prompt: string;
+        readonly version?: number;
+      };
+      readonly output:
+        | {
+            readonly prompt: 'persona';
+            readonly version: number | null;
+
+            // field: owner-text
+            readonly text: string;
+          }
+        | {
+            readonly prompt: string;
+            readonly version: number | null;
+            readonly isUsed: boolean;
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+            readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+            readonly parts: readonly {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+              readonly name: string;
+            }[];
+            readonly template: {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+            };
+          };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
+    };
+
+    // Returns every version of the persona or a prompt, oldest first, with who made it, when and why.
+    // effects: instructions.versions
+    readonly 'instructions.versions': {
+      readonly input: {
+        readonly prompt: string;
+      };
+      readonly output: {
+        readonly versions: readonly {
+          readonly version: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+          readonly reason: string | null;
+          readonly isForgotten: boolean;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
     };
 
     // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. A summary is null when it was forgotten or is private. What {{ owner.name }} only looked at is left out.
@@ -3297,90 +3370,50 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.
-    // effects: notebook.edit
-    readonly 'notebook.edit': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version?: number;
-        readonly title?: string;
-        readonly body?: string;
-        readonly tags?: readonly string[];
-        readonly isPrivate?: boolean;
-      };
-      readonly output: {
-        readonly kind: 'edited';
-
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'unchanged';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly version: number;
-          }
-        | {
-            readonly kind: 'stale';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly version: number;
-          }
-        | {
-            readonly kind: 'retired';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-          }
-        | {
-            readonly kind: 'not-found';
-          };
-    };
-
-    // Finds the notes whose title, body or tags hold your text, the most recently edited first, and returns each with its ID, title, tags and version. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list.
+    // Finds notes in your notebook, 20 a page, best first, and returns each with its ID, title, tags, version and the text around the best match. It ranks notes by their words and their meaning. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list. A note written or edited a few seconds ago matches by its words only, until isMeaningPartial turns false. When next is not null, more notes are left.
     // effects: notebook.find
     readonly 'notebook.find': {
       readonly input: {
-        readonly text?: string;
-        readonly tag?: string;
+        readonly query: string;
+        readonly by?: 'words' | 'meaning' | 'both';
+        readonly tags?: readonly string[];
         readonly include?: 'current' | 'all';
-        readonly limit?: number;
-        readonly after?: {
-          // field: time
-          readonly editedAtMs: number;
-
+        readonly after?: number;
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly notes: readonly {
           // field: id of notebook.note
           readonly noteID: string;
-        };
-      };
-      readonly output: readonly {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly shortID: string;
-        readonly state: 'active' | 'retired' | 'forgotten';
-        readonly version: number;
-        readonly title: string | null;
-        readonly tags: readonly string[];
-        readonly isPrivate: boolean;
+          readonly shortID: string;
+          readonly version: number;
 
-        // field: time
-        readonly editedAtMs: number;
-      }[];
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+          readonly isRetired: boolean;
+          readonly linkedFromCount: number;
+          readonly title: string;
+          readonly tags: readonly string[];
+          readonly isChecklist: boolean;
+          readonly match: string | null;
+          readonly score?: number;
+          readonly similarity?: number;
+        }[];
+        readonly next: number | null;
+        readonly searchedBy: 'words' | 'meaning' | 'both';
+        readonly isMeaningPartial: boolean;
+      };
       readonly refusal: never;
     };
 
-    // Forgets one of your notes for good, with every version and every link to or from it. Use it for a note you no longer need. It can't be undone, so to keep a note out of the way, use notebook_retire.
+    // Forgets a note for good: erases every version of it and its own links. Links from other notes to it stay, and notebook_list_broken_links lists them. It cannot be undone, so {{ owner.name }} is asked first. To put a note away and keep it, use notebook_retire.
     // effects: notebook.forget
     readonly 'notebook.forget': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
-        readonly version: number;
+        readonly version?: number;
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -3388,259 +3421,274 @@ declare module '@heynixie/contract' {
       };
       readonly refusal:
         | {
-            readonly kind: 'already-forgotten';
+            readonly kind: 'not-found';
           }
         | {
             readonly kind: 'stale';
             readonly version: number;
-          }
-        | {
-            readonly kind: 'not-found';
           };
     };
 
-    // Links a note to another note or to an event. Use it to record what a note rests on, replaces or disputes, because an ID in the text makes no link. A link that already stands stays as it is, with its first reason.
-    // effects: notebook.link
-    readonly 'notebook.link': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly fromNoteID: string;
-        readonly to: {
-          readonly kind: 'note' | 'event';
-
-          // field: id of notebook.note
-          readonly noteID?: string;
-          readonly eventID?: string;
-        };
-        readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-        readonly reason?: string;
-      };
-      readonly output: {
-        readonly kind: 'linked';
-        readonly linkID: string;
-        readonly noteIDs: readonly string[];
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'already-linked';
-            readonly linkID: string;
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'not-found';
-            readonly which: 'from' | 'to';
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'same-note';
-            readonly noteIDs: readonly string[];
-          }
-        | {
-            readonly kind: 'cycle';
-            readonly noteIDs: readonly string[];
-          };
-    };
-
-    // Lists your notes, the most recently edited first, each with its ID, title, tags and version. Use it to see what the notebook holds. To search, use notebook_find.
+    // Lists the notes in your notebook by their last edit, 20 a page, and returns each with its ID, title, tags, version and how many notes link to it. Use it to see what the notebook holds, or to find old notes to tidy with order oldest. To look for something, use notebook_find. When next is not null, more notes are left.
     // effects: notebook.list
     readonly 'notebook.list': {
       readonly input: {
+        readonly tags?: readonly string[];
+        readonly order?: 'newest' | 'oldest';
         readonly include?: 'current' | 'all';
-        readonly limit?: number;
-        readonly after?: {
-          // field: time
-          readonly editedAtMs: number;
-
+        readonly after?: string;
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly notes: readonly {
           // field: id of notebook.note
           readonly noteID: string;
-        };
-      };
-      readonly output: readonly {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly shortID: string;
-        readonly state: 'active' | 'retired' | 'forgotten';
-        readonly version: number;
-        readonly title: string | null;
-        readonly tags: readonly string[];
-        readonly isPrivate: boolean;
+          readonly shortID: string;
+          readonly version: number;
 
-        // field: time
-        readonly editedAtMs: number;
-      }[];
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+          readonly isRetired: boolean;
+          readonly linkedFromCount: number;
+          readonly title: string;
+          readonly tags: readonly string[];
+          readonly isChecklist: boolean;
+        }[];
+        readonly next: string | null;
+      };
       readonly refusal: never;
     };
 
-    // Opens a note, and returns its title, tags, whole body and version, with the links to and from it. Use it before you edit or forget a note, because both take the version you read. To see how the note changed, use notebook_versions.
+    // Lists the links in your notebook whose target was forgotten, up to 50, and how many there are. The links of the note edited longest ago come first. Use it to tidy the notebook. Take each one away with notebook_unlink, or link the note to something else.
+    // effects: notebook.list-broken-links
+    readonly 'notebook.list-broken-links': {
+      readonly input: {
+        readonly showPrivate?: boolean;
+      };
+      readonly output: {
+        readonly links: readonly {
+          readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+          readonly item: number | null;
+          readonly reason: string | null;
+          readonly isReasonDamaged?: true;
+          readonly isReasonHidden?: true;
+
+          // field: id of notebook.note
+          readonly fromNoteID: string;
+          readonly title: string;
+
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+
+          // field: subject
+          readonly to: {
+            readonly type: string;
+            readonly id: string;
+          };
+        }[];
+        readonly total: number;
+      };
+      readonly refusal: never;
+    };
+
+    // Lists the notes that link to a record.
+    // effects: notebook.list-linking
+    readonly 'notebook.list-linking': {
+      readonly input: {
+        // field: subject
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
+      };
+      readonly output: {
+        readonly notes: readonly (
+          | {
+              readonly kind: 'note';
+
+              // field: id of notebook.note
+              readonly noteID: string;
+              readonly title: string;
+              readonly types: readonly (
+                | 'supersedes'
+                | 'disputes'
+                | 'part-of'
+                | 'cites'
+                | 'related'
+              )[];
+            }
+          | {
+              readonly kind: 'private';
+            }
+        )[];
+      };
+      readonly refusal: never;
+    };
+
+    // Opens the text of a private note.
+    // effects: notebook.open-private
+    readonly 'notebook.open-private': {
+      readonly input: {
+        // field: id of notebook.note
+        readonly noteID: string;
+        readonly version?: number;
+      };
+      readonly output: {
+        readonly kind: 'opened';
+        readonly body: string;
+        readonly openItems: string | null;
+        readonly previousBody: string | null;
+        readonly openedBeforeAtMs: number | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly version: number;
+          }
+        | {
+            readonly kind: 'not-private';
+          };
+    };
+
+    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt is when {{ owner.name }} last opened it, or null.
     // effects: notebook.read
     readonly 'notebook.read': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
+        readonly version?: number;
+        readonly part?: number | 'all';
+        readonly find?: string;
+        readonly includeChecked?: boolean;
+        readonly showPrivate?: boolean;
       };
       readonly output:
         | {
-            readonly kind: 'found';
-            readonly note:
-              | {
-                  // field: id of notebook.note
-                  readonly noteID: string;
-                  readonly shortID: string;
-                  readonly state: 'active' | 'retired';
-                  readonly version: number;
-                  readonly title: string;
-                  readonly body: string;
-                  readonly tags: readonly string[];
-                  readonly isPrivate: boolean;
+            readonly kind: 'note';
 
-                  // field: time
-                  readonly createdAtMs: number;
+            // field: id of notebook.note
+            readonly noteID: string;
+            readonly shortID: string;
+            readonly version: number;
+            readonly newestVersion: number;
+            readonly versionCount: number;
 
-                  // field: time
-                  readonly editedAtMs: number;
-                  readonly retiredAtMs: number | null;
-                  readonly links: readonly {
-                    readonly linkID: string;
+            // field: time
+            readonly versionAtMs: number;
+            readonly title: string;
+            readonly tags: readonly string[];
+            readonly isPrivate: boolean;
+            readonly isRetired: boolean;
+            readonly isChecklist: boolean;
+            readonly checkedCount: number;
+            readonly body: string | null;
+            readonly part: number;
+            readonly parts: number;
+            readonly matches?: readonly {
+              readonly part: number;
+              readonly text: string;
+            }[];
+            readonly links?: readonly {
+              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+              readonly item: number | null;
+              readonly reason: string | null;
+              readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
-                    // field: id of notebook.note
-                    readonly fromNoteID: string;
-                    readonly to:
-                      | {
-                          readonly kind: 'note';
+              // field: subject
+              readonly to: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly title: string | null;
+              readonly isGone: boolean;
+              readonly isPrivate: boolean;
+            }[];
+            readonly linkCount?: number;
+            readonly linkedFrom?: readonly {
+              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+              readonly item: number | null;
+              readonly reason: string | null;
+              readonly isReasonDamaged?: true;
+              readonly isReasonHidden?: true;
 
-                          // field: id of notebook.note
-                          readonly noteID: string;
-                        }
-                      | {
-                          readonly kind: 'event';
-                          readonly eventID: string;
-                        };
-                    readonly toNoteID: string | null;
-                    readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-                    readonly reason: string | null;
-
-                    // field: time
-                    readonly atMs: number;
-                  }[];
-                  readonly linkedFrom: readonly {
-                    readonly linkID: string;
-
-                    // field: id of notebook.note
-                    readonly fromNoteID: string;
-                    readonly to:
-                      | {
-                          readonly kind: 'note';
-
-                          // field: id of notebook.note
-                          readonly noteID: string;
-                        }
-                      | {
-                          readonly kind: 'event';
-                          readonly eventID: string;
-                        };
-                    readonly toNoteID: string | null;
-                    readonly type: 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-                    readonly reason: string | null;
-
-                    // field: time
-                    readonly atMs: number;
-                  }[];
-                }
-              | {
-                  // field: id of notebook.note
-                  readonly noteID: string;
-                  readonly shortID: string;
-                  readonly state: 'forgotten';
-                  readonly version: number;
-
-                  // field: time
-                  readonly createdAtMs: number;
-
-                  // field: time
-                  readonly editedAtMs: number;
-                  readonly forgottenAtMs: number | null;
-                };
+              // field: id of notebook.note
+              readonly fromNoteID: string;
+              readonly title: string | null;
+              readonly isPrivate: boolean;
+            }[];
+            readonly linkedFromCount?: number;
+            readonly retireAtMs: number | null;
+            readonly retiredAtMs: number | null;
+            readonly readAtMs: number | null;
+            readonly privateOpenedAtMs: number | null;
           }
         | {
-            readonly kind: 'not-found';
-          };
-      readonly refusal: never;
-    };
+            readonly kind: 'private';
 
-    // Retires a note you are done with but want to keep, so notebook_list and notebook_find leave it out unless you ask for all. Use it for a note that no longer needs your attention, such as finished research. You can still read it, with every version and link, but not edit it, and no tool brings it back. To erase a note, use notebook_forget.
-    // effects: notebook.retire
-    readonly 'notebook.retire': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly noteID: string;
-      };
-      readonly output: {
-        readonly kind: 'retired';
-      };
+            // field: id of notebook.note
+            readonly noteID: string;
+          };
       readonly refusal:
         | {
-            readonly kind: 'already-retired';
+            readonly kind: 'not-found';
           }
         | {
-            readonly kind: 'not-found';
+            readonly kind: 'no-version';
+            readonly version: number;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly parts: number;
+          }
+        | {
+            readonly kind: 'no-part';
+            readonly parts: number;
           };
     };
 
-    // Lists every version of a note, oldest first, each with its text. Use it to see how a note changed, or to find words that a later edit took out. To read the note as it is now, use notebook_read.
+    // Lists the versions of a note, newest first, 50 a page, each with its time, who wrote it, the model that wrote it and its length in characters. Use it to see how a note changed, or to find the version to read with notebook_read. When next is not null, older versions are left.
     // effects: notebook.versions
     readonly 'notebook.versions': {
       readonly input: {
         // field: id of notebook.note
         readonly noteID: string;
+        readonly after?: number;
+        readonly showPrivate?: boolean;
       };
       readonly output:
         | {
-            readonly kind: 'found';
-            readonly versions: readonly (
-              | {
-                  readonly version: number;
-                  readonly eventID: string;
+            readonly kind: 'versions';
 
-                  // field: time
-                  readonly atMs: number;
-                  readonly actorID: string;
-                  readonly isPrivate: boolean;
-                  readonly title: string | null;
-                  readonly body: string | null;
-                  readonly tags: readonly string[] | null;
-                }
-              | {
-                  readonly version: number;
+            // field: id of notebook.note
+            readonly noteID: string;
+            readonly isPrivate: boolean;
+            readonly versions: readonly {
+              readonly version: number;
 
-                  // field: time
-                  readonly atMs: number;
-                  readonly actorID: string;
-                }
-            )[];
+              // field: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly writer: string | null;
+              readonly model: string | null;
+              readonly characters: number | null;
+            }[];
+            readonly next: number | null;
           }
         | {
-            readonly kind: 'not-found';
+            readonly kind: 'private';
+
+            // field: id of notebook.note
+            readonly noteID: string;
           };
-      readonly refusal: never;
-    };
-
-    // Writes a new note and returns its ID. You see a note only when you open it or find it, so give it a descriptive title and tags. Check notebook_find first when a note on this may exist, and extend that one with notebook_edit. To connect related notes, use notebook_link.
-    // effects: notebook.write
-    readonly 'notebook.write': {
-      readonly input: {
-        readonly title: string;
-        readonly body: string;
-        readonly tags?: readonly string[];
-        readonly isPrivate?: boolean;
+      readonly refusal: {
+        readonly kind: 'not-found';
       };
-      readonly output: {
-        readonly kind: 'written';
-
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version: 1;
-      };
-      readonly refusal: never;
     };
 
     // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
@@ -4962,6 +5010,960 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Makes one instance of a published widget, with inputs of its own, and returns its instanceID. Use it to show the same widget for two things, such as two ports. Put it on a screen with screens_place.
+    // effects: screens.add-instance
+    readonly 'screens.add-instance': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly name: string;
+        readonly inputs: Readonly<Record<string, unknown>>;
+      };
+      readonly output: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'not-published';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Adds one npm package at an exact version, for the pages of widgets to load, and returns the paths of its files. Use it when a page needs a library, such as one for charts. Then name it in the packages of the manifest, such as chart.js@4.4.6, and load a file of it as packages/chart.js@4.4.6/dist/chart.umd.js. nixie checks the hash that the registry lists. It takes no package over 5 MiB unpacked.
+    // effects: screens.add-package
+    readonly 'screens.add-package': {
+      readonly input: {
+        readonly name: string;
+        readonly version: string;
+      };
+      readonly output: {
+        readonly publisher: string | null;
+        readonly bytes: number;
+        readonly sha512: string;
+        readonly paths: readonly string[];
+        readonly fileCount: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-exact';
+          }
+        | {
+            readonly kind: 'no-renderer';
+          }
+        | {
+            readonly kind: 'already-added';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'too-big';
+          }
+        | {
+            readonly kind: 'bad-package';
+            readonly reason: string;
+          }
+        | {
+            readonly kind: 'registry-unavailable';
+          };
+    };
+
+    // Changes parts of a widget, and returns the new revision. Use it to replace a passage of a file, or to add, move or remove one. To replace every file, use screens_write_widget. Screens keep the published revision until you publish the new one with screens_publish_widget.
+    // effects: screens.edit-widget
+    readonly 'screens.edit-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+        readonly changes: readonly (
+          | {
+              readonly put: {
+                readonly path: string;
+                readonly text?: string;
+
+                // field: file
+                readonly fileID?: string;
+                readonly mediaType?: string;
+              };
+            }
+          | {
+              readonly replace: {
+                readonly path: string;
+                readonly find: string;
+                readonly replace: string;
+              };
+            }
+          | {
+              readonly move: {
+                readonly path: string;
+                readonly to: string;
+              };
+            }
+          | {
+              readonly remove: {
+                readonly path: string;
+              };
+            }
+          | {
+              readonly manifest: {
+                readonly description?: string;
+                readonly entry?: string;
+                readonly inputs?: Readonly<Record<string, unknown>>;
+                readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+                readonly packages?: readonly string[];
+                readonly images?: readonly string[];
+                readonly sources?: readonly {
+                  readonly url: string;
+                  readonly refreshMinutes?: number;
+                }[];
+              };
+            }
+          | {
+              readonly name: string;
+            }
+        )[];
+      };
+      readonly output: {
+        readonly revision: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'stale';
+            readonly revision: number;
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-path';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'path-taken';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-original';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-large';
+            readonly limit: 'file' | 'project' | 'total';
+          };
+    };
+
+    // Forgets a retired widget for good, with every revision, its files, its instances and what their pages sent. It can't be undone, so to put a widget out of the way, use screens_retire.
+    // effects: screens.forget-widget
+    readonly 'screens.forget-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly name: string;
+        readonly instanceIDs: readonly string[];
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'list-changed';
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly places: readonly string[];
+          };
+    };
+
+    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // effects: screens.list
+    readonly 'screens.list': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: readonly {
+        // field: id of screens.screen
+        readonly screenID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly kind: 'screen' | 'browser';
+        readonly isSignedIn: boolean;
+        readonly sessionID: string | null;
+        readonly isOn: boolean;
+        readonly isOnline: boolean;
+        readonly offlineSince: number | null;
+        readonly sentLastMessage: boolean;
+        readonly size: {
+          readonly width: number;
+          readonly height: number;
+          readonly pixelRatio: number;
+        } | null;
+        readonly showing:
+          | {
+              readonly kind: 'show';
+              readonly fileID: string | null;
+              readonly until: number | null;
+            }
+          | {
+              readonly kind: 'layout';
+            }
+          | {
+              readonly kind: 'idle';
+            }
+          | null;
+        readonly layout: {
+          readonly columns: readonly string[];
+          readonly rows: readonly string[];
+          readonly regions: readonly {
+            readonly region: string;
+            readonly column: number;
+            readonly row: number;
+            readonly columnSpan: number;
+            readonly rowSpan: number;
+            readonly background: string | null;
+            readonly until: number | null;
+            readonly packages: readonly string[];
+            readonly fetches: readonly string[];
+          }[];
+        } | null;
+      }[];
+      readonly refusal: never;
+    };
+
+    // Returns the layouts saved for one screen, each with its name and the time it was saved. Use it to find the layoutID for screens_restore_layout or screens_remove_layout. It leaves out the layout that the screen holds now, which screens_list shows.
+    // effects: screens.list-layouts
+    readonly 'screens.list-layouts': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: readonly {
+        // field: id of screens.layout
+        readonly layoutID: string;
+
+        // field: model-text
+        readonly name: string;
+
+        // field: time
+        readonly savedAt: number;
+      }[];
+      readonly refusal: {
+        readonly kind: 'no-screen';
+      };
+    };
+
+    // Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
+    // effects: screens.list-widgets
+    readonly 'screens.list-widgets': {
+      readonly input: {
+        readonly includeRetired?: boolean;
+      };
+      readonly output: readonly {
+        // field: id of screens.widget
+        readonly widgetID: string;
+
+        // field: model-text
+        readonly name: string;
+        readonly description: string | null;
+        readonly revision: number;
+        readonly publishedRevision: number | null;
+        readonly isRetired: boolean;
+        readonly instances: readonly {
+          // field: id of screens.instance
+          readonly instanceID: string;
+
+          // field: model-text
+          readonly name: string;
+          readonly inputs: Readonly<Record<string, unknown>>;
+          readonly isRetired: boolean;
+          readonly screenIDs: readonly string[];
+        }[];
+      }[];
+      readonly refusal: never;
+    };
+
+    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off.
+    // effects: screens.place
+    readonly 'screens.place': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly region: string;
+        readonly instanceID: string | null;
+        readonly minutes?: number;
+        readonly atEnd?: 'blank' | 'previous';
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'no-region';
+            readonly regions: readonly string[];
+          }
+        | {
+            readonly kind: 'no-instance';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          };
+    };
+
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // effects: screens.preview
+    readonly 'screens.preview': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          };
+    };
+
+    // Draws a picture of one widget, published or not, and returns it as a file with everything that is wrong with the page. Give a widgetID with inputs to try, or an instanceID to use its own. Use it before screens_publish_widget. To see a whole screen, use screens_preview. It fetches nothing, so nixie.data answers with an error in it.
+    // effects: screens.preview-widget
+    readonly 'screens.preview-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+        readonly revision?: number;
+        readonly inputs?: Readonly<Record<string, unknown>>;
+        readonly width?: number;
+        readonly height?: number;
+        readonly theme?: 'light' | 'dark';
+      };
+      readonly output: {
+        readonly picture: string | null;
+        readonly reason: string | null;
+        readonly width: number | null;
+        readonly height: number | null;
+        readonly pixelRatio: number | null;
+        readonly errors: readonly {
+          readonly region: string | null;
+
+          // field: outside-text
+          readonly message: string;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Puts one revision of a widget on every screen that shows the widget, at once, and returns the instances and the screens it changed. Use it once a preview looks right. It changes no screen when the inputs of one instance no longer fit, or when the page names a file that the widget lacks. To put an instance on a screen first, use screens_add_instance and screens_place.
+    // effects: screens.publish-widget
+    readonly 'screens.publish-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+      };
+      readonly output: {
+        readonly instanceIDs: readonly string[];
+        readonly screenIDs: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Reads which instance of a widget one region of a screen shows, offline too. It is null for a blank region. For the inputs and the errors of the instance, use screens_read_widget.
+    // effects: screens.read
+    readonly 'screens.read': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly region: string;
+      };
+      readonly output: {
+        readonly instanceID: string | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-region';
+            readonly regions: readonly string[];
+          };
+    };
+
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // effects: screens.read-widget
+    readonly 'screens.read-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+        readonly revision?: number;
+        readonly path?: string;
+        readonly history?: true;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+      };
+      readonly output:
+        | {
+            readonly kind: 'files';
+
+            // field: model-text
+            readonly name: string;
+            readonly revision: number;
+            readonly manifest: {
+              readonly description?: string;
+              readonly entry?: string;
+              readonly inputs?: Readonly<Record<string, unknown>>;
+              readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+              readonly packages?: readonly string[];
+              readonly images?: readonly string[];
+              readonly sources?: readonly {
+                readonly url: string;
+                readonly refreshMinutes?: number;
+              }[];
+            };
+            readonly files: readonly {
+              readonly path: string;
+              readonly mediaType: string;
+              readonly bytes: number;
+            }[];
+          }
+        | {
+            readonly kind: 'file';
+            readonly path: string;
+            readonly revision: number;
+            readonly text: string | null;
+            readonly copiedText: string | null;
+          }
+        | {
+            readonly kind: 'history';
+            readonly revisions: readonly {
+              readonly revision: number;
+
+              // field: time
+              readonly atMs: number;
+              readonly isPublished: boolean;
+            }[];
+          }
+        | {
+            readonly kind: 'instance';
+
+            // field: model-text
+            readonly name: string;
+            readonly inputs: Readonly<Record<string, unknown>>;
+            readonly pages: readonly {
+              readonly isCurrent: boolean;
+              readonly handlers: readonly string[];
+            }[];
+            readonly errors: readonly {
+              // field: time
+              readonly atMs: number;
+
+              // field: outside-text
+              readonly message: string;
+            }[];
+          };
+      readonly refusal: {
+        readonly kind: 'missing';
+      };
+    };
+
+    // Takes a screen whose sign-in has ended off the list, with its saved layouts. The widgets stay. Sign out a screen that is still signed in instead.
+    // effects: screens.remove
+    readonly 'screens.remove': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'signed-in';
+          };
+    };
+
+    // Deletes a saved layout. The widgets in it stay, and so does what the screen shows now.
+    // effects: screens.remove-layout
+    readonly 'screens.remove-layout': {
+      readonly input: {
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'missing';
+      };
+    };
+
+    // Brings back a retired widget, or one retired instance with its old inputs or new ones. Put the instance on a screen again with screens_place. For a saved layout, use screens_restore_layout, and for an older revision of a widget, screens_write_widget with from.
+    // effects: screens.restore
+    readonly 'screens.restore': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+        readonly inputs?: Readonly<Record<string, unknown>>;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // effects: screens.restore-layout
+    readonly 'screens.restore-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly output: {
+        readonly emptied: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'has-secret';
+            readonly site: string;
+          };
+    };
+
+    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
+    // effects: screens.retire
+    readonly 'screens.retire': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+
+        // field: id of screens.instance
+        readonly instanceID?: string;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly places: readonly string[];
+          };
+    };
+
+    // Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.
+    // effects: screens.save-layout
+    readonly 'screens.save-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly name: string;
+      };
+      readonly output: {
+        // field: id of screens.layout
+        readonly layoutID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-layout';
+          };
+    };
+
+    // Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it.
+    // effects: screens.send-to-page
+    readonly 'screens.send-to-page': {
+      readonly input: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+        readonly data: unknown;
+      };
+      readonly output: {
+        readonly sent: number;
+      };
+      readonly refusal: {
+        readonly kind: 'no-instance';
+      };
+    };
+
+    // Sets what a screen shows when no layout and no show is on it. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.
+    // effects: screens.set-idle
+    readonly 'screens.set-idle': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly blocks: readonly (
+          | {
+              readonly markdown: string;
+            }
+          | {
+              // field: file
+              readonly fileID: string;
+            }
+        )[];
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-picture';
+            readonly fileID: string;
+          };
+    };
+
+    // Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it, and how many of them listen for a change of inputs. A page that listens to none is loaded again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page.
+    // effects: screens.set-inputs
+    readonly 'screens.set-inputs': {
+      readonly input: {
+        // field: id of screens.instance
+        readonly instanceID: string;
+        readonly name?: string;
+        readonly merge?: Readonly<Record<string, unknown>>;
+        readonly replace?: Readonly<Record<string, unknown>>;
+      };
+      readonly output: {
+        readonly mounted: number;
+        readonly listening: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-instance';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'inputs-do-not-fit';
+            readonly instances: readonly {
+              readonly name: string;
+              readonly problems: readonly string[];
+            }[];
+          };
+    };
+
+    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.
+    // effects: screens.set-layout
+    readonly 'screens.set-layout': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly columns?: readonly string[];
+        readonly rows?: readonly string[];
+        readonly regions?: readonly {
+          readonly region: string;
+          readonly column: number;
+          readonly row: number;
+          readonly columnSpan?: number;
+          readonly rowSpan?: number;
+          readonly background?: string;
+        }[];
+        readonly clear?: true;
+      };
+      readonly output: {
+        readonly emptied: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'offline';
+          }
+        | {
+            readonly kind: 'bad-grid';
+            readonly reason: string;
+          };
+    };
+
+    // Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then.
+    // effects: screens.show
+    readonly 'screens.show': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly markdown?: string;
+
+        // field: file
+        readonly fileID?: string;
+        readonly fit?: 'whole' | 'fill';
+        readonly minutes?: number;
+      };
+      readonly output: {
+        readonly isWaiting: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'no-picture';
+            readonly fileID: string;
+          };
+    };
+
+    // Switches the screen of this session on or off.
+    // effects: screens.switch
+    readonly 'screens.switch': {
+      readonly input: {
+        readonly isOn: boolean;
+      };
+      readonly output: {
+        readonly isOn: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-screen';
+      };
+    };
+
+    // Passes on what a page on the screen of this session sent.
+    // effects: screens.tap
+    readonly 'screens.tap': {
+      readonly input: {
+        readonly shownID: string;
+        readonly region: string;
+        readonly name: string;
+        readonly data?: unknown;
+        readonly wantsWake: boolean;
+      };
+      readonly output: {
+        readonly hasWoken: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-shown-now';
+          }
+        | {
+            readonly kind: 'too-many';
+          }
+        | {
+            readonly kind: 'not-declared';
+            readonly problems: readonly string[];
+          };
+    };
+
+    // Follows what the screen of this session shows.
+    // effects: screens.view
+    readonly 'screens.view': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly refusal: never;
+    };
+
+    // Writes a widget, a small web page for a region of a screen, and returns its widgetID and revision. Use it for a new widget, or to replace every file of one. To change part of one, use screens_edit_widget. Nothing shows until you publish the revision with screens_publish_widget. A widget has up to 128 files and 8 MiB.
+    // effects: screens.write-widget
+    readonly 'screens.write-widget': {
+      readonly input: {
+        // field: id of screens.widget
+        readonly widgetID?: string;
+        readonly revision?: number;
+        readonly from?: number;
+        readonly name?: string;
+        readonly manifest?: {
+          readonly description?: string;
+          readonly entry?: string;
+          readonly inputs?: Readonly<Record<string, unknown>>;
+          readonly events?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+          readonly packages?: readonly string[];
+          readonly images?: readonly string[];
+          readonly sources?: readonly {
+            readonly url: string;
+            readonly refreshMinutes?: number;
+          }[];
+        };
+        readonly put?: readonly {
+          readonly path: string;
+          readonly text?: string;
+
+          // field: file
+          readonly fileID?: string;
+          readonly mediaType?: string;
+        }[];
+      };
+      readonly output: {
+        // field: id of screens.widget
+        readonly widgetID: string;
+        readonly revision: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'stale';
+            readonly revision: number;
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'name-taken';
+            readonly name: string;
+          }
+        | {
+            readonly kind: 'bad-widget';
+            readonly problems: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-path';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'path-taken';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-match';
+            readonly path: string;
+          }
+        | {
+            readonly kind: 'no-original';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-large';
+            readonly limit: 'file' | 'project' | 'total';
+          };
+    };
+
     // Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use execute_stop.
     // effects: scripts.result
     readonly 'scripts.result': {
@@ -5080,14 +6082,14 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly skills: readonly {
-          readonly skillID: string;
+          readonly skillID: string | null;
           readonly name: string;
-          readonly layer: 'yours' | 'assistant';
+          readonly layer: 'yours' | 'assistant' | 'included';
           readonly state: 'in-force' | 'stood-in-for' | 'retired';
           readonly isOn: boolean;
           readonly description: string;
           readonly version: string;
-          readonly number: number;
+          readonly number: number | null;
           readonly coveredTools: readonly string[];
           readonly files: readonly string[];
         }[];
@@ -5121,20 +6123,24 @@ declare module '@heynixie/contract' {
     // Opens a skill at any version, with its files, the skill of yours behind it, and its history.
     // effects: skills.open
     readonly 'skills.open': {
-      readonly input: {
-        // field: id of skills.skill
-        readonly skillID: string;
-        readonly version?: number;
-      };
+      readonly input:
+        | {
+            // field: id of skills.skill
+            readonly skillID: string;
+            readonly version?: number;
+          }
+        | {
+            readonly name: string;
+          };
       readonly output: {
-        readonly skillID: string;
+        readonly skillID: string | null;
         readonly name: string;
-        readonly layer: 'yours' | 'assistant';
+        readonly layer: 'yours' | 'assistant' | 'included';
         readonly state: 'in-force' | 'stood-in-for' | 'retired';
         readonly isOn: boolean;
         readonly description: string;
         readonly version: string;
-        readonly number: number;
+        readonly number: number | null;
         readonly coveredTools: readonly string[];
         readonly files: readonly string[];
         readonly contents: readonly {
@@ -5292,6 +6298,91 @@ declare module '@heynixie/contract' {
             readonly kind: 'not-listed';
             readonly skill: string;
           };
+    };
+
+    // Lists the newest 200 charges of a paid tool in the day, week or month that runs now, oldest first.
+    // effects: spending.list-charges
+    readonly 'spending.list-charges': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+      };
+      readonly output: {
+        readonly charges: readonly {
+          readonly key: string;
+          readonly dollars: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly isCredited: boolean;
+        }[];
+        readonly isCut: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Reads what each paid tool used of its allowances, and what each model cost today and this month, in dollars.
+    // effects: spending.read
+    readonly 'spending.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly day: string;
+        readonly tools: readonly {
+          readonly tool: string;
+          readonly label: string;
+          readonly allowances: {
+            readonly day: number | null;
+            readonly week: number | null;
+            readonly month: number | null;
+          };
+          readonly used: {
+            readonly day: number;
+            readonly week: number;
+            readonly month: number;
+          };
+          readonly full: {
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string;
+          } | null;
+        }[];
+        readonly models: readonly {
+          readonly provider: string;
+          readonly model: string;
+          readonly today: number;
+          readonly thisMonth: number;
+          readonly unpricedToday: number;
+          readonly unpricedThisMonth: number;
+        }[];
+        readonly shown: {
+          readonly currency: string;
+          readonly rate: {
+            readonly dollars: string;
+            readonly date: string;
+          } | null;
+        } | null;
+        readonly issues: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
+    // Sets what a paid tool may cost in a day, a week or a month.
+    // effects: spending.set-allowance
+    readonly 'spending.set-allowance': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+        readonly dollars: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
     };
 
     // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.

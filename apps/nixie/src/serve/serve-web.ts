@@ -28,9 +28,9 @@ export function serveWeb(nixie: NixieHost, io: WebIO): HTTPTransport {
     sessionRecheckMs: SESSION_RECHECK_MS,
     files: nixie.files,
     finishSignIn: nixie.finishSignIn,
-    connections: nixie.connections,
-    framePages: [],
-    origin: null,
+    connections: [...nixie.connections, nixie.screens.view],
+    framePages: [nixie.screens.page],
+    origin: nixie.origin,
     downloads: nixie.downloads,
     log: io.log,
   });

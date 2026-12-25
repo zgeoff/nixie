@@ -4,7 +4,7 @@ import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openInputSchema } from '../schema/constants.ts';
 import { skills } from '../skills.ts';
-import type { ThreadSkills } from '../types.ts';
+import type { SkillToInclude, ThreadSkills } from '../types.ts';
 
 export interface SkillsHostOptions {
   // The threads with a list of their own, by ID. Every other thread has all the skills that are on.
@@ -12,6 +12,7 @@ export interface SkillsHostOptions {
 
   // The operations that ask you when the assistant calls them. Left out, none does.
   readonly asks?: readonly string[];
+  readonly included?: readonly SkillToInclude[];
 }
 
 const ASSISTANT = { id: 'assistant', label: 'Assistant' } as const;
@@ -29,6 +30,7 @@ export async function startSkillsHost(options: SkillsHostOptions = {}) {
         return Promise.resolve(listed);
       },
       renderOutsideText: (text) => text,
+      ...(options.included === undefined ? {} : { included: options.included }),
     });
 
   let skilling = build();

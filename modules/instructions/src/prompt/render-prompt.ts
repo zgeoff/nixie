@@ -1,23 +1,14 @@
 import invariant from 'tiny-invariant';
-import type {
-  PromptContexts,
-  PromptEntry,
-  PromptID,
-  PromptOverrides,
-  PromptRegistry,
-} from '../types.ts';
+import type { PromptEntry, PromptOverride } from '../types.ts';
 import { fillTemplate } from './fill-template.ts';
 
 // Each part fills in turn, so a part reads only the parts before it, and a value's own braces stay
 // text. A hidden part renders nothing, its suffix included.
-export function renderPrompt<ID extends PromptID>(
-  registry: PromptRegistry,
-  id: ID,
-  context: PromptContexts[ID],
-  overrides: PromptOverrides,
+export function renderPrompt<Context>(
+  entry: PromptEntry<Context>,
+  context: Context,
+  override: PromptOverride | undefined,
 ): string {
-  const entry: PromptEntry<PromptContexts[ID]> = registry[id];
-  const override = overrides[id];
   const built = entry.buildValues(context);
 
   const values = new Map(entry.paths.map((path) => [path, getBuiltValue(built, path)]));

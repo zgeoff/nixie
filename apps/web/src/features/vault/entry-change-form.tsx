@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
+import { useSecretPress } from '../../system/act/use-secret-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { useUnkeptPress } from '../../system/secrets/use-unkept-press.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { PasskeyWait } from './passkey-wait.tsx';
 import type { VaultEntry, VaultGroup } from './types.ts';
@@ -20,7 +20,7 @@ export interface EntryChangeFormProps {
 export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   const queryClient = useQueryClient();
   const entry = props.entry;
-  const press = useUnkeptPress('vault.edit', () => crypto.randomUUID());
+  const press = useSecretPress('vault.edit', () => crypto.randomUUID());
   const passwordInput = useRef<HTMLInputElement>(null);
 
   // null while you chose none, so a move made elsewhere shows

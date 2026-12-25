@@ -22,6 +22,9 @@ interface AssertionOptions {
 export interface TestAuthenticator {
   readonly credentialID: string;
 
+  // The COSE bytes of its public key, as a registration gives them.
+  readonly publicKey: Uint8Array;
+
   // Makes the passkey, and answers as a browser does.
   readonly register: (
     options: RegistrationOptions,
@@ -47,12 +50,16 @@ export async function createTestAuthenticator(): Promise<TestAuthenticator> {
   const credentialBytes = crypto.getRandomValues(new Uint8Array(16));
   const credentialID = Buffer.from(credentialBytes).toString('base64url');
 
+  const publicKey = encodeCOSEKey(
+    Buffer.from(publicJWK.x ?? '', 'base64url'),
+    Buffer.from(publicJWK.y ?? '', 'base64url'),
+  );
+
   return {
     credentialID,
+    publicKey: new Uint8Array(publicKey),
     register: async (options, flags = {}) => {
       const clientDataJSON = buildClientData('webauthn.create', options.challenge, flags.origin);
-      const x = Buffer.from(publicJWK.x ?? '', 'base64url');
-      const y = Buffer.from(publicJWK.y ?? '', 'base64url');
 
       const head = await readAuthenticatorHead(options.rp.id ?? '', {
         ...flags,
@@ -64,7 +71,7 @@ export async function createTestAuthenticator(): Promise<TestAuthenticator> {
         Buffer.alloc(16),
         buildUint16(credentialBytes.length),
         credentialBytes,
-        encodeCOSEKey(x, y),
+        publicKey,
       ]);
 
       const attestationObject = encodeCBOR(
@@ -114,54 +121,6 @@ export async function createTestAuthenticator(): Promise<TestAuthenticator> {
       };
     },
   };
-}
-
-function buildClientData(type: string, challenge: string, origin: string | undefined): Buffer {
-  return Buffer.from(
-    JSON.stringify({
-      type,
-      challenge,
-      origin: origin ?? 'https://nixie.example',
-      crossOrigin: false,
-    }),
-  );
-}
-
-const userPresentFlag = 0x01;
-const userVerifiedFlag = 0x04;
-const backupEligibleFlag = 0x08;
-const backupStateFlag = 0x10;
-const attestedFlag = 0x40;
-
-interface HeadFlags extends AuthenticatorFlags {
-  readonly hasCredential?: boolean;
-}
-
-async function readAuthenticatorHead(rpID: string, flags: HeadFlags): Promise<Buffer> {
-  const digest = await crypto.subtle.digest('SHA-256', Buffer.from(rpID));
-
-  const rpIDHash = Buffer.from(digest);
-
-  const bits =
-    userPresentFlag |
-    ((flags.isUserVerified ?? true) ? userVerifiedFlag : 0) |
-    ((flags.isBackupEligible ?? false) || (flags.isBackedUp ?? false) ? backupEligibleFlag : 0) |
-    ((flags.isBackedUp ?? false) ? backupStateFlag : 0) |
-    (flags.hasCredential === true ? attestedFlag : 0);
-
-  const counter = Buffer.alloc(4);
-
-  counter.writeUInt32BE(flags.counter ?? 0);
-
-  return Buffer.concat([rpIDHash, Buffer.from([bits]), counter]);
-}
-
-function buildUint16(value: number): Buffer {
-  const bytes = Buffer.alloc(2);
-
-  bytes.writeUInt16BE(value);
-
-  return bytes;
 }
 
 function encodeCOSEKey(x: Buffer, y: Buffer): Buffer {
@@ -216,6 +175,54 @@ function encodeHead(majorType: number, length: number): Buffer {
   }
 
   return Buffer.from([major | 25, length >> 8, length & 0xff]);
+}
+
+function buildClientData(type: string, challenge: string, origin: string | undefined): Buffer {
+  return Buffer.from(
+    JSON.stringify({
+      type,
+      challenge,
+      origin: origin ?? 'https://nixie.example',
+      crossOrigin: false,
+    }),
+  );
+}
+
+const userPresentFlag = 0x01;
+const userVerifiedFlag = 0x04;
+const backupEligibleFlag = 0x08;
+const backupStateFlag = 0x10;
+const attestedFlag = 0x40;
+
+interface HeadFlags extends AuthenticatorFlags {
+  readonly hasCredential?: boolean;
+}
+
+async function readAuthenticatorHead(rpID: string, flags: HeadFlags): Promise<Buffer> {
+  const digest = await crypto.subtle.digest('SHA-256', Buffer.from(rpID));
+
+  const rpIDHash = Buffer.from(digest);
+
+  const bits =
+    userPresentFlag |
+    ((flags.isUserVerified ?? true) ? userVerifiedFlag : 0) |
+    ((flags.isBackupEligible ?? false) || (flags.isBackedUp ?? false) ? backupEligibleFlag : 0) |
+    ((flags.isBackedUp ?? false) ? backupStateFlag : 0) |
+    (flags.hasCredential === true ? attestedFlag : 0);
+
+  const counter = Buffer.alloc(4);
+
+  counter.writeUInt32BE(flags.counter ?? 0);
+
+  return Buffer.concat([rpIDHash, Buffer.from([bits]), counter]);
+}
+
+function buildUint16(value: number): Buffer {
+  const bytes = Buffer.alloc(2);
+
+  bytes.writeUInt16BE(value);
+
+  return bytes;
 }
 
 // Web Crypto signs as raw r and s, and WebAuthn verifies a DER sequence of the two integers.

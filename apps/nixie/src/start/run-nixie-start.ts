@@ -25,8 +25,8 @@ import {
 import type { SqliteStore } from '@heynixie/store-sqlite';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { openHostCommands } from '../host/open-host-commands.ts';
-import { makePreviewWriter } from '../loop/make-preview-writer.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
+import { readDrawingPage } from '../screens/read-drawing-page.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
 import { openCopiedHost } from './open-copied-host.ts';
@@ -175,7 +175,12 @@ async function openHost(
   const mountedSecrets = new Set<string>();
 
   const mounted: MountedFiles = { readText: io.readText, secrets: mountedSecrets };
-  const deps = { ...startDeps, mountedSecrets };
+
+  const deps = {
+    ...startDeps,
+    mountedSecrets,
+    readDrawingPage: () => readDrawingPage(io.readText, settings.webDir),
+  };
 
   const readers = await readReaderTokens(settings.readerTokensPath, mounted);
 
@@ -248,7 +253,7 @@ async function openHost(
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
-    onUpdate: makePreviewWriter(live),
+    live,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({

@@ -53,10 +53,25 @@ export function collectToolResults(body: ScriptedBody, name: string | RegExp): T
     );
 }
 
-// A result is one line of JSON, then a block for each text that came from outside nixie.
+// A result is one line of JSON, then a block for each text that came from outside nixie. The JSON
+// names the block in place of the text, which goes back where it was.
 function parseResultJSON(content: string): unknown {
+  const texts = new Map(
+    [
+      ...content.matchAll(
+        /^<tool-result [^\n]*fence="(?<fence>[\w-]+)">\n(?<text>.*?)\n<\/tool-result fence="\k<fence>">$/gmsu,
+      ),
+    ].map((block) => [
+      `(text from outside nixie, in the block fenced ${String(block.groups?.['fence'])})`,
+      block.groups?.['text'],
+    ]),
+  );
+
+  const putBack = (_key: string, value: unknown): unknown =>
+    typeof value === 'string' ? (texts.get(value) ?? value) : value;
+
   try {
-    return JSON.parse(content.split('\n', 1)[0] ?? '');
+    return JSON.parse(content.split('\n', 1)[0] ?? '', putBack);
   } catch {
     return null;
   }

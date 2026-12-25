@@ -19,10 +19,16 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
     input: openInputSchema,
     output: openOutputSchema,
     refusal: openRefusalSchema,
-    describeRefusal: () => 'No skill has that ID, or it has no such version.',
+    describeRefusal: () => 'No skill has that ID or name, or it has no such version.',
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'Open a skill', fields: [] }),
     apply: async (tx, input) => {
+      if ('name' in input) {
+        const included = pickIncluded(parts, input.name);
+
+        return included === null ? refuse({ kind: 'not-found' }) : done<OpenOutput>(included);
+      }
+
       const found = parts.held
         .listWithChanges()
         .find((entry) => entry.skill.item.id === input.skillID);
@@ -55,20 +61,25 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
   });
 }
 
-// Null for a version that is forgotten, or that never was.
-async function readFiles(
-  tx: ReadTx<SkillsScope>,
-  parts: SkillsParts,
-  skillID: string,
-  number: number,
-): Promise<FileView[] | null> {
-  const read = await parts.versions.read(tx, { type: 'skills.skill', id: skillID }, number);
+// A skill that a feature brings, which has the one version that came with this nixie.
+function pickIncluded(parts: Pick<SkillsParts, 'held'>, name: string): OpenOutput | null {
+  const skills = parts.held.listAll();
+  const skill = skills.find((entry) => entry.layer === 'included' && entry.name === name);
 
-  return read.kind === 'found'
-    ? toFileList(read.item.body.files)
-        .map((file) => ({ path: file.path, text: file.text }))
-        .toSorted(compareFiles)
+  return skill?.layer === 'included'
+    ? {
+        ...toListedView(skills, skill),
+        contents: toFileViews(Object.fromEntries(skill.texts)),
+        yours: null,
+        history: [],
+      }
     : null;
+}
+
+function toFileViews(files: Readonly<Record<string, string>>): FileView[] {
+  return toFileList(files)
+    .map((file) => ({ path: file.path, text: file.text }))
+    .toSorted(compareFiles);
 }
 
 // SKILL.md first, then the other files by path.
@@ -78,6 +89,18 @@ function compareFiles(left: FileView, right: FileView): number {
   }
 
   return left.path < right.path ? -1 : 1;
+}
+
+// Null for a version that is forgotten, or that never was.
+async function readFiles(
+  tx: ReadTx<SkillsScope>,
+  parts: SkillsParts,
+  skillID: string,
+  number: number,
+): Promise<FileView[] | null> {
+  const read = await parts.versions.read(tx, { type: 'skills.skill', id: skillID }, number);
+
+  return read.kind === 'found' ? toFileViews(read.item.body.files) : null;
 }
 
 function readYours(

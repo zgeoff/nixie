@@ -14,6 +14,8 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { writeTestNote } from '../../notebook/test-utils/write-test-note.ts';
+import type { TestNote } from '../../notebook/test-utils/write-test-note.ts';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
@@ -127,11 +129,16 @@ export async function startScriptJourney(
       return { fileID, shortID: String(shortID) };
     },
     readNotes: async (query: string) => {
-      const found = await current.nixie.you.act('notebook.find', { text: query });
+      const found = await current.nixie.you.act('notebook.find', { query });
 
       invariant(found.kind === 'done', `the search ended ${found.kind}`);
 
-      return found.value;
+      return found.value.notes;
+    },
+    writeNote: async (note: TestNote) => {
+      const written = await writeTestNote(current.nixie, note);
+
+      invariant(written.kind === 'done', `the note write ended ${written.kind}`);
     },
     office,
     listQuestions,
