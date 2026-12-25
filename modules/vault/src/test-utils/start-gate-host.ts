@@ -5,6 +5,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
+import { buildVaultParts } from './build-vault-parts.ts';
 
 const REF = z.object({ ref: z.string() });
 
@@ -25,8 +26,10 @@ const widening = { changesData: true, undoable: false, destinations: [], widensA
 // A shed that keeps a door password, which it locks, and a gate key that a request carries.
 export async function startGateHost() {
   const ports = createKernelPorts();
+  const parts = buildVaultParts();
 
   const vault = createVault({
+    ...parts.options,
     clock: manualClock(0),
     isPasskeyLive: () => Promise.resolve(true),
     hasPasskeyEnded: () => Promise.resolve(false),
@@ -113,7 +116,7 @@ export async function startGateHost() {
 
   const host = await startTestHost({
     features: [feature, vault.feature],
-    services: [service],
+    services: [service, ...parts.services],
     ports,
   });
 

@@ -54,6 +54,7 @@ import { useFollowedFields } from './use-followed-fields.ts';
 import { useForgottenAction } from './use-forgotten-action.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
+import { useQuestionDrawing } from './use-question-drawing.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
@@ -189,7 +190,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [first] = useState(question);
   const version = pickDrawingVersion(question);
   const words = usePrivateWords(question.actionID, version);
-  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
+  const drawing = useQuestionDrawing(question);
+  const drawn = drawing.value;
   const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
 
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
@@ -290,6 +292,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp ||
     answer.isPending ||
+    drawing.isLoading ||
     !props.areNamesSettled ||
     props.isRedrawDue === true ||
     props.isBeingAnswered === true;
@@ -313,18 +316,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
   const isSuggestion = question.operation === ruleParts?.suggestOperation;
+  const isPutOffOffered = question.description.kind === 'drawn';
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
-    (choice) =>
-      choice.choice !== 'later' &&
-      (question.description.kind === 'drawn' || choice.choice === 'reject'),
+    (choice) => choice.choice !== 'later' && (isPutOffOffered || choice.choice === 'reject'),
   );
 
   const rejectLabel =
     question.choices.find((choice) => choice.choice === 'reject')?.label ?? 'Reject';
-
-  const isPutOffOffered = question.description.kind === 'drawn';
 
   const answeredDrafts = new Map([
     ...lists.answered,

@@ -169,5 +169,12 @@ function buildV1Source(
 
       return opened.kind === 'open' ? { kind: 'open', bytes: opened.bytes } : opened;
     },
+    openKept: (keyID, column) => {
+      const wrapped = snapshot.wrappedKeys.get(keyID);
+
+      return wrapped === undefined
+        ? Promise.resolve(pickGoneKey(keyID, keys))
+        : opener.openKept(keyID, wrapped, column);
+    },
   };
 }

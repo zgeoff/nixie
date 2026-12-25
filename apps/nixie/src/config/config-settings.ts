@@ -157,6 +157,15 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The file that holds the captcha solver's key.",
   },
+  NIXIE_VAULT_PENDING_NOTICE_AFTER: {
+    shape: 'text',
+    about:
+      'How long a sign-up stays unfinished before nixie tells you, such as 48h. 7d by default.',
+  },
+  NIXIE_VAULT_DUMPS_KEPT: {
+    shape: 'integer',
+    about: 'How many pages nixie keeps of the sign-ins and other fills that failed. 50 by default.',
+  },
   NIXIE_RENDER_IMAGE: {
     shape: 'text',
     about: 'The image that draws previews of your screens. The release sets it.',

@@ -43,7 +43,7 @@ const DEFAULT_HAND_BACK_AFTER_MS = 30 * 60_000;
 const DEFAULT_HAND_OVER_LAPSES_AFTER_MS = 60 * 60_000;
 
 const PASSWORD_FIELD_TEXT =
-  'The control takes a password, which you never type. Ask for a person with computer_hand_over.';
+  'The control takes a password, which you never type. Sign in with an account of the vault with vault_sign_in, sign up for a new one with vault_sign_up, or ask for a person with computer_hand_over.';
 
 // The computer as the distribution wires it. Without an image it opens no sandbox, and its page says
 // that nixie has no computer.

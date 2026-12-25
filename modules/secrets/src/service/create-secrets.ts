@@ -280,10 +280,17 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       unseal: (tx, key) => values.open(tx.wired, prefix, key),
       listSealed: (tx) => values.listSealed(tx.wired, prefix),
       readDoesOpen: (tx, key) => values.readDoesOpen(tx.wired, prefix, key),
-      remove: (tx, ref) =>
-        ref.startsWith(prefix)
-          ? values.remove(tx.wired, parseSecretRef(ref))
-          : Promise.resolve(false),
+      remove: (tx, ref, given) => {
+        if (!ref.startsWith(prefix)) {
+          return Promise.resolve(false);
+        }
+
+        const secretRef = parseSecretRef(ref);
+
+        return given?.old === 'dropped'
+          ? values.drop(tx.wired, secretRef, own)
+          : values.remove(tx.wired, secretRef);
+      },
       list: async (tx) => {
         const all = await listAll(tx.wired);
 

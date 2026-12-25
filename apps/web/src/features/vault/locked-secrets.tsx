@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -9,58 +9,24 @@ import { buildLockViewQuery } from './build-lock-view-query.ts';
 import { describeLockError } from './describe-lock-error.ts';
 import { LockStepError } from './lock-step-error.ts';
 import { parseRecoveryCode } from './parse-recovery-code.ts';
-import type { ConfirmedCode, LockOpener, LockView, WaitForPress } from './types.ts';
+import { RecoveryCode } from './recovery-code.tsx';
+import type { LockOpener, LockView } from './types.ts';
+import { useLockChange } from './use-lock-change.ts';
 import { writeLockSetUp } from './write-lock-set-up.ts';
 import { writePasskeyAdd } from './write-passkey-add.ts';
 import { writePasskeyCopy } from './write-passkey-copy.ts';
 import { writeRecoveryCode } from './write-recovery-code.ts';
 
 // Sets up what lets your passkeys alone open a secret, and gives each passkey its copy of the key.
-export function LockedSecretsPage(): ReactNode {
+export function LockedSecrets(): ReactNode {
   const nixie = useNixieClient();
-  const queryClient = useQueryClient();
   const lock = useQuery(buildLockViewQuery(nixie));
   const listed = useQuery(buildPasskeysQuery(nixie));
-  const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
-
-  // the code sits in this page alone, and goes when you leave it
-  const [recoveryCode, setRecoveryCode] = useState<ConfirmedCode | null>(null);
-
-  const waitForPress: WaitForPress = () =>
-    new Promise((resolve) => {
-      // a function in state is called, so wrap it
-      setOpenSheet(() => () => {
-        setOpenSheet(null);
-        resolve();
-      });
-    });
-
-  // One change at a time, because each one opens the browser's passkey sheet.
-  const change = useMutation({
-    mutationFn: (run: () => Promise<ConfirmedCode | null>) => run(),
-    gcTime: 0,
-    onSuccess: (code) => {
-      setRecoveryCode(code);
-
-      if (code !== null) {
-        // The page may have read a newer code of another tab since.
-        queryClient.setQueryData(buildLockViewQuery(nixie).queryKey, (read) =>
-          read?.lock?.publicKeyDigest === code.view.publicKeyDigest &&
-          read.lock.recoveryVersion > code.view.recoveryVersion
-            ? read
-            : { lock: code.view },
-        );
-      }
-    },
-    onSettled: async () => {
-      setOpenSheet(null);
-
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildLockViewQuery(nixie).queryKey }),
-        queryClient.invalidateQueries({ queryKey: buildPasskeysQuery(nixie).queryKey }),
-      ]);
-    },
-  });
+  const lockChange = useLockChange();
+  const change = lockChange.change;
+  const waitForPress = lockChange.waitForPress;
+  const openSheet = lockChange.openSheet;
+  const recoveryCode = lockChange.recoveryCode;
 
   const passkeys = (listed.data ?? [])
     .filter((passkey) => passkey.endedAtMs === null)
@@ -72,19 +38,16 @@ export function LockedSecretsPage(): ReactNode {
   const failure = lock.error ?? listed.error;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Locked secrets</h1>
+    <section aria-labelledby="locked-secrets-heading" className={pageStyles.stack}>
+      <h2 className={pageStyles.subheading} id="locked-secrets-heading">
+        Locked secrets
+      </h2>
       <p>
         nixie can’t open a locked secret without your passkey, and neither can anyone who holds its
         disk. A backup made before you locked a secret can still open it, until nixie removes that
         backup. Change the password too if someone else may hold one.
       </p>
-      {recoveryCode === null ? null : (
-        <RecoveryCode
-          code={recoveryCode.text}
-          isReplaced={lock.data?.lock?.recoveryCopy !== recoveryCode.view.recoveryCopy}
-        />
-      )}
+      {recoveryCode === null ? null : <RecoveryCode code={recoveryCode} />}
       {change.isError ? <p role="alert">{describeLockError(change.error)}</p> : null}
       {change.isPending && openSheet === null ? (
         <p role="status">Waiting for your passkey…</p>
@@ -134,7 +97,7 @@ export function LockedSecretsPage(): ReactNode {
               view={lock.data.lock}
             />
           )}
-          <h2 className={pageStyles.subheading}>Another passkey</h2>
+          <h3 className={pageStyles.subheading}>Another passkey</h3>
           <p>A passkey on a second device keeps your secrets open when you lose the first.</p>
           <div className={pageStyles.actions}>
             <button
@@ -156,35 +119,6 @@ export function LockedSecretsPage(): ReactNode {
           </div>
         </>
       ) : null}
-    </main>
-  );
-}
-
-interface RecoveryCodeProps {
-  readonly code: string;
-
-  // Whether another tab made a newer one, so that this one opens nothing.
-  readonly isReplaced: boolean;
-}
-
-function RecoveryCode(props: RecoveryCodeProps): ReactNode {
-  if (props.isReplaced) {
-    return (
-      <p role="alert">
-        The recovery code that this page showed was replaced, so it opens nothing now. Use the newer
-        one.
-      </p>
-    );
-  }
-
-  return (
-    <section>
-      <h2 className={pageStyles.subheading}>Your recovery code</h2>
-      <p>
-        Write it down now and keep it away from this device. nixie shows it once. If you lose every
-        passkey and this code, whatever is locked stays locked for good.
-      </p>
-      <output aria-label="Recovery code">{props.code}</output>
     </section>
   );
 }
@@ -277,7 +211,7 @@ function Holders(props: HoldersProps): ReactNode {
           onWrongCode={props.onWrongCode}
         />
       ))}
-      <h2 className={pageStyles.subheading}>Recovery code</h2>
+      <h3 className={pageStyles.subheading}>Recovery code</h3>
       <p>
         A new code replaces the one you have. A backup made before that still opens with the old
         one, until nixie removes that backup.

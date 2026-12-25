@@ -6,7 +6,7 @@ import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { LockedSecretsPage } from './locked-secrets-page.tsx';
+import { LockedSecrets } from './locked-secrets.tsx';
 import type { LockView } from './types.ts';
 
 type ListedPasskey = OutputOf<'devices.list-passkeys'>[number];
@@ -35,7 +35,7 @@ function setupTest() {
     stub,
     sheets,
     requests,
-    show: () => render(<LockedSecretsPage />, { nixie }),
+    show: () => render(<LockedSecrets />, { nixie }),
     buildPasskey: (passkeyID: string, label: string): ListedPasskey => ({
       passkeyID,
       label,
