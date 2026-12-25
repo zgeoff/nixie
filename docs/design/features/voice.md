@@ -293,8 +293,8 @@ model listens, that it has no memory of earlier questions, and that its times ar
 
 The recordings in your old messages come across with the length that v1 kept, so the assistant can
 ask about them. Your rules about the listening tool come across too. A budget for it stays behind,
-and the import's report says that it was dropped. So do the key, the model and the prices, so you
-paste the key again.
+and the import's report says that it was dropped. The key, the model and the prices stay behind as
+well, so you paste the key again.
 
 ### When something arrives in the middle
 
