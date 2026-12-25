@@ -25,10 +25,13 @@ export function collectV2Checks(
   context: Pick<ConversionContext, 'arguments'>,
 ): ChecksResult {
   const records = checks.filter((check) => isV1RecordCheck(check['arg'], operations));
+  const reshaped = checks.filter((check) => isReshapedCheck(check['arg'], operations));
 
   const missing = checks.filter(
     (check) =>
-      !records.includes(check) && !isTakenByV2(check['arg'], operations, context.arguments),
+      !records.includes(check) &&
+      !reshaped.includes(check) &&
+      !isTakenByV2(check['arg'], operations, context.arguments),
   );
 
   const lowered = checks.map((check) => pickLoweredCheck(check, operations, context.arguments));
@@ -36,6 +39,7 @@ export function collectV2Checks(
 
   const reasons = [
     ...describeArguments(records, 'names records by their v1 IDs, which v2 gives new IDs'),
+    ...describeArguments(reshaped, 'takes other values in v2'),
     ...describeArguments(missing, "is an argument v2's tool no longer takes"),
     ...describeArguments(changed, 'is a value v2 lowercases before it judges it'),
   ];
@@ -47,11 +51,12 @@ export function collectV2Checks(
   const kept = lowered.filter((_, index) => {
     const check = checks[index];
 
-    return check !== undefined && !records.includes(check) && !missing.includes(check);
+    return check !== undefined && ![...records, ...reshaped, ...missing].includes(check);
   });
 
   const attention = [
     ...describeLost(records, 'names records by their v1 IDs, which v2 does not keep'),
+    ...describeLost(reshaped, 'reads an argument that takes other values in v2'),
     ...describeLost(missing, "reads an argument v2's tool no longer takes"),
     ...(changed.length > 0
       ? ['v2 lowercases a topic before it judges it, so the check now reads it lowercased']
@@ -61,9 +66,22 @@ export function collectV2Checks(
   return {
     kind: 'checks',
     checks: kept.map((check) => pick(check, ['arg', 'op', 'value'])),
-    isBroadened: records.length + missing.length > 0,
+    isBroadened: records.length + reshaped.length + missing.length > 0,
     attention,
   };
+}
+
+// The arguments of each v2 operation that kept their v1 name and take other values, such as a time that
+// v1 took as text and v2 judges as a number.
+const RESHAPED_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
+  'threads.read': ['after', 'from', 'include', 'to'],
+};
+
+function isReshapedCheck(arg: unknown, operations: readonly string[] | null): boolean {
+  return (
+    typeof arg === 'string' &&
+    (operations ?? []).some((operation) => RESHAPED_ARGUMENTS[operation]?.includes(arg) === true)
+  );
 }
 
 // Whether v2 takes the argument on every operation named, or on some operation when none is.
