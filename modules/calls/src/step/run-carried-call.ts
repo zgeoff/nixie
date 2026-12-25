@@ -62,6 +62,11 @@ export async function runCarriedCall(
       if (opened.kind !== 'opened') {
         const isBrowserGone = opened.kind === 'gave-up' && browser.over.aborted;
 
+        if (opened.kind === 'key-refused') {
+          // The record says that the call dropped, and only this tells the user what to check.
+          browser.socket.send('key-refused');
+        }
+
         if (!isBrowserGone && !over.aborted) {
           await endAs('dropped');
 

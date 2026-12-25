@@ -117,7 +117,7 @@ export function createScriptedSpeech() {
       methods: ['GET'],
       placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
     },
-    defaults: { model: 'speaker-2', dollarsPerMinute: 0.25 },
+    defaults: { model: 'speaker-2' },
     voices: ['fern', 'moss'],
     open,
   };

@@ -314,14 +314,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     agent: running,
 
     // What the speech model is told as a call opens.
-    renderCallPrompt: (): Promise<string> =>
-      Promise.resolve(
-        instructing.render('call', {
-          'owner.name': ownerName,
-          'owner.nameAtSentenceStart': toSentenceStart(ownerName),
-          'conversation.threadID': CONVERSATION_THREAD_ID,
-        }),
-      ),
+    renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
 
     // The check of the prompts, and the prompts without their safety part.
     instructions: {

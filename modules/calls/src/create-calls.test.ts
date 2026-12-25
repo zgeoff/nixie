@@ -281,11 +281,13 @@ test('it ends the call at once when the service refuses the key', async () => {
 
   ctx.speech.setNext('key-refused');
 
-  await ctx.join(callID);
+  const browser = await ctx.join(callID);
+  const calls = await ctx.listCalls();
 
-  const seen = await ctx.listCalls();
-
-  expect(seen).toStrictEqual([expect.objectContaining({ callID, endedBy: 'dropped' })]);
+  expect({ calls, last: browser.sent.at(-1) }).toStrictEqual({
+    calls: [expect.objectContaining({ callID, endedBy: 'dropped' })],
+    last: 'key-refused',
+  });
 });
 
 test('it ends a call as dropped when no browser joins within 30 seconds', async () => {
@@ -805,7 +807,7 @@ test('it clears the price for another model, and starts no call until you set on
   expect({ changed, refused, back }).toStrictEqual({
     changed: expect.objectContaining({ model: 'speaker-3', dollarsPerMinute: null }),
     refused: { refused: { kind: 'no-price' } },
-    back: expect.objectContaining({ model: 'speaker-2', dollarsPerMinute: 0.25 }),
+    back: expect.objectContaining({ model: 'speaker-2', dollarsPerMinute: null }),
   });
 });
 

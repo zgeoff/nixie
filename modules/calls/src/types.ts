@@ -104,7 +104,9 @@ export interface SpeechService {
 
   // Where the key may go, and the header it goes in.
   readonly keySites: Sites;
-  readonly defaults: { readonly model: string; readonly dollarsPerMinute: number };
+
+  // No price, so no call starts until the user sets what a minute costs.
+  readonly defaults: { readonly model: string };
 
   // The first is the default.
   readonly voices: readonly string[];
@@ -228,7 +230,7 @@ type CallsValues = {
   readonly model: string;
   readonly voice: string;
 
-  // null once another model was chosen, until the user sets what that one costs.
+  // null until the user sets what the model costs, and again once they choose another.
   readonly dollarsPerMinute: number | null;
   readonly doNotDisturb: boolean;
   readonly ringsInQuietHours: boolean;

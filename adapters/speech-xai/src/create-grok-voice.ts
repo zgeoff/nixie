@@ -22,9 +22,7 @@ export function createGrokVoice(options: GrokVoiceOptions) {
         scheme: 'bearer' as const,
       },
     },
-
-    // The price of a minute, as the service's own list gives it.
-    defaults: { model: 'grok-voice-3.0', dollarsPerMinute: 0.08 },
+    defaults: { model: 'grok-voice-3.0' },
     voices: [
       'eve',
       'altair',

@@ -57,10 +57,8 @@ export function buildChange(
       const isNewModel = given.model !== undefined && given.model !== before.values.model;
 
       // The price is that of one model, so another has none until the user says.
-      const price = given.model === speech.defaults.model ? speech.defaults.dollarsPerMinute : null;
-
       await parts.settings.change(tx, {
-        ...(isNewModel ? { dollarsPerMinute: price } : {}),
+        ...(isNewModel ? { dollarsPerMinute: null } : {}),
         ...given,
       });
 

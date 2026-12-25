@@ -47,6 +47,7 @@ export const CALLS_STORY: StoryPart = {
       voice: 'luna',
       ringSeconds: 60,
       doNotDisturb: false,
+      dollarsPerMinute: 0.05,
     });
 
     await nixie.actOn(phone, 'notifications.turn-on', {

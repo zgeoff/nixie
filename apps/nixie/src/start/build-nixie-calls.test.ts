@@ -76,6 +76,7 @@ async function setupTest() {
   const desk = nixie.youOn(signedIn.sessionID);
 
   await desk.act('calls.connect', { key: 'plum-plum-plum-plum' });
+  await desk.act('calls.change', { dollarsPerMinute: 0.08 });
 
   const readSession = (index: number) => {
     const session = speech.sessions[index];
@@ -142,7 +143,7 @@ async function setupTest() {
   };
 }
 
-test('it tells the speech model who it speaks for, and gives it the tools of the conversation but those that make no sense on a call', async () => {
+test('it tells the speech model how to talk on a call, and gives it the tools of the conversation but those that make no sense on a call', async () => {
   const ctx = await setupTest();
 
   await ctx.startCall();
@@ -152,8 +153,7 @@ test('it tells the speech model who it speaks for, and gives it the tools of the
   expect({
     model: session.model,
     voice: session.voice,
-    namesOwner: session.instructions.includes('a live voice call with Marlow'),
-    namesThread: session.instructions.includes('on the thread conversation'),
+    speaks: session.instructions.includes('Speak directly in a live voice call.'),
     has: ['calls_goodbye', 'notebook_write', 'tool_search'].filter((name) =>
       session.tools.includes(name),
     ),
@@ -163,8 +163,7 @@ test('it tells the speech model who it speaks for, and gives it the tools of the
   }).toStrictEqual({
     model: 'grok-voice-3.0',
     voice: 'eve',
-    namesOwner: true,
-    namesThread: true,
+    speaks: true,
     has: ['calls_goodbye', 'notebook_write', 'tool_search'],
     lacks: [],
   });

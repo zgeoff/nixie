@@ -24,8 +24,9 @@ export type SpeechOpened =
       readonly context: string | null;
     }
 
-  // The key is gone or refused, so nothing is gained by another try.
+  // The key is gone, or the service takes no request with it, so nothing is gained by another try.
   | { readonly kind: 'no-key' }
+  | { readonly kind: 'key-refused' }
   | { readonly kind: 'gave-up' };
 
 // Opens a speech session, and tries again every 2 seconds until the time is up.
@@ -87,7 +88,7 @@ async function tryOpenSpeech(
     );
 
     if (opened.kind === 'key-refused') {
-      return { kind: 'no-key' };
+      return opened;
     }
 
     return {

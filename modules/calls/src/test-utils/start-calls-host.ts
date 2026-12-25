@@ -226,7 +226,12 @@ export async function startCallsHost() {
       summaries.push({ text: words });
     },
     listSummaryRequests: () => summaries.requests,
-    connect: () => act('calls.connect', { key: 'thistle-key-77' }),
+
+    // Keeps the key and sets the price of a minute, since no call starts without either.
+    connect: async () => {
+      await act('calls.connect', { key: 'thistle-key-77' });
+      await act('calls.change', { dollarsPerMinute: 0.25 });
+    },
     join,
     readSession,
     start,

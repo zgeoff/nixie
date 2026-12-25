@@ -33,8 +33,9 @@ export function buildCallsSettings(speech: SpeechService): CallsSettings {
     type: 'settings',
     schema: CALLS_VALUES,
     defaults: {
-      ...speech.defaults,
+      model: speech.defaults.model,
       voice: speech.voices[0] ?? '',
+      dollarsPerMinute: null,
       doNotDisturb: false,
       ringsInQuietHours: false,
       ringSeconds: 45,
