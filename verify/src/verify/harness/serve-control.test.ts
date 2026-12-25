@@ -26,6 +26,9 @@ function setupTest() {
     advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
+    deliverText: (text) => note('deliverText', text),
+    textProvider: () =>
+      note('textProvider', { number: '', accountID: '', keyID: '', keySecret: '', sent: [] }),
     updateDisk: (disk) => note('updateDisk', disk),
     shipBackup: () => note('shipBackup', { published: [], failed: [] }),
     backups: () => note('backups', { backups: [] }),
@@ -39,6 +42,10 @@ function setupTest() {
     tasks: () => note('tasks', { tasks: [] }),
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
+    deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    gmailSent: () => note('gmailSent', { sent: [] }),
+    calendarWritten: () => note('calendarWritten', { events: [] }),
+    driveFiles: () => note('driveFiles', { files: [] }),
   };
 
   const server = serveControl(handlers, { port: 0, routes: {} });

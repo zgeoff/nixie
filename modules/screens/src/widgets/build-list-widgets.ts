@@ -6,12 +6,20 @@ import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts } from '../types.ts';
 import { readPlaces } from './read-places.ts';
 
+const placement = z.object({
+  screenID: field.id(SCREEN_TYPE),
+  region: z.string(),
+
+  // the saved layout that holds it there, or null on the screen itself
+  layout: field.modelText().nullable(),
+});
+
 const listedInstance = z.object({
   instanceID: field.id(INSTANCE_TYPE),
   name: field.modelText(),
   inputs: z.record(z.string(), z.json()),
   isRetired: z.boolean(),
-  screenIDs: z.array(field.id(SCREEN_TYPE)),
+  placements: z.array(placement),
 });
 
 const listedWidget = z.object({
@@ -31,7 +39,7 @@ const input = z.strictObject({
 export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
+      'Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each place an instance has. layout is null for a place on the screen itself, and the name of the saved layout for a place in one. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
     input,
     output: z.array(listedWidget),
     impact: () => READ_IMPACT,
@@ -74,7 +82,7 @@ export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
                   name: one.name,
                   inputs: one.inputs,
                   isRetired: one.isRetired,
-                  screenIDs: listScreens(places, one.instanceID),
+                  placements: listPlacements(places, one.instanceID),
                 })),
             },
           ];
@@ -84,10 +92,12 @@ export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
   });
 }
 
-function listScreens(places: Awaited<ReturnType<typeof readPlaces>>, instanceID: string) {
-  const screens = places.filter((place) => place.instanceID === instanceID);
-
-  const ids = new Set(screens.map((place) => place.screenID));
-
-  return [...ids].map((screenID) => field.id(SCREEN_TYPE).parse(screenID));
+function listPlacements(places: Awaited<ReturnType<typeof readPlaces>>, instanceID: string) {
+  return places
+    .filter((place) => place.instanceID === instanceID)
+    .map((place) => ({
+      screenID: field.id(SCREEN_TYPE).parse(place.screenID),
+      region: place.region,
+      layout: place.layout,
+    }));
 }

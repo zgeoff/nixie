@@ -134,3 +134,20 @@ test('it keeps what a region shows when a new layout has a region of that name',
     [null, 'Tides one'],
   ]);
 });
+
+test('it refuses a page whose site is no longer one on the internet before the rules see the call', async () => {
+  const ctx = await setupTest();
+
+  const tides = await ctx.addWidget({
+    manifest: { sources: [{ url: 'https://tides.example/a' }] },
+  });
+
+  ctx.privateSites.add('https://tides.example');
+
+  const result = await ctx.place({ instanceID: tides.instanceID });
+
+  expect([result, ctx.judged.filter((call) => call.operation === 'screens.place')]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://tides.example' } },
+    [],
+  ]);
+});

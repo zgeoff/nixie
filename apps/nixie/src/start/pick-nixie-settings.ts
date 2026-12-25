@@ -8,6 +8,9 @@ import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
+import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -61,6 +64,8 @@ type PlanSettings = Pick<
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
+  | 'google'
+  | 'wakes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -113,6 +118,9 @@ export interface NixieSettings extends PlanSettings {
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 
+  // Install never asks the phone provider for texts, so it reads none of it.
+  readonly texts: TextsSettings;
+
   // What web search and fetch run with. Install reads none of it.
   readonly web: NixieWebSettings;
 }
@@ -154,6 +162,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        texts: pickTextsSettings({}),
         web: pickWebSettings({}),
         ruleSettings: pickRuleSettings(settings),
       },
@@ -190,6 +199,17 @@ export function pickNixieSettings(
   if (loop.kind === 'invalid') {
     return { kind: 'usage', issue: loop.issue };
   }
+
+  const wakes = pickWakeSettings(settings);
+
+  if (wakes.kind === 'invalid') {
+    return { kind: 'usage', issue: wakes.issue };
+  }
+
+  const google = toExactOptional({
+    gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
+    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
+  });
 
   const solver = settings.NIXIE_CAPTCHA_SOLVER;
   const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
@@ -237,10 +257,13 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      texts: pickTextsSettings(settings),
       ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
       web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
+      ...(Object.keys(google).length === 0 ? {} : { google }),
+      ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
       ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
       ...(computerLocale === undefined ? {} : { computerLocale }),
       ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),
