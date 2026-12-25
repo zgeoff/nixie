@@ -234,9 +234,9 @@ send: {
 },
 ```
 
-- **The card** says "Send a mail to Sam" and shows the people, the subject, the text, each file with
-  its size, such as `plan.pdf (1.2 MiB)`, and how long an answer wakes the assistant. That line adds
-  "the default" when the assistant named no length. You can edit the subject and the text.
+- **The card** says "Send a mail to Sam" and shows the people, the subject, the text, each file by
+  its name, which opens it, and how long an answer wakes the assistant. That line adds "the default"
+  when the assistant named no length. You can edit the subject and the text.
 - **A reply** is refused when the original has no sender address that a mail can go to.
 - **A fast reply** always finds its thread and its wait, because both are stored before the mail
   goes.
