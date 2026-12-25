@@ -1,3 +1,4 @@
+import { onTestFinished } from 'bun:test';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -7,8 +8,10 @@ import { z } from 'zod';
 import { SEND_WAIT_MS } from '../constants.ts';
 import { createCoding } from '../create-coding.ts';
 import type { CodingSettings } from '../types.ts';
+import { createStandInClient } from './create-stand-in-client.ts';
 import { createStandInService } from './create-stand-in-service.ts';
 import type { StandInService } from './create-stand-in-service.ts';
+import { serveStandInService } from './serve-stand-in-service.ts';
 
 interface HeardMessage {
   readonly value: unknown;
@@ -70,6 +73,11 @@ export interface CodingHost {
   readonly crash: () => Promise<void>;
 }
 
+interface CodingHostOptions {
+  // Whether each call goes to the stand-in over HTTP, as it does in a nixie of another process.
+  readonly isServed?: true;
+}
+
 const HELPER = { id: 'helper', label: 'Helper' };
 
 const HELPER_OPERATIONS = [
@@ -97,8 +105,16 @@ const begun = z.object({ codingID: z.string() });
 
 // Starts the feature on the kernel's test host with the stand-in service, one thread named home and a
 // wake limit of 2.
-export async function startCodingHost(settings: Partial<CodingSettings> = {}): Promise<CodingHost> {
+export async function startCodingHost(
+  settings: Partial<CodingSettings> = {},
+  options: CodingHostOptions = {},
+): Promise<CodingHost> {
   const outside = createStandInService();
+  const served = options.isServed === true ? serveStandInService(outside) : null;
+
+  onTestFinished(async () => {
+    await served?.stop();
+  });
 
   const createParts = () => {
     const bench = buildBench({ runStep: () => Promise.resolve() });
@@ -113,7 +129,7 @@ export async function startCodingHost(settings: Partial<CodingSettings> = {}): P
     });
 
     const coding = createCoding({
-      service: outside.service,
+      service: served === null ? outside.service : createStandInClient(),
       settings: { wakeLimit: 2, ...settings },
       readRecord: threading.readRecord,
     });
@@ -138,7 +154,10 @@ export async function startCodingHost(settings: Partial<CodingSettings> = {}): P
     network: withSecrets(
       {
         localOrigins: new Set<string>(),
-        fetch: () => Promise.reject(new Error('the stand-in needs no network')),
+        fetch: (_pass, url, init) =>
+          served === null
+            ? Promise.reject(new Error('the stand-in needs no network'))
+            : fetch(new URL(new URL(url).pathname, served.url), init),
         connect: () => Promise.reject(new Error('the stand-in needs no network')),
       },
       first.secretsService.unsealing,

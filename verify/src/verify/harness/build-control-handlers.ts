@@ -1,6 +1,7 @@
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
+import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
@@ -9,6 +10,7 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { CodingAPI } from './start-coding-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -26,6 +28,9 @@ export interface ControlParts {
 
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for the coding service that the user connects.
+  readonly coding: CodingAPI;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -133,6 +138,17 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    updateCodingService: (change) => {
+      parts.coding.update(change);
+
+      return { url: CODING_SERVICE_ORIGIN };
+    },
+    updateCodingSession: (change) => {
+      parts.coding.updateSession(change);
+
+      return { sessions: [...parts.coding.list()] };
+    },
+    codingSessions: () => ({ sessions: [...parts.coding.list()] }),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),

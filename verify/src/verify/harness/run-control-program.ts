@@ -4,11 +4,13 @@ import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
+import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startCodingAPI } from './start-coding-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
@@ -104,6 +106,12 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  // It reads the time of the runner, which comes next.
+  const clock = { readSkippedMs: () => 0 };
+  const coding = startCodingAPI(() => Date.now() + clock.readSkippedMs());
+
+  stack.defer(coding.stop);
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -111,20 +119,25 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
-    standIns:
-      signIn === null
+    standIns: {
+      [CODING_SERVICE_ORIGIN]: coding.url,
+      ...(signIn === null
         ? {}
         : {
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
-          },
+          }),
+    },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
   });
 
   stack.defer(nixie.stop);
+
+  clock.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -224,6 +237,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         model.reset(kind);
         signIn?.update('waiting');
+        coding.reset();
       },
       afterStart: async () => {
         current.session = await openSession();
@@ -263,6 +277,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       signIn,
+      coding,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

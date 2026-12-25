@@ -5,6 +5,7 @@ import { writeSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createStandInClient } from '@heynixie/coding/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
@@ -73,6 +74,7 @@ process.exitCode = await runNixieCommand({
       openPublicNetwork(settings),
       z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}')),
     ),
+  codingService: createStandInClient(),
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));

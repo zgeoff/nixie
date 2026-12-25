@@ -196,6 +196,33 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action({
+      name: 'coding-service',
+      summary:
+        'Say how the stand-in for the coding service treats nixie, and return the address to connect it at. With --key refused it refuses the key until --key taken, and with --hold-start it makes the session of the next start and never answers, so the start stays out',
+      effect: 'write',
+      input: controlRoutes.updateCodingService.input,
+      data: controlRoutes.updateCodingService.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateCodingService, input),
+    })
+    .action({
+      name: 'coding-session',
+      summary:
+        'Say what the session named --name does next in the coding service. --add puts one there that nixie did not start, --state changes its state, with the --question it waits on or the last --reply it gave, --note writes a note of its own, and --answer answers the newest message that reached it',
+      effect: 'write',
+      input: controlRoutes.updateCodingSession.input,
+      data: controlRoutes.updateCodingSession.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateCodingSession, input),
+    })
+    .command({
+      path: ['coding', 'sessions'],
+      summary:
+        'List the sessions in the coding service, each with its state and every text that nixie sent it',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.codingSessions.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.codingSessions, {}),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:

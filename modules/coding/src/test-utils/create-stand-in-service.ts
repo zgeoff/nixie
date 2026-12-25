@@ -42,8 +42,20 @@ type Said =
       readonly text: string;
     };
 
+// What the stand-in reads of a line, so a call can also reach it from another process.
+export type StandInLine = Pick<ServiceLine, 'principal' | 'signal'>;
+
+type StandInCalls = {
+  readonly [Name in CallName]: CodingService[Name] extends (
+    line: ServiceLine,
+    ...rest: infer Rest
+  ) => infer Reply
+    ? (line: StandInLine, ...rest: Rest) => Reply
+    : never;
+};
+
 export interface StandInService {
-  readonly service: CodingService;
+  readonly service: StandInCalls;
 
   // Every call but the reads of the trail, in order.
   readonly calls: readonly StandInCall[];
@@ -64,6 +76,9 @@ export interface StandInService {
   // Puts what a session says in the trail.
   readonly say: (sessionID: string, said: Said) => void;
 
+  // Answers the newest message that reached the session.
+  readonly answerMessage: (sessionID: string, text: string) => void;
+
   // Answers each such call this way, with nothing done, until it is set to null.
   readonly setFailure: (call: CallName, failure: Failure | null) => void;
 
@@ -80,6 +95,7 @@ export function createStandInService(
   const sessions = new Map<string, StandInSession>();
   const started = new Map<string, string>();
   const sent = new Map<string, string>();
+  const asked = new Map<string, string>();
   const failures = new Map<CallName, Failure>();
   const lost = new Set<CallName>();
 
@@ -88,7 +104,7 @@ export function createStandInService(
   const signedIn: { principal: string | null } = { principal: null };
 
   const answer = <Value>(
-    line: ServiceLine,
+    line: StandInLine,
     called: StandInCall,
     work: () => ServiceReply<Value>,
   ): Promise<ServiceReply<Value>> => {
@@ -151,7 +167,7 @@ export function createStandInService(
     addEvent(sessionID, { kind: 'touched' });
   };
 
-  const service: CodingService = {
+  const service: StandInCalls = {
     readCursor: (line) =>
       answer(line, { call: 'readCursor' }, () => ({ kind: 'ok', value: String(trail.length) })),
     start: (line, brief, key) =>
@@ -167,7 +183,7 @@ export function createStandInService(
 
         return withSession(sessionID, (session) => ({ sessionID, state: session.state }));
       }),
-    read: (line, sessionID, asked) =>
+    read: (line, sessionID, wanted) =>
       answer(line, { call: 'read', sessionID }, () =>
         withSession(sessionID, (session): SessionRead => ({
           target: session.target,
@@ -175,11 +191,11 @@ export function createStandInService(
           state: session.state,
           question: session.question,
           lastReply: session.lastReply,
-          prompt: asked.prompt ? session.prompt : null,
+          prompt: wanted.prompt ? session.prompt : null,
           turns:
-            asked.turns === 0 || session.turns === null
+            wanted.turns === 0 || session.turns === null
               ? session.turns && []
-              : session.turns.slice(-asked.turns),
+              : session.turns.slice(-wanted.turns),
         })),
       ),
     list: (line, targets) =>
@@ -195,6 +211,7 @@ export function createStandInService(
           const messageRef = sent.get(key) ?? `message-${String(sent.size + 1)}`;
 
           sent.set(key, messageRef);
+          asked.set(sessionID, messageRef);
 
           return { messageRef };
         }),
@@ -209,10 +226,10 @@ export function createStandInService(
 
         return reply;
       }),
-    readEvents: (line, asked) =>
+    readEvents: (line, from) =>
       answer(line, { call: 'readEvents' }, () => ({
         kind: 'ok',
-        value: { cursor: String(trail.length), events: trail.slice(Number(asked.cursor)) },
+        value: { cursor: String(trail.length), events: trail.slice(Number(from.cursor)) },
       })),
   };
 
@@ -229,6 +246,12 @@ export function createStandInService(
       addEvent(sessionID, { kind: 'touched' });
     },
     say: addEvent,
+    answerMessage: (sessionID, text) => {
+      const messageRef = asked.get(sessionID);
+
+      invariant(messageRef !== undefined, 'a message reached the session before its answer');
+      addEvent(sessionID, { kind: 'answered', messageRef, text });
+    },
     setFailure: (call, failure) => {
       if (failure === null) {
         failures.delete(call);
