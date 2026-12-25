@@ -47,6 +47,7 @@
           "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
+          "atc-client": ["adapters/coding-atc/**"],
           "cel": ["modules/rules/**"],
           "passkey-check": ["modules/devices/**"],
           "passkey-browser": ["apps/web/**"],
@@ -303,6 +304,18 @@
             "modules": ["@impz/client", "@impz/testing"],
             "allow": ["imp-client"],
             "reason": "only adapters/sandbox-imp imports imp's client; take a sandbox through the port its consumer declares"
+          },
+          {
+            "name": "atc-client",
+            "modules": [
+              "@atcx/client",
+              "@atcx/client/connection",
+              "@atcx/client/gateway",
+              "@atcx/contract",
+              "@atcx/contract/light"
+            ],
+            "allow": ["atc-client"],
+            "reason": "only adapters/coding-atc imports atc's client; take coding sessions through the port that modules/coding declares"
           },
           {
             "name": "provider-package",

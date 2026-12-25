@@ -29,9 +29,9 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['closed_rule_proposals', { kind: 'feature', feature: 'rules' }],
   ['code_file_sends', { kind: 'feature', feature: 'code' }],
   ['code_files', { kind: 'feature', feature: 'code' }],
-  ['coding_session_ids', { kind: 'no-feature-yet', feature: 'coding sessions' }],
-  ['coding_sessions', { kind: 'no-feature-yet', feature: 'coding sessions' }],
-  ['coding_start_cursors', { kind: 'no-feature-yet', feature: 'coding sessions' }],
+  ['coding_session_ids', { kind: 'feature', feature: 'coding' }],
+  ['coding_sessions', { kind: 'feature', feature: 'coding' }],
+  ['coding_start_cursors', { kind: 'feature', feature: 'coding' }],
   ['connection_addresses', { kind: 'feature', feature: 'google' }],
   ['connections', { kind: 'feature', feature: 'google' }],
   [

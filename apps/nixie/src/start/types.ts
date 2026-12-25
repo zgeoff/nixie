@@ -1,5 +1,6 @@
 import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
+import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
 import type { LiveFeeds } from '@heynixie/http-surface';
 import type {
@@ -141,6 +142,9 @@ export interface NixieHostDeps {
   // draws none and takes none.
   readonly render?: NixieRenderer;
 
+  // The way to the coding service that you connect. Left out, an atc gateway.
+  readonly codingService?: CodingService;
+
   // The page that draws a preview, as the web build makes it, or null when the build has none.
   readonly readDrawingPage?: () => Promise<DrawingPage | null>;
 
@@ -273,6 +277,10 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // How long a steer waits, and which events of a coding session wake the assistant. Left out, each is
+  // the coding feature's own.
+  readonly codingSettings?: Partial<CodingSettings>;
 
   // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
   readonly noticePresenceSeconds?: number;

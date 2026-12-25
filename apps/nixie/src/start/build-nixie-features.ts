@@ -1,4 +1,5 @@
 import { createBackups } from '@heynixie/backups';
+import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
@@ -210,6 +211,7 @@ export function buildNixieFeatures(
   });
 
   const assistant = buildNixieAssistant(actors, parts, {
+    codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
     files,
     secretsService,
     ruling,

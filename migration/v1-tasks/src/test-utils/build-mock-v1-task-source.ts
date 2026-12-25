@@ -11,6 +11,7 @@ export function buildMockV1TaskSource(tables: Partial<V1TaskSource> = {}): V1Tas
     versions: [],
     triggers: [],
     changes: [],
+    codingTasks: [],
     keyDefinitionIDs: [],
     headAtMs: 0,
     folderTasks: null,

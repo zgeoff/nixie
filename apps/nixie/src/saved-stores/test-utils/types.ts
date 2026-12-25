@@ -1,5 +1,6 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
+import type { StandInService } from '@heynixie/coding/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
 import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
@@ -114,6 +115,15 @@ export interface StoryNixie {
 
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
+
+  // Waits for the writes that nixie makes on its own.
+  readonly finishWrites: () => Promise<void>;
+
+  // The coding service, whose sessions do what the part says.
+  readonly coding: Pick<
+    StandInService,
+    'calls' | 'addSession' | 'changeSession' | 'say' | 'setFailure'
+  >;
 
   // The mailbox at the mail service, which outlives a restart.
   readonly mailbox: FastmailMailbox;
