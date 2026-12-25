@@ -104,7 +104,8 @@ export interface WalletOptions {
   };
 
   readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it. For `month`
-  readonly rates: RateSource; // readRates({ network, signal }): every currency in dollars, and the date
+  // readRates({ network, signal }): every currency in dollars, and the date. null with no computer
+  readonly rates: RateSource | null;
   readonly conversionMargin: number; // for the fee of your bank
   readonly ownerName: string; // what the assistant calls you, for the texts that it reads
 }
@@ -159,6 +160,9 @@ tapLevels: { 'wallet.open-locked': 'every-time' },
 | `wallet.read`                              | you, the conversation and tasks |
 | `wallet.cancel`                            | the conversation and tasks      |
 | `wallet.forget`, `wallet.mark-not-charged` | you alone                       |
+
+Without a [computer](computer.md) there is no wallet: the conversation and tasks get none of these,
+and nixie reads no rates. The Wallet page still lists what you bought before.
 
 ### `wallet.pay`
 

@@ -148,8 +148,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Your cards, at a checkout on the computer. You pay in your own browser, so nixie pays only for
     // its threads.
     'wallet.pay': computing,
-    'wallet.read': ['you', ...threads],
-    'wallet.cancel': threads,
+    'wallet.read': ['you', ...computing],
+    'wallet.cancel': computing,
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.

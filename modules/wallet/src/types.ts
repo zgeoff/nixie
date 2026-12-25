@@ -240,7 +240,9 @@ export interface WalletOptions<View extends CheckoutView = CheckoutView> {
 
   // Whether you act, for what only your page picks.
   readonly isOwner: (actor: Actor) => boolean;
-  readonly rates: RateSource;
+
+  // Null for a nixie that can't pay, which then reads none.
+  readonly rates: RateSource | null;
 
   // The part of a price in another currency that is added for the fee of your bank, such as 0.03.
   readonly conversionMargin: number;

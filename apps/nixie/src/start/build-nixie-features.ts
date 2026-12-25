@@ -245,7 +245,9 @@ export function buildNixieFeatures(
     },
     isOwner: (actor) => actor.id === actors.owner.id,
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
-    rates,
+
+    // nothing pays without a computer, so nothing asks for the rates
+    rates: parts.computer === undefined ? null : rates,
     conversionMargin: parts.walletConversionMargin ?? WALLET_CONVERSION_MARGIN,
   });
 

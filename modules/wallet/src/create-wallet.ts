@@ -63,7 +63,7 @@ export function createWallet<View extends CheckoutView>(options: WalletOptions<V
       kit.projection(ITEMS_PROJECTION),
       kit.projection(RATES_PROJECTION),
     ],
-    workers: [kit.worker(buildRatesWorker(options.rates))],
+    workers: options.rates === null ? [] : [kit.worker(buildRatesWorker(options.rates))],
   });
 
   return {

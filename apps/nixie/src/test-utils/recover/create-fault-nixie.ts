@@ -37,8 +37,6 @@ export async function createFaultNixie(
   const store = await writeInstalledStore(folder);
 
   const settings = {
-    // nothing answers there, so no test asks the real site of the exchange rates
-    NIXIE_RATES_URL: 'http://127.0.0.1:9',
     ...env,
     NIXIE_DATA_PATH: store.dataPath,
     NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
