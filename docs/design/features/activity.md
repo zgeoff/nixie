@@ -1,9 +1,8 @@
 # Activity and the working line
 
 The activity page shows what nixie did and why, newest first, with the rule behind each decision and
-no model in between. An action that was stopped, or that a crash cut off, shows no rule. Open a row
-to see what an action was given and what came back. The assistant reads the same record when you ask
-it what happened.
+no model in between. Open a row to see what an action was given and what came back. The assistant
+reads the same record when you ask it what happened.
 
 The working line says what the assistant is doing now. It's one short phrase beside the spinner,
 such as "Sorting the seed list by colour…", which a small model writes while a long turn goes on.

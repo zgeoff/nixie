@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/image-openai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "draws and edits pictures with OpenAI's images API",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
+  }
+}

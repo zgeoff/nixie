@@ -45,6 +45,7 @@ export function PlacesPage(): ReactNode {
       <h1 className={pageStyles.heading}>Places</h1>
       <p className={pageStyles.muted}>
         nixie never reaches a place you block. Your rules decide what it may do with one you know.
+        Unblocking a place asks for your passkey.
       </p>
       {isPageClosed ? (
         <p role="alert">

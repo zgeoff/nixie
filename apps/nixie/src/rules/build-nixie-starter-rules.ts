@@ -128,6 +128,7 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',
@@ -137,6 +138,12 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ],
       impact: { destinations: 'none' },
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-images',
+      ruling: 'allow',
+      effects: ['images.draw', 'images.forget'],
+      note: 'Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does.',
     },
     {
       name: 'allow-skills',

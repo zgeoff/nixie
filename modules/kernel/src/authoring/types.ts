@@ -24,8 +24,8 @@ export interface Impact {
   // that sends always says, and [] is none.
   readonly uses?: readonly SubjectRef[];
 
-  // What it costs, in the distribution's one currency, or null when no rate is known, so the rules
-  // ask. Left out, it costs nothing, and an operation that sends says 0 instead.
+  // What it costs, in the distribution's one currency, or null when nobody knows it. Left out, it
+  // costs nothing, and an operation that sends says 0 instead.
   readonly price?: number | null;
 
   // A newer proposal about the same thing: when this action raises a question, the open question of

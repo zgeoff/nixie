@@ -20,7 +20,15 @@ export async function runTranscriptCleanup(
       .select(['run.thread_id', 'run.task_id'])
       .where('run.is_transcript_erased', '=', 0)
       .where('run.state', '!=', 'open')
-      .where((eb) => eb.or([eb('task.is_ongoing', '=', 0), eb('task.state', '!=', 'open')]))
+      .where((eb) =>
+        eb.or([
+          eb('task.is_ongoing', '=', 0),
+          eb('task.state', '!=', 'open'),
+
+          // An ongoing task that came back works on a new thread.
+          eb('task.thread_id', '!=', eb.ref('run.thread_id')),
+        ]),
+      )
       .groupBy(['run.thread_id', 'run.task_id'])
       .orderBy((eb) => eb.fn.min('run.opened_seq'))
       .limit(CLEANUP_BATCH)

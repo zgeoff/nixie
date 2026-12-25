@@ -4,6 +4,7 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { PLACE_SUBJECT_TYPE } from './constants.ts';
 import { namePlaceSubject } from './name-place-subject.ts';
 import { PlacesPage } from './places-page.tsx';
+import { readMarkStanding } from './read-mark-standing.ts';
 import { usePlaceNarrowings } from './use-place-narrowings.tsx';
 
 export const placesModule: WebModule<'places'> = {
@@ -20,5 +21,6 @@ export const placesModule: WebModule<'places'> = {
     { eventKindPrefix: 'events.erased', operations: ['places.list'] },
   ],
   subjects: { types: [PLACE_SUBJECT_TYPE], name: namePlaceSubject },
+  cardOfferCheck: { operation: 'places.mark', readStanding: readMarkStanding },
   useTimelineNotes: usePlaceNarrowings,
 };
