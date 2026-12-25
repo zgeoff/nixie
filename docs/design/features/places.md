@@ -74,11 +74,11 @@ export function createPlaces(options: PlacesOptions) {
   there. In v2 the [activity](activity.md) list shows it, and the places page shows the list as it
   stands.
 - **A block of an address also covers its forms with a plus part.** Blocking `robin@shop.example`
-  stops a mail to `robin+news@shop.example` too, and blocking that one stops
-  `robin+news+daily@shop.example`. A block of a form with a plus part leaves `robin@shop.example`
-  open, so block that address to stop them all. A known address still covers itself alone.
+  stops a mail to `robin+news@shop.example` too. Blocking a form with a plus part also stops the
+  longer forms of it, such as `robin+news+daily@shop.example`, and leaves the address before the
+  first plus open. A known address still covers itself alone.
 - **You can't block a public suffix**, such as `co.uk`, because a block covers every site under it.
-- **An addition: you can forget an entry for good**, as with every other record in nixie.
+- **v2 lets you forget an entry for good**, as with every other record in nixie.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -91,8 +91,9 @@ Everything else stays as in v1. A builder could overlook these:
 - The assistant blocks at once only a place that is on the list already. It proposes any other.
 - The assistant can see who added each place. In v1 it asks for that with a `detail` switch.
 - "Mark known" on a card never lifts a block.
-- Marking a whole mail domain known, such as `@shop.example`, lets nixie write to anyone there
-  without asking. You can mark one address instead.
+- Marking a whole mail domain known, such as `@shop.example`, makes every address there known. A
+  rule that lets nixie write to known places then covers anyone there. You can mark one address
+  instead.
 
 ### What shouldn't come along
 
@@ -209,9 +210,9 @@ type Refused =
 - Your own places have no `placeID`, because nothing stores them.
 - `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
   list, and gets `already` for a place that is blocked. You and the host commands may add a place.
-- While the assistant acts in a browser, each change you make on the page, but a forget, is refused,
-  because the browser it drives could be showing this page. Without `readIsActing`, nothing is
-  refused.
+- While the assistant acts in a browser, nixie refuses each change you make on the page but a
+  forget, because the browser it drives could be showing this page. The page turns its Forget button
+  off then too. Without `readIsActing`, nothing is refused.
 - "Mark known" on a card works then too, as in v1. The card's choice sends `onCard: true`, which the
   page never sends. The entry then says that a card added it. `act` passes on whatever a host
   command sends, so places ignores `onCard` from the host.
@@ -262,8 +263,8 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
 - A site can be known and blocked by two entries. Both lists then hold it, and the deny wins.
 - `readOffers` gives `{ label: 'Mark shop.example known', operation: 'places.mark', input }` when
   all destinations of the action are one place, and that place isn't known, blocked or yours. The
-  input has `onCard: true`. The offer counts destinations and not contacts, so a mail offers the
-  person and never the mail service.
+  input has `onCard: true`. The offer counts only destinations, so a mail offers the person and
+  never the mail service.
 
 ### What is stored
 
@@ -305,19 +306,18 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   when the directory has no entry for it. The import of the rules leaves these two out, because
   `deny-blocked` does their work. The history keeps their changes
   [without the lists](import-from-v1.md), so those records hold no place that you later forget. The
-  old records of an entry that doesn't come over, such as one you removed, keep no words either,
+  old records of a place that has no entry here, such as one you removed, keep no words either,
   because nothing could forget them.
-- A place on v1's lists can still stand in an old conversation: when one of the two rules stopped a
-  call, the assistant's answer held the whole list. Forgetting the place doesn't reach that, and
-  forgetting the conversation does. The report says so.
+- When one of the two rules stopped a call, the answer to it can name the places on the list, and it
+  stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
+  conversation does. The report says so.
 - Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
   seed file comes in as one of yours.
-- Left out, and counted in the report: an entry you removed, an entry with neither a mark nor a
-  block, a chat handle, text that nixie can't read, and your own places, because the feature that
-  has them names them.
+- The import leaves out an entry you removed, an entry with neither a mark nor a block, a chat
+  handle, text that nixie can't read, and your own places, because the feature that has them names
+  them. The report counts what it left out. One of your own that a rule blocks comes in as blocked.
 - A blocked place that can't come in, such as a chat handle, stops the import. The report says which
   one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
-  One of your own places that a rule blocks comes in as blocked.
 - The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes
   the digest that a live nixie makes.
 
