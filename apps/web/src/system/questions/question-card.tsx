@@ -17,8 +17,10 @@ import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
+import { canHaveRun } from './can-have-run.ts';
 import { CardOutcomeText } from './card-outcome-text.tsx';
 import { collectEdits } from './collect-edits.ts';
+import type { SchemaDraft } from './collect-edits.ts';
 import { collectFailedConditions } from './collect-failed-conditions.ts';
 import type { OfferedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
@@ -32,7 +34,7 @@ import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { RuleSentence } from './rule-sentence.tsx';
 import { SendChecks } from './send-checks.tsx';
-import type { Question } from './types.ts';
+import type { QuestionField as Field, Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
@@ -188,6 +190,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
+  const [schemaDrafts, setSchemaDrafts] = useState<ReadonlyMap<string, SchemaDraft>>(new Map());
   const [isEditing, setEditing] = useState(false);
   const [note, setNote] = useState('');
   const [ruleError, setRuleError] = useState<string | null>(null);
@@ -199,8 +202,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
   // words it opened are of a later drawing.
   const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
-  const edits = collectEdits(fields, drafts);
-  const offer = findRuleOffer(question, edits);
+  const edits = collectEdits(fields, drafts, schemaDrafts);
+  const isUnsendable = [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
+  const offer = isUnsendable ? null : findRuleOffer(question, edits);
   const failedConditions = collectFailedConditions(question);
 
   const isProgram = modules.some(
@@ -278,6 +282,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields });
 
+  const answeredDrafts = new Map([
+    ...drafts,
+    ...[...schemaDrafts].flatMap(([label, draft]) =>
+      draft.kind === 'built' ? [[label, draft.words] as const] : [],
+    ),
+  ]);
+
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
       {outcome === null && isStale ? (
@@ -341,15 +352,25 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               <dt>{field.label}</dt>
               <dd>
                 <QuestionField
+                  actionID={question.actionID}
                   draft={
                     outcome?.kind === 'answered' ? null : pickFieldDraft(field, drafts, isEditing)
                   }
                   field={
                     outcome?.kind === 'answered'
-                      ? pickAnsweredField(field, drafts, isApproved)
+                      ? pickAnsweredField(field, answeredDrafts, isApproved)
                       : field
                   }
+                  isEditing={isEditing && outcome === null}
                   isReadOnly={props.outcome !== null || answer.isPending}
+                  onSchemaDraft={(draft) => {
+                    setSchemaDrafts(
+                      new Map([
+                        ...[...schemaDrafts].filter(([label]) => label !== field.label),
+                        ...(draft === null ? [] : [[field.label, draft] as const]),
+                      ]),
+                    );
+                  }}
                   onDraft={(value) => {
                     setDrafts(new Map(drafts).set(field.label, value));
                     props.onBusy?.(question, true);
@@ -389,7 +410,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             .filter((choice) => choice.choice !== 'later')
             .map((choice) => (
               <button
-                disabled={areChoicesOff}
+                disabled={areChoicesOff || (choice.choice === 'approve' && isUnsendable)}
                 key={choice.choice}
                 name={choice.choice}
                 onClick={() => {
@@ -401,12 +422,13 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
                   choice.label}
               </button>
             ))}
-          {fields.some((field) => 'value' in field && field.edit?.kind === 'text') ? (
+          {fields.some((field) => 'value' in field && isEditable(field)) ? (
             <button
               disabled={isCatchingUp || answer.isPending}
               name="edit"
               onClick={() => {
                 setEditing(!isEditing);
+                setSchemaDrafts(new Map());
                 props.onBusy?.(question, !isEditing);
 
                 setDrafts(
@@ -491,17 +513,6 @@ function isApproval(outcome: CardOutcome | null): boolean {
   );
 }
 
-// Whether nixie ran the action, or may have: another device can approve a question that this page
-// only sees go.
-function canHaveRun(outcome: CardOutcome | null): boolean {
-  return (
-    outcome !== null &&
-    (outcome.kind !== 'answered' ||
-      ((outcome.answer.kind === 'answered' || outcome.answer.kind === 'closed') &&
-        outcome.answer.result?.kind === 'done'))
-  );
-}
-
 function formatTime(atMs: number): string {
   return new Date(atMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
@@ -526,4 +537,8 @@ function ProgramPart(props: ProgramPartProps): ReactNode {
       {isOpen ? <ActionContents actionID={props.actionID} shows="input" /> : null}
     </details>
   );
+}
+
+function isEditable(field: Field): boolean {
+  return 'edit' in field && (field.edit?.kind === 'text' || field.edit?.kind === 'time');
 }

@@ -1,3 +1,4 @@
+import { normalize } from 'node:path/posix';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import type { SkillsKit } from '../define-skills-kit.ts';
@@ -129,7 +130,7 @@ async function readEditedText(
 
   const whole = await readWholeSkill(tx, parts.versions, skill);
 
-  const text = input.path === undefined ? whole.body : whole.files.get(input.path);
+  const text = input.path === undefined ? whole.body : whole.files.get(normalize(input.path));
 
   return text === undefined ? null : { text, layer: skill.layer };
 }

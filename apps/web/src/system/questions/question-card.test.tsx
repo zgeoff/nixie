@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { CatchUpContext } from '../live/catch-up-context.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
@@ -9,6 +12,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
+import type { CardOutcome } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 
 function setupTest() {
@@ -433,6 +437,96 @@ test('it keeps a private line closed until you press, then lets you change it', 
         choice: 'approve',
         seenDescriptionVersion: 'version-1',
         edits: [{ path: ['body'], value: 'a quiet dinner' }],
+      },
+    ],
+  });
+});
+
+test('it lets you change a single time in the zone nixie is set to, sends it, and then shows it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: {
+      kind: 'present',
+      value: { name: 'Kiln', when: { at: Date.parse('2031-05-09T00:00:00Z') } },
+    },
+    card: null,
+  });
+
+  const question = buildMockQuestion({
+    choices: [{ choice: 'approve', label: 'Set', takesEdits: true }],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Set the reminder Kiln',
+        fields: [
+          {
+            label: 'When',
+            value: 'once on Fri 9 May 2031 at 09:00 (Asia/Tokyo)',
+            edit: { path: ['when', 'at'], kind: 'time' },
+          },
+        ],
+      },
+      version: 'version-1',
+    },
+  });
+
+  const Card = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <QuestionCard
+        areNamesSettled
+        onSettled={(_question, answer) => {
+          const settled = answer.kind === 'answered' ? answer : null;
+
+          setOutcome(settled);
+        }}
+        outcome={outcome}
+        question={question}
+      />
+    );
+  };
+
+  const rendered = render(<Card />, {
+    nixie: ctx.nixie,
+    modules: [{ name: 'time', nav: [], readZone: () => Promise.resolve('Asia/Tokyo') }],
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  const before = picker.getAttribute('value');
+
+  fireEvent.change(picker, { target: { value: '' } });
+
+  const isEmptySendable = rendered.getByRole('button', { name: 'Set' }).matches(':enabled');
+
+  fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set' }));
+
+  const said = await rendered.findByText(/\(Asia\/Tokyo\)$/u, { selector: 'dd' });
+
+  expect({
+    before,
+    isEmptySendable,
+    said: said.textContent,
+    answers: ctx.calls
+      .filter((call) => call.operation === 'kernel.answer')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    before: '2031-05-09T09:00',
+    isEmptySendable: false,
+    said: expect.stringMatching(/May 10, 2031.*6:30/u),
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'approve',
+        seenDescriptionVersion: 'version-1',
+        edits: [{ path: ['when', 'at'], value: Date.parse('2031-05-10T09:30:00Z') }],
       },
     ],
   });

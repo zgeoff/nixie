@@ -1,3 +1,4 @@
+import { normalize } from 'node:path/posix';
 import { done, invalid } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import { SKILL_SUBJECT_TYPE } from '../constants.ts';
@@ -18,13 +19,13 @@ export function buildReadSkill(kit: SkillsKit, parts: SkillsParts) {
     input: readInputSchema,
     output: readOutputSchema,
     check: (input) =>
-      input.path === undefined || isInsideFolder(input.path)
+      input.path === undefined || isInsideFolder(normalize(input.path))
         ? undefined
         : invalid('path', "write a path inside the skill's folder, such as references/fields.md"),
     impact: () => READ_IMPACT,
     describe: (input) => ({
       sentence: `Read the skill ${input.name}`,
-      fields: input.path === undefined ? [] : [{ label: 'File', value: input.path }],
+      fields: input.path === undefined ? [] : [{ label: 'File', value: normalize(input.path) }],
     }),
     apply: async (tx, input) => {
       const asker = await parts.readAsker(tx);
@@ -77,9 +78,10 @@ async function readSkill(
     };
   }
 
-  const text = skill.files.get(input.path);
+  const path = normalize(input.path);
+  const text = skill.files.get(path);
 
   return text === undefined
-    ? { kind: 'no-file', skill: skill.name, path: input.path }
-    : { kind: 'file', skill: skill.name, version: skill.version, path: input.path, text };
+    ? { kind: 'no-file', skill: skill.name, path }
+    : { kind: 'file', skill: skill.name, version: skill.version, path, text };
 }

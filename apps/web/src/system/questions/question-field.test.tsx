@@ -53,7 +53,15 @@ test.each<[string, Field, string | null, RegExp]>([
   ],
 ])('it shows %s in words', (_name, field, draft, expected) => {
   const markup = renderToStaticMarkup(
-    <QuestionField draft={draft} field={field} isReadOnly={false} onDraft={() => {}} />,
+    <QuestionField
+      actionID="action-1"
+      draft={draft}
+      field={field}
+      isEditing={false}
+      isReadOnly={false}
+      onDraft={() => {}}
+      onSchemaDraft={() => {}}
+    />,
   );
 
   expect(markup).toMatch(expected);
