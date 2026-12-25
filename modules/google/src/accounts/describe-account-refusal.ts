@@ -26,7 +26,8 @@ export function describeAccountRefusal(refusal: AccountRefusal, ownerName: strin
     )
     .with(
       { kind: 'account-off' },
-      () => `This Google account is turned off. ${owner} can turn it on ${page}.`,
+      () =>
+        `This Google account is turned off. ${owner} can turn it on from the Google page, at /google.`,
     )
     .with(
       { kind: 'sign-in-again' },

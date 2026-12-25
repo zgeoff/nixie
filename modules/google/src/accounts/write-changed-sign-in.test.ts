@@ -25,7 +25,7 @@ async function setupTest() {
     },
     failCall: () =>
       host.getHost().write(host.getFeature().feature, (tx) => writeFailedCall(tx, accountID)),
-    startRun: (id: string) => host.act('google.read-status', {}, [{ type: 'desk.run', id }]),
+    startRun: (id: string) => host.act('google.read-status', {}, [{ type: 'bench.job', id }]),
     listStates: async () => {
       const listed = await host.listAccounts();
 

@@ -60,7 +60,7 @@ function renderLine(account: StatusAccount, zone: string, ownerName: string): st
     atMs === null ? null : formatMessageTime(atMs, zone, null);
 
   if (!account.isOn) {
-    return `${name} is turned off. ${owner} can turn it on ${page}.`;
+    return `${name} is turned off. ${owner} can turn it on from the Google page, at /google.`;
   }
 
   if (account.state === 'working') {

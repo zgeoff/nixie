@@ -1,9 +1,10 @@
 import { onTestFinished } from 'bun:test';
-import type { Actor, SubjectRef } from '@heynixie/kernel';
+import type { ActionResult, Actor, SubjectRef, UseLimit } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
+import type { OverLimit } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
@@ -17,6 +18,14 @@ import type { StandInAccount } from './start-stand-in-google.ts';
 
 export type GoogleHost = Awaited<ReturnType<typeof startGoogleHost>>;
 
+type BenchStep = NonNullable<Parameters<typeof buildBench>[0]['runStep']>;
+
+interface AskedInRun {
+  readonly key: string;
+  readonly operation: string;
+  readonly answer: PromiseWithResolvers<ActionResult | OverLimit>;
+}
+
 interface ConnectOptions {
   // The account to sign in to again.
   readonly accountID?: string;
@@ -28,7 +37,7 @@ const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
 
 // A stretch of background work, and a browser that you signed in to nixie.
-const RUN_TYPE = 'desk.run';
+const RUN_TYPE = 'bench.job';
 const SESSION_TYPE = 'desk.session';
 const connectedSchema = z.object({ authorizeURL: z.string() });
 const storedNews = z.object({ value: z.unknown() });
@@ -49,6 +58,23 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     ...changed,
   };
 
+  // What the next step of each thread acts with.
+  const runActs = new Map<string, AskedInRun>();
+
+  const runStep: BenchStep = async (step) => {
+    const unread = await step.unread();
+
+    const one = runActs.get(step.thread.id);
+
+    if (one !== undefined) {
+      const result = await step.act(one.key, one.operation, {});
+
+      one.answer.resolve(result);
+    }
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
   const createParts = () => {
     const service = secrets.create({
       alsoKnown: new Set(),
@@ -59,7 +85,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       },
     });
 
-    const parts = { service, feature: createGoogle(options), bench: buildBench({}) };
+    const parts = { service, feature: createGoogle(options), bench: buildBench({ runStep }) };
 
     return {
       ...parts,
@@ -67,11 +93,11 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       services: [
         service,
         timers.create(),
-        buildSubjectsService('desk', ['run', 'session']),
+        buildSubjectsService('desk', ['session']),
         threads.create({
           actorID: ASSISTANT.id,
           userID: YOU.id,
-          operationsFor: () => [],
+          operationsFor: () => ['google.list-accounts', 'google.read-status'],
           isKindNamed: () => true,
           wakeLimit: { times: 9, tells: 'home' },
         }),
@@ -177,6 +203,28 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     settle,
     readAccountID,
     listAccounts,
+
+    // Acts as a stretch of background work that is held to the things given, in a thread of its own.
+    actInRun: async (runID: string, operation: string, onlyUses: readonly UseLimit[]) => {
+      const answer = Promise.withResolvers<ActionResult | OverLimit>();
+      const bench = now.parts.bench;
+
+      runActs.set(runID, { key: operation, operation, answer });
+
+      await now.host.write(bench.feature, async (tx) => {
+        await bench.work.open(tx.wired, { id: runID, cause: [] });
+        await bench.work.begin(tx.wired, runID, { run: { type: RUN_TYPE, id: runID }, onlyUses });
+
+        await bench.messages.deliver(tx.wired, runID, 'text', {
+          key: runID,
+          value: { text: 'Go on.' },
+          copies: [],
+          wake: true,
+        });
+      });
+
+      return answer.promise;
+    },
 
     // The host as it runs now, for a test that reads the log or writes as the feature.
     getHost: () => now.host,
