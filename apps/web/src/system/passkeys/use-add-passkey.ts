@@ -16,16 +16,14 @@ interface Begun {
   readonly lapsesAtMs: number;
 }
 
-// starting: asks whether the code that signed this browser in can add a passkey. needs-replace: only a
-// passkey that ends every other one can be added here. blocked: none can be added here at all.
-export type AddStep = 'starting' | 'needs-code' | 'needs-replace' | 'ready' | 'blocked';
+// starting: asks whether the code you typed before, or the one that signed this browser in, can add a
+// passkey. blocked: none can be added here at all.
+type AddStep = 'starting' | 'needs-code' | 'ready' | 'blocked';
 
-// What you typed on the page. The code counts only when nixie asked for one, and endsOthers is
-// whether you want every other passkey removed.
+// What you typed on the page. The code counts only when nixie asked for one.
 interface Typed {
   readonly code: string;
   readonly label: string;
-  readonly endsOthers: boolean;
 }
 
 export interface AddPasskey {
@@ -35,8 +33,19 @@ export interface AddPasskey {
   // whether nixie stores the passkey now, which leaving no longer stops
   readonly isStoring: boolean;
 
+  // whether you pressed at least once
+  readonly hasPressed: boolean;
+
   // whether nixie may hold other passkeys that you could have it remove
   readonly mayHaveOthers: boolean;
+
+  // Whether adding one ends every other passkey. The page shows it, and nothing else decides it.
+  readonly endsOthers: boolean;
+
+  // Whether you can't change that now: nixie takes a passkey here in no other way, or the one under
+  // way was begun with it.
+  readonly isChoiceFixed: boolean;
+  readonly updateEndsOthers: (endsOthers: boolean) => void;
 
   // what went wrong or what to do next, or null
   readonly message: string | null;
@@ -51,6 +60,9 @@ const PRESS_AGAIN = 'Press again to open the passkey sheet.';
 export function useAddPasskey(
   nixie: NixieClient,
 
+  // the code that you typed before, or null for the one that signed this browser in
+  typedCode: string | null,
+
   // told once nixie stores the passkey, and waited for
   onAdded: () => Promise<void>,
 ): AddPasskey {
@@ -58,29 +70,47 @@ export function useAddPasskey(
   const [isPending, setPending] = useState(false);
   const [isStoring, setStoring] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [hasPressed, setPressed] = useState(false);
   const [mayHaveOthers, setMayHaveOthers] = useState(false);
+  const [endsOthers, setEndsOthers] = useState(false);
+
+  // whether nixie takes a passkey here only when it ends every other one
+  const [mustEndOthers, setMustEndOthers] = useState(false);
+
+  // whether the browser made a passkey that nixie hasn't answered for
+  const [isMade, setMade] = useState(false);
   const begun = useRef<Begun | null>(null);
 
   // whether you left, so an answer that comes late changes nothing
   const hasLeft = useRef(false);
-  const allowedBy = useRef<AllowedBy>({ kind: 'sign-in-code' });
 
-  // whether nixie takes a passkey here only when it ends every other one
-  const mustEndOthers = useRef(false);
+  const firstAllowedBy: AllowedBy =
+    typedCode === null ? { kind: 'sign-in-code' } : { kind: 'host-code', code: typedCode };
+
+  const allowedBy = useRef(firstAllowedBy);
 
   // the passkey that the browser made, until nixie says whether it holds it
   const made = useRef<{ clientActionID: string; response: PasskeyResponse } | null>(null);
 
   const showRefusal = (refused: Refused): void => {
-    setMessage(describePasskeyRefusal(refused.why));
+    const isCodeRefused = refused.why === 'bad-code' || refused.why === 'code-used';
+
+    // nothing went wrong when you typed no code yet
+    const sentence =
+      isCodeRefused && allowedBy.current.kind === 'sign-in-code'
+        ? null
+        : describePasskeyRefusal(refused.why);
+
+    setMessage(sentence);
 
     if (refused.why === 'other-address' || refused.why === 'too-many') {
-      mustEndOthers.current = true;
-
-      setStep('needs-replace');
+      setMayHaveOthers(true);
+      setMustEndOthers(true);
+      setEndsOthers(true);
+      setStep('ready');
     } else if (refused.why === 'bad-address') {
       setStep('blocked');
-    } else if (refused.why === 'bad-code' || refused.why === 'code-used') {
+    } else if (isCodeRefused) {
       setMayHaveOthers(true);
       setStep('needs-code');
     } else {
@@ -88,7 +118,7 @@ export function useAddPasskey(
     }
   };
 
-  const begin = async (endsOthers: boolean): Promise<Begun | null> => {
+  const begin = async (): Promise<Begun | null> => {
     const answer = await nixie.client.session.beginPasskey({ by: allowedBy.current, endsOthers });
 
     if (answer.kind === 'refused') {
@@ -118,7 +148,7 @@ export function useAddPasskey(
     const start = async (): Promise<void> => {
       try {
         const answer = await nixie.client.session.beginPasskey({
-          by: { kind: 'sign-in-code' },
+          by: allowedBy.current,
           endsOthers: false,
         });
 
@@ -135,10 +165,6 @@ export function useAddPasskey(
 
           setMayHaveOthers(answer.options.excludeCredentials.length > 0);
           setStep('ready');
-        } else if (answer.why === 'bad-code' || answer.why === 'code-used') {
-          // you typed no code yet, so nothing went wrong
-          setMayHaveOthers(true);
-          setStep('needs-code');
         } else {
           showRefusal(answer);
         }
@@ -176,6 +202,8 @@ export function useAddPasskey(
     made.current = null;
     begun.current = null;
 
+    setMade(false);
+
     if (answer.kind === 'added') {
       await onAdded();
     } else {
@@ -196,11 +224,10 @@ export function useAddPasskey(
     }
 
     const kept = begun.current;
-    const endsOthers = typed.endsOthers || mustEndOthers.current;
 
     // what the browser wanted a press for stays as it was, so the sheet opens at once
     const isKept = kept !== null && kept.endsOthers === endsOthers && nixie.now() < kept.lapsesAtMs;
-    const current = isKept ? kept : await begin(endsOthers);
+    const current = isKept ? kept : await begin();
 
     if (current === null || hasLeft.current) {
       return;
@@ -214,6 +241,8 @@ export function useAddPasskey(
 
     if (prompted.kind === 'answered') {
       made.current = { clientActionID: crypto.randomUUID(), response: prompted.response };
+
+      setMade(true);
 
       await finish(typed.label);
     } else if (prompted.kind === 'needs-press') {
@@ -232,9 +261,14 @@ export function useAddPasskey(
     step,
     isPending,
     isStoring,
+    hasPressed,
     mayHaveOthers,
+    endsOthers,
+    isChoiceFixed: isPending || isMade || mustEndOthers,
+    updateEndsOthers: setEndsOthers,
     message,
     run: async (typed) => {
+      setPressed(true);
       setPending(true);
       setMessage(null);
 

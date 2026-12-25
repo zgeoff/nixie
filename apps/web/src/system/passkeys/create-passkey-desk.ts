@@ -1,18 +1,33 @@
 export type PasskeyAnswer = 'added' | 'left';
 
+// What you typed before the page opened, or null when you typed none.
+export interface TypedPasskey {
+  readonly code: string | null;
+}
+
+const NOTHING_TYPED: TypedPasskey = { code: null };
+
 // The one place where a press waits while the page adds a passkey.
 export interface PasskeyDesk {
-  // Opens the page that adds a passkey, and answers once one was added or you left it.
-  readonly request: () => Promise<PasskeyAnswer>;
+  // Opens the page that adds a passkey, and answers once one was added or you left it. The page goes on
+  // from what you typed. An open page keeps what it has.
+  readonly request: (typed?: TypedPasskey) => Promise<PasskeyAnswer>;
   readonly settle: (answer: PasskeyAnswer) => void;
-  readonly isOpen: () => boolean;
+
+  // What the open page starts from, or null while no press waits.
+  readonly getAsked: () => TypedPasskey | null;
   readonly subscribe: (onChange: () => void) => () => void;
 }
 
 export function createPasskeyDesk(): PasskeyDesk {
   const listeners = new Set<() => void>();
 
-  const desk: { waiting: PromiseWithResolvers<PasskeyAnswer> | null } = { waiting: null };
+  const desk: {
+    waiting: {
+      readonly end: PromiseWithResolvers<PasskeyAnswer>;
+      readonly typed: TypedPasskey;
+    } | null;
+  } = { waiting: null };
 
   const tellListeners = (): void => {
     for (const listener of listeners) {
@@ -21,20 +36,20 @@ export function createPasskeyDesk(): PasskeyDesk {
   };
 
   return {
-    request: () => {
-      desk.waiting ??= Promise.withResolvers<PasskeyAnswer>();
+    request: (typed = NOTHING_TYPED) => {
+      desk.waiting ??= { end: Promise.withResolvers<PasskeyAnswer>(), typed };
 
       tellListeners();
 
-      return desk.waiting.promise;
+      return desk.waiting.end.promise;
     },
     settle: (answer) => {
-      desk.waiting?.resolve(answer);
+      desk.waiting?.end.resolve(answer);
       desk.waiting = null;
 
       tellListeners();
     },
-    isOpen: () => desk.waiting !== null,
+    getAsked: () => desk.waiting?.typed ?? null,
     subscribe: (onChange) => {
       listeners.add(onChange);
 

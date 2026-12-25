@@ -4,15 +4,18 @@ import { css } from '../../styled-system/css';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
-import type { PasskeyAnswer } from './create-passkey-desk.ts';
+import type { PasskeyAnswer, TypedPasskey } from './create-passkey-desk.ts';
 import { readPasskeyNotes } from './read-passkey-notes.ts';
 import { useAddPasskey } from './use-add-passkey.ts';
-import type { AddStep } from './use-add-passkey.ts';
+import type { AddPasskey } from './use-add-passkey.ts';
 
 export interface AddPasskeyDialogProps {
   // offer: you just signed in, and it shows only when this browser can add one with no code. press:
   // something you pressed waits for it.
   readonly asked: 'offer' | 'press';
+
+  // what you typed before it opened
+  readonly typed?: TypedPasskey;
   readonly onEnd: (answer: PasskeyAnswer) => void;
 }
 
@@ -60,8 +63,9 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
 
   // what the modules say to do next, once the new passkey is stored
   const [notes, setNotes] = useState<readonly ReactNode[]>([]);
+  const typedCode = props.typed?.code ?? null;
 
-  const adding = useAddPasskey(nixie, async () => {
+  const adding = useAddPasskey(nixie, typedCode, async () => {
     const read = await readPasskeyNotes(modules, nixie);
 
     if (read.length === 0) {
@@ -71,9 +75,8 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     }
   });
 
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(typedCode ?? '');
   const [label, setLabel] = useState('');
-  const [endsOthers, setEndsOthers] = useState(false);
 
   if (notes.length > 0) {
     return (
@@ -97,7 +100,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
     );
   }
 
-  if (props.asked === 'offer' && !hasOffer(adding.step, adding.message)) {
+  if (props.asked === 'offer' && !hasOffer(adding)) {
     return null;
   }
 
@@ -109,7 +112,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
         className={box}
         onSubmit={(event) => {
           event.preventDefault();
-          void adding.run({ code: code.trim(), label: label.trim(), endsOthers });
+          void adding.run({ code: code.trim(), label: label.trim() });
         }}
         role="dialog"
       >
@@ -131,7 +134,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
             />
           </label>
         ) : null}
-        {adding.step === 'needs-replace' ? (
+        {adding.endsOthers ? (
           <p>Adding one here removes every passkey that nixie holds now.</p>
         ) : null}
         <label className={field}>
@@ -144,12 +147,13 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
             value={label}
           />
         </label>
-        {adding.mayHaveOthers && adding.step !== 'needs-replace' ? (
+        {adding.mayHaveOthers ? (
           <label className={pageStyles.check}>
             <input
-              checked={endsOthers}
+              checked={adding.endsOthers}
+              disabled={adding.isChoiceFixed}
               onChange={(event) => {
-                setEndsOthers(event.target.checked);
+                adding.updateEndsOthers(event.target.checked);
               }}
               type="checkbox"
             />
@@ -163,7 +167,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
             disabled={adding.isPending || adding.step === 'starting' || adding.step === 'blocked'}
             type="submit"
           >
-            {adding.step === 'needs-replace' ? 'Remove them and add this one' : 'Add a passkey'}
+            {adding.endsOthers ? 'Remove them and add this one' : 'Add a passkey'}
           </button>
           <button
             className={pageStyles.button}
@@ -182,6 +186,10 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
 }
 
 // Once the offer shows it stays, so a failed try can say why.
-function hasOffer(step: AddStep, message: string | null): boolean {
-  return step === 'ready' || (message !== null && step !== 'blocked');
+function hasOffer(adding: AddPasskey): boolean {
+  return (
+    adding.hasPressed ||
+    adding.step === 'ready' ||
+    (adding.message !== null && adding.step !== 'blocked')
+  );
 }

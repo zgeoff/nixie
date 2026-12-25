@@ -12,10 +12,10 @@ export interface PasskeyGateProps {
 
 // Shows the page that adds a passkey, when a press waits for one and once after a new sign-in.
 export function PasskeyGate(props: PasskeyGateProps): ReactNode {
-  const isAsked = useSyncExternalStore(props.desk.subscribe, props.desk.isOpen);
+  const asked = useSyncExternalStore(props.desk.subscribe, props.desk.getAsked);
   const [isOffering, setOffering] = useState(props.isNewlySignedIn);
 
-  if (isAsked) {
+  if (asked !== null) {
     return (
       <AddPasskeyDialog
         asked="press"
@@ -25,6 +25,7 @@ export function PasskeyGate(props: PasskeyGateProps): ReactNode {
 
           props.desk.settle(answer);
         }}
+        typed={asked}
       />
     );
   }
