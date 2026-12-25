@@ -76,7 +76,8 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       setDraft({ ...EMPTY, number: props.number ?? '' });
       props.onClosed?.();
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.list') }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),
   });
 
   return (

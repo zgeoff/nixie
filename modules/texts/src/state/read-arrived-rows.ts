@@ -6,6 +6,9 @@ interface RowsQuery {
   readonly before: TextRow | null;
   readonly limit: number;
   readonly sinceMs?: number;
+
+  // Only those that came to this connected number.
+  readonly numberID?: string;
 }
 
 // The texts that arrived and that nobody forgot, newest first.
@@ -14,6 +17,7 @@ export function readArrivedRows(
   query: RowsQuery,
 ): Promise<readonly TextRow[]> {
   const before = query.before;
+  const numberID = query.numberID;
 
   return tx.db
     .selectFrom('texts_texts')
@@ -21,6 +25,7 @@ export function readArrivedRows(
     .where('direction', '=', 'in')
     .where('event_id', 'is not', null)
     .where('at_ms', '>=', query.sinceMs ?? 0)
+    .$if(numberID !== undefined, (rows) => rows.where('number_id', '=', numberID ?? ''))
     .$if(before !== null, (rows) =>
       rows.where((eb) =>
         eb.or([

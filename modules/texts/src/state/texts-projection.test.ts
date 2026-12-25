@@ -22,7 +22,7 @@ async function setupTest() {
         {
           kind: 'texts.arrived',
           subject: arrived,
-          clear: { providerID: 'SM1', receivedAtMs: 1000 },
+          clear: { providerID: 'SM1', receivedAtMs: 1000, numberID: 'num-1' },
           payload: { from: '+15550100001', body: 'Hi' },
         },
         2000,
@@ -53,6 +53,7 @@ test('it keeps a row for each text that arrived or went', async () => {
       direction: 'in' as const,
       provider_id: 'SM1',
       at_ms: 1000,
+      number_id: 'num-1',
       event_id: arrived.eventID,
     },
     {
@@ -61,6 +62,7 @@ test('it keeps a row for each text that arrived or went', async () => {
       direction: 'out' as const,
       provider_id: null,
       at_ms: 3000,
+      number_id: null,
       event_id: sent.eventID,
     },
   ];
@@ -82,6 +84,7 @@ test("it keeps the provider's ID of a forgotten text, and loses the way to its w
     direction: 'in' as const,
     provider_id: 'SM1',
     at_ms: 1000,
+    number_id: 'num-1',
     event_id: null,
   };
 

@@ -37,6 +37,7 @@ import {
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -104,7 +105,7 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const texts = buildNixieTexts();
+  const texts = buildNixieTexts(parts.textsSettings ?? pickTextsSettings({}));
   const places = buildNixiePlaces(actors, [texts.readOwnPlaces]);
 
   const ruling = createRules({

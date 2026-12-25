@@ -25,7 +25,7 @@ type Fire = OfferedTriggers<typeof TEXT_OFFERS>['fire'];
 // Reads the texts that came to the connected number. New texts, what they wake and the poll's place go
 // in one commit, so a crash leaves all of it for the next poll.
 export function buildPoll(
-  options: Pick<TextsOptions, 'provider' | 'pollEveryMs'>,
+  options: Pick<TextsOptions, 'provider' | 'pollIntervalMs'>,
   keys: Pick<ProviderKeys, 'seal'>,
   fire: Fire,
 ): Worker<TextsScope> {
@@ -92,7 +92,7 @@ export function buildPoll(
       if (polled.status === 'fulfilled') {
         state.retry = null;
 
-        return { nextAtMs: context.atMs + options.pollEveryMs };
+        return { nextAtMs: context.atMs + options.pollIntervalMs };
       }
 
       state.retry = buildPollRetry(earlier, {
@@ -174,7 +174,11 @@ async function writeArrival(
   await tx.append({
     kind: TEXT_KINDS.arrived,
     subject,
-    clear: { providerID: text.providerID, receivedAtMs: text.receivedAtMs },
+    clear: {
+      providerID: text.providerID,
+      receivedAtMs: text.receivedAtMs,
+      numberID: parts.number.numberID,
+    },
     payload: { from: text.from, body: text.body },
   });
 
@@ -185,8 +189,8 @@ async function writeArrival(
   await parts.fire(tx.wired, 'arrived', {
     fromMs: text.receivedAtMs,
 
-    // A wait set before this read found no such text among the recent ones, so it hears it now.
-    atMs: tx.nowMs,
+    // The end of the time that the text was stamped with, so a wait that was set within it hears it.
+    atMs: text.receivedAtMs + text.precisionMs - 1,
     uses: [{ type: NUMBER_SUBJECT_TYPE, id: parts.number.numberID }],
     isMatch: (match) => isTextMatch(match, text),
     message: {

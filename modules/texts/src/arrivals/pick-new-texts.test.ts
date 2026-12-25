@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { pickNewTexts } from './pick-new-texts.ts';
 
 test('it takes each text since the number was connected that nixie has not taken in, once', () => {
-  const text = { from: '+15550100001', body: 'Hi' };
+  const text = { from: '+15550100001', body: 'Hi', precisionMs: 1000 };
 
   const fresh = pickNewTexts(
     [

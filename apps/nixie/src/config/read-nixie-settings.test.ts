@@ -29,6 +29,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
+    NIXIE_TEXTS_POLL_INTERVAL: '1m',
+    NIXIE_TEXTS_PROVIDER_URL: 'https://phone.example',
     PATH: '/usr/bin',
   });
 
@@ -61,6 +63,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
+      NIXIE_TEXTS_POLL_INTERVAL: 60_000,
+      NIXIE_TEXTS_PROVIDER_URL: 'https://phone.example',
     },
   });
 });
@@ -135,6 +139,12 @@ test.each([
     'NIXIE_LOCAL_ORIGINS',
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
+  ],
+  ['NIXIE_TEXTS_POLL_INTERVAL', '20', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  [
+    'NIXIE_TEXTS_PROVIDER_URL',
+    'http://phone.example',
+    'must be an https address with no path, such as https://api.twilio.com',
   ],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({

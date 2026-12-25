@@ -92,6 +92,7 @@ export function createTestProvider(nowMs: () => number): TestProvider {
             from: text.from,
             body: text.body,
             receivedAtMs: text.receivedAtMs,
+            precisionMs: text.precisionMs,
           })),
       );
     },

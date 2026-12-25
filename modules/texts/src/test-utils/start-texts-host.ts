@@ -29,7 +29,7 @@ export async function startTextsHost() {
     });
 
   const createParts = () => {
-    const texts = createTexts({ provider, pollEveryMs: 20_000, sendWithinMs: 24 * 60 * 60_000 });
+    const texts = createTexts({ provider, pollIntervalMs: 20_000 });
     const chores = buildChores({ workOn: () => 'over' });
 
     const services = [
@@ -109,6 +109,7 @@ export async function startTextsHost() {
         from: '+15550100001',
         body: 'The gate code is 5521',
         receivedAtMs: Math.floor(started.clock.now() / 1000) * 1000,
+        precisionMs: 1000,
         ...text,
       });
     },

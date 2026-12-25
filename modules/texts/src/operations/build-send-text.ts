@@ -9,7 +9,9 @@ import type { ConnectedNumber, ProviderKeys, TextsOptions, TextsScope } from '..
 import { countCharacters } from './count-characters.ts';
 import { NO_NUMBER_WORDS, noNumber } from './no-number.ts';
 import { pickSentText } from './pick-sent-text.ts';
-import { readOpenSends } from './read-open-sends.ts';
+import { readHasTwin } from './read-has-twin.ts';
+import { writeSendBegan } from './write-send-began.ts';
+import { writeSendEnded } from './write-send-ended.ts';
 
 const MAX_CHARACTERS = 640;
 
@@ -32,7 +34,12 @@ const sendOutput = z.object({ textID: field.id(TEXT_SUBJECT_TYPE) });
 
 // numberID is the number that was connected when the action applied, so a text never leaves from
 // another one.
-const sendIntent = z.object({ numberID: z.string(), to: z.string(), body: z.string() });
+const sendIntent = z.object({
+  actionID: z.string(),
+  numberID: z.string(),
+  to: z.string(),
+  body: z.string(),
+});
 
 type SendIntent = z.infer<typeof sendIntent>;
 
@@ -47,11 +54,14 @@ const ATTEMPT_LIMIT_MS = 15_000;
 // never sends the text again.
 const SETTLES_WITHIN_MS = 10_000;
 
-// Past the attempt, the wait before the look, and the look, so the caller hears how it ended.
-const WAIT_MS = 60_000;
+// A caller that waits no longer hears the rest as a late result.
+const WAIT_MS = 10_000;
+
+// How long after your yes, or after the request when no card was needed, a text may still go.
+const SEND_WITHIN_MS = 24 * 60 * 60_000;
 
 export function buildSendText(
-  options: Pick<TextsOptions, 'provider' | 'sendWithinMs'>,
+  options: Pick<TextsOptions, 'provider'>,
   keys: Pick<ProviderKeys, 'seal'>,
 ): Operation<
   TextsScope,
@@ -98,7 +108,12 @@ export function buildSendText(
 
       return number === null
         ? refuse({ kind: 'no-number' as const })
-        : tx.send({ numberID: number.numberID, to: input.to, body: input.body });
+        : tx.send({
+            actionID: tx.action.id,
+            numberID: number.numberID,
+            to: input.to,
+            body: input.body,
+          });
     },
     send: {
       intent: sendIntent,
@@ -108,14 +123,15 @@ export function buildSendText(
       timeLimitMs: ATTEMPT_LIMIT_MS,
       settlesWithinMs: SETTLES_WITHIN_MS,
       waitMs: WAIT_MS,
-      startBeforeMs: (_intent, times) =>
-        (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
+      startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + SEND_WITHIN_MS,
       attempt: async (intent, context) => {
         const number = await context.read((tx) => readSendingNumber(tx, intent));
 
         if (number === null) {
           throw new SendRefusedError('the number that it was to go from is no longer connected');
         }
+
+        await context.write((tx) => writeSendBegan(tx, intent));
 
         return provider.sendText(
           { ...context, secret: keys.seal(number.secretRef), accountID: number.accountID },
@@ -131,10 +147,9 @@ export function buildSendText(
         }
 
         const number = await context.read((tx) => readSendingNumber(tx, intent));
-        const open = await context.read((tx) => readOpenSends(tx, intent));
+        const hasTwin = await context.read((tx) => readHasTwin(tx, intent));
 
-        // One of them is this one.
-        if (number === null || open.length > 1) {
+        if (number === null || hasTwin) {
           return { kind: 'unknown' };
         }
 
@@ -151,10 +166,13 @@ export function buildSendText(
           : { kind: 'landed', sent: { providerID: sent.providerID } };
       },
       foundID: (sent) => sent.providerID,
-      record: (tx, intent, outcome) =>
-        outcome.kind === 'done'
+      record: async (tx, intent, outcome) => {
+        await writeSendEnded(tx, intent.actionID);
+
+        return outcome.kind === 'done'
           ? writeSentText(tx, intent, outcome.sent?.providerID ?? null)
-          : Promise.resolve(),
+          : undefined;
+      },
     },
   };
 }

@@ -4,12 +4,12 @@ import { z } from 'zod';
 import { isTextMatch } from '../arrivals/is-text-match.ts';
 import { READS_TEXTS, TEXT_SUBJECT_TYPE } from '../constants.ts';
 import { readArrivedRows } from '../state/read-arrived-rows.ts';
+import { readHasNumber } from '../state/read-has-number.ts';
 import { readNumber } from '../state/read-number.ts';
 import { readTextRow } from '../state/read-text-row.ts';
 import { readTexts } from '../state/read-texts.ts';
 import type { OpenedText } from '../state/read-texts.ts';
 import type { TextRow, TextsScope } from '../types.ts';
-import { readHasTexts } from './read-has-texts.ts';
 import { toTextID } from './to-text-id.ts';
 import { UNKNOWN_TEXT_WORDS, unknownText } from './unknown-text.ts';
 
@@ -61,7 +61,7 @@ export function buildListTexts(): Operation<
     output: listOutput,
     refusal: unknownText,
     describeRefusal: () => UNKNOWN_TEXT_WORDS,
-    isOffered: readHasTexts,
+    isOffered: readHasNumber,
     impact: () => READS_TEXTS,
     describe: () => ({ sentence: 'List the texts that arrived', fields: [] }),
     apply: async (tx, input) => {

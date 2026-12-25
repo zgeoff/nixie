@@ -87,7 +87,7 @@ test("it ends a send with the provider's own words when the provider refuses it"
   });
 });
 
-test('it tells the caller that no answer came when the provider stays silent, and asks you whether the text went', async () => {
+test('it lets the caller go on after 10 seconds of silence from the provider', async () => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
@@ -96,32 +96,34 @@ test('it tells the caller that no answer came when the provider stays silent, an
 
   const sending = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
 
-  await ctx.advance(45_000);
+  // The wait starts once the send is stored, which the first second of the clock can come before.
+  await ctx.advance(11_000);
 
   const heard = await sending;
-  const cards = await ctx.readCards();
 
-  expect({ heard, cards: cards.length }).toMatchObject({
-    heard: { kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } },
-    cards: 1,
-  });
+  expect(heard.kind).toBe('sending');
 });
 
-test('it tells the caller within a minute that no answer came when the provider answers nothing at all', async () => {
+test.each([
+  ['holds no such text', true],
+  ['answers nothing at all', false],
+])('it asks you whether a text went when the provider %s', async (_name, findsSent) => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
 
   ctx.provider.answers.sends = 'lost-in-silence';
-  ctx.provider.answers.findsSent = false;
+  ctx.provider.answers.findsSent = findsSent;
 
   const sending = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
 
   await ctx.advance(60_000);
 
-  const heard = await sending;
+  await sending;
 
-  expect(heard).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown' } });
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
 });
 
 test('it finds the text at the provider when the answer to a send was lost, and sends it once', async () => {
@@ -135,10 +137,10 @@ test('it finds the text at the provider when the answer to a send was lost, and 
 
   await ctx.advance(45_000);
 
-  const heard = await sending;
+  await sending;
 
-  expect({ heard: heard.kind, sent: ctx.provider.sent.length }).toStrictEqual({
-    heard: 'done',
+  expect({ notices: ctx.listNotices(), sent: ctx.provider.sent.length }).toMatchObject({
+    notices: [{ kind: 'done' }],
     sent: 1,
   });
 });
@@ -155,9 +157,9 @@ test('it finds a text whose send began partway through a second', async () => {
 
   await ctx.advance(45_000);
 
-  const heard = await sending;
+  await sending;
 
-  expect(heard.kind).toBe('done');
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'done' }]);
 });
 
 test('it asks you about a lost text when the one it finds is an earlier one of the same second', async () => {
@@ -173,9 +175,11 @@ test('it asks you about a lost text when the one it finds is an earlier one of t
 
   await ctx.advance(45_000);
 
-  const heard = await sending;
+  await sending;
 
-  expect(heard).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown' } });
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
 });
 
 test('it asks you about both when a second text with the same words goes out while the first is unsettled', async () => {
@@ -194,13 +198,11 @@ test('it asks you about both when a second text with the same words goes out whi
   const second = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
 
   await ctx.advance(40_000);
+  await Promise.all([first, second]);
 
-  const heard = await Promise.all([first, second]);
+  const cards = await ctx.readCards();
 
-  expect(heard).toMatchObject([
-    { kind: 'sent', outcome: { kind: 'unknown' } },
-    { kind: 'sent', outcome: { kind: 'unknown' } },
-  ]);
+  expect(cards).toHaveLength(2);
 });
 
 test('it asks you about a text that a restored store cannot tell about, though the provider holds one like it', async () => {
@@ -329,14 +331,14 @@ test('it keeps a text that nobody waits for, and wakes nobody', async () => {
   });
 });
 
-test('it wakes a wait that was set after the text came and before nixie read the text', async () => {
+test('it wakes a wait that was set later in the second that the text came in', async () => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
 
   ctx.deliver({ providerID: 'SM1' });
 
-  await ctx.advance(5000);
+  await ctx.advance(500, 500);
   await ctx.waitForText();
   await ctx.advance(20_000);
 
@@ -345,14 +347,14 @@ test('it wakes a wait that was set after the text came and before nixie read the
   expect(heard).toStrictEqual([expect.stringContaining('The gate code is 5521')]);
 });
 
-test('it wakes nobody for a text that nixie read before the wait was set', async () => {
+test('it wakes nobody for a text that came before the wait was set, though nixie reads it after', async () => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
 
   ctx.deliver({ providerID: 'SM1' });
 
-  await ctx.advance(20_000);
+  await ctx.advance(5000);
   await ctx.waitForText();
   await ctx.advance(20_000);
 
@@ -653,42 +655,59 @@ test.each([
   expect({ kind: refused.kind, started }).toStrictEqual({ kind: 'invalid', started: 0 });
 });
 
-test('it keeps the texts once you disconnect the number, and offers only what reads them', async () => {
+test('it offers what sends, reads and forgets a text only while a number is connected', async () => {
   const ctx = await startTextsHost();
   const before = await ctx.listOffered();
 
   await ctx.connect();
-
-  ctx.deliver({ providerID: 'SM1' });
-
-  await ctx.advance(20_000);
 
   const connected = await ctx.listOffered();
 
   await ctx.act('texts.disconnect', {});
 
   const after = await ctx.listOffered();
-  const listed = await ctx.listTexts();
+
+  const always = ['texts.connect', 'texts.disconnect', 'texts.read-number'];
+  const texting = ['texts.send', 'texts.list', 'texts.read', 'texts.forget'];
 
   expect({
-    before,
-    connected,
-    after,
-    number: listed.number,
-    kept: listed.texts.length,
+    before: before.toSorted(),
+    connected: connected.toSorted(),
+    after: after.toSorted(),
   }).toStrictEqual({
-    before: ['texts.connect', 'texts.disconnect'],
-    connected: [
-      'texts.send',
-      'texts.list',
-      'texts.read',
-      'texts.forget',
-      'texts.connect',
-      'texts.disconnect',
-    ],
-    after: ['texts.list', 'texts.read', 'texts.connect', 'texts.disconnect'],
-    number: null,
-    kept: 1,
+    before: always.toSorted(),
+    connected: [...always, ...texting].toSorted(),
+    after: always.toSorted(),
+  });
+});
+
+test('it keeps the texts once you disconnect the number', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.deliver({ providerID: 'SM1' });
+
+  await ctx.advance(20_000);
+  await ctx.act('texts.disconnect', {});
+  await ctx.connect('+15550100003');
+
+  const listed = await ctx.listTexts();
+
+  expect(listed.texts.map((text) => text.body)).toStrictEqual(['The gate code is 5521']);
+});
+
+test('it reads which number is connected, and null for none', async () => {
+  const ctx = await startTextsHost();
+  const before = await ctx.act('texts.read-number', {});
+
+  await ctx.connect();
+
+  const connected = await ctx.act('texts.read-number', {});
+
+  expect({ before, connected }).toMatchObject({
+    before: { kind: 'done', value: null },
+    connected: { kind: 'done', value: { number: '+15550100002' } },
   });
 });
 

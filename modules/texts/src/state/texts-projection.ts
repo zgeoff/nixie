@@ -34,6 +34,7 @@ async function writeRow(
       direction: text.direction,
       provider_id: text.providerID,
       at_ms: text.atMs,
+      number_id: text.numberID,
       event_id: eventID,
     })
     .onConflict((conflict) => conflict.column('text_id').doUpdateSet({ event_id: eventID }))

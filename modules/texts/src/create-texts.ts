@@ -11,12 +11,14 @@ import { buildConnectNumber } from './operations/build-connect-number.ts';
 import { buildDisconnectNumber } from './operations/build-disconnect-number.ts';
 import { buildForgetText } from './operations/build-forget-text.ts';
 import { buildListTexts } from './operations/build-list-texts.ts';
+import { buildReadNumber } from './operations/build-read-number.ts';
 import { buildReadText } from './operations/build-read-text.ts';
 import { buildSendText } from './operations/build-send-text.ts';
 import { NO_NUMBER_WORDS } from './operations/no-number.ts';
 import { toTextID } from './operations/to-text-id.ts';
 import { TEXTS_MIGRATIONS } from './schema/texts-migrations.ts';
 import { numberProjection } from './state/number-projection.ts';
+import { openSendsProjection } from './state/open-sends-projection.ts';
 import { readArrivedRows } from './state/read-arrived-rows.ts';
 import { readHasNumber } from './state/read-has-number.ts';
 import { readNumber } from './state/read-number.ts';
@@ -34,6 +36,9 @@ export function createTexts(options: TextsOptions) {
 
       // You disconnect a number, which removes its key with it.
       number: { shortIDPrefix: 'num', neverForgotten: true },
+
+      // One open send, which the look for a lost text reads.
+      send: { shortIDPrefix: 'tsn' },
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -52,10 +57,7 @@ export function createTexts(options: TextsOptions) {
             number !== null &&
             isUseAllowed(asked.onlyUses, { type: NUMBER_SUBJECT_TYPE, id: number.numberID });
 
-          // The texts of a number that you disconnected are no news to a wait on this one.
-          return isAllowed
-            ? readRecent(tx, { ...asked, sinceMs: Math.max(asked.sinceMs, number.startsAtMs) })
-            : [];
+          return isAllowed ? readRecent(tx, { ...asked, numberID: number.numberID }) : [];
         },
       }),
       keys: secrets.use({ type: 'provider-key' }),
@@ -70,11 +72,16 @@ export function createTexts(options: TextsOptions) {
       'texts.send': kit.operation(buildSendText(options, keys)),
       'texts.list': kit.operation(buildListTexts()),
       'texts.read': kit.operation(buildReadText()),
+      'texts.read-number': kit.operation(buildReadNumber()),
       'texts.forget': kit.operation(buildForgetText()),
       'texts.connect': kit.operation(buildConnectNumber(options.provider, keys)),
       'texts.disconnect': kit.operation(buildDisconnectNumber(keys)),
     },
-    projections: [kit.projection(numberProjection), kit.projection(textsProjection)],
+    projections: [
+      kit.projection(numberProjection),
+      kit.projection(textsProjection),
+      kit.projection(openSendsProjection),
+    ],
     workers: [kit.worker(buildPoll(options, keys, kit.uses.triggers.fire))],
   });
 
@@ -95,6 +102,9 @@ const RECENT_ROWS = 200;
 
 interface RecentQuery {
   readonly match: ArrivedMatch;
+
+  // The connected number. The texts of one that you disconnected are no news to a wait on this one.
+  readonly numberID: string;
   readonly sinceMs: number;
   readonly limit: number;
 }
@@ -105,6 +115,7 @@ async function readRecent(tx: ReadTx<TextsScope>, query: RecentQuery) {
     before: null,
     limit: RECENT_ROWS,
     sinceMs: query.sinceMs,
+    numberID: query.numberID,
   });
 
   const texts = await readTexts(tx, rows);

@@ -28,7 +28,8 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
   const disconnect = useMutation({
     mutationFn: () => runOperation(press, {}),
     onSuccess: close,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.list') }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),
   });
 
   if (open === 'key') {
@@ -42,8 +43,8 @@ export function ConnectedNumber(props: ConnectedNumberProps): ReactNode {
         <div aria-label="Disconnect the number" className={pageStyles.confirmation} role="group">
           <span>
             Disconnect {props.number}? nixie erases its key, and a text that waits to go out is not
-            sent. The texts that arrived stay here. The number and its key stay at Twilio until you
-            end them there.
+            sent. The assistant can read the texts that arrived again once a number is connected.
+            The number and its key stay at Twilio until you end them there.
           </span>
           <button
             disabled={disconnect.isPending}

@@ -4,7 +4,7 @@ import { createTestProvider } from './create-test-provider.ts';
 
 test('it lists the texts that came to a number since a time', async () => {
   const provider = createTestProvider(() => 0);
-  const text = { from: '+15550100001', body: 'Hi' };
+  const text = { from: '+15550100001', body: 'Hi', precisionMs: 1000 };
 
   provider.deliver({ ...text, providerID: 'SM1', to: '+15550100002', receivedAtMs: 1000 });
   provider.deliver({ ...text, providerID: 'SM2', to: '+15550100002', receivedAtMs: 5000 });

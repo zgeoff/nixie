@@ -54,8 +54,7 @@ function setupTest() {
             readSentTexts: reachesNothing,
             listArrived: reachesNothing,
           },
-          pollEveryMs: 20_000,
-          sendWithinMs: 60_000,
+          pollIntervalMs: 20_000,
         }).feature,
       ],
       services: [

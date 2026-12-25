@@ -58,7 +58,7 @@ async function setupTest() {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['texts.send', 'texts.forget', 'threads.wait'],
+    ['texts.send', 'texts.list', 'texts.forget', 'threads.wait'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -213,7 +213,7 @@ test('it gives a new wait the matching texts that came in a moment ago', async (
   await ctx.connect();
 
   await waitFor(async () => {
-    const listed = await ctx.you.act('texts.list', {});
+    const listed = await ctx.assistant.act('texts.list', {});
 
     expect(listed).toMatchObject({ value: { texts: [{}, {}] } });
   });
@@ -261,7 +261,7 @@ test('it lets the assistant forget a text without asking', async () => {
   await ctx.connect();
 
   const textID = await waitFor(async () => {
-    const listed = await ctx.you.act('texts.list', {});
+    const listed = await ctx.assistant.act('texts.list', {});
 
     invariant(listed.kind === 'done' && listed.value.texts[0] !== undefined, 'the text is in');
 
@@ -273,12 +273,9 @@ test('it lets the assistant forget a text without asking', async () => {
   expect(forgotten.kind).toBe('done');
 });
 
-test('it shows your browser how to connect a number while none is connected, and nothing to read', async () => {
+test('it offers your browser the number alone, and no text', async () => {
   const ctx = await setupTest();
-
-  await ctx.you.act('texts.disconnect', {});
-
   const offered = await ctx.listOffered();
 
-  expect(offered).toIncludeSameMembers(['texts.connect', 'texts.disconnect']);
+  expect(offered).toIncludeSameMembers(['texts.connect', 'texts.disconnect', 'texts.read-number']);
 });

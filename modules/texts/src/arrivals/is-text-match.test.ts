@@ -15,15 +15,23 @@ test.each([
   expect(isMatch).toBe(expected);
 });
 
-test.each(['+1 555-010-0001', '+1 (555) 010 0001', '+1\u{A0}555.010.0001'])(
-  'it matches a number that is written %j',
-  (sender) => {
-    expect(isTextMatch({ from: [sender] }, { from: '+15550100001', body: 'Hi' })).toBeTrue();
-  },
-);
+test.each([
+  ['Garden-Club', 'Garden Club'],
+  ['+1 555-010-0001', '+15550100001'],
+])('it takes %j for another sender than %j', (asked, from) => {
+  expect(isTextMatch({ from: [asked] }, { from, body: 'Hi' })).toBeFalse();
+});
 
-test('it tells two names apart by their spaces and marks', () => {
-  expect(isTextMatch({ from: ['Garden-Club'] }, { from: 'Garden Club', body: 'Hi' })).toBeFalse();
+test('it matches letters that Unicode writes in two ways', () => {
+  const composed = 'Caf\u{E9}';
+  const decomposed = 'Cafe\u{301}';
+
+  const isMatch = isTextMatch(
+    { from: [decomposed], body: composed },
+    { from: composed, body: `${decomposed} is open` },
+  );
+
+  expect(isMatch).toBeTrue();
 });
 
 test.each([

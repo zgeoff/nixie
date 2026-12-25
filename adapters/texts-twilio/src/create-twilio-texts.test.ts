@@ -64,12 +64,24 @@ test('it sends a text from its own number, and answers with the ID that Twilio g
   ]);
 });
 
-test.each([
-  [400, 'The stand-in refuses each text.'],
-  [429, 'The stand-in refuses each text.'],
-])(
-  'it refuses a text that Twilio answers with %d, in the words of Twilio',
-  async (status, words) => {
+test('it refuses a text that Twilio answers with a client error, in the words of Twilio', async () => {
+  const ctx = setupTest();
+
+  ctx.twilio.answers.sends = 400;
+
+  const text = { from: '+15550100002', to: '+15550100001', body: 'Hi' };
+
+  const [sent] = await Promise.allSettled([ctx.texts.sendText(ctx.out, text)]);
+
+  expect(sent).toMatchObject({
+    status: 'rejected',
+    reason: { name: 'SendRefusedError', message: 'The stand-in refuses each text.' },
+  });
+});
+
+test.each([429, 503])(
+  'it does not say that a text was refused when Twilio answers with %d',
+  async (status) => {
     const ctx = setupTest();
 
     ctx.twilio.answers.sends = status;
@@ -78,25 +90,14 @@ test.each([
 
     const [sent] = await Promise.allSettled([ctx.texts.sendText(ctx.out, text)]);
 
-    expect(sent).toMatchObject({
+    const isRefusal = sent.status === 'rejected' && sent.reason instanceof SendRefusedError;
+
+    expect({ status: sent.status, isRefusal }).toStrictEqual({
       status: 'rejected',
-      reason: { name: 'SendRefusedError', message: words },
+      isRefusal: false,
     });
   },
 );
-
-test('it does not say that a text was refused when Twilio answers with a server error', async () => {
-  const ctx = setupTest();
-
-  ctx.twilio.answers.sends = 503;
-
-  const text = { from: '+15550100002', to: '+15550100001', body: 'Hi' };
-
-  const [sent] = await Promise.allSettled([ctx.texts.sendText(ctx.out, text)]);
-
-  expect(sent.status === 'rejected' && sent.reason instanceof SendRefusedError).toBe(false);
-  expect(sent.status).toBe('rejected');
-});
 
 test('it gives up on a text that Twilio does not answer once its signal ends', async () => {
   const ctx = setupTest();
@@ -136,6 +137,7 @@ test('it lists each text that arrived at or after a time, oldest first, over eve
       from: '+15550100001',
       body: 'Text 0',
       receivedAtMs: sinceMs,
+      precisionMs: 1000,
     },
   });
 });
@@ -270,6 +272,7 @@ test('it reads a text whose words Twilio leaves out as an empty one', async () =
       from: 'Garden Club',
       body: '',
       receivedAtMs: Date.UTC(2026, 11, 20, 9),
+      precisionMs: 1000,
     },
   ]);
 });

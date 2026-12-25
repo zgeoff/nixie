@@ -1,12 +1,10 @@
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { OpenQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
-
-const listedText = z.object({ textID: z.string() });
-const textsList = z.object({ texts: z.tuple([listedText, listedText]) });
 
 // A number that takes a new key, two texts that arrive, one of them forgotten, and three that the assistant
 // sends: one goes, one is refused, and one gets no answer, so nixie asks you whether it went, and tries once more.
@@ -20,13 +18,10 @@ export const TEXTS_STORY: StoryPart = {
 
     await nixie.runWorker('texts.poll');
 
-    const listed = await nixie.act('texts.list', {});
-
-    const [arrived] = textsList.parse(listed).texts;
-
-    await nixie.act('texts.forget', { textID: arrived.textID });
+    nixie.queueAnswers({ toolUses: [{ name: 'texts_list', input: {} }] });
 
     await writeSent(nixie, 'The gate is open.');
+    await writeForgotten(nixie);
 
     await nixie.act('texts.disconnect', {});
 
@@ -38,7 +33,7 @@ export const TEXTS_STORY: StoryPart = {
     await writeNumber(nixie, '3', 'the-fourth-orchard-key');
     await writeUnanswered(nixie, 'The pears are ripe.');
   },
-  reads: [{ operation: 'texts.list', input: {} }],
+  reads: [{ operation: 'texts.read-number', input: {} }],
 };
 
 async function writeNumber(nixie: StoryNixie, account: string, keySecret: string): Promise<void> {
@@ -65,6 +60,29 @@ async function writeAsked(nixie: StoryNixie, body: string): Promise<void> {
   );
 
   await nixie.act('conversation.post', { text: `Tell Robin: ${body}` });
+}
+
+const listedAction = z.object({ id: z.string(), operation: z.string() });
+const listedActions = z.object({ records: z.array(listedAction) });
+const listedText = z.object({ textID: z.string() });
+const textsList = z.object({ texts: z.tuple([listedText, listedText]) });
+const listAnswer = z.object({ result: z.object({ value: textsList }) });
+
+// Only the assistant lists the texts, so the forget takes an ID from what the list gave it.
+async function writeForgotten(nixie: StoryNixie): Promise<void> {
+  const activity = await nixie.act('kernel.activity', { newestFirst: true });
+
+  const read = listedActions
+    .parse(activity)
+    .records.find((record) => record.operation === 'texts.list');
+
+  invariant(read !== undefined, 'the assistant listed the texts');
+
+  const answer = await nixie.act('kernel.result', { actionID: read.id });
+
+  const [arrived] = listAnswer.parse(answer).result.value.texts;
+
+  await nixie.act('kernel.forget', { subject: { type: 'texts.text', id: arrived.textID } });
 }
 
 async function writeUnanswered(nixie: StoryNixie, body: string): Promise<void> {

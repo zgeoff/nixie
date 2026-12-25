@@ -3,10 +3,9 @@ import type { SecretHandle, Sites } from '@heynixie/secrets';
 
 export interface TextsOptions {
   readonly provider: TextProvider;
-  readonly pollEveryMs: number;
 
-  // How long after your yes, or after the request when no card was needed, a text may still go.
-  readonly sendWithinMs: number;
+  // How often nixie asks the provider for new texts.
+  readonly pollIntervalMs: number;
 }
 
 // The one way to the phone provider, which an adapter for each provider implements.
@@ -77,7 +76,11 @@ export interface ArrivedText {
   // The sender's number, or the name that the sender chose.
   readonly from: string;
   readonly body: string;
+
+  // The start of the time that the provider stamped it with, and how long that time is, such as 1000
+  // for a clock that counts whole seconds.
   readonly receivedAtMs: number;
+  readonly precisionMs: number;
 }
 
 export type ProviderKeys = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
@@ -113,12 +116,25 @@ interface TextsTable {
   provider_id: string | null;
   at_ms: number;
 
+  // The connected number that it came to, or null for a sent or an imported one.
+  number_id: string | null;
+
   // The event that holds the words, or null once they are forgotten.
   event_id: string | null;
 }
 
+// A send that began and that nobody has settled.
+interface OpenSendsTable {
+  send_id: string;
+  action_id: string;
+
+  // A keyed digest of the number and the words.
+  digest: string;
+}
+
 export interface TextsTables {
   texts_number: NumberTable;
+  texts_open_sends: OpenSendsTable;
   texts_texts: TextsTable;
 }
 
@@ -127,7 +143,7 @@ export type TextRow = Readonly<TextsTable>;
 export interface TextsScope {
   readonly name: 'texts';
   readonly tables: TextsTables;
-  readonly subjects: 'texts.text' | 'texts.number';
+  readonly subjects: 'texts.text' | 'texts.number' | 'texts.send';
 }
 
 // The number that is connected now, with its account.
@@ -146,6 +162,9 @@ export interface ConnectedNumber {
 export interface TextArrivedClear {
   readonly providerID: string;
   readonly receivedAtMs: number;
+
+  // The connected number that it came to, or null for an imported one.
+  readonly numberID: string | null;
 }
 
 export interface TextArrivedPayload {

@@ -10,7 +10,12 @@ export function buildTextRecord(
   eventID: string,
   actors: Pick<StagedStore['actors'], 'systemID'>,
 ): ImportRecord {
-  const clear: TextArrivedClear = { providerID: text.providerID, receivedAtMs: text.receivedAtMs };
+  const clear: TextArrivedClear = {
+    providerID: text.providerID,
+    receivedAtMs: text.receivedAtMs,
+    numberID: null,
+  };
+
   const payload: TextArrivedPayload = { from: text.from, body: text.body };
 
   return {

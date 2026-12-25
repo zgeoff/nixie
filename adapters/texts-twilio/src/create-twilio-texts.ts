@@ -73,9 +73,9 @@ export function createTwilioTexts(options: TwilioOptions) {
         secret: out.secret,
       });
 
-      // Twilio makes nothing on a client error, a rate limit too. After any other failure nobody
-      // knows.
-      if (reply.status >= 400 && reply.status < 500) {
+      // Twilio makes nothing on a client error other than a rate limit. Any other answer may follow a
+      // text that went out.
+      if (reply.status >= 400 && reply.status < 500 && reply.status !== 429) {
         const refusal = await readRefusal(reply);
 
         throw new SendRefusedError(refusal);
@@ -182,6 +182,7 @@ function toArrivedText(message: Message) {
           from: message.from ?? 'unknown',
           body: message.body ?? '',
           receivedAtMs,
+          precisionMs: CLOCK_STEP_MS,
         },
       ]
     : [];

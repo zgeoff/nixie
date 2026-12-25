@@ -7,6 +7,7 @@ import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
+import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
 
 const text = z.string().optional();
@@ -33,6 +34,11 @@ const listen = buildSetting(
 const origin = buildSetting(
   'must be the address your browser opens, such as https://nixie.example, with no path. It is https, or http on localhost',
   parseOrigin,
+);
+
+const httpsOrigin = buildSetting(
+  'must be an https address with no path, such as https://api.twilio.com',
+  parseHTTPSOrigin,
 );
 
 const contextWindow = buildSetting(
@@ -93,6 +99,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_TEXTS_POLL_INTERVAL: duration,
+  NIXIE_TEXTS_PROVIDER_URL: httpsOrigin,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

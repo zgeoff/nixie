@@ -4,6 +4,8 @@ import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
 import type { NixiePlanOptions } from './types.ts';
 
 interface BackupSettings {
@@ -56,6 +58,9 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // Install never asks the phone provider for texts, so it reads none of it.
+  readonly texts: TextsSettings;
 }
 
 export type PickedSettings =
@@ -93,6 +98,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        texts: pickTextsSettings({}),
       },
     };
   }
@@ -139,6 +145,7 @@ export function pickNixieSettings(
       filesDir,
       backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
+      texts: pickTextsSettings(settings),
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),

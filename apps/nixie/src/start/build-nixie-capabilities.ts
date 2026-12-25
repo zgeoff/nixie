@@ -123,10 +123,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // The number, its account and its key are yours to give.
     'texts.connect': ['you'],
     'texts.disconnect': ['you'],
+    'texts.read-number': ['you'],
     'texts.send': threads,
-    'texts.list': ['you', ...threads],
-    'texts.read': ['you', ...threads],
-    'texts.forget': ['you', ...threads],
+    'texts.list': threads,
+    'texts.read': threads,
+    'texts.forget': threads,
     'texts.arrived': threads,
 
     // Only nixie's own round suggests a rule.

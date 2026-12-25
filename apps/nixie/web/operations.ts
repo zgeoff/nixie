@@ -5450,67 +5450,14 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Erases one text for good: its sender, its words and each message that woke you with it. Use it when {{ owner.name }} asks you to forget a text, or for a code you no longer need. The phone provider keeps its own copy.
-    // effects: texts.forget
-    readonly 'texts.forget': {
-      readonly input: {
-        // field: id of texts.text
-        readonly textID: string;
-      };
+    // Returns the assistant's own phone number, or null while none is connected.
+    // effects: texts.read-number
+    readonly 'texts.read-number': {
+      readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly kind: 'forgotten';
-        readonly mayLeaveQuotes?: true;
-      };
-      readonly refusal: {
-        readonly kind: 'unknown-text';
-      };
-    };
-
-    // Lists the texts that arrived at your own phone number, newest first, each with its ID, sender, words and time, and returns that number. Use it to find a text, or to learn your number. When a sign-up asks for a phone number, set a wait for texts.arrived with triggers_set first, with a short window, then give the site your number, type the code from the text that wakes you, and forget the text with texts_forget. When the site refuses the number, ask {{ owner.name }} to take over. When next is not null, more texts are left.
-    // effects: texts.list
-    readonly 'texts.list': {
-      readonly input: {
-        readonly from?: string;
-        readonly limit?: number;
-
-        // field: id of texts.text
-        readonly before?: string;
-      };
-      readonly output: {
-        readonly number: string | null;
-        readonly texts: readonly {
-          // field: id of texts.text
-          readonly textID: string;
-          readonly from: string | null;
-          readonly body: string | null;
-
-          // field: time
-          readonly atMs: number;
-        }[];
-        readonly next: string | null;
-      };
-      readonly refusal: {
-        readonly kind: 'unknown-text';
-      };
-    };
-
-    // Opens one text that arrived at your own phone number, and returns its sender, its words and when it came. Use it for a text that texts_list found.
-    // effects: texts.read
-    readonly 'texts.read': {
-      readonly input: {
-        // field: id of texts.text
-        readonly textID: string;
-      };
-      readonly output: {
-        readonly from: string | null;
-        readonly body: string | null;
-
-        // field: time
-        readonly atMs: number;
-      };
-      readonly refusal: {
-        readonly kind: 'unknown-text';
-      };
+        readonly number: string;
+      } | null;
+      readonly refusal: never;
     };
 
     // Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.

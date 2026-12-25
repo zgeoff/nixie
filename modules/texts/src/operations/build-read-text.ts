@@ -2,10 +2,10 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_TEXTS, TEXT_SUBJECT_TYPE } from '../constants.ts';
+import { readHasNumber } from '../state/read-has-number.ts';
 import { readTextRow } from '../state/read-text-row.ts';
 import { readTexts } from '../state/read-texts.ts';
 import type { TextsScope } from '../types.ts';
-import { readHasTexts } from './read-has-texts.ts';
 import { UNKNOWN_TEXT_WORDS, unknownText } from './unknown-text.ts';
 
 export const textIDInput = z.strictObject({
@@ -31,7 +31,7 @@ export function buildReadText(): Operation<
     output: readOutput,
     refusal: unknownText,
     describeRefusal: () => UNKNOWN_TEXT_WORDS,
-    isOffered: readHasTexts,
+    isOffered: readHasNumber,
     impact: () => READS_TEXTS,
     describe: () => ({ sentence: 'Read a text', fields: [] }),
     apply: async (tx, input) => {
