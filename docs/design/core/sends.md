@@ -103,7 +103,10 @@ throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 // 'unknown'. After 'unknown', the next attempt goes on with the same work and never starts it anew.
 throw new NeedsUserError('garden asks: how deep?', { changed: 'unknown', fields });
 
-// The server failed in words of its own, and may have changed something first.
+// The answer proves that nothing changed, and trying again later may work.
+throw new SendRefusedError('garden: no water now', { changed: 'nothing', canClear: true });
+
+// The server failed in words of its own, and may have changed something first. It takes no canClear.
 throw new SendRefusedError('garden: the hose came off', { changed: 'unknown' });
 
 type ProbeResult<Sent> =
