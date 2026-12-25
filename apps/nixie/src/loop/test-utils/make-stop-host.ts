@@ -1,7 +1,7 @@
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 
 export interface HeldHost {
-  nixie: Pick<NixieHost, 'stop'> | null;
+  nixie: { readonly stop: (...args: Parameters<NixieHost['stop']>) => Promise<unknown> } | null;
 }
 
 // Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
