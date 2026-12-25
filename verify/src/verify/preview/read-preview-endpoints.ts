@@ -28,7 +28,7 @@ export async function readPreviewEndpoints(
 
   if (refusal !== null) {
     throw new WringerError('environment', {
-      message: `The preview ${redactAddresses(refusal.reason, env['STICKYBEAK_URL'] ?? '')}.`,
+      message: `The preview ${redactAddresses(refusal.reason, env['STICKYBEAK_URL'] ?? '')}`,
       hint: refusal.hint,
     });
   }

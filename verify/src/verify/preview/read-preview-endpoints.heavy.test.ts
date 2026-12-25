@@ -37,7 +37,7 @@ test('it says why the listed preview failed once opening it has started another 
   await expect(read).rejects.toMatchObject({
     code: 'environment',
     message:
-      'The preview is not ready: it is queued, and the try before failed: the build exited 1.',
+      'The preview is not ready: it is queued, and the try before failed: the build exited 1',
   });
 });
 
@@ -55,6 +55,6 @@ test('it refuses with the reason of a failed deploy, with no address in it', asy
 
   await expect(read).rejects.toMatchObject({
     code: 'environment',
-    message: 'The preview failed to deploy: no answer from <address>.',
+    message: 'The preview failed to deploy: no answer from <address>',
   });
 });
