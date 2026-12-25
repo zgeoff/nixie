@@ -1199,3 +1199,69 @@ test.each(['place-read', 'place-act', 'place-read-personal', 'place-act-personal
     expect(conversion.changes.map((change) => change.v1RuleID)).toStrictEqual([id]);
   },
 );
+
+test('it keeps a deny on a site to that site', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', effects: ['read'], destinations: ['shop.example'] },
+  ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext()).changes).toMatchObject([
+    {
+      input: {
+        body: {
+          effects: ['notebook.read', 'mail.read'],
+          impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] },
+        },
+      },
+      attention: [
+        "v1's coarse effects become the v1 tools that declared them",
+        'in v2 a site in a rule holds the site itself and each of its subdomains',
+      ],
+    },
+  ]);
+});
+
+test('it keeps a deny on a site alone, and says which calls of a connected server it no longer holds', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', destinations: ['shop.example'] },
+  ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext())).toMatchObject({
+    refusals: [],
+    changes: [
+      {
+        input: { body: { impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] } } },
+        attention: [
+          'in v2 a site in a rule holds the site itself and each of its subdomains',
+          "a tool of a connected server is held only when the server is on that site, and no longer when a call's input names the site",
+        ],
+      },
+    ],
+  });
+});
+
+test('it leaves out an allow whose block names a site and no tool', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'most', outcome: 'allow', except: [{ destinations: ['shop.example'] }] },
+  ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext())).toMatchObject({
+    changes: [],
+    unrepresentable: [{ v1RuleID: 'most' }],
+  });
+});
+
+test('it holds every place for a deny on a site and on a place that v2 has no form for, and says so', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', effects: ['read'], destinations: ['shop.example', '@known'] },
+  ]);
+
+  const [change] = convertV1Rules(source, buildMockConversionContext()).changes;
+
+  expect(change).toMatchObject({
+    input: { body: { effects: ['notebook.read', 'mail.read'] } },
+    attention: expect.arrayContaining([
+      'v2 has not ported destinations yet, so the rule now holds them all',
+    ]),
+  });
+});

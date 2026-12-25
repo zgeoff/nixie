@@ -63,7 +63,7 @@ export function buildSearch(
 
   return {
     description:
-      'Searches the web and returns hits, each with its link ID, title, url and snippet, and the day the page was made or last changed when the index knows it. Use it to find pages about a question before you answer from them. To read a hit in full, pass its link ID, such as L12, as linkID to web.fetch.',
+      'Searches the web and returns hits, each with its link ID, title, url and snippet, and the day the page was made or last changed when the index knows it. Use it to find pages about a question before you answer from them. To read a hit in full, pass its link ID, such as L12, as linkID to web_fetch.',
     input: searchInput,
     content: [],
     output: searchOutput,
