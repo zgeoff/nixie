@@ -57,7 +57,6 @@ function setupTest(task: WholeTask) {
         elsewhere: '',
       },
     },
-    'rules.grant-task': { rules: ['rule-1'] },
     'tasks.post': {
       kind: 'sent',
       messageID: 'm-3',
@@ -128,7 +127,7 @@ test.each([
   await expect(rendered.findByText(text)).resolves.toBeInTheDocument();
 });
 
-test('it changes only what you edited, then offers the rules that the change took back', async () => {
+test('it changes only what you edited, then leads to the card for the rules that the change needs', async () => {
   const ctx = setupTest(buildMockWholeTask());
   const rendered = ctx.render();
 
@@ -142,41 +141,14 @@ test('it changes only what you edited, then offers the rules that the change too
   await ctx.user.type(brief, 'Mist the moss.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
 
-  const allow = await rendered.findByRole('button', { name: 'Allow these' });
+  const link = await rendered.findByRole('link', { name: 'Answer in Approvals' });
 
-  await ctx.user.click(allow);
-  await rendered.findByText('The task may do these without asking you.');
+  const changes = ctx.stub.calls.filter((call) => call.operation === 'tasks.change');
 
-  expect(ctx.stub.calls).toIncludeAllPartialMembers([
-    { operation: 'tasks.change', input: { taskID: 'task-1', brief: 'Mist the moss.' } },
-    { operation: 'rules.grant-task', input: { taskID: 'task-1' } },
-  ]);
-});
-
-test('it offers the rules of a second change anew after you allowed the first', async () => {
-  const ctx = setupTest(buildMockWholeTask());
-  const rendered = ctx.render();
-
-  for (const words of ['Mist the moss.', 'Mist the ferns.']) {
-    const change = await rendered.findByRole('button', { name: 'Change' });
-
-    await ctx.user.click(change);
-
-    const brief = rendered.getByRole('textbox', { name: 'Brief' });
-
-    await ctx.user.clear(brief);
-    await ctx.user.type(brief, words);
-    await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
-
-    const allow = await rendered.findByRole('button', { name: 'Allow these' });
-
-    await ctx.user.click(allow);
-    await rendered.findByText('The task may do these without asking you.');
-  }
-
-  const grants = ctx.stub.calls.filter((call) => call.operation === 'rules.grant-task');
-
-  expect(grants).toHaveLength(2);
+  expect({ href: link.getAttribute('href'), changes }).toStrictEqual({
+    href: '/approvals',
+    changes: [expect.objectContaining({ input: { taskID: 'task-1', brief: 'Mist the moss.' } })],
+  });
 });
 
 test('it says what a forget takes with it before you confirm', async () => {
@@ -308,7 +280,7 @@ test('it waits for its newest messages before it opens at the one a link names',
   expect(opened).toStrictEqual(['The taskMisted again.']);
 });
 
-test('it asks your yes to a change that waits, and lists the places that a rule refuses', async () => {
+test('it leads to the card of a change that waits, and lists the places that a rule refuses', async () => {
   const ctx = setupTest(buildMockWholeTask({ card: 'yes' }));
 
   ctx.stub.updateValue('tasks.change', {
@@ -333,16 +305,13 @@ test('it asks your yes to a change that waits, and lists the places that a rule 
 
   const offer = await rendered.findByRole('region', { name: 'Allow what the task does' });
 
-  const shown = offer.textContent;
+  const link = within(offer).getByRole('link', { name: 'Answer in Approvals' });
 
-  await ctx.user.click(within(offer).getByRole('button', { name: 'Agree to the change' }));
-  await rendered.findByText('The task changed.');
-
-  expect({ shown, last: ctx.stub.calls.map((call) => call.operation) }).toStrictEqual({
+  expect({ href: link.getAttribute('href'), shown: offer.textContent }).toStrictEqual({
+    href: '/approvals',
     shown: expect.stringMatching(
       /^The change waits for your yes\..*A rule refuses these places:address kim@shop\.example/u,
     ),
-    last: expect.arrayContaining(['rules.grant-task']),
   });
 });
 

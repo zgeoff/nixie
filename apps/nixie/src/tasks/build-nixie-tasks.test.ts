@@ -123,8 +123,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
-      // Your yes to its card, without which no start of it works.
-      const granted = await readYou().act('rules.grant-task', { taskID: created.value.taskID });
+      // Your yes to its card, without which no start of it works. A worker opens the card.
+      const card = await waitFor(async () => {
+        const open = await readOpenQuestions();
+
+        const found = open.find((question) => question.operation === 'rules.grant-task');
+
+        invariant(found?.description.kind === 'drawn', 'the card is open');
+
+        return { id: found.id, version: found.description.version };
+      });
+
+      const granted = await readYou().act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.version,
+      });
 
       invariant(granted.kind === 'done', `the yes ended ${granted.kind}`);
 

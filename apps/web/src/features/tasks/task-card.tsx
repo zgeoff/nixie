@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ApprovalsLink } from './approvals-link.tsx';
 import { isStoppable } from './format-task-state.ts';
 import { TaskPressButton } from './task-press-button.tsx';
 import type { WholeTask } from './types.ts';
@@ -60,17 +60,5 @@ export function TaskCard(props: TaskCardProps): ReactNode {
         />
       </div>
     </>
-  );
-}
-
-interface ApprovalsLinkProps {
-  readonly children: string;
-}
-
-function ApprovalsLink(props: ApprovalsLinkProps): ReactNode {
-  return (
-    <Link className={pageStyles.link} to="/approvals">
-      {props.children}
-    </Link>
   );
 }

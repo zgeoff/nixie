@@ -86,9 +86,6 @@ function TaskView(props: TaskViewProps): ReactNode {
   const nixie = useNixieClient();
   const [open, setOpen] = useState<'change' | 'forget' | null>(null);
   const [offer, setOffer] = useState<ChangeOffer | null>(null);
-
-  // How many changes were made here. Each makes an offer of its own, which an earlier yes says nothing of.
-  const [changes, setChanges] = useState(0);
   const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
   const isOpen = isStoppable(task.state);
 
@@ -106,15 +103,7 @@ function TaskView(props: TaskViewProps): ReactNode {
           <p className={words}>{formatOutsideText(task.report)}</p>
         </section>
       )}
-      {offer === null ? null : (
-        <RuleOffer
-          isChangeWaiting={offer.isWaiting}
-          key={changes}
-          rules={offer.rules}
-          shownBy="tasks.read"
-          taskID={task.taskID}
-        />
-      )}
+      {offer === null ? null : <RuleOffer isChangeWaiting={offer.isWaiting} rules={offer.rules} />}
       {open === null ? (
         <div className={pageStyles.actions}>
           {isOpen ? (
@@ -145,7 +134,6 @@ function TaskView(props: TaskViewProps): ReactNode {
         <TaskChangeForm
           onChanged={(offered) => {
             setOffer(offered);
-            setChanges(changes + 1);
           }}
           onClosed={() => {
             setOpen(null);

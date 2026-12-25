@@ -44,7 +44,7 @@ test('it warns before the undo of a stop, and offers the rules that the undo too
   const before = line.textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Undo' }));
-  await rendered.findByRole('button', { name: 'Allow these' });
+  await rendered.findByRole('link', { name: 'Answer in Approvals' });
 
   expect({ before, undone: stub.calls }).toStrictEqual({
     before: 'Stopped: Water the ferns · An undo starts it again without what it remembered. Undo',

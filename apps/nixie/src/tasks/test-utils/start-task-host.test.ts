@@ -3817,7 +3817,7 @@ test('it takes back the rules of a task that gets a tool more, and offers the ne
     when: ctx.daily,
   });
 
-  await ctx.act('rules.grant-task', { taskID });
+  await ctx.answer('approve');
 
   const quiet = await ctx.act('tasks.change', { taskID, report: 'none' });
   const wider = await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_order'] });
@@ -5235,7 +5235,7 @@ test('it holds the start of a task until you allow what it may do, and lets it g
     { text: 'Good.', when: ctx.isForConversation },
   );
 
-  await ctx.act('rules.grant-task', { taskID });
+  await ctx.answer('approve');
 
   const after = await ctx.act('tasks.read', { taskID });
   const asked = await ctx.readQuestions();

@@ -1,5 +1,7 @@
 import { HOUR_MS, STORY_MARK } from './constants.ts';
+import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
+import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeStoryTask } from './write-story-task.ts';
 
 const CONVERSATION = 'threads.conversation-1';
@@ -148,7 +150,11 @@ async function writeAgreed(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker('timers.due-timers');
   await nixie.act('tasks.change', { taskID, brief: 'Forget the notes on dried petals.' });
-  await nixie.act('rules.grant-task', { taskID });
+  await nixie.runWorker('rules.task-offers');
+
+  const card = await readStoryQuestion(nixie, 'Press the petals');
+
+  await writeStoryAnswer(nixie, card, { choice: 'approve' });
 
   nixie.queueAnswers({ text: 'No petals today.' });
 

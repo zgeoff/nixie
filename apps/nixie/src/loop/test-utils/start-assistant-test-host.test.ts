@@ -220,7 +220,26 @@ test('it offers no code tools with no code runner, even to a task you gave code_
   invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
   // Your yes, without which no start of the task works.
-  await testHost.nixie.you.act('rules.grant-task', { taskID: created.value.taskID });
+  const card = await waitFor(async () => {
+    const open = await testHost.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+    const [question] = open.value;
+
+    invariant(question?.description.kind === 'drawn', 'the card is open');
+
+    return { id: question.id, version: question.description.version };
+  });
+
+  const answered = await testHost.nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.version,
+  });
+
+  invariant(answered.kind === 'done', `the yes ended ${answered.kind}`);
+
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
   testHost.advanceClock(3_600_000);

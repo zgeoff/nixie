@@ -1,32 +1,20 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { TaskPressButton } from './task-press-button.tsx';
+import { ApprovalsLink } from './approvals-link.tsx';
 import type { OfferedRules } from './types.ts';
 
 export interface RuleOfferProps {
-  readonly taskID: string;
   readonly rules: OfferedRules;
-  readonly shownBy: 'tasks.read' | 'tasks.notices';
 
   // Whether your yes makes a change that waits for it, which can need no rule.
   readonly isChangeWaiting?: boolean;
 }
 
-// What lets the task work without asking you each time, after a change. You allow it all at once, or
-// leave it to ask.
+// What lets the task work without asking you each time, after a change. A card asks you for it all at
+// once.
 export function RuleOffer(props: RuleOfferProps): ReactNode {
   const rules = props.rules;
   const isChangeWaiting = props.isChangeWaiting === true;
-  const [isAllowed, setAllowed] = useState(false);
-
-  if (isAllowed) {
-    return (
-      <p role="status">
-        {isChangeWaiting ? 'The task changed.' : 'The task may do these without asking you.'}
-      </p>
-    );
-  }
 
   return (
     <section aria-label="Allow what the task does" className={pageStyles.stack}>
@@ -40,17 +28,9 @@ export function RuleOffer(props: RuleOfferProps): ReactNode {
         </>
       )}
       {rules.changes.length === 0 && !isChangeWaiting ? null : (
-        <TaskPressButton
-          failure="Nothing was allowed."
-          input={{ taskID: props.taskID }}
-          label={isChangeWaiting ? 'Agree to the change' : 'Allow these'}
-          onDone={() => {
-            setAllowed(true);
-          }}
-          operation="rules.grant-task"
-          shown={rules}
-          shownBy={props.shownBy}
-        />
+        <p>
+          <ApprovalsLink>Answer in Approvals</ApprovalsLink>
+        </p>
       )}
       {rules.mayStillAsk.length === 0 ? null : (
         <>
