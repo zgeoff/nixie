@@ -136,3 +136,10 @@ export interface EntryPlace {
   readonly seq: number;
   readonly position: number;
 }
+
+// Where a page of a moment goes on: after a reflection, or after a place in the log. A reflection
+// cursor with no ID starts at the first.
+export type MomentCursor =
+  | { readonly kind: 'start' }
+  | { readonly kind: 'reflection'; readonly afterID: string }
+  | { readonly kind: 'entry'; readonly after: EntryPlace };

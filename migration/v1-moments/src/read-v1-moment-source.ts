@@ -267,14 +267,18 @@ function pickCallSequence(record: V1ThreadRecord, calls: Calls): number | null {
   const actionID = record.payload['actionID'];
   const proposalID = record.payload['proposalID'];
 
-  return match(record.kind)
-    .with('tool_called', () => record.sequence)
-    .with('tool_result', () => record.parent)
-    .with('action.outcome', () =>
-      typeof actionID === 'string' ? (calls.byAction.get(actionID) ?? null) : null,
-    )
-    .with('proposals.settled', 'policy.action_answered', 'policy.action_lapsed', () =>
-      typeof proposalID === 'string' ? (calls.byProposal.get(proposalID) ?? null) : null,
-    )
-    .otherwise(() => null);
+  return (
+    match(record.kind)
+      .with('tool_called', () => record.sequence)
+
+      // A result that names no call stands for a tool use of its own.
+      .with('tool_result', () => record.parent ?? record.sequence)
+      .with('action.outcome', () =>
+        typeof actionID === 'string' ? (calls.byAction.get(actionID) ?? null) : null,
+      )
+      .with('proposals.settled', 'policy.action_answered', 'policy.action_lapsed', () =>
+        typeof proposalID === 'string' ? (calls.byProposal.get(proposalID) ?? null) : null,
+      )
+      .otherwise(() => null)
+  );
 }

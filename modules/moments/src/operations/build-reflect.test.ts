@@ -129,6 +129,37 @@ test('it finds a moment by the words of a reflection until you remove the reflec
   ]);
 });
 
+test('it shows the words of the reflection on the card that asks whether to remove it', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message, { title: 'The dry bed' });
+
+  const target = { momentID: kept.momentID };
+
+  await ctx.actAs('home', 'moments.reflect', { ...target, version: 1, text: 'Drought ruled.' });
+
+  const page = await ctx.read(kept.momentID);
+
+  await ctx.holdForUser('you', 'moments.remove-reflection', {
+    ...target,
+    version: 2,
+    reflectionID: page.reflections[0]?.reflectionID,
+  });
+
+  const open = await ctx.readOpenQuestions();
+
+  expect(open).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Remove a reflection from the moment “The dry bed”',
+          fields: [{ label: 'Reflection', value: 'Drought ruled.' }],
+        },
+      },
+    },
+  ]);
+});
+
 test('it refuses to remove a reflection that is not there', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

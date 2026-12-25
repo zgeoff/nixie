@@ -31,10 +31,16 @@ export function buildRemoveReflection(parts: MomentParts) {
     impact: (input) => ({ ...ERASES_MOMENT, uses: [{ type: MOMENT_TYPE, id: input.momentID }] }),
     describe: async (input, tx) => {
       const shown = await readShownTitle(tx, parts, input.momentID);
+      const found = await readRemovable(tx, parts, input);
+
+      const removed =
+        found.kind === 'refused'
+          ? undefined
+          : found.moment.body.reflections.find((one) => one.reflectionID === input.reflectionID);
 
       return {
         sentence: `Remove a reflection from ${shown.name}`,
-        fields: [],
+        fields: removed === undefined ? [] : [{ label: 'Reflection', value: removed.text }],
         approveLabel: 'Remove',
         basis: shown.basis,
       };

@@ -1,34 +1,7 @@
+import { match } from 'ts-pattern';
 import type { Reflection } from '../state/build-moment-items.ts';
-import type { EntryPlace } from '../types.ts';
+import type { MomentCursor } from '../types.ts';
 import { measureJSON } from './measure-json.ts';
-
-// Where a page of a moment goes on: after a reflection, or after a place in the log. A reflection
-// cursor with no ID starts at the first.
-export type MomentCursor =
-  | { readonly kind: 'start' }
-  | { readonly kind: 'reflection'; readonly afterID: string }
-  | { readonly kind: 'entry'; readonly after: EntryPlace };
-
-export const CURSOR_PATTERN = /^(?:r[\w-]{0,64}|\d{1,15}(?:\.-?\d{1,9})?)$/u;
-
-// The input's pattern already holds after to one of the two forms.
-export function pickMomentCursor(after: string | undefined): MomentCursor {
-  if (after === undefined) {
-    return { kind: 'start' };
-  }
-
-  if (after.startsWith('r')) {
-    return { kind: 'reflection', afterID: after.slice(1) };
-  }
-
-  const [seq, position] = after.split('.');
-
-  return { kind: 'entry', after: { seq: Number(seq), position: Number(position ?? 0) } };
-}
-
-export function formatEntryCursor(place: EntryPlace): string {
-  return place.position === 0 ? String(place.seq) : `${place.seq}.${place.position}`;
-}
 
 export interface ReflectionsRoom {
   readonly maxBytes: number;
@@ -53,16 +26,14 @@ export function pickReflections(
   cursor: MomentCursor,
   room: ReflectionsRoom,
 ): ReflectionsPage {
-  if (cursor.kind === 'entry') {
-    return { shown: [], usedBytes: 0, next: null };
-  }
+  const left = match(cursor)
+    .with({ kind: 'start' }, () => reflections)
+    .with({ kind: 'reflection' }, (after) =>
+      reflections.slice(reflections.findIndex((one) => one.reflectionID === after.afterID) + 1),
+    )
+    .with({ kind: 'entry' }, () => [])
+    .exhaustive();
 
-  const start =
-    cursor.kind === 'start'
-      ? 0
-      : reflections.findIndex((one) => one.reflectionID === cursor.afterID) + 1;
-
-  const left = reflections.slice(start);
   const shown: Reflection[] = [];
   let usedBytes = 0;
 

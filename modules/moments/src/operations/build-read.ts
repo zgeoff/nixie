@@ -5,19 +5,19 @@ import { z } from 'zod';
 import { ACTION_TYPE, MESSAGE_TYPE, MOMENT_PAGE_BYTES, READS_MOMENTS } from '../constants.ts';
 import { momentIDField } from '../inputs/constants.ts';
 import { entryOutput } from '../page/entry-output.ts';
+import { formatEntryCursor } from '../page/format-entry-cursor.ts';
 import { measureJSON } from '../page/measure-json.ts';
-import {
-  CURSOR_PATTERN,
-  formatEntryCursor,
-  pickMomentCursor,
-  pickReflections,
-} from '../page/pick-reflections.ts';
+import { pickMomentCursor } from '../page/pick-moment-cursor.ts';
+import { pickReflections } from '../page/pick-reflections.ts';
 import { readMomentEntries } from '../page/read-moment-entries.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { KeptMoment } from '../state/build-moment-items.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
+
+// A cursor after a reflection, or after a place in the log.
+const CURSOR_PATTERN = /^(?:r[\w-]{0,64}|\d{1,15}(?:\.-?\d{1,9})?)$/u;
 
 const readInput = z.strictObject({
   momentID: momentIDField,
@@ -130,7 +130,11 @@ async function readPage(
   const head = await readHead(tx, parts, moment, request);
 
   const note = cursor.kind === 'start' ? body.note : null;
-  const shell = { ...head, note, reflections: [], entries: [], next: LONGEST_NEXT };
+
+  // The words of a linked item go to the user alone and stand on every page, so they take none of
+  // the room. Six long ones would otherwise leave each page a single entry.
+  const items = head.items.map((item) => ({ ...item, words: null }));
+  const shell = { ...head, items, note, reflections: [], entries: [], next: LONGEST_NEXT };
   const room = MOMENT_PAGE_BYTES - measureJSON(shell);
 
   const picked = pickReflections(body.reflections, cursor, {

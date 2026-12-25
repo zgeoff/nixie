@@ -27,6 +27,9 @@ export interface MomentHostOptions {
 
   // Reads what a text means. Left out, a search goes by words alone.
   readonly encoder?: Encoder;
+
+  // The words of every plant, as the user reads them.
+  readonly plantWords?: string;
 }
 
 export type StepResult = ActionResult | OverLimit;
@@ -125,7 +128,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       // Stands for the feature that owns the plants. Every plant is a fern.
       linked: {
         describe: (_wired, action) => {
-          const words = action.actor.id === USER.id ? 'A shady fern' : null;
+          const words = action.actor.id === USER.id ? (options.plantWords ?? 'A shady fern') : null;
 
           return Promise.resolve(words);
         },
@@ -458,11 +461,14 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       models.set(threadID, { provider: 'brook', model });
     },
 
-    // The thread calls an operation that waits for the user, who is then asked.
-    holdForUser: async (threadID: string, operation: string, input: unknown) => {
+    // The thread, or you for the user, calls an operation that waits for the user, who is then asked.
+    holdForUser: async (caller: string, operation: string, input: unknown) => {
       held.operation = operation;
 
-      const asked = await actAs(threadID, operation, input);
+      const asked =
+        caller === 'you'
+          ? await current.host.capability().actByName(operation, input)
+          : await actAs(caller, operation, input);
 
       held.operation = null;
 

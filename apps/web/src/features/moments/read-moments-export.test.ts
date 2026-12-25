@@ -88,6 +88,26 @@ test('it gives each moment whole, with what your rules decided beside each tool 
   ]);
 });
 
+test('it reads a moment again from the start when it changed between two pages', async () => {
+  const ctx = setupTest();
+  const said = { messageID: 'message-1', who: 'user', atMs: 0, isCut: false } as const;
+  const old = { ...said, text: 'The ferns.' };
+  const next = { ...said, text: 'The beans.' };
+
+  const pages = [
+    buildMockMomentRead({ version: 1, entries: [old], next: '1' }),
+    buildMockMomentRead({ version: 2, entries: [], next: null }),
+    buildMockMomentRead({ version: 2, entries: [next], next: null }),
+  ];
+
+  ctx.stub.updateValueByInput('moments.read', () => pages.shift() ?? buildMockMomentRead());
+
+  const read = await readMomentsExport(ctx.stub.nixie, ctx.controller.signal);
+
+  expect(read.moments).toMatchObject([{ version: 2, entries: [{ text: 'The beans.' }] }]);
+  expect(read.moments).toSatisfyAll((moment) => moment.entries.length === 1);
+});
+
 test('it says which moment nixie cannot read, and goes on', async () => {
   const ctx = setupTest();
 

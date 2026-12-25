@@ -178,6 +178,23 @@ test('it gives you every word of a message that is too long for a page', async (
   expect(page.entries).toMatchObject([{ text: 'é'.repeat(15_000), isCut: false }]);
 });
 
+test('it gives you a full page of messages however long the words of the linked items are', async () => {
+  const ctx = await startMomentHost({ plantWords: 'A shady fern. '.repeat(1500) });
+  const first = await ctx.post('How is the bean bed?');
+  const last = await ctx.say('It is dry.');
+  const kept = await ctx.keep(first, last);
+  const plant = await ctx.plant();
+
+  await ctx.you('moments.link', { momentID: kept.momentID, itemID: plant });
+
+  const page = await ctx.read(kept.momentID, { reader: 'you' });
+
+  expect(page).toMatchObject({
+    entries: [{ text: 'How is the bean bed?' }, { text: 'It is dry.' }],
+    next: null,
+  });
+});
+
 test('it refuses a moment that is unknown, and one whose words no longer open', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

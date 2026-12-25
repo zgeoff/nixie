@@ -837,6 +837,33 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
   expect(ctx.listInputs('moments.forget')).toStrictEqual([{ momentID: 'moment-1', version: 6 }]);
 });
 
+test('it asks for the moment as it was kept, and never for any version, when nixie cannot say what goes', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
+
+  const gate = ctx.stub.hold('moments.read');
+
+  await ctx.user.click(forget);
+
+  gate.reject(new Error('unreachable'));
+
+  const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await ctx.user.click(confirm);
+
+  await waitFor(() => {
+    expect(ctx.listInputs('moments.forget')).toStrictEqual([{ momentID: 'moment-1', version: 1 }]);
+  });
+
+  expect(ctx.listInputs('kernel.forget')).toStrictEqual([]);
+});
+
 test('it forgets nothing when the moment changed after you read what goes', async () => {
   const ctx = setupTest();
 

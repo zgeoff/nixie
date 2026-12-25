@@ -71,6 +71,24 @@ test('it brings the wait and the outcome of a call in the stretch that ended aft
   ]);
 });
 
+test('it brings a result that names no call as a tool use of its own', () => {
+  const ctx = setupTest([
+    { kind: 'owner_message', payload: {} },
+    { kind: 'tool_result', payload: { outcome: 'result' } },
+    {
+      kind: 'moment_kept',
+      payload: { momentID: 'moment-1', firstSequence: 1, lastSequence: 2 },
+    },
+  ]);
+
+  const read = readV1MomentSource(ctx.source);
+
+  expect(read.stretches.map((record) => [record.sequence, record.callSequence])).toStrictEqual([
+    [1, null],
+    [2, 2],
+  ]);
+});
+
 test('it brings how the question about a call in the stretch closed, and leaves out one you approved', () => {
   const ctx = setupTest([
     { kind: 'owner_message', payload: {} },

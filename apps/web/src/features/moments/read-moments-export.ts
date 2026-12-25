@@ -1,9 +1,10 @@
 import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { runRead } from '../../system/act/run-read.ts';
+import type { ReadAct } from '../../system/modules/types.ts';
 import type { NixieClient } from '../../system/types.ts';
-import { LISTED_MOMENTS } from './constants.ts';
 import { pickRefusalKind } from './pick-refusal-kind.ts';
+import { readListedMoments } from './read-listed-moments.ts';
 import type { MomentMessage, MomentRead, MomentSummary, MomentToolUse } from './types.ts';
 
 type Rulings = OutputOf<'kernel.activity'>['records'][number]['rulings'];
@@ -46,7 +47,7 @@ export async function readMomentsExport(
 
   const moments: ExportedMoment[] = [];
 
-  for (const listed of await readListed(read)) {
+  for (const listed of await readListedMoments(read)) {
     const moment = await toSettledResult(readWholeMoment(listed.momentID, read));
 
     signal.throwIfAborted();
@@ -69,28 +70,7 @@ export async function readMomentsExport(
   return { exportedAtMs: nixie.now(), moments };
 }
 
-type Read = <Name extends OperationName>(
-  name: Name,
-  input: InputOf<Name>,
-) => Promise<OutputOf<Name>>;
-
-async function readListed(read: Read): Promise<readonly MomentSummary[]> {
-  const input = { includeRetired: true, limit: LISTED_MOMENTS };
-
-  let page = await read('moments.find', input);
-
-  const listed = [...page.moments];
-
-  while (page.next !== null) {
-    page = await read('moments.find', { ...input, after: page.next });
-
-    listed.push(...page.moments);
-  }
-
-  return listed;
-}
-
-async function readWholeMoment(momentID: string, read: Read): Promise<ExportedMoment> {
+async function readWholeMoment(momentID: string, read: ReadAct): Promise<ExportedMoment> {
   const input = { momentID, include: 'all' } as const;
 
   let page = await read('moments.read', input);
@@ -101,6 +81,11 @@ async function readWholeMoment(momentID: string, read: Read): Promise<ExportedMo
 
   while (page.next !== null) {
     page = await read('moments.read', { ...input, after: page.next });
+
+    // a change since the first page would mix two versions
+    if (page.version !== head.version) {
+      return readWholeMoment(momentID, read);
+    }
 
     reflections.push(...page.reflections);
     entries.push(...page.entries);
@@ -121,7 +106,7 @@ async function readWholeMoment(momentID: string, read: Read): Promise<ExportedMo
   return { ...head, reflections, entries: exported };
 }
 
-async function readRulings(entry: MomentToolUse, read: Read): Promise<Rulings | null> {
+async function readRulings(entry: MomentToolUse, read: ReadAct): Promise<Rulings | null> {
   if (entry.actionID === null) {
     return null;
   }

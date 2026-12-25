@@ -1,23 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import type { TimelineNotes } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { LISTED_MOMENTS } from './constants.ts';
 import { MomentNotice } from './moment-notice.tsx';
+import { readListedMoments } from './read-listed-moments.ts';
 
-// The newest moments that the thread kept, each as a line under the turn that kept it.
+// Every moment that the thread kept, each as a line under the turn that kept it.
 export function useMomentNotices(threadID: string): TimelineNotes {
   const nixie = useNixieClient();
 
-  const found = useQuery(
-    buildOperationQuery(nixie, 'moments.find', {
-      threadID,
-      includeRetired: true,
-      limit: LISTED_MOMENTS,
-    }),
-  );
+  const found = useQuery({
+    queryKey: [...buildOperationKey('moments.find'), 'every', threadID],
+    queryFn: () => readListedMoments((name, input) => runRead(nixie, name, input), { threadID }),
+  });
 
-  const moments = found.data?.moments ?? [];
+  const moments = found.data ?? [];
 
   return {
     notes: moments.map((moment) => ({ key: moment.momentID, atMs: moment.keptAtMs })),
