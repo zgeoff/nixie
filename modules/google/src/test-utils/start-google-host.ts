@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import type { ActionResult, Actor, SubjectRef, UseLimit } from '@heynixie/kernel';
+import type { ActionResult, Actor, Impact, SubjectRef, UseLimit } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
@@ -107,6 +107,15 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   };
 
   const judged: { readonly operation: string; readonly widensAccess: boolean }[] = [];
+
+  // The impact of each judged action, in order, and the operations that ask you first.
+  const impacts: (Pick<Impact, 'undoable'> & {
+    readonly effects: readonly string[];
+    readonly reaches: readonly string[];
+  })[] = [];
+
+  const asks = new Set<string>();
+
   const first = createParts();
   const latest: { service: SecretsService } = { service: first.service };
 
@@ -123,7 +132,18 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     policy: (_wired, input) => {
       judged.push({ operation: input.operation, widensAccess: input.impact.widensAccess });
 
-      return Promise.resolve({ kind: 'allow', reason: { text: 'the test policy', credits: [] } });
+      impacts.push({
+        effects: input.effects,
+        reaches: input.impact.destinations.flatMap((destination) =>
+          destination.kind === 'address' ? [destination.id] : [],
+        ),
+        undoable: input.impact.undoable,
+      });
+
+      return Promise.resolve({
+        kind: asks.has(input.operation) ? 'ask' : 'allow',
+        reason: { text: 'the test policy', credits: [] },
+      });
     },
     startMs: Date.parse('2027-03-01T09:00:00Z'),
     workers: 'running',
@@ -145,6 +165,40 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   const act = (operation: string, input: object = {}, cause: readonly SubjectRef[] = []) =>
     now.host.capability(undefined, { cause }).actByName(operation, input);
+
+  const readCards = async () => {
+    const questions = await now.host.capability().act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done', 'the questions read');
+
+    return questions.value;
+  };
+
+  // Acts as act does, and moves the clock a second at a time until the caller hears how it ended.
+  const actToEnd = async (operation: string, input: object = {}) => {
+    const wait = { isOver: false };
+    const startedAtMs = testHost.clock.now();
+
+    const actAndNote = async () => {
+      try {
+        return await act(operation, input);
+      } finally {
+        wait.isOver = true;
+      }
+    };
+
+    const acting = actAndNote();
+
+    await settle();
+
+    while (!wait.isOver) {
+      testHost.clock.advance(1000);
+
+      await settle();
+    }
+
+    return { result: await acting, tookMs: testHost.clock.now() - startedAtMs };
+  };
 
   // Does it as you do on the page, from a browser that you signed in to nixie.
   const actInBrowser = (operation: string, input: object = {}) =>
@@ -193,8 +247,25 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
     // What the rules were asked, in order.
     judged,
+    impacts,
+    asks,
     clock: testHost.clock,
     act,
+    actToEnd,
+    readCards,
+
+    // Presses approve on the one card that is open.
+    approve: async () => {
+      const [card] = await readCards();
+
+      invariant(card?.description.kind === 'drawn', 'a card is open');
+
+      return act('kernel.answer', {
+        questionID: card.id,
+        seenDescriptionVersion: card.description.version,
+        choice: 'approve',
+      });
+    },
     actInBrowser,
     finish,
     settle,

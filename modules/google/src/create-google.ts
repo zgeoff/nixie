@@ -10,6 +10,7 @@ import type { AccountMemory, NewsDesk } from './accounts/types.ts';
 import { writeChangedSignIn } from './accounts/write-changed-sign-in.ts';
 import { writeDueNews } from './accounts/write-due-news.ts';
 import { writeSignedIn } from './accounts/write-signed-in.ts';
+import { buildCalendarOperations } from './calendar/build-calendar-operations.ts';
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
 import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
@@ -103,6 +104,7 @@ export function createGoogle(options: GoogleOptions) {
   const clients = kit.uses.clients;
   const signIns = kit.uses.accounts;
   const callAccount = makeAccountCaller({ signIns, memory });
+  const services = { ...options, callAccount };
 
   const feature = kit.feature({
     about: 'work in the Gmail, Google Calendar and Google Drive of {{ owner.name }}.',
@@ -118,6 +120,7 @@ export function createGoogle(options: GoogleOptions) {
         buildListAccounts(signIns, (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null),
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
+      ...buildCalendarOperations(services),
     },
     projections: [
       kit.projection(clientProjection),
