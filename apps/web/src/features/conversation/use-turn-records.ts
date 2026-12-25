@@ -44,9 +44,17 @@ export function useTurnRecords(): TurnRecords {
     () =>
       feed.addReader({
         operation: 'agent.transcript',
-        shouldRead: (event) =>
-          shouldReadTrouble(event, latest.current.trouble) ||
-          shouldReadRefusal(event, latest.current.refusedActionID),
+        shouldRead: (event) => {
+          // a read on its way may bring a refusal that the event ends
+          const mayShowRefusal =
+            latest.current.refusedActionID !== null ||
+            queryClient.isFetching({ queryKey: buildOperationKey('agent.transcript') }) > 0;
+
+          return (
+            shouldReadTrouble(event, latest.current.trouble) ||
+            shouldReadRefusal(event, mayShowRefusal)
+          );
+        },
         read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
     [feed, queryClient],

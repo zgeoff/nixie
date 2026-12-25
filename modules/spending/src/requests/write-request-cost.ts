@@ -50,15 +50,17 @@ async function readDollars(
   findPrice: FindPrice,
   end: PricedRequest,
 ): Promise<number | null> {
-  if (end.usage === null) {
-    return end.isFree ? 0 : null;
+  if (end.isFree) {
+    return 0;
   }
 
-  const dollars = await findPrice(
-    tx.wired,
-    { provider: end.provider, model: end.model },
-    end.usage,
-  );
+  if (end.usage === null) {
+    return null;
+  }
+
+  const model = { provider: end.provider, model: end.model };
+
+  const dollars = await findPrice(tx.wired, model, end.usage);
 
   return dollars;
 }

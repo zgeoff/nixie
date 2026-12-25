@@ -4,10 +4,10 @@ import { conversationThreadID } from './constants.ts';
 
 // Whether the event may change which refused call the conversation shows, so a turn whose calls all go
 // well never reads its transcript for it.
-export function shouldReadRefusal(event: WireEvent, refusedActionID: string | null): boolean {
+export function shouldReadRefusal(event: WireEvent, mayShowRefusal: boolean): boolean {
   return (
     event.eventKind === 'agent.tool-use-ended' &&
     event.subject.id === conversationThreadID &&
-    (refusedActionID !== null || pickField(event.clear, 'outcome') === 'refused')
+    (mayShowRefusal || pickField(event.clear, 'outcome') === 'refused')
   );
 }
