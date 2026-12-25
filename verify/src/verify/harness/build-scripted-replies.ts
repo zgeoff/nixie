@@ -24,10 +24,20 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
@@ -35,9 +45,11 @@ export function buildScriptedReplies(
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
     ...promptAppend,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },

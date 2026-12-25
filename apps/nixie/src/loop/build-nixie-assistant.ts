@@ -69,7 +69,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -259,8 +259,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, task, grant) =>
-        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
@@ -279,8 +279,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
+      log: needs.log,
     }),
     scrubber: needs.secretsService,
+    ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),

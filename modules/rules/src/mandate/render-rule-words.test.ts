@@ -20,7 +20,7 @@ test.each<[string, WordedRule, string]>([
       ruling: 'allow',
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: 'none' },
     },
-    '**Allow** any action when it changes data, it can be undone, it widens no access and it reaches no place outside nixie.',
+    "**Allow** any action when it changes data, it can be undone, it doesn't let nixie do more and it reaches no place outside nixie.",
   ],
   [
     'the places an allow rule covers',

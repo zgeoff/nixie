@@ -1,4 +1,5 @@
-import { isNamed } from './is-named.ts';
+import type { RulesRuling } from '../match/pick-ruling.ts';
+import { isLifting } from './is-lifting.ts';
 import type { ConsentOptions } from './types.ts';
 
 export interface AskedAction {
@@ -8,10 +9,12 @@ export interface AskedAction {
   readonly widensAccess: boolean;
 }
 
-// Why an action of anyone but you asks whatever an allow rule says, or null when the rules decide.
+// Why an action of anyone but you asks whatever an allow rule says, or null when the rules decide. They
+// also decide when one of the allow rules that matched it lifts the question.
 export function pickAlwaysAsk(
-  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule' | 'widensAccess'>,
+  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule' | 'widensAccess' | 'you'>,
   action: AskedAction,
+  ruled: Pick<RulesRuling, 'kind' | 'credits'>,
 ): string | null {
   const isByRule =
     consent.widensAccess === 'by-rule' ||
@@ -19,9 +22,22 @@ export function pickAlwaysAsk(
       (entry) => entry.actorID === action.actorID && entry.operations.includes(action.operation),
     );
 
-  if (action.widensAccess && !isByRule) {
-    return 'it widens access, so it always asks';
+  const isWidening = action.widensAccess && !isByRule;
+
+  const named = [action.operation, ...action.effects].filter((name) =>
+    consent.alwaysAsk.some((listed) => listed === name),
+  );
+
+  if (named.length === 0 && !isWidening) {
+    return null;
   }
 
-  return isNamed(consent.alwaysAsk, action) ? `${action.operation} always asks` : null;
+  // widening is a fact of the whole action, so a rule has to name every effect of it
+  const asking = isWidening ? [...named, ...action.effects] : named;
+
+  if (ruled.kind === 'allow' && ruled.credits.some((rule) => isLifting(consent, rule, asking))) {
+    return null;
+  }
+
+  return isWidening ? 'it widens access, so it always asks' : `${action.operation} always asks`;
 }

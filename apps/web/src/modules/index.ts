@@ -1,3 +1,4 @@
+export { backupsModule } from '../features/backups/backups-module.ts';
 export { codeModule } from '../features/code/code-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';

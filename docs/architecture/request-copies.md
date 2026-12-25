@@ -1,9 +1,9 @@
 # Request copies
 
 nixie can keep a copy of what it sent to a model, so the user can see what the model knew when it
-answered. Copies are off until the user turns them on, because each one holds the user's words. A
-copy is a second place where forgotten words could live on, so a copy goes when anything that it
-quotes is forgotten.
+answered. nixie keeps none until the user asks for them, in the settings or on the Models page,
+because each one holds the user's words. A copy is a second place where forgotten words could live
+on, so a copy goes when anything that it quotes is forgotten.
 
 ```mermaid
 flowchart LR
@@ -26,10 +26,12 @@ The model providers feature owns the copies, and the agent's `onRequestSent` hoo
 ## Where the bytes live
 
 A distribution offers copies only when it gives them a storage. The standard one does when
-`NIXIE_REQUEST_COPIES_DIR` names a folder. It refuses to start when that folder is inside the files
-folder or the backup folder, because a backup takes both whole. For the same reason, copies refuse a
-storage that keeps its bytes in nixie's own store. No backup then holds a copy that a later forget
-can't reach.
+`NIXIE_REQUEST_COPIES` is set and `NIXIE_REQUEST_COPIES_DIR` names a folder. With `always`, nixie
+copies from its first start. With `off`, it waits for the switch on the Models page, which counts
+over the setting once the user presses it. nixie refuses to start when that folder is inside the
+files folder or the backup folder, because a backup takes both whole. For the same reason, copies
+refuse a storage that keeps its bytes in nixie's own store. No backup then holds a copy that a later
+forget can't reach.
 
 A copy holds the request's body and none of its headers, so it never holds the key that pays for the
 request. Every secret nixie knows is cut out of the body before the bytes are sealed. Each copy has

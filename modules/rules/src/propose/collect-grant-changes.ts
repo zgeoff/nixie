@@ -2,15 +2,14 @@ import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
 import { NAME_MAX_CHARS } from '../constants.ts';
 import { toSubjectNoun } from '../grant/to-subject-noun.ts';
-import { matchRule } from '../match/match-rule.ts';
+import { isSiteKind } from '../match/is-site-kind.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
-import type { MatchFields, RuleBody, RuledAction, StoredRule } from '../types.ts';
-
-interface GrantedOperation {
-  readonly operation: string;
-  readonly effects: readonly string[];
-}
+import type { MatchFields, PlaceReach, RuleBody, RuledAction, StoredRule } from '../types.ts';
+import { buildGrantProbe } from './build-grant-probe.ts';
+import type { GrantedOperation } from './build-grant-probe.ts';
+import { isMetBy } from './is-met-by.ts';
+import { isPlacesDeny } from './is-places-deny.ts';
 
 export interface GrantChangeInput {
   readonly consent: Pick<ConsentOptions, 'alwaysAsk' | 'neverStanding'>;
@@ -21,6 +20,9 @@ export interface GrantChangeInput {
   readonly runType: string;
   readonly actorID: string;
   readonly operations: readonly GrantedOperation[];
+
+  // each reach that a yes covers, which gets rules of its own
+  readonly reaches: readonly PlaceReach[];
   readonly atMs: number;
 }
 
@@ -28,87 +30,102 @@ export interface GrantChange {
   // null for a new rule
   readonly rule: StoredRule | null;
   readonly body: RuleBody;
+
+  // how many except blocks it adds at the end of the rule, which is none for a new one
+  readonly blocks: number;
 }
 
 export interface GrantChanges {
   readonly changes: readonly GrantChange[];
 
   // Operations that may still ask: a rule left as it is reads their arguments, places or condition,
-  // they always ask, or no standing rule may cover them.
+  // they always ask, or no standing rule may cover them. A deny of places alone names none.
   readonly mayStillAsk: readonly string[];
 
   // operations a deny refuses in every run, which a yes to the grant leaves refused
   readonly refused: readonly string[];
 }
 
-// A yes to a grant: an exception for the subject on each ask rule its runs always meet, and one allow
-// that lists every operation no rule covers, each naming the subject and its run type. Denies and rules
-// that read arguments, places or a condition keep deciding each action.
+// A yes to a grant: exceptions for the subject on each ask rule its runs always meet, and for each reach
+// one allow that lists every operation no rule covers, each naming the subject and its run type. Denies
+// and rules that read arguments, places or a condition keep deciding each action.
 export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
   const probes = input.operations.map((operation) => ({
     operation,
-    action: buildProbe(input, operation),
+    action: buildGrantProbe(input, operation),
   }));
 
   const live = input.rules.filter(
     (rule): rule is StoredRule & { readonly body: RuleBody } => rule.body !== null,
   );
 
-  const grantable = probes.flatMap((probe) => {
-    const operation = pickGrantable(input.consent.neverStanding, probe.operation);
+  const granted = input.reaches
+    .map((reach) => ({ reach, grantable: collectGrantable(input, reach) }))
+    .filter((one) => one.grantable.length > 0);
 
-    return operation === null ? [] : [{ operation, action: buildProbe(input, operation) }];
+  const excepted = live.flatMap((rule): readonly GrantChange[] => {
+    const body = rule.body;
+
+    if (body.ruling !== 'ask' || !isFixedRule(body)) {
+      return [];
+    }
+
+    // An earlier yes left exceptions here, which say nothing of a tool or a place it got since.
+    const except = body.except ?? [];
+    const own = except.filter((block) => isGrantBlock(block, input));
+    const asking = { ...body, except: except.filter((block) => !own.includes(block)) };
+
+    // an exception covers only what an added allow could: the subject's own operations, in each reach
+    const blocks = granted
+      .filter((one) => one.grantable.some((probe) => isMetBy(asking, probe.action)))
+      .map((one) =>
+        buildGrantFields(
+          input,
+          one.grantable.map((probe) => probe.operation),
+          one.reach,
+        ),
+      )
+      .filter((block) => !own.some((stood) => isDeepStrictEqual(stood, block)));
+
+    return blocks.length === 0
+      ? []
+      : [{ rule, body: { ...body, except: [...except, ...blocks] }, blocks: blocks.length }];
   });
 
-  // an exception covers only what the added allow could: the subject's own operations, inside nixie
-  const grantFields: MatchFields = buildGrantFields(
-    input,
-    grantable.map((probe) => probe.operation),
-  );
+  const added = granted.flatMap((one): readonly GrantChange[] => {
+    const uncovered = one.grantable.filter(
+      (probe) =>
+        !live.some(
+          (rule) =>
+            isCoveringAllow(rule.body, probe.action) ||
+            (isGrantAllow(rule.body, input, one.reach) && isListing(rule.body, probe.action)),
+        ),
+    );
 
-  const excepted = live.filter(
-    (rule) =>
-      rule.body.ruling === 'ask' &&
-      isFixedRule(rule.body) &&
-      grantable.some((probe) => isMatch(rule.body, probe.action)),
-  );
+    const operations = uncovered.map((probe) => probe.operation);
 
-  const uncovered = grantable.filter(
-    (probe) =>
-      !live.some(
-        (rule) =>
-          isCoveringAllow(rule.body, probe.action) ||
-          (isGrantAllow(rule.body, input) && isMatch(rule.body, probe.action)),
-      ),
-  );
+    return operations.length === 0
+      ? []
+      : [{ rule: null, body: buildAllowRule(input, operations, one.reach), blocks: 0 }];
+  });
+
+  // The yes covers at the subject's places what no standing rule may.
+  const neverCovered = input.reaches.some((reach) => reach !== 'none')
+    ? input.consent.alwaysAsk
+    : [...input.consent.alwaysAsk, ...input.consent.neverStanding];
 
   return {
-    changes: [
-      ...excepted.map((rule) => ({
-        rule,
-        body: { ...rule.body, except: [...(rule.body.except ?? []), grantFields] },
-      })),
-      ...(uncovered.length === 0
-        ? []
-        : [
-            {
-              rule: null,
-              body: buildAllowRule(
-                input,
-                uncovered.map((probe) => probe.operation),
-              ),
-            },
-          ]),
-    ],
+    changes: [...excepted, ...added],
     mayStillAsk: probes
       .filter(
         (probe) =>
-          isNamed([...input.consent.alwaysAsk, ...input.consent.neverStanding], probe.operation) ||
+          isNamed(neverCovered, probe.operation) ||
           live.some(
             (rule) =>
               rule.body.ruling !== 'allow' &&
               !isFixedRule(rule.body) &&
-              isMatch(toFixedFields(rule.body), probe.action),
+              !isPlacesDeny(rule.body) &&
+              isMetBy(toFixedFields(rule.body), probe.action),
           ),
       )
       .map((probe) => probe.operation.operation),
@@ -118,65 +135,44 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
           (rule) =>
             rule.body.ruling === 'deny' &&
             isFixedRule(rule.body) &&
-            isMatch(rule.body, probe.action),
+            isMetBy(rule.body, probe.action),
         ),
       )
       .map((probe) => probe.operation.operation),
   };
 }
 
-// A run's action with no arguments and no places, so a rule that reads them shows as one that may
-// still ask.
-function buildProbe(input: GrantChangeInput, operation: GrantedOperation): RuledAction {
-  return {
-    operation: operation.operation,
-    actorID: input.actorID,
-    effects: operation.effects,
-    cause: [input.subject, { type: input.runType, id: '' }],
-    impact: {
-      changesData: true,
-      undoable: false,
-      widensAccess: false,
-      destinations: [],
-      contacts: [],
-    },
-    input: {},
-    contentArgs: 'all',
-    atMs: input.atMs,
-    zone: 'UTC',
-  };
+interface GrantProbe {
+  readonly operation: GrantedOperation;
+  readonly action: RuledAction;
 }
 
-// The operation with the effects that a standing rule may cover, or null when none may.
+// The operations that a yes covers within the reach, each with the effects that a rule for it may name.
+// One that always asks is never among them, nor, inside nixie, one that no standing rule covers.
+function collectGrantable(input: GrantChangeInput, reach: PlaceReach): readonly GrantProbe[] {
+  const left =
+    reach === 'none'
+      ? [...input.consent.alwaysAsk, ...input.consent.neverStanding]
+      : input.consent.alwaysAsk;
+
+  return input.operations.flatMap((operation) => {
+    const kept = pickGrantable(left, operation);
+
+    return kept === null ? [] : [{ operation: kept, action: buildGrantProbe(input, kept) }];
+  });
+}
+
 function pickGrantable(
-  neverStanding: readonly string[],
+  left: readonly string[],
   operation: GrantedOperation,
 ): GrantedOperation | null {
-  if (neverStanding.includes(operation.operation)) {
+  if (left.includes(operation.operation)) {
     return null;
   }
 
-  const effects = operation.effects.filter((effect) => !neverStanding.includes(effect));
+  const effects = operation.effects.filter((effect) => !left.includes(effect));
 
   return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
-}
-
-function buildGrantFields(
-  input: GrantChangeInput,
-  operations: readonly GrantedOperation[],
-): MatchFields {
-  return {
-    effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
-    cause: [input.runType],
-    subjects: [input.subject],
-
-    // a yes never lets the subject's action reach a place outside nixie
-    impact: { destinations: 'none' },
-  };
-}
-
-function toEffects(operation: GrantedOperation): string[] {
-  return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
 }
 
 // A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
@@ -190,12 +186,30 @@ function isFixedRule(body: RuleBody): boolean {
   );
 }
 
-function isMatch(body: RuleBody, action: RuledAction): boolean {
-  return (
-    matchRule(body, action, {
-      condition: { ...action, args: {}, actor: action.actorID, cause: [], destinations: [] },
-    }) === 'match'
-  );
+// Whether a yes to this grant wrote the exception, whatever it lists by now.
+function isGrantBlock(block: MatchFields, input: GrantChangeInput): boolean {
+  const written = buildGrantFields(input, [], block.impact?.destinations ?? 'none');
+
+  return isDeepStrictEqual({ ...block, effects: written.effects }, written);
+}
+
+function buildGrantFields(
+  input: GrantChangeInput,
+  operations: readonly GrantedOperation[],
+  reach: PlaceReach,
+): MatchFields {
+  return {
+    effects: [...new Set(operations.flatMap((operation) => toEffects(operation)))],
+    cause: [input.runType],
+    subjects: [input.subject],
+
+    // A yes lets an action reach no place but those the card named, and never lets nixie do more.
+    impact: { destinations: reach, widensAccess: false },
+  };
+}
+
+function toEffects(operation: GrantedOperation): string[] {
+  return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
 }
 
 // An allow that covers every action of the operation for as long as it stands.
@@ -205,13 +219,13 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
     isFixedRule(body) &&
     body.except === undefined &&
     body.expiresAtMs === undefined &&
-    isMatch(body, action)
+    isMetBy(body, action)
   );
 }
 
-// The allow a yes to this grant wrote, whatever it is called and lists by now.
-function isGrantAllow(body: RuleBody, input: GrantChangeInput): boolean {
-  const written = buildAllowRule(input, []);
+// The allow a yes to this grant wrote for the reach, whatever it is called and lists by now.
+function isGrantAllow(body: RuleBody, input: GrantChangeInput, reach: PlaceReach): boolean {
+  const written = buildAllowRule(input, [], reach);
 
   return isDeepStrictEqual({ ...body, name: written.name, effects: written.effects }, written);
 }
@@ -219,15 +233,32 @@ function isGrantAllow(body: RuleBody, input: GrantChangeInput): boolean {
 function buildAllowRule(
   input: GrantChangeInput,
   operations: readonly GrantedOperation[],
+  reach: PlaceReach,
 ): RuleBody {
+  const words = pickReachWords(reach);
   const name = `tools of the ${toSubjectNoun(input.subject.type)} ${input.subject.id}`;
 
   return {
     // an ID can be longer than a rule's name may be, and the name decides nothing
-    name: name.slice(0, NAME_MAX_CHARS).trimEnd(),
+    name: `${name.slice(0, NAME_MAX_CHARS - words.length).trimEnd()}${words}`,
     ruling: 'allow',
-    ...buildGrantFields(input, operations),
+    ...buildGrantFields(input, operations, reach),
   };
+}
+
+function pickReachWords(reach: PlaceReach): string {
+  if (reach === 'none') {
+    return '';
+  }
+
+  return reach.some((entry) => isSiteKind(entry.kind)) ? ' at its sites' : ' at its other places';
+}
+
+// Whether the rule lists every effect of the operation, wherever the action goes.
+function isListing(body: RuleBody, action: RuledAction): boolean {
+  const { impact: _impact, ...rest } = body;
+
+  return isMetBy(rest, action);
 }
 
 function toFixedFields(body: RuleBody): RuleBody {

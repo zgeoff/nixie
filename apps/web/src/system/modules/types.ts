@@ -2,6 +2,9 @@ import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
 import type { TapOpener } from '../passkeys/types.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
+import type { SchemaDraft } from '../questions/collect-edits.ts';
+import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { NixieClient } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
@@ -52,6 +55,10 @@ export interface TimelineNotes {
   readonly retry: () => void;
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
+
+export type OperationCall = {
+  readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
+}[OperationName];
 
 // One operation that erases something for good, with its input.
 export type ForgetCall<Feature extends string = string> = {
@@ -116,6 +123,41 @@ export interface SubjectNamer {
   readonly name: (subject: SubjectRef, read: ReadAct) => Promise<string | null>;
 }
 
+export interface RuleEditorProps {
+  readonly label: string;
+  readonly rule: OfferedRule;
+  readonly zone: string;
+  readonly isReadOnly: boolean;
+
+  // told null while the form says what the action already holds
+  readonly onDraft: (draft: SchemaDraft | null) => void;
+}
+
+export interface RuleAddedProps {
+  readonly saved: SavedRule;
+}
+
+export interface GrantUndoProps {
+  // the action of the approved card that gave the rules
+  readonly grantActionID: string;
+}
+
+// What a question's card shows of the rules, from the module that owns them.
+export interface RuleCardParts<Feature extends string> {
+  // The operation that suggests a rule. It asks for nothing, so leaving its card is one press.
+  readonly suggestOperation: `${Feature}.${string}`;
+
+  // edits the rule that a card suggests
+  readonly RuleEditor: ComponentType<RuleEditorProps>;
+
+  // the rule that Always allow saved
+  readonly RuleAdded: ComponentType<RuleAddedProps>;
+
+  // the operation whose approved card gives a set of rules, which GrantUndo takes back
+  readonly grantOperation: `${Feature}.${string}`;
+  readonly GrantUndo: ComponentType<GrantUndoProps>;
+}
+
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
 // writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
 // operations as its own. A list of modules is of WebModule<string>.
@@ -159,6 +201,10 @@ export interface WebModule<Feature extends string> {
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
 
+  // The times that a card offers when you put it off. One module at most. Until it answers, or with
+  // none, a card offers the client's own.
+  readonly readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
+
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
   readonly erasingOperations?: readonly OperationOf<Feature>[];
@@ -166,6 +212,13 @@ export interface WebModule<Feature extends string> {
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
+
+  // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
+  readonly ruleCardParts?: RuleCardParts<Feature>;
+
+  // The type of this module's own thing that a rule may name by its ID alone, such as a task. One
+  // module at most. With none, a rule names each thing by its type and its ID.
+  readonly ruleSubject?: NameFor<Feature>;
 
   // Each operation that posts what you write on one of this module's pages. The browser keeps an
   // unsent message with the operation's name, and asks here for its input when it sends it.
@@ -177,6 +230,9 @@ export interface WebModule<Feature extends string> {
   // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
   // while it has nothing to say.
   readonly Notice?: ComponentType;
+
+  // One line under a forget that is done, such as whether a backup still holds what you forgot.
+  readonly AfterForget?: ComponentType;
 
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.

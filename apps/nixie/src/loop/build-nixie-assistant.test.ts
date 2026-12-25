@@ -774,7 +774,7 @@ test('it shows the model a skill fenced as outside text before the first call to
       role: 'result',
       name: 'time_now',
       isError: false,
-      text: expect.stringContaining('"nowMs"'),
+      text: expect.stringContaining('"timeZone"'),
     }),
   });
 });
@@ -1480,6 +1480,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_edit',
     'reminders_set',
     'reminders_snooze',
+    'rules_change',
     'rules_propose_mandate',
     'tasks_create',
     'triggers_postpone',

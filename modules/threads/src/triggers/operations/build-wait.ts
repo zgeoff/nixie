@@ -10,6 +10,7 @@ import { pickExpiresAtMs } from '../pick-expires-at-ms.ts';
 import { readThreadDraft } from '../read-thread-draft.ts';
 import type { ThreadWait } from '../read-thread-draft.ts';
 import { readWaitRefusal } from '../read-wait-refusal.ts';
+import { readWhenWords } from '../read-when-words.ts';
 import type { TriggerDeps } from '../types.ts';
 import { writeWaitSet } from '../write-wait-set.ts';
 import { CHANGES_WAITS } from './constants.ts';
@@ -82,15 +83,20 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
       return refused === null ? undefined : toInvalid(refused);
     },
     impact: () => CHANGES_WAITS,
-    describe: (request) => ({
-      sentence: 'Wait for something to happen',
-      fields: [
-        {
-          label: 'Waits for',
-          value: `${request.when.on} ${JSON.stringify(request.when.match)}`,
-        },
-      ],
-    }),
+    describe: async (request, tx) => {
+      const zone = await deps.readZone(tx);
+      const words = await readWhenWords(tx, deps, request.when, zone);
+
+      return {
+        sentence: 'Wait for something to happen',
+        fields: [
+          {
+            label: 'Waits for',
+            value: words ?? `${request.when.on} ${JSON.stringify(request.when.match)}`,
+          },
+        ],
+      };
+    },
     expiresAtMs: (request) => pickWaitExpiry(deps.getKnown(), toThreadWait(request)),
     apply: async (tx, request) => {
       const read = await readThreadDraft(tx, deps, tx.action, toThreadWait(request));
