@@ -49,19 +49,25 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
   deps.memory.lastReceivedAtMs = facts.lastPublished?.receivedAtMs ?? null;
   deps.memory.lastCheck = facts.lastCheck?.outcome ?? null;
 
-  // A set staged now would replace the only keys that fit the backup nixie came from.
-  if (facts.isRestored || context.closing.aborted) {
+  if (context.closing.aborted) {
     return;
   }
 
-  const why = pickStage({ ...facts, nowMs: context.atMs, everyMs: deps.everyMs });
+  // Until the resume, a set would replace the only keys that fit the backup nixie came from.
+  const why = facts.isRestored
+    ? null
+    : pickStage({ ...facts, nowMs: context.atMs, everyMs: deps.everyMs });
 
   if (why !== null) {
     await stageSet(context, deps, why);
   }
 
   if (!context.closing.aborted) {
-    await runCopyCheck(context, deps, facts);
+    // The newest pair can be later than the backup nixie came from, and lacks each file you forgot in
+    // between, so until the resume the check leaves the files out.
+    const listKeptFiles = facts.isRestored ? null : deps.listKeptFiles;
+
+    await runCopyCheck(context, { ...deps, listKeptFiles }, facts);
   }
 }
 

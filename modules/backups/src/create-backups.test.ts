@@ -545,6 +545,34 @@ test('it checks the newest pair once a set is published, and again 30 days after
   });
 });
 
+test('it checks the newest pair between a restore and the resume, and stages nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.recordReceipts();
+  await ctx.writeRestored('older-copy');
+
+  // A file that you forgot after the restored backup, so the newest pair lacks it.
+  ctx.pair.keptFiles = ['kettle'];
+
+  await ctx.round();
+
+  const asked = ctx.staging.readShared();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  expect({ asked, checks: await ctx.readChecks(), after: ctx.staging.readShared() }).toStrictEqual({
+    asked: { sets: [], floor: 0, askedAtMs: ctx.startMs },
+    checks: [{ outcome: 'opens', reason: null }],
+    after: { sets: [], floor: 0, askedAtMs: null },
+  });
+});
+
 test.each([
   ['does not open', { kind: 'broken', reason: 'no mark' }, [], 'no mark'],
   [
