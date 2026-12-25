@@ -121,16 +121,21 @@ wrote since the upgrade.
 
    ```bash
    kubectl --namespace nixie delete job nixie-restore
-   PULUMI_K8S_ENABLE_PATCH_FORCE=true pulumi up --refresh
-   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   pulumi up --refresh
    ```
-
-   Set the variable so that Pulumi can set the replicas back to 1 along with the old image. Without
-   it, Pulumi refuses with a conflict, because `kubectl scale` set them last.
 
    Expect: the StatefulSet updated, and `nixie-0` ready on the old image.
 
-5. When the restore's last line said `nixie starts held`, do step 7 of the restore. When it said
+   Pulumi may refuse with a field conflict, because `kubectl scale` set the replicas last. Then run
+   `PULUMI_K8S_ENABLE_PATCH_FORCE=true pulumi up --refresh`, which lets Pulumi set them back to 1.
+
+5. Start the backup job again:
+
+   ```bash
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   ```
+
+6. When the restore's last line said `nixie starts held`, do step 7 of the restore. When it said
    `with no new hold`, nixie runs its work again, unless you had paused it.
 
 ## Restore a backup
