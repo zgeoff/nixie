@@ -53,11 +53,12 @@ bun verify action ship-backup
 bun verify browser snapshot --until-no-text 'nixie found a failed backup'
 ```
 
-To see the notice of a late backup, move the clock past the hour twice and ship nothing. nixie makes
-a copy after the first hour, and the copy is late after the second. An open page reads again once a
-minute, so give the notice that long:
+To see the notice of a late backup, ship the copy that waits, then move the clock past the hour
+twice and ship nothing. nixie makes a copy after the first hour, and the copy is late after the
+second. An open page reads again once a minute, so give the notice that long:
 
 ```wringer
+bun verify action ship-backup
 bun verify browser goto /tasks
 bun verify action advance-clock --minutes 61
 bun verify action advance-clock --minutes 61
@@ -84,8 +85,9 @@ Then run `bun verify backups`, which lists the `data` repository first, the olde
 Pass its `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore
 signs every browser out. Read which messages came back, and press "Resume nixie" in the banner.
 
-To go forward again, restore a later backup before you press "Resume nixie". nixie refuses it, until
-you add `--set-store-aside` to the command.
+To go forward again, restore a later backup before you press "Resume nixie", because the first
+backup after a resume replaces the keys that open it. nixie refuses it, until you add
+`--set-store-aside` to the command.
 
 ## Gotchas
 
