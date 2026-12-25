@@ -13,8 +13,6 @@ type Command =
       readonly type: 'response.cancel' | 'input_audio_buffer.commit' | 'input_audio_buffer.clear';
     };
 
-export type Turns = ReturnType<typeof createTurns>;
-
 // Whose turn it is to speak. The service can drop short speech that comes during a reply, so while a
 // reply plays, the browser finds the speech and nixie says when a turn is over. Between replies the
 // service does.

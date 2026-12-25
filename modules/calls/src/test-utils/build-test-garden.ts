@@ -10,7 +10,7 @@ interface GardenScope {
   readonly subjects: 'garden.bed' | 'garden.session';
 }
 
-export interface HeardByThread {
+interface HeardByThread {
   readonly threadID: string;
   readonly words: string;
   readonly isWaking: boolean;

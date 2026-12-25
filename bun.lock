@@ -700,9 +700,6 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
-      },
     },
     "modules/code": {
       "name": "@heynixie/code",

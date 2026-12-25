@@ -1,6 +1,6 @@
 import type { JsonObject, NetworkSocket } from '@heynixie/kernel';
 
-export interface GrokTool {
+interface GrokTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;

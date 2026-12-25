@@ -2,7 +2,7 @@ import type { ToolStep, ToolSurface } from '@heynixie/agent';
 import { z } from 'zod';
 
 // The item that a tool's instructions show, which a use must have seen first.
-export const HOE_INSTRUCTIONS = 'garden:hoe@1';
+const HOE_INSTRUCTIONS = 'garden:hoe@1';
 
 // Every offered operation under its own name, and one whose instructions the model has to read first.
 // The words are plain, because the app's tests cover the real ones.

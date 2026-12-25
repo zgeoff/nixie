@@ -175,7 +175,7 @@ export interface CallsOptions {
 
 export type CallEnd = (typeof CALL_ENDS)[number];
 
-export type CallState = 'ringing' | 'connecting' | 'live' | 'ended';
+type CallState = 'ringing' | 'connecting' | 'live' | 'ended';
 
 export interface CallRow {
   call_id: string;
@@ -224,7 +224,7 @@ export interface CallsScope {
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature
-export type CallsValues = {
+type CallsValues = {
   readonly model: string;
   readonly voice: string;
 
