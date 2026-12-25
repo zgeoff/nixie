@@ -65,7 +65,7 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
     // With the key gone no other try can work, and Gemini bills nothing for an upload.
     if (!request.isBilled) {
       throw error instanceof SendRefusedError
-        ? new SendRefusedError(error.message)
+        ? new SendRefusedError(error.message, { changed: 'nothing' })
         : failures.notReached();
     }
 

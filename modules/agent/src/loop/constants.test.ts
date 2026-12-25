@@ -11,7 +11,7 @@ async function setupTest() {
   const build = () => {
     const kit = defineFeature<object>()({
       name: 'shed',
-      subjects: { note: { shortIDPrefix: 'shn' } },
+      subjects: { note: { shortIDPrefix: 'shn', forget: 'plain' } },
       migrations: [],
     });
 
@@ -68,6 +68,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.noted',
           subject: tx.newSubject('shed.note'),
+          copies: [],
           payload: { text: 'oil the hinges' },
         }),
       ),

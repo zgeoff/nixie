@@ -92,6 +92,7 @@ test('it keeps no free text of an action', async () => {
         destinations: [{ kind: 'address', id: 'kim@mail.example' }],
         contacts: [{ kind: 'host', id: 'api.post.example' }],
         uses: [{ type: 'desk.account', id: expect.stringMatching(/^acc_/u) }],
+        price: 0,
         args: { to: 'kim@mail.example' },
       },
     },

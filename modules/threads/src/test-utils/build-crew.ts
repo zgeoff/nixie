@@ -40,6 +40,8 @@ const OUTSIDE = {
   undoable: false,
   destinations: [{ kind: 'agent', id: 'crew' }],
   widensAccess: false,
+  uses: [],
+  price: 0,
 };
 
 // A runner like the coding agent: no model, an outside session, and one commit for each step.
@@ -49,7 +51,10 @@ export function buildCrew(
 ) {
   const kit = defineFeature<CrewTables>()({
     name: 'crew',
-    subjects: { job: { shortIDPrefix: 'job' }, run: { shortIDPrefix: 'crn' } },
+    subjects: {
+      job: { shortIDPrefix: 'job', forget: 'plain' },
+      run: { shortIDPrefix: 'crn', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-sessions',

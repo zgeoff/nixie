@@ -748,6 +748,7 @@ test('it leaves the due timers asleep through a commit that touches no timer, wi
     tx.append({
       kind: 'garden.delivered',
       subject: { type: 'garden.delivery', id: 'b2' },
+      copies: [],
       payload: { key: 'b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: {} },
     }),
   );

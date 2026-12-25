@@ -29,8 +29,8 @@ export function createRecordings(options: RecordingsOptions) {
 
     // Neither holds a word of the user, and a forget would leave the key behind.
     subjects: {
-      listener: { shortIDPrefix: 'lis', neverForgotten: true },
-      settings: { shortIDPrefix: 'rcs', neverForgotten: true },
+      listener: { shortIDPrefix: 'lis', forget: 'never' },
+      settings: { shortIDPrefix: 'rcs', forget: 'never' },
     },
     migrations: [...settings.migrations, { name: 'create-listener', up: createListenerTable }],
     uses: { files: files.use(), keys: secrets.use({ type: 'listener-key' }) },

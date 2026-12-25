@@ -92,6 +92,7 @@ export function buildRescheduleReminder(
       await tx.append({
         kind: 'reminders.rescheduled',
         subject,
+        copies: [],
         payload: { occurrenceID: row.occurrence_id, dueAtMs: input.dueAtMs },
       });
 

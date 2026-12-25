@@ -383,12 +383,8 @@ export async function startGarden(options: GardenOptions = {}) {
           cause: threadID === null ? [] : [{ type: 'threads.thread', id: threadID }],
         }),
       ),
-    readTurns: (sinceMs = 0, untilMs?: number) =>
-      testHost.capability().actByName('agent.turns', {
-        threadID: 'bed',
-        sinceMs,
-        ...(untilMs === undefined ? {} : { untilMs }),
-      }),
+    readTurns: (sinceMs = 0, end: { readonly untilMs?: number } = {}) =>
+      testHost.capability().actByName('agent.turns', { threadID: 'bed', sinceMs, ...end }),
 
     // Reads results as the assistant does on a thread.
     readResults: (input: JsonObject, threadID: string | null = 'bed') =>
@@ -568,7 +564,11 @@ export async function startGarden(options: GardenOptions = {}) {
     // Adds a record of the agent's to the bed, as an import does.
     appendRecord: (record: GardenRecord) =>
       testHost.write(parts.running.owner, (tx) =>
-        tx.append({ ...record, subject: { type: AGENT_THREAD_TYPE, id: 'bed' } }),
+        tx.append({
+          ...record,
+          copies: record.copies ?? [],
+          subject: { type: AGENT_THREAD_TYPE, id: 'bed' },
+        }),
       ),
     readAgent: <T>(work: (tx: ReadTx<LoopScope>) => Promise<T>): Promise<T> =>
       testHost.read(parts.running.owner, work),

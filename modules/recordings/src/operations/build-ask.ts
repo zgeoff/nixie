@@ -80,6 +80,7 @@ export function buildAsk(
         widensAccess: false,
         destinations: [],
         contacts: [listener.origin],
+        uses: [],
         price: asked.kind === 'askable' ? asked.dollars : null,
       };
     },
@@ -127,7 +128,7 @@ export function buildAsk(
         const read = await files.readBytes(context, intent.fileID);
 
         if (read.kind !== 'read' || read.file.durationMs === null) {
-          throw new SendRefusedError('the recording is no longer here');
+          throw new SendRefusedError('the recording is no longer here', { changed: 'nothing' });
         }
 
         const durationMs = read.file.durationMs;

@@ -89,6 +89,7 @@ export function createRecordings(options: RecordingsOptions) {
       widensAccess: false,
       destinations: [], // the kernel takes the contact's host
       contacts: [listener.origin],
+      uses: [], // a rule names the tool or the site
       price: await readPrice(tx, input.fileID),
     }),
     apply: chargeAndSend, // options.paid.charge and tx.send, in one commit

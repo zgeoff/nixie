@@ -66,7 +66,10 @@ export function buildBench(options: BenchOptions) {
 
   const kit = defineFeature<BenchTables>()({
     name: 'bench',
-    subjects: { job: { shortIDPrefix: 'bnj' }, result: { shortIDPrefix: 'bnr' } },
+    subjects: {
+      job: { shortIDPrefix: 'bnj', forget: 'plain' },
+      result: { shortIDPrefix: 'bnr', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-results',

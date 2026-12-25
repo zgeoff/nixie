@@ -95,7 +95,7 @@ test('it reads the turns of an earlier stretch, and none that began at its end o
   await ctx.settle();
 
   const all = await ctx.readTurns();
-  const read = await ctx.readTurns(sinceMs, untilMs);
+  const read = await ctx.readTurns(sinceMs, { untilMs });
 
   invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
 
@@ -128,7 +128,7 @@ test('it reads a turn that began before the later time and ended after it', asyn
   await ctx.say('And now?');
   await ctx.settle();
 
-  const read = await ctx.readTurns(0, untilMs);
+  const read = await ctx.readTurns(0, { untilMs });
 
   expect(read).toMatchObject({
     kind: 'done',

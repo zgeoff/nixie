@@ -173,7 +173,7 @@ test.each([
 
   await expect(asking).rejects.toMatchObject({
     message: 'Gemini did not take the audio file',
-    mayHaveChanged: false,
+    changed: 'nothing',
   });
 
   expect(ctx.listPaths()).toStrictEqual(['POST /upload/v1beta/files']);
@@ -190,7 +190,7 @@ test.each(['files/../models', 'files/a?b=c', 'models/fern', 'files/'])(
 
     const asking = ctx.ask(ctx.large);
 
-    await expect(asking).rejects.toMatchObject({ mayHaveChanged: false });
+    await expect(asking).rejects.toMatchObject({ changed: 'nothing' });
 
     expect(ctx.listPaths()).toStrictEqual([
       'POST /upload/v1beta/files',
@@ -212,7 +212,7 @@ test('it deletes the upload that Gemini could not read, and bills nothing', asyn
 
   await expect(asking).rejects.toMatchObject({
     message: 'Gemini could not process the audio file',
-    mayHaveChanged: false,
+    changed: 'nothing',
   });
 
   expect(ctx.listPaths().at(-1)).toBe('DELETE /v1beta/files/fern-1');
@@ -253,7 +253,7 @@ test('it hands on what Gemini says of a key that it refuses, bills nothing, and 
 
   await expect(ctx.ask()).rejects.toMatchObject({
     message: 'Gemini answered 400: API key not valid. Please pass a valid API key.',
-    mayHaveChanged: false,
+    changed: 'nothing',
     canClear: false,
   });
 });
@@ -277,7 +277,7 @@ test('it refuses a question that takes the prompt past 3,000 bytes, and sends no
   // Each letter takes 3 bytes, so 900 letters pass a limit that counts bytes.
   await expect(ctx.ask({ question: '鐘'.repeat(900) })).rejects.toMatchObject({
     message: 'the question is too long for the listener, so shorten it',
-    mayHaveChanged: false,
+    changed: 'nothing',
   });
 
   expect(ctx.gemini.requests).toStrictEqual([]);
@@ -292,7 +292,7 @@ test('it hands on the status and the words of an error, bills nothing, and lets 
 
   await expect(ctx.ask()).rejects.toMatchObject({
     message: 'Gemini answered 429: quota used up',
-    mayHaveChanged: false,
+    changed: 'nothing',
     canClear: true,
   });
 });
@@ -308,7 +308,7 @@ test('it bills nothing when a question about an upload opened no connection, and
 
   await expect(ctx.ask(ctx.large)).rejects.toMatchObject({
     message: 'Gemini could not be reached',
-    mayHaveChanged: false,
+    changed: 'nothing',
     canClear: true,
   });
 });
@@ -316,7 +316,7 @@ test('it bills nothing when a question about an upload opened no connection, and
 test('it hands on the refusal of a key that is gone, from which nixie tells whether the question left', async () => {
   const ctx = setupTest();
 
-  const refusal = new SendRefusedError('nixie did not contact it');
+  const refusal = new SendRefusedError('nixie did not contact it', { changed: 'nothing' });
 
   ctx.line.fetch = () => Promise.reject(refusal);
 
@@ -330,7 +330,7 @@ test('it keeps the charge of a question that broke off after it left', async () 
 
   await expect(ctx.ask()).rejects.toMatchObject({
     message: 'Gemini broke off, so no answer came',
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
@@ -341,7 +341,7 @@ test('it bills nothing when the upload breaks off', async () => {
 
   await expect(ctx.ask(ctx.large)).rejects.toMatchObject({
     message: 'Gemini could not be reached',
-    mayHaveChanged: false,
+    changed: 'nothing',
     canClear: true,
   });
 });
@@ -349,11 +349,12 @@ test('it bills nothing when the upload breaks off', async () => {
 test('it tries no upload again once the key is gone, and bills nothing', async () => {
   const ctx = setupTest();
 
-  ctx.line.fetch = () => Promise.reject(new SendRefusedError('the key is gone'));
+  ctx.line.fetch = () =>
+    Promise.reject(new SendRefusedError('the key is gone', { changed: 'unknown' }));
 
   await expect(ctx.ask(ctx.large)).rejects.toMatchObject({
     message: 'the key is gone',
-    mayHaveChanged: false,
+    changed: 'nothing',
     canClear: false,
   });
 });
@@ -378,7 +379,7 @@ test.each([
 
   await expect(ctx.ask()).rejects.toMatchObject({
     message,
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
@@ -397,7 +398,7 @@ test('it gives up after 240 seconds, and keeps the charge', async () => {
 
   await expect(asking).rejects.toMatchObject({
     message: 'the listener took too long to answer',
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
@@ -442,7 +443,7 @@ test('it keeps the charge when the key is removed while the answer arrives', asy
 
   const cut = new ReadableStream({
     start: (controller) => {
-      controller.error(new SendRefusedError('the key was removed'));
+      controller.error(new SendRefusedError('the key was removed', { changed: 'unknown' }));
     },
   });
 
@@ -450,7 +451,7 @@ test('it keeps the charge when the key is removed while the answer arrives', asy
 
   await expect(ctx.ask()).rejects.toMatchObject({
     message: 'Gemini broke off, so no answer came',
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
@@ -478,6 +479,6 @@ test('it bills nothing for a refusal whose delete runs past the 240 seconds', as
 
   await expect(asking).rejects.toMatchObject({
     message: 'Gemini answered 429: no error detail',
-    mayHaveChanged: false,
+    changed: 'nothing',
   });
 });

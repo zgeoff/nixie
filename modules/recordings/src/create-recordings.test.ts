@@ -361,8 +361,8 @@ test('it says when it works again once the allowance is used, and asks nobody', 
 });
 
 test.each([
-  ['gives the money back when the service billed nothing', {}, true],
-  ['keeps the charge when the service may have billed', { mayHaveChanged: true }, false],
+  ['gives the money back when the service billed nothing', { changed: 'nothing' }, true],
+  ['keeps the charge when the service may have billed', { changed: 'unknown' }, false],
 ] as const)(
   'it says why no answer came, raises no card, and %s',
   async (_title, options, isGivenBack) => {
@@ -401,7 +401,9 @@ test('it asks again after a failure that was not billed, and charges the questio
 
   ctx.scripted.answerWith(() =>
     ctx.scripted.asked.length === 1
-      ? Promise.reject(new SendRefusedError('the listener is busy', { canClear: true }))
+      ? Promise.reject(
+          new SendRefusedError('the listener is busy', { changed: 'nothing', canClear: true }),
+        )
       : Promise.resolve('A kettle boils.'),
   );
 
@@ -432,7 +434,9 @@ test('it gives up after 3 tries that were not billed, and gives the money back',
   const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
 
   ctx.scripted.answerWith(() =>
-    Promise.reject(new SendRefusedError('the listener is busy', { canClear: true })),
+    Promise.reject(
+      new SendRefusedError('the listener is busy', { changed: 'nothing', canClear: true }),
+    ),
   );
 
   const asking = ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });

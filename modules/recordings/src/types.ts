@@ -35,9 +35,9 @@ export interface Listener {
   // at, because a lower price makes the allowance count less than the service bills.
   readonly defaults: ListenerValues;
 
-  // Gives the answer, or throws SendRefusedError with the sentence for the assistant. It sets
-  // mayHaveChanged when the service may have billed, and canClear when another try may work. Any other
-  // error keeps its charge too.
+  // Gives the answer, or throws SendRefusedError with the sentence for the assistant. changed is
+  // 'nothing' only when the service billed nothing, and canClear then says that another try may work.
+  // Any other error keeps its charge.
   readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
 }
 

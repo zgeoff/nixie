@@ -88,7 +88,6 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
       uses: Object.values(uses).flatMap((use) => collectUses(use)),
       features: parts.features ?? null,
       usableBy: parts.usableBy ?? [],
-      forgetWidens: parts.forgetWidens ?? null,
     }),
     port: (impl, options) => {
       recordsUse.push(...(options?.recordsUse ?? []));
