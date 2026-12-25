@@ -1524,7 +1524,7 @@ test("it hands a note's text to the assistant's code, for a note named as an inp
 
   expect(ran).toMatchObject({
     kind: 'done',
-    value: { kind: 'ran', stdout: expect.stringContaining('Buy oats and honey.') },
+    value: { kind: 'ran', stdout: { text: 'Buy oats and honey.' } },
   });
 });
 
