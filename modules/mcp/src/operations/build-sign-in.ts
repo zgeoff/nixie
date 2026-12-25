@@ -9,9 +9,9 @@ import {
   pickSignInServer,
   signInRefusal,
 } from '../sign-in/pick-sign-in-server.ts';
-import type { SignInRefusal, SignInServer } from '../sign-in/pick-sign-in-server.ts';
+import type { SignInRefusal } from '../sign-in/pick-sign-in-server.ts';
 import { buildCanonicalJSON } from '../tools/build-canonical-json.ts';
-import type { MCPScope, SignInSite, SignIns } from '../types.ts';
+import type { ConnectedServer, MCPScope, SignInSite, SignIns } from '../types.ts';
 import { buildSites } from './build-sites.ts';
 import { serverNameField } from './server-name-field.ts';
 
@@ -26,7 +26,7 @@ export interface SignInParts {
 }
 
 type ReadySignIn =
-  | { readonly kind: 'ready'; readonly server: SignInServer; readonly site: SignInSite }
+  | { readonly kind: 'ready'; readonly server: ConnectedServer; readonly site: SignInSite }
   | { readonly kind: 'refused'; readonly refusal: SignInRefusal };
 
 // Begins a sign-in for the browser that asks. Its contacts hold the server's own place, so once the

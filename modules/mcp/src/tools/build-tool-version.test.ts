@@ -1,14 +1,18 @@
 import { expect, test } from 'bun:test';
 import { toServerAddress } from '../address/to-server-address.ts';
-import { buildConnectedServer, buildListedTool } from '../test-utils/build-connected-server.ts';
+import {
+  buildConnectedServer,
+  buildListedTool,
+  buildSignInAccess,
+} from '../test-utils/build-connected-server.ts';
 import { buildToolVersion } from './build-tool-version.ts';
 
-test('it stays the same through a change of the description of the server and of the key', () => {
+test('it stays the same through a change of the description of the server and of the sign-in', () => {
   const tool = buildListedTool();
 
   const changed = buildConnectedServer({
     about: 'The new orchard.',
-    access: { kind: 'key', keyRef: 'key-2' },
+    access: buildSignInAccess({ tokenRef: 'token-2' }),
   });
 
   expect(buildToolVersion(changed, tool)).toBe(buildToolVersion(buildConnectedServer(), tool));

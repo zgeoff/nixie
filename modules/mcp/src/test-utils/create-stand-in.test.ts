@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
-import { startStandInServer } from './start-stand-in-server.ts';
+import { createStandIn } from './create-stand-in.ts';
 
 test('it counts a request with a wrong key and keeps it from the tools', async () => {
-  const server = startStandInServer({ key: 'pear-pear-pear-pear', tools: [] });
+  const server = createStandIn({ key: 'pear-pear-pear-pear', tools: [] });
 
-  const reply = await fetch(server.url, {
-    method: 'POST',
-    headers: { authorization: 'Bearer plum-plum-plum' },
-  });
+  const reply = await server.answerRequest(
+    new Request('https://orchard.example/mcp', {
+      method: 'POST',
+      headers: { authorization: 'Bearer plum-plum-plum' },
+    }),
+  );
 
   expect({
     status: reply.status,
@@ -17,7 +19,7 @@ test('it counts a request with a wrong key and keeps it from the tools', async (
 });
 
 test('it answers a call as an event stream, after a notice, with escapes in its text', async () => {
-  const server = startStandInServer({
+  const server = createStandIn({
     key: 'pear-pear-pear-pear',
     tools: [
       {
@@ -27,20 +29,22 @@ test('it answers a call as an event stream, after a notice, with escapes in its 
     ],
   });
 
-  const reply = await fetch(server.url, {
-    method: 'POST',
-    headers: {
-      authorization: 'Bearer pear-pear-pear-pear',
-      'mcp-method': 'tools/call',
-      'mcp-name': 'prune',
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: 'prune', arguments: { tree: 'pear' } },
+  const reply = await server.answerRequest(
+    new Request('https://orchard.example/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer pear-pear-pear-pear',
+        'mcp-method': 'tools/call',
+        'mcp-name': 'prune',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'prune', arguments: { tree: 'pear' } },
+      }),
     }),
-  });
+  );
 
   const text = await reply.text();
 

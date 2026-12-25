@@ -7,17 +7,19 @@ nixie's own. The page is `/servers`.
 
 - servers: each server with its description, its address, how it is connected, its trouble, and its
   tools. Each tool is marked "only reads" or "changes things".
-- connect with a key: "Connect a server" opens a form that takes the name, the address and a key.
-  "Connect it" takes a passkey, and the tools show within moments.
-- change: the same form with all but the key filled in. An empty key keeps the one that nixie has.
-- disconnect: removes the server, its tools and its key after a confirmation.
+- connect: "Connect a server" opens a form that takes the name, the address, a client ID and scopes,
+  and shows the return address to register. "Connect it" takes a passkey, and the server then needs
+  you to sign in. A name that a disconnected server had at another address is refused.
+- change: the same form filled in. A new address, range or client ends the sign-in, and so does
+  taking a scope away.
+- disconnect: removes the server, its tools and its sign-in after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
 - changed tools: a line in the conversation names the tools that are new, changed or gone. After 10
   changed lists in a day, the page says that nixie stopped looking and when it looks again. Saving a
   change to the server makes nixie look at once.
-- sign in: a form with a client ID, the return address to register, and "Sign in". Can't be driven
-  past the form: a sign-in site needs https, and the test build has no stand-in for one.
+- sign in: "Sign in", or "Sign in again", opens the server's sign-in site. Drive it only as far as
+  the button, because the browser trusts no sign-in site of the test build.
 
 ## How a user reaches it
 
@@ -25,16 +27,17 @@ nixie's own. The page is `/servers`.
 
 ## How to drive it
 
-Read the address and the key of the harness's own stand-in server from `tool-server`. Fill in the
-form with them by the refs of the snapshot, with the name `greenhouse`. When nixie holds no passkey,
-"Connect it" opens a dialog. Press "Add a passkey" in it.
+On a fresh start, nixie is already signed in to the harness's own stand-in server, under the name
+`greenhouse`. `tool-server` gives its address.
 
 ```wringer
-bun verify action tool-server
 bun verify browser goto /servers
-bun verify browser snapshot --until-text 'Connect a server'
-bun verify browser click --role button --name 'Connect it'
+bun verify browser snapshot --until-text water_bed
 ```
+
+To connect another server, press "Connect a server", and fill in the form by the refs of the
+snapshot with any https address. When nixie holds no passkey, "Connect it" opens a dialog. Press
+"Add a passkey" in it. The new row says "Needs you to sign in", and lists no tools.
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
 read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and

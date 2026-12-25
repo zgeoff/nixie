@@ -30,7 +30,7 @@ function setupTest() {
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
     updateDisk: (disk) => note('updateDisk', disk),
-    toolServer: () => note('toolServer', { url: '', key: '', state: 'on' }),
+    toolServer: () => note('toolServer', { url: '', state: 'on' }),
     answerRecording: (answer) => note('answerRecording', answer),
     listenerReceived: () => note('listenerReceived', { questions: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),

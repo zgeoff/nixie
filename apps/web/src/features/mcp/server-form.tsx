@@ -21,8 +21,7 @@ export interface ServerFormProps {
   readonly onClose: (() => void) | null;
 }
 
-// Connects a server, or changes one that is connected. nixie never shows a key again, so a change
-// starts with an empty one, which keeps the key as it is.
+// Connects a server, or changes one that is connected, from what nixie holds of it.
 export function ServerForm(props: ServerFormProps): ReactNode {
   const server = props.server;
   const onClose = props.onClose;
@@ -90,53 +89,22 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         placeholder="192.168.1.0/24"
         value={draft.within}
       />
-      <fieldset className={pageStyles.stack}>
-        <legend>How nixie gets in</legend>
-        <AccessChoice
-          isChosen={draft.access === 'key'}
-          label="With a key"
-          onChoose={() => {
-            updateDraft({ access: 'key' });
-          }}
-        />
-        <AccessChoice
-          isChosen={draft.access === 'sign-in'}
-          label="By signing in"
-          onChoose={() => {
-            updateDraft({ access: 'sign-in' });
-          }}
-        />
-      </fieldset>
-      {draft.access === 'key' ? (
-        <TextField
-          isRequired={server?.access !== 'key'}
-          isSecret
-          label={server?.access === 'key' ? 'Key, or nothing to keep the one it has' : 'Key'}
-          onChange={(key) => {
-            updateDraft({ key });
-          }}
-          value={draft.key}
-        />
-      ) : (
-        <>
-          <ReturnAddress returnURL={props.returnURL} />
-          <TextField
-            isRequired
-            label="Client ID"
-            onChange={(clientID) => {
-              updateDraft({ clientID });
-            }}
-            value={draft.clientID}
-          />
-          <TextField
-            label="Scopes, with a space between them"
-            onChange={(scopes) => {
-              updateDraft({ scopes });
-            }}
-            value={draft.scopes}
-          />
-        </>
-      )}
+      <ReturnAddress returnURL={props.returnURL} />
+      <TextField
+        isRequired
+        label="Client ID"
+        onChange={(clientID) => {
+          updateDraft({ clientID });
+        }}
+        value={draft.clientID}
+      />
+      <TextField
+        label="Scopes, with a space between them"
+        onChange={(scopes) => {
+          updateDraft({ scopes });
+        }}
+        value={draft.scopes}
+      />
       <div className={pageStyles.actions}>
         <button className={pageStyles.button} disabled={connect.isPending} type="submit">
           {pickSaveLabel(server, connect.isPending)}
@@ -170,10 +138,8 @@ function buildDraft(server: ShownServer | null): ServerDraft {
     url: server?.url ?? '',
     about: server?.about ?? '',
     within: server?.within ?? '',
-    access: server === null || server.access === 'key' ? 'key' : 'sign-in',
-    key: '',
-    clientID: server?.signIn?.clientID ?? '',
-    scopes: server?.signIn?.scopes.join(' ') ?? '',
+    clientID: server?.signIn.clientID ?? '',
+    scopes: server?.signIn.scopes.join(' ') ?? '',
   };
 }
 
@@ -182,7 +148,6 @@ interface TextFieldProps {
   readonly value: string;
   readonly placeholder?: string;
   readonly isRequired?: boolean;
-  readonly isSecret?: boolean;
   readonly onChange: (value: string) => void;
 }
 
@@ -197,24 +162,9 @@ function TextField(props: TextFieldProps): ReactNode {
         }}
         placeholder={props.placeholder}
         required={props.isRequired === true}
-        type={props.isSecret === true ? 'password' : 'text'}
+        type="text"
         value={props.value}
       />
-    </label>
-  );
-}
-
-interface AccessChoiceProps {
-  readonly label: string;
-  readonly isChosen: boolean;
-  readonly onChoose: () => void;
-}
-
-function AccessChoice(props: AccessChoiceProps): ReactNode {
-  return (
-    <label className={pageStyles.check}>
-      <input checked={props.isChosen} name="access" onChange={props.onChoose} type="radio" />
-      {props.label}
     </label>
   );
 }

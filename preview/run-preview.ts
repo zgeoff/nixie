@@ -27,6 +27,7 @@ await runControlProgram({
   env: process.env,
   nixiePort: Number(process.env['NIXIE_PORT']),
   controlPort: 8083,
+  toolServerPort: 8084,
   realModelURL: process.env['NIXIE_MODEL_BASE_URL'] ?? null,
   commit: parseServedCommit(head),
   resetRefusal: null,

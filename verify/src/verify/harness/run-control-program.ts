@@ -1,6 +1,8 @@
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
+import { createTestCertificate } from '@heynixie/network/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -35,6 +37,10 @@ export interface ControlProgramOptions {
   readonly nixiePort: number;
   readonly controlPort: number;
 
+  // A store keeps the address of the tool server, so a store that outlives this program needs a port
+  // of its own.
+  readonly toolServerPort: number;
+
   // where the real model answers, or null for the scripted model alone
   readonly realModelURL: string | null;
 
@@ -60,6 +66,9 @@ export interface ControlProgramOptions {
 
 // less than a proxy waits for an answer
 const logWaitMs = 20_000;
+
+// longer than any target runs
+const CERTIFICATE_DAYS = 365;
 
 // What changes the store while nixie is down, before the supervisor starts it again.
 interface PendingChange {
@@ -113,7 +122,18 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
-  const toolServer = startToolServer();
+  // nixie reads the certificate that it trusts from a file, at each of its starts
+  const trust = await mkdtemp(join(tmpdir(), 'nixie-trust-'));
+
+  stack.defer(() => rm(trust, { recursive: true, force: true }));
+
+  const trustPath = join(trust, 'cert.pem');
+
+  const tls = await createTestCertificate(['localhost'], CERTIFICATE_DAYS);
+
+  await writeFile(trustPath, tls.cert);
+
+  const toolServer = startToolServer({ tls, port: options.toolServerPort });
 
   stack.defer(toolServer.stop);
 
@@ -137,6 +157,8 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       ...options.env,
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: `${new URL(model.url).origin} ${toolServer.origin}`,
+      NIXIE_TEST_TOOL_SERVER: toolServer.signedIn,
+      NODE_EXTRA_CA_CERTS: trustPath,
     },
     standIns:
       signIn === null || listener === null

@@ -13,21 +13,27 @@ export interface SignInSiteOptions {
   // The server that a user signs in to here.
   readonly serverURL: string;
 
+  // Where the site is, https://accounts.example when left out.
+  readonly origin?: string;
+
+  // The one token that it hands out each time, in place of a new one.
+  readonly token?: string;
+
   // Changes what the server or the site says of itself. A null field is left out.
   readonly server?: Readonly<Record<string, unknown>>;
   readonly site?: Readonly<Record<string, unknown>>;
 }
 
-const ISSUER = 'https://accounts.example';
-
 // A sign-in site in memory, with the description that the server gives of itself. Each token it hands
 // out is token-1, token-2 and so on, and lasts an hour.
 export function createSignInSite(options: SignInSiteOptions) {
+  const buildToken = (count: number) => options.token ?? `token-${String(count)}-of-the-orchard`;
+  const issuer = options.origin ?? 'https://accounts.example';
   const forms: SignInForm[] = [];
   const state = { tokens: 0, isEnded: false };
 
   return {
-    issuer: ISSUER,
+    issuer,
 
     // Each request for a token or for the end of a sign-in, in order.
     forms,
@@ -48,7 +54,7 @@ export function createSignInSite(options: SignInSiteOptions) {
         return Response.json(
           dropNulls({
             resource: options.serverURL,
-            authorization_servers: [ISSUER],
+            authorization_servers: [issuer],
             ...options.server,
           }),
         );
@@ -57,10 +63,10 @@ export function createSignInSite(options: SignInSiteOptions) {
       if (path === '/.well-known/oauth-authorization-server') {
         return Response.json(
           dropNulls({
-            issuer: ISSUER,
-            authorization_endpoint: `${ISSUER}/authorize`,
-            token_endpoint: `${ISSUER}/token`,
-            revocation_endpoint: `${ISSUER}/revoke`,
+            issuer,
+            authorization_endpoint: `${issuer}/authorize`,
+            token_endpoint: `${issuer}/token`,
+            revocation_endpoint: `${issuer}/revoke`,
             code_challenge_methods_supported: ['S256'],
             ...options.site,
           }),
@@ -98,10 +104,6 @@ export function createSignInSite(options: SignInSiteOptions) {
       });
     },
   };
-}
-
-function buildToken(count: number): string {
-  return `token-${String(count)}-of-the-orchard`;
 }
 
 function dropNulls(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {

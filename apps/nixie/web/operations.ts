@@ -2493,7 +2493,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Connects an outside tool server, so you can use its tools. They come once the server lists them. With replaces, it changes a connected server, which keeps its tools.
+    // Connects an outside tool server, so you can use its tools. They come once you have signed in to it. With replaces, it changes a connected server, which keeps its tools.
     // effects: mcp.connect
     readonly 'mcp.connect': {
       readonly input: {
@@ -2501,8 +2501,7 @@ declare module '@heynixie/contract' {
         readonly url: string;
         readonly about?: string;
         readonly within?: string;
-        readonly key?: string;
-        readonly signIn?: {
+        readonly signIn: {
           readonly clientID: string;
           readonly scopes: readonly string[];
         };
@@ -2513,12 +2512,12 @@ declare module '@heynixie/contract' {
         readonly state: 'listing' | 'needs-sign-in';
       };
       readonly refusal: {
-        readonly kind: 'name-taken' | 'not-connected' | 'needs-a-key';
+        readonly kind: 'name-taken' | 'name-used' | 'not-connected';
         readonly server: string;
       };
     };
 
-    // Disconnects a tool server. Its tools go at once, and nixie erases its key or ends its sign-in.
+    // Disconnects a tool server. Its tools go at once, and nixie ends its sign-in.
     // effects: mcp.disconnect
     readonly 'mcp.disconnect': {
       readonly input: {
@@ -2538,7 +2537,7 @@ declare module '@heynixie/contract' {
         readonly site: string;
       };
       readonly refusal: {
-        readonly kind: 'not-connected' | 'takes-a-key' | 'no-site' | 'no-address';
+        readonly kind: 'not-connected' | 'no-site' | 'no-address';
         readonly server: string;
       };
     };
@@ -2553,12 +2552,12 @@ declare module '@heynixie/contract' {
           readonly about: string | null;
           readonly url: string;
           readonly within: string | null;
-          readonly access: 'key' | 'signed-in' | 'needs-sign-in';
+          readonly access: 'signed-in' | 'needs-sign-in';
           readonly signIn: {
             readonly clientID: string;
             readonly scopes: readonly string[];
             readonly isEnded: boolean;
-          } | null;
+          };
           readonly trouble: {
             readonly reason: string;
 
@@ -2597,7 +2596,7 @@ declare module '@heynixie/contract' {
         readonly expiresAtMs: number;
       };
       readonly refusal: {
-        readonly kind: 'not-connected' | 'takes-a-key' | 'no-site' | 'no-address';
+        readonly kind: 'not-connected' | 'no-site' | 'no-address';
         readonly server: string;
       };
     };

@@ -190,6 +190,35 @@ export async function startOrchardHost(options: OrchardOptions) {
       return listed.kind === 'done' ? listed.value.servers : [];
     },
 
+    // Connects a server at its own address and signs in to it, and lets what follows end. given changes
+    // what the connect says.
+    connectServer: async (name = 'orchard', given: Readonly<Record<string, unknown>> = {}) => {
+      const connected = await you().actByName('mcp.connect', {
+        server: name,
+        url: `https://${name}.example/mcp`,
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+        ...given,
+      });
+
+      await inBrowser().act('mcp.find-sign-in', { server: name });
+
+      const begun = await inBrowser().act('mcp.sign-in', { server: name });
+
+      invariant(begun.kind === 'done', () => JSON.stringify([connected, begun]));
+
+      await getService().finishSignIn({
+        sessionID: 'laptop',
+        state: new URL(begun.value.authorizeURL).searchParams.get('state') ?? '',
+        code: 'code-1',
+        error: null,
+        issuer: 'https://accounts.example',
+      });
+
+      await waitForQuiet();
+
+      return connected;
+    },
+
     // The one card that waits, as the user sees it now.
     readCard: async () => {
       const listed = await you().act('kernel.questions', { state: 'open' });

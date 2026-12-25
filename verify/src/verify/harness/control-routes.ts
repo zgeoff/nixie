@@ -391,7 +391,7 @@ export const controlRoutes = {
 
     // absent, the state stays as it is
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
-    output: z.strictObject({ url: z.string(), key: z.string(), state: toolServerStateSchema }),
+    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
   },
   answerRecording: {
     path: '/control/answer-recording',

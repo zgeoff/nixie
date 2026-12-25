@@ -7,7 +7,7 @@ import { writeListing } from '../changes/write-listing.ts';
 import type { ListingNews } from '../changes/write-listing.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { withLimit } from '../limit/with-limit.ts';
-import type { ConnectedServer, MCPScope, Seals } from '../types.ts';
+import type { ConnectedServer, MCPScope, SignIns } from '../types.ts';
 import { listTools } from '../wire/list-tools.ts';
 import { UNHEALTHY_AFTER, buildListingRetry } from './build-listing-retry.ts';
 import type { ListingRetry } from './build-listing-retry.ts';
@@ -19,7 +19,7 @@ import { toReason } from './to-reason.ts';
 
 export interface ToolListerParts {
   readonly list: ServerList;
-  readonly seals: Seals;
+  readonly signIns: Pick<SignIns, 'seal'>;
   readonly news: ListingNews;
   readonly clock: Clock;
   readonly listingMs: number;
@@ -55,7 +55,7 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
     server: ConnectedServer,
     signal: AbortSignal,
   ): Promise<void> => {
-    const line = buildServerLine(server, context.network, parts.seals);
+    const line = buildServerLine(server, context.network, parts.signIns);
 
     const listing = await withLimit(
       {

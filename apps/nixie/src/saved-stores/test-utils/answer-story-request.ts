@@ -1,7 +1,5 @@
-import { STORY_TOOL_KEYS, answerStoryTools } from './answer-story-tools.ts';
+import { STORY_CODES, STORY_TOOL_TOKENS, answerStoryTools } from './answer-story-tools.ts';
 import { STORY_MARK } from './constants.ts';
-
-const TOKEN_AGAIN = `${STORY_MARK}-meadow-tools-refresh-1`;
 
 const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = new Map([
   [
@@ -67,13 +65,13 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
         Response.json({
           issuer: 'https://accounts.orchard.test',
           authorization_endpoint: 'https://accounts.orchard.test/asks',
-          token_endpoint: 'https://accounts.orchard.test/renews-once',
+          token_endpoint: 'https://accounts.orchard.test/tokens',
           revocation_endpoint: 'https://accounts.orchard.test/agrees',
           code_challenge_methods_supported: ['S256'],
         }),
       ),
   ],
-  ['/renews-once', answerRenewal],
+  ['/tokens', answerTokens],
 ]);
 
 // The network of the story, such as the sign-in service of its secrets, its tool servers, its push
@@ -90,18 +88,33 @@ function buildTextPage(text: string, status: number): Response {
   return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
 }
 
-// Trades a code for a token, renews that token once, and refuses to renew it again.
-async function answerRenewal(request: Request): Promise<Response> {
+const NAMES = ['spring', 'autumn', 'meadow', 'wilted'] as const;
+
+// Trades a code for its token, and renews each token but the meadow's for as long as nixie asks. It
+// renews the meadow's once.
+async function answerTokens(request: Request): Promise<Response> {
   const text = await request.text();
 
-  const refresh = new URLSearchParams(text).get('refresh_token');
+  const form = new URLSearchParams(text);
 
-  return refresh === null || refresh === TOKEN_AGAIN
-    ? Response.json({
-        access_token: STORY_TOOL_KEYS.meadow,
-        refresh_token: refresh === null ? TOKEN_AGAIN : `${STORY_MARK}-meadow-tools-refresh-2`,
-        token_type: 'Bearer',
-        expires_in: 3600,
-      })
-    : Response.json({ error: 'invalid_grant' }, { status: 400 });
+  const refresh = form.get('refresh_token');
+
+  const name = NAMES.find((one) =>
+    refresh === null
+      ? form.get('code') === STORY_CODES[one]
+      : refresh.startsWith(`${STORY_MARK}-${one}-tools-refresh`),
+  );
+
+  if (name === undefined || refresh === `${STORY_MARK}-meadow-tools-refresh-2`) {
+    return Response.json({ error: 'invalid_grant' }, { status: 400 });
+  }
+
+  const isNextRefresh = refresh !== null && name === 'meadow';
+
+  return Response.json({
+    access_token: STORY_TOOL_TOKENS[name],
+    refresh_token: `${STORY_MARK}-${name}-tools-refresh-${isNextRefresh ? '2' : '1'}`,
+    token_type: 'Bearer',
+    expires_in: 3600,
+  });
 }

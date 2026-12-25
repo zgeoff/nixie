@@ -4,17 +4,18 @@ export type ParsedServerAddress =
   | { readonly kind: 'parsed'; readonly url: string }
   | { readonly kind: 'invalid'; readonly reason: string };
 
-// A server on nixie's own machine, whose requests never leave it.
-const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/u;
-
 // The one reader of an address that the user typed. It gives the address in the one form that is
 // then kept, shown and used. A reason never repeats a part of the address,
 // which can hold a secret.
 export function parseServerAddress(text: string): ParsedServerAddress {
   const url = URL.parse(text);
 
-  if (url === null || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
-    return { kind: 'invalid', reason: 'write a web address, such as https://garden.example/mcp' };
+  // nixie signs in only over https, on its own machine too.
+  if (url?.protocol !== 'https:') {
+    return {
+      kind: 'invalid',
+      reason: 'write an https address, such as https://garden.example/mcp',
+    };
   }
 
   // An empty query or fragment leaves its mark in the address alone.
@@ -25,16 +26,9 @@ export function parseServerAddress(text: string): ParsedServerAddress {
     };
   }
 
-  if (url.protocol === 'http:' && !LOOPBACK.test(url.hostname)) {
-    return {
-      kind: 'invalid',
-      reason: 'write an https address, because anyone on the way can read a key sent over http',
-    };
-  }
-
   const contact = parseContact(url.origin);
 
-  // Its own reason repeats the host, which can hold a key.
+  // Its own reason repeats the host, which can hold a secret.
   if (contact.kind === 'invalid') {
     return {
       kind: 'invalid',

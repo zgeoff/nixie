@@ -47,7 +47,6 @@ test('it gives a server that nobody connected here, with the address in the form
               within: null,
             },
             access: {
-              kind: 'sign-in',
               clientID: 'nixie-orchard',
               scopes: ['trees.read'],
               keepsSignIn: false,

@@ -1,6 +1,6 @@
 import type { ServerAddress } from '../types.ts';
 
-// Where the key or the token of a server may go: its one path, with each request that nixie sends.
+// Where the token of a server may go: its one path, with each request that nixie sends.
 export function buildSites(address: ServerAddress) {
   return {
     origins: [address.origin],

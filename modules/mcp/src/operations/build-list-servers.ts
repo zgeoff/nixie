@@ -27,10 +27,8 @@ const listedServerSchema = z.object({
   about: z.string().nullable(),
   url: z.string(),
   within: z.string().nullable(),
-  access: z.enum(['key', 'signed-in', 'needs-sign-in']),
-
-  // null for a server that takes a key.
-  signIn: signInSchema.nullable(),
+  access: z.enum(['signed-in', 'needs-sign-in']),
+  signIn: signInSchema,
   trouble: troubleSchema.nullable(),
   isUnhealthy: z.boolean(),
 
@@ -93,11 +91,8 @@ function toListedServer(
     about: server.about,
     url: server.address.url,
     within: server.address.within,
-    access: pickAccess(server),
-    signIn:
-      access.kind === 'key'
-        ? null
-        : { clientID: access.clientID, scopes: [...access.scopes], isEnded: access.isEnded },
+    access: isSignInNeeded(server) ? 'needs-sign-in' : 'signed-in',
+    signIn: { clientID: access.clientID, scopes: [...access.scopes], isEnded: access.isEnded },
     trouble:
       retry === null ? null : { reason: toReason(retry.error), nextTryAtMs: retry.retryAtMs },
     isUnhealthy: server.isUnhealthy,
@@ -108,12 +103,4 @@ function toListedServer(
     leftOut: [...(server.listing?.leftOut ?? [])],
     gone: [...server.gone],
   };
-}
-
-function pickAccess(server: ConnectedServer): ListedServer['access'] {
-  if (server.access.kind === 'key') {
-    return 'key';
-  }
-
-  return isSignInNeeded(server) ? 'needs-sign-in' : 'signed-in';
 }

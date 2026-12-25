@@ -4,6 +4,7 @@ import { buildTool } from '../test-utils/build-tool.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
 import type { StandInOptions } from '../test-utils/create-stand-in.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
+import { withSignInSites } from '../test-utils/with-sign-in-sites.ts';
 
 async function setupTest(options: Partial<StandInOptions> = {}) {
   const server = createStandIn({
@@ -16,7 +17,7 @@ async function setupTest(options: Partial<StandInOptions> = {}) {
   const asking = new Set<string>();
 
   const ctx = await startOrchardHost({
-    findSite: () => server.answerRequest,
+    findSite: withSignInSites(() => server.answerRequest),
     policy: (_wired, input) =>
       Promise.resolve({
         kind: asking.has(input.operation) ? 'ask' : 'allow',
@@ -28,15 +29,7 @@ async function setupTest(options: Partial<StandInOptions> = {}) {
     ...ctx,
     server,
     asking,
-    connect: async () => {
-      await ctx.you().act('mcp.connect', {
-        server: 'orchard',
-        url: 'https://orchard.example/mcp',
-        key: 'pear-pear-pear-pear',
-      });
-
-      await waitForQuiet();
-    },
+    connect: () => ctx.connectServer(),
     countListings: () =>
       server.requests.filter((request) => request.method === 'tools/list').length,
   };
@@ -259,6 +252,7 @@ test('it asks a server that changed too often again once the user saves a change
   await ctx.you().act('mcp.connect', {
     server: 'orchard',
     url: 'https://orchard.example/mcp',
+    signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
     replaces: true,
   });
 
@@ -328,7 +322,7 @@ test('it counts a server as unhealthy from the third failure in a row until a li
   const changes = await ctx.host.readKindPayloads('mcp.health-changed');
 
   expect({ second, third, works, changes }).toMatchObject({
-    second: { isUnhealthy: false, trouble: { reason: 'the server refused the key' } },
+    second: { isUnhealthy: false, trouble: { reason: 'the server refused the sign-in' } },
     third: {
       isUnhealthy: true,
       trouble: { nextTryAtMs: 4_020_000 },
@@ -336,7 +330,7 @@ test('it counts a server as unhealthy from the third failure in a row until a li
     },
     works: { isUnhealthy: false, trouble: null },
     changes: [
-      { payload: { isUnhealthy: true, reason: 'the server refused the key' } },
+      { payload: { isUnhealthy: true, reason: 'the server refused the sign-in' } },
       { payload: { isUnhealthy: false, reason: null } },
     ],
   });
@@ -351,7 +345,7 @@ test('it lists a server that the user connects during a pause', async () => {
   expect(ctx.listTools()).toStrictEqual(['orchard.prune', 'orchard.water']);
 });
 
-test("it lists a server where the rules ask, because the user's own connect stands in for their answer", async () => {
+test("it lists a server where the rules ask, because the user's own sign-in stands in for their answer", async () => {
   const ctx = await setupTest();
 
   ctx.asking.add('mcp.list-tools');

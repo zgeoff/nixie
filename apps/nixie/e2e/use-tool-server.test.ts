@@ -1,20 +1,23 @@
 import { expect, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { NixieClient } from '@heynixie/contract';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
-import { buildTool, startStandInServer } from '@heynixie/mcp/test-utils';
+import { buildTool } from '@heynixie/mcp/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { startStandInServer } from '../src/mcp/test-utils/start-stand-in-server.ts';
 import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.ts';
 import { readAnsweredTurn } from '../src/test-utils/recover/read-answered-turn.ts';
 import { startTurnModel } from '../src/test-utils/recover/start-turn-model.ts';
 
 async function setupTest(speaks: 'current' | 'older') {
   const folder = createTempDir('use-tool-server').path;
+  const trustPath = join(folder, 'trust.pem');
 
-  const server = startStandInServer({
-    key: 'pear-pear-pear-pear',
+  const server = await startStandInServer({
     speaks,
     tools: [
       buildTool({
@@ -25,6 +28,8 @@ async function setupTest(speaks: 'current' | 'older') {
     ],
   });
 
+  await writeFile(trustPath, server.certificate);
+
   const model = await startTurnModel(
     folder,
     { name: 'orchard_count_trees', input: { row: 3 } },
@@ -33,6 +38,7 @@ async function setupTest(speaks: 'current' | 'older') {
 
   const nixie = await createFaultNixie(folder, {
     ...model.env,
+    NODE_EXTRA_CA_CERTS: trustPath,
     NIXIE_LOCAL_ORIGINS: `${String(model.env['NIXIE_LOCAL_ORIGINS'])} ${server.origin}`,
   });
 
@@ -40,7 +46,8 @@ async function setupTest(speaks: 'current' | 'older') {
     nixie,
     server,
 
-    // Connects the server as a browser does, with a passkey that it adds and then taps.
+    // Connects the server and signs in to it as a browser does, with a passkey that it adds and then
+    // taps.
     connectServer: async (you: NixieClient, nixieURL: string) => {
       const origin = `http://localhost:${new URL(nixieURL).port}`;
 
@@ -61,7 +68,11 @@ async function setupTest(speaks: 'current' | 'older') {
         label: null,
       });
 
-      const input = { server: 'orchard', url: server.url, key: 'pear-pear-pear-pear' };
+      const input = {
+        server: 'orchard',
+        url: `HTTPS://LOCALHOST:${new URL(server.url).port}/shed/%2e%2e/mcp`,
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+      };
 
       const asked = await you.session.askTap({
         purpose: { kind: 'act', operation: 'mcp.connect', input },
@@ -77,12 +88,36 @@ async function setupTest(speaks: 'current' | 'older') {
       });
 
       invariant(connected.kind === 'done', JSON.stringify(connected));
+
+      const found = await you.act(
+        'mcp.find-sign-in',
+        { server: 'orchard' },
+        { clientActionID: 'find-sign-in' },
+      );
+
+      invariant(found.kind === 'done', JSON.stringify(found));
+
+      // The tap still counts.
+      const signIn = await you.act('mcp.sign-in', { server: 'orchard' });
+
+      invariant(signIn.kind === 'done', JSON.stringify(signIn));
+
+      const page = new URL(signIn.value.authorizeURL);
+
+      const finished = await you.session.finishSignIn({
+        state: page.searchParams.get('state') ?? '',
+        code: 'code-1',
+        error: null,
+        issuer: server.origin,
+      });
+
+      invariant(finished.kind === 'finished', JSON.stringify(finished));
     },
   };
 }
 
 test.each(['current', 'older'] as const)(
-  'it connects a server that speaks the %s form, uses it, says what it changed and disconnects it',
+  'it connects a server that speaks the %s form, signs in, uses it, says what it changed and disconnects it',
   async (speaks) => {
     const ctx = await setupTest(speaks);
 

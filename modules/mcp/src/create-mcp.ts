@@ -1,6 +1,6 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import type { Clock } from '@heynixie/kernel';
+import type { Clock, WiredRead } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { toolsChanged } from './changes/tools-changed.ts';
@@ -17,6 +17,7 @@ import { findTrouble } from './servers/find-trouble.ts';
 import { makeServerFeatures } from './servers/make-server-features.ts';
 import { buildSignInHooks } from './sign-in/build-sign-in-hooks.ts';
 import { buildServerFeature } from './tools/build-server-feature.ts';
+import { pickPlaceKinds } from './tools/pick-place-kinds.ts';
 import type { MCPLimits, MCPScope } from './types.ts';
 
 export interface MCPOptions {
@@ -47,14 +48,13 @@ export function createMCP(options: MCPOptions) {
   const kit = defineFeature<object>()({
     name: 'mcp',
 
-    // A forget would leave the key behind, so a server is disconnected instead.
+    // A forget would leave the sign-in behind, so a server is disconnected instead.
     subjects: {
       server: { shortIDPrefix: SERVER_SHORT_ID_PREFIX, neverForgotten: true },
       listing: { shortIDPrefix: 'mls', neverForgotten: true },
     },
     migrations: [],
     uses: {
-      keys: secrets.use({ type: 'key' }),
       signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', ...buildSignInHooks(list) }),
       messages: threads.messages.use({
         'tools-listed': toolsListed,
@@ -64,13 +64,11 @@ export function createMCP(options: MCPOptions) {
     },
   });
 
-  const keys = kit.uses.keys;
   const signIns = kit.uses.signIns;
-  const seals = { keys, signIns };
 
   const listFeatures = makeServerFeatures(list, (server) =>
     buildServerFeature(server, {
-      seals,
+      signIns,
       files: kit.uses.files,
       clock,
       limits,
@@ -80,7 +78,7 @@ export function createMCP(options: MCPOptions) {
 
   const lister = buildToolLister({
     list,
-    seals,
+    signIns,
     news: { messages: kit.uses.messages, threadID: options.news.threadID },
     clock,
     listingMs: limits.listingMs,
@@ -89,10 +87,10 @@ export function createMCP(options: MCPOptions) {
   const feature = kit.feature({
     about: 'see which outside tool servers {{ owner.name }} has connected.',
     operations: {
-      'mcp.connect': kit.operation(buildConnect(list, { keys, signIns })),
+      'mcp.connect': kit.operation(buildConnect(list, signIns)),
       'mcp.find-sign-in': kit.operation(buildFindSignIn(list, clock)),
       'mcp.sign-in': kit.operation(buildSignIn(list, { signIns, returnURL: options.returnURL })),
-      'mcp.disconnect': kit.operation(buildDisconnect(list, { keys, signIns })),
+      'mcp.disconnect': kit.operation(buildDisconnect(list, signIns)),
       'mcp.list-servers': kit.operation(buildListServers(list, options.returnURL)),
     },
     features: listFeatures,
@@ -101,5 +99,12 @@ export function createMCP(options: MCPOptions) {
     workers: [kit.worker(lister)],
   });
 
-  return { feature };
+  return {
+    feature,
+
+    // The kinds of place that a server's tool goes to when it changes something, or null for any other
+    // tool. The servers are in memory, so it reads nothing through wired.
+    readPlaceKinds: (_wired: WiredRead, tool: string): readonly string[] | null =>
+      pickPlaceKinds(list, tool),
+  };
 }

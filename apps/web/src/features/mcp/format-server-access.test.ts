@@ -3,7 +3,6 @@ import { formatServerAccess } from './format-server-access.ts';
 import { buildMockServer } from './test-utils/build-mock-server.ts';
 
 test.each([
-  ['a server with a key', { access: 'key', signIn: null }, 'Connected with a key'],
   [
     'a server that you signed in to',
     { access: 'signed-in', signIn: { clientID: 'pear', scopes: [], isEnded: false } },

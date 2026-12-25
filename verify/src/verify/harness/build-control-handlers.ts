@@ -158,7 +158,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         server.update(asked.state);
       }
 
-      return { url: server.url, key: server.key, state: server.readState() };
+      return { url: server.url, state: server.readState() };
     },
     answerRecording: (answer) => {
       requireListener(parts.listener).answerWith(answer.text);

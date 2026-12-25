@@ -77,9 +77,7 @@ async function setupTest(
     const connected = await ctx.you().actByName('mcp.connect', {
       server: 'orchard',
       url: 'https://orchard.example/mcp',
-      ...(given['key'] === undefined
-        ? { signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] } }
-        : {}),
+      signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
       ...given,
     });
 
@@ -430,18 +428,11 @@ test('it finds the site and signs in during a pause', async () => {
   expect(finished).toStrictEqual({ kind: 'finished', to: '/servers' });
 });
 
-test('it refuses to sign in to a server that takes a key, and to one that is not connected', async () => {
+test('it refuses to sign in to a server that is not connected', async () => {
   const ctx = await setupTest();
   const missing = await ctx.find();
 
-  await ctx.connect({ key: 'pear-pear-pear-pear' });
-
-  const keyed = await ctx.find();
-
-  expect({ missing, keyed }).toMatchObject({
-    missing: { kind: 'refused', refusal: { kind: 'not-connected' } },
-    keyed: { kind: 'refused', refusal: { kind: 'takes-a-key' } },
-  });
+  expect(missing).toMatchObject({ kind: 'refused', refusal: { kind: 'not-connected' } });
 });
 
 test('it keeps no token of a sign-in whose server was disconnected meanwhile', async () => {

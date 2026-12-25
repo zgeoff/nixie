@@ -12,12 +12,9 @@ export function buildSignInHooks(
       const found = list
         .list()
         .map((server) => ({ id: server.id, access: server.access }))
-        .find(
-          (server) =>
-            server.access.kind === 'sign-in' && server.access.begun?.signIn === signedIn.signIn,
-        );
+        .find((server) => server.access.begun?.signIn === signedIn.signIn);
 
-      const begun = found?.access.kind === 'sign-in' ? found.access.begun : null;
+      const begun = found?.access.begun ?? null;
 
       // The throw keeps no token.
       if (found === undefined || begun === null) {
@@ -36,12 +33,7 @@ export function buildSignInHooks(
     onChanged: async (tx, changed) => {
       const ended = list
         .list()
-        .find(
-          (server) =>
-            server.access.kind === 'sign-in' &&
-            server.access.tokenRef === changed.ref &&
-            !server.access.isEnded,
-        );
+        .find((server) => server.access.tokenRef === changed.ref && !server.access.isEnded);
 
       if (changed.now === 'ended' && ended !== undefined) {
         await tx.append({

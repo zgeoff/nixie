@@ -45,7 +45,7 @@ export async function listTools(
       answer = await sendPage(page);
     }
 
-    const parsed = parsePage(answer, line.access);
+    const parsed = parsePage(answer);
 
     bytes += new Blob([JSON.stringify(parsed.tools)]).size;
 
@@ -75,9 +75,9 @@ const pageSchema = z.object({
   nextCursor: z.string().optional(),
 });
 
-function parsePage(answer: Answer, access: ServerLine['access']): z.output<typeof pageSchema> {
+function parsePage(answer: Answer): z.output<typeof pageSchema> {
   if (answer.kind === 'status') {
-    throw new ServerFaultError(buildStatusReason(answer.status, access));
+    throw new ServerFaultError(buildStatusReason(answer.status));
   }
 
   if (answer.kind === 'error') {
