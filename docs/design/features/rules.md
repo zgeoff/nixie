@@ -143,7 +143,7 @@ const consent = {
   alwaysAsk: [], // each port adds its entries, listed in the table above
   neverStanding: [], // no "Always allow". The computer port adds its clicks and form fills
   neverAsk: ['memory.context'],
-  neverNamed: ['tasks.run'],
+  leftOutOfOfferedRules: ['tasks.run'],
   tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
   isPresent: signedIn.isPresent,
   latestWordWins: true,

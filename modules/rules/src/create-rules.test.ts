@@ -117,7 +117,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels,
       isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
       latestWordWins: true,
@@ -2449,7 +2449,7 @@ test('it offers no standing rule for an effect that never gets one', async () =>
 });
 
 test('it offers a rule that leaves out a thing that comes and goes', async () => {
-  const desk = await startDeskHost({ consent: { neverNamed: ['desk.line'] } });
+  const desk = await startDeskHost({ consent: { leftOutOfOfferedRules: ['desk.line'] } });
   const from = await desk.addAccount();
 
   const asked = await desk.assistant.act('desk.mail', {

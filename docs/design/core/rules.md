@@ -111,7 +111,7 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: [], neverStanding: [] and neverNamed: ['tasks.run'], and
+// The standard distribution has alwaysAsk: [], neverStanding: [] and leftOutOfOfferedRules: ['tasks.run'], and
 // passes no placeLists and no cardOffers, until the features that they name exist.
 
 const plan = {
@@ -172,7 +172,7 @@ interface ConsentOptions {
   // The types of thing that come and go, such as one run of a task. nixie counts them when it judges
   // an action, but leaves them out of each rule it offers or suggests, so the rule outlasts them. A
   // rule that would then name nothing the action uses keeps them.
-  neverNamed: readonly string[];
+  leftOutOfOfferedRules: readonly string[];
 
   // The tap that approving an action takes, and that doing it yourself takes, by an effect or an
   // operation. One that widens access or always asks takes 'recent' when no name here says otherwise.

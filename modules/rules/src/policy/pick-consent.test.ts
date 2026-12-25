@@ -24,7 +24,7 @@ function setupTest() {
           alwaysAsk: [],
           neverAsk: [],
           neverStanding: [],
-          neverNamed: [],
+          leftOutOfOfferedRules: [],
           tapLevels: {},
           isPresent: (presence, level) =>
             presence.evidence === 'fresh' || presence.evidence === level,
