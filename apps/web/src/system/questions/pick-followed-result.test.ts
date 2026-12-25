@@ -144,6 +144,40 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     },
   },
   {
+    name: 'a private failure without its reason, also when nixie hands the reason over',
+    reads: {
+      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+      result: {
+        kind: 'sent',
+        actionID: 'action-1',
+        outcome: { kind: 'failed', reason: 'the shop refused the gift note' },
+        isPrivate: true,
+      },
+      record: undefined,
+    },
+    expected: {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'The reason is private' },
+      isPrivate: true,
+    },
+  },
+  {
+    name: 'a private refusal without its words, also when nixie hands them over',
+    reads: {
+      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+      result: {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { message: 'no gift notes' },
+        sentence: 'The shop takes no gift notes.',
+        isPrivate: true,
+      },
+      record: undefined,
+    },
+    expected: { kind: 'refused', actionID: 'action-1', refusal: null },
+  },
+  {
     name: 'a private send with an unknown end as unknown',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },

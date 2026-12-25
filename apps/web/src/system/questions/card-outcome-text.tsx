@@ -6,7 +6,9 @@ import { AnsweredFrom } from './answered-from.tsx';
 import { formatAnswer } from './format-answer.ts';
 import { formatReleased } from './format-released.ts';
 import { GoneOutcome } from './gone-outcome.tsx';
+import { hasSend } from './has-send.ts';
 import type { CardOutcome } from './pick-question-cards.ts';
+import { useClosedSend } from './use-closed-send.ts';
 import { useFollowedSend } from './use-followed-send.ts';
 
 export interface CardOutcomeTextProps {
@@ -22,12 +24,7 @@ export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
       <AnsweredOutcome actionID={props.actionID} outcome={outcome} />
     ))
     .with({ kind: 'unknown' }, () => (
-      <p role="status">
-        nixie did not confirm your answer, and this no longer waits.{' '}
-        <Link className={pageStyles.link} to="/activity">
-          See Activity for how it ended.
-        </Link>
-      </p>
+      <UnconfirmedOutcome actionID={props.actionID} questionID={props.questionID} />
     ))
     .with({ kind: 'released' }, (released) => (
       <ReleasedOutcome actionID={props.actionID} choice={released.choice} />
@@ -56,7 +53,7 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
   const followed = useFollowedSend({
     actionID: props.actionID,
     first,
-    isFollowing: isApproved && (first === null || first.kind === 'sending'),
+    isFollowing: isApproved && (first === null || hasSend(first)),
   });
 
   const shown =
@@ -69,6 +66,27 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
       {formatAnswer(shown, choice)}
       {answer.kind === 'closed' ? <AnsweredFrom state={answer.state} /> : null}
     </p>
+  );
+}
+
+interface UnconfirmedOutcomeProps {
+  readonly actionID: string;
+  readonly questionID: string;
+}
+
+// An answer whose reply was lost. A send that began shows that nixie took the approval.
+function UnconfirmedOutcome(props: UnconfirmedOutcomeProps): ReactNode {
+  const closed = useClosedSend({ actionID: props.actionID, questionID: props.questionID });
+
+  return closed.followed === null ? (
+    <p role="status">
+      nixie did not confirm your answer, and this no longer waits.{' '}
+      <Link className={pageStyles.link} to="/activity">
+        See Activity for how it ended.
+      </Link>
+    </p>
+  ) : (
+    <p role="status">{formatAnswer({ kind: 'answered', result: closed.followed }, 'approve')}</p>
   );
 }
 

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { hasSend } from './has-send.ts';
+import { isEndedRecord } from './is-ended-record.ts';
 import { pickFollowedResult } from './pick-followed-result.ts';
 import type { AnsweredResult } from './types.ts';
 
@@ -22,18 +24,21 @@ export function useFollowedSend(options: FollowedSendOptions): AnsweredResult | 
 
   const activity = useQuery({
     ...buildOperationQuery(nixie, 'kernel.activity', input),
-    enabled: options.isFollowing,
+    enabled: (query) => options.isFollowing && !isEndedRecord(query.state.data?.records[0]),
   });
 
   const record = activity.data?.records[0];
-  const hasSend = options.first?.kind === 'sending' || (record?.sends.length ?? 0) > 0;
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'kernel.result', input),
-    enabled: options.isFollowing && hasSend,
+    enabled: options.isFollowing && (hasSend(options.first) || (record?.sends.length ?? 0) > 0),
   });
 
+  // a result that nixie failed to read again may be from before the send ended, which the record tells
+  const isOld = read.isError && read.data?.result?.kind === 'sending';
+  const result = isOld ? undefined : read.data?.result;
+
   return options.isFollowing
-    ? pickFollowedResult({ first: options.first, result: read.data?.result, record })
+    ? pickFollowedResult({ first: options.first, result, record })
     : options.first;
 }

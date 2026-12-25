@@ -479,3 +479,199 @@ test('it says that a pause holds a send whose next try nixie plans during the pa
     rendered.findByText('Approved. nixie sends it once the hold ends.'),
   ).resolves.toBeInTheDocument();
 });
+
+test('it says how a send ended when the reply to your approval was lost', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      state: {
+        kind: 'answered',
+        byActorID: 'actor-you',
+        choice: 'approve',
+        atMs: 1_800_000_000_500,
+        presence: null,
+        answeredFrom: null,
+      },
+    }),
+  ]);
+
+  ctx.updateAction(
+    {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+    },
+    'sent',
+    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+  );
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText actionID="action-1" outcome={{ kind: 'unknown' }} questionID="question-1" />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await expect(rendered.findByText('Approved. nixie sent it.')).resolves.toBeInTheDocument();
+});
+
+test('it takes the reason off a card that you approved after another browser did, once you forget the action', async () => {
+  const ctx = setupTest();
+  const sends = [{ sendID: 'send-1', outcome: 'failed', sources: [] }] as const;
+
+  ctx.updateAction(
+    {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
+    },
+    'sent',
+    sends,
+  );
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'closed',
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'approve',
+              atMs: 1_800_000_000_500,
+              presence: null,
+              answeredFrom: null,
+            },
+            result: {
+              kind: 'sent',
+              actionID: 'action-1',
+              outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
+            },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const status = await rendered.findByText(/the seed shop has no beans/u);
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.pushEvent('events.erased');
+
+  await waitFor(() => {
+    expect(status).toHaveTextContent(
+      'It was already answered. Approved, but sending it failed: no reason given.',
+    );
+  });
+});
+
+test('it says that the send went from the record, when the result does not load again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', [
+    { sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] },
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sent', [
+    { sendID: 'send-1', outcome: 'done', sources: [] },
+  ]);
+
+  ctx.stub.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+  ctx.pushEvent('kernel.action-settled');
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(rendered.getByRole('status')).toHaveTextContent('Approved. nixie sent it.');
+  });
+});
+
+test('it reads nothing on other events once the send ended', async () => {
+  const ctx = setupTest();
+
+  ctx.updateAction(
+    {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+    },
+    'sent',
+    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+  );
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('Approved. nixie sent it.');
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.pushEvent('garden.watered');
+
+  // the batch that the event begins is the one timer beside the stream's own
+  const pending = ctx.timer.countPending();
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBeGreaterThan(pending);
+  });
+
+  ctx.timer.advance(1000);
+
+  // the result is read again on an end, so a read of the record would have come first
+  ctx.pushEvent('kernel.action-settled');
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBeGreaterThan(2);
+  });
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.activity')).toHaveLength(1);
+});
