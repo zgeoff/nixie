@@ -25,6 +25,7 @@ import { openBusyReader } from '../test-utils/open-busy-reader.ts';
 import { openLockHolder } from '../test-utils/open-lock-holder.ts';
 import { startBarnHost } from '../test-utils/start-barn-host.ts';
 import type { BarnPlan } from '../test-utils/start-barn-host.ts';
+import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { readWayBack } from './read-way-back.ts';
 import { RESTORE_STEPS, restoreBackup } from './restore-backup.ts';
@@ -331,6 +332,11 @@ function setupTest() {
       readdirSync(folder).filter((name) => name.endsWith('-wal') || name.endsWith('-shm')),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
     readDataFile: () => readFileSync(dataPath),
+
+    // Damages the first page of a table or an index in a file of the test's folder.
+    damage: (file: string, name: string) => {
+      writeDamagedPage(join(folder, file), name);
+    },
 
     // Each copy an upgrade took beside the data path, with its files, in name order.
     readUpgradeCopies: () =>
@@ -1382,6 +1388,102 @@ test('it leaves the old store whole when stopped after adding the files and befo
       'c4d2f9e1-file': 'a recording of rain',
       'e9f0a2b4-file': 'a picture taken since',
     },
+    leftovers: [],
+  });
+});
+
+test.each([
+  { name: 'the event log', file: 'nixie.db', damaged: 'events_log' },
+  { name: 'an index of the event log', file: 'nixie.db', damaged: 'events_log_subject' },
+  { name: 'the keys', file: 'keys.db', damaged: 'events_keys' },
+])(
+  'it refuses a backup with a damaged page in $name, and leaves the store in place as it was',
+  async (row) => {
+    const ctx = setupTest();
+    const shared = ctx.writeSharedFolder();
+
+    const notes = await ctx.writeBackupThenForget();
+
+    ctx.damage(join('saved', row.file), row.damaged);
+
+    const before = ctx.readDataFile();
+
+    const ended = await ctx.restoreShared('saved', shared);
+
+    const isKept = ctx.readDataFile().equals(before);
+
+    const live = await ctx.start(3000);
+
+    expect({
+      ended,
+      line: ctx.lines.at(-1),
+      isKept,
+      isNoteErased: await ctx.readIsErased(live, notes.kept),
+      holds: await live.readHolds(),
+      sets: ctx.readFiles('shared'),
+      backup: ctx.readFiles('saved'),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      ended: 'refused',
+      line: expect.stringMatching(
+        new RegExp(
+          `^refused backup-damaged: the ${row.file} in .*saved is damaged: .+; nothing`,
+          'u',
+        ),
+      ),
+      isKept: true,
+      isNoteErased: false,
+      holds: [],
+      sets: ['000000000041', '000000000042', 'floor.json', 'job.lock'],
+      backup: ['keys.db', 'nixie.db'],
+      leftovers: [],
+    });
+  },
+);
+
+test('it refuses a backup with damaged keys when there is no store, and makes none', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.removeStore();
+  ctx.damage(join('saved', 'keys.db'), 'events_keys');
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    hasStore: existsSync(ctx.dataPath),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused backup-damaged: the keys\.db in .*saved is damaged: /u),
+    hasStore: false,
+    leftovers: [],
+  });
+});
+
+test('it says to move a store with a damaged page aside, and leaves it as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.damage('nixie.db', 'events_log');
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused store-unreadable: .* move it aside to restore/u),
+    isKept: true,
     leftovers: [],
   });
 });

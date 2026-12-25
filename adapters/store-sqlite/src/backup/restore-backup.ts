@@ -1,5 +1,5 @@
 import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { SHARED_FILES } from '@heynixie/backup-set';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource, Log } from '@heynixie/kernel';
@@ -11,11 +11,14 @@ import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import type { HeldWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
+import { DatabaseError } from '../sqlite/database-error.ts';
+import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
 import { isInside } from './is-inside.ts';
+import { readFileDamage } from './read-file-damage.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import { readStagedSets } from './read-staged-sets.ts';
@@ -278,6 +281,13 @@ async function writeRestoredStore(
     };
   }
 
+  // A damaged file can still join, and the store it makes doesn't start.
+  const damaged = await readBackupDamage(request, files);
+
+  if (damaged !== null) {
+    return damaged;
+  }
+
   for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
     rmSync(path, { recursive: true, force: true });
   }
@@ -349,6 +359,32 @@ async function writeRestoredStore(
   return { kind: 'restored', isHeld };
 }
 
+// A copy that an upgrade took holds no keys, so a missing keys file is no damage.
+async function readBackupDamage(
+  request: BackupRestoreRequest,
+  files: BackupFiles,
+): Promise<Refused | null> {
+  const paths = [files.backupData, files.backupKeys].filter((path) => existsSync(path));
+
+  for (const path of paths) {
+    const damage = await readFileDamage(path);
+
+    if (damage !== null) {
+      const state = files.hasLive
+        ? `the store at ${request.dataPath} stays as it was`
+        : `there is still no store at ${request.dataPath}`;
+
+      return {
+        kind: 'refused',
+        reason: 'backup-damaged',
+        detail: `the ${basename(path)} in ${files.from} is damaged: ${damage}; nothing was restored, and ${state}. Restore another backup`,
+      };
+    }
+  }
+
+  return null;
+}
+
 interface KeysFolders {
   readonly keysFolder: string;
 
@@ -377,11 +413,9 @@ async function writeLiveKeys(
         reason: 'store-hard-linked',
         detail: `${request.dataPath} has a second hard link`,
       }))
-      .with({ kind: 'unreadable', isDamaged: true }, (damaged) => ({
-        kind: 'refused' as const,
-        reason: 'store-unreadable',
-        detail: `${request.dataPath}: ${damaged.reason}; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back`,
-      }))
+      .with({ kind: 'unreadable', isDamaged: true }, (damaged) =>
+        buildDamageRefusal(request.dataPath, damaged.reason),
+      )
       .with({ kind: 'unreadable' }, (unreadable) => ({
         kind: 'refused' as const,
         reason: 'store-unreadable',
@@ -414,6 +448,11 @@ async function writeLiveKeys(
       return buildLockRefusal(request.dataPath);
     }
 
+    // The open reads only the start of the file, and the copy reads every page.
+    if (error instanceof DatabaseError && isDamageError(error)) {
+      return buildDamageRefusal(request.dataPath, error.message);
+    }
+
     throw error;
   } finally {
     await opened.store.close();
@@ -426,6 +465,14 @@ function buildLockRefusal(dataPath: string): Refused {
     kind: 'refused',
     reason: 'store-locked',
     detail: `${dataPath} is locked by another program, such as a database tool; try again once it has ended`,
+  };
+}
+
+function buildDamageRefusal(dataPath: string, reason: string): Refused {
+  return {
+    kind: 'refused',
+    reason: 'store-unreadable',
+    detail: `${dataPath}: ${reason}; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back`,
   };
 }
 
