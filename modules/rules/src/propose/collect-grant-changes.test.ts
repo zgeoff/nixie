@@ -3,6 +3,7 @@ import { ruleBodySchema } from '../schema/rule-body-schema.ts';
 import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import type { RuleBody } from '../types.ts';
 import { collectGrantChanges } from './collect-grant-changes.ts';
+import type { AskReason } from './collect-grant-changes.ts';
 
 test('it excepts the task from each fixed ask rule its runs meet', () => {
   const ask = buildMockStoredRule({ name: 'ask-in-runs', ruling: 'ask', cause: ['tasks.run'] });
@@ -151,6 +152,106 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
     mayStillAsk: [{ operation: 'mail.send', reason: 'ask-rule' }],
     refused: [],
   });
+});
+
+test('it lists an operation that a deny on what stays inside nixie stops', () => {
+  const deny = buildMockStoredRule({
+    name: 'no-quiet-writes',
+    ruling: 'deny',
+    impact: { destinations: 'none' },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [],
+    mayStillAsk: [{ operation: 'notebook.write', reason: 'deny-rule' }],
+    refused: [],
+  });
+});
+
+test.each<{
+  title: string;
+  except: NonNullable<RuleBody['except']>;
+  asking: { operation: string; reason: AskReason }[];
+}>([
+  {
+    title: 'leaves out an operation that the rule excepts for the task',
+    except: [{ subjects: [{ type: 'tasks.task', id: 'weekly-mail' }] }],
+    asking: [],
+  },
+  {
+    title: 'lists an operation when the rule excepts another task',
+    except: [{ subjects: [{ type: 'tasks.task', id: 'daily-mail' }] }],
+    asking: [{ operation: 'mail.send', reason: 'ask-rule' }],
+  },
+  {
+    title: 'lists an operation when the exception covers only some of its effects',
+    except: [{ effects: ['mail.send'] }],
+    asking: [{ operation: 'mail.send', reason: 'ask-rule' }],
+  },
+  {
+    title: 'lists an operation when the exception reads the call',
+    except: [{ checks: [{ arg: 'to', op: 'eq', value: 'sam@example.com' }] }],
+    asking: [{ operation: 'mail.send', reason: 'ask-rule' }],
+  },
+])('it $title', (row) => {
+  const ask = buildMockStoredRule({
+    name: 'ask-at-night',
+    ruling: 'ask',
+    condition: 'now.getHours("UTC") > 21',
+    note: 'late at night',
+    except: row.except,
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [ask, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send', 'mail.file'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: row.asking, refused: [] });
+});
+
+test('it lists nothing for a deny that names places alone', () => {
+  const deny = buildMockStoredRule({
+    name: 'deny-blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
 });
 
 test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {

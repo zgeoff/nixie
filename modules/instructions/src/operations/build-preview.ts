@@ -22,6 +22,9 @@ export function buildPreview(
     input: editInputSchema,
     output: previewOutputSchema,
     content: ['body', 'changes', 'append', 'reason'],
+
+    // The page asks while the user still types, and nobody sent these words yet, so the log keeps none.
+    secret: { input: ['body', 'changes', 'append', 'reason'] },
     check: (input, tx) => collectShapeIssues(input, parts.isOwner(tx.action.actor)),
     impact: () => READ_IMPACT,
     describe: (input) => ({

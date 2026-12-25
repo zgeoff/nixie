@@ -120,7 +120,7 @@ export function buildGrantRules(
             value: renderGrantChange(change, { subject: input.subject, zone }, 'plain'),
           })),
           { label: 'Asks you first', value: renderAsksFirst(grant.places) },
-          ...listed.map((field) => ({ label: field.label, value: field.value })),
+          ...listed,
         ],
         approveLabel: `Let the ${toSubjectNoun(input.subject.type)} run without asking`,
         basis: JSON.stringify({

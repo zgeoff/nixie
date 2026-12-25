@@ -708,9 +708,38 @@ test.each([
 
   const read = await ctx.owner.act('instructions.read', { prompt: 'session' });
 
-  expect({ preview, read }).toMatchObject({
-    preview: { kind: 'done', value: { safety: row.safety } },
-    read: { kind: 'done', value: { version: null } },
+  expect({
+    preview: preview.kind === 'done' ? preview.value : null,
+    version: read.kind === 'done' ? read.value.version : undefined,
+  }).toStrictEqual({ preview: { safety: row.safety }, version: null });
+});
+
+test('it keeps no copy of the words it previews', async () => {
+  const ctx = await setupTest();
+
+  const preview = await ctx.owner.act('instructions.preview', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Half a thought about my sister.',
+    reason: 'A draft of my own.',
+  });
+
+  invariant(preview.kind === 'done', 'the owner can preview an edit');
+
+  const kept = await ctx.owner.act('kernel.result', { actionID: preview.actionID });
+
+  invariant(kept.kind === 'done', 'the owner can read the action');
+
+  expect(kept.value.input).toStrictEqual({
+    kind: 'present',
+    value: {
+      prompt: 'session',
+      part: 'conversation',
+      version: null,
+      body: expect.stringMatching(/^nixie-keeps-no-copy/u),
+      reason: expect.stringMatching(/^nixie-keeps-no-copy/u),
+    },
   });
 });
 

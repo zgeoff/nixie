@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
 import { NAME_MAX_CHARS } from '../constants.ts';
 import { toSubjectNoun } from '../grant/to-subject-noun.ts';
+import { isFieldsMatch } from '../match/is-fields-match.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
@@ -130,7 +131,8 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
         (rule) =>
           !isFixedRule(rule.body) &&
           !isPlacesDeny(rule.body) &&
-          isMetBy(toFixedFields(rule.body), probe.action),
+          isMetBy(toFixedFields(rule.body), probe.action) &&
+          !isExcepted(rule.body, probe.action),
       );
 
       const reasons: readonly (readonly [AskReason, boolean])[] = [
@@ -195,12 +197,11 @@ function pickGrantable(
 // A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
 // action never depends on that action's arguments, places, impact, what it uses or a condition.
 function isFixedRule(body: RuleBody): boolean {
-  return (
-    body.condition === undefined &&
-    body.checks === undefined &&
-    body.impact === undefined &&
-    body.uses === undefined
-  );
+  return body.condition === undefined && isFixedFields(body);
+}
+
+function isFixedFields(fields: MatchFields): boolean {
+  return fields.checks === undefined && fields.impact === undefined && fields.uses === undefined;
 }
 
 // Whether a yes to this grant wrote the exception, whatever it lists by now.
@@ -287,4 +288,11 @@ function toFixedFields(body: RuleBody): RuleBody {
     ...(body.subjects === undefined ? {} : { subjects: body.subjects }),
     ...(body.actors === undefined ? {} : { actors: body.actors }),
   };
+}
+
+// Whether an exception of the rule covers every action of the operation.
+function isExcepted(body: RuleBody, action: RuledAction): boolean {
+  return (body.except ?? []).some(
+    (block) => isFixedFields(block) && isFieldsMatch(block, action, true),
+  );
 }

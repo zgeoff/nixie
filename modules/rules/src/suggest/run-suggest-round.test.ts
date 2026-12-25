@@ -125,7 +125,9 @@ test('it names what a yes to a suggestion does on its button', async () => {
 
   const [card] = await ctx.desk.runSuggestRound();
 
-  expect(card?.description).toMatchObject({ value: { approveLabel: 'Allow this rule' } });
+  invariant(card?.description.kind === 'drawn', 'the suggestion is drawn');
+
+  expect(card.description.value.approveLabel).toBe('Allow this rule');
 });
 
 test('it lets the command run, and no other command, once you approve the suggestion', async () => {

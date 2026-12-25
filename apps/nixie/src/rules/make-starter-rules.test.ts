@@ -262,6 +262,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'places.mark': { place: 'shop.example' },
+    'places.remove': { placeID: 'place-1' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
@@ -284,6 +286,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   }).toStrictEqual({
     unread: ['kernel.answer', 'kernel.questions'],
     refused: [],
-    excepted: ['devices.issue-operator-code', 'kernel.answer'],
+    excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],
   });
 });

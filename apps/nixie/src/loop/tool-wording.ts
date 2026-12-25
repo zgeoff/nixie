@@ -96,7 +96,7 @@ export const TOOL_WORDING = {
   'rules.propose-mandate': {
     alongside: {
       'memory.pin': [
-        'For memory, an allow rule covers a change only when its effects list both the operation and whose facts it changes.',
+        'For memory, an allow rule with effects covers a change only when they cover both the operation and whose facts it changes.',
         'The operations are memory.remember, memory.edit, memory.retire, memory.restore, memory.pin and memory.move-topic.',
         'Whose facts it changes is memory.change-owner, memory.change-shared or memory.change-self.',
         'A rule for memory.pin covers unpinning too: to allow one alone, check that isPinned is true for pinning, or false for unpinning.',
