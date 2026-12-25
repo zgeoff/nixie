@@ -72,7 +72,9 @@ async function openCallSession(line: ServerLine, signal: AbortSignal): Promise<O
       throw error;
     }
 
-    throw new SendRefusedError(`the call never left, because ${toReason(error)}`);
+    throw new SendRefusedError(`the call never left, because ${toReason(error)}`, {
+      changed: 'nothing',
+    });
   }
 }
 
@@ -82,5 +84,5 @@ function isAccessRefused(status: number): boolean {
 
 // Nobody can tell what a server did before it said no.
 function buildRefusal(reason: string): SendRefusedError {
-  return new SendRefusedError(reason, { mayHaveChanged: true });
+  return new SendRefusedError(reason, { changed: 'unknown' });
 }

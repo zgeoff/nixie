@@ -96,7 +96,7 @@ export function createRemovals(parts: RemovalParts): Removals {
     backOffMs: REMOVE_BACK_OFF_MS,
 
     // You ended the sign-in, so a pause doesn't keep it alive at the provider.
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
 
     // A remove commits its withdrawal on the secret's subject, and the provider is told soon after.
     wakesOn: { subjectTypes: ['secrets.secret'] },

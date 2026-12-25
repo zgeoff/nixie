@@ -92,6 +92,7 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
         tx.append({
           kind: MCP_KINDS.healthChanged,
           subject: { type: SERVER_SUBJECT_TYPE, id: server.id },
+          copies: [],
           payload: { isUnhealthy: true, reason: toReason(error) },
         }),
       );
@@ -168,7 +169,7 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
     backOffMs: BACK_OFF_MS,
 
     // A server that the user connects during a pause still lists.
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     wakesOn: {
       kinds: [
         MCP_KINDS.connected,

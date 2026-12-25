@@ -69,10 +69,7 @@ export async function writeSuggestions(
         kind: SUGGESTION_MADE_KIND,
         subject,
         clear: { answerIDs: approvals.map((answer) => answer.answerID) },
-        references: approvals.map((answer) => ({
-          role: 'copies',
-          target: { type: 'rules.answer', id: answer.answerID },
-        })),
+        copies: approvals.map((answer) => ({ type: 'rules.answer', id: answer.answerID })),
         payload: storedObject.parse(made),
       });
 

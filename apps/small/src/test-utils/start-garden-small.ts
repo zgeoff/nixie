@@ -73,7 +73,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       (actors, options) => {
         const small = buildSmall(actors, options, listSmallSurfaces);
 
-        const signedIn = createDevices({
+        const devices = createDevices({
           sessionKinds: [
             { name: 'app', actor: actors.owner, hasFeed: true },
             { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -85,27 +85,27 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         const secretsService = secrets.create({
           alsoKnown: options.mountedSecrets,
           browsers: {
-            isSessionOpen: signedIn.isSessionOpen,
+            isSessionOpen: devices.isSessionOpen,
             sessionType: SESSION_SUBJECT_TYPE,
             returnURL: buildSignInReturnURL('https://small.garden.test'),
           },
         });
 
-        const garden = createGardenFeature(signedIn);
+        const garden = createGardenFeature(devices);
 
         const runsFreely = new Set(Object.values(actors).map((actor) => actor.id));
 
         return {
           capabilities: small.capabilities,
           health: small.health,
-          signedIn,
+          devices,
           secretsService,
           garden,
           plan: {
             ...small.plan,
             features: [...small.plan.features, garden.feature] as const,
             services: [
-              signedIn,
+              devices,
               secretsService,
               small.timing,
               small.threading,
@@ -119,7 +119,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
               rows: [...small.capabilities.rows, ...GARDEN_ROWS],
               callers: [...small.capabilities.callers, 'screen'],
             },
-            policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+            policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
           },
         };
       },
@@ -179,7 +179,12 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
     stack.defer(async () => {
       listening.endRequests();
 
-      await listening.stop();
+      const stopping = listening.stop();
+
+      // The stop gives a client that was cut off a moment on this clock, which only a test moves.
+      parts.clock.advance(1000);
+
+      await stopping;
     });
 
     listening.attach({
@@ -188,7 +193,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         listOffered: (caller) =>
           host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
         live: createLiveFeeds({ clock: parts.clock, ids: parts.ids, log: parts.log }),
-        signedIn: built.signedIn,
+        signIn: built.devices,
         readHeadSeq: () => host.readHeadSeq(),
         readCurrentPreviews: () => Promise.resolve([]),
         clock: parts.clock,

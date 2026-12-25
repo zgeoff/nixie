@@ -14,7 +14,7 @@ import type { ActionResult, Ruling } from '../../types.ts';
 async function setupTest(options: { workers?: 'running' } = {}) {
   const kit = defineFeature<object>()({
     name: 'mail',
-    subjects: { letter: { shortIDPrefix: 'ltr' } },
+    subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
     migrations: [],
   });
 
@@ -208,7 +208,9 @@ test('it waits the hour that a service named after a failed round', async () => 
   const ctx = await setupTest({ workers: 'running' });
 
   ctx.poll.work = () =>
-    Promise.reject(new SendRefusedError('busy', { canClear: true, retryAfterMs: 3_600_000 }));
+    Promise.reject(
+      new SendRefusedError('busy', { changed: 'nothing', canClear: true, retryAfterMs: 3_600_000 }),
+    );
 
   await waitForQuiet();
 
@@ -383,6 +385,7 @@ test('it erases the place from the record of a ruling with what the round read i
       kind: 'mail.moved',
       subject,
       clear: {},
+      copies: [],
       payload: { origin: 'https://mail.example' },
     });
 

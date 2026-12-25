@@ -1,0 +1,314 @@
+import { expect, test } from 'bun:test';
+import { ruleBodySchema } from '../schema/rule-body-schema.ts';
+import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
+import type { RuleBody } from '../types.ts';
+import { collectGrantChanges } from './collect-grant-changes.ts';
+
+test('it excepts the task from each fixed ask rule its runs meet', () => {
+  const ask = buildMockStoredRule({ name: 'ask-in-runs', ruling: 'ask', cause: ['tasks.run'] });
+
+  const allow = buildMockStoredRule({
+    name: 'allow-notes',
+    ruling: 'allow',
+    effects: ['notebook.*'],
+  });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [ask, allow],
+      subject: { type: 'tasks.task', id: 'tidy-notes' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [
+      {
+        rule: ask,
+        body: {
+          name: 'ask-in-runs',
+          ruling: 'ask',
+          cause: ['tasks.run'],
+          except: [
+            {
+              effects: ['notebook.write'],
+              cause: ['tasks.run'],
+              subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+              impact: { destinations: 'none' },
+            },
+          ],
+        },
+      },
+    ],
+    mayStillAsk: [],
+    refused: [],
+  });
+});
+
+test('it proposes one allow for the task that lists each operation no standing allow covers', () => {
+  const allow = buildMockStoredRule({
+    name: 'allow-reads',
+    ruling: 'allow',
+    effects: ['notebook.read'],
+  });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [allow],
+      subject: { type: 'tasks.task', id: 'tidy-notes' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [
+        { operation: 'notebook.write', effects: ['notebook.write', 'notebook.touch'] },
+        { operation: 'notebook.read', effects: ['notebook.read'] },
+        { operation: 'web.get', effects: [] },
+        { operation: 'notebook.edit', effects: ['notebook.write'] },
+      ],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [
+      {
+        rule: null,
+        body: {
+          name: 'tools of the task tidy-notes',
+          ruling: 'allow',
+          effects: ['notebook.write', 'notebook.touch', 'web.get'],
+          cause: ['tasks.run'],
+          subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+          impact: { destinations: 'none' },
+        },
+      },
+    ],
+    mayStillAsk: [],
+    refused: [],
+  });
+});
+
+test.each<[string, Partial<RuleBody>]>([
+  ['an allow that expires', { expiresAtMs: 10 }],
+  ['an allow with an except block', { except: [{ actors: ['partner'] }] }],
+  ['an allow with checks', { checks: [{ arg: 'title', op: 'eq', value: 'x' }] }],
+  ['an allow on one thing used', { uses: [{ type: 'wallet.card', in: ['crd2'] }] }],
+])('it still proposes an allow past %s', (_title, extra) => {
+  const allow = buildMockStoredRule({
+    name: 'allow-notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    ...extra,
+  });
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [allow],
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    atMs: 0,
+  });
+
+  expect(proposed.changes.map((change) => change.rule)).toStrictEqual([null]);
+});
+
+test('it lists an operation that a deny or a rule on impact may still stop, and leaves the rule', () => {
+  const undo = buildMockStoredRule({
+    name: "can't undo",
+    ruling: 'ask',
+    impact: { undoable: false },
+  });
+
+  const deny = buildMockStoredRule({
+    name: 'no-mail',
+    ruling: 'deny',
+    effects: ['mail.send'],
+    checks: [{ arg: 'to', op: 'matches', value: '*@elsewhere.example' }],
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [undo, deny, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
+});
+
+test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {
+  const ask = buildMockStoredRule({
+    name: 'ask-shared-card',
+    ruling: 'ask',
+    uses: [{ type: 'wallet.card', in: ['crd2'] }],
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [ask, allow],
+      subject: { type: 'tasks.task', id: 'weekly-seeds' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'wallet.pay', effects: ['wallet.pay'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: ['wallet.pay'], refused: [] });
+});
+
+test('it leaves a rule that cannot be read out of the changes', () => {
+  const damaged = { ...buildMockStoredRule({ name: 'damaged', ruling: 'ask' }), body: null };
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [damaged],
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    atMs: 0,
+  });
+
+  expect(proposed.changes.map((change) => change.rule)).toStrictEqual([null]);
+});
+
+test('it excepts the task from a fixed ask rule that names the actor its runs act as', () => {
+  const ask = buildMockStoredRule({
+    name: 'ask-assistant-runs',
+    ruling: 'ask',
+    actors: ['assistant'],
+    cause: ['tasks.run'],
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-notes', ruling: 'allow' });
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [ask, allow],
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+    atMs: 0,
+  });
+
+  expect(proposed.changes.map((change) => change.rule)).toStrictEqual([ask]);
+});
+
+test('it lists an operation a fixed deny refuses in every run', () => {
+  const deny = buildMockStoredRule({ name: 'no-mail', ruling: 'deny', effects: ['mail.send'] });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [
+      {
+        rule: null,
+        body: {
+          name: 'tools of the task weekly-mail',
+          ruling: 'allow',
+          effects: ['mail.send'],
+          cause: ['tasks.run'],
+          subjects: [{ type: 'tasks.task', id: 'weekly-mail' }],
+          impact: { destinations: 'none' },
+        },
+      },
+    ],
+    mayStillAsk: [],
+    refused: ['mail.send'],
+  });
+});
+
+test('it proposes an allow only for what the allow that stands for the task does not list', () => {
+  const standing = buildMockStoredRule({
+    name: 'tidying',
+    ruling: 'allow',
+    effects: ['notebook.write', 'web.get'],
+    cause: ['tasks.run'],
+    subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+    impact: { destinations: 'none' },
+  });
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [standing],
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [
+      { operation: 'notebook.write', effects: ['notebook.write'] },
+      { operation: 'mail.send', effects: ['mail.send'] },
+    ],
+    atMs: 0,
+  });
+
+  expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
+});
+
+test('it grants no effect that gets no standing rule, and lists what may still ask', () => {
+  const ask = buildMockStoredRule({ name: 'ask-clicks', ruling: 'ask', effects: ['page.click'] });
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: ['vault.add-site'], neverStanding: ['page.click', 'page.fill'] },
+    rules: [ask],
+    subject: { type: 'tasks.task', id: 'tidy-notes' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [
+      { operation: 'page.click', effects: [] },
+      { operation: 'page.use', effects: ['page.read', 'page.fill'] },
+      { operation: 'vault.add-site', effects: [] },
+      { operation: 'notebook.write', effects: [] },
+    ],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({
+    changes: [
+      {
+        rule: null,
+        body: {
+          name: 'tools of the task tidy-notes',
+          ruling: 'allow',
+          effects: ['page.read', 'vault.add-site', 'notebook.write'],
+          cause: ['tasks.run'],
+          subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
+          impact: { destinations: 'none' },
+        },
+      },
+    ],
+    mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
+    refused: [],
+  });
+});
+
+test('it proposes an allow whose name a rule may have, for a subject with a long ID', () => {
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [],
+    subject: { type: 'garden.bed', id: 'b'.repeat(200) },
+    runType: 'garden.visit',
+    actorID: 'assistant',
+    operations: [{ operation: 'garden.sow', effects: ['garden.sow'] }],
+    atMs: 0,
+  });
+
+  expect(ruleBodySchema.safeParse(proposed.changes[0]?.body).success).toBeTrue();
+});

@@ -193,6 +193,9 @@ export interface UploadedFile {
 
 // What the web route does beside the two operations.
 export interface FilesWeb {
+  // The two operations, by name.
+  readonly operations: { readonly upload: string; readonly open: string };
+
   // Takes the bytes of an upload the operation made room for. A picture is stored shrunk, and a
   // recording with the type and the length read from its bytes.
   readonly writeUpload: (fileID: string, upload: UploadedFile) => Promise<UploadWrite>;
@@ -247,6 +250,8 @@ export interface ListedFile {
 // What a thread reads of the files its messages and results name. With wired, the read runs in that
 // transaction; without, in one of its own.
 export interface ThreadFiles {
+  // The type of a file's subject, by which its short ID is found.
+  readonly subjectType: string;
   readonly readInfo: (
     threadID: string,
     fileID: string,

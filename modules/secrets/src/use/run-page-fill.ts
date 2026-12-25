@@ -1,8 +1,10 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
+import { toUnsentError } from '../fetch/to-unsent-error.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
@@ -81,7 +83,7 @@ export async function runPageFill(
   };
 
   try {
-    return await readReport(earlier, state, () =>
+    return await readReport({ earlier, state, signal }, () =>
       fillPage({
         tab: fill.tab,
         values: fill.values,
@@ -237,18 +239,22 @@ async function readValues(
   });
 }
 
-async function readReport(
-  earlier: readonly ValueForm[],
-  state: FillState,
-  run: () => Promise<FillReport>,
-): Promise<FillReport> {
+interface ReportScope {
+  readonly earlier: readonly ValueForm[];
+  readonly state: FillState;
+  readonly signal: AbortSignal;
+}
+
+async function readReport(scope: ReportScope, run: () => Promise<FillReport>): Promise<FillReport> {
+  const earlier = scope.earlier;
+  const state = scope.state;
   let report: FillReport;
 
   try {
     report = await run();
   } catch (error) {
     if (state.end?.kind === 'failed') {
-      throw state.end.error;
+      throw toUnsentError(state.end.error);
     }
 
     if (state.end !== null) {
@@ -256,16 +262,20 @@ async function readReport(
     }
 
     if (state.opened === null) {
-      throw toCleanError(error, earlier);
+      const cleaned = toCleanError(error, earlier);
+
+      // Only the cut of the secret is known to have come before a value left. A refusal of the
+      // browser's own says for itself.
+      throw error === scope.signal.reason ? toUnsentError(cleaned) : cleaned;
     }
 
     // Nobody knows what is on the page, so the values stay known until the tab leaves it.
     void releaseWhenGone(state.opened);
-    throw toCleanError(error, [...earlier, ...state.opened.forms]);
+    throw toOpenedError(toCleanError(error, [...earlier, ...state.opened.forms]));
   }
 
   if (state.end?.kind === 'failed') {
-    throw state.end.error;
+    throw toUnsentError(state.end.error);
   }
 
   if (state.end !== null) {
@@ -309,6 +319,13 @@ async function endCardWhenGone(opened: OpenedPage): Promise<void> {
   }
 
   opened.hold.endCard();
+}
+
+// The browser had the values, so a refusal can't tell what it did with them.
+function toOpenedError(error: Error): Error {
+  return error instanceof SendRefusedError
+    ? new SendRefusedError(error.message, { changed: 'unknown' })
+    : error;
 }
 
 function scrubReport(report: FillReport, forms: readonly ValueForm[]): FillReport {

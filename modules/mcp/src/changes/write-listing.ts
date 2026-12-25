@@ -37,6 +37,7 @@ export async function writeListing(
       kind: MCP_KINDS.healthChanged,
       subject,
       payload: { isUnhealthy: false, reason: null },
+      copies: [],
     });
   }
 
@@ -62,6 +63,7 @@ export async function writeListing(
       gone: [...pickGone(server, listing)],
       keptAtMs: [...server.keptAtMs, tx.nowMs].slice(-MAX_KEPT_A_DAY),
     },
+    copies: [],
   });
 
   // Otherwise the log would hold every listing for good, and each start would read them all.

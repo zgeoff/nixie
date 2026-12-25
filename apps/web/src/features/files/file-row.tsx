@@ -14,6 +14,9 @@ import { SentFile } from './sent-file.tsx';
 
 export interface FileRowProps {
   readonly file: OutputOf<'files.list'>['files'][number];
+
+  // what a module marks it with, such as: Sent to you
+  readonly mark: string | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -35,6 +38,7 @@ export function FileRow(props: FileRowProps): ReactNode {
         {formatFileSize(file.bytes)} · saved <ShownTime atMs={file.savedAtMs} />
       </span>
       <FileOrigins file={file} />
+      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
       {open === 'file' ? <SentFile file={file.file} /> : null}
       {open === 'forget' ? (
         <ForgetConfirmation

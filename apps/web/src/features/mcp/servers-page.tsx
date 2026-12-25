@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ServerForm } from './server-form.tsx';
@@ -24,7 +24,7 @@ export function ServersPage(): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading the servers…</p> : null}
       {read.isError ? (
         <p role="alert">
-          The servers did not load. {describeCallError(read.error)}{' '}
+          The servers did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

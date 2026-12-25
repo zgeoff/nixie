@@ -48,33 +48,38 @@ export async function discoverSite(
   const issuer = described?.authorization_servers[0];
 
   if (described === undefined || issuer === undefined) {
-    throw new SendRefusedError('the server does not say where to sign in');
+    throw buildRefusal('the server does not say where to sign in');
   }
 
   if (toPlainAddress(described.resource) !== toPlainAddress(server.href)) {
-    throw new SendRefusedError('the server describes another address than its own');
+    throw buildRefusal('the server describes another address than its own');
   }
 
   return discoverEndpoints(parseAddress(issuer), fetchFrom);
 }
-
-// nixie keeps the addresses, so a site can't fill the log with long ones.
-const MAX_ADDRESS_CHARS = 2048;
 
 // Every request and every later step uses the address that this returns.
 function parseAddress(text: string): URL {
   const url = URL.parse(text);
 
   if (url?.protocol !== 'https:' || url.username !== '' || url.password !== '') {
-    throw new SendRefusedError('an address that a sign-in needs is not https');
+    throw buildRefusal('an address that a sign-in needs is not https');
   }
 
   if (url.href.length > MAX_ADDRESS_CHARS) {
-    throw new SendRefusedError('an address that a sign-in needs is too long');
+    throw buildRefusal('an address that a sign-in needs is too long');
   }
 
   return url;
 }
+
+// Looking for the site only reads, so nothing changed whatever stopped it.
+function buildRefusal(reason: string): SendRefusedError {
+  return new SendRefusedError(reason, { changed: 'nothing' });
+}
+
+// nixie keeps the addresses, so a site can't fill the log with long ones.
+const MAX_ADDRESS_CHARS = 2048;
 
 function buildWellKnown(url: URL, name: string): string {
   const path = url.pathname === '/' ? '' : url.pathname;
@@ -126,18 +131,16 @@ async function discoverEndpoints(issuer: URL, fetchFrom: SiteFetch): Promise<Sig
   const site = siteSchema.safeParse(body).data;
 
   if (site === undefined) {
-    throw new SendRefusedError('the sign-in site does not describe itself');
+    throw buildRefusal('the sign-in site does not describe itself');
   }
 
   // A site that spoke for another issuer would be handed the codes of that one.
   if (toPlainAddress(site.issuer) !== toPlainAddress(issuer.href)) {
-    throw new SendRefusedError('the sign-in site gives another name than the server does');
+    throw buildRefusal('the sign-in site gives another name than the server does');
   }
 
   if (site.code_challenge_methods_supported?.includes('S256') !== true) {
-    throw new SendRefusedError(
-      'the sign-in site does not offer PKCE with S256, which keeps a code safe',
-    );
+    throw buildRefusal('the sign-in site does not offer PKCE with S256, which keeps a code safe');
   }
 
   const revokeURL = site.revocation_endpoint;

@@ -7,6 +7,7 @@ import type { RuleBody } from '../types.ts';
 async function setupTest() {
   const rules = createRules({
     maxMandateHours: 24,
+    grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',
@@ -15,7 +16,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

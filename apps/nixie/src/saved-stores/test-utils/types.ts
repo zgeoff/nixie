@@ -61,7 +61,7 @@ export interface StoryNixie {
 
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
-  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+  readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
   // Takes what a sign-in site sent the browser back with, as the web server does.
   readonly finishSignIn: FinishSignIn;

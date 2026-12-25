@@ -58,6 +58,7 @@ export async function resolveOpening(
 function buildRefusal(name: string): Error {
   return new SendRefusedError(
     `${name} opens only for a send attempt, or a finished action of its own feature, whose impact says contacts: 'any'`,
+    { changed: 'nothing' },
   );
 }
 

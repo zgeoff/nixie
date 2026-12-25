@@ -50,8 +50,8 @@ export function createMCP(options: MCPOptions) {
 
     // A forget would leave the sign-in behind, so a server is disconnected instead.
     subjects: {
-      server: { shortIDPrefix: SERVER_SHORT_ID_PREFIX, neverForgotten: true },
-      listing: { shortIDPrefix: 'mls', neverForgotten: true },
+      server: { shortIDPrefix: SERVER_SHORT_ID_PREFIX, forget: 'never' },
+      listing: { shortIDPrefix: 'mls', forget: 'never' },
     },
     migrations: [],
     uses: {

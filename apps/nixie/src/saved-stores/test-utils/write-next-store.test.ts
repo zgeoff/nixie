@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REMINDERS_STORY } from './reminders-story.ts';
@@ -70,20 +70,21 @@ test('it saves the store on the next try when a save failed', async () => {
 
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
-  // A folder that takes no new file makes the save fail.
-  await chmod(ctx.folder, 0o500);
+  // A part named inside a folder that does not exist makes the save fail, for root too, whom a
+  // read-only folder does not stop.
+  const misplaced = [{ ...REMINDERS_STORY, name: 'missing/reminders' }];
 
   // Under expect().rejects, Bun runs no setImmediate, which the story waits on.
-  const failed = await writeNextStore({ folder: ctx.folder, parts, isFirst: false }).catch(
-    (error: unknown) => error,
-  );
-
-  await chmod(ctx.folder, 0o700);
+  const failed = await writeNextStore({
+    folder: ctx.folder,
+    parts: misplaced,
+    isFirst: false,
+  }).catch((error: unknown) => error);
 
   const retried = await writeNextStore({ folder: ctx.folder, parts, isFirst: false });
 
   expect({ failed, retried }).toStrictEqual({
-    failed: expect.objectContaining({ code: 'EACCES' }),
+    failed: expect.objectContaining({ code: 'ENOENT' }),
     retried: { kind: 'save', store: '0002', parts: ['reminders'], lines: expect.any(Array) },
   });
 });

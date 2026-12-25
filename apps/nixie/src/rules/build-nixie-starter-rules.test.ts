@@ -88,11 +88,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'notebook.link'
         | 'notebook.forget'
         | 'reminders.cancel'
+        | 'reminders.skip'
+        | 'reminders.snooze'
         | 'skills.retire'
         | 'memory.forget'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
-        | 'rules.grant-task',
+        | 'rules.grant',
       input: unknown,
     ) =>
       nixie.host
@@ -142,9 +144,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     setReminder: async (text: string) => {
       const set = await nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], { cause })
-        .act('reminders.set', { text, dueAtMs: Date.now() + 3_600_000 });
+        .act('reminders.set', {
+          name: 'Garden',
+          note: text,
+          when: { at: Date.now() + 3_600_000 },
+        });
 
-      invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+      invariant(set.kind === 'done', 'the reminder is set');
 
       return set.value.reminderID;
     },
@@ -336,7 +342,10 @@ test.each(['conversation', 'tasks/gardenrun1'])(
     const ctx = await setupTest();
     const ran = await ctx.runCode(threadID, 'echo sprouted');
 
-    expect(ran).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'sprouted\n' } });
+    expect(ran).toMatchObject({
+      kind: 'done',
+      value: { kind: 'ran', stdout: { text: 'sprouted\n' } },
+    });
   },
 );
 
@@ -580,7 +589,7 @@ test('it asks you before the assistant writes a task the rules it needs, under y
   const rule = await ctx.writeRule({
     name: 'grant away',
     ruling: 'allow',
-    effects: ['rules.grant-task'],
+    effects: ['rules.grant'],
   });
 
   invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
@@ -592,7 +601,10 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     actions: ['notebook_forget'],
   });
 
-  const granted = await ctx.actAsAssistant('rules.grant-task', { taskID: created.taskID });
+  const granted = await ctx.actAsAssistant('rules.grant', {
+    subject: { type: 'tasks.task', id: created.taskID },
+  });
+
   const questions = await ctx.readQuestions('open');
 
   expect({ rules: created.rules, granted: granted.kind, questions }).toStrictEqual({
@@ -600,7 +612,7 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     granted: 'asked',
     questions: expect.objectContaining({
       kind: 'done',
-      value: [expect.objectContaining({ operation: 'rules.grant-task' })],
+      value: [expect.objectContaining({ operation: 'rules.grant' })],
     }),
   });
 });
@@ -642,7 +654,7 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
       kind: 'done',
       actionID: expect.any(String),
       value: { kind: 'applied', name: 'garden', version: expect.any(String) },
-      sources: [],
+      sources: [{ type: 'skills.skill', id: expect.any(String) }],
       changed: expect.any(String),
     },
     retired: {
@@ -795,11 +807,11 @@ test.each<RulingRow>([
     credits: ['allow-undoable-changes'],
   },
   {
-    operation: 'reminders.reschedule',
+    operation: 'reminders.edit',
     changesData: true,
     undoable: true,
     kind: 'allow',
-    text: 'the rule allow-undoable-changes allows reminders.reschedule (A change that stays inside nixie and can be undone never asks.)',
+    text: 'the rule allow-undoable-changes allows reminders.edit (A change that stays inside nixie and can be undone never asks.)',
     credits: ['allow-undoable-changes'],
   },
   {
@@ -807,7 +819,23 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+    text: "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+    credits: ['allow-reminder-cancel'],
+  },
+  {
+    operation: 'reminders.skip',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: "the rule allow-reminder-cancel allows reminders.skip (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+    credits: ['allow-reminder-cancel'],
+  },
+  {
+    operation: 'reminders.snooze',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: "the rule allow-reminder-cancel allows reminders.snooze (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
     credits: ['allow-reminder-cancel'],
   },
   {
@@ -906,8 +934,8 @@ test('it retires a skill of the assistant without asking, though that cannot be 
   expect(retired).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { kind: 'retired', name: 'garden' },
-    sources: [],
+    value: { name: 'garden', retired: true },
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
     changed: 'garden',
   });
 });
@@ -1092,10 +1120,10 @@ test('it cancels a reminder of the assistant in the conversation without asking,
     cancelled,
     reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
   }).toMatchObject({
-    cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+    cancelled: { kind: 'done', value: { reminderID: expect.any(String) } },
     reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
     ],
   });
 });
@@ -1118,12 +1146,12 @@ test('it cancels a reminder in a task it runs without asking, and its record say
       {
         name: 'reminders_cancel',
         isError: false,
-        text: expect.stringContaining('"kind":"cancelled"'),
+        text: expect.stringContaining('"reminderID":"rem_'),
       },
     ],
     reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
     ],
   });
 });

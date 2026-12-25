@@ -71,6 +71,8 @@ export function buildFindSignIn(
         widensAccess: false,
         destinations: [],
         contacts: server === null ? [] : [toServerContact(server.address)],
+        uses: server === null ? [] : [{ type: SERVER_SUBJECT_TYPE, id: server.id }],
+        price: 0,
       };
     },
     describe: (input) => ({
@@ -113,6 +115,7 @@ export function buildFindSignIn(
                   if (ruling.kind !== 'allow') {
                     throw new SendRefusedError(
                       `your rules keep nixie from the sign-in site ${url.host}`,
+                      { changed: 'nothing' },
                     );
                   }
                 }
@@ -128,7 +131,7 @@ export function buildFindSignIn(
 
         // Asking changes nothing, so a site that wasn't found is a plain failure whatever broke.
         if (found.status === 'rejected') {
-          throw new SendRefusedError(toReason(found.reason));
+          throw new SendRefusedError(toReason(found.reason), { changed: 'nothing' });
         }
 
         return found.value;
@@ -159,6 +162,7 @@ async function writeSite(
     kind: MCP_KINDS.signInFound,
     subject: { type: SERVER_SUBJECT_TYPE, id: intent.id },
     payload: { site: { ...site } },
+    copies: [],
   });
 
   return done({ site: new URL(site.authorizeURL).host });

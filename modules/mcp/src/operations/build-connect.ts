@@ -110,6 +110,7 @@ export function buildConnect(
           before === null
             ? tx.newSubject(SERVER_SUBJECT_TYPE)
             : { type: SERVER_SUBJECT_TYPE, id: before.id },
+        copies: [],
         payload: {
           name: input.server,
           about: input.about ?? null,

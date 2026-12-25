@@ -48,15 +48,28 @@ export function v1Definitions(options: V1DefinitionsOptions): FeatureImporter {
 
       return runDefinitionsImport(plan, target);
     },
-    convert: (_source, session) => runConversion(options, session),
+    convert: async (source, session) => {
+      const plan = await readPlan(source, options);
+
+      return runConversion(options, plan, session);
+    },
     verify: async (source, target) => {
       const plan = await readPlan(source, options);
 
-      const staged = await target.read((tx, log) =>
-        readStagedSkills(tx, log, target.actors.assistantID),
+      const staged = await target.read(async (tx, log) => ({
+        written: await readStagedSkills(tx, log, target.actors.assistantID),
+        owned: await readStagedSkills(tx, log, target.actors.ownerID),
+      }));
+
+      // The conversion writes the owner's other skills, so the rows of those aren't strays.
+      const behind = staged.owned.filter((row) =>
+        plan.stoodInFor.some((skill) => skill.name === row.name),
       );
 
-      return collectSkillMismatches(plan.skills, staged);
+      return [
+        ...collectSkillMismatches(plan.skills, staged.written),
+        ...collectSkillMismatches(plan.stoodInFor, behind),
+      ];
     },
   };
 }
@@ -78,6 +91,8 @@ async function readPlan(source: V1Source, options: V1DefinitionsOptions): Promis
 
     return {
       skills: [],
+      stoodInFor: [],
+      uncovered: [],
       refusals: [
         {
           code: 'source-damaged',
@@ -104,18 +119,25 @@ async function runDefinitionsImport(
   const result = await target.write(async (tx, log) => {
     const newShortID = await mintImportShortIDs(tx, log, {
       prefix: SKILL_SHORT_ID_PREFIX,
-      count: plan.skills.length,
+      count: plan.stoodInFor.length + plan.skills.length,
       ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
     });
 
-    const records = plan.skills.flatMap((skill) =>
-      buildSkillRecords(skill, {
-        assistantID: target.actors.assistantID,
-        eventIDOf: (sequence) => target.eventIDOf(sequence),
-        newID: () => crypto.randomUUID(),
-        newShortID,
-      }),
-    );
+    const identity = {
+      ownerID: target.actors.ownerID,
+      eventIDOf: (sequence: number) => target.eventIDOf(sequence),
+      newID: () => crypto.randomUUID(),
+      newShortID,
+    };
+
+    const records = [
+      ...plan.stoodInFor.flatMap((skill) =>
+        buildSkillRecords(skill, { ...identity, writerID: target.actors.ownerID }),
+      ),
+      ...plan.skills.flatMap((skill) =>
+        buildSkillRecords(skill, { ...identity, writerID: target.actors.assistantID }),
+      ),
+    ];
 
     return importEvents(tx, log, records);
   });
@@ -138,8 +160,11 @@ async function runDefinitionsImport(
 
 async function runConversion(
   options: V1DefinitionsOptions,
+  definitions: DefinitionsPlan,
   session: ConversionSession,
 ): Promise<ConversionReport> {
+  const imported = new Set(definitions.stoodInFor.map((skill) => skill.name));
+
   const folder = await readDefinitionsFolder(options.definitionsDir);
 
   if (folder.kind === 'unreadable') {
@@ -161,12 +186,13 @@ async function runConversion(
       ? collectConversionPlan(folder.files)
       : { acts: [], unrepresentable: [] };
 
-  const outcomes = await runActs(plan.acts, session);
+  const outcomes = await runActs(plan.acts, imported, session);
 
   return {
     applied: outcomes.flatMap((outcome) => (outcome.bucket === 'applied' ? [outcome.item] : [])),
     pending: outcomes.flatMap((outcome) => (outcome.bucket === 'pending' ? [outcome.item] : [])),
     unrepresentable: [
+      ...definitions.uncovered,
       ...plan.unrepresentable,
       ...outcomes.flatMap((outcome) =>
         outcome.bucket === 'unrepresentable' ? [outcome.item] : [],
@@ -175,14 +201,21 @@ async function runConversion(
   };
 }
 
-// One act at a time, in plan order, so each later act sees what the earlier ones wrote.
+// One act at a time, in plan order, so each later act sees what the earlier ones wrote. A skill that the
+// import already wrote as history needs no act.
 async function runActs(
   acts: readonly ConversionAct[],
+  imported: ReadonlySet<string>,
   session: ConversionSession,
 ): Promise<readonly ConversionOutcome[]> {
   const outcomes: ConversionOutcome[] = [];
 
   for (const act of acts) {
+    if (act.operation === 'skills.write' && imported.has(act.input.name)) {
+      outcomes.push({ bucket: 'applied', item: { what: act.what, detail: 'converted' } });
+      continue;
+    }
+
     const result = await session.act('owner', act.operation, act.input);
 
     outcomes.push(pickConversionOutcome(act.what, result));
@@ -191,12 +224,12 @@ async function runActs(
   return outcomes;
 }
 
-// Each skill in the assistant's layer, from the log: its name and content hash from its latest
+// Each skill that one actor wrote first, from the log: its name and content hash from its latest
 // body, and whether its last retire or restore left it retired.
 async function readStagedSkills(
   tx: ReadTransaction,
   log: EventLog,
-  assistantID: string,
+  writerID: string,
 ): Promise<readonly StagedSkillRow[]> {
   const events = await readSkillEvents(tx, log);
 
@@ -204,7 +237,7 @@ async function readStagedSkills(
   const rows: StagedSkillRow[] = [];
 
   for (const itemEvents of items.values()) {
-    if (itemEvents[0]?.actorID !== assistantID) {
+    if (itemEvents[0]?.actorID !== writerID) {
       continue;
     }
 

@@ -95,7 +95,11 @@ function pickTapRuling(consent: ConsentOptions, input: PolicyInput, press: Press
   return {
     kind: 'deny',
     canRetry: true,
-    reason: { text: `it needs a ${level} passkey tap`, credits: [], detail: { level } },
+    reason: {
+      text: `it needs a ${level === 'recent' ? 'recent' : 'fresh'} passkey tap`,
+      credits: [],
+      detail: { level },
+    },
   };
 }
 

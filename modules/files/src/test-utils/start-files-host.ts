@@ -258,7 +258,7 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
 function createAttic() {
   const kit = defineFeature<object>()({
     name: 'attic',
-    subjects: { box: { shortIDPrefix: 'box' } },
+    subjects: { box: { shortIDPrefix: 'box', forget: 'plain' } },
     migrations: [],
     uses: { files: createFilesUse() },
   });

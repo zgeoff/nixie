@@ -5,7 +5,7 @@ import type { StoryNixie } from './types.ts';
 
 interface NewPasskey {
   readonly clientActionID: string;
-  readonly by: Parameters<ReturnType<StoryNixie['signedIn']>['passkeys']['begin']>[0]['by'];
+  readonly by: Parameters<ReturnType<StoryNixie['devices']>['passkeys']['begin']>[0]['by'];
   readonly endsOthers?: true;
 }
 
@@ -20,7 +20,7 @@ export async function addStoryPasskey(
   sessionID: string,
   added: NewPasskey,
 ): Promise<StoryPasskey> {
-  const begun = await nixie.signedIn().passkeys.begin({
+  const begun = await nixie.devices().passkeys.begin({
     sessionID,
     by: added.by,
     endsOthers: added.endsOthers === true,
@@ -30,7 +30,7 @@ export async function addStoryPasskey(
 
   const authenticator = await createTestAuthenticator();
 
-  const finished = await nixie.signedIn().passkeys.finish({
+  const finished = await nixie.devices().passkeys.finish({
     sessionID,
     clientActionID: added.clientActionID,
     response: await authenticator.register(begun.options),

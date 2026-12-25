@@ -7,6 +7,7 @@ import { toServerContact } from '../address/to-server-contact.ts';
 import { addLeftOutLine } from '../call/add-left-out-line.ts';
 import type { Picture } from '../call/build-reply.ts';
 import type { PictureType } from '../call/pick-picture-type.ts';
+import { SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { withLimit } from '../limit/with-limit.ts';
 import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { buildServerLine } from '../servers/build-server-line.ts';
@@ -141,6 +142,7 @@ function buildTool(
         if (intent.version !== version) {
           throw new SendRefusedError(
             `${server.name}.${tool.name} changed since this call was made, so make it again`,
+            { changed: 'nothing' },
           );
         }
 
@@ -215,6 +217,11 @@ function buildFacts(server: ConnectedServer, tool: ListedTool, version: string) 
       // The server alone, so one rule for it covers the call. A block of its site catches the contact.
       destinations: [{ kind: 'server', id: server.name }],
       contacts: [toServerContact(server.address)],
+      uses: [{ type: SERVER_SUBJECT_TYPE, id: server.id }],
+
+      // A server never says what a call costs, so no limit on spending holds for one. null would ask
+      // about every call, also under a rule that allows the server.
+      price: 0,
     }),
     describe: (input: JsonObject) => ({
       sentence: `Run ${tool.name} on ${server.name}`,

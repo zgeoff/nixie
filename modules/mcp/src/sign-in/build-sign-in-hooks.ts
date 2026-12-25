@@ -25,6 +25,7 @@ export function buildSignInHooks(
         kind: MCP_KINDS.signedIn,
         subject: { type: SERVER_SUBJECT_TYPE, id: found.id },
         payload: { tokenRef: signedIn.ref, actionID: begun.actionID },
+        copies: [],
       });
     },
 

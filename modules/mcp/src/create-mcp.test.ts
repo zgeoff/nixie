@@ -1,12 +1,20 @@
 import { expect, test } from 'bun:test';
+import type { PolicyInput } from '@heynixie/kernel';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { startOrchardHost } from './test-utils/start-orchard-host.ts';
 import { withSignInSites } from './test-utils/with-sign-in-sites.ts';
 
 async function setupTest() {
   const requests: string[] = [];
+  const judged: PolicyInput[] = [];
 
   const ctx = await startOrchardHost({
+    policy: (_wired, input) => {
+      judged.push(input);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'as the test says', credits: [] } });
+    },
+
     // The slow server sends no reply until the request is given up, the strict one refuses every token,
     // and the broken one answers with an error. Any other lists one tool.
     findSite: withSignInSites((hostname) => () => {
@@ -36,6 +44,7 @@ async function setupTest() {
 
   return {
     you,
+    judged,
 
     // The server that each request went to, in order.
     requests,
@@ -53,6 +62,17 @@ async function setupTest() {
     advance: ctx.advance,
   };
 }
+
+test('it tells the rules which connected server a tool uses', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('ready');
+  await ctx.you.actByName('ready.dig', {});
+
+  expect(ctx.judged.find((input) => input.operation === 'ready.dig')?.impact.uses).toStrictEqual([
+    { type: 'mcp.server', id: expect.any(String) },
+  ]);
+});
 
 test('it lists a server at once while another that was connected before it stays silent', async () => {
   const ctx = await setupTest();

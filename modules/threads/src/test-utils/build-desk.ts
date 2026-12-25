@@ -104,9 +104,9 @@ export function buildDesk(options: DeskOptions) {
   const kit = defineFeature<DeskTables>()({
     name: 'desk',
     subjects: {
-      run: { shortIDPrefix: 'drn' },
-      record: { shortIDPrefix: 'rec' },
-      session: { shortIDPrefix: 'ses' },
+      run: { shortIDPrefix: 'drn', forget: 'plain' },
+      record: { shortIDPrefix: 'rec', forget: 'plain' },
+      session: { shortIDPrefix: 'ses', forget: 'plain' },
     },
     migrations: [
       {

@@ -45,7 +45,7 @@ const DESCRIPTION = [
   'Its report reaches you as a message after this turn.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
+  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant with the taskID to offer the rules on one card.',
   'To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.',
 ].join(' ');
 
@@ -89,13 +89,11 @@ export function buildCreateTask(
         { label: 'Tools', value: await readToolsShown(tx, input) },
         ...(input.when === undefined
           ? []
-          : [
-              { label: 'Starts on', value: `${input.when.on} ${JSON.stringify(input.when.match)}` },
-            ]),
+          : [{ label: 'Starts on', value: await readStartWords(tx, parts, input.when) }]),
       ],
     }),
     expiresAtMs: (input) =>
-      input.when === undefined ? null : parts.waits.pickTooLateAtMs(input.when),
+      input.when === undefined ? null : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
       const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
 
@@ -155,6 +153,18 @@ async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): P
   return actions?.join(', ') ?? 'Everything a task may use';
 }
 
+// What starts the task, in the words of the feature that offers the trigger, or as it is asked for when
+// the feature has none.
+async function readStartWords(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  when: NonNullable<CreateTaskInput['when']>,
+): Promise<string> {
+  const described = await parts.waits.describe(tx.wired, when);
+
+  return described ?? `${when.on} ${JSON.stringify(when.match)}`;
+}
+
 async function writeCreated(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -180,6 +190,7 @@ async function writeCreated(
       },
       limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
     },
+    copies: [],
     payload: { name: input.name, brief: input.brief },
   });
 
@@ -209,7 +220,7 @@ async function writeWait(
     cause: tx.action.cause,
     onlyUses: tx.action.onlyUses,
     copies: [subject],
-    ...pickWaitOperations(parseActions(task.actions), input.when.on),
+    ...pickWaitOperations(parseActions(task.actions), input.when.on, parts.options.time),
   });
 
   if (set.kind === 'refused') {
@@ -259,17 +270,19 @@ async function readRules(
 ): Promise<CreateTaskOutput['rules']> {
   const rules = parts.options.rules;
 
-  if (rules === undefined || task.actions === null) {
+  if (rules === null || task.actions === null) {
     return null;
   }
 
-  const grant = await readTaskGrant(tx, parts, task.task_id);
+  const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id } as const;
+
+  const grant = await readTaskGrant(tx, parts, subject);
 
   if (grant?.runsAgain !== true) {
     return null;
   }
 
-  const proposal = await rules.readProposal(tx.wired, grant);
+  const proposal = await rules.readProposal(tx.wired, subject, grant);
 
   return proposal.changes.length === 0
     ? null

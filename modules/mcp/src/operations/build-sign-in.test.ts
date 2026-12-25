@@ -243,6 +243,7 @@ test('it lists the tools of an imported server after a sign-in when a rule asks 
       kind: MCP_KINDS.connected,
       subject: { type: SERVER_SUBJECT_TYPE, id: 'server-9' },
       payload: content.payload,
+      copies: [],
     }),
   );
 

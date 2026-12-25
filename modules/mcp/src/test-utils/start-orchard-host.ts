@@ -305,7 +305,7 @@ interface YardScope extends Scope {
 function createYard(steps: string[]) {
   const kit = defineFeature<object>()({
     name: 'yard',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
     uses: {
       work: threads.runners.use<YardScope>({
