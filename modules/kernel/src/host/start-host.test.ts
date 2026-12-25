@@ -281,7 +281,7 @@ test('#act gives prepare who asks for the action, and its cause', async () => {
   await ctx.capability(['garden.plant'], { cause }).act('garden.plant', { name: 'north' });
 
   expect(ctx.preparedFor).toStrictEqual([
-    { actor: { id: 'owner', label: 'Owner' }, cause, onlyUses: [], holds: expect.any(Function) },
+    { actor: { id: 'owner', label: 'Owner' }, cause, onlyUses: [], mayUse: expect.any(Function) },
   ]);
 });
 

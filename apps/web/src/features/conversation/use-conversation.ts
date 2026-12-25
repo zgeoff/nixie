@@ -6,10 +6,10 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
-import { conversationThreadID } from './constants.ts';
 import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -182,7 +182,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
-        } else if (event.kind === 'preview' && event.preview.threadID === conversationThreadID) {
+        } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
           apply({ kind: 'preview', preview: event.preview });
         }
       }),

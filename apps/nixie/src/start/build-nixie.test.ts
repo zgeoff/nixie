@@ -101,7 +101,7 @@ function setupTest() {
         features: [nixie.built.ruling.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
-        services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
+        services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
         policy: nixie.plan.policy,
         actors: Object.values(actors),
       });
@@ -131,7 +131,7 @@ test('it installs the feature of each name in the lists of what asks, so a missp
     ...consent.alwaysAsk,
     ...consent.neverStanding,
     ...consent.neverAsk,
-    ...consent.neverNamed,
+    ...consent.leftOutOfOfferedRules,
     ...Object.keys(consent.tapLevels),
     ...Object.keys(consent.questionLimitByOperationMs ?? {}),
     ...consent.widenByRule.flatMap((entry) => entry.operations),

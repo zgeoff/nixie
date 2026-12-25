@@ -41,5 +41,5 @@ export type {
 } from './sign-in/types.ts';
 
 export type { KeptImport } from './import/types.ts';
-export type { PasswordRules, Sites } from './types.ts';
+export type { PasswordLimits, Sites } from './types.ts';
 export type { FillPage, FillReport, FoundPage, OpenedFill } from './use/types.ts';

@@ -61,7 +61,7 @@ export function buildNixieFeatures(
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors, readerTokenDigests.length > 0),
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
@@ -77,8 +77,8 @@ export function buildNixieFeatures(
 
   const vault: Vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });
@@ -87,7 +87,7 @@ export function buildNixieFeatures(
     alsoKnown: parts.mountedSecrets ?? new Set(),
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: origin === null ? null : buildSignInReturnURL(origin),
     },
@@ -123,7 +123,7 @@ export function buildNixieFeatures(
     waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
     consent: buildNixieConsent(
       actors,
-      { canTap: origin !== null, isPresent: signedIn.isPresent },
+      { canTap: origin !== null, isPresent: devices.isPresent },
       ruleSettings.lapseDays,
     ),
     readZone,
@@ -174,7 +174,7 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
-    readDeviceName: signedIn.readDeviceName,
+    readDeviceName: devices.readDeviceName,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -220,7 +220,7 @@ export function buildNixieFeatures(
 
   return {
     ports,
-    signedIn,
+    devices,
     secretsService,
     vault,
     log,
@@ -244,7 +244,7 @@ export function buildNixieFeatures(
       ...assistant.features,
     ] as const,
     services: [
-      signedIn,
+      devices,
       ...own.services,
       searching,
       files,

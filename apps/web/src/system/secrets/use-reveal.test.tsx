@@ -43,7 +43,11 @@ test('it asks nixie anew at each press', async () => {
 test('it is idle again once you close the passkey sheet', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('secrets.reveal', { kind: 'needs-tap', level: 'fresh', hasPasskey: true });
+  ctx.stub.updateResult('secrets.reveal', {
+    kind: 'needs-tap',
+    level: 'every-time',
+    hasPasskey: true,
+  });
 
   const ended = await act(() => ctx.hook.result.current.run({ ref: 'secret-1' }));
 

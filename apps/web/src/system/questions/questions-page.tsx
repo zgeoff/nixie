@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { IdleAnswer } from './approve-routine.tsx';
@@ -142,7 +142,7 @@ export function QuestionsPage(): ReactNode {
       ) : null}
       {page.error === null ? null : (
         <p role="alert">
-          What waits for you did not load. {describeCallError(page.error)}{' '}
+          What waits for you did not load. {describeRequestError(page.error)}{' '}
           <button className={pageStyles.button} onClick={page.readAgain} type="button">
             Load it again
           </button>

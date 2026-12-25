@@ -15,12 +15,12 @@ interface EndWait {
 // Waits until whatever a session has open must close. A wait that fails can miss a lock, so it counts
 // as one, and signs nobody out.
 export async function waitForEnd(
-  ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'log' | 'signIn'>,
   wait: EndWait,
   signal: AbortSignal,
 ): Promise<void> {
   try {
-    await ports.signedIn.waitForClose({
+    await ports.signIn.waitForClose({
       sessionID: wait.sessionID,
       until: wait.until,
       signal,

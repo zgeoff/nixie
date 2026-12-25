@@ -54,10 +54,10 @@ export async function startDeskHost(settings: DeskOptions = {}) {
         alwaysAsk: [],
         neverAsk: [],
         neverStanding: [],
-        neverNamed: [],
+        leftOutOfOfferedRules: [],
         tapLevels: 'none',
         isPresent: (presence, level) =>
-          presence.evidence === 'fresh' || presence.evidence === level,
+          presence.evidence === 'every-time' || presence.evidence === level,
         latestWordWins: true,
         questionLimitMs: 72 * 60 * 60 * 1000,
         ...options.consent,

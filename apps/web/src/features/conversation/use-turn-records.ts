@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { conversationThreadID } from './constants.ts';
 import { findRefusedAction } from './find-refused-action.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
 import { shouldReadRefusal } from './should-read-refusal.ts';
@@ -29,7 +29,7 @@ export function useTurnRecords(): TurnRecords {
   const feed = useLiveFeed();
 
   const transcript = useQuery({
-    ...buildOperationQuery(nixie, 'agent.transcript', { threadID: conversationThreadID }),
+    ...buildOperationQuery(nixie, 'agent.transcript', { threadID: CONVERSATION_THREAD_ID }),
     refetchOnWindowFocus: false,
   });
 

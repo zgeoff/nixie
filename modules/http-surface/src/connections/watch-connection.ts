@@ -15,7 +15,7 @@ interface Watched {
 // Ends a connection whose client went silent, or whose session went unused for too long, which
 // nothing tells of as it happens. Returns once the connection has ended.
 export async function watchConnection(
-  ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signIn'>,
   life: ConnectionLife,
   watched: Watched,
 ): Promise<void> {
@@ -60,7 +60,7 @@ async function pingUntilSilent(
 }
 
 async function recheckUntilEnded(
-  ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'clock' | 'log' | 'sessionRecheckMs' | 'signIn'>,
   life: ConnectionLife,
   watched: Watched,
 ): Promise<void> {

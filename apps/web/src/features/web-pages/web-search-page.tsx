@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { RemoveKeyControl } from './remove-key-control.tsx';
@@ -20,7 +20,7 @@ export function WebSearchPage(): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading the search key…</p> : null}
       {read.isError ? (
         <p role="alert">
-          The search key did not load. {describeCallError(read.error)}{' '}
+          The search key did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

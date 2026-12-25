@@ -6,7 +6,7 @@ import { NoAnswerError } from '../act/no-answer-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { formatAnswer } from './format-answer.ts';
@@ -64,7 +64,7 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
 
           props.onSettled(question, { kind: 'answered', answer, choice: 'approve' });
         } catch (error) {
-          markIdle(question, describeCallError(error));
+          markIdle(question, describeRequestError(error));
 
           props.onSettled(question, { kind: 'failed' });
 

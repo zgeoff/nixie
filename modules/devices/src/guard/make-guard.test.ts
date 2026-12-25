@@ -15,7 +15,7 @@ async function setupTest() {
   const owner = { id: 'owner', label: 'Owner' };
   const helper = { id: 'helper', label: 'Helper' };
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: [{ name: 'app', actor: owner }],
     origin: 'https://nixie.example',
     transport: 'http',
@@ -94,7 +94,7 @@ async function setupTest() {
     const isRefused =
       garden.takesTap &&
       (isJudged || isAnswered) &&
-      (given === null || !signedIn.isPresent(given, 'recent'));
+      (given === null || !devices.isPresent(given, 'recent'));
 
     if (isRefused) {
       return Promise.resolve({
@@ -115,7 +115,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [feature],
-    services: [signedIn],
+    services: [devices],
     actors: [owner, helper],
     workers: 'running',
     network: net.network,
@@ -135,12 +135,12 @@ async function setupTest() {
   const tap = async (sessionID: string, authenticator: TestAuthenticator) => {
     const purpose = { kind: 'act', operation: 'garden.sow', inputDigest: 'digest' } as const;
 
-    const asked = await signedIn.taps.ask({ sessionID, purpose });
+    const asked = await devices.taps.ask({ sessionID, purpose });
 
     invariant(asked.kind === 'asked', 'a passkey can answer');
 
     const evidence = await authenticator.assert(asked.options);
-    const tapped = await signedIn.taps.verify({ sessionID, purpose, evidence });
+    const tapped = await devices.taps.verify({ sessionID, purpose, evidence });
 
     invariant(tapped.kind === 'tapped', 'the passkey answers');
 
@@ -156,7 +156,7 @@ async function setupTest() {
     signOutOnceChecked: async (sessionID: string): Promise<void> => {
       await answerChecked.promise;
 
-      await testHost.write(signedIn.owner, async (tx) => {
+      await testHost.write(devices.owner, async (tx) => {
         await tx.append({
           kind: 'devices.revoked',
           subject: { type: SESSION_SUBJECT_TYPE, id: sessionID },
@@ -178,7 +178,7 @@ async function setupTest() {
       testHost.clock.advance(durationMs);
     },
     addPasskey: async (sessionID: string) => {
-      const begun = await signedIn.passkeys.begin({
+      const begun = await devices.passkeys.begin({
         sessionID,
         by: { kind: 'sign-in-code' },
         endsOthers: false,
@@ -188,7 +188,7 @@ async function setupTest() {
 
       const authenticator = await createTestAuthenticator();
 
-      const added = await signedIn.passkeys.finish({
+      const added = await devices.passkeys.finish({
         sessionID,
         clientActionID: 'add-1',
         response: await authenticator.register(begun.options),
@@ -209,7 +209,7 @@ async function setupTest() {
 
       await tapped.settle(true);
 
-      const window = await signedIn.taps.readWindow(sessionID);
+      const window = await devices.taps.readWindow(sessionID);
 
       invariant(window !== null, 'the tap opened a window');
 
@@ -257,12 +257,12 @@ async function setupTest() {
       authenticator: TestAuthenticator,
       lockNumber: number,
     ): Promise<void> => {
-      const asked = await signedIn.taps.ask({ sessionID, purpose: { kind: 'unlock', lockNumber } });
+      const asked = await devices.taps.ask({ sessionID, purpose: { kind: 'unlock', lockNumber } });
 
       invariant(asked.kind === 'asked', 'a passkey can answer');
 
       const evidence = await authenticator.assert(asked.options);
-      const opened = await signedIn.unlock({ sessionID, lockNumber, evidence });
+      const opened = await devices.unlock({ sessionID, lockNumber, evidence });
 
       invariant(opened.kind === 'open', 'the passkey opens the browser');
     },

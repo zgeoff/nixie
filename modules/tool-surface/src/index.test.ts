@@ -118,7 +118,7 @@ async function setupTest() {
     scrubber: { scrubText: (text) => text, scanText: () => null },
     startsLoaded: 'all',
     surfaces: [createToolSurface()],
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
     ownerName,

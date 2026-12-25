@@ -235,7 +235,11 @@ test.each<[string, ActAnswer, string]>([
         kind: 'not-run',
         result: {
           kind: 'denied',
-          reason: { text: 'it needs a fresh passkey tap', credits: [], detail: { level: 'fresh' } },
+          reason: {
+            text: 'it needs a fresh passkey tap',
+            credits: [],
+            detail: { level: 'every-time' },
+          },
         },
       },
     },

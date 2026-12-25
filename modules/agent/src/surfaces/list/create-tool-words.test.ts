@@ -44,7 +44,7 @@ async function setupTest() {
     create: (toolWording: NonNullable<WordingOptions['toolWording']> = {}) =>
       createToolWords(
         {
-          findOperation: capability.findListing,
+          findListing: capability.findListing,
           log: (event, fields) => {
             logged.push([event, fields]);
           },

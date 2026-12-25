@@ -26,7 +26,7 @@ export async function readMovedTimer(
   tx: ReadTx<TimeScope>,
   ports: MovePorts,
   waitID: string,
-  by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>,
+  by: Pick<ActionOrigin, 'actor' | 'cause' | 'mayUse'>,
 ): Promise<MovedTimer> {
   if (!(await ports.mayStop(tx.wired, waitID, by))) {
     return {

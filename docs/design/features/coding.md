@@ -304,7 +304,7 @@ follows the session, it keeps the first and fails the second.
 follow: {
     everyMs: 1_000, // the next read opens as soon as one ends, and none while nothing is followed
   backOffMs: { first: 1_000, longest: 300_000 },
-  runsWhileHeld: 'paused', // the session works on, so its notes still come in
+  runsWhileHeld: 'only-a-pause', // the session works on, so its notes still come in
   wakesOn: { kinds: ['coding.bound'] },
   reaches: (tx) => readServiceReach(tx), // → [{ origin, within, coveredBy: connectedBy }]
   work: async (context) => {
