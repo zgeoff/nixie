@@ -116,8 +116,8 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     time: TIME_OPERATIONS, // the time feature's own names, which every task keeps
     // null in an app whose tasks offer no rules
     rules: {
-      offer: (wired, task, grant) =>
-        rules.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        rules.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: rules.takeBackGrant,
     },
   });

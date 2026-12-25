@@ -220,8 +220,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      offer: (wired, task, grant) =>
-        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined

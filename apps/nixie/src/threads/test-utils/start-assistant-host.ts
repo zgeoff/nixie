@@ -219,8 +219,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
       wakeLimit,
       rules: {
-        offer: (wired, task, grant) =>
-          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }),
+        offer: (wired, task, grant, cause) =>
+          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
         takeBack: rules.takeBackGrant,
       },
     });

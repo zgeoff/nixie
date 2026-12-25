@@ -152,7 +152,9 @@ interface Grant {
 
 // In the commit that writes the subject. The rules' worker then opens the card.
 // → { changes, mayStillAsk, refused, … } in words, or null when no card is due
-rules.offerGrant(wired, subject, grant);
+// The cause is what led to the offer, or left out. The card keeps it, so it opens in the conversation
+// that asked. When that was stopped before the card opens, the card opens with no cause.
+rules.offerGrant(wired, subject, grant, cause);
 rules.takeBackGrant(wired, subject); // the feature that owns the subject calls it as the subject ends
 
 // The log's place of the event that put the place on the list, or null when it isn't on it.
@@ -398,7 +400,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - Forgetting a rule always widens, an allow and a retired rule included. The feature declares it
   once for every rule, and a rule may be a deny.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
-  because access widens at that moment. The rules page is to show it.
+  because access widens at that moment. The rules page shows it.
 
 ### What arrives in the middle
 
@@ -467,7 +469,6 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   known".
 - **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
   has one yet.
-- **The end of an ask or a deny on the rules page.** nixie records it, and the page doesn't show it.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 

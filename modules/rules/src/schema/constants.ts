@@ -141,7 +141,8 @@ const testedImpactSchema = z.object({
     .describe("In dollars, the distribution's one currency; null when nixie has no rate."),
 });
 
-const causeSchema = z.array(subjectSchema);
+// What led to an action, from where it began.
+export const causeSchema = z.array(subjectSchema);
 
 const testedActionSchema = z.object({
   operation: z.string(),

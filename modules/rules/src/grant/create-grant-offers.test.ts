@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -24,6 +25,7 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  const stopBed = kit.port((tx, id: string) => tx.stopCause({ type: 'garden.bed', id }));
   const garden = kit.feature({ operations: { 'garden.sow': work, 'garden.dig': work } });
   const web = buildTestFetch({ moves: new Map(), contacted: [] });
   const subject = { type: 'tasks.task', id: 'tidy' };
@@ -115,11 +117,12 @@ async function setupTest() {
     runCards,
     answer,
     answerSeen,
-    offer: (grant: Grant) => {
+    offer: (grant: Grant, cause?: readonly SubjectRef[]) => {
       grants.set('tidy', grant);
 
-      return testHost.host.writePorts((wired) => rules.offerGrant(wired, subject, grant));
+      return testHost.host.writePorts((wired) => rules.offerGrant(wired, subject, grant, cause));
     },
+    stopBed: (id: string) => testHost.host.writePorts((wired) => stopBed(wired, id)),
     trim: (grant: Grant) =>
       testHost.host.writePorts((wired) => rules.trimGrant(wired, subject, grant)),
     writeRule: async (body: RuleBody) => {
@@ -169,6 +172,31 @@ test('it opens no card, then or later, when a rule of yours refuses it', async (
   const second = await ctx.runCards();
 
   expect({ first, second }).toStrictEqual({ first: [], second: [] });
+});
+
+test('it opens the card with what led to the offer as its cause', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer(ctx.first, [{ type: 'garden.bed', id: 'north' }]);
+
+  const cards = await ctx.runCards();
+
+  expect(cards.map((card) => card.cause)).toStrictEqual([[{ type: 'garden.bed', id: 'north' }]]);
+});
+
+test('it still opens the card, with no cause, once what led to the offer was stopped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer(ctx.first, [{ type: 'garden.bed', id: 'north' }]);
+  await ctx.stopBed('north');
+
+  const first = await ctx.runCards();
+  const second = await ctx.runCards();
+
+  expect({ causes: first.map((card) => card.cause), second }).toStrictEqual({
+    causes: [[]],
+    second: first,
+  });
 });
 
 test('it opens no other card by itself once one lapses', async () => {
