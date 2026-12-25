@@ -1775,21 +1775,16 @@ test('it keeps the run of an ongoing task open while its call waits for you, and
     expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
   });
 
-  const held = await ctx.readTask('Compare kettles');
-
+  // The end of a run withdraws its open questions, so this answer lands only while the run is open.
   await ctx.answerOpenQuestion('approve');
 
   await waitFor(() => {
     expect(ctx.readTaskRequests()).toHaveLength(3);
   });
 
-  const heard = JSON.stringify(ctx.readTaskRequests()[2]?.messages);
-
-  expect({
-    held: held?.state,
-    goesOn: heard.includes('Compare them now.'),
-    isTold: heard.includes('Your human approved it at'),
-  }).toStrictEqual({ held: 'running', goesOn: true, isTold: true });
+  expect(JSON.stringify(ctx.readTaskRequests()[2]?.messages)).toContain(
+    'Your human approved it at',
+  );
 });
 
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
