@@ -90,13 +90,13 @@ test('it sends a press that takes a tap again under its first ID, with the tap',
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
   };
 
   const ended = await ctx.press();
 
   expect({ ended, calls: ctx.stub.calls, asked: ctx.stub.askedTaps }).toStrictEqual({
-    ended: { kind: 'done', actionID: 'action-stub', value: { kind: 'cancelled' } },
+    ended: { kind: 'done', actionID: 'action-stub', value: { reminderID: 'reminder-1' } },
     calls: [
       {
         operation: 'reminders.cancel',
@@ -180,7 +180,7 @@ test('it takes you through adding a passkey first when nixie holds none, then fi
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
   };
 
   const ended = await ctx.press();
@@ -284,7 +284,7 @@ test('it offers what the module that opens locks picked, and sends the key it op
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
   };
 
   await ctx.press();

@@ -256,8 +256,8 @@
     {
       "what": "v1 and v2 name and describe the skill tools differently",
       "why": {
-        "kind": "feature",
-        "feature": "skills, until their port"
+        "kind": "step",
+        "step": "10c"
       },
       "parts": [
         {
@@ -306,21 +306,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
+          "digest": "d7d35471ee53",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
+          "digest": "23cf3b776ce3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_restore",
-          "digest": "b636328acf90",
+          "digest": "eaefbc14b9fc",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -670,10 +670,10 @@
       ]
     },
     {
-      "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
+      "what": "v1 and v2 name and describe the reminder tools differently",
       "why": {
-        "kind": "feature",
-        "feature": "reminders, until their port"
+        "kind": "choice",
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {
@@ -722,28 +722,42 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "a35940efa8b2",
+          "digest": "5c744e4ca75b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_list",
-          "digest": "12607b86f769",
+          "digest": "55864e2c526b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool reminders_reschedule",
-          "digest": "9af0cf42f1f5",
+          "part": "the tool reminders_edit",
+          "digest": "3dd555233afa",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_skip",
+          "digest": "3871a13fe677",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool reminders_snooze",
+          "digest": "5423c762eecf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_cancel",
-          "digest": "40bd0bbee89d",
+          "digest": "b0c2c9c5a083",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1000,8 +1014,8 @@
     {
       "what": "v1 and v2 take, answer and deliver a reminder differently",
       "why": {
-        "kind": "feature",
-        "feature": "reminders, until their port"
+        "kind": "choice",
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {
@@ -1022,14 +1036,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "42d7e81adfca",
+          "digest": "241d41092c86",
           "steps": [3]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "4104690c6557",
+          "digest": "7e85dbaa961c",
           "steps": [3]
         },
         {
@@ -1043,7 +1057,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "497c8776e2be",
+          "digest": "ec6722ac3a5d",
           "steps": [7]
         }
       ]
@@ -1151,27 +1165,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "5e26ebc2eb0f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool time_now",
           "digest": "72e0742da061",
           "steps": [6]
@@ -1180,28 +1173,42 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "a35940efa8b2",
+          "digest": "c255340d6e3b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_list",
-          "digest": "12607b86f769",
+          "digest": "55864e2c526b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool reminders_reschedule",
-          "digest": "9af0cf42f1f5",
+          "part": "the tool reminders_edit",
+          "digest": "3dd555233afa",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_skip",
+          "digest": "3871a13fe677",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_snooze",
+          "digest": "5423c762eecf",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_cancel",
-          "digest": "40bd0bbee89d",
+          "digest": "b0c2c9c5a083",
           "steps": [6]
         },
         {
@@ -1315,13 +1322,6 @@
           "part": "the tool log_read",
           "digest": "469ccecd5cf2",
           "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_restore",
-          "digest": "b636328acf90",
-          "steps": [6]
         }
       ]
     },
@@ -1420,7 +1420,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_postpone",
-          "digest": "02f15c319165",
+          "digest": "80603e5598af",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1471,7 +1471,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "cdcc59fae095",
+          "digest": "077cf186aca9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1492,7 +1492,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "a533e0357999",
+          "digest": "d272b0ced79f",
           "steps": [6]
         },
         {
@@ -1666,7 +1666,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "606fa09182b4",
+          "digest": "d4686155996e",
           "steps": [6]
         },
         {
@@ -1868,7 +1868,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "497c8776e2be",
+          "digest": "ec6722ac3a5d",
           "steps": [10]
         },
         {
@@ -1882,7 +1882,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a344c9eae81d",
+          "digest": "8ce60d8e8993",
           "steps": [9]
         },
         {

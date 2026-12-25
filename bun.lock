@@ -568,12 +568,14 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
+        "@heynixie/v1-tasks": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/v1-tasks": "workspace:*",
-        "tiny-invariant": "catalog:",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "migration/v1-rules": {
@@ -985,6 +987,7 @@
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
         "@heynixie/text-edit": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",

@@ -9,7 +9,11 @@ export type {
   GateDecision,
   GateQuery,
   ListedSkill,
+  NamedSkills,
   Skill,
+  SkillFile,
+  SkillFolderRead,
   SkillLayer,
   SkillsOptions,
+  ThreadSkills,
 } from './types.ts';
