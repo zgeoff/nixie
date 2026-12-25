@@ -186,9 +186,16 @@ export function createThreadsService(
     });
   };
 
+  const readUserZone = async (tx: ReadTx<ThreadsScope>): Promise<string> => {
+    const zone = await readMessageZone(tx);
+
+    return zone ?? homeZone;
+  };
+
   const triggerDeps: TriggerDeps = {
     operationsFor: options.operationsFor,
     getKnown: () => known.triggers,
+    readZone: readUserZone,
 
     waits: options.waits ?? WAIT_DEFAULTS,
     ...(options.wordRecent === undefined ? {} : { wordRecent: options.wordRecent }),
@@ -200,12 +207,6 @@ export function createThreadsService(
     if (finishing.leave === 'ended') {
       await writeThreadWaitsStopped(tx, triggerDeps, finishing.threadID);
     }
-  };
-
-  const readUserZone = async (tx: ReadTx<ThreadsScope>): Promise<string> => {
-    const zone = await readMessageZone(tx);
-
-    return zone ?? homeZone;
   };
 
   const ports: ThreadsPorts = {

@@ -4,6 +4,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { actOnce } from '../../act-once.ts';
 import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
 import { fillListing } from '../../words/schema/fill-listing.ts';
+import { resolveUserEdits } from '../../words/translate/resolve-user-edits.ts';
 import type { TranslatedInput } from '../../words/types.ts';
 import { readShownZone } from '../read-shown-zone.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
@@ -135,8 +136,20 @@ async function runFound(
     read: host.read,
   });
 
+  if (!('edits' in result) || result.edits === undefined) {
+    return outcome;
+  }
+
   // A step that runs again can read the result of a call that the user changed since.
-  const edits = renderUserEdits(result, parts.options.ownerName);
+  const changed = await host.read((wired) =>
+    resolveUserEdits(host.words, read.listing.input, result, {
+      threadID: null,
+      zone: read.zone,
+      wired,
+    }),
+  );
+
+  const edits = renderUserEdits(changed, parts.options.ownerName);
 
   return edits === null ? outcome : { ...outcome, text: `${outcome.text}\n${edits}` };
 }

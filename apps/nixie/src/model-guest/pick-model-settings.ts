@@ -129,8 +129,12 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const named = collectNamedHomes(homeModels, settings);
   const hasAddress = settings.NIXIE_MODEL_BASE_URL !== undefined;
 
+  // A known provider may take either API, so a listed server counts beside it whatever its API.
+  const isKnownToo =
+    listedAddress !== null && homeModels.some((home) => home.profile.model === model);
+
   // The key of one server would go to another.
-  if (!hasAddress && named.length > 0 && (named.length > 1 || listedAddress !== null)) {
+  if (!hasAddress && (named.length > 1 || isKnownToo)) {
     return {
       kind: 'invalid',
       issue:

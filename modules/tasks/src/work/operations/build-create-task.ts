@@ -95,9 +95,7 @@ export function buildCreateTask(
         { label: 'Tools', value: await readToolsShown(tx, input) },
         ...(input.when === undefined
           ? []
-          : [
-              { label: 'Starts on', value: `${input.when.on} ${JSON.stringify(input.when.match)}` },
-            ]),
+          : [{ label: 'Starts on', value: await readStartWords(tx, parts, input.when) }]),
       ],
     }),
     expiresAtMs: (input) =>
@@ -161,6 +159,18 @@ async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): P
     named?.brief === input.brief ? parseActions(named.task.actions) : (input.actions ?? null);
 
   return actions?.join(', ') ?? 'Everything a task may use';
+}
+
+// What starts the task, in the words of the feature that offers the trigger, or as it is asked for when
+// the feature has none.
+async function readStartWords(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  when: NonNullable<CreateTaskInput['when']>,
+): Promise<string> {
+  const described = await parts.waits.describe(tx.wired, when);
+
+  return described ?? `${when.on} ${JSON.stringify(when.match)}`;
 }
 
 async function writeCreated(
