@@ -12,6 +12,18 @@ test.each([
     { repeat: { frequency: 'minutely', interval: 45, starts: '2027-03-01' } },
     'every 45 minutes from Mon 1 Mar 2027 (Australia/Sydney)',
   ],
+  [
+    { repeat: { frequency: 'minutely', interval: 30, starts: '1970-01-01' } },
+    'every 30 minutes (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'hourly', interval: 2, starts: '1970-01-01' } },
+    'every 2 hours (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'hourly', interval: 2, starts: '2027-03-01' } },
+    'every 2 hours from Mon 1 Mar 2027 (Australia/Sydney)',
+  ],
   [{ repeat: { frequency: 'hourly' } }, 'every hour (Australia/Sydney)'],
   [
     { repeat: { frequency: 'hourly' }, hours: { from: '09:00', until: '17:00' } },

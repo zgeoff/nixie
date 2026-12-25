@@ -11,6 +11,8 @@ import { RulePage } from './rule-page.tsx';
 import { RulesPage } from './rules-page.tsx';
 import { SuggestedRuleEditor } from './suggested-rule-editor.tsx';
 
+const RULE_READS = ['rules.list', 'rules.list-standing', 'rules.history'] as const;
+
 export const rulesModule: WebModule<'rules'> = {
   name: 'rules',
   nav: [{ label: 'Rules', to: '/rules' }],
@@ -21,10 +23,8 @@ export const rulesModule: WebModule<'rules'> = {
     createRoute({ getParentRoute: () => root, path: '/rules/$rule', component: RuleRoute }),
   ],
   watches: [
-    {
-      eventKindPrefix: 'rules.',
-      operations: ['rules.list', 'rules.list-standing', 'rules.history'],
-    },
+    { eventKindPrefix: 'rules.', operations: RULE_READS },
+    { eventKindPrefix: 'events.erased', operations: RULE_READS },
   ],
   subjects: { types: ['rules.rule'], name: nameRuleSubject },
   readLaterTimes: (read) => read('rules.read-later-times', {}),

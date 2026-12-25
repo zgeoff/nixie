@@ -61,6 +61,7 @@ import {
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
+  WAKE_SETTINGS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -162,6 +163,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wakeLimit: {
       times: (wired): Promise<number> => tasked.readWakeLimit(wired),
       tells: CONVERSATION_THREAD_ID,
+    },
+    waits: {
+      windowMs: parts.wakes?.windowMs ?? WAKE_SETTINGS.windowMs,
+      recentMs: 10 * 60_000,
+      recentCount: 20,
     },
     isRecordSearchable: true,
     giveFiles: needs.files.give,

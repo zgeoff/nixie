@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { useFileInfo } from '../files/use-file-info.ts';
 import { useBlobURL } from '../utils/use-blob-url.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { formatFileLine } from './format-file-line.ts';
@@ -21,11 +22,34 @@ const PICTURE_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // A stored file on a card. A picture shows scaled to the card, with a ring at the point that the action
-// names. Any other file shows by its name, and so does a picture that was forgotten or can't load.
+// names, or else with its name and its size below. Any other file shows by its name and its size, and
+// so does a picture that was forgotten or can't load.
 export function QuestionImage(props: QuestionImageProps): ReactNode {
-  const isPicture = PICTURE_TYPES.has(props.field.facts?.type ?? '');
+  const field = props.field;
 
-  return isPicture ? <LoadedImage field={props.field} /> : formatFileLine(props.field);
+  if (field.facts === undefined) {
+    return formatFileLine(field);
+  }
+
+  if (!PICTURE_TYPES.has(field.facts.type)) {
+    return <FileLine field={field} />;
+  }
+
+  return field.point === undefined ? (
+    <>
+      <LoadedImage field={field} />
+      <FileLine field={field} />
+    </>
+  ) : (
+    <LoadedImage field={field} />
+  );
+}
+
+function FileLine(props: QuestionImageProps): ReactNode {
+  const info = useFileInfo(props.field.file.id);
+  const bytes = info.data?.kind === 'done' ? info.data.value.bytes : undefined;
+
+  return formatFileLine(props.field, bytes);
 }
 
 // The same height before and after the picture loads, so it never moves the buttons below it.
@@ -65,7 +89,7 @@ function LoadedImage(props: QuestionImageProps): ReactNode {
   const line = formatFileLine(props.field);
 
   if (url === null) {
-    return <div className={frame}>{line}</div>;
+    return <div className={frame}>{point === undefined ? null : line}</div>;
   }
 
   return (

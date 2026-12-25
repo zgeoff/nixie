@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
+import { formatFileSize } from '../../system/files/format-file-size.ts';
+import { useFileInfo } from '../../system/files/use-file-info.ts';
 import { useBlobURL } from '../../system/utils/use-blob-url.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { buildFileInfoKey } from './build-file-info-key.ts';
 import { describeFileFailure } from './describe-file-failure.ts';
-import { formatFileSize } from './format-file-size.ts';
 import { ImageViewer } from './image-viewer.tsx';
 import { isInlineImage } from './is-inline-image.ts';
 import type { NamedFile } from './types.ts';
@@ -29,14 +29,7 @@ const muted = css({ color: 'textMuted', fontSize: 'sm' });
 // A file a message holds: an image shows inline, and any other file is a chip that downloads on a
 // click. The bytes stay a blob in the page, and the page never navigates to them.
 export function SentFile(props: SentFileProps): ReactNode {
-  const nixie = useNixieClient();
-
-  const info = useQuery({
-    queryKey: buildFileInfoKey(props.file),
-    queryFn: () => nixie.client.act('files.open', { file: props.file }),
-    staleTime: Number.POSITIVE_INFINITY,
-    retry: false,
-  });
+  const info = useFileInfo(props.file);
 
   if (info.isError) {
     return <span className={muted}>{`File · ${describeFileFailure(info.error)}`}</span>;
