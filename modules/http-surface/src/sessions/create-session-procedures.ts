@@ -24,7 +24,7 @@ export function createSessionProcedures(
       const errors = options.errors;
       const input = options.input;
 
-      refuseOtherKind(options.context.signIn, ports.signedIn, errors);
+      refuseOtherKind(options.context.uncheckedSignIn, ports.signedIn, errors);
 
       const code = await ports.signedIn.sessions.checkCode(input.code);
 

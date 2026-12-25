@@ -145,7 +145,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
       }
 
       const result = await handler.handle(request, {
-        context: { request, signIn },
+        context: { request, uncheckedSignIn: signIn },
         prefix: '/rpc',
       });
 

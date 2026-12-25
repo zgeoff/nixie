@@ -110,10 +110,14 @@ function setupTest() {
 test('it says that something may have changed when a secret is removed after its request left', async () => {
   const ctx = setupTest();
 
-  const reply = ctx.fetch((_url, init) => {
+  const reply = ctx.fetch(async (_url, init) => {
     ctx.cut();
 
-    return Promise.reject(init.signal?.reason);
+    await Promise.resolve();
+
+    init.signal?.throwIfAborted();
+
+    return new Response('the cut came too late');
   });
 
   await expect(reply).rejects.toMatchObject({

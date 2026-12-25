@@ -103,11 +103,7 @@ throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 // 'unknown'. After 'unknown', the next attempt goes on with the same work and never starts it anew.
 throw new NeedsUserError('garden asks: how deep?', { changed: 'unknown', fields });
 
-// The server's answer proves that it did nothing, and trying again later may work.
-throw new SendRefusedError('garden: no water now', { changed: 'nothing', canClear: true });
-
-// The server failed in words of its own, and may have changed something first. It takes no canClear,
-// because nothing tries it again.
+// The server failed in words of its own, and may have changed something first.
 throw new SendRefusedError('garden: the hose came off', { changed: 'unknown' });
 
 type ProbeResult<Sent> =
@@ -247,10 +243,10 @@ send: {
   the attempt is recorded, so a probe sees it. A late answer is dropped.
 - Inside one attempt, code repeats a request only when nothing left, when the send is repeatable, or
   when the request carries the key and the service still holds it.
-- Every refusal says what it changed. One with `changed: 'nothing'` sent nothing. One with
-  `changed: 'unknown'` ends the send as `failed` with its words and `mayHaveGone`. nixie doesn't
-  probe it, ask you or try it again. A refusal by the network counts as unknown when an earlier
-  request of the same attempt had left.
+- Every refusal says whether anything changed. An attempt refused with `changed: 'nothing'` sent
+  nothing. When an attempt is refused with `changed: 'unknown'`, the send ends as `failed` with the
+  refusal's words and `mayHaveGone`. nixie doesn't probe it, ask you or try it again. A refusal by
+  the network counts as unknown when an earlier request of the same attempt had left.
 
 ### When nobody knows whether it went
 

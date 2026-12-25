@@ -214,9 +214,8 @@ type WirePreview =
   runs this way too.
 - An upload that is in no message yet belongs to the session that made it. Another session can
   neither post it nor open it.
-- The server checks who asks before it reads the input of a call. A call's handler gets the session
-  from that check, so no handler can run without one. `session.enrol` alone takes somebody signed
-  out.
+- The server checks who asks before it reads the input of a call. Only `session.enrol` accepts a
+  caller who is signed out.
 - A session lists and runs only what its kind's column holds.
 - A reader lists and runs only its own reads, and each is recorded as routine. It gets no feed,
   upload, connection, sign-in, tap or `clientActionID`: each answers `FORBIDDEN` with 403.

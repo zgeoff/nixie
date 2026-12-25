@@ -66,7 +66,7 @@ impact: (input, tx) => ({
   contacts: ['https://api.mail.example'], // where the request goes
   effects: ['mail.send'], // what this one action does, out of those the operation lists
   uses: [account], // things a rule can name; an operation that sends always says, and [] is none
-  price: 12.5, // in the distribution's currency; null when no rate is known, and 0 for a free send
+  price: 12.5, // in the distribution's currency; null when nobody can say, and 0 for a free send
 }),
 content: ['body'], // on the operation: free text, which no condition reads and no offered rule pins
 ```
@@ -382,8 +382,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   as built, alone or beside the changes above.
 - Adding an `except` block to an allow narrows it, and so does removing one from an ask or a deny.
 - Any other change to what a rule matches widens, a condition and a check included.
-- Forgetting a rule always widens, because it may be a deny. That holds for an allow and for a
-  retired rule too.
+- Forgetting a rule always widens, an allow and a retired rule included. The feature declares it
+  once for every rule, and a rule may be a deny.
 - When an ask or a deny rule reaches its end, nixie records it once for each version of the rule,
   because access widens at that moment. The rules page shows it.
 

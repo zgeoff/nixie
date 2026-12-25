@@ -134,7 +134,7 @@ const { refs } = await secrets.importKept(tx, log, {
 ### When a secret can't go
 
 ```ts
-// Nothing left, so its changed is always 'nothing'. A secret that is removed once its request may have
+// Nothing changed, so its changed is always 'nothing'. A secret that is removed once its request may have
 // left ends the use with a plain SendRefusedError that says { changed: 'unknown' }.
 class SecretRefusedError extends SendRefusedError {
   // …existing: canClear

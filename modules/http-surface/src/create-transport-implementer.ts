@@ -18,13 +18,15 @@ export function createTransportImplementer(signedIn: SessionPort) {
 
   const lockable = bare.use((options) =>
     options.next({
-      context: { lockableSession: requireLockableSession(options.context.signIn, options.errors) },
+      context: {
+        lockableSession: requireLockableSession(options.context.uncheckedSignIn, options.errors),
+      },
     }),
   );
 
   const caller = bare.use((options) => {
     const errors = options.errors;
-    const asking = requireSignedIn(options.context.signIn, errors);
+    const asking = requireSignedIn(options.context.uncheckedSignIn, errors);
 
     return options.next({
       context: {
@@ -54,7 +56,7 @@ export function createTransportImplementer(signedIn: SessionPort) {
     // Everything else, for a live and open session.
     forSession: bare.use((options) => {
       const errors = options.errors;
-      const lockableSession = requireLockableSession(options.context.signIn, errors);
+      const lockableSession = requireLockableSession(options.context.uncheckedSignIn, errors);
 
       return options.next({ context: { session: requireOpenSession(lockableSession, errors) } });
     }),

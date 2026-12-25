@@ -92,8 +92,8 @@ function buildFacts(server: ConnectedServer, tool: ListedTool) {
       contacts: [server.address.origin],
       uses: [{ type: SERVER_SUBJECT_TYPE, id: server.connectionID }],
 
-      // A server never says what a call costs, so no limit on spending holds for one.
-      price: 0,
+      // A server never says what a call costs, so an allow rule with a price limit must not cover one.
+      price: null,
     }),
     describe: (input: JsonObject) => ({
       sentence: `Run ${tool.name} on ${server.name}`,

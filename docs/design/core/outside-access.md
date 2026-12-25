@@ -85,7 +85,7 @@ const reply = await context.network.fetch('https://api.mail.example/messages', {
 const found = reply.headers.get('location');
 const ruling = await context.checkDestination(found); // → { kind: 'allow', reason }
 
-// A read changed nothing. After a change, say { changed: 'unknown' }.
+// A read changed nothing, so nothing was sent. After a change, say { changed: 'unknown' }.
 if (ruling.kind !== 'allow') {
   throw new SendRefusedError(`the mailbox moved: ${ruling.reason}`, { changed: 'nothing' });
 }
@@ -120,7 +120,7 @@ interface AttemptContext<S extends Scope> {
   checkDestination: (found: string | Destination) => Promise<DestinationRuling>; // a URL, now
 }
 
-// Thrown by the network when no connection opened, so nothing changed. The message names the place and the reason.
+// Thrown by the network when no connection opened. The message names the place and the reason.
 class PlaceRefusedError extends SendRefusedError {
   readonly place: string;
 }
@@ -247,8 +247,8 @@ impact: async (input, tx) => ({
   clear.
 - After an earlier request of the attempt left, a refusal by the network or by secrets, such as a
   renewal that failed, makes the attempt unknown. A `SendRefusedError` that the feature throws
-  itself is believed. It says `changed: 'nothing'` only when the reply proves that nothing was done.
-  A change that was redirected may have been done.
+  itself is believed. The feature sets `changed: 'nothing'` only when the reply proves that nothing
+  was done. A change that was redirected may have been done.
 
 ### Judging places
 

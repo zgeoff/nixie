@@ -16,10 +16,9 @@ export class SendRefusedError extends Error {
   }
 }
 
+// 'nothing' when the refusal proves that the service did nothing. canClear then says that trying again
+// later may work. 'unknown' when the service may have done something before it said no. The send then
+// ends with the refusal's words, and nothing tries it again.
 type SendRefusedOptions =
-  // The refusal proves that the service did nothing. canClear says that trying again later may work.
   | { readonly changed: 'nothing'; readonly canClear?: boolean; readonly retryAfterMs?: number }
-
-  // The service may have done something before it said no. The send ends with the refusal's words, and
-  // nothing tries it again.
   | { readonly changed: 'unknown' };

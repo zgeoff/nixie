@@ -91,7 +91,7 @@ interface Worker<S extends Scope> {
 // One entry of a feature's `subjects`.
 interface SubjectDecl {
   shortIDPrefix: string;
-  // 'never': it must be ended, and only its owner can, such as a session, a code or a passkey.
+  // 'never': only its owner can end it, and nobody forgets it, such as a session or a passkey.
   // 'widens': forgetting it lets nixie do more, as forgetting a deny does. 'plain': neither.
   forget: 'plain' | 'never' | 'widens';
 }
@@ -132,10 +132,12 @@ await tx.append({
 ```
 
 An event with a payload doesn't compile without `copies`. Write `[]` only when every word is the
-subject's own or a quote. Name the item itself when an event copies its words, because a forget
-follows one link. Use `quotes` for a line that shows a result or a message to a model or a thread.
-To check what a forget takes, call `forgetAndReadTraces` from `@heynixie/kernel/test-utils` with
-words that only the item, its own copies and the results that opened it hold.
+subject's own, a quote, or text that the model wrote, which
+[a forget never chases](../../decisions/0072-forget-is-narrow.md). Name the item itself in `copies`
+when an event copies its words, because a forget follows one link. Use `quotes` for a line that
+shows a result or a message to a model or a thread. To check what a forget takes, call
+`forgetAndReadTraces` from `@heynixie/kernel/test-utils` with words that only the item, its own
+copies and the results that opened it hold.
 
 ## Constraints
 
@@ -168,8 +170,8 @@ words that only the item, its own copies and the results that opened it hold.
   forget each record that the feature left behind. It checks before it asks and again when it runs,
   and says the same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject declares
-  with `forget: 'widens'`. A [rule](rules.md) is declared so, and so are the task limits, because
-  forgetting them leaves each task with none.
+  with `forget: 'widens'`. Each [rule](rules.md) is declared so, and so are the task limits, because
+  forgetting the limits leaves each task with none.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 

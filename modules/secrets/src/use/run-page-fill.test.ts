@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
 import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toSettledResult, toTagged } from '@zgeoff/std';
@@ -590,6 +591,16 @@ test('it gives a browser the values once', async () => {
     hasFilled: true,
     page: { text: 'rejected' },
   });
+});
+
+test('it says that something may have changed when a browser that asked for no value says so', async () => {
+  const ctx = setupTest();
+
+  const filled = ctx.fillPage([], { values: [{ control: 'E1', value: 'marlow' }] }, () =>
+    Promise.reject(new SendRefusedError('the tab closed', { changed: 'unknown' })),
+  );
+
+  await expect(filled).rejects.toMatchObject({ message: 'the tab closed', changed: 'unknown' });
 });
 
 test('it gives no value to a browser that asks once the fill is over', async () => {
