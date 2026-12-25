@@ -53,8 +53,8 @@ export interface StandInGoogle {
   // Runs before each request to an API is answered.
   readonly hooks: { onRequest: (request: StandInRequest) => Promise<void> };
 
-  // Returns once no request is out.
-  readonly waitForAnswers: () => Promise<void>;
+  // Returns once no request is out, and says whether any was.
+  readonly waitForAnswers: () => Promise<boolean>;
   readonly stop: () => Promise<void>;
 }
 
@@ -300,9 +300,13 @@ export function startStandInGoogle(): StandInGoogle {
     answers,
     hooks,
     waitForAnswers: async () => {
+      const wasOut = out.size > 0;
+
       while (out.size > 0) {
         await Promise.allSettled(out);
       }
+
+      return wasOut;
     },
     stop: () => site.stop(true),
   };

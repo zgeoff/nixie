@@ -131,18 +131,14 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const now = { host: testHost, parts: first };
 
   // Returns once every worker sleeps and no request is out. A worker goes on in the turns after an
-  // answer, so two quiet rounds with nothing sent between them say so.
+  // answer, so it has to be quiet once more after the last one.
   const settle = async (): Promise<void> => {
-    let seen = -1;
+    let isOut = true;
 
-    while (seen !== google.requests.length) {
-      seen = google.requests.length;
-
+    while (isOut) {
       await waitForQuiet();
 
-      await google.waitForAnswers();
-
-      await waitForQuiet();
+      isOut = await google.waitForAnswers();
     }
   };
 
