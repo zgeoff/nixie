@@ -7,12 +7,12 @@ function setupTest() {
   const base = { seq: 1, eventID: 'e-1', atMs: 1, erased: false } as const;
 
   return {
-    failed: (error: FailureKind | null): LoopRecord => ({
+    failed: (error: FailureKind | null, purpose: 'turn' | 'compaction' = 'turn'): LoopRecord => ({
       ...base,
       kind: 'request-ended',
       turnID: 't-1',
       requestID: 'r-1',
-      purpose: 'turn',
+      purpose,
       outcome: error === null ? 'interrupted' : 'failed',
       error,
     }),
@@ -29,23 +29,32 @@ function setupTest() {
 
 test.each([
   { title: 'nothing failed', errors: [], end: null },
-  { title: 'a request failed and the turn tries again', errors: ['overloaded'], end: null },
+  {
+    title: 'the requests failed one time fewer than the limit and the turn tries again',
+    errors: ['overloaded', 'overloaded'],
+    end: null,
+  },
   { title: 'the user stopped a turn that had failed', errors: ['overloaded'], end: 'interrupted' },
 ] as const)('it is ready when $title', (row) => {
   const ctx = setupTest();
   const ends = row.end === null ? [] : [ctx.ended(row.end)];
+  const errors = row.errors.map((error) => ctx.failed(error));
 
-  expect(pickTurnsReport([...row.errors.map(ctx.failed), ...ends])).toStrictEqual({
-    isReady: true,
-  });
+  expect(pickTurnsReport([...errors, ...ends], 3)).toStrictEqual({ isReady: true });
 });
 
 test.each([
   {
+    title: 'the requests of a turn that still tries again failed as many times as the limit',
+    errors: ['overloaded', null, 'overloaded', 'server_error'],
+    end: null,
+    reason: "The conversation's last 3 model requests failed, the last with server_error.",
+  },
+  {
     title: 'a turn gives up',
-    errors: ['server_error', null, 'overloaded', 'overloaded'],
+    errors: ['overloaded', 'invalid_request'],
     end: 'failed',
-    reason: "The conversation's last 3 model requests failed, the last with overloaded.",
+    reason: "The conversation's last 2 model requests failed, the last with invalid_request.",
   },
   {
     title: 'a provider refuses a credential for the first time',
@@ -63,18 +72,31 @@ test.each([
 ] as const)('it is not ready once $title', (row) => {
   const ctx = setupTest();
   const ends = row.end === null ? [] : [ctx.ended(row.end)];
+  const errors = row.errors.map((error) => ctx.failed(error));
 
-  expect(pickTurnsReport([...row.errors.map(ctx.failed), ...ends])).toStrictEqual({
+  expect(pickTurnsReport([...errors, ...ends], 3)).toStrictEqual({
     isReady: false,
     reason: row.reason,
   });
+});
+
+test('it counts no failed summary and no restart towards the limit', () => {
+  const ctx = setupTest();
+  const cut = { ...ctx.failed(null), cutBy: 'restart' } as const;
+
+  expect(
+    pickTurnsReport(
+      [ctx.failed('overloaded', 'compaction'), ctx.failed('overloaded'), cut, ctx.failed('quota')],
+      3,
+    ),
+  ).toStrictEqual({ isReady: true });
 });
 
 test('it says that restarts cut the requests of a turn that gave up', () => {
   const ctx = setupTest();
   const cut = { ...ctx.failed(null), cutBy: 'restart' } as const;
 
-  expect(pickTurnsReport([cut, cut, cut, ctx.ended('failed')])).toStrictEqual({
+  expect(pickTurnsReport([cut, cut, cut, ctx.ended('failed')], 3)).toStrictEqual({
     isReady: false,
     reason: "The conversation's last 3 model requests failed, the last because nixie restarted.",
   });
@@ -84,7 +106,7 @@ test('it stays not ready when the user stops the turn after one that gave up', (
   const ctx = setupTest();
 
   expect(
-    pickTurnsReport([ctx.failed('billing'), ctx.ended('failed'), ctx.ended('interrupted')]),
+    pickTurnsReport([ctx.failed('billing'), ctx.ended('failed'), ctx.ended('interrupted')], 3),
   ).toStrictEqual({
     isReady: false,
     reason: "The conversation's last model request failed, the last with billing.",

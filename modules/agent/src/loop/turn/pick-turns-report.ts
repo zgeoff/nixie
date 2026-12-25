@@ -2,11 +2,15 @@ import type { PartReport } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { FailureKind } from '../../types.ts';
 import type { LoopRecord } from '../state/types.ts';
+import { isFailedCompaction } from './is-failed-compaction.ts';
 
-// Whether the thread's turns get their answers, from its records since the model last answered. One
-// failure is no news, because the turn tries again. A refused credential is, because only the user can
-// put it right.
-export function pickTurnsReport(sinceAnswer: readonly LoopRecord[]): PartReport {
+// Whether the thread's turns get their answers, from its records since the model last answered. A few
+// failures are no news, because the turn tries again, and as many in a row as the limit are. A refused
+// credential is news at once, because only the user can put it right.
+export function pickTurnsReport(
+  sinceAnswer: readonly LoopRecord[],
+  failureLimit: number,
+): PartReport {
   const errors = sinceAnswer.flatMap((record) => {
     if (record.kind !== 'request-ended') {
       return [];
@@ -21,7 +25,13 @@ export function pickTurnsReport(sinceAnswer: readonly LoopRecord[]): PartReport 
     (record) => record.kind === 'turn-ended' && record.outcome === 'failed',
   );
 
-  if (!hasGivenUp && !errors.includes('auth')) {
+  // The turn goes on after a restart or without a summary, so neither counts as a failed try.
+  const failures = sinceAnswer.filter(
+    (record) =>
+      record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record),
+  );
+
+  if (!hasGivenUp && !errors.includes('auth') && failures.length < failureLimit) {
     return { isReady: true };
   }
 
