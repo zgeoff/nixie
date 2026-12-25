@@ -26,6 +26,34 @@ function setupTest() {
     ),
   }));
 
+  // A turn of the task that ended 30 days ago, which nixie leaves out when the page asks from a later
+  // time.
+  const endedAtMs = 1_800_000_000_000 - 30 * 86_400_000;
+
+  const oldTurn = {
+    turnID: 'turn-old',
+    startedAtMs: endedAtMs,
+    endedAtMs,
+    outcome: null,
+    replyID: null,
+    tools: [],
+    context: null,
+    failedSummaries: 0,
+    compaction: null,
+    shownItems: ['memory:item-1@1'],
+  };
+
+  stub.updateValueByInput('agent.turns', (input) =>
+    typeof input === 'object' &&
+    input !== null &&
+    'threadID' in input &&
+    'sinceMs' in input &&
+    input.threadID === threads.task &&
+    Number(input.sinceMs) < endedAtMs
+      ? [oldTurn]
+      : [],
+  );
+
   const Keys = (): ReactNode => {
     const conversation = useMemoryNotes(threads.conversation);
     const task = useMemoryNotes(threads.task);
@@ -49,5 +77,13 @@ test('it shows each change to memory on the thread that made it, and on no other
 
   const shown = await ctx.rendered.findByText(/notice-chat.*notice-beans/u);
 
-  expect(shown).toHaveTextContent('notice-chat | notice-beans | none');
+  expect(shown).toHaveTextContent(/^notice-chat \| notice-beans.* \| none$/u);
+});
+
+test("it shows the memories of a task's turn, however long ago the turn ended", async () => {
+  const ctx = setupTest();
+
+  const shown = await ctx.rendered.findByText(/notice-chat.*turn-old/u);
+
+  expect(shown).toHaveTextContent('notice-chat | notice-beans, turn-old | none');
 });

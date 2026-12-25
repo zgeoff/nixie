@@ -84,8 +84,10 @@ export function buildNotices(
         rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
       );
 
-      const hasMoves = rows.some((row) => row.move_id !== null);
-      const topics = hasMoves ? await readMoveTopics(tx, parts.labels) : null;
+      const moveIDs = rows.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
+
+      const topics = await readMoveTopics(tx, parts.labels, moveIDs);
+
       const notices: Notice[] = [];
 
       for (const [index, row] of rows.entries()) {
@@ -100,7 +102,7 @@ export function buildNotices(
             : await readMoveNotice(tx, {
                 moveID: row.move_id,
                 threadID: row.thread_id,
-                topics: topics?.get(row.move_id) ?? null,
+                topics: topics.get(row.move_id) ?? null,
               });
 
         if (notice !== null) {

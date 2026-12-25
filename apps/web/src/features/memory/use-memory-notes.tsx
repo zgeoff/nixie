@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownTurn } from './collect-shown-turns.ts';
 import { collectShownTurns } from './collect-shown-turns.ts';
@@ -16,7 +17,10 @@ const TURNS_BACK_MS = 7 * 86_400_000;
 // the stream opens again.
 export function useMemoryNotes(threadID: string): TimelineNotes {
   const nixie = useNixieClient();
-  const [sinceMs] = useState(() => nixie.now() - TURNS_BACK_MS);
+  const [recentMs] = useState(() => nixie.now() - TURNS_BACK_MS);
+
+  // The conversation never ends, and a task's thread may be opened long after its last turn.
+  const sinceMs = threadID === CONVERSATION_THREAD_ID ? recentMs : 0;
 
   const notices = useQuery(
     buildOperationQuery(nixie, 'memory.notices', { threadID, limit: NOTICE_LIMIT }),

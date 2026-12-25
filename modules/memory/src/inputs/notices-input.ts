@@ -5,7 +5,6 @@ export const noticesInput = z.strictObject({
   threadID: z
     .string()
     .min(1)
-    .max(MAX_ID_LENGTH)
     .optional()
     .describe('The thread whose changes to list. Leave it out for the changes of every thread.'),
   limit: z

@@ -291,6 +291,31 @@ test.each([
   },
 );
 
+test.each([
+  ['memory-forget', '@1'],
+  ['memory-pin', ''],
+  ['memory-unpin', ''],
+] as const)(
+  'it says that %s changed nothing when a rule denies the read it starts with',
+  async (command, version) => {
+    const ctx = setupTest();
+
+    const ran = await ctx.runLine(command, [`mem_beans${version}`], () =>
+      Promise.resolve({
+        kind: 'answered',
+        answer: { kind: 'refused', reason: 'denied', detail: 'The rule "no reads" denies this.' },
+      }),
+    );
+
+    expect(ran).toStrictEqual({
+      code: 1,
+      lines: [
+        'refused denied: The rule "no reads" denies this. Nothing changed, because this command reads the fact first.',
+      ],
+    });
+  },
+);
+
 test('it says after a reset that a damaged record may have left a quote', async () => {
   const ctx = setupTest();
 

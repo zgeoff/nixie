@@ -132,7 +132,10 @@ async function resolveHeldItem(command: MemoryCommand, itemID: string): Promise<
         'nothing changed, because nixie gave no answer when this command read the fact first; run it again',
       ),
     )
-    .otherwise(() => read);
+    .otherwise(() => ({
+      ...read,
+      line: `${read.line.replace(/\.$/u, '')}. Nothing changed, because this command reads the fact first.`,
+    }));
 }
 
 async function resolvePin(

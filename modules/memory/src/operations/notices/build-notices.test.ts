@@ -181,6 +181,38 @@ test('it lists the changes of one thread, however many another thread made since
   expect(listed.notices).toMatchObject([{ text: 'Grows beans', threadID: 'task-beans' }]);
 });
 
+test('it names the topics of a move in a one-off task, however many moves other threads made since', async () => {
+  const ctx = await setupTest();
+
+  const task = `tasks/${crypto.randomUUID()}/${crypto.randomUUID()}`;
+
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
+
+  await ctx.inThread(task).act('memory.move-topic', {
+    from: { topic: 'Misc', subject: 'owner' },
+    to: { topic: 'Weather', subject: 'owner' },
+  });
+
+  for (const [from, to] of [
+    ['Weather', 'Sky'],
+    ['Sky', 'Clouds'],
+    ['Clouds', 'Rain'],
+  ] as const) {
+    await readDoneValue(
+      ctx.inThread('conversation').act('memory.move-topic', {
+        from: { topic: from, subject: 'owner' },
+        to: { topic: to, subject: 'owner' },
+      }),
+    );
+  }
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', { threadID: task, limit: 1 }));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', topics: { from: 'Misc', to: 'Weather' } },
+  ]);
+});
+
 test('it keeps each notice across a restart, and keeps the notice text out of the store', async () => {
   const ctx = await setupTest();
 
