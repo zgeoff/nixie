@@ -139,7 +139,7 @@ and description out of these rules.
   text.
 - Write the words on the operation. Reword a tool's text in the distribution's
   [`tool-wording.ts`](../../../apps/nixie/src/loop/tool-wording.ts) only when its package can't name
-  what the text needs, such as a task, because the help inside `execute` leaves the rewording out.
+  what the text needs, such as a task. `execute` shows the same rewording.
 - To load a tool from the start, ask the user first, then add its operation name, such as
   `notebook.read`, to `STARTS_LOADED` in the distribution's
   [`constants.ts`](../../../apps/nixie/src/loop/constants.ts).
