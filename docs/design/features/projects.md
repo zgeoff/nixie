@@ -22,12 +22,14 @@ const projectFile = z.object({
   mediaType: z.string(),
   bytes: z.int(),
   digest: z.string(), // finds an unchanged file, so its bytes are stored once
+  originalID: z.string().nullable(), // the file it was copied from, or null for a text
 });
 
 const widgetBody = z.object({
   name: z.string(),
   manifest: widgetManifest,
   files: z.array(projectFile),
+  images: z.array(keptImage), // nixie's copy of each picture that the manifest declares, by its original
 });
 
 // In prepare: applies the changes to one revision, and stages only the new bytes.
@@ -93,6 +95,7 @@ type ProjectChange =
 type EditRefusal =
   | { kind: 'stale'; revision: number } // the current revision
   | { kind: 'missing' } // no such widget, or it was forgotten
+  | { kind: 'no-original'; fileID: string } // a file to copy in that the asker can't open
   | { kind: 'invalid-path'; path: string }
   | { kind: 'no-file'; path: string } // a change to a path that isn't there
   | { kind: 'no-match'; path: string } // the text is missing, or there more than once
@@ -117,7 +120,8 @@ type EditRefusal =
 - `stageEdit` looks each new file up there, and stages only the bytes that the project doesn't hold.
 - Each new file is saved with `isListed: false` and the widget in `copies`. A file copied in by
   `fileID` also has its original there and is always stored on its own, so a forget of the original
-  takes that copy and no other.
+  takes that copy and no other. Its digest covers the original's ID too, so it never stands in for a
+  text with the same bytes.
 - `is_photo` says whether a file was copied from a photo of yours. `writeEdit` asks
   `library.isPhoto` of [images](images.md) about the original. It is false for text, and in an app
   without images.

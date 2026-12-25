@@ -67,6 +67,8 @@ These are easy to overlook, and today's importers leave most of them out:
   can't open those backups.
 - **v1's waits for mail and for replies.** No wait can start before you connect the mailbox. Ask for
   each again once it is connected.
+- **Your wall screens and their saved layouts.** A layout goes back only on its own screen, and
+  every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
