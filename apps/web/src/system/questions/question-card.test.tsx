@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import type { ReactNode } from 'react';
@@ -33,6 +34,67 @@ function setupTest() {
     user: userEvent.setup(),
     readAnswers: () =>
       stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
+
+    // a card that folds, of a reminder for one time, in a nixie set to the zone
+    startTimeCard: (atMs: number, zone: string) => {
+      stub.updateValue('kernel.result', {
+        result: null,
+        input: { kind: 'present', value: { name: 'Kiln', when: { at: atMs } } },
+        card: null,
+      });
+
+      const question = buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Set', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Set the reminder Kiln',
+            fields: [
+              {
+                label: 'When',
+                value: 'once on Fri 9 May 2031',
+                edit: { path: ['when', 'at'], kind: 'time' },
+              },
+            ],
+          },
+          version: 'version-1',
+        },
+      });
+
+      const Card = (): ReactNode => {
+        const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+        const [isOpen, setOpen] = useState(true);
+
+        return (
+          <QuestionCard
+            areNamesSettled
+            fold={{
+              isOpen,
+              onToggle: () => {
+                setOpen(!isOpen);
+              },
+            }}
+            onSettled={() => {
+              setOutcome({
+                kind: 'answered',
+                choice: 'approve',
+                answer: {
+                  kind: 'answered',
+                  result: { kind: 'done', actionID: 'action-1', value: null },
+                },
+              });
+            }}
+            outcome={outcome}
+            question={question}
+          />
+        );
+      };
+
+      return render(<Card />, {
+        nixie: stub.nixie,
+        modules: [{ name: 'time', nav: [], readZone: () => Promise.resolve(zone) }],
+      });
+    },
   };
 }
 
@@ -524,6 +586,77 @@ test.each(['instructions.edit', 'skills.edit'])(
     });
   },
 );
+
+test('it lets you change a single time in the zone nixie is set to, sends it, and then shows it', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.startTimeCard(Date.parse('2031-05-09T00:00:00Z'), 'Asia/Tokyo');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  const before = picker.getAttribute('value');
+
+  fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set' }));
+
+  const said = await rendered.findByText(/\(Asia\/Tokyo\)$/u, { selector: 'dd' });
+
+  expect({ before, said: said.textContent, answers: ctx.readAnswers() }).toStrictEqual({
+    before: '2031-05-09T09:00',
+    said: expect.stringMatching(/May 10, 2031.*6:30/u),
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'approve',
+        seenDescriptionVersion: 'version-1',
+        edits: [{ path: ['when', 'at'], value: Date.parse('2031-05-10T09:30:00Z') }],
+      },
+    ],
+  });
+});
+
+test.each([
+  ['no time', '', 'Pick a date and a time.'],
+  [
+    'a time that the clock skips',
+    '2031-03-09T02:30',
+    'The clocks in America/New_York skip that time. Pick another.',
+  ],
+])('it takes no approval of a card whose picker holds %s', async (_name, value, message) => {
+  const ctx = setupTest();
+  const rendered = ctx.startTimeCard(Date.parse('2031-03-08T17:00:00Z'), 'America/New_York');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of America/New_York');
+
+  fireEvent.change(picker, { target: { value } });
+
+  expect({
+    said: rendered.getByRole('alert').textContent,
+    isSendable: rendered.getByRole('button', { name: 'Set' }).matches(':enabled'),
+  }).toStrictEqual({ said: message, isSendable: false });
+});
+
+test('it still shows the time you picked after you fold the card and open it again', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.startTimeCard(Date.parse('2031-05-09T00:00:00Z'), 'Asia/Tokyo');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set the reminder Kiln' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set the reminder Kiln' }));
+
+  const reopened = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  expect(reopened.getAttribute('value')).toBe('2031-05-10T18:30');
+});
 
 test('it closes the private words again on a press, and once a forget erases something', async () => {
   const ctx = setupTest();
