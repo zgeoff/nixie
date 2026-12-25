@@ -5,7 +5,13 @@ import {
   makeFenceSource,
   renderOutsideText,
 } from '@heynixie/agent';
-import type { AgentOptions, AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
+import type {
+  AgentOptions,
+  AgentService,
+  AgentSurface,
+  ContextSource,
+  PricedRequest,
+} from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
