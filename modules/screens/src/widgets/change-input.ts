@@ -8,7 +8,9 @@ const mediaType = z
   .string()
   .max(100)
   .regex(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/iu)
-  .describe('Such as text/css. Left out, the ending of the path gives it.')
+  .describe(
+    'Such as text/css. Left out, the ending of the path gives it, and a text with an unknown ending is text/plain.',
+  )
   .optional();
 
 // Copies in what the file holds, or a text.

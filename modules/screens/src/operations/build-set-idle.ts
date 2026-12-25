@@ -43,7 +43,7 @@ type PreparedBlock =
 export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Sets what a screen shows when no layout and no show is on it. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.',
+      'Sets what a screen shows while no show covers it and no region of its layout has a widget or a background. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.',
     input,
     content: ['blocks'],
     output: z.null(),

@@ -57,7 +57,7 @@ type ListedScreen = z.input<typeof listedScreen>;
 export function buildList(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
+      'Returns every screen: the wall screens of {{ owner.name }} and every browser that is signed in to nixie, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview. The size and what it shows are null while a screen is offline.',
     input: z.strictObject({}),
     output: z.array(listedScreen),
     impact: () => READ_IMPACT,
