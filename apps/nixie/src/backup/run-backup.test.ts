@@ -116,6 +116,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),
       stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
       exportLog: implementer.exportLog.handler(() => ({ kind: 'asked' })),
+      act: implementer.act.handler(() => ({ kind: 'asked' })),
     }),
   );
 
