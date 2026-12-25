@@ -72,7 +72,7 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
     const started = await startTestNixie({
       config: { ...plan.store, homeZone: 'UTC' },
       network,
-      deps: { ...io, origin: url, live },
+      deps: { ...io, origin: url, live, readLastShownAtMs: live.readLastShownAtMs },
     });
 
     invariant(started.kind === 'started', `the start ended ${JSON.stringify(started)}`);

@@ -282,9 +282,9 @@ function buildGarden() {
   const kit = defineFeature<object>()({
     name: 'garden',
     subjects: {
-      bed: { shortIDPrefix: 'bed' },
-      session: { shortIDPrefix: 'gse' },
-      call: { shortIDPrefix: 'gca' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      session: { shortIDPrefix: 'gse', forget: 'plain' },
+      call: { shortIDPrefix: 'gca', forget: 'plain' },
     },
     migrations: [],
   });

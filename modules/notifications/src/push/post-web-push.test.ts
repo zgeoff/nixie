@@ -139,27 +139,35 @@ test.each([404, 410])(
 );
 
 test.each([
-  { status: 429, retryAfter: '7', waitMs: 7000 },
-  { status: 503, retryAfter: '', waitMs: 30_000 },
-])('it asks to try again when the service answers $status', async (row) => {
+  { title: 'the wait that it names', retryAfter: '7', waitMs: 7000 },
+  { title: '30 seconds when it names none', retryAfter: '', waitMs: 30_000 },
+])('it asks a busy service again after $title', async (row) => {
   const ctx = setupTest();
 
   const posting = ctx.post(
-    new Response(null, { status: row.status, headers: { 'retry-after': row.retryAfter } }),
+    new Response(null, { status: 429, headers: { 'retry-after': row.retryAfter } }),
   );
 
   await expect(posting).rejects.toMatchObject({
     name: 'SendRefusedError',
+    changed: 'nothing',
     canClear: true,
     retryAfterMs: row.waitMs,
   });
 });
 
-test.each([302, 400, 403])('it never tries again when the service answers %d', async (status) => {
+test.each([
+  { status: 400, changed: 'nothing' },
+  { status: 403, changed: 'nothing' },
+  { status: 302, changed: 'unknown' },
+  { status: 500, changed: 'unknown' },
+  { status: 503, changed: 'unknown' },
+])('it never tries again after $status, which changed $changed', async (row) => {
   const ctx = setupTest();
 
-  await expect(ctx.post(new Response(null, { status }))).rejects.toMatchObject({
+  await expect(ctx.post(new Response(null, { status: row.status }))).rejects.toMatchObject({
     name: 'SendRefusedError',
+    changed: row.changed,
     canClear: false,
   });
 });

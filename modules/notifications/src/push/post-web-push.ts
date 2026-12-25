@@ -58,12 +58,16 @@ export async function postWebPush(push: WebPush, deps: PostDeps): Promise<'sent'
 
   const reason = `the push service answered ${String(response.status)}`;
 
-  if (response.status === 429 || response.status >= 500) {
+  if (response.status === 429) {
     throw new SendRefusedError(reason, {
+      changed: 'nothing',
       canClear: true,
       retryAfterMs: pickRetryAfterMs(response.headers.get('retry-after'), push.nowMs),
     });
   }
 
-  throw new SendRefusedError(reason);
+  // Only a 4xx proves that the push service took nothing.
+  const isRefused = response.status >= 400 && response.status < 500;
+
+  throw new SendRefusedError(reason, { changed: isRefused ? 'nothing' : 'unknown' });
 }

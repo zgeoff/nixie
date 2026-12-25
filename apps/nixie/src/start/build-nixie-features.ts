@@ -214,13 +214,13 @@ export function buildNixieFeatures(
   });
 
   const notifications = createNotifications({
-    sources: [ruling.waiting],
+    sources: [{ label: 'Approvals', page: '/approvals', ...ruling.waiting }],
     origin,
     readZone,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
     isSessionLive: devices.isSessionLive,
     hasLock: devices.hasLock,
-    readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
   });
 
   const health = createHealth({
