@@ -19,5 +19,6 @@ export function describeMemoryRefusal(refusal: MemoryRefusal): string {
     .with('NOT_RETIRED', () => 'The item is not retired.')
     .with('UNCHANGED', () => 'The item is that way already.')
     .with('DAMAGED', () => 'nixie cannot read the item. It can still be forgotten.')
+    .with('OWN_NOTES_NOT_ALLOWED', () => 'This task may not write notes about the assistant.')
     .exhaustive();
 }

@@ -243,7 +243,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     noteChars: parts.noteChars,
   });
 
-  const remembering = memory({ isOwner, ownerName });
+  const remembering = memory({
+    isOwner,
+    ownerName,
+
+    // The conversation writes the assistant's notes about itself, and a task only when it was given that.
+    readOwnNotesGrant: (wired, threadID): Promise<boolean> =>
+      threadID === CONVERSATION_THREAD_ID
+        ? Promise.resolve(true)
+        : tasked.readOwnNotesGrant(wired, threadID),
+  });
 
   const telling = createTime({
     readZone,

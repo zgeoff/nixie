@@ -16,7 +16,7 @@ A trigger starts a task with nobody pressing anything.
 
 ## How to drive it
 
-Queue the task with the reply of its first run. Then send a message as the
+Queue the task with the reply of its first task run. Then send a message as the
 [chat map](feature-chat.md) says:
 
 ```wringer
@@ -32,8 +32,8 @@ bun verify browser snapshot --until-text 'Tides noted.'
 bun verify task --name 'Harbour log'
 ```
 
-The report stands in the conversation, and starts no turn there. The task's page and "Past runs"
-show the run and the time it was due.
+The report comes into the conversation, and starts no turn there. Find the task run, and the time it
+was due, on the task's page and under "Past runs".
 
 For the other triggers, change `when` in the JSON of `--task`:
 

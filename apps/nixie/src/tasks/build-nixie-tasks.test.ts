@@ -488,6 +488,15 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
 
+    // Whom each fact in memory is about, beside its text.
+    readFacts: async () => {
+      const recalled = await readYou().act('memory.recall', {});
+
+      invariant(recalled.kind === 'done', `the recall ended ${recalled.kind}`);
+
+      return recalled.value.items.map((item) => [item.subject, item.text]);
+    },
+
     // The context messages of a model request, by the system-message type the loop gives them.
     readContextTexts: (request: ModelRequest | undefined) =>
       (request?.messages ?? []).flatMap((message) =>
@@ -2673,6 +2682,99 @@ test('it runs a task on the model it asked for by name, and lists the names to o
     models: [['task', 'orchard-large']],
     tools: expect.arrayContaining(['tasks_create', 'models_list_for_tasks']),
   });
+});
+
+test('it refuses a task without ownNotes a fact about the assistant', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
+      ],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.', ['memory_remember']);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect({ facts, results: ctx.readResultTexts(ctx.readTaskRequests()[1]) }).toStrictEqual({
+    facts: [],
+    results: [expect.stringContaining('This task may not write notes about yourself')],
+  });
+});
+
+test('it lets a task write a fact about the assistant once you approve its ownNotes', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'tasks_create',
+          input: {
+            name: 'Compare kettles',
+            brief: 'Compare three kettles.',
+            when: { on: 'time.repeats', match: { schedule: { repeat: { frequency: 'hourly' } } } },
+            actions: ['memory_remember'],
+            ownNotes: true,
+          },
+        },
+      ],
+      when: (request) => !request.system.includes('Compare kettles'),
+    },
+    {
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
+      ],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'I asked you.', when: (request) => !request.system.includes('Compare kettles') },
+    { text: 'It is set.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.post('Compare kettles each hour, and note how you do.');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(2);
+  });
+
+  await ctx.approveOpenQuestion();
+  await ctx.advanceToNextStart('Compare kettles');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([['self', 'I answer too long']]);
+});
+
+test('it lets the conversation write a fact about the assistant', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
+      ],
+    },
+    { text: 'I will be brief.' },
+  ]);
+
+  await ctx.post('You answer too long.');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(2);
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([['self', 'I answer too long']]);
 });
 
 test('it lists a mandate that waits when the assistant asks for them by the tool, as the tool says', async () => {

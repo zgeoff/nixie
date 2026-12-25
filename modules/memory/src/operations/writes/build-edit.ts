@@ -10,6 +10,7 @@ import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
@@ -39,7 +40,13 @@ export function buildEdit(
     check: async (input, tx) => {
       const found = await readEditable(tx, parts, input);
 
-      return found.kind === 'refused' ? found : undefined;
+      if (found.kind === 'refused') {
+        return found;
+      }
+
+      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, listTouched(found));
+
+      return ownNotes === null ? undefined : refuse(ownNotes);
     },
     impact: (input) => ({
       ...CHANGES_MEMORY,
@@ -63,6 +70,12 @@ export function buildEdit(
 
       if (found.kind === 'refused') {
         return found;
+      }
+
+      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, listTouched(found));
+
+      if (ownNotes !== null) {
+        return refuse(ownNotes);
       }
 
       const item = found.item;
@@ -90,13 +103,13 @@ export function buildEdit(
   };
 }
 
-type Editable =
-  | {
-      readonly kind: 'found';
-      readonly item: Versioned<StoredBody>;
-      readonly next: StoredBody;
-    }
-  | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
+interface Edit {
+  readonly kind: 'found';
+  readonly item: Versioned<StoredBody>;
+  readonly next: StoredBody;
+}
+
+type Editable = Edit | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
 async function readEditable(
   tx: ReadTx<MemoryScope>,
@@ -155,4 +168,8 @@ function buildEditedBody(
 // Both bodies are built the same way, so their fields come in one order.
 function isSameBody(next: StoredBody, current: StoredBody): boolean {
   return JSON.stringify(next) === JSON.stringify(buildEditedBody(current, {}));
+}
+
+function listTouched(edit: Edit) {
+  return [edit.item.body.subject, edit.next.subject];
 }
