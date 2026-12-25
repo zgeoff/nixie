@@ -8,6 +8,8 @@ export function formatTags(mark: SnapshotMark): readonly string[] {
     formatPublishTag(mark.publish),
     `seq-${String(mark.logSeq)}`,
     `copy-${mark.copyID}`,
+    `set-${String(mark.set)}`,
+    `why-${mark.why}`,
     ...mark.lines.map(
       (line, index) => `line-${String(index)}-${String(line.fromSeq)}-${line.lineID}`,
     ),

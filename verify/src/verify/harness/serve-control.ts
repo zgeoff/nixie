@@ -45,6 +45,13 @@ export function serveControl(
         handlers.updateSandboxHost,
       ),
       [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
+      [routes.shipBackup.path]: makeRouteHandler(routes.shipBackup, handlers.shipBackup),
+      [routes.backups.path]: makeRouteHandler(routes.backups, handlers.backups),
+      [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
+      [routes.updatePlanSignIn.path]: makeRouteHandler(
+        routes.updatePlanSignIn,
+        handlers.updatePlanSignIn,
+      ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

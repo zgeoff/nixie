@@ -6,6 +6,7 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -49,6 +50,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
           {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
       )}
+      {isForgotten ? <AfterForgetLines /> : null}
       {!isForgotten && read.isPending ? (
         <p className={pageStyles.muted}>Loading the item…</p>
       ) : null}

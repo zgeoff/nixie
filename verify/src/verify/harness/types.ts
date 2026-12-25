@@ -46,3 +46,7 @@ export type ToolServerState = 'on' | 'off' | 'changed';
 export type ModelKind = 'real' | 'scripted';
 
 export type RouteHandler = (request: Request) => Response | Promise<Response>;
+
+// What the stand-in for a provider's sign-in says: nobody typed the code, someone did, or the
+// provider ended the sign-in.
+export type SignInState = 'waiting' | 'approved' | 'ended';

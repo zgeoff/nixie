@@ -7,9 +7,13 @@ export interface BackupsMemory {
   isLookGood: boolean;
   lastReceivedAtMs: number | null;
   lastCheck: CheckOutcome | null;
+
+  // The user's time zone, or null before the first look.
+  zone: string | null;
 }
 
-export interface RoundDeps extends BackupSource, Pick<BackupsOptions, 'listKeptFiles'> {
+export interface RoundDeps
+  extends BackupSource, Pick<BackupsOptions, 'listKeptFiles' | 'readZone'> {
   readonly startedAtMs: number;
   readonly memory: BackupsMemory;
 }

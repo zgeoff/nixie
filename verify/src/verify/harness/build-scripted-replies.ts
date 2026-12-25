@@ -25,6 +25,12 @@ export function buildScriptedReplies(
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
   const notebook = buildNotebookReplies(reply, forConversation);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
 
@@ -34,6 +40,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...notebook,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...serverTool,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),

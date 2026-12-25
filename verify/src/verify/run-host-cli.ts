@@ -10,8 +10,11 @@ export async function runHostCLI(
   const ran = await ctx.exec(buildHostCLIArgv(ctx.endpoints, args));
 
   if (ran.exitCode !== 0) {
+    // nixie prints a refusal on stdout, and a crash on stderr
+    const said = `${ran.stdout}${ran.stderr}`.trim();
+
     throw new WringerError('check-failed', {
-      message: `nixie ${args.join(' ')} exited ${String(ran.exitCode)}: ${ran.stderr.trim()}`,
+      message: `nixie ${args.join(' ')} exited ${String(ran.exitCode)}: ${said}`,
     });
   }
 
