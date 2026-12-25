@@ -297,7 +297,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   );
 
   const body = buildScriptedBody([
-    { name: 'code_run', input: {}, result: '{"files":[{"file":"fle_a1"}]}' },
+    {
+      name: 'code_run',
+      input: {},
+      result: '{"files":[{"fileID":{"file":"fle_a1"},"path":"out/a.txt"}]}',
+    },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
