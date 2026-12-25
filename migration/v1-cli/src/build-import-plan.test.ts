@@ -408,6 +408,7 @@ test('it writes the starter rules first, then converts the models and the defini
     'definitions',
     'spending',
     'tasks',
+    'coding',
     'rules',
     'screens',
   ]);

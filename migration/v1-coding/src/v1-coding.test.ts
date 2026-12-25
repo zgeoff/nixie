@@ -347,6 +347,7 @@ test('it keeps an open session followed, with its brief, its repository and its 
     named,
     counts: outcome.manifest.counts,
     excluded: outcome.manifest.excluded,
+    conversion: outcome.manifest.conversions['coding'],
     unseen: outcome.manifest.unseen,
     page,
   }).toMatchObject({
@@ -356,14 +357,17 @@ test('it keeps an open session followed, with its brief, its repository and its 
       { table: 'coding_session_ids', rows: 1 },
       { table: 'coding_start_cursors', rows: 1 },
     ],
-    unseen: [
-      {
-        importer: 'coding',
-        what: 'the connection to the coding service',
-        detail: expect.stringContaining('Connect the service by hand on the Coding page'),
-      },
-      { importer: 'coding', what: 'words of coding sessions in old conversations' },
-    ],
+    conversion: {
+      applied: [],
+      pending: [
+        {
+          what: 'the coding service',
+          detail: 'the import brings no key: connect the service by hand on the Coding page',
+        },
+      ],
+      unrepresentable: [],
+    },
+    unseen: [{ importer: 'coding', what: 'words of coding sessions in old conversations' }],
     page: {
       name: 'Fix the gate',
       brief: 'Make the gate close.',
@@ -576,8 +580,10 @@ test('it leaves out a session that you forgot in v1, and says why', async () => 
 
   expect({
     excluded: outcome.manifest.excluded,
+    pending: outcome.manifest.conversions['coding']?.pending,
     sessions: await started.list(true),
   }).toMatchObject({
+    pending: [{ what: 'the coding service' }],
     excluded: [
       { table: 'coding_sessions', rows: 1, reason: expect.stringContaining('you forgot it') },
       { table: 'coding_session_ids', rows: 1, reason: expect.stringContaining('you forgot it') },
@@ -632,6 +638,20 @@ test.each([
       ),
     },
   ]);
+});
+
+test('it asks you to connect nothing when v1 has no trace of a session', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importV1({ sessions: [] }, []);
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  expect(outcome.manifest.conversions['coding']).toStrictEqual({
+    applied: [],
+    pending: [],
+    unrepresentable: [],
+  });
 });
 
 test('it finds nothing to import in a v1 from before coding sessions', async () => {

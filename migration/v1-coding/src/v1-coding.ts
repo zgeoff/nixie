@@ -4,6 +4,8 @@ import { importEvents } from '@heynixie/events/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
+  ConversionItem,
+  ConversionReport,
   FeatureImporter,
   ImportReport,
   Mismatch,
@@ -52,6 +54,11 @@ export function v1Coding(): FeatureImporter {
       return collectHistoryCopies(plan.sessions, pickSessionID);
     },
     run: (source, target) => runCodingImport(source, target, pickSessionID),
+    convert: async (source) => {
+      const plan = await readPlan(source);
+
+      return buildConversion(plan);
+    },
     verify: (source, target) => readMismatches(source, target),
   };
 }
@@ -113,6 +120,12 @@ function collectHistoryCopies(
 
   return references;
 }
+
+const IN_CONVERSATIONS: Unseen = {
+  what: 'words of coding sessions in old conversations',
+  detail:
+    "The history keeps v1's own replies and its lists of sessions as they are, and they can name a session or repeat what it said. Forgetting a session leaves them. Forgetting the conversation erases them.",
+};
 
 async function runCodingImport(
   source: V1Source,
@@ -182,30 +195,20 @@ async function runCodingImport(
       ]),
     ),
     excluded: plan.excluded,
-    unseen: collectUnseen(plan),
+    unseen: plan.sessions.length === 0 ? [] : [IN_CONVERSATIONS],
   };
 }
 
-const CONNECTION: Unseen = {
-  what: 'the connection to the coding service',
-  detail:
-    "v1 keeps the service's address, its key and its machines in its own settings, which the import never reads. Connect the service by hand on the Coding page. nixie then goes on following each open session.",
+const CONNECTION: ConversionItem = {
+  what: 'the coding service',
+  detail: 'the import brings no key: connect the service by hand on the Coding page',
 };
 
-const IN_CONVERSATIONS: Unseen = {
-  what: 'words of coding sessions in old conversations',
-  detail:
-    "The history keeps v1's own replies and its lists of sessions as they are, and they can name a session or repeat what it said. Forgetting a session leaves them. Forgetting the conversation erases them.",
-};
-
-// A v1 with no trace of a session never needed the service.
-function collectUnseen(plan: CodingPlan): readonly Unseen[] {
+// The import can't see a service that v1 was set up for and never used.
+function buildConversion(plan: CodingPlan): ConversionReport {
   const wasUsed = plan.sessions.length > 0 || plan.excluded.length > 0;
 
-  return [
-    ...(wasUsed ? [CONNECTION] : []),
-    ...(plan.sessions.length === 0 ? [] : [IN_CONVERSATIONS]),
-  ];
+  return { applied: [], pending: wasUsed ? [CONNECTION] : [], unrepresentable: [] };
 }
 
 async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
