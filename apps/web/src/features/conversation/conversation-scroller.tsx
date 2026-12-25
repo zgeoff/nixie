@@ -12,12 +12,16 @@ export interface ConversationScrollerProps {
   readonly startKey?: string | undefined;
 
   readonly onEarlierWanted?: ((isWanted: boolean) => void) | undefined;
+
+  // the element to open at, once the list holds it
+  readonly anchor?: string | undefined;
 }
 
 export function ConversationScroller(props: ConversationScrollerProps): ReactNode {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
   const lastHeight = useRef(0);
+  const reachedAnchor = useRef<string | undefined>(undefined);
   const onEarlierWanted = props.onEarlierWanted;
 
   useLayoutEffect(() => {
@@ -47,6 +51,21 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
       onEarlierWanted?.(isNearStart(scroller));
     }
   }, [onEarlierWanted, props.arrivals, props.sends, props.startKey]);
+
+  // The view goes to a linked message once, and from there on scrolls as you do.
+  useLayoutEffect(() => {
+    const target =
+      props.anchor === undefined || props.anchor === reachedAnchor.current
+        ? null
+        : (scrollerRef.current?.querySelector(`#${CSS.escape(props.anchor)}`) ?? null);
+
+    if (target !== null) {
+      reachedAnchor.current = props.anchor;
+      isFollowing.current = false;
+
+      target.scrollIntoView({ block: 'center' });
+    }
+  }, [props.anchor, props.arrivals, props.startKey]);
 
   useFollowOnResize(scrollerRef, isFollowing, lastHeight, onEarlierWanted);
 

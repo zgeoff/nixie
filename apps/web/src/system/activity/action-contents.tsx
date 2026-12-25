@@ -1,15 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
 import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { ActionForgetControl } from './action-forget-control.tsx';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
 import { hasPrivateContents } from './has-private-contents.ts';
+import { pickCurrentOpening } from './pick-current-opening.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
@@ -28,6 +32,9 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
   const words = usePrivateWords(props.actionID, null);
   const input = { actionID: props.actionID };
+
+  // It stays here because the read starts over on a forget, which takes the control away.
+  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
@@ -66,14 +73,26 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   }
 
   const isPrivate = hasPrivateContents(read.data);
-  const opened = isPrivate ? words.opened : null;
+  const opened = isPrivate ? pickCurrentOpening(words.opened, read.data) : null;
   const shown = formatActionContents(opened ?? read.data, opened !== null);
 
   return (
     <div className={contents}>
-      {isPrivate ? <PrivateWordsControl words={words} /> : null}
+      {isPrivate ? <PrivateWordsControl words={{ ...words, opened }} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
-      {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
+      {props.shows === 'input' ? null : (
+        <>
+          <ContentsSection contents={shown.result} title="Result" />
+          {read.data.input.kind === 'forgotten' ? null : (
+            <ActionForgetControl
+              actionID={props.actionID}
+              onForgotten={setMayLeaveQuotes}
+              openedPrivateResult={opened?.result ?? null}
+            />
+          )}
+          {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
+        </>
+      )}
     </div>
   );
 }

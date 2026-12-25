@@ -57,6 +57,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const taskName = 'Compare kettles';
   const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
 
+  // The rest of a turn on what you posted, so a reply left over never answers the next post.
+  const isRest = (request: ModelRequest) =>
+    !isTaskRequest(request) && !JSON.stringify(request.messages.at(-1)).includes('<owner-message');
+
   // A store read runs on the thread the host's own work waits for, so a test waits on these in
   // memory before it polls the store.
   const readTaskRequests = () =>
@@ -117,7 +121,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return created.value;
     },
     setReminderInHalfAnHour: async (text: string) => {
-      const set = await readYou().act('reminders.set', { text, dueAtMs: Date.now() + 1_800_000 });
+      const set = await readYou().act('reminders.set', {
+        name: 'Garden',
+        note: text,
+        when: { at: Date.now() + 1_800_000 },
+      });
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
@@ -376,8 +384,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         request.messages.at(-1)?.role === 'user' &&
         JSON.stringify(request.messages.at(-1)).includes(text);
 
-      const isRest = (request: ModelRequest) => !isTaskRequest(request) && !isPosted(request);
-
       testHost.scripted.push(
         { toolUses: [{ name: 'tasks_message', input: { to, text } }], when: isPosted },
         { text: 'Passed on.', when: isRest },
@@ -408,8 +414,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     isTaskRequest,
+    writeSkill: (name: string, coveredTools: readonly string[]) =>
+      readYou().act('skills.write', {
+        name,
+        files: [
+          {
+            path: 'SKILL.md',
+            text: `---\nname: ${name}\ndescription: How to keep the ${name}.\ncovered-tools: [${coveredTools.join(', ')}]\n---\nKeep the ${name} tidy.\n`,
+          },
+        ],
+      }),
+    switchSkillOff: (name: string) => readYou().act('skills.switch', { name, isOn: false }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
         isPinned: true,
@@ -522,10 +542,11 @@ test('it counts no turn of a task for a refused key, and sends nothing to a mode
 
   ctx.advanceClock(3_600_000);
 
+  // The one request that counted is the last its limit has, so the run reports and holds.
   await waitFor(async () => {
     const task = await ctx.readTask('Compare kettles');
 
-    expect(task?.state).toBe('done');
+    expect(task).toMatchObject({ state: 'limited', report: 'The copper one is quietest.' });
   });
 
   expect({ whileUnpriced, requests: ctx.readTaskRequests().length }).toStrictEqual({
@@ -682,7 +703,6 @@ test('it starts a task the model scheduled once you approve, and reports to you 
       text: 'The kettles are compared.',
       when: (request) => request.system.includes('Compare kettles'),
     },
-    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
   ]);
 
   await ctx.writeRule({ name: 'ask before a task', ruling: 'ask', effects: ['tasks.create'] });
@@ -707,7 +727,7 @@ test('it starts a task the model scheduled once you approve, and reports to you 
   const texts = await waitFor(async () => {
     const shown = await ctx.readConversationTexts();
 
-    expect(shown.at(-1)).toBe('Noted.');
+    expect(shown.at(-1)).toContain('Report from the task');
 
     return shown;
   });
@@ -727,7 +747,6 @@ test('it starts a task the model scheduled once you approve, and reports to you 
       'I asked to schedule it.',
       'Scheduled.',
       'Report from the task "Compare kettles":\n\nThe kettles are compared.',
-      'Noted.',
     ],
     state: 'done',
   });
@@ -774,33 +793,59 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_remove',
+      'recordings_ask',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'skills_edit',
       'skills_read',
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_list',
       'time_now',
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
+      'web_search',
     ],
     task: [
       'actions_list',
@@ -809,70 +854,122 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'skills_edit',
       'skills_read',
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_list',
       'tasks_message',
       'time_now',
       'triggers_list',
       'triggers_set',
       'triggers_stop',
       'turn_end_silently',
+      'web_fetch',
     ],
     conversation: [
       'actions_list',
       'backups_read',
       'backups_stage',
       'code_run',
+      'conversation_forget',
       'files_look',
       'files_send',
+      'instructions_edit',
+      'instructions_list',
+      'instructions_read',
       'log_read',
+      'mcp_list_servers',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'nixie_status',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_remove',
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
-      'rules_grant_task',
+      'rules_change',
       'rules_list',
       'rules_propose_mandate',
       'skills_edit',
@@ -880,9 +977,12 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_change',
       'tasks_create',
       'tasks_list',
       'tasks_message',
+      'tasks_read',
+      'tasks_runs',
       'tasks_stop',
       'time_now',
       'triggers_list',
@@ -891,6 +991,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'triggers_skip',
       'triggers_stop',
       'turn_end_silently',
+      'web_fetch',
     ],
   });
 });
@@ -1225,10 +1326,12 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'log_read',
     'memory_edit',
     'memory_remember',
-    'notebook_find',
-    'notebook_list',
-    'reminders_reschedule',
+    'moments_find',
+    'notebook_edit',
+    'notebook_write',
+    'reminders_edit',
     'reminders_set',
+    'reminders_snooze',
     'triggers_set',
   ]);
 });
@@ -1284,7 +1387,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     conversation: {
       name: 'notebook_write',
       isError: false,
-      text: expect.stringContaining('"kind":"written"'),
+      text: expect.stringContaining('"version":1'),
     },
   });
 });
@@ -1336,7 +1439,7 @@ test("it judges each task's run by your rule for that one task, so the same call
       isError: true,
       text: "Your human's rule `no fern notes` refuses this call, so it did not run.",
     },
-    roses: { isError: false, text: expect.stringContaining('"kind":"written"') },
+    roses: { isError: false, text: expect.stringContaining('"version":1') },
   });
 });
 
@@ -1612,6 +1715,83 @@ test("it brings your pinned memory into a task's turn, as the conversation gets 
   ]);
 });
 
+test('it gives a task the skills that are on, and shows it the one that covers a tool before the tool acts', async () => {
+  const note = {
+    toolUses: [{ name: 'notebook_write', input: { title: 'Kettles', body: 'The blue one.' } }],
+    when: (request: ModelRequest) => request.system.includes('Compare kettles'),
+  };
+
+  const ctx = await setupTest([
+    note,
+    note,
+    { text: 'Compared.', when: note.when },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.writeSkill('notebook', ['notebook_write']);
+  await ctx.writeSkill('cellar', []);
+  await ctx.switchSkillOff('cellar');
+  await ctx.startTask('Compare kettles', 'Compare three kettles and note the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  const requests = ctx.readTaskRequests();
+  const results = requests[2]?.messages.filter((message) => message.role === 'result');
+  const context = ctx.readContextTexts(requests[0]).join('');
+  const listed = context.split('\n').filter((line) => line.includes(': How to keep the '));
+
+  expect({ listed, results: results?.map((result) => result.text) }).toStrictEqual({
+    listed: ['- notebook: How to keep the notebook.'],
+    results: [
+      expect.stringContaining('Keep the notebook tidy.'),
+      expect.not.stringContaining('Keep the notebook tidy.'),
+    ],
+  });
+});
+
+test('it gives a task the current skill list again in its second turn', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.script(
+    { text: 'Compared.', when: ctx.isTaskRequest },
+    { text: 'Compared again.', when: ctx.isTaskRequest },
+  );
+
+  await ctx.writeSkill('notebook', []);
+
+  const taskID = await ctx.createOngoing('Compare kettles', 'Compare the kettles you hear about.');
+
+  await ctx.postToTask(taskID, 'Start with the blue one.');
+
+  await waitFor(async () => {
+    const task = await ctx.readTask('Compare kettles');
+
+    expect([ctx.readTaskRequests().length, task?.state]).toStrictEqual([1, 'waiting']);
+  });
+
+  await ctx.writeSkill('cellar', []);
+  await ctx.postToTask(taskID, 'Now the red one.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const context = ctx.readContextTexts(ctx.readTaskRequests()[1]);
+
+  const listed = context.flatMap((text) =>
+    text.split('\n').filter((line) => line.includes(': How to keep the ')),
+  );
+
+  // The first turn's list, then the second's.
+  expect(listed).toStrictEqual([
+    '- notebook: How to keep the notebook.',
+    '- cellar: How to keep the cellar.',
+    '- notebook: How to keep the notebook.',
+  ]);
+});
+
 test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {
   const ctx = await setupTest([
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -1746,7 +1926,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
   expect({
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
-  }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+  }).toStrictEqual({ waiting: ['waiting', 1], noticesPerRequest: [0, 0, 1] });
 });
 
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
@@ -1922,7 +2102,7 @@ test.each([
   },
 );
 
-test('it always allows a message to a task that hears only while it runs, in its later runs too', async () => {
+test('it always allows a message to a scheduled task, in its later runs too', async () => {
   const ctx = await setupTest([]);
 
   await ctx.retireRule('allow-tasks');
@@ -1957,7 +2137,7 @@ test('it always allows a message to a task that hears only while it runs, in its
   });
 });
 
-test('it closes the card for a message to a task that hears only while it runs, once that run ends', async () => {
+test('it keeps the card for a message open once the run of a scheduled task ends, and its next start hears it', async () => {
   const ctx = await setupTest([]);
 
   await ctx.retireRule('allow-tasks');
@@ -1973,7 +2153,20 @@ test('it closes the card for a message to a task that hears only while it runs, 
 
   const after = await ctx.readOpenQuestionCount();
 
-  expect({ during, after }).toStrictEqual({ during: 1, after: 0 });
+  await ctx.approveOpenQuestion();
+  await ctx.startHourlyRun();
+
+  const heard = ctx
+    .readTaskRequests()
+    .at(-1)
+    ?.messages.map((message) => (message.role === 'user' ? message.text : ''))
+    .join('\n');
+
+  expect({ during, after, heard }).toStrictEqual({
+    during: 1,
+    after: 1,
+    heard: expect.stringContaining('Skip the red one.'),
+  });
 });
 
 test('it starts a task that waits for a quiet time once your conversation has been quiet long enough, across a restart', async () => {

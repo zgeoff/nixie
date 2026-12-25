@@ -1,73 +1,128 @@
+import { toExactOptional } from '@zgeoff/std';
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildRecordingReplies } from './build-recording-replies.ts';
+import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildServerToolReplies } from './build-server-tool-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
+import { buildToolReplies } from './build-tool-replies.ts';
+import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { hasText } from './has-text.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
-// conversation's next turn does, so each reply names the thread it answers: only the conversation
-// lists tasks.
+// conversation's next turn does, so each reply names the thread it answers.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
-  const forConversation = reply.task === undefined ? {} : { when: isConversationTurn };
-  const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
+  const forConversation = pickMatch(reply);
 
-  const reminder =
-    reply.reminder === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'reminders_set',
-              input: buildReminderInput(reply.reminder, clock),
-            },
-          },
-        ];
+  const calls = (reply.calls ?? []).map((call) =>
+    toExactOptional({ toolUse: call, when: forConversation.when }),
+  );
+
+  const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
-  const notebook = buildNotebookReplies(reply, forConversation);
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
+  const placeProposal =
+    reply.placeProposal === undefined
+      ? []
+      : [{ toolUse: { name: 'places_propose', input: { places: reply.placeProposal } } }];
+
+  const notebook = buildNotebookReplies(reply, forConversation);
+  const moments = buildMomentReplies(reply);
+
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
+  const toolCalls = reply.toolCalls?.calls ?? [];
 
-  return addToolSearches([
-    ...memory,
-    ...reminder,
-    ...ruleCondition,
-    ...notebook,
-    ...skillRead,
-    ...codeRun,
-    ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
-    { text: reply.text, ...forConversation },
-    ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
-  ]);
+  const replies = addToolSearches(
+    toolCalls.map((call) => call.name),
+    [
+      ...memory,
+      ...buildReminderReplies(reply, clock),
+      ...ruleCondition,
+      ...ruleWrite,
+      ...placeProposal,
+      ...notebook,
+      ...moments,
+      ...promptAppend,
+      ...toolCalls.map((call) => toExactOptional({ toolUse: call, when: forConversation.when })),
+      ...buildSkillReplies(reply),
+      ...backup,
+      ...codeRun,
+      ...buildWebReplies(reply),
+      ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
+      ...calls,
+      ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
+      ...serverTool,
+      ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+      ...(reply.forget === undefined
+        ? []
+        : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
+      {
+        text: reply.text,
+        ...forConversation,
+        ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+      },
+      ...(reply.workingLine === undefined
+        ? []
+        : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
+      ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
+    ],
+  );
+
+  const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
+  const call = replies[firstCall];
+
+  return reply.sayFirst === undefined || call === undefined
+    ? replies
+    : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
 }
 
-type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;
+// A reply as a task answers that task alone. One that starts a task answers the conversation, and any
+// other answers whoever asks first.
+function pickMatch(
+  reply: z.output<typeof controlRoutes.addReply.input>,
+): Pick<ScriptedReply, 'when'> {
+  const name = reply.as;
 
-// The due time counts from the call, because the clock can move while the reply waits in the queue.
-function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'nowMs'>) {
-  return () => ({
-    text: reminder.text,
-    dueAt: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
-  });
+  if (name !== undefined) {
+    return { when: (body) => hasText(body.system, `You are "${name}", a task`) };
+  }
+
+  return reply.task === undefined ? {} : { when: isConversationTurn };
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -81,6 +136,9 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {
   return [
     ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
+    ...(task.askRecording === undefined
+      ? []
+      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
     { text: task.reply, when: isTaskTurn },
   ];
 }
@@ -89,7 +147,7 @@ function isTaskTurn(body: ScriptedBody): boolean {
   return !isConversationTurn(body);
 }
 
-// The conversation's turn alone lists tasks.
+// Only the prompt of a task says that it is one.
 export function isConversationTurn(body: ScriptedBody): boolean {
-  return (body.tools ?? []).some((tool) => tool.name === 'tasks_list');
+  return !hasText(body.system, ', a task working for ');
 }

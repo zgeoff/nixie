@@ -2,9 +2,11 @@ import { WringerError } from '@wringer/core';
 import type { Driver, ServiceInstance, ServiceMethod } from '@wringer/core';
 import { ignoreRejection } from '@zgeoff/std';
 import type { Page } from 'playwright-core';
+import { answerFilePicker } from './answer-file-picker.ts';
 
 // Gives each tab of the driver's browser a holder of passkeys that says yes to every sheet, as a
-// person with a finger on it does. Each tab has its own, which goes when the tab closes.
+// person with a finger on it does. Each tab has its own, which goes when the tab closes. The browser
+// also has an invented microphone, and picks an invented file where a page asks for one.
 export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
   driver: Driver<Name, Client, ConfigInput>,
 ): Driver<Name, Client, ConfigInput> {
@@ -31,6 +33,11 @@ export function addSoftwarePasskeys<Name extends string, Client, ConfigInput>(
   };
 }
 
+const INVENTED_MICROPHONE = [
+  '--use-fake-device-for-media-stream',
+  '--use-fake-ui-for-media-stream',
+];
+
 // The driver launches the browser itself and hands it to nobody, so the launch is wrapped for as
 // long as the driver starts.
 async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise<ServiceInstance> {
@@ -42,7 +49,10 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
   const adding = new Map<Page, Promise<void>>();
 
   chromium.launch = async (options) => {
-    const browser = await launch(options);
+    const browser = await launch({
+      ...options,
+      args: [...(options?.args ?? []), ...INVENTED_MICROPHONE],
+    });
 
     // a reset opens a new context, so each one is watched
     browser.on('context', (context) => {
@@ -53,6 +63,10 @@ async function startWithPasskeys(start: () => Promise<ServiceInstance>): Promise
         ignoreRejection(added, 'the next command reports it');
 
         adding.set(page, added);
+
+        page.on('filechooser', (chooser) => {
+          ignoreRejection(answerFilePicker(chooser), 'the page then shows that it has no file');
+        });
 
         page.once('close', () => {
           adding.delete(page);

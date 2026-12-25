@@ -1,13 +1,16 @@
 import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { createMCP } from '@heynixie/mcp';
+import { resolveHostAddresses } from '@heynixie/network';
+import { openTestNetwork } from '@heynixie/network/test-utils';
 import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -16,42 +19,61 @@ import { runLogExport } from '../../host/run-log-export.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { installWithToolServer } from '../../test-utils/recover/install-with-tool-server.ts';
+import type { SignInDoor } from './start-sign-in-door.ts';
 
 const offeredSchema = z.object({
   reason: z.object({ detail: z.object({ always: ruleBodySchema }) }),
 });
 
-// The standard distribution as nixie start starts it, on the real network, with the MCP feature
-// added. origins are the servers on this machine that it may reach. The host stops when the test ends.
-export async function startMCPHost(origins: readonly string[]) {
+// The standard distribution as nixie start starts it, on the real network, signed in to one server on
+// this machine under the name. The host stops when the test ends.
+export async function startMCPHost(name: string, server: SignInDoor) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-mcp-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder);
+  const store = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
+  const origin = server.origin;
 
+  await writeFile(store.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
+
+  await installWithToolServer(
+    store,
+    {
+      name,
+      url: server.url,
+      about: 'Looks after the trees.',
+      clientID: 'nixie-orchard',
+      scopes: ['trees.read'],
+      site: { issuer: origin, authorizeURL: `${origin}/authorize`, tokenURL: `${origin}/token` },
+      refreshToken: 'quince-quince-quince-quince',
+    },
+    { clock: systemClock, log: throwHookFailure },
+  );
+
+  const networkSettings = { hostAddresses: [], deniedRanges: [], localOrigins: [origin] };
   const scripted = buildScriptedProvider([]);
   const lines: string[] = [];
 
   const start = async () => {
     const started = await startTestNixie({
       config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
-      add: () => ({
-        features: [createMCP({ usableBy: ['you', 'conversation'], clock: systemClock }).feature],
-        rows: { 'mcp.connect': ['you'], 'mcp.disconnect': ['you'] },
-      }),
       deps: {
         clock: systemClock,
         ids: systemIDs,
         log: (kind, fields) => {
           lines.push(JSON.stringify([kind, fields]));
         },
-        networkSettings: { hostAddresses: [], deniedRanges: [], localOrigins: origins },
+        networkSettings,
         model: { ...buildScriptedModels(), harness: () => scripted.provider },
       },
+      network: openTestNetwork(
+        { ...networkSettings, resolveHost: resolveHostAddresses },
+        server.certificate,
+      ),
     });
 
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -90,12 +112,12 @@ export async function startMCPHost(origins: readonly string[]) {
     requests: scripted.requests,
 
     // The operations whose name starts with the server's, as they are now.
-    listTools: (server: string) =>
-      [...nixie.host.effects().keys()].filter((name) => name.startsWith(`${server}.`)),
+    listTools: () =>
+      [...nixie.host.effects().keys()].filter((operation) => operation.startsWith(`${name}.`)),
     writeRule: async (body: RuleBody) => {
       const written = await you.act('rules.change', { kind: 'write', body });
 
-      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+      invariant(written.kind === 'done', `the rule write ended ${JSON.stringify(written)}`);
     },
 
     // Has the assistant load tools by search, as it does on a model that can.

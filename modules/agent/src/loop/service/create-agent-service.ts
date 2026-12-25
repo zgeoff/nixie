@@ -468,7 +468,8 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           }
         },
         startFresh: loop.startFresh,
-        probeInterrupted: loop.probeInterrupted,
+        readTurnState: loop.readTurnState,
+        probeAsking: loop.probeAsking,
       };
 
       interrupts.length = 0;

@@ -39,7 +39,7 @@ const MEMORY_TABLES = [
 ];
 
 // Imports v1 memory items with their IDs, short IDs, version numbers, labels, final pin and
-// retirement, and cited sources. It claims no moment table, so a source with moments refuses.
+// retirement, and cited sources.
 export function v1Memory(): FeatureImporter {
   return {
     name: 'memory',
@@ -126,6 +126,7 @@ async function readPlan(source: V1Source): Promise<ReadPlan> {
     records: rows.records,
     openProposals: rows.openProposals,
     openPurges: rows.purgingItemIDs.size,
+    bridges: rows.bridges,
     texts: opened.texts,
     labelValues: opened.labelValues,
   });

@@ -1,4 +1,4 @@
-import type { CopyMark } from '@heynixie/backup-set';
+import type { CopyMark, Manifest } from '@heynixie/backup-set';
 
 export interface Retention {
   readonly hourly: number;
@@ -7,10 +7,15 @@ export interface Retention {
   readonly monthly: number;
 }
 
-// What the tags of a snapshot say of the copy in it.
+// What a snapshot says of the copy in it, by its tags and its time.
 export interface SnapshotMark extends CopyMark {
   // Counted up in storage, so it never goes back, as a set's own number does after a restore.
   readonly publish: number;
+  readonly set: number;
+  readonly why: Manifest['why'];
+
+  // When nixie took the copy, in whole seconds, because restic takes no finer time.
+  readonly takenAtMs: number;
 }
 
 export interface Snapshot {

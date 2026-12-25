@@ -9,13 +9,51 @@ export interface HeldToo {
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
+    'memory.edit',
+    {
+      operations: ['memory.move-topic'],
+      reason: 'v1 judged a move to another topic by a rule on memory.edit too',
+    },
+  ],
+  [
+    'moments.edit',
+    { operations: ['moments.reflect'], reason: "v1's moment.edit wrote a reflection too" },
+  ],
+  [
+    'moments.retire',
+    { operations: ['moments.restore'], reason: "v1's moment.retire restored a retired moment too" },
+  ],
+  [
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
+  ],
+  [
+    'places.block',
+    { operations: ['places.remove'], reason: "v1's place.narrow took a place off the list too" },
   ],
   [
     'skills.retire',
     { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
   ],
+  [
+    'tasks.create',
+    { operations: ['tasks.change'], reason: "v1's task.define changed a task's definition too" },
+  ],
+  [
+    'tasks.list',
+    {
+      operations: ['tasks.read', 'tasks.runs'],
+      reason: 'v1 listed the definitions and the runs of tasks with tools of their own',
+    },
+  ],
+]);
+
+// The v2 operations a v1 allow has to name besides the ones its v1 tools became, by the v2 operation a
+// tool became. v2 counts each change to a skill as a write of a skill too, and an allow has to name
+// every effect of a call. v1's skill.retire restored a retired skill too.
+export const V1_TOOL_ALLOWS_TOO: ReadonlyMap<string, readonly string[]> = new Map([
+  ['skills.edit', ['skills.write']],
+  ['skills.retire', ['skills.restore', 'skills.write']],
 ]);
 
 // by the v1 effect an effects-only hold lists
@@ -23,8 +61,9 @@ export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
     'memory_write',
     {
-      operations: ['memory.restore'],
-      reason: 'v2 can restore a retired memory, which writes memory, though no v1 tool could',
+      operations: ['memory.restore', 'moments.unlink'],
+      reason:
+        'v2 can restore a retired memory and unlink a memory from a moment, though no v1 tool could',
     },
   ],
   [

@@ -9,17 +9,22 @@
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   // GitHub's Ubuntu runner has it, and only the step that installs restic runs it
-  "ignoreBinaries": ["bunzip2"],
+  // The prod target of the verify CLI reads a cluster with the kubectl on the caller's PATH.
+  "ignoreBinaries": ["bunzip2", "kubectl"],
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
     "tsconfig.web.json": ["unlisted"],
-    "apps/nixie/web/tsconfig.json": ["unlisted"]
+    "apps/nixie/web/tsconfig.json": ["unlisted"],
+    // the shared host call brings it for a command that prints an operation's own answer, and the places
+    // commands print their own; take this out with the first command that uses it
+    "apps/nixie/src/host/run-action-command.ts": ["files"]
   },
   "workspaces": {
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
-    "apps/web": { "entry": ["postcss.config.js"] },
+    // the browser loads the service worker by its path
+    "apps/web": { "entry": ["postcss.config.js", "public/service-worker.js"] },
     // the kill tests of the restore and the upgrade copy start each child by its path
     "adapters/store-sqlite": {
       "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]

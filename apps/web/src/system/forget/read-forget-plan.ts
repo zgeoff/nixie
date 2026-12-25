@@ -1,7 +1,7 @@
 import { toSettledResult } from '@zgeoff/std';
 import { runRead } from '../act/run-read.ts';
 import { runWithinLimit } from '../act/run-within-limit.ts';
-import type { ReadAct, SubjectRef, WebModule } from '../modules/types.ts';
+import type { ActionResult, ReadAct, SubjectRef, WebModule } from '../modules/types.ts';
 import type { NixieClient } from '../types.ts';
 import { pickForgetCall } from './pick-forget-call.ts';
 import type { ForgetPlan } from './types.ts';
@@ -14,6 +14,7 @@ export async function readForgetPlan(
   nixie: NixieClient,
   modules: readonly WebModule[],
   subject: SubjectRef,
+  openedPrivateResult: ActionResult = null,
 ): Promise<ForgetPlan> {
   const read: ReadAct = (name, input) => runRead(nixie, name, input);
 
@@ -22,7 +23,7 @@ export async function readForgetPlan(
       const describing = runWithinLimit(
         nixie,
         { operation: module.name, limitMs },
-        () => module.describeForget?.(subject, read) ?? Promise.resolve(null),
+        () => module.describeForget?.(subject, read, openedPrivateResult) ?? Promise.resolve(null),
       );
 
       return { module, answer: await toSettledResult(describing) };
@@ -37,11 +38,14 @@ export async function readForgetPlan(
       : [],
   );
 
-  const owned = described.find((one) => one.module === owner)?.description ?? null;
+  // Where a module owns the subject, only that one says what to run.
+  const given = described
+    .filter((one) => owner === undefined || one.module === owner)
+    .flatMap((one) => one.description.forget ?? []);
 
   return {
     lines: described.flatMap((one) => one.description.lines),
     unchecked: asked.flatMap((one) => (one.answer.status === 'rejected' ? [one.module.name] : [])),
-    call: pickForgetCall(subject, owner, owned),
+    call: pickForgetCall(subject, owner, given),
   };
 }

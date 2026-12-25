@@ -7,6 +7,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import type { SubjectID } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { RecalledItem } from '@heynixie/memory';
+import { buildTestPorts } from '@heynixie/memory/test-utils';
 import { search } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -62,7 +63,11 @@ export function startV1MemoryFixture() {
       return {
         features: [
           ...conversing.features,
-          memory({ isOwner: (actor) => actor.id === actors.owner.id, ownerName: 'Robin' }),
+          memory({
+            ...buildTestPorts(),
+            isOwner: (actor) => actor.id === actors.owner.id,
+            ownerName: 'Robin',
+          }),
         ] as const,
         services: [searching, ...conversing.services],
       };

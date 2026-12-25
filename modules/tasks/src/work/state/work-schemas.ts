@@ -1,32 +1,70 @@
 import { z } from 'zod';
 import { runMeter } from './run-meter.ts';
+import { storedActions, storedDefinition, storedMeters } from './stored-definition.ts';
 
 const text = z.string();
 const flag = z.boolean();
 const count = z.number();
-const meters = z.object({ turns: count.nullable(), dollars: count.nullable() });
-const context = z.object({ persona: flag, memory: flag });
-const source = z.enum(['nixie', 'server', 'trigger']);
-const actions = z.array(z.object({ name: text, source }));
-const skipReason = z.enum(['held', 'running']);
+const skipReason = z.enum(['held', 'working']);
 const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed', 'held']);
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
 const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
+const startedBy = z.object({ on: text, dueAtMs: count.nullable(), isLate: flag });
 
 // What each event of a task and its runs holds in the clear: IDs, counts and states.
 export const WORK_SCHEMAS = {
-  created: z.object({ isOngoing: flag, actions: actions.nullable(), context, limits: meters }),
-  runOpened: z.object({ taskID: text, threadID: text, limits: meters }),
+  created: z.object({ isOngoing: flag, definition: storedDefinition }),
+  changed: z.object({ fields: z.array(text), definition: storedDefinition }),
+
+  // threadID is the new thread of an ongoing task that came back, and null for any other undo.
+  undone: z.object({ changeID: text, isReopened: flag, threadID: text.nullable() }),
+  runOpened: z.object({
+    taskID: text,
+    threadID: text,
+    limits: storedMeters,
+    startedBy: startedBy.nullable(),
+  }),
   replied: z.object({ runID: text }),
   runEnded: z.object({ outcome: runOutcome }),
   ended: z.object({ state: endState }),
   skipped: z.object({ waitID: text, reason: skipReason }),
   waitBroken: z.object({ reason: waitBreak }),
+  waitSet: z.object({ waitID: text }),
   metered: z.object({ turns: count, dollars: count }),
+
+  // replyID is the event that keeps the words of the reply that was the report.
+  reported: z.object({ replyID: text }),
   limitReached: z.object({ meter: runMeter }),
 
   // null once a price is there again, which raises no limit.
-  limitsRaised: z.object({ limits: meters.nullable() }),
-  toolGone: z.object({ runID: text, actions }),
+  limitsRaised: z.object({ limits: storedMeters.nullable() }),
+  toolGone: z.object({ runID: text, actions: storedActions }),
   transcriptErased: z.object({ threadID: text }),
+
+  // asked is a task's ID, or the thread that hears reports.
+  // messageKey is the key that the question was delivered under.
+  asked: z.object({ taskID: text, asked: text, messageKey: text }),
+
+  // isUnheard: the answer came past the limit on wakes, and the task sleeps on.
+  askClosed: z.object({
+    asked: text,
+    why: z.enum(['answered', 'user-wrote', 'ended']),
+    isUnheard: flag,
+  }),
+
+  // from is the task that wrote, or null for the conversation or the user, whom by names.
+  messageKept: z.object({
+    from: text.nullable(),
+    by: z.enum(['task', 'thread', 'user']),
+
+    // The thread that wrote, or null for the user.
+    threadID: text.nullable(),
+    actionID: text,
+  }),
+
+  // A message that one thread sent another and that woke nobody.
+  messageUnwoken: z.object({ messageID: text }),
+
+  // The model a run took in place of one that is gone, or null for the usual one.
+  modelTaken: z.object({ model: text.nullable() }),
 };

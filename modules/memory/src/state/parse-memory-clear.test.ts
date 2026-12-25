@@ -10,8 +10,13 @@ test.each(['memory.item-written', 'memory.item-edited'])(
       memory: {
         subject: 'shared',
         provenance: 'untrusted',
+        labelsProvenance: 'owner',
         untilMs: 9000,
+        wordsVersion: 1,
+        writer: { byOwner: true, threadID: null, model: null },
         byOwner: false,
+        threadID: 'thread-1',
+        moveID: 'action-1',
         stale: true,
       },
       stale: true,
@@ -22,8 +27,11 @@ test.each(['memory.item-written', 'memory.item-edited'])(
       version: 2,
       subject: 'shared',
       provenance: 'untrusted',
+      labelsProvenance: 'owner',
       untilMs: 9000,
-      byOwner: false,
+      wordsVersion: 1,
+      writer: { byOwner: true, threadID: null, model: null },
+      maker: { madeBy: 'assistant', threadID: 'thread-1', moveID: 'action-1' },
     });
   },
 );
@@ -31,7 +39,14 @@ test.each(['memory.item-written', 'memory.item-edited'])(
 test('it reads a version that has no end, from an import that names nobody who chose it', () => {
   const clear = parseMemoryClear('memory.item-written', {
     versions: { change: 'write', version: 1 },
-    memory: { subject: 'owner', provenance: 'owner', untilMs: null },
+    memory: {
+      subject: 'owner',
+      provenance: 'owner',
+      labelsProvenance: 'owner',
+      untilMs: null,
+      wordsVersion: 1,
+      writer: { byOwner: true, threadID: null, model: null },
+    },
   });
 
   expect(clear).toStrictEqual({
@@ -39,18 +54,23 @@ test('it reads a version that has no end, from an import that names nobody who c
     version: 1,
     subject: 'owner',
     provenance: 'owner',
+    labelsProvenance: 'owner',
     untilMs: null,
-    byOwner: null,
+    wordsVersion: 1,
+    writer: { byOwner: true, threadID: null, model: null },
+    maker: null,
   });
 });
 
 test.each([
-  ['memory.item-flagged', { memory: { byOwner: true, stale: true } }, true],
-  ['memory.item-restored', { memory: { byOwner: false } }, false],
-  ['memory.item-retired', { memory: { lapse: true } }, null],
-  ['memory.item-retired', { versions: { version: 2 } }, null],
-])('it reads who chose a %s from %o', (kind, clear, byOwner) => {
-  expect(parseMemoryClear(kind, clear)).toStrictEqual({ kind: 'state-change', byOwner });
+  ['memory.item-flagged', { memory: { byOwner: true, stale: true } }, 'owner'],
+  ['memory.item-restored', { memory: { byOwner: false } }, 'assistant'],
+  ['memory.item-retired', { memory: { lapse: true } }, 'end-time'],
+  ['memory.item-retired', { versions: { version: 2 } }, 'undefined'],
+])('it reads who chose a %s from %o', (kind, clear, madeBy) => {
+  const parsed = parseMemoryClear(kind, clear);
+
+  expect(String(parsed.maker?.madeBy)).toBe(madeBy);
 });
 
 test.each([
@@ -72,13 +92,18 @@ test.each([
       versions: { change: 'write', version: 1 },
       memory: { subject: 'owner', provenance: 'owner' },
     },
-    'memory.untilMs',
+    'memory.labelsProvenance',
   ],
   [
     'memory.item-edited',
     {
       versions: { change: 'write', version: 1 },
-      memory: { subject: 'owner', provenance: 'owner', untilMs: 'May' },
+      memory: {
+        subject: 'owner',
+        provenance: 'owner',
+        labelsProvenance: 'owner',
+        untilMs: 'May',
+      },
     },
     'memory.untilMs',
   ],
@@ -86,7 +111,14 @@ test.each([
     'memory.item-edited',
     {
       versions: { change: 'edit', version: 0 },
-      memory: { subject: 'owner', provenance: 'owner', untilMs: null },
+      memory: {
+        subject: 'owner',
+        provenance: 'owner',
+        labelsProvenance: 'owner',
+        untilMs: null,
+        wordsVersion: 1,
+        writer: { byOwner: true, threadID: null, model: null },
+      },
     },
     'versions.version',
   ],

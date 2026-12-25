@@ -1,42 +1,63 @@
-import type { OutputOf } from '@heynixie/contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { css, cx } from '../../styled-system/css';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { formatTaskState, isStoppable } from './format-task-state.ts';
+import { LimitSettings } from './limit-settings.tsx';
+import { TaskRow } from './task-row.tsx';
+import type { Task } from './types.ts';
 
-// The tasks the assistant started, oldest first. Their names and reports were written by the
-// assistant, so they show as plain text.
+const picked = css({ '&[aria-pressed=true]': { fontWeight: 'bold' } });
+
+type ShownState = 'all' | 'running' | 'waiting' | 'paused' | 'limited';
+
+const FILTERS: readonly { readonly state: ShownState; readonly label: string }[] = [
+  { state: 'all', label: 'All' },
+  { state: 'running', label: 'At work' },
+  { state: 'waiting', label: 'Waiting' },
+  { state: 'paused', label: 'Paused' },
+  { state: 'limited', label: 'At a limit' },
+];
+
+// The conversation and the tasks that have not ended: first those at work, then those that wait or are
+// held.
 export function TasksPage(): ReactNode {
   const nixie = useNixieClient();
-  const [isAll, setAll] = useState(false);
-  const include = isAll ? 'all' : 'open';
-  const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include }));
-  const tasks = listed.data?.tasks ?? [];
+  const [shown, setShown] = useState<ShownState>('all');
+  const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'open' }));
+  const open = listed.data?.tasks ?? [];
+  const tasks = shown === 'all' ? open : open.filter((task) => task.state === shown);
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Tasks</h1>
-      <label className={pageStyles.check}>
-        <input
-          checked={isAll}
-          onChange={(event) => {
-            setAll(event.target.checked);
-          }}
-          type="checkbox"
-        />
-        Show tasks that ended
-      </label>
+      <div className={pageStyles.actions}>
+        <Link className={pageStyles.link} to="/">
+          The conversation
+        </Link>
+        <Link className={pageStyles.link} to="/tasks/ended">
+          Past runs
+        </Link>
+      </div>
+      <div aria-label="Show" className={pageStyles.actions} role="group">
+        {FILTERS.map((filter) => (
+          <button
+            aria-pressed={shown === filter.state}
+            className={cx(pageStyles.button, picked)}
+            key={filter.state}
+            onClick={() => {
+              setShown(filter.state);
+            }}
+            type="button"
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
       {listed.isPending ? <p className={pageStyles.muted}>Loading the tasks…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -53,100 +74,38 @@ export function TasksPage(): ReactNode {
         </p>
       ) : null}
       {listed.isSuccess && tasks.length === 0 ? (
-        <p className={pageStyles.muted}>No task is open.</p>
+        <p className={pageStyles.muted}>
+          {open.length === 0 ? 'No task is open.' : 'No open task is in this state.'}
+        </p>
       ) : null}
-      <ul aria-label="Tasks" className={pageStyles.list}>
-        {tasks.map((task) => (
-          <TaskRow key={task.taskID} task={task} />
-        ))}
-      </ul>
+      <TaskSection tasks={tasks.filter((task) => task.state === 'running')} title="At work" />
+      <TaskSection
+        tasks={tasks.filter((task) => task.state !== 'running')}
+        title="Waiting or held"
+      />
+      <LimitSettings />
     </main>
   );
 }
 
-type Task = OutputOf<'tasks.list'>['tasks'][number];
-
-interface TaskRowProps {
-  readonly task: Task;
+interface TaskSectionProps {
+  readonly title: string;
+  readonly tasks: readonly Task[];
 }
 
-function TaskRow(props: TaskRowProps): ReactNode {
-  const task = props.task;
-  const name = task.name ?? 'A forgotten task';
-  const press = usePress('tasks.stop', task);
-  const queryClient = useQueryClient();
-  const isCatchingUp = useCatchingUp('tasks.list');
-  const [isOpen, setOpen] = useState(false);
-
-  const stop = useMutation({
-    mutationFn: () => runOperation(press, { taskID: task.taskID }),
-    onSuccess: () => {
-      setOpen(false);
-    },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('tasks.list') }),
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') }),
-      ]),
-  });
-
-  const canStop = isStoppable(task.state);
+function TaskSection(props: TaskSectionProps): ReactNode {
+  if (props.tasks.length === 0) {
+    return null;
+  }
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <span>{name}</span>
-      <span className={pageStyles.muted}>
-        Created <ShownTime atMs={task.createdAtMs} /> · {formatTaskState(task.state)}
-        {task.nextAtMs === null ? null : (
-          <>
-            {' '}
-            · next at <ShownTime atMs={task.nextAtMs} />
-          </>
-        )}
-      </span>
-      {task.problem === null ? null : <p>{formatOutsideText(task.problem)}</p>}
-      {task.report === null ? null : <p>{formatOutsideText(task.report)}</p>}
-      {canStop && !isOpen ? (
-        <button
-          className={pageStyles.button}
-          disabled={isCatchingUp}
-          onClick={() => {
-            setOpen(true);
-          }}
-          type="button"
-        >
-          Stop
-        </button>
-      ) : null}
-      {canStop && isOpen ? (
-        <div aria-label="Stop this task" className={pageStyles.confirmation} role="group">
-          <span>Stop this task? Its calls that wait for your approval go too.</span>
-          <button
-            disabled={isCatchingUp || stop.isPending}
-            onClick={() => {
-              stop.mutate();
-            }}
-            type="button"
-          >
-            Stop the task
-          </button>
-          <button
-            disabled={stop.isPending}
-            onClick={() => {
-              setOpen(false);
-
-              stop.reset();
-            }}
-            type="button"
-          >
-            Keep it going
-          </button>
-        </div>
-      ) : null}
-      <PressWait press={press} />
-      {stop.isError ? (
-        <p role="alert">{describePressError('The task did not stop.', stop.error)}</p>
-      ) : null}
-    </li>
+    <section aria-label={props.title}>
+      <h2 className={pageStyles.subheading}>{props.title}</h2>
+      <ul className={pageStyles.list}>
+        {props.tasks.map((task) => (
+          <TaskRow key={task.taskID} task={task} />
+        ))}
+      </ul>
+    </section>
   );
 }

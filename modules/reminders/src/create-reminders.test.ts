@@ -2,31 +2,28 @@ import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { Policy, SubjectID } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createReminders } from './create-reminders.ts';
 import { reminderDue } from './delivery/reminder-due.ts';
+import type { editReminderInput } from './inputs/edit-reminder-input.ts';
 import { reminderIDInput } from './inputs/reminder-id-input.ts';
+import type { setReminderInput } from './inputs/set-reminder-input.ts';
 
-interface SetInput {
-  readonly text: string;
-  readonly dueAtMs: number;
-}
-
-interface SetReminder {
-  readonly reminderID: SubjectID<'reminders.reminder'>;
-  readonly occurrenceID: string;
-  readonly dueAtMs: number;
-}
+type ReminderID = SubjectID<'reminders.reminder'>;
 
 async function setupTest() {
   // Everything a process builds as it starts, so a crash can start the next one on new parts.
   const createParts = () => {
     const bench = buildBench({});
-    const timing = buildTimerBench(() => running.host);
+
+    const timing = buildTimerBench(() => running.host, {
+      readZone: () => Promise.resolve('Australia/Sydney'),
+    });
 
     const service = threads.create({
       actorID: 'helper',
@@ -38,12 +35,12 @@ async function setupTest() {
 
     const remind = createReminders({
       threadID: 'home',
+      minGapMinutes: 15,
       readZone: () => {
         ringing.onRing();
 
         return Promise.resolve('Australia/Sydney');
       },
-      seesAll: (actor) => actor.id === 'owner',
     });
 
     return { bench, timing, service, remind };
@@ -55,7 +52,7 @@ async function setupTest() {
   const helper = { id: 'helper', label: 'Helper' };
   const judged: { readonly operation: string; readonly undoable: boolean }[] = [];
 
-  // The operations the owner is asked about first.
+  // The operations the user is asked about first.
   const held = new Set<string>();
 
   const policy: Policy = (_wired, input) => {
@@ -72,6 +69,8 @@ async function setupTest() {
     services: [first.timing.service, first.service],
     actors: [{ id: 'owner', label: 'Owner' }, helper],
     policy,
+
+    // 20:00 on Wednesday in Sydney.
     startMs: Date.parse('2026-12-16T09:00:00.000Z'),
   });
 
@@ -85,15 +84,40 @@ async function setupTest() {
     'reminders.set',
     'reminders.list',
     'reminders.cancel',
+    'reminders.edit',
+    'reminders.skip',
+    'reminders.snooze',
   ]);
+
+  const readSetEvent = (reminderID: string) =>
+    running.host.store.withReadTransaction((tx) =>
+      EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select('event_id')
+        .where('kind', '=', 'reminders.set')
+        .where('subject_id', '=', reminderID)
+        .executeTakeFirstOrThrow(),
+    );
+
+  const list = async (after?: number) => {
+    const input = after === undefined ? {} : { after };
+
+    const result = await running.owner.act('reminders.list', input);
+
+    invariant(result.kind === 'done', 'the user can list reminders');
+
+    return result.value;
+  };
 
   return {
     clock: testHost.clock,
     get owner() {
       return running.owner;
     },
+    get testHost() {
+      return running.host;
+    },
     helper: helperCapability,
-
     crash: async () => {
       const next = createParts();
 
@@ -104,18 +128,21 @@ async function setupTest() {
 
       Object.assign(running, next, { host, owner: host.capability() });
     },
-
     hold: (operation: string) => {
       held.add(operation);
     },
     countJudged: (operation: string) =>
       judged.filter((call) => call.operation === operation).length,
-    countOpenCards: async () => {
+    readOpenCards: async () => {
       const questions = await running.owner.act('kernel.questions', { state: 'open' });
 
       invariant(questions.kind === 'done', 'the questions read');
 
-      return questions.value.length;
+      return questions.value.map((question) => ({
+        operation: question.operation,
+        expiresAtMs: question.expiry?.atMs ?? null,
+        description: question.description.kind === 'drawn' ? question.description.value : null,
+      }));
     },
 
     // Whether the policy saw each call of the operation as a change that can be undone.
@@ -124,15 +151,16 @@ async function setupTest() {
         judged.filter((call) => call.operation === operation).map((call) => call.undoable),
       ),
     ],
-    setReminder: async (input: SetInput): Promise<SetReminder> => {
-      const result = await running.owner.act('reminders.set', input);
+    setReminder: async (input: z.input<typeof setReminderInput>) => {
+      const result = await running.owner.actByName('reminders.set', input);
 
-      invariant(result.kind === 'done' && result.value.kind === 'set', 'the reminder was set');
+      invariant(result.kind === 'done', 'the reminder was set');
 
-      return result.value;
+      return z.object(reminderIDInput.shape).parse(result.value).reminderID;
     },
-    forget: (reminderID: SubjectID<'reminders.reminder'>) =>
-      running.owner.act('reminders.forget', { reminderID }),
+    edit: (input: z.input<typeof editReminderInput>) =>
+      running.owner.actByName('reminders.edit', input),
+    forget: (reminderID: ReminderID) => running.owner.act('reminders.forget', { reminderID }),
     onRing: (work: () => void) => {
       ringing.onRing = work;
     },
@@ -141,125 +169,58 @@ async function setupTest() {
         running.bench.work.finish(wired, 'home', { leave: 'ended' }),
       ),
 
-    // Runs the timers worker when the reminder is next tried, and says what it did with the timer.
-    fire: async (reminder: SetReminder) => {
-      const key = `reminders/${reminder.occurrenceID}`;
-
-      const timers = await running.timing.readTimers();
-
-      const line = timers.find((timer) => timer.key === key);
-
-      running.host.clock.advance(Math.max(0, (line?.nextTryAtMs ?? 0) - running.host.clock.now()));
-
-      await running.timing.run();
-
-      const tried = await running.timing.readTimers();
-
-      const after = tried.find((timer) => timer.key === key);
-
-      if (after?.state !== 'pending') {
-        return { kind: 'done' };
-      }
-
-      const failed = await running.host.readKindPayloads('timers.failed');
-
-      const last = failed.at(-1);
-
-      return { kind: 'retry', error: last?.kind === 'present' ? last.payload['error'] : null };
-    },
-
     // Runs the timers worker at the clock's time, as the loop would.
     runTimers: () => running.timing.run(),
-    readAllTimers: () => running.timing.readTimers(),
-    damageText: async () => {
-      const [set] = await running.host.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('event_id')
-          .where('kind', '=', 'reminders.set')
-          .execute(),
-      );
 
-      invariant(set !== undefined, 'a reminder was set');
+    // Moves the clock to the time, and does what the timers worker would then.
+    runTimersAt: async (at: string) => {
+      running.host.clock.advance(Date.parse(at) - running.host.clock.now());
 
-      await seedDamagedPayload(running.host.store, set.event_id);
+      await running.timing.run();
     },
-    damageClear: async () => {
-      const set = await running.host.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('event_id')
-          .where('kind', '=', 'reminders.set')
-          .executeTakeFirstOrThrow(),
-      );
-
-      await seedDamagedClear(running.host.store, set.event_id);
-    },
-    damageEvent: async (reminderID: string, kind: string) => {
-      const row = await running.host.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('event_id')
-          .where('kind', '=', kind)
-          .where('subject_id', '=', reminderID)
-          .executeTakeFirstOrThrow(),
-      );
-
-      await seedDamagedPayload(running.host.store, row.event_id);
-    },
-
-    // Lists every reminder, with how many reads the store ran for the call.
-    listCounted: async () => {
-      const statements = running.host.store.recordStatements();
-
-      const result = await running.owner.act('reminders.list', { include: 'all' });
-
-      const reads = statements.filter((statement) => statement.sql.startsWith('select'));
-
-      invariant(result.kind === 'done', 'the owner can list reminders');
-
-      return { listed: result.value, reads: reads.length };
-    },
-    readReminders: async () => {
-      const result = await running.owner.act('reminders.list', { include: 'all' });
-
-      invariant(result.kind === 'done', 'the owner can list reminders');
-
-      return result.value;
-    },
-    readStoreText: () => Buffer.from(running.host.store.readBytes()).toString('latin1'),
-    describeCancel: (reminderID: SubjectID<'reminders.reminder'>) =>
-      running.host.read(running.remind.feature, (tx) =>
-        Promise.resolve(
-          running.remind.feature.operations['reminders.cancel'].describe({ reminderID }, tx),
-        ),
-      ),
-    describeForget: (reminderID: SubjectID<'reminders.reminder'>) =>
-      running.host.read(running.remind.feature, (tx) =>
-        Promise.resolve(
-          running.remind.feature.operations['reminders.forget'].describe({ reminderID }, tx),
-        ),
-      ),
-    describeReschedule: (reminderID: SubjectID<'reminders.reminder'>, dueAtMs: number) =>
-      running.host.read(running.remind.feature, (tx) =>
-        Promise.resolve(
-          running.remind.feature.operations['reminders.reschedule'].describe(
-            { reminderID, dueAtMs },
-            tx,
-          ),
-        ),
-      ),
-    describeList: (include: 'upcoming' | 'all') =>
-      running.host.read(running.remind.feature, (tx) =>
-        Promise.resolve(
-          running.remind.feature.operations['reminders.list'].describe({ include }, tx),
-        ),
-      ),
     readTimers: async () => {
       const timers = await running.timing.readTimers();
 
       return timers.filter((timer) => timer.state === 'pending');
     },
+    readLastFailure: async () => {
+      const failed = await running.host.readKindPayloads('timers.failed');
+
+      const last = failed.at(-1);
+
+      return last?.kind === 'present' ? last.payload['error'] : null;
+    },
+    damageWords: async (reminderID: string) => {
+      const set = await readSetEvent(reminderID);
+
+      await seedDamagedPayload(running.host.store, set.event_id);
+    },
+    damageClear: async (reminderID: string) => {
+      const set = await readSetEvent(reminderID);
+
+      await seedDamagedClear(running.host.store, set.event_id);
+    },
+    list,
+
+    // Every reminder over its pages, in the order they come.
+    listAll: async () => {
+      const pages = [await list()];
+
+      while (pages.at(-1)?.next !== null) {
+        const page = await list(pages.at(-1)?.next ?? 0);
+
+        pages.push(page);
+      }
+
+      return pages.map((page) => page.reminders);
+    },
+    readStoreText: () => Buffer.from(running.host.store.readBytes()).toString('latin1'),
+    describeCancel: (reminderID: ReminderID) =>
+      running.host.read(running.remind.feature, (tx) =>
+        Promise.resolve(
+          running.remind.feature.operations['reminders.cancel'].describe({ reminderID }, tx),
+        ),
+      ),
     readMessages: async () => {
       const messages = await running.host.read(running.bench.feature, (tx) =>
         running.bench.work.readRecord(tx.wired, 'home', { limit: 100 }),
@@ -268,8 +229,7 @@ async function setupTest() {
       return messages
         .filter((message) => message.state === 'present')
         .map((message) => ({
-          id: message.id,
-          words: reminderDue.formatWords?.(reminderDue.value.parse(message.value)) ?? null,
+          value: reminderDue.value.parse(message.value),
           dueAtMs: message.dueAtMs,
           wakes: message.wakesAtMs !== null,
         }));
@@ -277,126 +237,274 @@ async function setupTest() {
   };
 }
 
-test('it sets a reminder and arms one timer keyed by its occurrence, carrying only IDs', async () => {
+test('it brings a daily reminder on two days, as two messages', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
 
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-  const timers = await ctx.readTimers();
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
+  await ctx.runTimersAt('2026-12-17T22:00:00Z');
 
-  expect(timers).toStrictEqual([
-    {
-      key: `reminders/${set.occurrenceID}`,
-      dueAtMs: t0 + 60_000,
-      nextTryAtMs: t0 + 60_000,
-      attempts: 0,
-      state: 'pending',
-    },
-  ]);
-});
-
-test('it brings a due reminder to its thread, which it wakes', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-
-  ctx.clock.advance(60_000);
-
-  const result = await ctx.fire(set);
   const messages = await ctx.readMessages();
-  const listed = await ctx.readReminders();
-
-  expect(result).toStrictEqual({ kind: 'done' });
+  const listed = await ctx.list();
 
   expect(messages).toStrictEqual([
-    { id: expect.any(String), words: 'Water the ferns', dueAtMs: t0 + 60_000, wakes: true },
+    {
+      value: {
+        name: 'Ferns',
+        note: 'Water the ferns',
+        setFor: 'Thu 17 Dec, 09:00, Sydney',
+        late: null,
+      },
+      dueAtMs: Date.parse('2026-12-16T22:00:00Z'),
+      wakes: true,
+    },
+    {
+      value: {
+        name: 'Ferns',
+        note: 'Water the ferns',
+        setFor: 'Fri 18 Dec, 09:00, Sydney',
+        late: null,
+      },
+      dueAtMs: Date.parse('2026-12-17T22:00:00Z'),
+      wakes: true,
+    },
   ]);
 
-  expect(listed).toStrictEqual([
+  expect(listed.reminders).toStrictEqual([
     {
-      reminderID: set.reminderID,
-      occurrenceID: set.occurrenceID,
-      ownerID: 'owner',
-      text: 'Water the ferns',
-      dueAtMs: t0 + 60_000,
-      state: 'delivered',
-      receipt: messages[0]?.id ?? null,
-      createdAtMs: t0,
-      settledAtMs: t0 + 60_000,
+      reminderID: expect.any(String),
+      name: 'Ferns',
+      note: 'Water the ferns',
+      timing: 'every day at 09:00 (Australia/Sydney)',
+      state: 'scheduled',
+      nextAtMs: Date.parse('2026-12-18T22:00:00Z'),
+      cameAtMs: [Date.parse('2026-12-16T22:00:00Z'), Date.parse('2026-12-17T22:00:00Z')],
     },
   ]);
 });
 
-test('it sets no next timer once a reminder fires, so a reminder comes once', async () => {
+test.each([
+  ['new words alone', { note: 'Water them well' }],
+  [
+    'the same schedule with its interval written out',
+    { when: { schedule: { repeat: { frequency: 'daily', interval: 1, at: ['09:00'] } } } },
+  ],
+])('it keeps a skipped time skipped through an edit with %s', async (_name, change) => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
 
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
+  await ctx.owner.act('reminders.skip', { reminderID });
 
-  ctx.clock.advance(60_000);
+  const edited = await ctx.owner.actByName('reminders.edit', { reminderID, ...change });
 
-  await ctx.runTimers();
-
-  ctx.clock.advance(7 * 86_400_000);
-
-  await ctx.runTimers();
-
-  const timers = await ctx.readAllTimers();
-  const messages = await ctx.readMessages();
-
-  expect({ timers, messages: messages.length }).toStrictEqual({
-    timers: [
-      {
-        key: `reminders/${set.occurrenceID}`,
-        dueAtMs: t0 + 60_000,
-        nextTryAtMs: t0 + 60_000,
-        attempts: 1,
-        state: 'fired',
-      },
-    ],
-    messages: 1,
+  expect(edited).toMatchObject({
+    kind: 'done',
+    value: {
+      reminderID,
+      timing: 'every day at 09:00 (Australia/Sydney)',
+      nextAtMs: [
+        Date.parse('2026-12-17T22:00:00Z'),
+        Date.parse('2026-12-18T22:00:00Z'),
+        Date.parse('2026-12-19T22:00:00Z'),
+      ],
+    },
   });
 });
 
-test('it says when a reminder that comes more than a minute late was set for', async () => {
+test('it leaves no timer and no message of a repeat forgotten between two of its times', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
+  const reminderID = await ctx.setReminder({
+    name: 'Ladder',
+    note: 'Return the borrowed ladder',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
 
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
 
-  ctx.clock.advance(60_000 + 2 * 3_600_000);
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'Return the borrowed ladder',
+    forget: () => ctx.forget(reminderID),
+  });
 
+  await ctx.runTimersAt('2026-12-17T22:00:00Z');
+
+  const timers = await ctx.readTimers();
+  const messages = await ctx.readMessages();
+  const listed = await ctx.list();
+
+  expect({ after: traces.after, timers, messages, listed }).toStrictEqual({
+    after: [],
+    timers: [],
+    messages: [],
+    listed: { reminders: [], next: null },
+  });
+});
+
+test('it lists the other reminders beside one whose words cannot be read', async () => {
+  const ctx = await setupTest();
+
+  const damaged = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const whole = await ctx.setReminder({
+    name: 'Cello',
+    note: 'Tune the cello',
+    when: { at: Date.parse('2026-12-16T11:00:00Z') },
+  });
+
+  await ctx.damageWords(damaged);
+
+  const listed = await ctx.list();
+
+  expect(listed).toStrictEqual({
+    reminders: [
+      {
+        reminderID: whole,
+        name: 'Cello',
+        note: 'Tune the cello',
+        timing: 'once on Wed 16 Dec at 22:00 (Australia/Sydney)',
+        state: 'scheduled',
+        nextAtMs: Date.parse('2026-12-16T11:00:00Z'),
+        cameAtMs: [],
+      },
+      {
+        reminderID: damaged,
+        name: null,
+        note: null,
+        timing: null,
+        state: 'scheduled',
+        nextAtMs: Date.parse('2026-12-16T10:00:00Z'),
+        cameAtMs: [],
+      },
+    ],
+    next: null,
+  });
+});
+
+test('it gives every reminder once over the pages of a long list, the one set last first', async () => {
+  const ctx = await setupTest();
+
+  const set: string[] = [];
+
+  for (const day of [1, 2, 3]) {
+    const reminderID = await ctx.setReminder({
+      name: `Bed ${String(day)}`,
+      note: 'x'.repeat(9000),
+      when: { at: ctx.clock.now() + day * 86_400_000 },
+    });
+
+    set.push(reminderID);
+  }
+
+  const pages = await ctx.listAll();
+
+  expect(
+    pages.map((page) => page.map((reminder) => String(reminder.reminderID))),
+  ).toStrictEqual<unknown>([[set[2], set[1]], [set[0]]]);
+});
+
+test('it says that a one-time reminder is an hour late when nixie was off as it came due', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  ctx.clock.advance(2 * 3_600_000);
+
+  await ctx.crash();
+  await ctx.runTimers();
+
+  // A second round finds nothing more.
   await ctx.runTimers();
 
   const messages = await ctx.readMessages();
 
   expect(messages).toStrictEqual([
     {
-      id: expect.any(String),
-      words: 'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and came 2 h late.',
-      dueAtMs: t0 + 60_000,
+      value: {
+        name: 'Ferns',
+        note: 'Water the ferns',
+        setFor: 'Wed 16 Dec, 21:00, Sydney',
+        late: '1 h',
+      },
+      dueAtMs: Date.parse('2026-12-16T10:00:00Z'),
       wakes: true,
     },
   ]);
 });
 
-test('it delivers a reminder once, saying when it was due, after a crash before its delivery committed', async () => {
+test('it brings a one-time reminder once, and keeps it on the list for a day', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
 
-  await ctx.setReminder({ text: 'Sweep the porch', dueAtMs: t0 + 60_000 });
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 90_000 });
-  await ctx.setReminder({ text: 'Call the plumber', dueAtMs: t0 + 90_000 + 7_170_000 });
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
 
-  ctx.clock.advance(60_000);
+  const listed = await ctx.list();
 
-  await ctx.runTimers();
+  await ctx.runTimersAt('2026-12-17T10:00:00Z');
+
+  const dayLater = await ctx.list();
+
+  await ctx.runTimersAt('2026-12-17T10:00:01Z');
+
+  const afterThat = await ctx.list();
+  const messages = await ctx.readMessages();
+
+  expect({
+    listed: listed.reminders.map((reminder) => [
+      reminder.state,
+      reminder.nextAtMs,
+      reminder.cameAtMs,
+    ]),
+    dayLater: dayLater.reminders.length,
+    afterThat: afterThat.reminders.length,
+    messages: messages.length,
+  }).toStrictEqual({
+    listed: [['delivered', null, [Date.parse('2026-12-16T10:00:00Z')]]],
+    dayLater: 1,
+    afterThat: 0,
+    messages: 1,
+  });
+});
+
+test('it delivers a reminder once, saying how late it is, after a crash before its delivery committed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({
+    name: 'Porch',
+    note: 'Sweep the porch',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:30:00Z') },
+  });
+
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
 
   const crashed = Promise.withResolvers<void>();
 
@@ -405,660 +513,845 @@ test('it delivers a reminder once, saying when it was due, after a crash before 
     crashed.resolve(ctx.crash());
   });
 
-  ctx.clock.advance(30_000);
-  void ctx.runTimers();
+  void ctx.runTimersAt('2026-12-16T10:30:00Z');
 
   await crashed.promise;
 
-  // The third reminder comes due while nixie is down, and 2 rounds run after that.
-  ctx.clock.advance(2 * 3_600_000);
-
-  await ctx.runTimers();
-
-  ctx.clock.advance(86_400_000);
-
-  await ctx.runTimers();
-
-  const restartedAtMs = t0 + 90_000 + 2 * 3_600_000;
+  await ctx.runTimersAt('2026-12-16T12:30:00Z');
+  await ctx.runTimersAt('2026-12-17T12:30:00Z');
 
   const messages = await ctx.readMessages();
-  const listed = await ctx.readReminders();
-  const timers = await ctx.readAllTimers();
 
-  expect({
-    texts: messages.map((message) => message.words),
-    listed: listed.map((item) => [item.text, item.state, item.settledAtMs]),
-    timers: timers.map((timer) => [timer.state, timer.attempts]),
-  }).toStrictEqual({
-    texts: [
-      'Sweep the porch',
-      'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and came 2 h late.',
-      'Call the plumber',
-    ],
-    listed: [
-      ['Sweep the porch', 'delivered', t0 + 60_000],
-      ['Water the ferns', 'delivered', restartedAtMs],
-      ['Call the plumber', 'delivered', restartedAtMs],
-    ],
-    timers: [
-      ['fired', 1],
-      ['fired', 1],
-      ['fired', 1],
-    ],
-  });
+  expect(messages.map((message) => [message.value.note, message.value.late])).toStrictEqual([
+    ['Sweep the porch', null],
+    ['Water the ferns', '2 h'],
+  ]);
 });
 
 test('it never delivers a reminder again after a crash right after its delivery committed', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
 
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-
-  ctx.clock.advance(60_000);
-
-  await ctx.runTimers();
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
   await ctx.crash();
-
-  ctx.clock.advance(2 * 3_600_000);
-
-  await ctx.runTimers();
-
-  const messages = await ctx.readMessages();
-  const listed = await ctx.readReminders();
-
-  expect({
-    messages,
-    listed: listed.map((item) => [item.state, item.settledAtMs]),
-  }).toStrictEqual({
-    messages: [
-      { id: expect.any(String), words: 'Water the ferns', dueAtMs: t0 + 60_000, wakes: true },
-    ],
-    listed: [['delivered', t0 + 60_000]],
-  });
-});
-
-test('it adds nothing to a reminder that comes a minute late', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-
-  ctx.clock.advance(120_000);
-
-  await ctx.runTimers();
+  await ctx.runTimersAt('2026-12-16T12:00:00Z');
 
   const messages = await ctx.readMessages();
 
-  expect(messages.map((message) => message.words)).toStrictEqual(['Water the ferns']);
+  expect(messages.map((message) => message.value.late)).toStrictEqual([null]);
 });
 
-test('it refuses a repeating reminder and arms nothing', async () => {
+test('it keeps only the last 3 times that a repeat came', async () => {
   const ctx = await setupTest();
 
-  const input: unknown = { text: 'Stretch', dueAtMs: ctx.clock.now() + 60_000, repeat: 'daily' };
-
-  const result = await ctx.owner.actByName('reminders.set', input);
-  const timers = await ctx.readTimers();
-
-  expect(result).toStrictEqual({
-    kind: 'invalid',
-    issues: [
-      {
-        path: [],
-        message: 'a reminder comes once; drop repeat, and set a trigger for something that repeats',
-        isOwnMessage: true,
-        code: 'unrecognized_keys',
-      },
-    ],
+  await ctx.setReminder({
+    name: 'Stretch',
+    note: 'Stand up and stretch',
+    when: { schedule: { repeat: { frequency: 'hourly' } } },
   });
 
-  expect(timers).toStrictEqual([]);
-});
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
+  await ctx.runTimersAt('2026-12-16T11:00:00Z');
+  await ctx.runTimersAt('2026-12-16T12:00:00Z');
+  await ctx.runTimersAt('2026-12-16T13:00:00Z');
 
-test('it refuses a reminder with blank text, so none comes', async () => {
-  const ctx = await setupTest();
+  const listed = await ctx.list();
 
-  const result = await ctx.owner.act('reminders.set', {
-    text: '  ',
-    dueAtMs: ctx.clock.now() + 60_000,
-  });
-
-  const timers = await ctx.readTimers();
-
-  expect(result).toStrictEqual({
-    kind: 'invalid',
-    issues: [
-      {
-        path: ['text'],
-        message: 'set text to the words the reminder should say',
-        isOwnMessage: true,
-        code: 'custom',
-      },
-    ],
-  });
-
-  expect(timers).toStrictEqual([]);
-});
-
-test.each([
-  ['now', 0],
-  ['a second ago', -1000],
-])('it refuses a reminder due %s with in-the-past and arms nothing', async (_name, offsetMs) => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const result = await ctx.owner.act('reminders.set', { text: 'Stretch', dueAtMs: t0 + offsetMs });
-  const timers = await ctx.readTimers();
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'in-the-past', nowMs: t0 },
-    sentence: 'That time has already passed. Pick a time in the future.',
-  });
-
-  expect(timers).toStrictEqual([]);
-});
-
-test('it asks nobody about a reminder whose time has passed', async () => {
-  const ctx = await setupTest();
-
-  ctx.hold('reminders.set');
-
-  const result = await ctx.owner.act('reminders.set', {
-    text: 'Stretch',
-    dueAtMs: ctx.clock.now() - 1000,
-  });
-
-  expect({ kind: result.kind, judged: ctx.countJudged('reminders.set') }).toStrictEqual({
-    kind: 'refused',
-    judged: 0,
-  });
-});
-
-test('it stops delivery on cancel and keeps the text and history', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Book the dentist', dueAtMs: t0 + 60_000 });
-  const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-  const timers = await ctx.readTimers();
-  const listed = await ctx.readReminders();
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { kind: 'cancelled' },
-    sources: expect.any(Array),
-    changed: expect.any(String),
-  });
-
-  expect(timers).toStrictEqual([]);
-
-  expect(listed).toStrictEqual([
-    expect.objectContaining({ text: 'Book the dentist', state: 'cancelled', settledAtMs: t0 }),
+  expect(listed.reminders[0]?.cameAtMs).toStrictEqual([
+    Date.parse('2026-12-16T11:00:00Z'),
+    Date.parse('2026-12-16T12:00:00Z'),
+    Date.parse('2026-12-16T13:00:00Z'),
   ]);
 });
 
-test('it offers a cancel to the rules as a change that cannot be undone, and a set and a reschedule as ones that can', async () => {
+test('it gives the time it was set for in the zone that its schedule names', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Book the dentist', dueAtMs: t0 + 60_000 });
-
-  await ctx.owner.act('reminders.reschedule', {
-    reminderID: set.reminderID,
-    dueAtMs: t0 + 120_000,
-  });
-
-  await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  expect({
-    set: ctx.readJudgedUndoable('reminders.set'),
-    reschedule: ctx.readJudgedUndoable('reminders.reschedule'),
-    cancel: ctx.readJudgedUndoable('reminders.cancel'),
-  }).toStrictEqual({ set: [true], reschedule: [true], cancel: [false] });
-});
-
-test('it leaves a cancelled reminder out of the upcoming list', async () => {
-  const ctx = await setupTest();
-
-  const set = await ctx.setReminder({
-    text: 'Book the dentist',
-    dueAtMs: ctx.clock.now() + 60_000,
-  });
-
-  await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  const result = await ctx.owner.act('reminders.list', {});
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: [],
-    sources: [],
-  });
-});
-
-test('it answers cancel with delivered for a reminder already delivered', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Feed the cat', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.fire(set);
-
-  const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'delivered' },
-    sentence: "That reminder already came, so it can't be cancelled.",
-  });
-});
-
-test('it answers a second cancel with already-cancelled', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Feed the cat', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'already-cancelled' },
-    sentence: 'That reminder is cancelled already.',
-  });
-});
-
-test('it closes the card of a held cancel once the reminder moves', async () => {
-  const ctx = await setupTest();
-
-  const dueAtMs = ctx.clock.now() + 60_000;
-
-  const set = await ctx.helper.act('reminders.set', { text: 'Feed the cat', dueAtMs });
-
-  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was set');
-
-  const reminderID = set.value.reminderID;
-
-  ctx.hold('reminders.cancel');
-
-  const held = await ctx.helper.act('reminders.cancel', { reminderID });
-  const before = await ctx.countOpenCards();
-
-  await ctx.owner.act('reminders.reschedule', { reminderID, dueAtMs: dueAtMs + 60_000 });
-
-  const after = await ctx.countOpenCards();
-
-  expect({ held: held.kind, before, after }).toStrictEqual({ held: 'asked', before: 1, after: 0 });
-});
-
-test('it asks nobody about a cancel of a reminder already delivered', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Feed the cat', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.fire(set);
-
-  ctx.hold('reminders.cancel');
-
-  const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  expect({ result, judged: ctx.countJudged('reminders.cancel') }).toStrictEqual({
-    result: {
-      kind: 'refused',
-      actionID: expect.any(String),
-      refusal: { kind: 'delivered' },
-      sentence: "That reminder already came, so it can't be cancelled.",
+  await ctx.setReminder({
+    name: 'Call',
+    note: 'Call the office',
+    when: {
+      schedule: { repeat: { frequency: 'daily', at: ['10:00'] }, zone: 'Europe/London' },
     },
-    judged: 0,
   });
-});
 
-test('it moves the due time on reschedule and keeps the occurrence key', async () => {
-  const ctx = await setupTest();
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
 
-  const t0 = ctx.clock.now();
+  const messages = await ctx.readMessages();
 
-  const set = await ctx.setReminder({ text: 'Call the vet', dueAtMs: t0 + 60_000 });
-
-  await ctx.owner.act('reminders.reschedule', { reminderID: set.reminderID, dueAtMs: t0 + 90_000 });
-
-  const timers = await ctx.readTimers();
-
-  expect(timers).toStrictEqual([
-    expect.objectContaining({
-      key: `reminders/${set.occurrenceID}`,
-      dueAtMs: t0 + 90_000,
-      state: 'pending',
-    }),
+  expect(messages.map((message) => message.value.setFor)).toStrictEqual([
+    'Wed 16 Dec, 10:00, London',
   ]);
 });
 
-test('it refuses a reschedule to now and keeps the old time', async () => {
+test('it brings a reminder whose words cannot be read, with none of them', async () => {
   const ctx = await setupTest();
 
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Call the vet', dueAtMs: t0 + 60_000 });
-
-  const result = await ctx.owner.act('reminders.reschedule', {
-    reminderID: set.reminderID,
-    dueAtMs: t0,
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
 
-  const timers = await ctx.readTimers();
+  await ctx.damageWords(reminderID);
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
 
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'in-the-past', nowMs: t0 },
-    sentence: 'That time has already passed. Pick a time in the future.',
-  });
-
-  expect(timers).toStrictEqual([expect.objectContaining({ dueAtMs: t0 + 60_000 })]);
-});
-
-test('it never brings back a delivered reminder on reschedule', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Call the vet', dueAtMs: t0 + 60_000 });
-
-  await ctx.fire(set);
-
-  const result = await ctx.owner.act('reminders.reschedule', {
-    reminderID: set.reminderID,
-    dueAtMs: t0 + 90_000,
-  });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'delivered' },
-    sentence: "That reminder already came, so it can't move. Set a new one.",
-  });
-});
-
-test('it never brings back a cancelled reminder on reschedule', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const set = await ctx.setReminder({ text: 'Call the vet', dueAtMs: t0 + 60_000 });
-
-  await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
-
-  const result = await ctx.owner.act('reminders.reschedule', {
-    reminderID: set.reminderID,
-    dueAtMs: t0 + 90_000,
-  });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'cancelled' },
-    sentence: "That reminder was cancelled, so it can't move. Set a new one.",
-  });
-});
-
-test('it shows an actor that is not the owner only its own reminders', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-  await ctx.helper.act('reminders.set', { text: 'Check the post', dueAtMs: t0 + 60_000 });
-
-  const result = await ctx.helper.act('reminders.list', {});
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: [expect.objectContaining({ ownerID: 'helper', text: 'Check the post' })],
-    sources: expect.any(Array),
-  });
-});
-
-test('it answers not-found when an actor that is not the owner cancels the owner reminder', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
-  const result = await ctx.helper.act('reminders.cancel', { reminderID: set.reminderID });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'not-found' },
-    sentence: 'No reminder has that ID.',
-  });
-});
-
-test('it fails the list, naming the reminder, when a reminder text event is damaged', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.damageText();
-
-  const result = await ctx.owner.act('reminders.list', { include: 'all' });
-
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: expect.stringContaining(set.reminderID),
-  });
-});
-
-test('it lists 3 reminders, one with a receipt, in as many reads as 1', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 180_000 });
-
-  const one = await ctx.listCounted();
-
-  await ctx.setReminder({ text: 'Tune the cello', dueAtMs: t0 + 120_000 });
-
-  const delivered = await ctx.setReminder({ text: 'Repot the lemon', dueAtMs: t0 + 60_000 });
-
-  await ctx.fire(delivered);
-
-  const three = await ctx.listCounted();
-
-  expect({
-    listed: three.listed.map((view) => [view.text, view.state, view.receipt]),
-    reads: three.reads,
-  }).toStrictEqual({
-    listed: [
-      ['Repot the lemon', 'delivered', expect.any(String)],
-      ['Tune the cello', 'scheduled', null],
-      ['Water the ferns', 'scheduled', null],
-    ],
-    reads: one.reads,
-  });
-});
-
-test('it fails the list on the first reminder it cannot read, whichever of its events is damaged', async () => {
-  const ctx = await setupTest();
-
-  const t0 = ctx.clock.now();
-
-  const first = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: t0 + 60_000 });
-  const second = await ctx.setReminder({ text: 'Tune the cello', dueAtMs: t0 + 120_000 });
-
-  await ctx.fire(first);
-  await ctx.damageEvent(second.reminderID, 'reminders.set');
-  await ctx.damageEvent(first.reminderID, 'reminders.delivered');
-
-  const result = await ctx.owner.act('reminders.list', { include: 'all' });
-
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: expect.stringContaining(`reminder ${first.reminderID} has an unreadable receipt`),
-  });
-});
-
-test('it brings nothing and tries again when a reminder text event is damaged', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
-
-  await ctx.damageText();
-
-  const result = await ctx.fire(set);
   const messages = await ctx.readMessages();
 
-  expect(result).toStrictEqual({
-    kind: 'retry',
-    error: expect.stringContaining('the reminder text could not be read'),
-  });
-
-  expect(messages).toStrictEqual([]);
+  expect(messages.map((message) => message.value)).toStrictEqual([
+    { name: null, note: null, setFor: 'Wed 16 Dec, 21:00, Sydney', late: null },
+  ]);
 });
 
 test('it keeps a reminder to come, and tries again, when its thread has ended', async () => {
   const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
+
+  await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
 
   await ctx.endThread();
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
 
-  const result = await ctx.fire(set);
-  const listed = await ctx.readReminders();
+  const listed = await ctx.list();
+  const timers = await ctx.readTimers();
+  const failure = await ctx.readLastFailure();
 
-  expect(result).toStrictEqual({
-    kind: 'retry',
-    error: expect.stringContaining('the thread home took no reminder: ended'),
+  expect({
+    states: listed.reminders.map((reminder) => reminder.state),
+    timers: timers.length,
+    failure,
+  }).toStrictEqual({
+    states: ['scheduled'],
+    timers: 1,
+    failure: expect.stringContaining('the thread home took no reminder: ended'),
   });
-
-  expect(listed.map((item) => [item.state, item.receipt])).toStrictEqual([['scheduled', null]]);
 });
 
-test('it keeps reminder text out of the store bytes, and reads it back through list', async () => {
+test('it returns the time in words and the next 3 times of an hourly repeat within its hours', async () => {
   const ctx = await setupTest();
 
-  const set = await ctx.setReminder({
-    text: 'Repot the lemon tree',
-    dueAtMs: ctx.clock.now() + 60_000,
+  const result = await ctx.owner.actByName('reminders.set', {
+    name: 'Stretch',
+    note: 'Stand up and stretch',
+    when: {
+      schedule: {
+        repeat: { frequency: 'hourly', byDay: ['mon', 'tue', 'wed', 'thu', 'fri'] },
+        hours: { from: '09:00', until: '17:00' },
+      },
+    },
   });
 
-  await ctx.fire(set);
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      reminderID: expect.any(String),
+      timing: 'every hour, on weekdays between 09:00 and 17:00 (Australia/Sydney)',
+      nextAtMs: [
+        Date.parse('2026-12-16T22:00:00Z'),
+        Date.parse('2026-12-16T23:00:00Z'),
+        Date.parse('2026-12-17T00:00:00Z'),
+      ],
+    },
+  });
+});
 
-  const storeText = ctx.readStoreText();
+test.each([
+  [
+    'a time that is now',
+    { at: Date.parse('2026-12-16T09:00:00Z') },
+    ['when', 'at'],
+    'That time has already passed. Pick a time in the future.',
+  ],
+  [
+    'a time at 0 ms',
+    { at: 0 },
+    ['when', 'at'],
+    'That time has already passed. Pick a time in the future.',
+  ],
+  [
+    'times closer than the least time between them',
+    { schedule: { repeat: { frequency: 'minutely', interval: 5, starts: '2026-12-16' } } },
+    ['when', 'schedule', 'repeat'],
+    'Times must come at least 15 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
+  ],
+  [
+    'fields that never go together',
+    { schedule: { repeat: { frequency: 'daily' } } },
+    ['when', 'schedule', 'repeat', 'at'],
+    'A daily repeat needs the times of day it comes at: add repeat.at, such as 09:00.',
+  ],
+  [
+    'an interval with no start date',
+    { schedule: { repeat: { frequency: 'weekly', interval: 2, byDay: ['mon'], at: ['09:00'] } } },
+    ['when', 'schedule', 'repeat', 'starts'],
+    'An interval above 1 counts from a start date: add repeat.starts, such as 2026-11-23.',
+  ],
+])(
+  'it refuses %s at its field, asks nobody and sets nothing',
+  async (_name, when, path, message) => {
+    const ctx = await setupTest();
 
-  const listed = await ctx.readReminders();
+    ctx.hold('reminders.set');
 
-  expect(storeText).not.toContain('Repot the lemon tree');
+    const result = await ctx.owner.actByName('reminders.set', {
+      name: 'Ferns',
+      note: 'Water the ferns',
+      when,
+    });
 
-  expect(listed).toStrictEqual([
-    expect.objectContaining({
-      text: 'Repot the lemon tree',
-      state: 'delivered',
-    }),
+    const timers = await ctx.readTimers();
+
+    expect({ result, judged: ctx.countJudged('reminders.set'), timers }).toStrictEqual({
+      result: { kind: 'invalid', issues: [{ path, message }] },
+      judged: 0,
+      timers: [],
+    });
+  },
+);
+
+test.each([
+  ['name', 'set name to a short name for the reminder'],
+  ['note', 'set note to the words the reminder should say'],
+])('it refuses a reminder with a blank %s', async (field, message) => {
+  const ctx = await setupTest();
+
+  const result = await ctx.owner.actByName('reminders.set', {
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: ctx.clock.now() + 60_000 },
+    [field]: '  ',
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: [field], message, isOwnMessage: true, code: 'custom' }],
+  });
+});
+
+test('it moves a one-time reminder and keeps its words', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.edit({ reminderID, when: { at: Date.parse('2026-12-16T11:00:00Z') } });
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
+
+  const tooEarly = await ctx.readMessages();
+
+  await ctx.runTimersAt('2026-12-16T11:00:00Z');
+
+  const messages = await ctx.readMessages();
+
+  expect({ tooEarly, notes: messages.map((message) => message.value.note) }).toStrictEqual({
+    tooEarly: [],
+    notes: ['Call the vet'],
+  });
+});
+
+test('it brings the edited words, and keeps the place on the list', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.setReminder({
+    name: 'Cello',
+    note: 'Tune the cello',
+    when: { at: Date.parse('2026-12-16T12:00:00Z') },
+  });
+
+  await ctx.edit({ reminderID, name: 'Animals' });
+  await ctx.edit({ reminderID, note: 'Call the vet about the cat' });
+
+  const listed = await ctx.list();
+
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
+
+  const messages = await ctx.readMessages();
+
+  expect({
+    names: listed.reminders.map((reminder) => reminder.name),
+    messages: messages.map((message) => [message.value.name, message.value.note]),
+  }).toStrictEqual({
+    names: ['Cello', 'Animals'],
+    messages: [['Animals', 'Call the vet about the cat']],
+  });
+});
+
+test('it turns a one-time reminder into a repeat and back, with one timer each time', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.edit({
+    reminderID,
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  const repeating = await ctx.readTimers();
+
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
+  await ctx.edit({ reminderID, when: { at: Date.parse('2026-12-17T10:00:00Z') } });
+
+  const once = await ctx.readTimers();
+
+  await ctx.runTimersAt('2026-12-17T10:00:00Z');
+  await ctx.runTimersAt('2026-12-17T22:00:00Z');
+
+  const messages = await ctx.readMessages();
+
+  expect({
+    repeating: repeating.map((timer) => timer.dueAtMs),
+    once: once.map((timer) => timer.dueAtMs),
+    came: messages.map((message) => message.dueAtMs),
+  }).toStrictEqual({
+    repeating: [Date.parse('2026-12-16T22:00:00Z')],
+    once: [Date.parse('2026-12-17T10:00:00Z')],
+    came: [Date.parse('2026-12-16T22:00:00Z'), Date.parse('2026-12-17T10:00:00Z')],
+  });
+});
+
+test('it refuses an edit that names nothing to change', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const result = await ctx.edit({ reminderID });
+
+  expect(result).toStrictEqual({
+    kind: 'invalid',
+    issues: [{ path: [], message: 'Pass at least one of name, note and when.' }],
+  });
+});
+
+test('it refuses an edit to a time that has passed, and keeps the old one', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const result = await ctx.edit({ reminderID, when: { at: Date.parse('2026-12-16T08:00:00Z') } });
+  const timers = await ctx.readTimers();
+
+  expect(result.kind).toBe('invalid');
+  expect(timers.map((timer) => timer.dueAtMs)).toStrictEqual([Date.parse('2026-12-16T10:00:00Z')]);
+});
+
+test('it refuses to edit a reminder whose words cannot be read, and still cancels it', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.damageWords(reminderID);
+
+  const edited = await ctx.edit({ reminderID, note: 'Call the vet twice' });
+  const cancelled = await ctx.owner.act('reminders.cancel', { reminderID });
+
+  expect({ edited, cancelled: cancelled.kind }).toMatchObject({
+    edited: { kind: 'refused', refusal: { kind: 'unreadable' } },
+    cancelled: 'done',
+  });
+});
+
+test('it drops the next time of a repeat and brings the one after it', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  const skipped = await ctx.owner.act('reminders.skip', { reminderID });
+
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
+
+  const dropped = await ctx.readMessages();
+
+  await ctx.runTimersAt('2026-12-17T22:00:00Z');
+
+  const messages = await ctx.readMessages();
+
+  expect({ skipped, dropped, came: messages.map((message) => message.dueAtMs) }).toMatchObject({
+    skipped: {
+      kind: 'done',
+      value: {
+        reminderID,
+        timing: 'every day at 09:00 (Australia/Sydney)',
+        skippedAtMs: Date.parse('2026-12-16T22:00:00Z'),
+        nextAtMs: [
+          Date.parse('2026-12-17T22:00:00Z'),
+          Date.parse('2026-12-18T22:00:00Z'),
+          Date.parse('2026-12-19T22:00:00Z'),
+        ],
+      },
+    },
+    dropped: [],
+    came: [Date.parse('2026-12-17T22:00:00Z')],
+  });
+});
+
+test('it keeps a skip and a snooze through an edit of the words alone', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.owner.act('reminders.skip', { reminderID });
+
+  await ctx.owner.act('reminders.snooze', {
+    reminderID,
+    untilMs: Date.parse('2026-12-18T04:00:00Z'),
+  });
+
+  const edited = await ctx.edit({ reminderID, note: 'Water the ferns and the moss' });
+
+  expect(edited).toMatchObject({
+    kind: 'done',
+    value: {
+      nextAtMs: [
+        Date.parse('2026-12-18T04:00:00Z'),
+        Date.parse('2026-12-18T22:00:00Z'),
+        Date.parse('2026-12-19T22:00:00Z'),
+      ],
+    },
+  });
+});
+
+test('it moves the next time of a repeat, keeps the ones after it, and is on time at the new one', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  const snoozed = await ctx.owner.act('reminders.snooze', {
+    reminderID,
+    untilMs: Date.parse('2026-12-17T04:00:00Z'),
+  });
+
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
+
+  const early = await ctx.readMessages();
+
+  await ctx.runTimersAt('2026-12-17T04:00:00Z');
+
+  const messages = await ctx.readMessages();
+
+  expect({ snoozed, early, messages }).toMatchObject({
+    snoozed: {
+      kind: 'done',
+      value: {
+        reminderID,
+        nextAtMs: [
+          Date.parse('2026-12-17T04:00:00Z'),
+          Date.parse('2026-12-17T22:00:00Z'),
+          Date.parse('2026-12-18T22:00:00Z'),
+        ],
+      },
+    },
+    early: [],
+    messages: [{ value: { setFor: 'Thu 17 Dec, 15:00, Sydney', late: null } }],
+  });
+});
+
+test.each([
+  ['2026-12-16T08:00:00Z', 'past', 'That time has already passed. Pick a time in the future.'],
+  [
+    '2026-12-16T21:00:00Z',
+    'not-later',
+    'The next time is Thu 17 Dec, 09:00, Sydney, and a snooze holds it until a later time. Pick a time after it.',
+  ],
+  [
+    '2026-12-17T22:00:00Z',
+    'too-far',
+    'The time after the next is Fri 18 Dec, 09:00, Sydney, and a snooze must end before it. Pick an earlier time, or skip the next time instead.',
+  ],
+])('it refuses a snooze until %s as %s, and keeps the next time', async (until, kind, sentence) => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  const result = await ctx.owner.act('reminders.snooze', {
+    reminderID,
+    untilMs: Date.parse(until),
+  });
+
+  const listed = await ctx.list();
+
+  expect({ result, nextAtMs: listed.reminders[0]?.nextAtMs }).toStrictEqual<unknown>({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind, sentence },
+      sentence,
+    },
+    nextAtMs: Date.parse('2026-12-16T22:00:00Z'),
+  });
+});
+
+test.each([
+  ['reminders.skip', {}],
+  ['reminders.snooze', { untilMs: Date.parse('2026-12-16T11:00:00Z') }],
+])('it refuses %s of a one-time reminder and says what to use', async (operation, input) => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const result = await ctx.owner.actByName(operation, { reminderID, ...input });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'comes-once',
+      sentence: 'That is a one-time reminder. Edit it to move it, or cancel it.',
+    },
+  });
+});
+
+test.each([
+  ['reminders.skip', {}],
+  ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }],
+])('it refuses %s of a repeat whose words cannot be read', async (operation, input) => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.damageWords(reminderID);
+
+  const result = await ctx.owner.actByName(operation, { reminderID, ...input });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'unreadable' } });
+});
+
+test.each([
+  ['reminders.edit', { note: 'Call the vet twice' }],
+  ['reminders.skip', {}],
+  ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }],
+  ['reminders.cancel', {}],
+])(
+  'it refuses %s of a reminder that came, was cancelled or was never set, and asks nobody',
+  async (operation, input) => {
+    const ctx = await setupTest();
+
+    const came = await ctx.setReminder({
+      name: 'Vet',
+      note: 'Call the vet',
+      when: { at: Date.parse('2026-12-16T10:00:00Z') },
+    });
+
+    const cancelled = await ctx.setReminder({
+      name: 'Ferns',
+      note: 'Water the ferns',
+      when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+    });
+
+    await ctx.owner.act('reminders.cancel', { reminderID: cancelled });
+    await ctx.runTimersAt('2026-12-16T10:00:00Z');
+
+    const judged = ctx.countJudged(operation);
+
+    ctx.hold(operation);
+
+    const ofCame = await ctx.owner.actByName(operation, { reminderID: came, ...input });
+    const ofCancelled = await ctx.owner.actByName(operation, { reminderID: cancelled, ...input });
+    const ofNone = await ctx.owner.actByName(operation, { reminderID: 'nobody-set-it', ...input });
+
+    expect({
+      ofCame,
+      ofCancelled,
+      ofNone,
+      asked: ctx.countJudged(operation) - judged,
+    }).toMatchObject({
+      ofCame: { kind: 'refused', refusal: { kind: 'delivered' } },
+      ofCancelled: { kind: 'refused', refusal: { kind: 'cancelled' } },
+      ofNone: { kind: 'refused', refusal: { kind: 'not-found' } },
+      asked: 0,
+    });
+  },
+);
+
+test('it stops a repeat on cancel, and leaves it out of the list', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  const result = await ctx.owner.act('reminders.cancel', { reminderID });
+
+  await ctx.runTimersAt('2026-12-16T22:00:00Z');
+
+  const messages = await ctx.readMessages();
+  const timers = await ctx.readTimers();
+  const listed = await ctx.list();
+
+  expect({ result, messages, timers, listed }).toMatchObject({
+    result: { kind: 'done', value: { reminderID } },
+    messages: [],
+    timers: [],
+    listed: { reminders: [], next: null },
+  });
+});
+
+test('it offers a skip, a snooze and a cancel to the rules as changes that cannot be undone, and a set and an edit as ones that can', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.edit({ reminderID, name: 'Plants' });
+
+  await ctx.owner.act('reminders.snooze', {
+    reminderID,
+    untilMs: Date.parse('2026-12-17T04:00:00Z'),
+  });
+
+  await ctx.owner.act('reminders.skip', { reminderID });
+  await ctx.owner.act('reminders.cancel', { reminderID });
+
+  expect({
+    set: ctx.readJudgedUndoable('reminders.set'),
+    edit: ctx.readJudgedUndoable('reminders.edit'),
+    snooze: ctx.readJudgedUndoable('reminders.snooze'),
+    skip: ctx.readJudgedUndoable('reminders.skip'),
+    cancel: ctx.readJudgedUndoable('reminders.cancel'),
+  }).toStrictEqual({
+    set: [true],
+    edit: [true],
+    snooze: [false],
+    skip: [false],
+    cancel: [false],
+  });
+});
+
+test('it shows every caller every reminder, whoever set it', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const listed = await ctx.helper.act('reminders.list', {});
+  const cancelled = await ctx.helper.act('reminders.cancel', { reminderID });
+
+  expect({ listed, cancelled }).toMatchObject({
+    listed: { kind: 'done', value: { reminders: [{ reminderID }] } },
+    cancelled: { kind: 'done' },
+  });
+});
+
+test('it shows the time in words and the next time on the card of a set, and lets the words change', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('reminders.set');
+
+  await ctx.helper.actByName('reminders.set', {
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] } } },
+  });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards).toStrictEqual([
+    {
+      operation: 'reminders.set',
+      expiresAtMs: null,
+      description: {
+        sentence: 'Set a reminder',
+        fields: [
+          { label: 'Name', value: 'Ferns', edit: { path: ['name'], kind: 'text' } },
+          { label: 'Note', value: 'Water the ferns', edit: { path: ['note'], kind: 'text' } },
+          { label: 'When', value: 'every Friday at 08:00 (Australia/Sydney)' },
+          { label: 'Next time', value: 'Fri 18 Dec, 08:00, Sydney' },
+        ],
+      },
+    },
   ]);
 });
 
-test.each([0, -1])('it refuses a reminder due at %d ms with in-the-past', async (dueAtMs) => {
-  const ctx = await setupTest();
-  const result = await ctx.owner.act('reminders.set', { text: 'Stretch', dueAtMs });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'in-the-past', nowMs: ctx.clock.now() },
-    sentence: 'That time has already passed. Pick a time in the future.',
-  });
-});
-
-test('it refuses a reschedule to 0 ms with in-the-past', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Call the vet', dueAtMs: ctx.clock.now() + 60_000 });
-
-  const result = await ctx.owner.act('reminders.reschedule', {
-    reminderID: set.reminderID,
-    dueAtMs: 0,
-  });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'in-the-past', nowMs: ctx.clock.now() },
-    sentence: 'That time has already passed. Pick a time in the future.',
-  });
-});
-
-test('it describes a cancel for an approval with the reminder words, due time and state', async () => {
+test('it lets a single time change on the card of a set, which closes at that time', async () => {
   const ctx = await setupTest();
 
-  const set = await ctx.setReminder({
-    text: 'Water the ferns',
-    dueAtMs: Date.parse('2026-12-16T10:00:00.000Z'),
+  ctx.hold('reminders.set');
+
+  await ctx.helper.actByName('reminders.set', {
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
 
-  const description = await ctx.describeCancel(set.reminderID);
+  const cards = await ctx.readOpenCards();
 
-  expect(description).toStrictEqual({
-    sentence: 'Cancel a reminder',
-    fields: [
-      { label: 'Reminder', value: 'Water the ferns' },
-      { label: 'Due', value: '2026-12-16T10:00:00.000Z' },
-      { label: 'State', value: 'scheduled' },
-    ],
-  });
-});
-
-test('it describes a forget for an approval with the reminder words, due time and state', async () => {
-  const ctx = await setupTest();
-
-  const set = await ctx.setReminder({
-    text: 'Water the ferns',
-    dueAtMs: Date.parse('2026-12-16T10:00:00.000Z'),
-  });
-
-  const description = await ctx.describeForget(set.reminderID);
-
-  expect(description).toStrictEqual({
-    sentence: 'Forget a reminder',
-    fields: [
-      { label: 'Reminder', value: 'Water the ferns' },
-      { label: 'Due', value: '2026-12-16T10:00:00.000Z' },
-      { label: 'State', value: 'scheduled' },
-    ],
-  });
-});
-
-test('it describes a reschedule with the reminder and an editable new time', async () => {
-  const ctx = await setupTest();
-
-  const set = await ctx.setReminder({
-    text: 'Water the ferns',
-    dueAtMs: Date.parse('2026-12-16T10:00:00.000Z'),
-  });
-
-  const description = await ctx.describeReschedule(
-    set.reminderID,
-    Date.parse('2026-12-16T11:30:00.000Z'),
-  );
-
-  expect(description).toStrictEqual({
-    sentence: 'Move a reminder',
-    fields: [
-      { label: 'Reminder', value: 'Water the ferns' },
-      { label: 'Due', value: '2026-12-16T10:00:00.000Z' },
-      { label: 'State', value: 'scheduled' },
-      {
-        label: 'New time',
-        value: '2026-12-16T11:30:00.000Z',
-        edit: { path: ['dueAtMs'], kind: 'time' },
+  expect(cards).toStrictEqual([
+    {
+      operation: 'reminders.set',
+      expiresAtMs: Date.parse('2026-12-16T10:00:00Z'),
+      description: {
+        sentence: 'Set a reminder',
+        fields: [
+          { label: 'Name', value: 'Vet', edit: { path: ['name'], kind: 'text' } },
+          { label: 'Note', value: 'Call the vet', edit: { path: ['note'], kind: 'text' } },
+          {
+            label: 'When',
+            value: 'once on Wed 16 Dec at 21:00 (Australia/Sydney)',
+            edit: { path: ['when', 'at'], kind: 'time' },
+          },
+        ],
       },
-    ],
+    },
+  ]);
+});
+
+test('it shows the reminder as an edit would leave it, and lets only what the edit names change', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
   });
+
+  ctx.hold('reminders.edit');
+
+  await ctx.helper.actByName('reminders.edit', { reminderID, note: 'Water them well' });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards.map((card) => card.description)).toStrictEqual([
+    {
+      sentence: 'Edit a reminder',
+      fields: [
+        { label: 'Name', value: 'Ferns' },
+        { label: 'Note', value: 'Water them well', edit: { path: ['note'], kind: 'text' } },
+        { label: 'When', value: 'every day at 09:00 (Australia/Sydney)' },
+        { label: 'Next time', value: 'Thu 17 Dec, 09:00, Sydney' },
+      ],
+    },
+  ]);
+});
+
+test.each([
+  ['reminders.skip', {}, '2026-12-16T22:00:00Z'],
+  ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }, '2026-12-16T22:00:00Z'],
+])('it closes the card of %s at the time it is about', async (operation, input, expiresAt) => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  ctx.hold(operation);
+
+  await ctx.helper.actByName(operation, { reminderID, ...input });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards.map((card) => [card.operation, card.expiresAtMs])).toStrictEqual([
+    [operation, Date.parse(expiresAt)],
+  ]);
+});
+
+test.each([
+  ['reminders.edit', { name: 'Plants' }],
+  ['reminders.skip', {}],
+  ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }],
+])('it closes the other cards about a reminder on %s', async (operation, input) => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  ctx.hold('reminders.cancel');
+
+  await ctx.helper.act('reminders.cancel', { reminderID });
+
+  const before = await ctx.readOpenCards();
+
+  await ctx.owner.actByName(operation, { reminderID, ...input });
+
+  const after = await ctx.readOpenCards();
+
+  expect({ before: before.length, after: after.length }).toStrictEqual({ before: 1, after: 0 });
+});
+
+test('it closes the cards about a one-time reminder when it comes', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  ctx.hold('reminders.cancel');
+
+  await ctx.helper.act('reminders.cancel', { reminderID });
+  await ctx.runTimersAt('2026-12-16T10:00:00Z');
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards).toStrictEqual([]);
 });
 
 test('it describes a reminder it cannot find as gone', async () => {
@@ -1074,37 +1367,48 @@ test('it describes a reminder it cannot find as gone', async () => {
   });
 });
 
-test.each([
-  ['all', 'List every reminder'],
-  ['upcoming', 'List upcoming reminders'],
-] as const)(
-  'it describes a list of %s reminders as one you can approve',
-  async (include, sentence) => {
-    const ctx = await setupTest();
-    const description = await ctx.describeList(include);
+test('it describes a reminder whose words cannot be read by its next time', async () => {
+  const ctx = await setupTest();
 
-    expect(description).toStrictEqual({ sentence, fields: [] });
-  },
-);
+  const reminderID = await ctx.setReminder({
+    name: 'Vet',
+    note: 'Call the vet',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
 
-test('it erases a reminder and its timer when the owner forgets it, and keeps the others', async () => {
+  await ctx.damageWords(reminderID);
+
+  const description = await ctx.describeCancel(reminderID);
+
+  expect(description).toStrictEqual({
+    sentence: 'Cancel a reminder',
+    fields: [
+      { label: 'Reminder', value: "its words can't be read" },
+      { label: 'Next time', value: 'Wed 16 Dec, 21:00, Sydney' },
+    ],
+  });
+});
+
+test('it erases a reminder and its timer when the user forgets it, and keeps the others', async () => {
   const ctx = await setupTest();
 
   const kept = await ctx.setReminder({
-    text: 'Book the village hall',
-    dueAtMs: ctx.clock.now() + 120_000,
+    name: 'Hall',
+    note: 'Book the village hall',
+    when: { at: Date.parse('2026-12-16T11:00:00Z') },
   });
 
-  const set = await ctx.setReminder({
-    text: 'Return the borrowed ladder',
-    dueAtMs: ctx.clock.now() + 60_000,
+  const forgotten = await ctx.setReminder({
+    name: 'Ladder',
+    note: 'Return the borrowed ladder',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
 
-  const forgotten = await ctx.forget(set.reminderID);
+  const result = await ctx.forget(forgotten);
   const timers = await ctx.readTimers();
-  const listed = await ctx.readReminders();
+  const listed = await ctx.list();
 
-  expect(forgotten).toStrictEqual({
+  expect(result).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
     value: { kind: 'forgotten' },
@@ -1112,91 +1416,85 @@ test('it erases a reminder and its timer when the owner forgets it, and keeps th
     changed: expect.any(String),
   });
 
-  expect(timers).toMatchObject([{ key: `reminders/${kept.occurrenceID}` }]);
-  expect(listed).toMatchObject([{ reminderID: kept.reminderID }]);
-});
-
-test('it erases the message of a reminder that came when the owner forgets it', async () => {
-  const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
-
-  ctx.clock.advance(60_000);
-
-  await ctx.fire(set);
-  await ctx.forget(set.reminderID);
-
-  const messages = await ctx.readMessages();
-
-  expect(messages).toStrictEqual([]);
+  expect(timers.map((timer) => timer.key)).toStrictEqual([`reminders/${kept}`]);
+  expect(listed.reminders.map((reminder) => reminder.reminderID)).toStrictEqual([kept]);
 });
 
 test('it says something that quotes a forgotten reminder may stay when its record is damaged', async () => {
   const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
 
-  await ctx.damageClear();
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
 
-  const forgotten = await ctx.forget(set.reminderID);
+  await ctx.damageClear(reminderID);
 
-  expect(forgotten).toStrictEqual({
+  const forgotten = await ctx.forget(reminderID);
+
+  expect(forgotten).toMatchObject({
     kind: 'done',
-    actionID: expect.any(String),
     value: { kind: 'forgotten', mayLeaveQuotes: true },
-    sources: [],
-    changed: expect.any(String),
   });
 });
 
 test('it answers a second forget with not-found', async () => {
   const ctx = await setupTest();
-  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
 
-  await ctx.forget(set.reminderID);
-
-  const again = await ctx.forget(set.reminderID);
-
-  expect(again).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'not-found' },
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
+
+  await ctx.forget(reminderID);
+
+  const again = await ctx.forget(reminderID);
+
+  expect(again).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
 
-test('it names the set reminder and the timer it set as the sources of the set result', async () => {
+test('it keeps the words and the time of a reminder out of the store bytes', async () => {
   const ctx = await setupTest();
 
-  const result = await ctx.owner.act('reminders.set', {
-    text: 'Water the ferns',
-    dueAtMs: ctx.clock.now() + 60_000,
+  await ctx.setReminder({
+    name: 'Lemon tree',
+    note: 'Repot the lemon tree',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:17'] } } },
   });
 
-  invariant(result.kind === 'done' && result.value.kind === 'set', 'the reminder was set');
+  await ctx.runTimersAt('2026-12-16T22:17:00Z');
 
-  expect(result.sources).toStrictEqual([
-    { type: 'reminders.reminder', id: result.value.reminderID },
-    { type: 'timers.timer', id: `reminders/${result.value.occurrenceID}` },
-  ]);
+  const storeText = ctx.readStoreText();
+
+  expect({
+    words: storeText.includes('emon tree'),
+    schedule: storeText.includes('"at":["09:17"]'),
+  }).toStrictEqual({ words: false, schedule: false });
 });
 
 test('it names each listed reminder as a source of the list result', async () => {
   const ctx = await setupTest();
 
   const first = await ctx.setReminder({
-    text: 'Water the ferns',
-    dueAtMs: ctx.clock.now() + 60_000,
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
 
   const second = await ctx.setReminder({
-    text: 'Feed the cat',
-    dueAtMs: ctx.clock.now() + 120_000,
+    name: 'Cat',
+    note: 'Feed the cat',
+    when: { at: Date.parse('2026-12-16T11:00:00Z') },
   });
 
-  const result = await ctx.owner.act('reminders.list', { include: 'all' });
+  const result = await ctx.owner.act('reminders.list', {});
 
-  invariant(result.kind === 'done', 'the owner can list reminders');
+  invariant(result.kind === 'done', 'the user can list reminders');
 
-  expect(result.sources).toStrictEqual([
-    { type: 'reminders.reminder', id: first.reminderID },
-    { type: 'reminders.reminder', id: second.reminderID },
+  expect(result.sources).toIncludeSameMembers([
+    { type: 'reminders.reminder', id: first },
+    { type: 'reminders.reminder', id: second },
   ]);
 });

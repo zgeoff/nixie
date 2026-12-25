@@ -6,7 +6,7 @@ function setupTest() {
 
   return {
     identity: {
-      assistantID: 'assistant',
+      writerID: 'assistant',
       eventIDOf: (sequence: number) => `history-${String(sequence)}`,
       newID: () => {
         next += 1;

@@ -164,8 +164,9 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-// What became of a message the feature delivered. forgotten: nothing of what it said is left.
-export type DeliveredState = 'present' | 'forgotten';
+// What became of a message the feature delivered. unread: no step has taken it. present: a step took
+// it, or it only shows to the user. forgotten: nothing of what it said is left.
+export type DeliveredState = 'unread' | 'present' | 'forgotten';
 
 export type ThreadState = 'open' | 'ended';
 
@@ -319,6 +320,9 @@ export interface OwnThreads {
 
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
+
+  // Whether a step of the thread is under way. A pause lets that step end.
+  readonly isStepping: (wired: WiredRead, threadID: string) => Promise<boolean>;
 
   // How many waits that wake one of the feature's threads can still fire. It counts those the thread
   // set for itself and those set for it, and none that a feature set with waits of its own.

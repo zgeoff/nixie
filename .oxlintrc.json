@@ -57,6 +57,11 @@
             "modules/vault/src/lock/cipher/**",
             "modules/secrets/src/key-holder/{seal,open-sealed}-value.ts"
           ],
+          // web push has its own cipher, which the browser opens and nixie never does
+          "push-cipher": [
+            "modules/notifications/src/push/cipher/**",
+            "modules/notifications/src/test-utils/create-test-browser.ts"
+          ],
           // the passwords and the key pairs that nixie makes, and what the key pairs sign
           "made-secrets": ["modules/secrets/src/made/**"],
           "script-engine": ["{libs/script-replay,adapters/script-process}/**"],
@@ -67,7 +72,14 @@
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
           // product code: every workspace file but a test or a test helper
-          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+          "product": [
+            "modules/**",
+            "libs/**",
+            "adapters/**",
+            "apps/**",
+            "migration/**",
+            "deploy/**"
+          ],
           // An import by name resolves to the package's bare folder, so a zone of named packages
           // matches the folder and the files in it.
           "lib": ["libs/**"],
@@ -96,6 +108,7 @@
           "web-entry": ["apps/{nixie,small}/web/**"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
+          "deployment": ["deploy/**"],
           // only a relative import resolves to a file under src/ or web/
           "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**", "apps/*/web/**"]
         },
@@ -250,6 +263,12 @@
             "reason": "the verify CLI checks nixie from outside, and starts it by its path, so it never depends on a feature or an app"
           },
           {
+            "name": "deployment",
+            "from": ["deployment"],
+            "allow": ["deployment"],
+            "reason": "a user's own program runs what deploy/ holds, with none of nixie's packages installed"
+          },
+          {
             "name": "by-path",
             "from": ["product", "verify"],
             "to": ["package-files"],
@@ -313,6 +332,12 @@
             "reason": "only the scan in modules/secrets runs the shapes of keys, so its engine can change; call scanText of the secrets service"
           },
           {
+            "name": "pulumi",
+            "modules": ["@pulumi/*"],
+            "allow": ["deployment"],
+            "reason": "only the Kubernetes component in deploy/ uses Pulumi, whose packages the deployment's own program brings"
+          },
+          {
             "name": "script-engine",
             "modules": ["quickjs-wasi", "quickjs-wasi/*"],
             "allow": ["script-engine"],
@@ -327,7 +352,7 @@
           {
             "name": "cipher",
             "modules": ["node:crypto"],
-            "allow": ["event-log", "v1-cipher", "lock-cipher", "made-secrets"],
+            "allow": ["event-log", "v1-cipher", "lock-cipher", "made-secrets", "push-cipher"],
             "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
           }
         ],
@@ -342,7 +367,8 @@
               "client",
               "backup-job",
               "distribution",
-              "migration"
+              "migration",
+              "deployment"
             ],
             "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone, or gets a zone of its own"
           }
@@ -374,6 +400,7 @@
         "ignore": [
           "apps/nixie/src/image/run-image-check.ts",
           "apps/nixie/src/image/run-preview-check.ts",
+          "apps/nixie/src/image/run-recipe-check.ts",
           "apps/nixie/src/test-utils/recover/run-send-program.ts"
         ]
       }
@@ -400,7 +427,7 @@
       // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
       "files": [
         "apps/{backup-job,nixie,small}/src/main.ts",
-        "apps/nixie/src/image/run-{image,preview}-check.ts",
+        "apps/nixie/src/image/run-{image,preview,recipe}-check.ts",
         "migration/v1-comparison/src/recording/run-v1-recording.ts",
         "**/*.test.ts",
         "**/test-utils/**"
@@ -422,7 +449,8 @@
               "apps/nixie/src/release/write-release-bundle.ts",
               "apps/nixie/src/operation-types/read-nixie-listings.ts",
               "apps/nixie/src/image/run-image-check.ts",
-              "apps/nixie/src/image/run-preview-check.ts"
+              "apps/nixie/src/image/run-preview-check.ts",
+              "apps/nixie/src/image/run-recipe-check.ts"
             ],
             // Each step named here deletes its own entries, so the list only shrinks.
             "ignore": [
@@ -450,8 +478,10 @@
               "apps/nixie/src/release/",
               "apps/nixie/src/operation-types/",
               "apps/nixie/src/schema/print-revision-lines.ts",
+              "apps/nixie/src/config/print-config-schema.ts",
               "apps/nixie/src/image/run-image-check.ts",
-              "apps/nixie/src/image/run-preview-check.ts"
+              "apps/nixie/src/image/run-preview-check.ts",
+              "apps/nixie/src/image/run-recipe-check.ts"
             ]
           }
         ]

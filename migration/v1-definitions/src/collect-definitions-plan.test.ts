@@ -40,6 +40,7 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
   );
 
   expect(plan).toStrictEqual({
+    stoodInFor: [],
     skills: [
       {
         name: 'compost',
@@ -130,6 +131,7 @@ test('#collectDefinitionsPlan leaves out superseded, adopted and older retired v
   );
 
   expect(plan).toStrictEqual({
+    stoodInFor: [],
     skills: [
       expect.objectContaining({
         name: 'compost',

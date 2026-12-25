@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
@@ -28,6 +29,7 @@ import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
+import { buildStoryPages } from './build-story-pages.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import { openStoryScripts } from './open-story-scripts.ts';
@@ -61,6 +63,7 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly signedIn: StoryNixie['signedIn'];
+      readonly finishSignIn: StoryNixie['finishSignIn'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -132,6 +135,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
       scripts,
+      pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
       backups: {
         everyMs: HOUR_MS,
@@ -147,10 +151,16 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       },
       network: {
         localOrigins: new Set(),
-        fetch: async (pass, url) => {
+        fetch: async (pass, url, init) => {
           checkNetworkPass(pass, url);
 
-          const reply = await answerStoryRequest(url);
+          const request = new Request(url, {
+            method: init?.method ?? 'GET',
+            headers: new Headers(init?.headers),
+            body: init?.body ?? null,
+          });
+
+          const reply = await answerStoryRequest(request);
 
           return reply;
         },
@@ -181,7 +191,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  await nixie.built.assistant.openConversation(host);
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
@@ -195,12 +205,17 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   return {
     kind: 'started',
     act: (operation, input) => runAct(you, operation, input),
-    actAs: (caller, operation, input) =>
-      runAct(
-        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+    actAs: (caller, operation, input) => {
+      const isAssistant = caller === 'assistant';
+      const operations = isAssistant ? [operation] : nixie.capabilities.for(caller);
+      const cause = isAssistant ? [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] : [];
+
+      return runAct(
+        host.capability(installation.actors[caller], operations, { cause }),
         operation,
         input,
-      ),
+      );
+    },
     actOn: (sessionID, operation, input, presence) =>
       runAct(
         makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
@@ -236,6 +251,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     signedIn: () => nixie.built.signedIn,
+    finishSignIn: (asked) => nixie.built.secretsService.finishSignIn(asked),
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

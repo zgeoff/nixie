@@ -9,6 +9,5 @@ test('it builds a rule in force keyed by its name, with overrides on top', () =>
     atMs: 0,
     changedSeq: 0,
     body: { name: 'notes', ruling: 'ask' },
-    issues: [],
   });
 });

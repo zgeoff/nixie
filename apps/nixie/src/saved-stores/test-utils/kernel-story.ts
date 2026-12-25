@@ -3,6 +3,7 @@ import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeAskedReminders } from './write-asked-reminders.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
+import { writeStorySource } from './write-story-source.ts';
 
 // The user reads, edits, puts off, answers and forgets what the conversation asks for, some of it while
 // nixie is paused.
@@ -20,26 +21,34 @@ export const KERNEL_STORY: StoryPart = {
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.activity', input: { query: 'compost' } },
     { operation: 'kernel.actors', input: {} },
-    { operation: 'reminders.list', input: { include: 'all' } },
+    { operation: 'reminders.list', input: {} },
   ],
 };
 
 const REMINDERS = [
-  { text: 'Turn the compost', hours: 30 },
-  { text: 'Prune the roses', hours: 60 },
-  { text: 'Shut the greenhouse', hours: 2 },
-  { text: 'Order more twine', hours: 70 },
-  { text: 'Stake the beans', hours: 80 },
-  { text: 'Hide the birthday trowel', hours: 90 },
+  { note: 'Turn the compost', hours: 30 },
+  { note: 'Prune the roses', hours: 60 },
+  { note: 'Shut the greenhouse', hours: 2 },
+  { note: 'Order more twine', hours: 70 },
+  { note: 'Stake the beans', hours: 80 },
+  { note: 'Hide the birthday trowel', hours: 90 },
 ];
 
 // What the conversation asks to remember sets no deadline of its own, so its question expires when the
 // user's rules say.
 async function writeQuestions(nixie: StoryNixie): Promise<void> {
+  const source = await writeStorySource(nixie);
+
   await writeAskedReminders(nixie, REMINDERS, [
     {
       name: 'memory_remember',
-      input: { subject: 'owner', text: 'The compost heap is behind the shed.' },
+      input: {
+        subject: 'owner',
+        text: 'The compost heap is behind the shed.',
+        gist: 'where the compost heap is',
+        topic: 'Garden',
+        sourceIDs: [source],
+      },
     },
   ]);
 }
@@ -53,7 +62,7 @@ async function writeEdited(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['text'], value: 'Turn the compost and water it' }],
+    edits: [{ path: ['note'], value: 'Turn the compost and water it' }],
   });
 
   nixie.addRead({ operation: 'kernel.result', input: { actionID: question.actionID } });

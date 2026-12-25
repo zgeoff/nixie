@@ -3,12 +3,14 @@ import type { ReactNode } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { openBrowserSocket } from '../connections/open-browser-socket.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LockCover } from '../lock/lock-cover.tsx';
 import type { BrowserLock } from '../lock/types.ts';
 import { pickUsableModules } from '../modules/pick-usable-modules.ts';
 import type { WebModule } from '../modules/types.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import { EnrolForm } from '../session/enrol-form.tsx';
 import { SessionWait } from '../session/session-wait.tsx';
 import { useSession } from '../session/use-session.ts';
@@ -24,6 +26,9 @@ export interface WebAppProps {
   readonly client: ContractNixieClient;
   readonly modules: readonly WebModule[];
   readonly lock: BrowserLock;
+
+  // the times to put a card off to, when the app sets its own
+  readonly laterTimes?: LaterSettings;
 
   // the time in epoch milliseconds
   readonly now: () => number;
@@ -52,6 +57,7 @@ export function WebApp(props: WebAppProps): ReactNode {
     storage: browserTabStorage,
     page: browserPageView,
     startTimer: startPlatformTimer,
+    openSocket: openBrowserSocket,
 
     // a locked browser adds no passkey
     passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
@@ -104,6 +110,7 @@ export function WebApp(props: WebAppProps): ReactNode {
         isNewlySignedIn={isNewlySignedIn}
         key={signedIn.generation}
         lock={lock}
+        {...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes })}
         modules={pickUsableModules(props.modules, signedIn.heldOperations)}
         now={now}
         onSignedOut={endSession}

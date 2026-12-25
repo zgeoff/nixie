@@ -21,6 +21,12 @@ test.each([
     expected: { stdout: 'leek', writes: {} },
   },
   { verb: 'fill', program: 'fill 3', files: {}, expected: { stdout: 'aaa', writes: {} } },
+  {
+    verb: 'exit',
+    program: 'exit 3\necho beans',
+    files: {},
+    expected: { stdout: '', writes: {}, exitCode: 3 },
+  },
 ])('it runs a $verb line', (row) => {
   const files = new Map(Object.entries(row.files));
 

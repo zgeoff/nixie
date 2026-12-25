@@ -4,12 +4,16 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useParams,
+  useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
+import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
-import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { QuestionPopup } from '../popup/question-popup.tsx';
+import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
@@ -30,22 +34,22 @@ const questionsRoute = createRoute({
   component: QuestionsPage,
 });
 
+const questionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approvals/$question',
+  component: QuestionRoute,
+});
+
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
-  component: ActivityPage,
+  component: ActivityRoute,
 });
 
 const failuresRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/failures',
   component: FailuresPage,
-});
-
-const lockRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/lock',
-  component: LockPage,
 });
 
 const finishSignInRoute = createRoute({
@@ -71,9 +75,9 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
 
   const routeTree = rootRoute.addChildren([
     questionsRoute,
+    questionRoute,
     activityRoute,
     failuresRoute,
-    lockRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
@@ -95,7 +99,21 @@ function Root(): ReactNode {
 
   return (
     <AppShell signOut={signOut}>
+      <QuestionPopup />
       <Outlet />
     </AppShell>
+  );
+}
+
+function QuestionRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const questionID = params['question'] ?? '';
+
+  return <QuestionPage key={questionID} questionID={questionID} />;
+}
+
+function ActivityRoute(): ReactNode {
+  return (
+    <ActivityPage actionID={readActivitySearch(useSearch({ strict: false })).action ?? null} />
   );
 }

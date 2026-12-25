@@ -6,6 +6,8 @@ import { CHANGES_TASKS } from '../constants.ts';
 import { pickLimitSettings } from '../limits/pick-limit-settings.ts';
 import { tasksSettings } from '../settings/tasks-settings.ts';
 import type { MeterChange, TasksScope } from '../types.ts';
+import { writePricesFound } from '../work/runs/write-prices-found.ts';
+import type { TaskParts } from '../work/types.ts';
 import { limitSettingsView } from './limit-settings-view.ts';
 
 const meterInput = z.strictObject({
@@ -49,7 +51,9 @@ type SetLimitsRefusal = z.infer<typeof setLimitsRefusal>;
 // Sets the owner's limits for task runs. A meter left out keeps its value, and null clears it, so
 // a run has no limit on it. A default never passes its max. The distribution gives it to the owner's
 // own client and to no model surface, so a model never changes the limits on its own runs.
-export function buildSetLimits(): Operation<
+export function buildSetLimits(
+  parts: TaskParts,
+): Operation<
   TasksScope,
   z.infer<typeof setLimitsInput>,
   z.infer<typeof setLimitsOutput>,
@@ -86,6 +90,9 @@ export function buildSetLimits(): Operation<
         { limits: picked.limits },
         { base: current.version },
       );
+
+      // A run that opened while the limits couldn't be read goes on under them now.
+      await writePricesFound(tx, parts);
 
       return match(changed)
         .with({ kind: 'applied' }, { kind: 'unchanged' }, (result) =>

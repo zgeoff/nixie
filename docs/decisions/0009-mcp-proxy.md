@@ -4,7 +4,6 @@
 - Updated: 2026-12-20
 - Decided by: the user
 - Status: decided
-- Not built yet: [MCP servers](../design/features/mcp.md)
 
 ## Decision
 

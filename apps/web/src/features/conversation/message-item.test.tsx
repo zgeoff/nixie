@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
-import { conversationModule } from './conversation-module.ts';
+import { buildConversationModule } from './build-conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
 
 test("it shows the last error in a failed task's message without the marks for the model", () => {
@@ -96,7 +97,7 @@ test('it says a message that quotes a forgotten one may stay when a record of it
       }}
       onForgotten={() => {}}
     />,
-    { nixie: stub.nixie, modules: [conversationModule] },
+    { nixie: stub.nixie, modules: [buildConversationModule({ useTakesRecordings: () => false })] },
   );
 
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
@@ -140,5 +141,45 @@ test('it draws a fresh start as a line with its time, and no speaker or Forget b
     item: `Started fresh at ${time}`,
     line: `Started fresh at ${time}`,
     buttons: [],
+  });
+});
+
+test('it links a message from another thread to the page a module gives for it', async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1200,
+        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1' },
+        state: 'present',
+        text: 'The bed is dug.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'garden',
+          describeThread: (thread) =>
+            Promise.resolve({
+              label: `the bed of ${thread.threadID}`,
+              to: '/beds/bed-1',
+              hash: `at-${String(thread.atMs)}`,
+            }),
+        },
+        { name: 'shed', describeThread: () => Promise.resolve(null) },
+      ],
+    },
+  );
+
+  const link = await rendered.findByRole('link');
+
+  expect({ text: link.textContent, to: link.getAttribute('href') }).toStrictEqual({
+    text: 'the bed of garden/bed-1',
+    to: '/beds/bed-1#at-1200',
   });
 });

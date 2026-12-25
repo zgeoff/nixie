@@ -3,7 +3,7 @@ import { isRecord } from '@zgeoff/std';
 
 const TOOL_NAME = /\b[a-z]+(?:_[a-z]+)+\b/gu;
 
-// What is wrong with the texts of a model's tools: a field that nothing describes, the name of a tool
+// What is wrong with a model's tools: an input that is no plain object, a field that nothing describes, the name of a tool
 // that the model lacks, a name that was never filled in, or another name for the user.
 export function collectToolTextIssues(tools: readonly ToolSpec[]): readonly string[] {
   const names = new Set(tools.map((tool) => tool.name));
@@ -17,6 +17,10 @@ export function collectToolTextIssues(tools: readonly ToolSpec[]): readonly stri
     const named = [...new Set(words.match(TOOL_NAME))];
 
     return [
+      // A model API shows no field of a tool whose input is a choice of objects.
+      ...(tool.inputSchema['type'] === 'object'
+        ? []
+        : [`${tool.name} takes no object at its root`]),
       ...Object.entries(fields).flatMap(([name, field]) =>
         isRecord(field) && typeof field['description'] === 'string'
           ? []

@@ -63,14 +63,16 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:orchard
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
+      context_window: 1000000
     quick:
       api: openai-responses
       base_url: https://api.openai.com/v1
       credential: deployment:orchard
-      model: orchard-small
+      model: gpt-4.1-mini
       effort: low
+      context_window: 1047576
   roles:
     conversation: daily
     task: quick
@@ -109,7 +111,7 @@ test.each([
   },
   {
     name: 'is refused',
-    result: { kind: 'refused', detail: 'Claude, with an API key offers no orchard-large.' },
+    result: { kind: 'refused', detail: 'Claude, with an API key offers no claude-haiku-5-5.' },
     pending: [],
     unrepresentable: ['models.limits', 'spendStop', 'models.roles.conversation'],
   },
@@ -125,8 +127,9 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:orchard
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
+      context_window: 1000000
   roles:
     conversation: daily
 `);
@@ -158,7 +161,7 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:plum-orchard-reference
-      model: orchard-large
+      model: claude-haiku-5-5
       effort: high
       context_window: 200000
   roles:
@@ -219,3 +222,62 @@ test('it refuses a v1 config file that is not YAML', async () => {
     },
   ]);
 });
+
+test.each([
+  {
+    name: 'made',
+    result: { kind: 'done', value: {} },
+    pending: ['models.connect.anthropic-key'],
+    unrepresentable: ['models.limits', 'models.selectable.deep.ask'],
+  },
+  {
+    name: 'waiting for approval',
+    result: { kind: 'asked', questionShortID: 'q7' },
+    pending: [
+      'models.selectable.deep',
+      'models.selectable.deep.ask',
+      'models.connect.anthropic-key',
+    ],
+    unrepresentable: ['models.limits'],
+  },
+  {
+    name: 'refused',
+    result: { kind: 'refused', detail: 'Claude, with an API key has no effort max.' },
+    pending: [],
+    unrepresentable: ['models.limits', 'models.selectable.deep'],
+  },
+] as const)(
+  'it says that a model now asks first only when the import kept it: $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    const path = ctx.writeConfig(`
+models:
+  profiles:
+    deep:
+      api: anthropic-messages
+      base_url: https://api.anthropic.com
+      credential: deployment:orchard
+      model: claude-haiku-5-5
+      effort: max
+      context_window: 1000000
+  selectable:
+    deep:
+      profile: deep
+      description: For a plan.
+      ask: true
+`);
+
+    ctx.answerNext(row.result);
+
+    const report = await ctx.convert(path);
+
+    expect({
+      pending: report?.pending.map((item) => item.what),
+      unrepresentable: report?.unrepresentable.map((item) => item.what),
+    }).toStrictEqual({
+      pending: [...row.pending],
+      unrepresentable: [...row.unrepresentable],
+    });
+  },
+);

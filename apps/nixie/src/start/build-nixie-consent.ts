@@ -1,5 +1,6 @@
 import type { ConsentOptions } from '@heynixie/rules';
 import {
+  ALWAYS_ASK_EFFECTS,
   CONTEXT_OPERATIONS,
   HOST_CODE_OPERATIONS,
   LONG_QUESTION_OPERATIONS,
@@ -19,13 +20,16 @@ interface TapSource {
 }
 
 // What you do that widens access takes a passkey tap, and one tap covers the next ten minutes. Any
-// other actor's widening asks, and the host issues sign-in codes by rule alone.
+// other actor's widening asks. The host issues sign-in codes and marks places known by rule alone,
+// because nobody is there to ask.
 export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptions {
   return {
     you: actors.owner.id,
     widensAccess: 'ask',
-    widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
-    alwaysAsk: [],
+    widenByRule: [
+      { actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS, 'places.mark'] },
+    ],
+    alwaysAsk: ALWAYS_ASK_EFFECTS,
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
     neverNamed: ['tasks.run'],

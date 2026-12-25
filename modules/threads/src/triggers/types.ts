@@ -36,6 +36,11 @@ export interface Trigger<Match = unknown, V = unknown> {
   // It comes once for each wait, such as one time. Left out, it may come again.
   readonly comesOnce?: true;
 
+  // What a wait asks for, in words a person reads, such as each Monday at 09:00. zone is the IANA
+  // zone of whoever reads them. Left out, the description stands for every match.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every trigger as one type and hands each only a match its own schema read
+  formatMatch?(match: Match, zone: string): string;
+
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;
@@ -252,6 +257,9 @@ export interface Fired {
   readonly waitID: string;
   readonly whileRunning: Trigger['whileRunning'];
 
+  // When what fired was due, where that is not when it came, such as a time that came late, or null.
+  readonly dueAtMs: number | null;
+
   // Nothing more can come for the wait, which stops once onFired returns, so the waiter may end what
   // it kept the wait for.
   readonly isLast: boolean;
@@ -374,6 +382,10 @@ export interface Waits {
   // the wait expires then.
   readonly pickTooLateAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
+
+  // What someone waits for, in words the user reads: the trigger's own for the match, or its
+  // description. null while nothing offers the trigger, or once the match no longer fits it.
+  readonly describe: (wired: WiredRead, when: When) => Promise<string | null>;
 
   // null for no wait under the key, one past its end, or one whose match was forgotten.
   readonly read: (wired: WiredRead, key: string) => Promise<WaitView | null>;

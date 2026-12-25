@@ -329,6 +329,61 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
   });
 });
 
+test('#readTurnState tells an open turn from one that is over or interrupted, and from none', async () => {
+  const ctx = await setupTest();
+  const none = await ctx.readTurnState('bed');
+
+  const reply = ctx.scriptHeld({ text: 'Dug.' });
+
+  await ctx.say('Dig.');
+
+  await reply.entered;
+
+  const open = await ctx.readTurnState('bed');
+
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const interrupted = await ctx.readTurnState('bed');
+
+  ctx.script({ text: 'Dug.' });
+
+  await ctx.say('Dig again.');
+  await ctx.settle();
+
+  expect([none, open, interrupted, await ctx.readTurnState('bed')]).toStrictEqual([
+    null,
+    'open',
+    'interrupted',
+    'over',
+  ]);
+});
+
+test('#isStepping counts a second try of the model, whose step takes no message', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } });
+
+  await ctx.say('Dig.');
+  await ctx.settle();
+
+  const waiting = await ctx.isStepping('bed');
+
+  const reply = ctx.scriptHeld({ text: 'Dug.' });
+
+  ctx.clock.advance(60_000);
+
+  await reply.entered;
+
+  const trying = await ctx.isStepping('bed');
+
+  reply.release();
+
+  await ctx.settle();
+
+  expect([waiting, trying, await ctx.isStepping('bed')]).toStrictEqual([false, true, false]);
+});
+
 test('#stop tells whoever prices requests of the one that was out, once, and records its end', async () => {
   const ctx = await setupTest();
 

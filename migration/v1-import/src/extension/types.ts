@@ -1,4 +1,4 @@
-import type { EventLog, Reference } from '@heynixie/events';
+import type { EventLog, JsonObject, Reference } from '@heynixie/events';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { V1Value } from '../source/types.ts';
 
@@ -49,6 +49,10 @@ export interface StagedStore {
     readonly assistantID: string;
     readonly systemID: string;
   };
+
+  // The digest of the text that the named feature's own transactions make once nixie runs, so an
+  // imported record can hold a key that the feature finds.
+  readonly fingerprint: (feature: string, text: string) => string;
 }
 
 export interface Refusal {
@@ -99,7 +103,8 @@ export interface ImportReport {
   readonly refusals?: readonly Refusal[];
 
   // What the import keeps in history but no v2 read shows the owner, such as the image of a v1
-  // message that has no words. The manifest lists each one, so nothing goes out of sight unsaid.
+  // message that has no words, or what stays there after you forget the item it names. The manifest
+  // lists each one, so nothing goes out of sight unsaid.
   readonly unseen?: readonly Unseen[];
 }
 
@@ -127,7 +132,8 @@ export type ConversionResult =
   | { readonly kind: 'denied'; readonly detail: string }
   | { readonly kind: 'invalid'; readonly detail: string };
 
-// One v1 definition, named by its v1 ID and never by its content.
+// One v1 definition, named by its v1 ID. Its detail holds none of its content, but for what the user
+// needs to finish it by hand, such as two prices to pick from.
 export interface ConversionItem {
   readonly what: string;
   readonly detail: string;
@@ -165,6 +171,11 @@ export interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
+
+  // Before history is written: all that a v1 record's history event keeps of its content, by v1
+  // sequence. It stands in place of v1's payload, and of its sealed fields, attachments, decision and
+  // action hash. Use it for words that a v2 item alone should keep, so a forget of the item reaches them.
+  readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
 
   // Writes the feature's state as events through `importEvents`, in the staged store.
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>;

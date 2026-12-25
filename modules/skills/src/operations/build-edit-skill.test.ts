@@ -1,0 +1,221 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { startSkillsHost } from '../test-utils/start-skills-host.ts';
+
+function setupTest() {
+  return startSkillsHost({ asks: ['skills.edit'], lists: { 'task-1': ['garden'] } });
+}
+
+test('it shows a card that says what each change does, with only the new text to edit', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'dawn', replace: 'dusk' }],
+    append: 'Weed on Fridays.',
+  });
+
+  const card = await ctx.readOpenCard();
+
+  expect(card.description.value).toMatchObject({
+    sentence: 'Replace 1 passage in the instructions of the skill garden, and add to its end',
+    fields: [
+      { label: 'Find', value: 'dawn' },
+      {
+        label: 'Replace it with',
+        value: 'dusk',
+        edit: { path: ['changes', 0, 'replace'], kind: 'text' },
+      },
+      { label: 'Text to add', value: 'Weed on Fridays.', edit: { path: ['append'], kind: 'text' } },
+    ],
+  });
+});
+
+test('it shows the text that a new body replaces, and that your skill stays as you wrote it', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('you', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    body: 'Water at dusk.',
+  });
+
+  const card = await ctx.readOpenCard();
+
+  expect(card.description.value).toMatchObject({
+    sentence: 'Replace all the text of the instructions of the skill garden',
+    fields: [
+      { label: 'New text', value: 'Water at dusk.', edit: { path: ['body'], kind: 'text' } },
+      { label: 'Text it replaces', value: 'Water at dawn.\n' },
+      { label: 'Your skill', value: "It stays as you wrote it, behind the assistant's." },
+    ],
+  });
+});
+
+test('it writes the words you put on the card, and then the assistant cannot retire the skill', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'dawn', replace: 'dusk' }],
+  });
+
+  await ctx.approve({ 'changes.0.replace': 'noon' });
+
+  const words = await ctx.readWords('conversation', 'garden');
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
+  expect({ words, retired }).toMatchObject({
+    words: 'Water at noon.\n',
+    retired: {
+      kind: 'refused',
+      sentence: "You can't retire this skill, because some of its words aren't yours.",
+    },
+  });
+});
+
+test('it checks the words of the card before it writes them, so a hidden character is refused there', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'dawn', replace: 'dusk' }],
+  });
+
+  await ctx.approve({ 'changes.0.replace': `noon${String.fromCodePoint(0x20_2e)}` });
+
+  const words = await ctx.readWords('conversation', 'garden');
+
+  expect(words).toBe('Water at dawn.\n');
+});
+
+test.each([
+  ['a hidden character', 0xdb_40, 0xdc_48],
+  ['a character that no box shows', 0xd8_3c, 0xdf_3b],
+])('it opens no card for two changes whose halves join into %s', async (_case, first, second) => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const refused = await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [
+      { find: 'dawn', replace: `dusk${String.fromCodePoint(first)}#` },
+      { find: '#', replace: String.fromCodePoint(second) },
+    ],
+  });
+
+  const open = await ctx.you().act('kernel.questions', { state: 'open' });
+
+  expect({ refused, open }).toMatchObject({
+    refused: {
+      kind: 'refused',
+      sentence:
+        'replace of change 1: the text holds half of a character. Write the whole character.\nreplace of change 2: the text holds half of a character. Write the whole character.',
+    },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test('it says that a retired text cannot come back by an edit of the skill of yours that has the name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
+  const written = await ctx.writeWords('you', 'garden', 'Water at noon.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const refused = await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'noon', replace: 'dawn' }],
+  });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    sentence:
+      "A retired version of garden holds the same text. It can't come back while another skill of that name is in force.",
+  });
+});
+
+test('it closes the card and hears that the version is old once you change the skill', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  const edit = {
+    name: 'garden',
+    version: written.value.version,
+    changes: [{ find: 'dawn', replace: 'dusk' }],
+  };
+
+  await ctx.assistantIn('conversation').act('skills.edit', edit);
+  await ctx.writeWords('you', 'garden', 'Water at noon.');
+
+  const open = await ctx.you().act('kernel.questions', { state: 'open' });
+  const again = await ctx.assistantIn('conversation').act('skills.edit', edit);
+
+  expect({ open, again }).toMatchObject({
+    open: { kind: 'done', value: [] },
+    again: { kind: 'refused', refusal: { kind: 'stale' } },
+  });
+});
+
+test.each([
+  ['a skill off its list', 'task-1', 'cellar'],
+  ['the same name in another case', 'task-1', 'Garden'],
+  ['a skill that is off', 'conversation', 'garden'],
+])('it refuses an edit of %s before any card shows', async (_case, threadID, name) => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('you', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.writeWords('you', 'cellar', 'Turn the bottles.');
+  await ctx.you().act('skills.switch', { name: 'garden', isOn: false });
+
+  const edited = await ctx.assistantIn(threadID).act('skills.edit', {
+    name,
+    version: written.value.version,
+    append: 'Weed.',
+  });
+
+  const open = await ctx.you().act('kernel.questions', { state: 'open' });
+
+  expect({ edited, open }).toMatchObject({
+    edited: { kind: 'refused', refusal: { kind: 'not-listed', skill: name } },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test('it refuses more changes than one edit holds, as a wrong input', async () => {
+  const ctx = await setupTest();
+
+  const edited = await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: 'v-1',
+    changes: Array.from({ length: 51 }, () => ({ find: 'a', replace: 'b' })),
+  });
+
+  expect(edited.kind).toBe('invalid');
+});

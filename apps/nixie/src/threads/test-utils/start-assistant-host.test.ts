@@ -123,6 +123,7 @@ test('it shows the model each trigger that its thread may wait for in the field 
     '"const":"conversation.quiet"',
     '"const":"time.at"',
     '"const":"time.repeats"',
+    '"const":"post.arrived"',
   ]);
 });
 
@@ -209,7 +210,7 @@ test('it answers a second forget of a message as already forgotten', async () =>
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'already-forgotten' },
-    sentence: 'The message is forgotten already.',
+    sentence: 'It is forgotten already.',
   });
 });
 
@@ -1189,9 +1190,7 @@ test('it keeps the waits of an ongoing task on a repeat after its first run ends
       ],
     },
     { text: 'Watered.' },
-    { text: 'Good.' },
     { text: 'Watered again.' },
-    { text: 'Good.' },
   );
 
   await ctx.act('tasks.create', {
@@ -1215,7 +1214,7 @@ test('it keeps the waits of an ongoing task on a repeat after its first run ends
   expect({ first, second, requests: ctx.requests.length }).toStrictEqual({
     first: [expect.objectContaining({ on: 'time.at', canFire: true })],
     second: [expect.objectContaining({ on: 'time.at', canFire: true })],
-    requests: 5,
+    requests: 3,
   });
 });
 

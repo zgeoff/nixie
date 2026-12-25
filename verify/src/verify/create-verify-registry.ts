@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
@@ -18,6 +18,14 @@ import { previewDatabaseClient, previewLogReader } from './preview/constants.ts'
 import { previewHost } from './preview/preview-host.ts';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
 import { readServedCommit } from './preview/read-served-commit.ts';
+import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { readProdCount } from './prod/read-prod-count.ts';
+import { readProdErrors } from './prod/read-prod-errors.ts';
+import { readProdHealth } from './prod/read-prod-health.ts';
+import { readProdVersion } from './prod/read-prod-version.ts';
+import { refuseOffProd } from './prod/refuse-off-prod.ts';
+import type { Env } from './prod/types.ts';
+import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
@@ -27,6 +35,13 @@ import { signInCommand } from './sign-in-command.ts';
 import { taskCommand } from './task-command.ts';
 import { verifyFeatures } from './verify-features.ts';
 
+const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
+
+const prodHealthSchema = z.strictObject({
+  status: z.string(),
+  downParts: z.array(downPartSchema).readonly(),
+});
+
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
 
 // every control route takes a POST, and the doctor's check, which may only read, sends this one
@@ -35,9 +50,11 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
-export function createVerifyRegistry(): Wringer {
+export function createVerifyRegistry(env: Env): Wringer {
+  const withPasskeys = addSoftwarePasskeys(browser({}));
+
   return createWringer({ name: 'nixie-verify' })
-    .use(addSoftwarePasskeys(browser({})))
+    .use(addStandInPush(withPasskeys))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))
@@ -85,6 +102,23 @@ export function createVerifyRegistry(): Wringer {
         }),
       },
     })
+    .target('prod', {
+      // the nixie that somebody uses, so its evidence never leaves this machine
+      evidence: 'local',
+      mode: 'attach',
+      access: 'read-only',
+      refusalHint,
+      host: local(),
+      endpoints: () => buildProdEndpoints(env),
+
+      // No POST is granted, because one path takes every operation, reads and writes alike. With no
+      // address, as in a deploy job, the target runs the doctor's cluster checks alone.
+      drivers:
+        (env['NIXIE_PROD_URL'] ?? '') === ''
+          ? {}
+          : { http: () => ({ healthPath: '/health/ready' }) },
+    })
+    .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
     .hook(
       'upload',
       createHostUploader({ urlEnv: 'CLOUD_FILES_URL', tokenEnv: 'CLOUD_FILES_TOKEN' }),
@@ -102,17 +136,40 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --task it first creates that task, whose first turn saves the JSON's memory, or asks the JSON's askRecording question, when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --forget it first asks to forget the message or the tool call that the JSON names, with --backup it first asks for a backup and reads how the backups are, with --calls it first makes each call of that JSON list of tool names and inputs, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --tool-uses it first makes those tool calls, where $message in a list stands for the ID of the newest message of the user, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --keep-moment it first keeps the JSON's number of newest messages as a moment with its title, with --reflect-moment it first reads the moment with the JSON's ID and adds a reflection, with --server-tool it first finds and calls that tool of a connected server, with --tool-calls it first calls each tool that the JSON's calls name, with its input, with --place-proposal it first proposes those places, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON's list, by its url, its linkID or lastPage for the page before, and with --ask-recording it first asks the question in the JSON about the recording that the user sent last, or about the JSON's fileID, and only about the part between its `from` and `to`. With --working-line the small model answers with that line when nixie asks what the turn is doing. With --say-first the model writes those words before its first call, and with --hold-seconds the reply shows its words, then stays open for that long. With --as only the turns of the task with that name take the reply",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
     })
     .action({
+      name: 'send-upload',
+      summary:
+        "Send the conversation a message with --text and the file at --path, as a user's client does, because the web client can't attach a file. Queue a reply first",
+      effect: 'write',
+      input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
+      data: controlRoutes.sendUpload.output,
+      run: async (input, ctx) => {
+        const file = Bun.file(input.path);
+
+        const bytes = await file.bytes();
+
+        const upload = {
+          name: basename(input.path),
+          mediaType: file.type,
+          bytes: bytes.toBase64(),
+          text: input.text,
+        };
+
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+      },
+    })
+    .action({
       name: 'advance-clock',
       summary:
-        "Move nixie's clock forward by --minutes, so a reminder or a task comes due with no wait",
+        "Move nixie's clock forward by --minutes, so a reminder or a task comes due with no wait. With --off, nixie is off while its clock moves, so what came due in between is late when nixie starts",
       effect: 'write',
+      timeoutMs: 120_000,
       input: controlRoutes.advanceClock.input,
       data: controlRoutes.advanceClock.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
@@ -135,6 +192,70 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
+    .action({
+      name: 'plan-sign-in',
+      summary:
+        'Say what the stand-in for the provider of the ChatGPT plan does: with --state approved the code that the page shows counts as typed, and with --state ended the provider refuses the sign-in from the next request on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updatePlanSignIn.input,
+      data: controlRoutes.updatePlanSignIn.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action({
+      name: 'ship-backup',
+      summary:
+        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.shipBackup.input,
+      data: controlRoutes.shipBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+    })
+    .action({
+      name: 'restore-backup',
+      summary:
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup that the last restore left behind, taken after the restored one, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.restoreBackup.input,
+      data: controlRoutes.restoreBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
+    })
+    .command({
+      path: ['backups'],
+      summary: 'List the backups in storage, each with its ID and the time nixie took its copy',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.backups.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
+    })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
+    })
+    .action({
+      name: 'tool-server',
+      summary:
+        'Give the address of the stand-in tool server, which a new store is signed in to as greenhouse. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again within an hour, so move the clock with `advance-clock`',
+      effect: 'write',
+      input: controlRoutes.toolServer.input,
+      data: controlRoutes.toolServer.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.toolServer, input),
+    })
+    .action({
+      name: 'answer-recording',
+      summary:
+        'Say what the stand-in for the service that listens to recordings answers each question with from now on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerRecording.input,
+      data: controlRoutes.answerRecording.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerRecording, input),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:
@@ -156,6 +277,15 @@ export function createVerifyRegistry(): Wringer {
       run: (args, ctx) => readModelReceived(ctx, args.text),
     })
     .command({
+      path: ['listener', 'received'],
+      summary:
+        'List the questions about recordings that reached the stand-in for the service that listens, each with the part it named and how many bytes it heard',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.listenerReceived.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.listenerReceived, {}),
+    })
+    .command({
       path: ['proposals'],
       summary: 'List the calls that wait for your answer, of the tool --tool when given',
       effect: 'read',
@@ -170,6 +300,72 @@ export function createVerifyRegistry(): Wringer {
       },
     })
     .command(modelInputCommand)
+    .command({
+      path: ['prod', 'health'],
+      summary: "Read whether prod's nixie reports itself ready, and each part that is down",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: prodHealthSchema,
+      run: (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod health');
+
+        return readProdHealth(env);
+      },
+    })
+    .command({
+      path: ['prod', 'conversation'],
+      summary: "Read prod's newest messages with the read-only token, and count them",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: z.strictObject({ messageCount: z.int().nonnegative() }),
+      run: async (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod conversation');
+
+        return {
+          messageCount: await readProdCount(env, ctx.endpoints, (client) =>
+            client.readMessageCount(),
+          ),
+        };
+      },
+    })
+    .command({
+      path: ['prod', 'tasks'],
+      summary: "Read prod's open tasks with the read-only token, and count them",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: z.strictObject({ taskCount: z.int().nonnegative() }),
+      run: async (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod tasks');
+
+        return {
+          taskCount: await readProdCount(env, ctx.endpoints, (client) => client.readTaskCount()),
+        };
+      },
+    })
+    .check({
+      name: 'prod-version',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: z.strictObject({ version: z.string() }),
+      timeoutMs: 30_000,
+      run: () => readProdVersion(env),
+    })
+    .check({
+      name: 'prod-health',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: prodHealthSchema,
+      timeoutMs: 30_000,
+      run: () => readProdHealth(env),
+    })
+    .check({
+      name: 'prod-errors',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: z.strictObject({ errorLines: z.int().nonnegative() }),
+      timeoutMs: 30_000,
+      run: () => readProdErrors(env),
+    })
     .check({
       name: 'nixie',
       targets: ['local', 'preview'],

@@ -5,6 +5,8 @@ import { buildOwner } from '@heynixie/storage';
 import type { TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { WORK_MIGRATIONS } from '../schema/work-migrations.ts';
+import { buildMockDefinition } from '../test-utils/build-mock-definition.ts';
+import type { TaskDefinition } from './stored-definition.ts';
 import { WORK_PROJECTION } from './work-projection.ts';
 
 async function setupTest() {
@@ -15,6 +17,11 @@ async function setupTest() {
       {
         tasks: await db.selectFrom('tasks_tasks').selectAll().orderBy('task_id').execute(),
         runs: await db.selectFrom('tasks_runs').selectAll().orderBy('run_id').execute(),
+        skipped: await db.selectFrom('tasks_skipped').selectAll().orderBy('at_ms').execute(),
+        waits: await db.selectFrom('tasks_waits').selectAll().orderBy('wait_id').execute(),
+        asks: await db.selectFrom('tasks_asks').selectAll().orderBy('asked').execute(),
+        kept: await db.selectFrom('tasks_kept').selectAll().orderBy('seq').execute(),
+        changes: await db.selectFrom('tasks_changes').selectAll().orderBy('seq').execute(),
       },
     ],
   });
@@ -37,19 +44,19 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
   const created = await ctx.appendTask(
     TASK_KINDS.created,
     'task-1',
-    {
-      isOngoing: true,
-      actions: [{ name: 'shed.dig', source: 'nixie' }],
-      context: { persona: true, memory: false },
-      limits: { turns: null, dollars: 2 },
-    },
+    { isOngoing: true, definition: { ...buildMockDefinition() } },
     1000,
   );
 
   const opened = await ctx.appendRun(
     TASK_KINDS.runOpened,
     'run-1',
-    { taskID: 'task-1', threadID: 'thread-1', limits: { turns: 20, dollars: 2 } },
+    {
+      taskID: 'task-1',
+      threadID: 'thread-1',
+      limits: { turns: 20, dollars: 2 },
+      startedBy: { on: 'time.at', dueAtMs: 1900, isLate: false },
+    },
     2000,
   );
 
@@ -66,6 +73,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
 
   const replied = await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-1' }, 7000);
 
+  await ctx.appendTask(TASK_KINDS.reported, 'task-1', { replyID: replied.eventID }, 7000);
   await ctx.appendRun(TASK_KINDS.runEnded, 'run-1', { outcome: 'done' }, 8000);
   await ctx.appendTask(TASK_KINDS.waitBroken, 'task-1', { reason: 'missed' }, 9000);
 
@@ -80,13 +88,10 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
     tasks: [
       {
         task_id: 'task-1',
-        created_event_id: created.eventID,
+        definition_event_id: created.eventID,
+        definition: JSON.stringify(buildMockDefinition()),
         is_ongoing: 1 as const,
-        actions: '[{"name":"shed.dig","source":"nixie"}]',
-        has_persona: 1 as const,
-        has_memory: 0 as const,
-        limit_turns: null,
-        limit_dollars: 2,
+        thread_id: 'tasks/task-1',
         created_at_ms: 1000,
         ending_event_id: ending.eventID,
         state: 'ended' as const,
@@ -100,6 +105,8 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         run_id: 'run-1',
         task_id: 'task-1',
         thread_id: 'thread-1',
+        definition_event_id: created.eventID,
+        definition: JSON.stringify(buildMockDefinition()),
         state: 'done' as const,
         limit_turns: 20,
         limit_dollars: 5,
@@ -107,8 +114,35 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         used_dollars: 2,
         limit_meter: null,
         reply_event_id: replied.eventID,
+        failure_event_id: null,
         opened_seq: opened.seq,
+        opened_at_ms: 2000,
+        ended_at_ms: 8000,
+        last_active_at_ms: 8000,
+        started_on: 'time.at',
+        due_at_ms: 1900,
+        is_late: 0 as const,
+        has_unheard: 0 as const,
         is_transcript_erased: 1 as const,
+      },
+    ],
+    skipped: [],
+    waits: [],
+    asks: [],
+    kept: [],
+    changes: [
+      {
+        change_id: created.eventID,
+        seq: created.seq,
+        task_id: 'task-1',
+        kind: 'scheduled' as const,
+        actor_id: expect.any(String),
+        at_ms: 1000,
+        is_on_trigger: 0 as const,
+        definition_event_id: created.eventID,
+        before_event_id: null,
+        before_definition: null,
+        is_undone: 0 as const,
       },
     ],
   };
@@ -121,17 +155,34 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
 
   const task = {
     isOngoing: false,
-    actions: null,
-    context: { persona: false, memory: false },
-    limits: { turns: null, dollars: null },
+    definition: { ...buildMockDefinition() },
   };
 
-  const run = { threadID: 'thread-1', limits: { turns: null, dollars: null } };
+  const run = { threadID: 'thread-1', limits: { turns: null, dollars: null }, startedBy: null };
 
   await ctx.appendTask(TASK_KINDS.created, 'task-1', task, 1000);
   await ctx.appendRun(TASK_KINDS.runOpened, 'run-1', { ...run, taskID: 'task-1' }, 2000);
   await ctx.appendTask(TASK_KINDS.created, 'task-2', task, 3000);
   await ctx.appendRun(TASK_KINDS.runOpened, 'run-2', { ...run, taskID: 'task-2' }, 4000);
+
+  // Each of these leaves a row that goes with the task.
+  await ctx.appendRun(
+    TASK_KINDS.asked,
+    'run-1',
+    { taskID: 'task-1', asked: 'task-2', messageKey: 'action-1' },
+    4100,
+  );
+
+  await ctx.appendTask(TASK_KINDS.waitSet, 'task-1', { waitID: 'wait-1' }, 4200);
+  await ctx.appendTask(TASK_KINDS.skipped, 'task-1', { waitID: 'wait-1', reason: 'held' }, 4300);
+
+  await ctx.appendTask(
+    TASK_KINDS.messageKept,
+    'task-1',
+    { from: null, by: 'user', threadID: null, actionID: 'action-1' },
+    4400,
+  );
+
   await ctx.erase({ subject: { type: 'tasks.task', id: 'task-1' } });
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -139,10 +190,92 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   const pickIDs = (tables: (typeof rows.live)[number]) => ({
     tasks: tables.tasks.map((row) => row.task_id),
     runs: tables.runs.map((row) => row.run_id),
+    others: [...tables.skipped, ...tables.waits, ...tables.asks, ...tables.kept].length,
+    changes: tables.changes.map((row) => row.task_id),
   });
 
   expect({ live: rows.live.map(pickIDs), rebuilt: rows.rebuilt.map(pickIDs) }).toStrictEqual({
-    live: [{ tasks: ['task-2'], runs: ['run-2'] }],
-    rebuilt: [{ tasks: ['task-2'], runs: ['run-2'] }],
+    live: [{ tasks: ['task-2'], runs: ['run-2'], others: 0, changes: ['task-2'] }],
+    rebuilt: [{ tasks: ['task-2'], runs: ['run-2'], others: 0, changes: ['task-2'] }],
+  });
+});
+
+test('it keeps the changes of a task, and brings a stopped one back on a new thread, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const weekly: TaskDefinition = { ...buildMockDefinition(), startsOn: 'time.repeats' };
+
+  const created = await ctx.appendTask(
+    TASK_KINDS.created,
+    'task-1',
+    { isOngoing: true, definition: { ...weekly } },
+    1000,
+  );
+
+  const changed = await ctx.appendTask(
+    TASK_KINDS.changed,
+    'task-1',
+    { fields: ['report'], definition: { ...weekly, report: 'none' } },
+    2000,
+  );
+
+  await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-1' }, 2500);
+
+  const stopped = await ctx.appendTask(TASK_KINDS.ended, 'task-1', { state: 'stopped' }, 3000);
+
+  await ctx.appendTask(
+    TASK_KINDS.undone,
+    'task-1',
+    { changeID: stopped.eventID, isReopened: true, threadID: 'tasks/task-1/again' },
+    4000,
+  );
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const pickKept = (tables: (typeof rows.live)[number]) => ({
+    tasks: tables.tasks.map((row) => ({
+      event: row.definition_event_id,
+      state: row.state,
+      thread: row.thread_id,
+    })),
+    changes: tables.changes.map((row) => ({
+      id: row.change_id,
+      kind: row.kind,
+      event: row.definition_event_id,
+      before: row.before_event_id,
+      isUndone: row.is_undone,
+    })),
+  });
+
+  const kept = {
+    tasks: [{ event: changed.eventID, state: 'open' as const, thread: 'tasks/task-1/again' }],
+    changes: [
+      {
+        id: created.eventID,
+        kind: 'scheduled' as const,
+        event: created.eventID,
+        before: null,
+        isUndone: 0 as const,
+      },
+      {
+        id: changed.eventID,
+        kind: 'changed' as const,
+        event: changed.eventID,
+        before: created.eventID,
+        isUndone: 0 as const,
+      },
+      {
+        id: stopped.eventID,
+        kind: 'removed' as const,
+        event: changed.eventID,
+        before: changed.eventID,
+        isUndone: 1 as const,
+      },
+    ],
+  };
+
+  expect({ live: rows.live.map(pickKept), rebuilt: rows.rebuilt.map(pickKept) }).toStrictEqual({
+    live: [kept],
+    rebuilt: [kept],
   });
 });

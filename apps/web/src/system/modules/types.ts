@@ -14,6 +14,10 @@ export interface SubjectRef {
 export interface LiveWatch {
   readonly eventKindPrefix: string;
   readonly operations: readonly OperationName[];
+
+  // The events come in bursts, such as those of a turn, so each read runs at most once a second.
+  // Otherwise each event drops the read in flight and starts another.
+  readonly isBursty?: true;
 }
 
 export interface NavEntry {
@@ -36,10 +40,28 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
-// One operation that erases something for good, with its input.
-export type ForgetCall = {
+// Something of a module's that a turn showed the model, as it was then.
+export interface ShownItem {
+  readonly id: string;
+  readonly version: number;
+}
+
+// How a module shows what a turn showed the model of its own.
+export interface ShownItemsView {
+  // what the module's items start with in a turn's shownItems, such as memory
+  readonly namespace: string;
+
+  // such as: 2 memories
+  readonly formatCount: (count: number) => string;
+  readonly View: ComponentType<{ readonly items: readonly ShownItem[] }>;
+}
+
+export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
+
+// One operation that erases something for good, with its input.
+export type ForgetCall = OperationCall;
 
 export interface ForgetLine {
   // such as: 1 note links to it, and stays:
@@ -51,7 +73,8 @@ export interface ForgetDescription {
   readonly lines: readonly ForgetLine[];
 
   // The action to run in place of a plain forget, when what you forget was made together with more,
-  // such as the code run that made a file. Only the module that owns the subject gives it.
+  // such as the code run that made a file. Only the module that owns the subject gives it, or any
+  // module when none does, as for an action.
   readonly forget?: ForgetCall;
 }
 
@@ -65,10 +88,21 @@ export interface ListedFile {
   readonly madeWith: SubjectRef | null;
 }
 
-// Where a file came from, such as: From the task “Seed order”
-export interface FileOrigin {
+// Where a file or a message came from, such as: From the task “Seed order”
+export interface Origin {
   readonly label: string;
   readonly to?: string;
+
+  // The place on the page that to opens.
+  readonly hash?: string;
+}
+
+// A thread as a message from it shows it.
+export interface SourceThread {
+  readonly threadID: string;
+
+  // When the message came, so the page can open there, or null for no such place.
+  readonly atMs: number | null;
 }
 
 interface ModuleProviderProps {
@@ -77,6 +111,9 @@ interface ModuleProviderProps {
   // signs the owner out, with a notice, when nixie refuses the session
   readonly onSignedOut: () => void;
 }
+
+// What came back from one action, or null while nothing did.
+export type ActionResult = OutputOf<'kernel.result'>['result'];
 
 // A read the page shares: every namer that reads the same operation and input gets one cached
 // answer, which the module's watch reads again.
@@ -110,15 +147,21 @@ export interface WebModule {
   // kernel.forget.
   readonly forgets?: (subject: SubjectRef) => ForgetCall;
 
-  // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
-  // for nothing.
+  // What this module's feature keeps that quotes or holds the subject, or null. openedPrivateResult
+  // is null unless you opened an action's private result on the page. A module reads a public one
+  // itself, and never opens a private one, because nixie notes each opening.
   readonly describeForget?: (
     subject: SubjectRef,
     read: ReadAct,
+    openedPrivateResult: ActionResult,
   ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. null for nothing.
-  readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
+  readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<Origin | null>;
+
+  // The page of a thread that this module's feature runs, which a message from it links to. null for
+  // any other thread, and for one whose subject was forgotten.
+  readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
 
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
@@ -135,6 +178,10 @@ export interface WebModule {
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
 
+  // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
+  // while it has nothing to say.
+  readonly Notice?: ComponentType;
+
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   readonly describeLock?: (read: ReadAct) => Promise<string | null>;
@@ -149,6 +196,10 @@ export interface WebModule {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  readonly useTimelineNotes?: () => TimelineNotes;
+  readonly shownItems?: ShownItemsView;
+
+  // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
+  // a module whose notes belong to the conversation gives none for any other.
+  readonly useTimelineNotes?: (threadID: string) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }

@@ -17,8 +17,8 @@ import type { AGENT_SERVICE } from '../../constants.ts';
 import type {
   AgentSurface,
   OpenedSurfaces,
+  SurfaceOptions,
   ToolListOptions,
-  WordingOptions,
   WordsHost,
 } from '../../surfaces/types.ts';
 import type {
@@ -48,6 +48,7 @@ import type {
   ModelWait,
   OpenedTranscript,
   SentCopy,
+  TurnState,
   WriteUpdate,
 } from '../types.ts';
 import type { AgentReads } from './create-agent-reads.ts';
@@ -198,7 +199,7 @@ export interface LoopServiceOptions<Profile> {
 }
 
 export interface AgentOptions<Profile>
-  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, WordingOptions {
+  extends Omit<LoopServiceOptions<Profile>, 'findUsesIssue' | 'openSurfaces'>, SurfaceOptions {
   // The ways its models use the operations, such as the regular tools. Each stands by itself, so a line
   // taken out is a surface that is gone.
   readonly surfaces: readonly AgentSurface[];
@@ -310,7 +311,11 @@ export interface ModelThreads extends OwnThreads {
   // forget still erases it.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
 
-  // Whether the thread's last turn was interrupted, and none has opened since. A message that waits
-  // opens the next one.
-  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
+  // Whether a step of the thread is under way, or a request of it to the model is out. A step that tries
+  // the model again takes no message, so only its request shows that it works. A pause lets it end.
+  readonly isStepping: (wired: WiredRead, threadID: string) => Promise<boolean>;
+
+  // Where the thread's newest turn stands, or null before its first. A message that waits opens the
+  // next one.
+  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }

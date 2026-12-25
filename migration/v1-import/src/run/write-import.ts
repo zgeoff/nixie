@@ -1,4 +1,4 @@
-import type { EventLog, Reference } from '@heynixie/events';
+import type { EventLog, JsonObject, Reference } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -32,6 +32,11 @@ export interface Written {
   readonly manifest: Omit<ImportManifest, 'sourceFingerprint'>;
 }
 
+interface StagedParts {
+  readonly actors: readonly ImportedActor[];
+  readonly fingerprint: StagedStore['fingerprint'];
+}
+
 // Writes v1 history, then each feature importer's state, into the staged store, converts v1
 // definitions in the conversion window, and verifies all of it before anything is activated. The
 // actors are already staged.
@@ -39,8 +44,10 @@ export async function writeImport(
   staged: StagedTarget,
   importers: readonly FeatureImporter[],
   checked: CheckedSource,
-  actors: readonly ImportedActor[],
+  parts: StagedParts,
 ): Promise<Written | Refused> {
+  const actors = parts.actors;
+
   const roles = {
     ownerID: readActorID(actors, 'owner'),
     assistantID: readActorID(actors, 'assistant'),
@@ -49,6 +56,7 @@ export async function writeImport(
   const eventIDs = pickEventIDs(checked.snapshot.records, () => crypto.randomUUID());
 
   const extraReferences = new Map<number, Reference[]>();
+  const payloads = new Map<number, JsonObject>();
 
   for (const importer of importers) {
     const asked = importer.historyReferences?.(checked.source);
@@ -66,12 +74,29 @@ export async function writeImport(
 
       extraReferences.set(sequence, [...(extraReferences.get(sequence) ?? []), ...references]);
     }
+
+    const askedPayloads = importer.historyPayloads?.(checked.source);
+    const kept = askedPayloads === undefined ? new Map<number, JsonObject>() : await askedPayloads;
+
+    for (const [sequence, payload] of kept) {
+      if (!eventIDs.has(sequence) || payloads.has(sequence)) {
+        return refuse([
+          {
+            code: 'staging-failed',
+            detail: `${importer.name}: v1 sequence ${String(sequence)} has no record, or another importer already replaces its payload`,
+          },
+        ]);
+      }
+
+      payloads.set(sequence, payload);
+    }
   }
 
   const records = buildHistoryImports({
     records: checked.snapshot.records,
     eventIDs,
     extraReferences,
+    payloads,
     keyStates: checked.keyStates,
     opened: checked.opened,
     actors: roles,
@@ -102,6 +127,7 @@ export async function writeImport(
       return eventID;
     },
     actors: { ...roles, systemID: historySystemActorID },
+    fingerprint: parts.fingerprint,
   };
 
   const reports: ImportReport[] = [];

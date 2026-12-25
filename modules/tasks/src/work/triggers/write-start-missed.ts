@@ -1,19 +1,19 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { readTaskName } from '../state/read-task-name.ts';
-import { toTaskThreadID } from '../state/to-task-thread-id.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 
 // Tells the conversation that an ongoing task's only start time went by while it was held, and keeps
 // why for the task's page. A message that waits to wake the task starts it anyway.
 export async function writeStartMissed(
   tx: WriteTx<TasksScope>,
-  parts: Pick<TaskParts, 'messages' | 'work'>,
-  task: TaskItemRow,
+  parts: Pick<TaskParts, 'messages' | 'options' | 'work'>,
+  task: TaskItem,
 ): Promise<void> {
-  const waiting = await parts.work.readWaiting(tx.wired, toTaskThreadID(task.task_id, null));
+  const waiting =
+    task.thread_id === null ? 0 : await parts.work.readWaiting(tx.wired, task.thread_id);
 
   if (waiting > 0) {
     return;
@@ -27,7 +27,7 @@ export async function writeStartMissed(
     clear: { reason: 'held' },
   });
 
-  await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'startMissed', {
+  await parts.messages.deliver(tx.wired, parts.options.threadID, 'startMissed', {
     key: `start-missed/${kept.eventID}`,
     value: { name: await readTaskName(tx, task) },
     copies: [subject],

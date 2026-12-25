@@ -6,8 +6,10 @@ import {
   seedDamagedPayload,
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
+import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
+import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
 async function setupTest() {
@@ -36,6 +38,7 @@ test('it forgets an item everywhere: by name, in search, in notices and in the s
 
   const written = await readDoneValue(
     ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
       text: 'Hides the spare key under the heron statue',
       subject: 'owner',
     }),
@@ -47,20 +50,23 @@ test('it forgets an item everywhere: by name, in search, in notices and in the s
     text: 'Hides the spare key under the stone heron',
   });
 
-  const forgotten = await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 2 });
+  const forgotten = await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 2, state: 'active' }],
+  });
+
   const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
   const searched = await ctx.assistant.act('memory.recall', { query: 'heron' });
   const notices = await ctx.owner.act('memory.notices', {});
 
-  expect(readDone(forgotten)).toStrictEqual({ kind: 'forgotten', itemID: written.itemID });
+  expect(readDone(forgotten)).toStrictEqual({ kind: 'forgotten', itemIDs: [written.itemID] });
 
   expect({
     named: readDone(named),
-    searched: readDone(searched).items,
+    searched: readRecalled(searched).items,
     notices: readDone(notices).notices,
     stored: ctx.readStoreText().includes('heron'),
   }).toStrictEqual({
-    named: { kind: 'recalled', items: [], missing: [written.itemID] },
+    named: { kind: 'recalled', items: [], missing: [written.itemID], after: null },
     searched: [],
     notices: [],
     stored: false,
@@ -71,15 +77,17 @@ test('it keeps an item forgotten after a restart', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
-  await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
 
   const restarted = await ctx.restart();
   const named = await restarted.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
-  expect(readDone(named).missing).toStrictEqual([written.itemID]);
+  expect(readRecalled(named).missing).toStrictEqual([written.itemID]);
 });
 
 test('it keeps an item whose cited source was forgotten, and shows the source as forgotten', async () => {
@@ -88,6 +96,7 @@ test('it keeps an item whose cited source was forgotten, and shows the source as
 
   const written = await readDoneValue(
     ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
       text: 'Cycles to work',
       subject: 'owner',
       sourceIDs: [letter],
@@ -100,11 +109,11 @@ test('it keeps an item whose cited source was forgotten, and shows the source as
   const notices = await ctx.owner.act('memory.notices', {});
 
   expect({
-    item: readDone(named).items.map((item) => [item.text, item.sources]),
-    notice: readDone(notices).notices.map((notice) => notice.sources),
+    item: readRecalled(named).items.map((item) => [item.text, item.sources]),
+    notice: readDone(notices).notices.map((notice) => 'sources' in notice && notice.sources),
   }).toStrictEqual({
-    item: [['Cycles to work', [{ source: letter, isForgotten: true }]]],
-    notice: [[{ source: letter, isForgotten: true }]],
+    item: [['Cycles to work', [{ source: letter, isForgotten: true, words: null }]]],
+    notice: [[{ source: letter, isForgotten: true, words: null }]],
   });
 });
 
@@ -117,6 +126,7 @@ test('it refuses to remember an item that cites forgotten sources, counting them
   await ctx.forgetLetter(second);
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Cycles to work',
     subject: 'owner',
     sourceIDs: [first, second],
@@ -125,18 +135,18 @@ test('it refuses to remember an item that cites forgotten sources, counting them
   expect(written).toMatchObject({
     kind: 'refused',
     refusal: {
-      code: 'UNKNOWN_SOURCE',
+      kind: 'unknown-source',
       message:
         'sourceIDs names 2 records that are unknown or forgotten. Set sourceIDs only to IDs the conversation or a tool result shows.',
     },
   });
 });
 
-test('it refuses to forget from a version that is no longer current', async () => {
+test('it refuses to forget from a version that is no longer current, and names the item', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
   await ctx.owner.act('memory.edit', {
@@ -145,9 +155,14 @@ test('it refuses to forget from a version that is no longer current', async () =
     text: 'Likes heavy rain',
   });
 
-  const forgotten = await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 1 });
+  const forgotten = await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
 
-  expect(forgotten).toMatchObject({ kind: 'refused', refusal: { code: 'STALE_VERSION' } });
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'stale-items', items: [written.itemID] },
+  });
 });
 
 test.each([
@@ -158,7 +173,7 @@ test.each([
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
   await ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, text: 'Likes snow' });
@@ -167,11 +182,14 @@ test.each([
 
   await row.seed(ctx.store, events.at(-1)?.event_id ?? '');
 
-  const forgotten = await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 2 });
+  const forgotten = await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 2, state: 'active' }],
+  });
+
   const left = await ctx.readItemEvents(written.itemID);
 
   expect({ forgotten: readDone(forgotten), left }).toStrictEqual({
-    forgotten: { kind: 'forgotten', itemID: written.itemID, ...row.warning },
+    forgotten: { kind: 'forgotten', itemIDs: [written.itemID], ...row.warning },
     left: events.map((event) => ({ event_id: event.event_id, erased: 1, payload: null })),
   });
 });
@@ -180,14 +198,16 @@ test('it shows a forgotten item with damaged clear fields as missing, before and
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
   const [event] = await ctx.readItemEvents(written.itemID);
 
   await seedDamagedClear(ctx.store, event?.event_id ?? 'missing');
 
-  await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
 
   const live = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
@@ -197,7 +217,84 @@ test('it shows a forgotten item with damaged clear fields as missing, before and
   const rebuilt = await restarted.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect([readDone(live), readDone(rebuilt)]).toStrictEqual([
-    { kind: 'recalled', items: [], missing: [written.itemID] },
-    { kind: 'recalled', items: [], missing: [written.itemID] },
+    { kind: 'recalled', items: [], missing: [written.itemID], after: null },
+    { kind: 'recalled', items: [], missing: [written.itemID], after: null },
   ]);
+});
+
+test('it forgets several items in one action, and none when one of them changed', async () => {
+  const ctx = await setupTest();
+
+  const first = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' }),
+  );
+
+  await ctx.owner.act('memory.retire', { itemID: second.itemID, version: 1 });
+
+  const shown = { itemID: first.itemID, version: 1, state: 'active' as const };
+
+  const stale = await ctx.owner.act('memory.forget', {
+    items: [shown, { itemID: second.itemID, version: 1, state: 'active' }],
+  });
+
+  const kept = await ctx.owner.act('memory.recall', { itemIDs: [first.itemID, second.itemID] });
+
+  const forgotten = await ctx.owner.act('memory.forget', {
+    items: [shown, { itemID: second.itemID, version: 1, state: 'retired' }],
+  });
+
+  expect({
+    stale,
+    kept: readRecalled(kept).items.length,
+    forgotten: readDone(forgotten),
+  }).toStrictEqual({
+    stale: expect.objectContaining({
+      refusal: expect.objectContaining({ kind: 'stale-items', items: [second.itemID] }),
+    }),
+    kept: 2,
+    forgotten: { kind: 'forgotten', itemIDs: [first.itemID, second.itemID] },
+  });
+});
+
+test('it forgets everything in memory, and leaves no words of it anywhere', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Keeps a marmalade cat',
+      gist: 'marmalade cat',
+      subject: 'owner',
+      triggers: ['marmalade cat'],
+    }),
+  );
+
+  await ctx.assistant.act('memory.edit', {
+    itemID: written.itemID,
+    version: 1,
+    text: 'Keeps two cats, one a marmalade cat',
+  });
+
+  await ctx.assistant.act('memory.recall', { query: 'marmalade', includeHistory: true });
+
+  await ctx.assistant.act('memory.context', {
+    threadID: 'thread-1',
+    epoch: 'start',
+    opens: true,
+    text: 'hello',
+    given: [],
+  });
+
+  await ctx.owner.act('memory.list', { state: 'active', includeHistory: true });
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'marmalade',
+    forget: () => ctx.owner.act('memory.forget', { all: true }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
 });

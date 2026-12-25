@@ -7,13 +7,13 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildTaskRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-task-rules',
-    version: 2,
+    version: 5,
     kinds: [TASK_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_task_rules').execute();
     },
     apply: insertRow,
-    forget: insertRow,
+    forget: async () => {},
   };
 }
 
@@ -22,6 +22,18 @@ type ProjectionDB = Parameters<Projection<RulesTables>['forget']>[0];
 async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> {
   const clear = parseTaskRuleClear(event.clear);
 
+  // A trim of what a card wrote takes the place of what it wrote before.
+  await db
+    .deleteFrom('rules_task_rules')
+    .where('item_id', '=', event.subject.id)
+    .where('action_id', '=', clear.actionID)
+    .where('event_id', '!=', event.eventID)
+    .execute();
+
+  if (clear.change === 'excepted' && clear.blocks === 0 && !clear.leavesSome) {
+    return;
+  }
+
   await db
     .insertInto('rules_task_rules')
     .values({
@@ -29,8 +41,11 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
       item_id: event.subject.id,
       task_type: clear.taskType,
       task_id: clear.taskID,
+      action_id: clear.actionID,
       change: clear.change,
       version: clear.version,
+      blocks: clear.blocks,
+      leaves_some: clear.leavesSome ? 1 : 0,
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();

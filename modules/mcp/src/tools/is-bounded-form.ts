@@ -37,11 +37,10 @@ function isWalkable(value: unknown, walk: Walk): boolean {
 
   const ref = value['$ref'];
 
-  if (typeof ref === 'string') {
-    return isRefWalkable(ref, walk);
-  }
-
-  return Object.values(value).every((item) => isWalkable(item, walk));
+  return (
+    Object.values(value).every((item) => isWalkable(item, walk)) &&
+    (typeof ref !== 'string' || isRefWalkable(ref, walk))
+  );
 }
 
 function isRefWalkable(ref: string, walk: Walk): boolean {

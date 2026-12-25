@@ -23,8 +23,13 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: false,
-        actions: [{ name: 'notes.write', source: 'nixie' }],
-        context: { persona: true, memory: false },
+        definition: {
+          actions: [{ name: 'notes.write', source: 'nixie' }],
+          context: { persona: true, memory: false },
+          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          report: 'next-turn',
+          ownNotes: false,
+        },
       },
     },
     expected: ["v1 task schedule digest: its task's tools differ from the v1 schedule's"],
@@ -34,8 +39,13 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: true,
-        actions: [{ name: 'notes.list', source: 'nixie' }],
-        context: { persona: true, memory: false },
+        definition: {
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: false },
+          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          report: 'next-turn',
+          ownNotes: false,
+        },
       },
     },
     expected: [
@@ -47,12 +57,52 @@ test.each<MismatchCase>([
     staged: {
       clear: {
         isOngoing: false,
-        actions: [{ name: 'notes.list', source: 'nixie' }],
-        context: { persona: true, memory: true },
+        definition: {
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: true },
+          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          report: 'next-turn',
+          ownNotes: false,
+        },
       },
     },
     expected: ['v1 task schedule digest: its task reads another persona or memory than v1 gave it'],
   },
+  ...(
+    [
+      [
+        'a task with another cap on a tool',
+        { limits: { uses: { 'notes.list': 3 } } },
+        'its task may use a tool more or less often than v1 let it',
+      ],
+      [
+        'a task that wakes the conversation',
+        { report: 'wake' },
+        'its task reports in another way than in v1',
+      ],
+      [
+        "a task that writes the assistant's own notes",
+        { ownNotes: true },
+        "its task may write the assistant's own notes where v1 did not let it, or the other way round",
+      ],
+    ] as const
+  ).map(([title, changed, detail]) => ({
+    case: title,
+    staged: {
+      clear: {
+        isOngoing: false,
+        definition: {
+          actions: [{ name: 'notes.list', source: 'nixie' }],
+          context: { persona: true, memory: false },
+          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          report: 'next-turn',
+          ownNotes: false,
+          ...changed,
+        },
+      },
+    },
+    expected: [`v1 task schedule digest: ${detail}`],
+  })),
   {
     case: 'a task at another time',
     staged: {
@@ -108,6 +158,9 @@ test.each<MismatchCase>([
           actions: ['notes.list'],
           isOngoing: false,
           context: { persona: true, memory: false },
+          caps: [{ operation: 'notes.list', most: 2 }],
+          report: 'next-turn',
+          hasOwnNotes: false,
           wait,
           afterMs: 1000,
           v1TaskID: 'digest-1',
@@ -119,8 +172,13 @@ test.each<MismatchCase>([
         taskID: 'digest-1',
         clear: {
           isOngoing: false,
-          actions: [{ name: 'notes.list', source: 'nixie' }],
-          context: { persona: true, memory: false },
+          definition: {
+            actions: [{ name: 'notes.list', source: 'nixie' }],
+            context: { persona: true, memory: false },
+            limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+            report: 'next-turn',
+            ownNotes: false,
+          },
         },
         waits: [wait],
         afterMs: 1000,
@@ -144,6 +202,9 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
           actions: [],
           isOngoing: false,
           context: { persona: true, memory: false },
+          caps: [],
+          report: 'next-turn',
+          hasOwnNotes: false,
           wait,
           afterMs: 1000,
           v1TaskID: 'dentist-1',
@@ -153,7 +214,16 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
     [
       {
         taskID: 'minted-1',
-        clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
+        clear: {
+          isOngoing: false,
+          definition: {
+            actions: [],
+            context: { persona: true, memory: false },
+            limits: { turns: null, dollars: null, uses: {} },
+            report: 'next-turn',
+            ownNotes: false,
+          },
+        },
         waits: [wait],
         afterMs: null,
       },
@@ -173,7 +243,16 @@ test('it reports a converted task the staged log creates twice', () => {
 
   const task = {
     taskID: 'dentist-1',
-    clear: { isOngoing: false, actions: [], context: { persona: true, memory: false } },
+    clear: {
+      isOngoing: false,
+      definition: {
+        actions: [],
+        context: { persona: true, memory: false },
+        limits: { turns: null, dollars: null, uses: {} },
+        report: 'next-turn',
+        ownNotes: false,
+      },
+    },
     waits: [wait],
     afterMs: null,
   };
@@ -187,6 +266,9 @@ test('it reports a converted task the staged log creates twice', () => {
           actions: [],
           isOngoing: false,
           context: { persona: true, memory: false },
+          caps: [],
+          report: 'next-turn',
+          hasOwnNotes: false,
           wait,
           afterMs: 1000,
           v1TaskID: null,

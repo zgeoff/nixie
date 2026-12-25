@@ -1,12 +1,12 @@
 import { done, field } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { ItemRead } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
 import { noticesInput } from '../../inputs/notices-input.ts';
 import type { NoticesInput } from '../../inputs/notices-input.ts';
-import type { MemoryItems, StoredBody } from '../../items/build-memory-items.ts';
+import type { StoredBody } from '../../items/build-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryChange, MemoryScope } from '../../types.ts';
@@ -14,8 +14,10 @@ import { shownSourceOutput } from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
 import { pickUndoState } from './pick-undo-state.ts';
 import { readItemChanges } from './read-item-changes.ts';
+import { movedNotice, readMoveNotice } from './read-move-notice.ts';
+import { readMoveTopics } from './read-move-topics.ts';
 
-const noticeOutput = z.object({
+const itemNotice = z.object({
   // the ID of the change, which memory.undo takes
   noticeID: z.string(),
   seq: z.int(),
@@ -26,18 +28,24 @@ const noticeOutput = z.object({
   change: z.enum(['remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned']),
   version: z.int(),
   text: z.string().nullable(),
+
+  // when the fact ends, as the version says
+  untilMs: field.time().nullable(),
   sources: z.array(shownSourceOutput),
   state: z.enum(['active', 'retired']),
   undo: z.enum(['available', 'undone', 'changed-since']),
 });
 
-const noticesOutput = z.object({ kind: z.literal('notices'), notices: z.array(noticeOutput) });
+const noticesOutput = z.object({
+  kind: z.literal('notices'),
+  notices: z.array(z.union([itemNotice, movedNotice])),
+});
 
-type Notice = z.infer<typeof noticeOutput>;
+type Notice = z.infer<typeof noticesOutput>['notices'][number];
 
 // Lists, newest first, each change to memory that an actor other than the owner made, with the
-// item's text at that version, the subjects it cites, and whether undo would still reverse it. A
-// forgotten item leaves no notice.
+// item's text at that version, the subjects it cites, and whether undo would still reverse it. A move
+// of many items is one notice. A forgotten item leaves no notice.
 export function buildNotices(
   parts: MemoryParts,
 ): Operation<MemoryScope, NoticesInput, z.infer<typeof noticesOutput>> {
@@ -47,16 +55,18 @@ export function buildNotices(
     input: noticesInput,
     output: noticesOutput,
     impact: () => READS_MEMORY,
-    describe: () => ({
-      sentence: 'List the memory notices',
-      fields: [],
-    }),
-    sources: (output) =>
-      output.notices.map((notice) => ({ type: MEMORY_ITEM_TYPE, id: notice.itemID })),
+    describe: () => ({ sentence: 'List the memory notices', fields: [] }),
     apply: async (tx, input) => {
       const rows = await tx.db
-        .selectFrom('memory_notices')
-        .selectAll()
+        .selectFrom('memory_changes')
+        .select((eb) => [
+          'item_id',
+          'move_id',
+          eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
+          eb.fn.max('seq').as('seq'),
+        ])
+        .where('made_by', '=', 'assistant')
+        .groupBy('notice_id')
         .orderBy('seq', 'desc')
         .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
         .execute();
@@ -66,10 +76,19 @@ export function buildNotices(
         rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
       );
 
+      const hasMoves = rows.some((row) => row.move_id !== null);
+      const topics = hasMoves ? await readMoveTopics(tx, parts.labels) : null;
       const notices: Notice[] = [];
 
       for (const [index, row] of rows.entries()) {
-        const notice = await readNotice(tx, parts.items, row, reads[index]);
+        const notice =
+          row.move_id === null
+            ? await readItemNotice(tx, parts, tx.action, {
+                changeID: row.notice_id,
+                itemID: row.item_id,
+                current: reads[index],
+              })
+            : await readMoveNotice(tx, row.move_id, topics?.get(row.move_id) ?? null);
 
         if (notice !== null) {
           notices.push(notice);
@@ -81,41 +100,46 @@ export function buildNotices(
   };
 }
 
-async function readNotice(
+interface NoticeRow {
+  readonly changeID: string;
+  readonly itemID: string;
+  readonly current: ItemRead<StoredBody> | undefined;
+}
+
+async function readItemNotice(
   tx: ReadTx<MemoryScope>,
-  items: MemoryItems,
-  row: Pick<MemoryScope['tables']['memory_notices'], 'change_id' | 'item_id'>,
-  current: ItemRead<StoredBody> | undefined,
+  parts: MemoryParts,
+  action: ActionOrigin,
+  row: NoticeRow,
 ): Promise<Notice | null> {
-  const changeID = row.change_id;
-  const itemID = row.item_id;
-  const subject = { type: MEMORY_ITEM_TYPE, id: itemID };
+  const subject = { type: MEMORY_ITEM_TYPE, id: row.itemID };
 
-  const changes = await readItemChanges(tx, itemID);
+  const changes = await readItemChanges(tx, row.itemID);
 
-  const change = changes.find((candidate) => candidate.change_id === changeID);
+  const change = changes.find((candidate) => candidate.change_id === row.changeID);
 
-  if (current?.kind !== 'found' || change === undefined) {
+  if (row.current?.kind !== 'found' || change === undefined) {
     return null;
   }
 
-  const atVersion = await items.read(tx, subject, change.version);
+  const atVersion = await parts.items.read(tx, subject, change.version);
 
   const body = atVersion.kind === 'found' ? atVersion.item.body : null;
 
   return {
-    noticeID: changeID,
+    noticeID: row.changeID,
     seq: change.seq,
     atMs: change.at_ms,
     actorID: change.actor_id,
-    itemID: toItemID(itemID),
-    shortID: current.item.shortID,
+    itemID: toItemID(row.itemID),
+    shortID: row.current.item.shortID,
     change: pickNoticeChange(change.kind, change.is_on),
     version: change.version,
     text: body?.text ?? null,
-    sources: body === null ? [] : [...(await readShownSources(tx, body.sources))],
-    state: current.item.state,
-    undo: pickUndoState(changeID, changes),
+    untilMs: body?.untilMs ?? null,
+    sources: body === null ? [] : [...(await readShownSources(tx, parts, body.sources, action))],
+    state: row.current.item.state,
+    undo: pickUndoState(row.changeID, changes),
   };
 }
 

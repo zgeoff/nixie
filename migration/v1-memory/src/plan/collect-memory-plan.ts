@@ -1,4 +1,5 @@
 import type { MemorySubject } from '@heynixie/memory';
+import { match } from 'ts-pattern';
 import type {
   Gone,
   ImportedItem,
@@ -81,6 +82,12 @@ interface SubjectMark {
 
 const ITEM_STATES = new Set(['active', 'retired', 'forgotten', 'forgetting']);
 
+interface HeldWords {
+  // the words, or null for ones that no longer open
+  readonly text: string | null;
+  readonly words: ImportedVersion['words'];
+}
+
 function collectItem(
   item: V1ItemRow,
   source: V1MemorySource,
@@ -114,6 +121,9 @@ function collectItem(
 
   let skippedVersions = 0;
 
+  // the version before, also one that arrives missing
+  let last: HeldWords | null = null;
+
   // v1 showed a quote's record apart from the sources, on the quoting version only. Recall shows only
   // cited events, which an edit keeps, so each version cites every record quoted up to it.
   const quoted = new Set<number>();
@@ -139,6 +149,16 @@ function collectItem(
     if (change !== null) {
       changes.push(change);
     }
+
+    const isBridge = source.bridges.has(`${item.item_id}/${String(row.version)}`);
+    const openText = text?.kind === 'open' ? text.value.text : null;
+
+    // A retirement or a restore never changes the words, so it keeps them even when they are lost.
+    const isKept = isBridge || change !== null || (openText !== null && openText === last?.text);
+    const kept: HeldWords | null = isKept ? last : null;
+    const words = pickWords(row, kept);
+
+    last = { text: openText, words };
 
     // A purge removed the oldest versions on purpose, so they arrive missing. A later version a
     // purge removed keeps its place, erased.
@@ -166,16 +186,19 @@ function collectItem(
       collectLabelGone(labelsGone, picked.sequence, picked.opened);
     }
 
+    const content = pickVersionContent(isForgotten, text, picked.labels);
+
     versions.push({
       version: row.version,
       sequence: row.sequence,
       atMs: row.recorded_at,
-      isByOwner: row.source === 'owner',
+      madeBy: isBridge ? 'system' : pickMaker(row.origin),
+      words,
       subject: pickSubject(marks, nextSequence),
       untilMs: row.until,
       citedSequences: [...new Set([...parseVersionSources(row.sources), ...quoted])],
       quotes: isForgotten ? [] : collectQuotes(row, text),
-      content: pickVersionContent(isForgotten, text, picked.labels),
+      content,
     });
   }
 
@@ -241,7 +264,7 @@ function refuse(item: V1ItemRow, problem: string): PlannedItem {
 }
 
 function collectStateChange(row: V1VersionRow): ImportedStateChange | null | 'unknown' {
-  const base = { sequence: row.sequence, atMs: row.recorded_at, isByOwner: row.source === 'owner' };
+  const base = { sequence: row.sequence, atMs: row.recorded_at, isByOwner: row.origin === 'owner' };
 
   if (row.change === 'retired') {
     return { kind: 'retired', ...base, isLapse: row.origin === 'lapse' };
@@ -254,6 +277,18 @@ function collectStateChange(row: V1VersionRow): ImportedStateChange | null | 'un
   return row.change === 'created' || row.change === 'edited' || row.change === 'undone'
     ? null
     : 'unknown';
+}
+
+// v1 gives a version of its own to a retirement, to a purge and to other changes that leave the words
+// alone, so those keep who wrote them. A v1 source says whose words they are, and its origin who wrote
+// them.
+function pickWords(row: V1VersionRow, kept: HeldWords | null): ImportedVersion['words'] {
+  const isOwn = row.source === 'owner';
+
+  // v1 calls each retirement by its clock the user's, so a later row can only take the claim away.
+  return kept === null
+    ? { isByOwner: row.origin === 'owner', isOwn, model: row.model }
+    : { ...kept.words, isOwn: isOwn && kept.words.isOwn };
 }
 
 // The records a version quoted, from its plain evidence columns, whether or not the quote opens.
@@ -309,27 +344,6 @@ function collectLabelGone(sets: LabelSets, sequence: number, opened: Opened<Labe
   }
 }
 
-// The subject in effect when the next version began, so a mark written just after its version
-// counts for it.
-function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
-  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
-}
-
-function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined) {
-  if (text?.kind !== 'open') {
-    return [];
-  }
-
-  return [
-    { evidence: parseQuoteEvidence(row.evidence), quote: text.value.evidenceQuote },
-    { evidence: parseQuoteEvidence(row.intent_evidence), quote: text.value.intentQuote },
-  ].flatMap((pair) =>
-    pair.evidence === null || pair.quote === null
-      ? []
-      : [{ sequence: pair.evidence.recordSequence, quote: pair.quote }],
-  );
-}
-
 function pickVersionContent(
   isForgotten: boolean,
   text: Opened<VersionText> | undefined,
@@ -352,6 +366,34 @@ function pickGone(text: Opened<VersionText> | undefined): Gone {
   return text?.kind === 'lost' ? 'lost' : 'forgotten';
 }
 
+function pickMaker(origin: string): ImportedVersion['madeBy'] {
+  return match(origin)
+    .with('owner', () => 'owner' as const)
+    .with('lapse', () => 'system' as const)
+    .otherwise(() => 'assistant' as const);
+}
+
+// The subject in effect when the next version began, so a mark written just after its version
+// counts for it.
+function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
+  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
+}
+
+function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined) {
+  if (text?.kind !== 'open') {
+    return [];
+  }
+
+  return [
+    { evidence: parseQuoteEvidence(row.evidence), quote: text.value.evidenceQuote },
+    { evidence: parseQuoteEvidence(row.intent_evidence), quote: text.value.intentQuote },
+  ].flatMap((pair) =>
+    pair.evidence === null || pair.quote === null
+      ? []
+      : [{ sequence: pair.evidence.recordSequence, quote: pair.quote }],
+  );
+}
+
 // The retire v1's item row ends on: its last retire change, or the newest version when v1 kept
 // none. A lapse retire has no person behind it.
 function pickRetire(changes: readonly ImportedStateChange[], newest: V1VersionRow): ImportedRetire {
@@ -361,7 +403,7 @@ function pickRetire(changes: readonly ImportedStateChange[], newest: V1VersionRo
     ? {
         sequence: newest.sequence,
         atMs: newest.recorded_at,
-        isByOwner: newest.source === 'owner',
+        isByOwner: newest.origin === 'owner',
         isLapse: false,
       }
     : {

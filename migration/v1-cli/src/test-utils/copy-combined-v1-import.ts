@@ -7,13 +7,23 @@ import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
+import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
+import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
-import { buildV1ReminderContents, buildV1ReminderSource } from '@heynixie/v1-reminders/test-utils';
+import { buildV1MomentSQL } from '@heynixie/v1-moments/test-utils';
+import {
+  buildV1ReminderContents,
+  buildV1ReminderSource,
+  buildV1RepeatSource,
+} from '@heynixie/v1-reminders/test-utils';
+import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
 import {
   buildMockV1RuleSource,
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
   buildMockV1TaskSource,
@@ -31,6 +41,7 @@ interface CombinedV1Fixture {
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
+  readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
     readonly reminderID: string;
     readonly name: string;
@@ -43,6 +54,7 @@ interface CombinedV1Fixture {
     readonly tools: readonly string[];
     readonly schedule: Readonly<Record<string, unknown>>;
   }[];
+  readonly servers: readonly { readonly name: string; readonly about: string }[];
   readonly files: readonly {
     readonly fileID: string;
     readonly taskID: string;
@@ -50,6 +62,25 @@ interface CombinedV1Fixture {
     readonly text: string;
     readonly sentTo: string | null;
   }[];
+
+  // The moment that v1 kept of its conversation, from the user's first message to the reply that
+  // sends a file, with a message that v1 lost and a tool use between them.
+  readonly moment: {
+    readonly momentID: string;
+    readonly shortID: string;
+    readonly title: string;
+    readonly note: string;
+    readonly reflection: {
+      readonly reflectionID: string;
+      readonly model: string;
+      readonly text: string;
+    };
+    readonly toolUse: {
+      readonly tool: string;
+      readonly input: Readonly<Record<string, unknown>>;
+      readonly result: Readonly<Record<string, unknown>>;
+    };
+  };
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -58,6 +89,9 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // repeating reminders beside the combined source's own
+  readonly repeats?: readonly MockRepeat[];
 }
 
 export interface CombinedImportCopy {
@@ -183,7 +217,18 @@ async function writeCombinedImport(
     11,
   );
 
-  const reminders = buildV1ReminderContents(reminderSource);
+  const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
+  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+
+  const reminders = buildV1ReminderContents({
+    ...reminderSource,
+    reminders: [...reminderSource.reminders, ...repeatSource.reminders],
+    versions: [...reminderSource.versions, ...repeatSource.versions],
+    definitions: [...reminderSource.definitions, ...repeatSource.definitions],
+    sourceKeys: [...reminderSource.sourceKeys, ...repeatSource.sourceKeys],
+    records: [...reminderSource.records, ...repeatSource.records],
+  });
+
   const sentReply = buildV1Record({ sequence: 11, kind: 'model.reply', thread: 'conversation' });
 
   const sends = fixture.files.flatMap((file) =>
@@ -208,6 +253,7 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      ...buildMomentRecords(fixture.moment),
     ],
     extraSQL: [
       ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
@@ -215,7 +261,29 @@ async function writeCombinedImport(
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
       ...meterFiles.sql,
+      ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...buildV1MomentSQL({
+        moments: [
+          {
+            momentID: fixture.moment.momentID,
+            shortID: fixture.moment.shortID,
+            thread: 'conversation',
+            firstSequence: 2,
+            lastSequence: 11,
+            state: 'active',
+            keptSequence: 900,
+          },
+        ],
+        reflections: [
+          {
+            reflectionID: fixture.moment.reflection.reflectionID,
+            momentID: fixture.moment.momentID,
+          },
+        ],
+        links: [],
+      }),
+      ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...sends,
     ],
   });
@@ -225,7 +293,16 @@ async function writeCombinedImport(
 
   writeFileSync(
     v1ConfigFile,
-    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      `      default: ${limits}`,
+      'mcp:',
+      '  servers:',
+      ...fixture.servers.map((server) => `    ${server.name}: { description: ${server.about} }`),
+      '',
+    ].join('\n'),
   );
 
   // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
@@ -279,6 +356,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
       },
     ],
+    budgets: [
+      { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+    ],
     reminders: [
       {
         reminderID: 'aaaaaaaa-0000-4000-8000-000000000071',
@@ -307,6 +387,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         },
       },
     ],
+    servers: [{ name: 'orchard', about: 'Counts the trees.' }],
     files: [
       {
         fileID: 'meterlog01',
@@ -323,6 +404,95 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
+    moment: {
+      momentID: 'aaaaaaaa-0000-4000-8000-000000000081',
+      shortID: 'meterplan1',
+      title: 'Why the meter gets read by hand',
+      note: 'Ask again when the new meter comes.',
+      reflection: { reflectionID: 'refl000001', model: 'brook-large', text: 'The reader broke.' },
+      toolUse: {
+        tool: 'notebook.read',
+        input: { noteID: 'meternote1' },
+        result: { body: 'Read it by hand.' },
+      },
+    },
+  };
+}
+
+// The sealed records of the moment, and of the tool use inside it.
+function buildMomentRecords(moment: CombinedV1Fixture['moment']): readonly V1SealedRecord[] {
+  const use = moment.toolUse;
+  const written = moment.reflection;
+
+  const buildEdit = (editedBy: string, change: unknown) => ({
+    kind: 'moment_edited',
+    thread: editedBy === 'model' ? 'conversation' : null,
+    payload: { momentID: moment.momentID, editedBy, change },
+  });
+
+  return [
+    buildSealedRecord(
+      6,
+      {
+        kind: 'tool_called',
+        thread: 'conversation',
+        payload: { callID: 'call-1', tool: use.tool },
+      },
+      { input: use.input },
+    ),
+    buildSealedRecord(
+      7,
+      {
+        kind: 'tool_result',
+        thread: 'conversation',
+        parent: 6,
+        payload: { callID: 'call-1', outcome: 'result' },
+      },
+      { result: use.result },
+    ),
+    buildSealedRecord(
+      900,
+      {
+        kind: 'moment_kept',
+        thread: 'conversation',
+        payload: {
+          momentID: moment.momentID,
+          firstSequence: 2,
+          lastSequence: 11,
+          keptBy: 'model',
+        },
+      },
+      { title: moment.title },
+    ),
+    buildSealedRecord(901, buildEdit('owner', { kind: 'note' }), { note: moment.note }),
+    buildSealedRecord(
+      902,
+      buildEdit('model', {
+        kind: 'reflection',
+        reflectionID: written.reflectionID,
+        model: written.model,
+      }),
+      { reflection: written.text },
+    ),
+  ];
+}
+
+interface WordedRecord {
+  readonly kind: string;
+  readonly thread: string | null;
+  readonly parent?: number;
+  readonly payload: unknown;
+}
+
+function buildSealedRecord(
+  sequence: number,
+  record: WordedRecord,
+  content: unknown,
+): V1SealedRecord {
+  return {
+    record: buildV1Record({ ...record, sequence, payload: JSON.stringify(record.payload) }),
+    keyID: `c0de0000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
+    content: JSON.stringify(content),
   };
 }
 

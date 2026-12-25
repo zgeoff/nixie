@@ -67,7 +67,14 @@ interface WebModule {
   forgets?: (subject: SubjectRef) => ForgetCall;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
+  // openedPrivateResult is the private result of an action that you have open on this page, or null.
+  // A module reads a public result itself, and never opens a private one, because nixie notes each
+  // opening.
+  describeForget?: (
+    subject: SubjectRef,
+    read: ReadAct,
+    openedPrivateResult: OutputOf<'kernel.result'>['result'],
+  ) => Promise<ForgetDescription | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
@@ -200,8 +207,9 @@ type UnsentState =
 - The web client is a package, and a distribution's web entry may import it. The contract package
   names no operation of any feature: its `Operations` interface is empty until a distribution, or
   the verify tool, fills it.
-- The questions, activity, limits, devices and lock pages belong to the system half, so a new
-  feature shows up in them with no page of its own.
+- The questions, activity and limits pages belong to the system half, so a new feature shows up in
+  them with no page of its own. The devices module owns the page of browsers, passkeys and the
+  automatic lock.
 - A module's page that the session can't use never shows, and its address says so.
 - A new open card shows above whatever page you are on, and closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.

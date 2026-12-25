@@ -26,7 +26,7 @@ test.each([
     expected: {
       operations: ['memory.restore'],
       attention: [
-        'v2 can restore a retired memory, which writes memory, though no v1 tool could, so the rule holds memory.restore too',
+        'v2 can restore a retired memory and unlink a memory from a moment, though no v1 tool could, so the rule holds memory.restore too',
       ],
     },
   },
@@ -49,5 +49,16 @@ test('it collects nothing for an operation the distribution leaves out', () => {
   expect(collectHeldToo(['notebook.find'], null, new Map())).toStrictEqual({
     operations: [],
     attention: [],
+  });
+});
+
+test('it holds a move to another topic too for a hold on an edit', () => {
+  const installed = new Map([['memory.move-topic', []]]);
+
+  expect(collectHeldToo(['memory.edit'], null, installed)).toStrictEqual({
+    operations: ['memory.move-topic'],
+    attention: [
+      'v1 judged a move to another topic by a rule on memory.edit too, so the rule holds memory.move-topic too',
+    ],
   });
 });

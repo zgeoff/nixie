@@ -7,6 +7,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ChosenModels } from './chosen-models.tsx';
 import { collectShownProviders } from './collect-shown-providers.ts';
 import { ProviderRow } from './provider-row.tsx';
+import { RequestCopies } from './request-copies.tsx';
 import type { ModelsRead } from './types.ts';
 
 const SIGN_IN_READ_MS = 10_000;
@@ -60,6 +61,7 @@ export function ModelsPage(): ReactNode {
             </ul>
           </section>
           <ChosenModels models={models} />
+          {models.copies === null ? null : <RequestCopies copies={models.copies} />}
         </>
       )}
     </main>

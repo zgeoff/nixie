@@ -3,7 +3,7 @@ import { pickField } from '../utils/pick-field.ts';
 import type { FieldChange } from './collect-edits.ts';
 import type { Question } from './types.ts';
 
-export type OfferedRule = Extract<InputOf<'rules.change'>, { kind: 'write' }>['body'];
+type OfferedRule = NonNullable<InputOf<'rules.change'>['body']>;
 
 export interface RuleOffer {
   // the rule to save, exactly as nixie offered it

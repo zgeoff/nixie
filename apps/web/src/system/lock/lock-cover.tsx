@@ -199,6 +199,10 @@ function CoverActions(props: CoverActionsProps): ReactNode {
           {isAsking ? `Sign out and remove ${lost === 1 ? 'it' : 'them'}` : 'Sign out'}
         </button>
       </div>
+      <p className={pageStyles.muted}>
+        Lost your passkey? Sign out and enrol this browser again with a new code. The browsers you
+        signed in from here stay signed in.
+      </p>
       {isAsking ? <p role="status">{describeLostMessages(lost)}</p> : null}
       {message === null ? null : <p role="alert">{message}</p>}
     </>

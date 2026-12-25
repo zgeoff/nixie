@@ -6,6 +6,7 @@ import type {
   FeatureImporter,
   ImportReport,
   Mismatch,
+  Refusal,
   StagedStore,
   TableAccount,
   V1Source,
@@ -16,6 +17,7 @@ import type { ConvertedTask } from './check/collect-task-mismatches';
 import { readStagedTasks } from './check/read-staged-tasks';
 import { collectTaskPlan } from './collect-task-plan';
 import type { PlanOptions } from './collect-task-plan';
+import { formatHeldDetail } from './format-held-detail';
 import { pickLimitChange } from './pick-limit-change';
 import type { SetMeter } from './pick-limit-change';
 import { pickTextRangeIssue } from './pick-text-range-issue';
@@ -25,7 +27,9 @@ import { pickMissedTimes } from './schedule/pick-missed-times';
 import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
-import type { Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
+import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { writeTaskHeld } from './write-task-held';
 
 export interface CarriedTask {
   readonly afterMs: number;
@@ -174,17 +178,17 @@ function collectRunAccounts(excluded: readonly Excluded[]): Record<string, Table
   );
 }
 
-interface ConversionOutcome {
-  readonly list: 'applied' | 'pending' | 'unrepresentable';
-  readonly detail: string;
-  readonly taskID: string | null;
-}
+const HELD = { kind: 'held' } as const;
 
-const DEFAULT_REPORT_ITEM: ConversionItem = {
-  what: 'when a v1 task reports',
+// The card for a task that has to arrive paused, which the import declined for the owner.
+const DECLINED: ConversionOutcome = {
+  list: 'unrepresentable',
   detail:
-    "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+    'one of your rules asks before it is created, and a task made from that card would not arrive paused, so the import declined the card. Create the task again in v2',
+  taskID: null,
 };
+
+const NO_WAIT = { kind: 'input', input: null } as const;
 
 async function runConversion(
   source: V1Source,
@@ -206,7 +210,7 @@ async function runConversion(
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
 
-  let hasMovedReport = false;
+  const refusals: Refusal[] = [];
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
@@ -215,12 +219,18 @@ async function runConversion(
   }
 
   for (const task of plan.tasks.filter((planned) => !isSpentOneShot(planned))) {
-    const what = `v1 task schedule ${task.definitionID}`;
+    const what =
+      task.trigger === null
+        ? `v1 task ${task.definitionID}, which a message starts`
+        : `v1 task schedule ${task.definitionID}`;
 
-    const picked = pickWaitInput(task.trigger, {
-      userZone,
-      epochOffsetMinutes: readEpochOffsetMinutes(task, options.ownerZone),
-    });
+    const picked =
+      task.trigger === null
+        ? NO_WAIT
+        : pickWaitInput(task.trigger, {
+            userZone,
+            epochOffsetMinutes: readEpochOffsetMinutes(task.trigger, options.ownerZone),
+          });
 
     const issue =
       picked.kind === 'unrepresentable'
@@ -230,7 +240,10 @@ async function runConversion(
     if (picked.kind === 'unrepresentable' || issue !== null) {
       lists.unrepresentable.push({ what, detail: issue ?? '' });
 
-      counts.unrepresentable += 1;
+      if (task.trigger !== null) {
+        counts.unrepresentable += 1;
+      }
+
       continue;
     }
 
@@ -244,12 +257,20 @@ async function runConversion(
       input: buildCreateInput(task, wait),
     });
 
-    const outcome = pickConversionOutcome(result);
+    const isHeld = task.lostHolds.length > 0;
+    const held = isHeld ? await writeTaskHeld(session, result) : HELD;
+
+    if (held.kind === 'loose') {
+      refusals.push({
+        code: 'task-not-paused',
+        detail: `${what} could do more in v2 than v1 let it, and the import couldn't pause it: ${held.detail}. Take ${task.lostHolds.join(' and ')} out of its definition in v1, or withdraw it, stop v1, and import again.`,
+      });
+    }
+
+    const outcome = isHeld && result.kind === 'asked' ? DECLINED : pickConversionOutcome(result);
 
     if (outcome.list !== 'unrepresentable') {
       names.add(task.name.trim());
-
-      hasMovedReport ||= task.hasDefaultReport;
     }
 
     if (outcome.taskID !== null) {
@@ -264,34 +285,37 @@ async function runConversion(
         actions: collectActions(task, wait),
         isOngoing: task.isOngoing,
         context: task.context,
+        caps: task.caps,
+        report: task.report,
+        hasOwnNotes: task.hasOwnNotes,
         wait,
         afterMs: task.afterMs,
         v1TaskID,
       });
     }
 
-    const detail = formatOutcomeDetail(outcome, {
-      wait,
-      afterMs: task.afterMs,
-      nowMs: options.readNowMs(),
-      userZone,
-    });
+    const detail = isHeld
+      ? formatHeldDetail(outcome, task, options.readNowMs())
+      : formatOutcomeDetail(outcome, {
+          wait,
+          afterMs: task.afterMs,
+          nowMs: options.readNowMs(),
+          userZone,
+        });
 
     lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
 
-    counts[outcome.list] += 1;
+    if (task.trigger !== null) {
+      counts[outcome.list] += 1;
+    }
   }
 
   options.onTasks(taskIDs);
-
-  if (hasMovedReport) {
-    lists.unrepresentable.push(DEFAULT_REPORT_ITEM);
-  }
-
   lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {
     ...lists,
+    ...(refusals.length === 0 ? {} : { refusals }),
     accounted: {
       trigger_definitions: {
         kind: 'rows',
@@ -378,31 +402,6 @@ function collectLimitItems(result: ConversionResult, meters: readonly SetMeter[]
   ];
 }
 
-// The zone's offset at the start of 1970, in minutes, which a minute schedule's steps count from.
-function readEpochOffsetMinutes(task: PlannedTask, ownerZone: string | null): number {
-  const schedule = isRecord(task.trigger) ? task.trigger['schedule'] : undefined;
-  const zone = isRecord(schedule) ? schedule['zone'] : undefined;
-  const timeZone = zone === 'owner' ? ownerZone : zone;
-
-  if (typeof timeZone !== 'string') {
-    return 0;
-  }
-
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(new Date(0))
-    .find((part) => part.type === 'timeZoneName')?.value;
-
-  const match = /GMT(?<sign>[+-])(?<hours>\d{2}):(?<minutes>\d{2})/u.exec(name ?? '');
-
-  if (match === null) {
-    return 0;
-  }
-
-  const minutes = Number(match.groups?.['hours']) * 60 + Number(match.groups?.['minutes']);
-
-  return match.groups?.['sign'] === '-' ? -minutes : minutes;
-}
-
 // v1 named no definition apart from another, and v2 refuses a name that an open task has. A second
 // create with the same brief would move the first task to the second's times.
 function pickNameIssue(task: PlannedTask, names: ReadonlySet<string>): string | null {
@@ -432,8 +431,9 @@ async function writeCarriedAct(
   }
 }
 
-function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unknown> {
-  const hasLimits = task.limits.turns !== undefined || task.limits.dollars !== undefined;
+function buildCreateInput(task: PlannedTask, wait: TaskWait | null): Record<string, unknown> {
+  const uses = Object.fromEntries(task.caps.map((cap) => [cap.tool, cap.most]));
+  const limits = { ...task.limits, ...(task.caps.length === 0 ? {} : { uses }) };
   const hasWholeContext = task.context.persona && task.context.memory;
 
   const context = {
@@ -446,17 +446,19 @@ function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unk
     brief: task.brief,
 
     actions: collectActions(task, wait),
-    when: wait,
+    ...(wait === null ? {} : { when: wait }),
+    report: task.report,
+    ...(task.hasOwnNotes ? { ownNotes: true } : {}),
     ...(task.isOngoing ? { ongoing: true } : {}),
     ...(hasWholeContext ? {} : { context }),
-    ...(hasLimits ? { limits: task.limits } : {}),
+    ...(Object.keys(limits).length === 0 ? {} : { limits }),
   };
 }
 
 // Always named, since a task given no list gets every tool that a task may use. A named list says what
 // the task may wait for too, past the times that every task may.
-function collectActions(task: PlannedTask, wait: TaskWait): readonly string[] {
-  return wait.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
+function collectActions(task: PlannedTask, wait: TaskWait | null): readonly string[] {
+  return wait?.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
 }
 
 function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
@@ -489,7 +491,7 @@ const SKIP_SENTENCES: Readonly<Record<SkipReason, string>> = {
 };
 
 interface OutcomeFacts {
-  readonly wait: TaskWait;
+  readonly wait: TaskWait | null;
   readonly afterMs: number;
   readonly nowMs: number;
   readonly userZone: string;
@@ -497,6 +499,12 @@ interface OutcomeFacts {
 
 // What happened to the schedule, and for a task, the times that came due since v1 last handled it.
 function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): string {
+  if (facts.wait === null) {
+    return outcome.taskID === null
+      ? outcome.detail
+      : `${outcome.detail}, which rests until you write to it`;
+  }
+
   const from = `${new Date(facts.afterMs).toISOString().slice(0, ISO_MINUTES)}Z`;
 
   if (outcome.list === 'pending') {

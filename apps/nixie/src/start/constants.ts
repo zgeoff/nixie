@@ -41,7 +41,16 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context'] as const;
+export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
+
+// The effects that ask you whatever a rule says: a task gets a model that you marked to ask first, or
+// may write the assistant's own notes, and a place is proposed. The last widens access, so it asks
+// anyway. Here a task's card can name it among what may still ask.
+export const ALWAYS_ASK_EFFECTS = [
+  'tasks.use-guarded-model',
+  'tasks.give-own-note',
+  'places.propose',
+] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
@@ -53,8 +62,20 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
+
+// The tools that cost money for every use, each with the dollars it may cost until you change them.
+// A tool shows on the page with its allowance before its feature is in.
+export const PAID_TOOLS = {
+  'web.search': { label: 'Web search', day: 5, month: 50 },
+  'images.draw': { label: 'Drawing', day: 2, month: 20 },
+  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+} as const;
 
 // The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;
@@ -74,7 +95,8 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.restore',
   'rules.change',
   'rules.grant-task',
-  'instructions.change',
+  'rules.suggest',
+  'instructions.edit',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
@@ -91,6 +113,11 @@ export const TAP_LEVELS = {
   'vault.add-lock-copy': 'fresh',
   'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
+
+  // You can take a mark back at once. A proposal that lifts a block takes the tap of the lift.
+  'places.mark': 'none',
+  'places.propose': 'none',
+  'places.lift-block': 'recent',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

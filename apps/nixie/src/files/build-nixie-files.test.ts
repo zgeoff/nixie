@@ -76,6 +76,13 @@ async function setupTest() {
     return writeUpload(name, 'image/png', picture);
   };
 
+  // nixie takes a recording only while it can listen to one.
+  const connectListener = async () => {
+    const connected = await nixie.you.act('recordings.connect', { key: 'pear-pear-pear-pear' });
+
+    invariant(connected.kind === 'done', `the key ended ${connected.kind}`);
+  };
+
   const writeRecording = (name: string) => writeUpload(name, 'audio/mpeg', buildMP3Bytes(3));
 
   const phone = await signInDevice(nixie, 'Phone');
@@ -134,6 +141,7 @@ async function setupTest() {
     answerWeb,
     answerLaptop: makeWeb(laptop.token),
     signOutPhone: () => nixie.you.act('devices.revoke', { sessionID: phone.sessionID }),
+    connectListener,
     writeRecording,
     writePicture,
 
@@ -180,7 +188,7 @@ async function setupTest() {
 
       invariant(file !== undefined, 'the run wrote one file');
 
-      return file;
+      return file.fileID;
     },
   };
 }
@@ -206,6 +214,9 @@ test('it serves a file that code wrote in the conversation to the web, named by 
 
 test('it posts a message with 4 pictures and 1 recording, and opens its recording to you', async () => {
   const ctx = await setupTest();
+
+  await ctx.connectListener();
+
   const pictures = await ctx.writeFiles(4, 0);
   const recording = await ctx.writeRecording('robin.mp3');
   const posted = await ctx.post([...pictures, recording]);
@@ -230,6 +241,9 @@ test.each([
   { title: 'a second recording', pictures: 0, recordings: 2 },
 ])('it posts nothing for a message with $title', async (row) => {
   const ctx = await setupTest();
+
+  await ctx.connectListener();
+
   const files = await ctx.writeFiles(row.pictures, row.recordings);
   const posted = await ctx.post(files);
   const read = await ctx.readMessages();
@@ -293,6 +307,11 @@ test.each([
     body: new TextEncoder().encode('<p>'),
   },
   {
+    title: 'a recording while nixie has no key to listen with',
+    type: 'audio/mpeg',
+    body: buildMP3Bytes(3),
+  },
+  {
     title: 'a picture past 25 MiB as it arrives',
     type: 'image/png',
     body: new Uint8Array(25 * 1024 * 1024 + 1),
@@ -342,6 +361,8 @@ test.each([
   },
 ])('it refuses an upload of $title with 422 and the reason', async (row) => {
   const ctx = await setupTest();
+
+  await ctx.connectListener();
 
   const response = await ctx.answerWeb('?name=bean', {
     method: 'POST',
@@ -400,7 +421,10 @@ test('it refuses a message from another session that names an upload of this one
 
 test('it lets the conversation read a picture that you sent to a task, and no other task', async () => {
   const actors = buildMockActors();
-  const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes);
+
+  const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes, {
+    isListening: () => Promise.resolve(false),
+  });
 
   const testHost = await startTestHost({
     features: [],

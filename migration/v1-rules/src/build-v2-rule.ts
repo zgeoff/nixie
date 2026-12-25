@@ -60,7 +60,8 @@ export function buildV2Rule(
 
   const blocks = collectExceptBlocks(v1, role, context);
   const asked = role === 'grant' ? collectAsked(blocks) : NOT_ASKED;
-  const top = collectV2Fields(v1, { role, scope, context, asked });
+  const isAllow = role === 'grant';
+  const top = collectV2Fields(v1, { role, isAllow, scope, context, asked });
 
   if (top.kind !== 'fields') {
     return top;
@@ -180,6 +181,7 @@ function collectExceptBlocks(
 
     const read = collectV2Fields(block, {
       role: blockRole,
+      isAllow: false,
       scope: blockScope,
       context,
       asked: NOT_ASKED,
@@ -220,7 +222,13 @@ function pickHeldBlock(
   read: FieldsRead | { readonly kind: 'unrepresentable'; readonly reason: string },
   label: string,
 ): HeldBlock {
-  if (read.kind === 'unrepresentable' || !read.isHeld || Object.keys(read.fields).length === 0) {
+  // A site alone misses a connected server's call that names the site in its input.
+  if (
+    read.kind === 'unrepresentable' ||
+    !read.isHeld ||
+    Object.keys(read.fields).length === 0 ||
+    (read.operations === null && Object.hasOwn(read.fields, 'impact'))
+  ) {
     return {
       kind: 'unrepresentable',
       reason: `v2 can't hold ${label}, and the allow would let through what it held back`,

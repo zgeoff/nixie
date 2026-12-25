@@ -26,10 +26,21 @@
 - [The transcript comparison](architecture/transcript-comparison.md): how nixie's requests to the
   model are checked against v1's, and how to list an accepted difference.
 
+## Guides
+
+- [Run nixie with Compose](guides/compose.md): install nixie and its backups on one host, change a
+  setting, upgrade and restore.
+- [Run nixie on Kubernetes](guides/kubernetes.md): the same from a Pulumi program, on a cluster.
+
 ## Design
 
 - [The design of v2](design/overview.md): the parts of the core that aren't built, a sketch of each
   feature, and the rules for building from them.
+
+## Guides
+
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
+  reflection each night on the moments that have none.
 
 ## Runbooks
 

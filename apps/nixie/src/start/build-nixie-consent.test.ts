@@ -5,6 +5,8 @@ import { createRules } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildNixiePlaces } from '../places/build-nixie-places.ts';
+import { buildNixieBaseRules } from '../rules/build-nixie-starter-rules.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import type { Actors } from './types.ts';
 
@@ -19,9 +21,11 @@ async function setupTest() {
 
   // The evidence of a tap that the test's own transport took.
   const presence = { transport: 'test', evidence: 'tapped' };
+  const places = buildNixiePlaces(actors);
 
   const ruling = createRules({
     maxMandateHours: 24,
+    placeLists: places.lists,
     consent: buildNixieConsent(actors, {
       canTap: true,
       isPresent: (given) => given.evidence === 'tapped',
@@ -31,7 +35,7 @@ async function setupTest() {
 
   const attempts: string[] = [];
   let isRefusing = true;
-  const note = z.object({ text: z.string() });
+  const note = z.object({ text: z.string(), to: z.string().exactOptional() });
   const kit = defineFeature<object>()({ name: 'post', subjects: {}, migrations: [] });
 
   const post = kit.feature({
@@ -40,10 +44,14 @@ async function setupTest() {
         description: 'Posts a note to a service outside nixie.',
         input: note,
         output: z.null(),
-        impact: () => ({
+        impact: (input) => ({
           changesData: true,
           undoable: false,
-          destinations: [{ kind: 'service', id: 'test-service' }],
+          destinations: [
+            input.to === undefined
+              ? { kind: 'service', id: 'test-service' }
+              : { kind: 'address', id: input.to },
+          ],
           widensAccess: false,
         }),
         describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
@@ -66,7 +74,7 @@ async function setupTest() {
     },
   });
 
-  const features = [ruling.feature, post] as const;
+  const features = [ruling.feature, places.feature, post] as const;
 
   const testHost = await startTestHost({
     features,
@@ -77,14 +85,46 @@ async function setupTest() {
 
   const you = testHost.host.capability(
     actors.owner,
-    ['rules.change', 'kernel.questions', 'kernel.answer'],
+    [
+      'rules.change',
+      'kernel.questions',
+      'kernel.answer',
+      'kernel.forget',
+      'places.mark',
+      'places.block',
+      'places.lift-block',
+    ],
     { transport: 'test' },
   );
 
-  const assistant = testHost.host.capability(actors.assistant, ['post.deliver', 'rules.change']);
+  const assistant = testHost.host.capability(actors.assistant, [
+    'post.deliver',
+    'rules.change',
+    'places.propose',
+  ]);
+
+  const block = async (place: string) => {
+    const blocked = await you.act('places.block', { place });
+
+    invariant(blocked.kind === 'done', `the block ended ${blocked.kind}`);
+
+    return blocked.value.placeID;
+  };
 
   return {
     attempts,
+    presence,
+    you,
+    assistant,
+    block,
+    mail: (to: string) => assistant.act('post.deliver', { text: 'Hello.', to }),
+    denyBlocked: () => {
+      const rule = buildNixieBaseRules(actors).find((body) => body.name === 'deny-blocked');
+
+      invariant(rule !== undefined, 'the base rules deny a blocked place');
+
+      return you.act('rules.change', { kind: 'write', body: rule }, { presence });
+    },
     questionLimitsMs: buildNixieConsent(actors, { canTap: true, isPresent: () => true })
       .questionLimitByOperationMs,
     stopRefusing: () => {
@@ -105,7 +145,9 @@ async function setupTest() {
 
       return questions.value;
     },
-    approveOpenQuestion: async () => {
+    approveOpenQuestion: async (hasTap = true) => {
+      const acting = hasTap ? { presence } : {};
+
       const questions = await you.act('kernel.questions', { state: 'open' });
 
       invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
@@ -121,7 +163,7 @@ async function setupTest() {
           choice: 'approve',
           seenDescriptionVersion: question.description.version,
         },
-        { presence },
+        acting,
       );
     },
   };
@@ -179,6 +221,12 @@ test('it gives a question about restoring a skill as long as one about retiring 
   });
 });
 
+test('it gives a suggested rule 14 days to wait for an answer', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.questionLimitsMs?.['rules.suggest']).toBe(14 * 24 * 60 * 60 * 1000);
+});
+
 test('it gives a question about a rule change 14 days to wait for an answer', async () => {
   const ctx = await setupTest();
 
@@ -216,4 +264,94 @@ test('it takes no tap for a rule of yours that lets the assistant do less', asyn
   });
 
   expect(written.kind).toBe('done');
+});
+
+test('it ends a mail that waits to go again once you block its address', async () => {
+  const ctx = await setupTest();
+
+  await ctx.denyBlocked();
+  await ctx.mail('robin@shop.example');
+  await ctx.approveOpenQuestion();
+  await ctx.runDue();
+
+  ctx.advance(1000);
+
+  await ctx.block('Robin@Shop.example.');
+
+  ctx.stopRefusing();
+  ctx.advance(61_000);
+
+  await ctx.runDue();
+  await ctx.runDue();
+
+  // The first attempt alone, which the service refused before the block.
+  expect(ctx.attempts).toStrictEqual(['Hello.']);
+});
+
+test('it takes no tap to mark a place known or to block one', async () => {
+  const ctx = await setupTest();
+  const marked = await ctx.you.act('places.mark', { place: 'shop.example' });
+  const blocked = await ctx.you.act('places.block', { place: 'ads.example' });
+
+  expect([marked.kind, blocked.kind]).toStrictEqual(['done', 'done']);
+});
+
+test('it takes a tap to lift a block, and to forget a blocked place', async () => {
+  const ctx = await setupTest();
+  const placeID = await ctx.block('shop.example');
+
+  const subject = { type: 'places.place', id: placeID };
+
+  const results = [
+    await ctx.you.act('places.lift-block', { placeID, becomes: 'removed' }),
+    await ctx.you.act('kernel.forget', { subject }),
+    await ctx.you.act('kernel.forget', { subject }, { presence: ctx.presence }),
+  ];
+
+  const untapped = { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } };
+
+  expect(results).toMatchObject([untapped, untapped, { kind: 'done' }]);
+});
+
+test('it takes no tap to approve a proposal, unless the proposal lifts a block', async () => {
+  const ctx = await setupTest();
+
+  await ctx.block('shop.example');
+
+  await ctx.assistant.act('places.propose', {
+    places: [{ place: 'news.example', level: 'known', why: 'You read it.' }],
+  });
+
+  const plain = await ctx.approveOpenQuestion(false);
+
+  await ctx.assistant.act('places.propose', {
+    places: [{ place: 'shop.example', level: 'known', why: 'You order here.' }],
+  });
+
+  const untapped = await ctx.approveOpenQuestion(false);
+  const tapped = await ctx.approveOpenQuestion();
+
+  expect({ plain, untapped, tapped }).toMatchObject({
+    plain: { kind: 'done', value: { kind: 'answered' } },
+    untapped: { kind: 'denied', canRetry: true },
+    tapped: { kind: 'done', value: { kind: 'answered' } },
+  });
+});
+
+test('it never sends a mail whose address it cannot read, even after your yes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.denyBlocked();
+  await ctx.mail('"sam@shop.example" <robin@shop.example>');
+
+  const answered = await ctx.approveOpenQuestion();
+
+  ctx.stopRefusing();
+
+  await ctx.runDue();
+
+  expect({ answered, attempts: ctx.attempts }).toMatchObject({
+    answered: { kind: 'done', value: { kind: 'not-run', result: { kind: 'denied' } } },
+    attempts: [],
+  });
 });

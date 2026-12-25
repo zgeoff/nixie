@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { writePageGuest } from '@heynixie/page-reader/write-guest';
 import { scriptCheckEntry } from '@heynixie/script-process';
 import { writeScriptGuest } from '@heynixie/script-process/write-guest';
 import { sqliteWorkerEntry } from '@heynixie/store-sqlite';
@@ -15,12 +15,12 @@ export interface ReleaseBundle {
 // Bundles the nixie command, its SQLite worker and its sandbox programs into the files the image
 // carries, and names each test-only source file that reached them. Each sandbox runs its program
 // alone, so each is a file of its own.
-export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle> {
-  const [command, guest, scriptGuest] = await Promise.all([
+export async function writeReleaseBundle(outdir: string, command: string): Promise<ReleaseBundle> {
+  const [main, guest, scriptGuest, pageGuest] = await Promise.all([
     Bun.build({
       // Bun's bundler does not follow a Worker's URL, so the store's SQLite worker is an entry of its
       // own, which the store starts from beside the command. So is the program that reads a script
-      entrypoints: [join(import.meta.dir, '..', 'main.ts'), sqliteWorkerEntry, scriptCheckEntry],
+      entrypoints: [command, sqliteWorkerEntry, scriptCheckEntry],
       outdir,
       naming: '[name].[ext]',
       target: 'bun',
@@ -34,22 +34,24 @@ export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle>
     }),
     buildModelGuest(outdir),
     writeScriptGuest(outdir),
+    writePageGuest(outdir),
     writeParserBinding(outdir),
   ]);
 
   invariant(
-    command.metafile && guest.metafile && scriptGuest.metafile,
+    main.metafile && guest.metafile && scriptGuest.metafile && pageGuest.metafile,
     'bun build returned no metafile',
   );
 
   return {
-    files: [...command.outputs, ...guest.outputs, ...scriptGuest.outputs]
+    files: [...main.outputs, ...guest.outputs, ...scriptGuest.outputs, ...pageGuest.outputs]
       .map((output) => output.path.slice(outdir.length + 1))
       .toSorted(),
     forbiddenInputs: collectForbiddenInputs([
-      ...Object.keys(command.metafile.inputs),
+      ...Object.keys(main.metafile.inputs),
       ...Object.keys(guest.metafile.inputs),
       ...Object.keys(scriptGuest.metafile.inputs),
+      ...Object.keys(pageGuest.metafile.inputs),
     ]),
   };
 }

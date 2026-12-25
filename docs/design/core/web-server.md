@@ -172,7 +172,7 @@ isNewAndDone(foundBefore, result); // → boolean, for settle() and for tapKeys.
 ```ts
 session.current({}); // → { sessionID, sessionKind, deviceName, actor, lock }
 // …with a null deviceName when nixie can't read it
-session.signOut({}); // → { ended: ['laptop', 'kitchen screen'] }, as devices.sign-out answers
+session.signOut({}); // → { ended: ['laptop'] }, as devices.sign-out answers
 session.askTap({ purpose }); // also { kind: 'unlock', lockNumber } and { kind: 'add-passkey' }
 session.unlock({ lockNumber, evidence }); // → { kind: 'open', lock } | { kind: 'refused', why, lock? }
 session.beginPasskey({ by, endsOthers }); // → Begun, from devices

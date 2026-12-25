@@ -11,7 +11,7 @@ import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { conversationModule } from './conversation-module.ts';
+import { buildConversationModule } from './build-conversation-module.tsx';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -41,7 +41,7 @@ test('it shows a message that nixie gave up on, but may have sent, as maybe sent
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
+    { modules: [buildConversationModule({ useTakesRecordings: () => false })], nixie: stub.nixie },
   );
 
   const box = await rendered.findByLabelText('Message');
@@ -80,7 +80,7 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
+    { modules: [buildConversationModule({ useTakesRecordings: () => false })], nixie: stub.nixie },
   );
 
   const box = await rendered.findByLabelText('Message');
@@ -124,7 +124,7 @@ test('it shows the line of a fresh start below the old message once you press th
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
+    { modules: [buildConversationModule({ useTakesRecordings: () => false })], nixie: stub.nixie },
   );
 
   await rendered.findByText('The beans are in the shed.');
@@ -183,7 +183,7 @@ test('it reads the transcript again after your fresh start while its first read 
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
+    { modules: [buildConversationModule({ useTakesRecordings: () => false })], nixie: stub.nixie },
   );
 
   await rendered.findByText('The beans are in the shed.');
@@ -215,7 +215,7 @@ test('it reads the transcript again after a fresh start on another device while 
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -271,7 +271,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -334,7 +334,7 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -397,7 +397,7 @@ test('it stops showing nixie working on a message whose turn ended with no reply
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -464,7 +464,7 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -512,7 +512,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -607,7 +607,7 @@ test('it reads no more once the page hides during the read it began because a me
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -672,7 +672,7 @@ test('it reads no more forgotten messages once the page hides during that read',
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -741,7 +741,7 @@ test('it reads the newest page no more when a read fails after the page hides', 
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -803,7 +803,7 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -877,7 +877,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -973,7 +973,7 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: {
         ...stub.nixie,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -1033,7 +1033,7 @@ test('it sends a message again under the client action ID it went out with first
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );
@@ -1092,7 +1092,7 @@ test('it shows a message that nixie posted before its answer was lost, and waits
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
+    { modules: [buildConversationModule({ useTakesRecordings: () => false })], nixie: stub.nixie },
   );
 
   await rendered.findByText('Sent');
@@ -1111,7 +1111,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       'kernel.actors': [],
       'kernel.questions': [],
     },
-    { 'agent.interrupt': { kind: 'stopped', hasBegun: false } },
+    { 'conversation.stop': { kind: 'stopped', hasBegun: false } },
   );
 
   const rendered = render(
@@ -1123,7 +1123,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );
@@ -1167,7 +1167,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
 
   await waitFor(() => {
     const ids = stub.calls
-      .filter((call) => call.operation === 'agent.interrupt')
+      .filter((call) => call.operation === 'conversation.stop')
       .map((call) => call.clientActionID);
 
     expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({
@@ -1196,7 +1196,7 @@ test('it tells nixie that you look at the conversation', async () => {
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule],
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );
@@ -1212,4 +1212,72 @@ test('it tells nixie that you look at the conversation', async () => {
   });
 
   expect(stub.shows).toStrictEqual([{ feedID: 'feed-1', threadID: 'conversation' }]);
+});
+
+test('it shows the working line beside the spinner, and the spinner alone once nixie clears it', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [buildConversationModule({ useTakesRecordings: () => false })],
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  const spinner = await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  const wordsBefore = spinner.parentElement?.textContent;
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'feature',
+      name: 'workingline',
+      threadID: 'conversation',
+      value: 'Counting the pots…',
+    },
+  });
+
+  await rendered.findByText('Counting the pots…');
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'feature', name: 'workingline', threadID: 'conversation', value: null },
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Counting the pots…')).toBeNull();
+  });
+
+  expect({ wordsBefore, spinner: spinner.isConnected }).toStrictEqual({
+    wordsBefore: '',
+    spinner: true,
+  });
 });

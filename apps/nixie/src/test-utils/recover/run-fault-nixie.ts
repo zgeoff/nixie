@@ -8,13 +8,20 @@ import { dirname, join } from 'node:path';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
+import { z } from 'zod';
 import { runNixieCommand } from '../../run-nixie-command.ts';
+import { makePlainLog } from '../../start/make-plain-log.ts';
+import { openPublicNetwork } from '../../start/open-nixie-host.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
+import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
+import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
+import { installWithToolServer, signedInServerSchema } from './install-with-tool-server.ts';
+import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
 // nixie refuses a setting it doesn't know, so the test build's own never reach it
@@ -22,6 +29,9 @@ const {
   NIXIE_FAULT_POINT: faultPoint,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+  NIXIE_TEST_STAND_INS: standIns,
+  NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
+  NIXIE_TEST_TOOL_SERVER: toolServer,
   ...env
 } = process.env;
 
@@ -57,13 +67,35 @@ const stopRequested = new Promise<void>((resolve) => {
 
 watchNixieFaults({ process, print });
 
+const argv = process.argv.slice(2);
+
+if (toolServer !== undefined && argv[0] === 'install') {
+  await installWithToolServer(
+    {
+      dataPath: env['NIXIE_DATA_PATH'] ?? '',
+      rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
+    },
+    signedInServerSchema.parse(JSON.parse(toolServer)),
+    { clock, log: makePlainLog(print) },
+  );
+
+  process.exit(0);
+}
+
 process.exitCode = await runNixieCommand({
-  argv: process.argv.slice(2),
+  argv,
   env,
   fetch,
   print,
   stopRequested,
   clock,
+  openNetwork: (settings) => {
+    const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
+    const network = buildStandInNetwork(openPublicNetwork(settings), origins);
+
+    return buildRecordedPushNetwork(network, print);
+  },
+  readVolume: makeSwitchedVolumeReader(diskFullPath),
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));

@@ -77,9 +77,13 @@ async function readRefusal(
     return refuse(used.message);
   }
 
-  const listings = await parts.host.read((wired) => step.listOperations(wired));
+  const offered = await parts.host.read((wired) => step.listOperations(wired));
 
-  const picked = pickFunctions(listings, parts.listHiddenOperations());
+  const picked = pickFunctions(
+    offered.map((one) => one.listing),
+    parts.listHiddenOperations(),
+  );
+
   const unknown = findUnknownFunction(used.functions, picked);
 
   if (unknown !== null) {

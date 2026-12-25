@@ -16,6 +16,9 @@ export const FILES_STORY: StoryPart = {
 
     await sendUpload(nixie, 'How tall is this hedge?', photo);
 
+    // nixie takes a recording only while it can listen to one.
+    await nixie.act('recordings.connect', { key: 'pear-pear-pear-pear' });
+
     await sendUpload(nixie, 'Which bird is this?', {
       name: 'robin.mp3',
       mediaType: 'audio/mpeg',

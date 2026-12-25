@@ -1,3 +1,4 @@
+import { RESERVED_NAMES } from '@heynixie/kernel';
 import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
@@ -7,11 +8,15 @@ import { v1Definitions } from '@heynixie/v1-definitions';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
+import { v1MCP } from '@heynixie/v1-mcp';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
+import { v1Moments } from '@heynixie/v1-moments';
 import { v1Notebook } from '@heynixie/v1-notebook';
+import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
+import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
 import invariant from 'tiny-invariant';
@@ -26,7 +31,8 @@ interface PlanState {
   homeZone: string;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
-  // What the task that the conversion creates next carries over, which the conversion build reads.
+  // What the task or the repeating reminder that the conversion sets next carries over, which the
+  // conversion build reads.
   carriedTask: CarriedTask;
 
   // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
@@ -80,6 +86,13 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
       state.homeZone = settings.ownerZone ?? 'UTC';
 
       const listed = buildListedNixie();
+      const effects = collectInstalledEffects(listed.plan);
+
+      const usedNames = new Set([
+        ...listed.plan.features.map((feature) => feature.name),
+        ...[...effects.keys()].map((operation) => operation.split('.', 1).join('')),
+      ]);
+
       const taskTools = listed.built.assistant.listTaskTools();
 
       return [
@@ -87,9 +100,18 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Conversation(),
         v1Loop(),
         v1Memory(),
+        v1Moments(),
         v1Notebook(),
-        v1Reminders(),
+        v1Reminders({
+          ownerZone: settings.ownerZone,
+          readNowMs: deps.clock.now,
+          carryAfterMs: (afterMs) => {
+            state.carriedTask = afterMs === null ? null : { afterMs, taskID: null };
+          },
+        }),
+        v1Places(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
+        v1Spending(),
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,
@@ -106,7 +128,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
           arguments: collectOperationArguments(listed.plan.features),
-          effects: collectInstalledEffects(listed.plan),
+          effects,
           readTaskIDs: () => state.taskIDs,
           readHostID: () => {
             const actors = readActors();
@@ -115,6 +137,10 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
             return actors.host.id;
           },
+        }),
+        v1MCP({
+          v1ConfigFile: settings.v1ConfigFile,
+          isUsedName: (name) => RESERVED_NAMES.has(name) || usedNames.has(name),
         }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),

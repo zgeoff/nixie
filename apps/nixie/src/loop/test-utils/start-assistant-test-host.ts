@@ -69,6 +69,9 @@ export interface AssistantTestHostOptions {
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
 
+  // The open pages that follow the host. Left out, nobody watches.
+  readonly live?: NixieHostDeps['live'];
+
   // The data file of a host that stopped, to carry on from in memory. Left out, the host starts on a
   // fresh install.
   readonly storeBytes?: Uint8Array;
@@ -159,6 +162,7 @@ export async function startAssistantTestHost(
     model,
     ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+    ...(options.live === undefined ? {} : { live: options.live }),
   };
 
   const started =

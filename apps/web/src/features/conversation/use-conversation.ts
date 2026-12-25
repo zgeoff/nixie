@@ -5,10 +5,11 @@ import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
-import { conversationThreadID, erasedEventKind } from './constants.ts';
+import { erasedEventKind } from './constants.ts';
 import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -23,6 +24,9 @@ export interface ConversationView {
   readonly endedTurns: readonly EndedTurn[];
   readonly isLiveUnavailable: boolean;
   readonly hasEarlier: boolean;
+
+  // when the first message of each page read so far was sent, oldest first
+  readonly pageStarts: readonly number[];
   readonly isEarlierLoading: boolean;
   readonly isEarlierFailed: boolean;
   readonly onEarlierRetry: () => void;
@@ -37,6 +41,7 @@ export interface ConversationView {
 
 interface Earlier {
   readonly messages: readonly Message[];
+  readonly pageStarts: readonly number[];
   readonly hasEarlier: boolean | null;
   readonly isLoading: boolean;
   readonly isFailed: boolean;
@@ -47,7 +52,10 @@ const pageSize = 100;
 // The newest page, earlier pages, and every message, forget and turn since. The live feed has it read on
 // from the newest message shown, and read which shown messages are forgotten, on each event of either
 // and after any time the stream was away, so a change made meanwhile still shows, once.
-export function useConversation(isEarlierWanted: boolean): ConversationView {
+export function useConversation(
+  isEarlierWanted: boolean,
+  linkedMessageID?: string,
+): ConversationView {
   const nixie = useNixieClient();
   const feed = useLiveFeed();
   const isLiveUnavailable = useLiveUnavailable();
@@ -62,6 +70,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
   const [earlier, setEarlier] = useState<Earlier>({
     messages: [],
+    pageStarts: [],
     hasEarlier: null,
     isLoading: false,
     isFailed: false,
@@ -181,7 +190,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
-        } else if (event.kind === 'preview' && event.preview.threadID === conversationThreadID) {
+        } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
           apply({ kind: 'preview', preview: event.preview });
         }
       }),
@@ -214,6 +223,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
       setEarlier((current) => ({
         messages: [...read, ...current.messages],
+        pageStarts: [...read.slice(0, 1).map((message) => message.atMs), ...current.pageStarts],
         hasEarlier: read.length >= pageSize,
         isLoading: false,
         isFailed: false,
@@ -229,7 +239,14 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
   // The owner's view loads one page at a time, for as long as the list leaves the view's top showing.
   // A failed page waits for the owner's retry.
-  const isLoadWanted = isEarlierWanted && hasEarlier && !earlier.isLoading && !earlier.isFailed;
+  const isLinkWanted =
+    linkedMessageID !== undefined &&
+    page.isSuccess &&
+    !messages.some((message) => message.messageID === linkedMessageID);
+
+  const isLoadWanted =
+    (isEarlierWanted || isLinkWanted) && hasEarlier && !earlier.isLoading && !earlier.isFailed;
+
   const loadRef = useRef(loadEarlier);
 
   loadRef.current = loadEarlier;
@@ -247,6 +264,10 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     endedTurns: live.endedTurns,
     isLiveUnavailable,
     hasEarlier,
+    pageStarts: [
+      ...earlier.pageStarts,
+      ...(page.data ?? []).slice(0, 1).map((message) => message.atMs),
+    ],
     isEarlierLoading: earlier.isLoading,
     isEarlierFailed: earlier.isFailed,
     onEarlierRetry: loadEarlier,

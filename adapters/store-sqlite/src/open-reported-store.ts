@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
+import { DatabaseError } from './sqlite/database-error.ts';
 
 export interface SqliteStore extends Store {
   // Resolves once the thread that runs the queries has ended and nobody closed the store. Every call
@@ -58,7 +59,7 @@ export async function openReportedStore(
 
   const opened = await openDatabase(path, lock.realPath, ended.resolve);
 
-  if (opened.kind === 'unreadable') {
+  if (opened.kind !== 'opened') {
     release();
 
     return opened;
@@ -103,7 +104,9 @@ async function openDatabase(
   path: string,
   realPath: string,
   onEnded: () => void,
-): Promise<{ kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'unreadable' }>> {
+): Promise<
+  { kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'locked' | 'unreadable' }>
+> {
   const db = new Kysely<unknown>({
     dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }, onEnded),
   });
@@ -132,8 +135,20 @@ async function openDatabase(
   } catch (error) {
     await db.destroy();
 
-    return { kind: 'unreadable', path, reason: formatError(error) };
+    // Another program may lock the store's own file without the writer lock.
+    return isLockError(error)
+      ? { kind: 'locked', path }
+      : { kind: 'unreadable', path, reason: formatError(error) };
   }
+}
+
+// SQLite gives some busy errors a longer code, such as SQLITE_BUSY_RECOVERY, and gives
+// SQLITE_PROTOCOL when another process keeps the locks of the write-ahead log.
+function isLockError(error: unknown): boolean {
+  return (
+    error instanceof DatabaseError &&
+    (error.code?.startsWith('SQLITE_BUSY') === true || error.code === 'SQLITE_PROTOCOL')
+  );
 }
 
 function formatError(error: unknown): string {

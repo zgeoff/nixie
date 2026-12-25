@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { buildMockSnapshotMark } from './build-mock-snapshot-mark.ts';
 import { createTestRepository } from './create-test-repository.ts';
 import { seedPublishedSet } from './seed-published-set.ts';
 
@@ -17,12 +18,7 @@ test('it leaves finished data and its keys under the publish number and position
     repositories.keys.listSnapshots(),
   ]);
 
-  const mark = {
-    publish: 3,
-    logSeq: 100,
-    copyID: 'copy-3',
-    lines: [{ lineID: 'first', fromSeq: 0 }],
-  };
+  const mark = buildMockSnapshotMark({ publish: 3, copyID: 'copy-3', set: 3 });
 
   expect({ data, keys }).toStrictEqual({
     data: [

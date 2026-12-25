@@ -1,6 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
-import { scheduleSchema } from '@heynixie/timers';
+import { formatTiming, scheduleSchema } from '@heynixie/timers';
 import { z } from 'zod';
 import { formatCame } from './format-came.ts';
 
@@ -33,11 +33,14 @@ export const TIME_OFFERS = {
     whileRunning: 'count',
     comesOnce: true,
     message: came,
+    formatMatch: (match: z.output<typeof atMatch>, zone: string) =>
+      formatTiming({ at: match.at }, zone),
   },
   repeats: {
     description: 'A time comes again and again, such as 09:00 each weekday.',
     match: repeatsMatch,
     whileRunning: 'wait',
     message: came,
+    formatMatch: (match: z.output<typeof repeatsMatch>, zone: string) => formatTiming(match, zone),
   },
 } as const;

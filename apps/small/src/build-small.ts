@@ -128,12 +128,15 @@ export function buildSmall(
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    readCalls: (wired, query) => running.readCalls(wired, query),
+    readActionWork: ports.readActionWork,
+    tellsForgets: true,
   });
 
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    seesAll: (actor) => actor.id === actors.owner.id,
+    minGapMinutes: 15,
   });
 
   const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);
@@ -157,6 +160,9 @@ export function buildSmall(
     readContext: () => Promise.resolve([]),
     words,
     ownerName: OWNER_NAME,
+
+    // Its operations are few, so the model has them all from the start.
+    startsLoaded: 'all',
     surfaces: listSurfaces(execute),
     threadNames: () => Promise.resolve({ other: 'the conversation' }),
     triggers: readTriggers,
@@ -202,10 +208,12 @@ export function buildSmall(
     features,
     services,
     capabilities,
-    policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    policy: chatting.guardPolicy(
+      signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    ),
     you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
-    outbox: threading.outbox,
+    outbox: chatting.guardOutbox(threading.outbox),
     scrubText: secretsService.scrubText,
     scrubPayload: secretsService.scrubPayload,
     log,

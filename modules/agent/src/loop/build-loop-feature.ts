@@ -21,10 +21,11 @@ import { buildAsksProjection } from './state/build-asks-projection.ts';
 import { buildRecordsProjection } from './state/build-records-projection.ts';
 import { createAsksTable } from './state/create-asks-table.ts';
 import { createLoopTables } from './state/create-loop-tables.ts';
-import { probeInterrupted } from './state/probe-interrupted.ts';
+import { probeAsking } from './state/probe-asking.ts';
+import { readTurnState } from './state/read-turn-state.ts';
 import type { LoopTables } from './state/types.ts';
 import { writeFreshStart } from './state/write-fresh-start.ts';
-import type { LoopFeature, LoopScope } from './types.ts';
+import type { LoopFeature, LoopScope, TurnState } from './types.ts';
 
 type TellHook = (wired: WiredTx) => Promise<void>;
 
@@ -51,7 +52,8 @@ export interface BuiltLoop {
   // The worker that looks after the asks, at the start and after each forget.
   readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
-  readonly probeInterrupted: WiredReadPort<[threadID: string], boolean>;
+  readonly readTurnState: WiredReadPort<[threadID: string], TurnState | null>;
+  readonly probeAsking: WiredReadPort<[threadID: string], boolean>;
 }
 
 const LOOK_EVERY_MS = 60 * 60_000;
@@ -105,7 +107,8 @@ export function buildLoopFeature(
         work,
       }),
     startFresh: kit.port(writeFreshStart),
-    probeInterrupted: kit.readPort(probeInterrupted),
+    readTurnState: kit.readPort(readTurnState),
+    probeAsking: kit.readPort(probeAsking),
   };
 }
 

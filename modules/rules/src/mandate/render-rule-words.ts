@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MatchFields, RuleCheck, RulingKind } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
+import { renderAddress } from './render-address.ts';
 import { renderCodeSpan } from './render-code-span.ts';
 import { renderPlainValue } from './render-plain-value.ts';
 
@@ -138,7 +139,7 @@ function renderDestinations(
     destinations.map((destination) =>
       destination.in === undefined
         ? `any ${destination.kind}${renderRange(destination.within, renderValue)}`
-        : `${destination.kind} ${joinOr(destination.in.map((place) => renderValue(place)))}${renderRange(destination.within, renderValue)}`,
+        : `${destination.kind} ${joinOr(destination.in.map((place) => renderPlace(destination.kind, place, renderValue)))}${renderRange(destination.within, renderValue)}`,
     ),
   );
 
@@ -147,6 +148,10 @@ function renderDestinations(
 
 function renderRange(within: string | undefined, renderValue: RenderValue): string {
   return within === undefined ? '' : ` at an address in ${renderValue(within)}`;
+}
+
+function renderPlace(kind: string, place: string, renderValue: RenderValue): string {
+  return kind === 'address' ? renderAddress(place, renderValue) : renderValue(place);
 }
 
 function renderUses(

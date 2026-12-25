@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
-import { instructions } from '@heynixie/instructions';
+import { collectFeatureNames, instructions } from '@heynixie/instructions';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { collectFeatureNames } from './collect-feature-names.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 
 async function setupTest() {
-  const instructing = instructions(SESSION_PARTS);
+  const instructing = instructions({ ...SESSION_PARTS, isOwner: () => true });
 
   const testHost = await startTestHost({ features: [instructing.feature] });
 
@@ -75,22 +74,24 @@ A \`<system-message>\` element and an \`<owner-message>\` element come from nixi
 test('it keeps the name and the order of each part an override can name', async () => {
   const ctx = await setupTest();
 
-  const changed = await ctx.owner.act('instructions.change', {
-    kind: 'override',
+  const changed = await ctx.owner.act('instructions.edit', {
     prompt: 'session',
-    parts: { greeting: 'Hello.' },
-    template: null,
-    base: null,
+    part: 'greeting',
+    version: null,
+    body: 'Hello.',
   });
 
-  expect(changed).toStrictEqual({
-    kind: 'invalid',
-    issues: [
-      {
-        path: ['parts', 'greeting'],
-        message:
-          'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementNote, placementTask, placement, output, safetyDelivered, safety',
-      },
-    ],
+  expect(changed).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'issues',
+      issues: [
+        {
+          path: ['part'],
+          message:
+            'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementMoment, placementNote, placementTask, placement, output, safetyDelivered, safety, _template',
+        },
+      ],
+    },
   });
 });

@@ -13,7 +13,7 @@ test('it bundles the nixie command, its SQLite worker and its sandbox programs, 
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      'the release bundle holds main.js, model-guest.js, script-check.js, script-guest.js, sqlite-worker.js, with no test-only source\n',
+      'the release bundle holds main.js, model-guest.js, page-guest.js, script-check.js, script-guest.js, sqlite-worker.js, with no test-only source\n',
     stderr: '',
   });
 });
@@ -38,4 +38,21 @@ test.each([
     throwsMessages: text.includes('var isProduction = false;\nvar prefix = "Invariant failed";'),
     holdsMessage: text.includes(`"${row.message}"`),
   }).toStrictEqual({ throwsMessages: true, holdsMessage: true });
+});
+
+test('it refuses to release a command that reaches the entry of the test build', async () => {
+  const folder = createTempDir('nixie-bundle');
+  const entry = join(import.meta.dir, '..', 'test-utils', 'recover', 'run-fault-nixie.ts');
+
+  const result = await run([process.execPath, join(import.meta.dir, 'run-release-build.ts')], {
+    args: [join(folder.path, 'out'), entry],
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: expect.stringMatching(
+      /^the release bundle holds test-only sources: .*test-utils\/recover\/run-fault-nixie\.ts/u,
+    ),
+  });
 });

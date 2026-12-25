@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readDone } from '../../test-utils/read-done.ts';
+import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
+import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
 
 function setupTest() {
@@ -11,6 +12,7 @@ test('it remembers an item with its labels, cited source and owner provenance', 
   const letter = await ctx.writeLetter();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'The Elm Street library closes at six on Sundays',
     subject: 'owner',
     sourceIDs: [letter],
@@ -26,28 +28,40 @@ test('it remembers an item with its labels, cited source and owner provenance', 
   expect(written).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { kind: 'written', itemID, shortID: expect.stringMatching(/^mem_/u), version: 1 },
+    value: {
+      kind: 'written',
+      itemID,
+      shortID: expect.stringMatching(/^mem_/u),
+      version: 1,
+      wordsVersion: 1,
+    },
     sources: [{ type: 'memory.item', id: itemID }],
     changed: expect.any(String),
   });
 
-  expect(readDone(recalled).items).toStrictEqual([
+  expect(readRecalled(recalled).items).toStrictEqual([
     {
       itemID,
       shortID: readDone(written).shortID,
       version: 1,
+      wordsVersion: 1,
+      writtenBy: 'owner',
+      threadID: null,
+      model: null,
+      usage: 'never came up',
       state: 'active',
       subject: 'owner',
       provenance: 'owner',
+      labelsProvenance: 'owner',
       text: 'The Elm Street library closes at six on Sundays',
       gist: 'library hours',
-      topic: 'town/library',
+      topic: 'Town/Library',
       triggers: ['library'],
       isPinned: false,
       untilMs: null,
       createdAtMs: 1_000_000,
       editedAtMs: 1_000_000,
-      sources: [{ source: letter, isForgotten: false }],
+      sources: [{ source: letter, isForgotten: false, words: 'the letters.letter' }],
     },
   ]);
 });
@@ -56,33 +70,40 @@ test('it marks an item the assistant remembers as untrusted', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'Cycles to work',
     subject: 'owner',
   });
 
   const recalled = await ctx.owner.act('memory.recall', { itemIDs: [readDone(written).itemID] });
 
-  expect(readDone(recalled).items).toMatchObject([{ provenance: 'untrusted' }]);
+  expect(readRecalled(recalled).items).toMatchObject([{ provenance: 'untrusted' }]);
 });
 
 test.each([
   {
     name: 'an invisible character',
-    code: 'INVISIBLE_CHARACTER',
+    kind: 'invisible-character',
     text: `Likes${String.fromCodePoint(0x20_0b)}rain`,
   },
-  { name: 'owner text over 2000 characters', code: 'TEXT_TOO_LONG', text: 'x'.repeat(2001) },
+  { name: 'owner text over 2000 characters', kind: 'text-too-long', text: 'x'.repeat(2001) },
 ])('it refuses an item with $name', async (row) => {
   const ctx = await setupTest();
-  const written = await ctx.owner.act('memory.remember', { text: row.text, subject: 'owner' });
 
-  expect(written).toMatchObject({ kind: 'refused', refusal: { code: row.code } });
+  const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: row.text,
+    subject: 'owner',
+  });
+
+  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: row.kind } });
 });
 
 test('it names the invisible character and its position in the refusal', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: `Likes${String.fromCodePoint(0x20_0b)}rain`,
     subject: 'owner',
   });
@@ -96,6 +117,7 @@ test('it asks nobody to remember an item whose end time has passed', async () =>
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
 
   const written = await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'The plumber comes on Friday',
     subject: 'owner',
     until: 1_000_000,
@@ -104,7 +126,7 @@ test('it asks nobody to remember an item whose end time has passed', async () =>
   expect(written).toStrictEqual({
     kind: 'refused',
     actionID: expect.any(String),
-    refusal: { code: 'UNTIL_PASSED', message: expect.any(String) },
+    refusal: { kind: 'until-passed', message: expect.any(String) },
     sentence: 'The end time has passed.',
   });
 });
@@ -113,6 +135,7 @@ test('it closes the card of a held memory once the end time of the item passes',
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
 
   await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'The plumber comes on Friday',
     subject: 'owner',
     until: 1_030_000,
@@ -131,18 +154,20 @@ test('it refuses an end time that has already passed', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'The plumber comes on Friday',
     subject: 'owner',
     until: 1_000_000,
   });
 
-  expect(written).toMatchObject({ kind: 'refused', refusal: { code: 'UNTIL_PASSED' } });
+  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'until-passed' } });
 });
 
 test('it takes self text up to 6000 characters', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'x'.repeat(2001),
     subject: 'self',
   });
@@ -154,6 +179,7 @@ test('it pins an item it remembers with isPinned', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Name is Robin',
     subject: 'owner',
     isPinned: true,
@@ -161,13 +187,14 @@ test('it pins an item it remembers with isPinned', async () => {
 
   const recalled = await ctx.owner.act('memory.recall', { itemIDs: [readDone(written).itemID] });
 
-  expect(readDone(recalled).items).toMatchObject([{ isPinned: true, version: 1 }]);
+  expect(readRecalled(recalled).items).toMatchObject([{ isPinned: true, version: 1 }]);
 });
 
 test('it refuses to remember an item that cites a record the log never held, and keeps nothing', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Waters the ferns on Thursdays',
     subject: 'owner',
     sourceIDs: [{ type: 'letters.letter', id: crypto.randomUUID() }],
@@ -175,18 +202,61 @@ test('it refuses to remember an item that cites a record the log never held, and
 
   const searched = await ctx.owner.act('memory.recall', { query: 'ferns' });
 
-  expect(written).toMatchObject({ kind: 'refused', refusal: { code: 'UNKNOWN_SOURCE' } });
-  expect(readDone(searched).items).toStrictEqual([]);
+  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-source' } });
+  expect(readRecalled(searched).items).toStrictEqual([]);
 });
 
 test('it refuses a cited record of a type no feature declares', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Waters the ferns on Thursdays',
     subject: 'owner',
     sourceIDs: [{ type: 'mail.message', id: crypto.randomUUID() }],
   });
 
-  expect(written).toMatchObject({ kind: 'refused', refusal: { code: 'UNKNOWN_SOURCE' } });
+  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-source' } });
+});
+
+test('it refuses a task that may not write notes about the assistant, also on an approved card', async () => {
+  const ctx = await startMemoryHost({ allowsOwnNotes: false, asksBeforeAssistantChanges: true });
+
+  const held = await ctx.inThread('task-1').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Answers too long',
+    subject: 'self',
+  });
+
+  expect(held).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
+});
+
+test('it refuses every task a note about the assistant when memory has no port for that grant', async () => {
+  const ctx = await startMemoryHost({ omitsOwnNotesPort: true });
+
+  const written = await ctx.inThread('task-1').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Answers too long',
+    subject: 'self',
+  });
+
+  expect(written).toMatchObject({ kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } });
+});
+
+test('it keeps the thread and the model that wrote an item', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.inThread('task-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes rain',
+      subject: 'owner',
+    }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+  expect(readRecalled(recalled).items).toMatchObject([
+    { writtenBy: 'assistant', threadID: 'task-1', model: 'scripted-1', provenance: 'untrusted' },
+  ]);
 });

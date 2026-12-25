@@ -166,9 +166,15 @@ test('it imports an item with its short ID, versions, labels, subject, pin and t
       itemID,
       shortID: 'kwalk',
       version: 2,
+      wordsVersion: 2,
       state: 'active',
       subject: 'self',
       provenance: 'untrusted',
+      labelsProvenance: 'untrusted',
+      writtenBy: 'assistant',
+      threadID: null,
+      model: null,
+      usage: 'never came up',
       text: 'Walks the dog at eight',
       gist: 'dog walks',
       topic: 'home/pets',
@@ -181,6 +187,7 @@ test('it imports an item with its short ID, versions, labels, subject, pin and t
         {
           source: { type: 'threads.message', id: ctx.eventIDOf(1) },
           isForgotten: false,
+          words: null,
         },
       ],
     },
@@ -376,7 +383,13 @@ test('it shows the cited message as forgotten once the owner forgets the importe
   expect(named.map((item) => [item.text, item.sources])).toStrictEqual([
     [
       'Waters the ferns on Thursdays',
-      [{ source: { type: 'threads.message', id: ctx.eventIDOf(1) }, isForgotten: true }],
+      [
+        {
+          source: { type: 'threads.message', id: ctx.eventIDOf(1) },
+          isForgotten: true,
+          words: null,
+        },
+      ],
     ],
   ]);
 });
@@ -768,7 +781,15 @@ test('it cites a v1 record on no thread as its history record, and leaves out a 
     uncited: 1,
     record: 1,
     excluded: [],
-    sources: [[{ source: { type: 'history.record', id: ctx.eventIDOf(1) }, isForgotten: false }]],
+    sources: [
+      [
+        {
+          source: { type: 'history.record', id: ctx.eventIDOf(1) },
+          isForgotten: false,
+          words: null,
+        },
+      ],
+    ],
   });
 });
 

@@ -1,7 +1,7 @@
-import type { MemoryNotice } from '../types.ts';
+import type { ItemNotice } from '../types.ts';
 
 // A memory notice as memory.notices answers it: an item the assistant remembered, still open to undo.
-export function buildMockMemoryNotice(overrides: Partial<MemoryNotice> = {}): MemoryNotice {
+export function buildMockMemoryNotice(overrides: Partial<ItemNotice> = {}): ItemNotice {
   return {
     noticeID: 'notice-1',
     seq: 1,
@@ -11,6 +11,7 @@ export function buildMockMemoryNotice(overrides: Partial<MemoryNotice> = {}): Me
     shortID: 'm1',
     change: 'remembered',
     version: 1,
+    untilMs: null,
     text: 'The spare key is under the blue pot',
     sources: [],
     state: 'active',

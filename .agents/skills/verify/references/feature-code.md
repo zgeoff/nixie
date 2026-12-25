@@ -9,12 +9,16 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - run: the model's call returns the program's exit code, its output and its files.
 - failing-run: a program that fails returns its exit code and its error output, and the turn goes
   on.
+- picture: the model sees the first pictures that a program drew, with no call of its own to look.
+- names: a file whose name is in a broken encoding is left out and counted, and the rest of the
+  result stays.
 - card: when a rule asks before a code run, the card names its sandbox, network, credentials and
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
 - forget: the user forgets a code run that wrote a file on the Files page, as the
   [files map](feature-files.md) says.
+- note, page and skill inputs. Can't be driven: the app can't give a program any of them yet.
 
 ## How a user reaches it
 
@@ -33,17 +37,23 @@ bun verify conversation turn
 bun verify model received --text '42 herons'
 ```
 
+To check that the model sees a picture, queue the image of the [files map](feature-files.md) without
+its `send`. Then find the picture beside the result in the input of the turn's next model request:
+
+```wringer
+bun verify model input
+```
+
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.
 
-To check the card, open the rule `allow-log-export` and save a draft that asks before a code run, as
-the [rules map](feature-rules.md) says:
-`{ "name": "allow-log-export", "ruling": "ask", "effects": ["code.run"] }`. Queue the program, then
-one more plain reply for the turn that your answer starts, and send a message. Open the program, run
-it, and read the same code run on the activity page:
+To check the card, write a rule that asks before `code.run`, as the [rules map](feature-rules.md)
+says. Queue the program, then one more plain reply for the turn that your answer starts, and send a
+message. Open the program, run it, and read the same code run on the activity page:
 
 ```wringer
 bun verify browser goto /approvals
+bun verify browser click --role button --name 'Run a bash program in a sandbox with no network'
 bun verify browser click --text 'What nixie will run'
 bun verify browser snapshot --until-text 'herons'
 bun verify browser click --role button --name 'Run program'
@@ -57,6 +67,6 @@ bun verify browser snapshot --until-text '42 herons'
 
 - The test image holds bash and Bun, so use `bash`, `javascript` or `typescript`. A `python` program
   fails, because the image has no Python.
-- Run `up --restart` after you change `allow-log-export`, or every later code run waits for an
-  answer.
+- Run `up --restart` once you have checked the card, because the rule makes every later code run
+  wait for an answer.
 - Without `NIXIE_VERIFY_CODE=1`, nixie has no code tool, and the scripted call fails.

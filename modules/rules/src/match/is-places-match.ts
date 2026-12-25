@@ -1,21 +1,18 @@
+import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
-import type { HeldList, MatchFields, RuledAction, RuledPlace } from '../types.ts';
+import type { HeldList, PlaceReach, RuledAction, RuledPlace } from '../types.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
+import { isSiteKind } from './is-site-kind.ts';
+import { normalizeAddress } from './normalize-address.ts';
 import { normalizeHost } from './normalize-host.ts';
 import { normalizeOrigin } from './normalize-origin.ts';
-
-type DestinationList = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
 
 type HeldPlaces = Pick<RuledAction['impact'], 'destinations' | 'contacts'>;
 
 // Whether a rule's list of places fits an action. An allow covers one only when each place fits, and
 // reads a host as plain https there and nowhere else. An ask or a deny catches any one place, and
 // reads a host as every way to reach it and its subdomains.
-export function isPlacesMatch(
-  listed: DestinationList,
-  held: HeldPlaces,
-  isCovering: boolean,
-): boolean {
+export function isPlacesMatch(listed: PlaceReach, held: HeldPlaces, isCovering: boolean): boolean {
   if (listed === 'none') {
     return held.destinations.length === 0 && held.contacts !== 'any' && held.contacts.length === 0;
   }
@@ -23,7 +20,7 @@ export function isPlacesMatch(
   return isCovering ? isCovered(listed, held) : isCaught(listed, held);
 }
 
-type Entry = Exclude<DestinationList, 'none'>[number];
+type Entry = Exclude<PlaceReach, 'none'>[number];
 
 // A shop's checkout shows a payment frame of another site, which the card names and an allow for the
 // shop needn't.
@@ -40,8 +37,9 @@ function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
     return !namesSites && destinations.length > 0 && destinations.every((place) => isFit(place));
   }
 
-  // Only frames are left, so the sites it contacts must say whose checkout it is.
-  if (destinations.length === 0 && held.destinations.length > 0) {
+  // Nothing is left but frames, if that, so a list of sites goes by what the action contacts. An action
+  // that reaches no place at all fits no list: a rule for that says none.
+  if (destinations.length === 0) {
     return namesSites && contacts.length > 0 && contacts.every((contact) => isFit(contact));
   }
 
@@ -64,13 +62,7 @@ function isEntryCovering(entry: Entry, place: RuledPlace): boolean {
     return isRangeOf(entry, place) && isListed(entry, toOrigin(place), place.lists);
   }
 
-  const id = place.kind === 'host' ? normalizeHost(place.id) : place.id;
-
-  return entry.kind === place.kind && isListed(entry, id, place.lists);
-}
-
-function isSiteKind(kind: string): boolean {
-  return kind === 'host' || kind === 'origin';
+  return entry.kind === place.kind && isListed(entry, toComparedID(place), place.lists);
 }
 
 function isRangeOf(entry: Entry, place: RuledPlace): boolean {
@@ -100,12 +92,20 @@ function toPattern(entry: Entry, name: string): string {
     return normalizeOrigin({ name, within: undefined }).origin;
   }
 
-  return entry.kind === 'host' ? normalizeHost(name) : name;
+  return toComparedID({ kind: entry.kind, id: name });
 }
 
 // A payment frame is named by its origin, so a rule may write one in the same ways.
 function isOriginEntry(entry: Entry): boolean {
   return entry.kind === 'origin' || entry.kind === PAYMENT_FRAME;
+}
+
+// The one form of a host or an address, which a rule may write in another way.
+function toComparedID(place: Pick<RuledPlace, 'kind' | 'id'>): string {
+  return match(place.kind)
+    .with('host', () => normalizeHost(place.id))
+    .with('address', () => normalizeAddress(place.id))
+    .otherwise(() => place.id);
 }
 
 const SITE_PATTERN = /^(?<site>[^/]*:\/\/(?:\[[^\]]*\]|[^:[\]]+))(?::(?<port>[\d*]+))?$/u;
@@ -174,7 +174,7 @@ function isCaught(listed: readonly Entry[], held: HeldPlaces): boolean {
 
 function isEntryCatching(entry: Entry, place: RuledPlace): boolean {
   if (!isSiteKind(entry.kind) || !isSiteKind(place.kind)) {
-    return entry.kind === place.kind && isListed(entry, place.id, place.lists);
+    return entry.kind === place.kind && isListed(entry, toComparedID(place), place.lists);
   }
 
   if (entry.kind === 'origin') {

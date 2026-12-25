@@ -44,6 +44,7 @@ async function setupTest() {
     'kernel.questions',
     'rules.change',
     'rules.list',
+    'rules.list-standing',
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
@@ -109,6 +110,13 @@ async function setupTest() {
       });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+    listAsYou: async () => {
+      const listed = await owner.act('rules.list-standing', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value;
     },
     listStanding: async () => {
       const listed = await assistant.act('rules.list-standing', {});
@@ -234,29 +242,28 @@ test('it keeps the state and end of a mandate whose proposal a forget erased, li
         rule: expect.stringMatching(/^rul_/u),
         name: 'mandate rule',
         ruling: 'allow',
+        version: 1,
+        body: {
+          name: 'mandate rule',
+          ruling: 'allow',
+          effects: ['notebook.write'],
+          expiresAtMs: expect.any(Number),
+        },
         words: '**Allow** `notebook.write`, until 2031-03-03T16:00:00+11:00.',
       },
       {
         rule: expect.stringMatching(/^rul_/u),
         name: 'reads',
         ruling: 'allow',
+        version: 1,
+        body: { name: 'reads', ruling: 'allow', effects: ['rules.list-standing'] },
         words: '**Allow** `rules.list-standing`.',
       },
     ],
   });
 });
 
-test("it leaves out another caller's mandates", async () => {
-  const ctx = await setupTest();
-
-  await ctx.proposeAsHelper('Helper notes');
-
-  const listed = await ctx.listStanding();
-
-  expect(listed.mandates).toStrictEqual([]);
-});
-
-test("it lists a rule of another caller's mandate that applies to the caller as a standing rule", async () => {
+test("it lists another caller's mandate, and none of its rules as standing ones", async () => {
   const ctx = await setupTest();
 
   await ctx.proposeAsHelper('Helper notes');
@@ -264,19 +271,18 @@ test("it lists a rule of another caller's mandate that applies to the caller as 
 
   const listed = await ctx.listStanding();
 
-  expect(listed.rules).toStrictEqual([
-    {
-      rule: expect.stringMatching(/^rul_/u),
-      name: 'mandate rule',
-      ruling: 'allow',
-      words: expect.stringMatching(/^\*\*Allow\*\* `notebook\.write`, until /u),
-    },
-    {
-      rule: expect.stringMatching(/^rul_/u),
-      name: 'reads',
-      ruling: 'allow',
-      words: '**Allow** `rules.list-standing`.',
-    },
+  expect({
+    mandates: listed.mandates.map((mandate) => [mandate.title, mandate.state]),
+    rules: listed.rules.map((rule) => rule.name),
+  }).toStrictEqual({ mandates: [['Helper notes', 'active']], rules: ['reads'] });
+});
+
+test('it gives you the words with their marks, which the page draws', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.listAsYou();
+
+  expect(listed.rules.map((rule) => rule.words)).toStrictEqual([
+    '**Allow** `rules.list-standing`.',
   ]);
 });
 
@@ -304,18 +310,24 @@ test('it lists the standing allow and ask rules that apply to the caller, and no
       rule: expect.stringMatching(/^rul_/u),
       name: 'ask payments',
       ruling: 'ask',
+      version: 1,
+      body: { name: 'ask payments', ruling: 'ask', effects: ['wallet.pay'] },
       words: '**Ask** before `wallet.pay`.',
     },
     {
       rule: expect.stringMatching(/^rul_/u),
       name: 'notes',
       ruling: 'allow',
+      version: 1,
+      body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
       words: '**Allow** `notebook.write`.',
     },
     {
       rule: expect.stringMatching(/^rul_/u),
       name: 'reads',
       ruling: 'allow',
+      version: 1,
+      body: { name: 'reads', ruling: 'allow', effects: ['rules.list-standing'] },
       words: '**Allow** `rules.list-standing`.',
     },
   ]);
@@ -339,6 +351,14 @@ test('it shows the note, the words and the CEL of a standing rule with a conditi
       rule: expect.stringMatching(/^rul_/u),
       name: 'weekday notes',
       ruling: 'allow',
+      version: 1,
+      body: {
+        name: 'weekday notes',
+        ruling: 'allow',
+        effects: ['notebook.write'],
+        condition: 'now.getDayOfWeek("UTC") == 1',
+        note: 'only on Mondays',
+      },
       words: '**Allow** `notebook.write`, when its condition holds.',
       condition: {
         note: 'only on Mondays',
@@ -350,6 +370,8 @@ test('it shows the note, the words and the CEL of a standing rule with a conditi
       rule: expect.stringMatching(/^rul_/u),
       name: 'reads',
       ruling: 'allow',
+      version: 1,
+      body: { name: 'reads', ruling: 'allow', effects: ['rules.list-standing'] },
       words: '**Allow** `rules.list-standing`.',
     },
   ]);

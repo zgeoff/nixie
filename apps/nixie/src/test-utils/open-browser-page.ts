@@ -183,6 +183,24 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       })()`);
     },
 
+    // Chooses the option with the value in a list.
+    updateOption: async (selector: string, value: string) => {
+      await view.evaluate(`(() => {
+        const list = document.querySelector(${JSON.stringify(selector)});
+        [...list.options].find((option) => option.value === ${JSON.stringify(value)}).selected = true;
+        list.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    },
+
+    // Opens every card of the approvals page, each of which is one line at first.
+    openCards: async () => {
+      await waitForSelector('main section button[aria-expanded=false]');
+
+      await view.evaluate(
+        "document.querySelectorAll('main section button[aria-expanded=false]').forEach((line) => line.click())",
+      );
+    },
+
     // Opens the conversation, enrolling the browser first when it has no session. It adds no passkey.
     signIn: async () => {
       await view.navigate(`${url}/`);
@@ -211,6 +229,24 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     },
 
     clickButton,
+
+    // Edits the focused field with the browser's own command, as its keys do: selectAll, cut, paste or undo.
+    pressEditKeys: async (command: 'selectAll' | 'cut' | 'paste' | 'undo' | 'redo') => {
+      await view.cdp('Input.dispatchKeyEvent', { type: 'keyDown', commands: [command] });
+      await view.cdp('Input.dispatchKeyEvent', { type: 'keyUp' });
+    },
+
+    // Picks a file in a file field, as a person does in the browser's own window.
+    updateFileField: async (selector: string, path: string) => {
+      const page = await view.cdp<{ root: { nodeId: number } }>('DOM.getDocument');
+
+      const field = await view.cdp<{ nodeId: number }>('DOM.querySelector', {
+        nodeId: page.root.nodeId,
+        selector,
+      });
+
+      await view.cdp('DOM.setFileInputFiles', { nodeId: field.nodeId, files: [path] });
+    },
 
     // Holds each reply that names the operation in its request, until releaseReplies lets them go.
     holdReplies: async (operation: string) => {

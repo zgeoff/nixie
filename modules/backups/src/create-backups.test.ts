@@ -28,6 +28,13 @@ async function setupTest(options: BackupsHostOptions = {}) {
 
       host.staging.sets.set(set, { manifest, receipt: null });
     },
+    readTrouble: async () => {
+      const read = await host.read();
+
+      invariant(read.state === 'on', 'nixie makes backups');
+
+      return { failure: read.failure, forget: read.forget, cause: read.notice?.cause ?? null };
+    },
     readWhy: () => [...host.staging.sets.values()].map((found) => found.manifest?.why),
     readChecks: async () => {
       const checks = await host.readKind('backups.checked');
@@ -71,6 +78,9 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    restoredCopyTakenAtMs: null,
+    waitsForResume: false,
+    notice: null,
   });
 });
 
@@ -203,6 +213,9 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      restoredCopyTakenAtMs: null,
+      waitsForResume: false,
+      notice: null,
     },
   });
 });
@@ -316,14 +329,211 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   await ctx.round();
 
   const answer = await ctx.stage();
+  const read = await ctx.read();
 
   const held = ctx.staging.readShared().sets;
 
   await ctx.resume();
   await ctx.round();
 
+  const resumed = await ctx.read();
+
   expect({ held, resumed: ctx.readWhy() }).toStrictEqual({ held: [], resumed: ['forget'] });
+  expect([read, resumed]).toMatchObject([{ waitsForResume: true }, { waitsForResume: false }]);
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
+});
+
+test('it gives no time of a last backup after a restore and a resume, until storage receives the next one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  // The copy that went to storage holds no record that it arrived, and a restore clears the folder.
+  ctx.staging.sets.clear();
+
+  await ctx.writeRestored('older-copy');
+
+  const held = await ctx.read();
+
+  await ctx.resume();
+
+  const resumed = await ctx.read();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.publish(2);
+
+  await ctx.round();
+
+  const received = await ctx.read();
+
+  expect([held, resumed, received]).toMatchObject([
+    { lastReceivedAtMs: null, waitsForResume: true },
+    { lastReceivedAtMs: null, waitsForResume: false },
+    { lastReceivedAtMs: ctx.startMs + 3_600_000, waitsForResume: false },
+  ]);
+});
+
+test('it sets aside the last backup and the last check after each restore, and names the copy it came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const known = await ctx.read();
+
+  await ctx.writeRestored('older-copy');
+  await ctx.resume();
+
+  const first = await ctx.read();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.publish(2);
+
+  await ctx.round();
+
+  const received = await ctx.read();
+
+  await ctx.writeRestored('later-copy');
+  await ctx.resume();
+
+  const second = await ctx.read();
+
+  const nextMs = ctx.startMs + 3_600_000;
+
+  expect([known, first, received, second]).toMatchObject([
+    {
+      lastReceivedAtMs: ctx.startMs,
+      lastCheck: { outcome: 'opens', atMs: ctx.startMs },
+      restoredCopyTakenAtMs: null,
+    },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: nextMs, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: nextMs },
+  ]);
+});
+
+test('it tells of the next check after a restore, which is due when it would have been without one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  ctx.advanceHours(5);
+
+  await ctx.writeRestored('older-copy');
+  await ctx.resume();
+
+  ctx.advanceHours(30 * 24 - 6);
+
+  await ctx.round();
+
+  const early = ctx.staging.readShared().askedAtMs;
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  const asked = ctx.staging.readShared().askedAtMs;
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const read = await ctx.read();
+
+  const dueMs = ctx.startMs + 30 * 24 * 3_600_000;
+
+  expect({ early, asked, read }).toMatchObject({
+    early: null,
+    asked: dueMs,
+    read: { lastCheck: { outcome: 'opens', atMs: dueMs }, lastReceivedAtMs: null },
+  });
+});
+
+test('it sets aside a failure from before the copy it was restored from, and tells of the next one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.forgetNote();
+  await ctx.round();
+
+  ctx.fail(1, 'no room');
+
+  await ctx.round();
+
+  const failed = await ctx.readTrouble();
+
+  await ctx.writeRestored('older-copy');
+
+  const restored = await ctx.readTrouble();
+
+  await ctx.resume();
+  await ctx.round();
+
+  const resumed = await ctx.readTrouble();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.fail(2, 'still no room');
+
+  await ctx.round();
+
+  const failedAgain = await ctx.readTrouble();
+
+  expect([failed, restored, resumed, failedAgain]).toStrictEqual([
+    { failure: 'no room', forget: 'failed', cause: 'failed' },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: null, forget: 'pending', cause: null },
+    { failure: 'still no room', forget: 'failed', cause: 'failed' },
+  ]);
+});
+
+test('it sets aside a check that failed before the copy it was restored from', async () => {
+  const ctx = await setupTest();
+
+  ctx.pair.opened = { kind: 'broken', reason: 'no mark' };
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const before = await ctx.readTrouble();
+
+  await ctx.writeRestored('older-copy');
+
+  const after = await ctx.readTrouble();
+
+  expect([before, after]).toStrictEqual([
+    { failure: null, forget: 'complete', cause: 'check' },
+    { failure: null, forget: 'complete', cause: null },
+  ]);
 });
 
 test('it stages a scheduled set while a pause of yours holds', async () => {
@@ -528,6 +738,7 @@ test.each([
 
   const health = await ctx.readHealth();
   const waiting = await ctx.readWaiting();
+  const read = await ctx.read();
 
   ctx.advanceHours(24);
 
@@ -537,11 +748,13 @@ test.each([
     checks: await ctx.readChecks(),
     health,
     waiting: waiting.items.length,
+    read,
     asked: ctx.staging.readShared().askedAtMs,
   }).toStrictEqual({
     checks: [{ outcome: 'broken', reason: row[3] }],
     health: { isReady: false, reason: "the newest backup doesn't open" },
     waiting: 1,
+    read: expect.objectContaining({ notice: { cause: 'check', sinceMs: ctx.startMs } }),
     asked: ctx.startMs + 24 * 3_600_000,
   });
 });
@@ -608,6 +821,7 @@ test('it raises one notice for a failed receipt, however many sets fail after it
   await ctx.round();
 
   const first = await ctx.readWaiting();
+  const read = await ctx.read();
 
   ctx.advanceHours(1);
 
@@ -640,6 +854,7 @@ test('it raises one notice for a failed receipt, however many sets fail after it
     nextAtMs: null,
   });
 
+  expect(read).toMatchObject({ notice: { cause: 'failed', sinceMs: ctx.startMs } });
   expect(second).toStrictEqual(first);
   expect(fixed.items).toStrictEqual([]);
 });
@@ -659,6 +874,9 @@ test('it raises one notice for an hour with no receipt, though a forget replaced
   ctx.advanceHours(0.5);
 
   const late = await ctx.readWaiting();
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({ notice: { cause: 'late', sinceMs: ctx.startMs + 3_600_000 } });
 
   expect({ waits, late }).toStrictEqual({
     waits: { items: [], nextAtMs: ctx.startMs + 3_600_000 },

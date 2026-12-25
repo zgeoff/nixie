@@ -41,6 +41,9 @@ export async function publishSet(
     copyID: request.manifest.copyID,
     logSeq: request.manifest.logSeq,
     lines,
+    set,
+    why: request.manifest.why,
+    takenAtMs: request.manifest.stagedAtMs,
   };
 
   const keysWritten = await readFailure(() =>

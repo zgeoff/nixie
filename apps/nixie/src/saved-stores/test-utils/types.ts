@@ -2,6 +2,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FinishSignIn } from '@heynixie/secrets';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -15,7 +16,7 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // The address that a browser opens nixie at, for a part that adds a passkey. The other parts serve
+  // The address that a browser opens nixie at, for a part that adds a passkey or signs in to a site. The other parts serve
   // no browser, so none of their changes takes a tap.
   readonly origin?: string;
 
@@ -35,9 +36,10 @@ export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
 
-  // Acts as the command on the host or as the sign-in page, which reach what the user can't.
+  // Acts as the command on the host, as the sign-in page, or as the assistant in the conversation,
+  // which reach what the user can't.
   readonly actAs: (
-    caller: 'host' | 'sign-in',
+    caller: 'host' | 'sign-in' | 'assistant',
     operation: string,
     input: JsonValue,
   ) => Promise<JsonValue>;
@@ -61,6 +63,9 @@ export interface StoryNixie {
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
   readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+
+  // Takes what a sign-in site sent the browser back with, as the web server does.
+  readonly finishSignIn: FinishSignIn;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
@@ -104,6 +109,9 @@ export interface SavedRead extends StoryRead {
 export interface SavedReads {
   // When the story ended, where the check stops the clock.
   readonly atMs: number;
+
+  // The address that nixie was opened at, which an answer can hold.
+  readonly origin?: string | undefined;
   readonly reads: readonly SavedRead[];
 }
 

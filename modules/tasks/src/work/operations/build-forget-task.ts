@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { taskIDInput } from '../../inputs/task-id-input.ts';
 import type { TasksScope } from '../../types.ts';
+import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { readTask } from '../state/read-task.ts';
-import { toTaskThreadID } from '../state/to-task-thread-id.ts';
 import type { TaskParts } from '../types.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
 import { readNameFields } from './read-name-fields.ts';
@@ -36,6 +36,7 @@ export function buildForgetTask(
     input: taskIDInput,
     output: forgotten,
     refusal: notFound,
+    describeRefusal: () => 'There is no task with that ID.',
     impact: () => CHANGES_TASKS,
     describe: async (input, tx) => ({
       sentence: 'Forget a task',
@@ -56,6 +57,7 @@ export function buildForgetTask(
         .execute();
 
       if (task.state === 'open') {
+        await writeAskedEnded(tx, parts, task.task_id, 'forgotten');
         await writeTaskStopped(tx, parts, task);
       }
 
@@ -65,7 +67,7 @@ export function buildForgetTask(
 
       const threadIDs = new Set([
         ...runs.map((run) => run.thread_id),
-        ...(task.is_ongoing === 1 ? [toTaskThreadID(task.task_id, null)] : []),
+        ...(task.thread_id === null ? [] : [task.thread_id]),
       ]);
 
       for (const threadID of threadIDs) {

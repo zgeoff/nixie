@@ -1,38 +1,61 @@
 import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { TASK_KINDS } from '../constants.ts';
+import { buildMockDefinition } from '../test-utils/build-mock-definition.ts';
 import { parseWorkClear } from './parse-work-clear.ts';
 import type { WorkClear } from './parse-work-clear.ts';
 
 test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   {
     kind: TASK_KINDS.created,
+    clear: { isOngoing: true, definition: buildMockDefinition() },
+  },
+  {
+    kind: TASK_KINDS.changed,
     clear: {
-      isOngoing: true,
-      actions: [{ name: 'shed.dig', source: 'nixie' }],
-      context: { persona: true, memory: false },
-      limits: { turns: null, dollars: 2 },
+      fields: ['model', 'skills', 'accounts'],
+      definition: {
+        ...buildMockDefinition(),
+        actions: null,
+        model: 'Careful',
+        skills: ['tiles'],
+        accounts: [{ type: 'mail.account', id: 'work' }],
+        ownNotes: true,
+        onlyUses: [{ type: 'mail.account', in: ['work'] }],
+        startsOn: 'time.repeats',
+      },
     },
   },
   {
-    kind: TASK_KINDS.created,
-    clear: {
-      isOngoing: false,
-      actions: null,
-      context: { persona: true, memory: true },
-      limits: { turns: 5, dollars: null },
-    },
+    kind: TASK_KINDS.undone,
+    clear: { changeID: 'event-1', isReopened: true, threadID: 'tasks/task-1/b' },
   },
   {
     kind: TASK_KINDS.runOpened,
-    clear: { taskID: 'task-1', threadID: 'thread-1', limits: { turns: 5, dollars: null } },
+    clear: {
+      taskID: 'task-1',
+      threadID: 'thread-1',
+      limits: { turns: 5, dollars: null },
+      startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
+    },
   },
+  {
+    kind: TASK_KINDS.asked,
+    clear: { taskID: 'task-1', asked: 'conversation', messageKey: 'action-1' },
+  },
+  { kind: TASK_KINDS.askClosed, clear: { asked: 'task-2', why: 'ended', isUnheard: false } },
+  {
+    kind: TASK_KINDS.messageKept,
+    clear: { from: 'task-2', by: 'task', threadID: 'thread-2', actionID: 'action-1' },
+  },
+  { kind: TASK_KINDS.waitSet, clear: { waitID: 'wait-1' } },
   { kind: TASK_KINDS.replied, clear: { runID: 'run-1' } },
   { kind: TASK_KINDS.runEnded, clear: { outcome: 'failed' } },
   { kind: TASK_KINDS.ended, clear: { state: 'skipped' } },
-  { kind: TASK_KINDS.skipped, clear: { waitID: 'wait-1', reason: 'running' } },
+  { kind: TASK_KINDS.skipped, clear: { waitID: 'wait-1', reason: 'working' } },
   { kind: TASK_KINDS.waitBroken, clear: { reason: 'held' } },
   { kind: TASK_KINDS.metered, clear: { turns: 1, dollars: 0.5 } },
+  { kind: TASK_KINDS.reported, clear: { replyID: 'reply-1' } },
   { kind: TASK_KINDS.limitReached, clear: { meter: 'no-price' } },
   { kind: TASK_KINDS.limitsRaised, clear: { limits: { turns: 9, dollars: null } } },
   { kind: TASK_KINDS.limitsRaised, clear: { limits: null } },
@@ -45,7 +68,7 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   expect(parseWorkClear(event.kind, event.clear)).toStrictEqual(event);
 });
 
-test.each([[TASK_KINDS.ending], [TASK_KINDS.waitSet], [TASK_KINDS.woken]])(
+test.each([[TASK_KINDS.ending], [TASK_KINDS.woken]])(
   'it takes nothing from the clear of %s',
   (kind) => {
     expect(parseWorkClear(kind, { stale: true })).toStrictEqual({ kind });
@@ -57,37 +80,43 @@ test('it drops a field it does not know at each level', () => {
     taskID: 'task-1',
     threadID: 'thread-1',
     limits: { turns: 5, dollars: null, stale: true },
+    startedBy: null,
     stale: true,
   });
 
   expect(event).toStrictEqual({
     kind: 'tasks.run-opened',
-    clear: { taskID: 'task-1', threadID: 'thread-1', limits: { turns: 5, dollars: null } },
+    clear: {
+      taskID: 'task-1',
+      threadID: 'thread-1',
+      limits: { turns: 5, dollars: null },
+      startedBy: null,
+    },
   });
 });
 
 test.each([
-  ['tasks.created', { isOngoing: false }, 'actions'],
+  ['tasks.created', { isOngoing: false }, 'definition'],
   [
     'tasks.created',
-    { isOngoing: false, actions: [{ name: 'a', source: 'shop' }] },
-    'actions.0.source',
+    { isOngoing: false, definition: { ...buildMockDefinition(), actions: undefined } },
+    'definition.actions',
   ],
   [
     'tasks.created',
-    { isOngoing: false, actions: null, context: { persona: true } },
-    'context.memory',
+    { isOngoing: false, definition: { ...buildMockDefinition(), onlyUses: undefined } },
+    'definition.onlyUses',
   ],
   [
-    'tasks.created',
-    {
-      isOngoing: false,
-      actions: null,
-      context: { persona: true, memory: true },
-      limits: { turns: 5 },
-    },
-    'limits.dollars',
+    'tasks.changed',
+    { fields: [], definition: { ...buildMockDefinition(), limits: { turns: 5, uses: {} } } },
+    'definition.limits.dollars',
   ],
+  ['tasks.undone', { changeID: 'event-1', isReopened: true }, 'threadID'],
+  ['tasks.asked', { taskID: 'task-1' }, 'asked'],
+  ['tasks.ask-closed', { asked: 'task-2', why: 'bored', isUnheard: false }, 'why'],
+  ['tasks.message-kept', { from: null, by: 'nobody', actionID: 'action-1' }, 'by'],
+  ['tasks.wait-set', {}, 'waitID'],
   ['tasks.run-opened', { taskID: 'task-1', threadID: 'thread-1' }, 'limits'],
   ['tasks.replied', {}, 'runID'],
   ['tasks.run-ended', { outcome: 'lost' }, 'outcome'],

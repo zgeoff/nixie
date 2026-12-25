@@ -53,6 +53,7 @@ import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggerListings } from '../triggers/collect-trigger-listings.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
+import { formatWhen } from '../triggers/format-when.ts';
 import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
 import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
 import { buildWait } from '../triggers/operations/build-wait.ts';
@@ -211,6 +212,11 @@ export function createThreadsService(
       return readWaitRefusal(tx, triggerDeps, draft);
     }),
     pickTooLateAtMs: (when) => pickTooLateAtMs(triggerDeps.getKnown(), when),
+    describeWhen: kit.readPort(async (tx, when) => {
+      const zone = await readMessageZone(tx);
+
+      return formatWhen(known.triggers, when, zone ?? homeZone);
+    }),
     stopWait: kit.port((tx, feature, key) =>
       writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'waiter', feature, key }),
     ),
@@ -307,6 +313,11 @@ export function createThreadsService(
         .executeTakeFirstOrThrow();
 
       return waiting.count;
+    }),
+    isStepping: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread?.is_stepping === 1;
     }),
   };
 

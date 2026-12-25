@@ -1,4 +1,93 @@
 {
+  "act": {
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["operation", "input"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "done"
+              },
+              "value": {}
+            },
+            "required": ["kind", "value"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "asked"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "refused"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "detail"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "unfinished"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "detail"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "errors": {
+      "STARTING": {
+        "status": null,
+        "data": null
+      },
+      "UNSUPPORTED": {
+        "status": null,
+        "data": null
+      }
+    }
+  },
   "backup": {
     "input": [
       {

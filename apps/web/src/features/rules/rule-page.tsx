@@ -1,65 +1,142 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { useNixieZone } from '../../system/utils/use-nixie-zone.ts';
+import { collectRuleNames } from './collect-rule-names.ts';
+import { formatRuling } from './format-ruling.ts';
+import type { OpenedRule } from './rule-editor.tsx';
 import { RuleEditor } from './rule-editor.tsx';
+import { RuleFacts } from './rule-facts.tsx';
 import { RuleHistory } from './rule-history.tsx';
+import { RuleStateControls } from './rule-state-controls.tsx';
+import { RuleWordsText } from './rule-words-text.tsx';
+import type { ListedRule } from './types.ts';
 
 export interface RulePageProps {
   readonly rule: string;
 }
 
-const body = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+interface OpenedDraft extends OpenedRule {
+  readonly zone: string;
+}
 
-// One rule as it stands, its history, and an editor for a rule in force.
+// One rule as it stands, its history, and an editor for a rule in force. The editor keeps your draft
+// when the rule is retired or forgotten while you write.
 export function RulePage(props: RulePageProps): ReactNode {
   const nixie = useNixieClient();
+  const zone = useNixieZone();
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
+  const [opened, setOpened] = useState<OpenedDraft | null>(null);
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
   const rules = listed.data ?? [];
   const rule = rules.find((candidate) => candidate.rule === props.rule);
 
-  const names = new Map(
-    rules.flatMap((candidate) =>
-      candidate.body === null ? [] : [[candidate.rule, candidate.body.name] as const],
-    ),
-  );
+  if (opened === null && zone !== null && rule?.state === 'active' && rule.body !== null) {
+    setOpened({ rule: rule.rule, version: rule.version, body: rule.body, zone });
+  }
+
+  if (forgotten !== null) {
+    return (
+      <main className={pageStyles.page}>
+        <RulesLink />
+        <p role="status">
+          The rule is forgotten.
+          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : ''}
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className={pageStyles.page}>
-      <Link className={pageStyles.link} to="/rules">
-        Rules
-      </Link>
+      <RulesLink />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
       {listed.isError ? (
         <p role="alert">The rule did not load. {describeCallError(listed.error)}</p>
       ) : null}
-      {listed.isSuccess && rule === undefined ? <p role="alert">No rule has this ID.</p> : null}
+      {listed.isSuccess && rule === undefined && opened === null ? (
+        <p role="alert">No rule has this ID. It may be forgotten.</p>
+      ) : null}
       {rule === undefined ? null : (
-        <article aria-label={rule.body?.name ?? rule.rule} className={pageStyles.stack}>
-          <h1 className={pageStyles.heading}>{rule.body?.name ?? `Rule ${rule.rule}`}</h1>
-          <p className={pageStyles.muted}>
-            {rule.state === 'retired' ? 'Retired · ' : ''}
-            {rule.rule} · version {rule.version} · changed <ShownTime atMs={rule.atMs} />
-          </p>
-          {rule.issues.length === 0 ? null : <p role="alert">{rule.issues.join(' ')}</p>}
-          {rule.body === null ? (
-            <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
-          ) : (
-            <pre className={body}>{JSON.stringify(rule.body, null, 2)}</pre>
-          )}
-          {rule.state === 'active' && rule.body !== null ? (
-            <RuleEditor body={rule.body} key={rule.rule} names={names} rule={rule} />
-          ) : (
-            <p className={pageStyles.muted}>Only a rule in force can be edited here.</p>
-          )}
-          <RuleHistory rule={rule.rule} />
-        </article>
+        <RuleView
+          nowMs={nixie.now()}
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
+          }}
+          rule={rule}
+        />
       )}
+      {opened === null ? null : (
+        <RuleEditor
+          blockedBy={listed.isSuccess ? describeBlock(rule) : null}
+          names={collectRuleNames(rules)}
+          opened={opened}
+          zone={opened.zone}
+        />
+      )}
+      {rule === undefined ? null : <RuleHistory rule={rule.rule} />}
     </main>
   );
+}
+
+function RulesLink(): ReactNode {
+  return (
+    <Link className={pageStyles.link} to="/rules">
+      Rules
+    </Link>
+  );
+}
+
+interface RuleViewProps {
+  readonly rule: ListedRule;
+  readonly nowMs: number;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+}
+
+const code = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
+
+function RuleView(props: RuleViewProps): ReactNode {
+  const rule = props.rule;
+
+  return (
+    <article aria-label={rule.body?.name ?? rule.rule} className={pageStyles.stack}>
+      <h1 className={pageStyles.heading}>{rule.body?.name ?? `Rule ${rule.rule}`}</h1>
+      <p className={pageStyles.muted}>
+        {rule.state === 'retired' ? 'Retired · ' : ''}
+        {rule.body === null ? '' : `${formatRuling(rule.body.ruling)} · `}
+        {rule.rule} · version {rule.version} · changed <ShownTime atMs={rule.atMs} />
+      </p>
+      {rule.words === null ? (
+        <p className={pageStyles.muted}>This rule would not open, so it can't be shown.</p>
+      ) : (
+        <RuleWordsText words={rule.words} />
+      )}
+      <RuleFacts nowMs={props.nowMs} rule={rule} />
+      {rule.body === null ? null : (
+        <details>
+          <summary className={css({ cursor: 'pointer', fontSize: 'sm' })}>Show it as JSON</summary>
+          <pre className={code}>{JSON.stringify(rule.body, null, 2)}</pre>
+        </details>
+      )}
+      <RuleStateControls onForgotten={props.onForgotten} rule={rule} />
+    </article>
+  );
+}
+
+function describeBlock(rule: ListedRule | undefined): string | null {
+  if (rule === undefined) {
+    return 'This rule was forgotten while you wrote, so your draft can not be saved to it. The draft stays here.';
+  }
+
+  return rule.state === 'retired'
+    ? 'This rule is retired. Restore it to save your draft, which stays here.'
+    : null;
 }

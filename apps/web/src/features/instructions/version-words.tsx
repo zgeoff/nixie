@@ -1,0 +1,96 @@
+import type { OutputOf } from '@heynixie/contract';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import type { VersionChange } from './collect-version-changes.ts';
+import { collectVersionChanges } from './collect-version-changes.ts';
+import { listShownTexts } from './list-shown-texts.ts';
+import { TextDifference } from './text-difference.tsx';
+import type { ShownText } from './types.ts';
+
+export interface VersionWordsProps {
+  readonly prompt: string;
+  readonly version: number;
+
+  // the version before it that still has its words, or null for the first
+  readonly before: number | null;
+  readonly onUse: (change: VersionChange) => void;
+}
+
+// The words that one version changed, each with a way back to them.
+export function VersionWords(props: VersionWordsProps): ReactNode {
+  const nixie = useNixieClient();
+  const before = props.before;
+
+  const now = useQuery(
+    buildOperationQuery(nixie, 'instructions.read', {
+      prompt: props.prompt,
+      version: props.version,
+    }),
+  );
+
+  const earlier = useQuery({
+    ...buildOperationQuery(nixie, 'instructions.read', {
+      prompt: props.prompt,
+      ...(before === null ? {} : { version: before }),
+    }),
+    enabled: before !== null,
+  });
+
+  const error = now.error ?? earlier.error;
+
+  if (error !== null) {
+    return <p role="alert">The version did not load. {describeCallError(error)}</p>;
+  }
+
+  if (now.data === undefined || (before !== null && earlier.data === undefined)) {
+    return <p className={pageStyles.muted}>Loading the version…</p>;
+  }
+
+  const was = before === null || earlier.data === undefined ? [] : listTexts(earlier.data);
+  const changes = collectVersionChanges(was, listTexts(now.data));
+
+  return (
+    <>
+      {changes.map((change) => (
+        <div className={pageStyles.stack} key={change.part}>
+          <TextDifference
+            after={change.after}
+            before={change.before}
+            label={`What version ${String(props.version)} changed in ${change.label}`}
+          />
+          {match(change.became)
+            .with('yours', () => (
+              <button
+                aria-label={`Use this text of ${change.label}`}
+                className={pageStyles.button}
+                onClick={() => {
+                  props.onUse(change);
+                }}
+                type="button"
+              >
+                Use this text
+              </button>
+            ))
+            .with('built-in', () => (
+              <p className={pageStyles.muted}>It went back to the built-in text.</p>
+            ))
+            .with('gone', () => (
+              <p className={pageStyles.muted}>This nixie no longer has this part.</p>
+            ))
+            .exhaustive()}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function listTexts(read: OutputOf<'instructions.read'>): readonly ShownText[] {
+  return 'parts' in read
+    ? listShownTexts(read)
+    : [{ part: null, label: 'Persona', builtIn: null, yours: read.text, values: [] }];
+}

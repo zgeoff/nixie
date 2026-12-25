@@ -22,7 +22,7 @@ import type {
   SubjectRef,
   UntypedCapability,
 } from '@heynixie/kernel';
-import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
+import { openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { openGuestProxies, openNetwork, resolveHostAddresses } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
@@ -30,18 +30,13 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import type { HOST_ACTIONS } from '../host/constants.ts';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
 import { buildStoppableNetwork } from './build-stoppable-network.ts';
-import {
-  APP_KIND,
-  LONG_QUESTION_OPERATIONS,
-  NIXIE_ROLES,
-  NIXIE_STOP_TIMEOUT_MS,
-  WEB_TRANSPORT,
-} from './constants.ts';
-import { findConsentIssue } from './find-consent-issue.ts';
+import { APP_KIND, NIXIE_ROLES, NIXIE_STOP_TIMEOUT_MS, WEB_TRANSPORT } from './constants.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
@@ -61,6 +56,7 @@ type NotYoursOperation =
   | 'tasks.send'
   | 'tasks.end'
   | 'rules.suggest'
+  | 'notifications.push'
   | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './types.ts';
@@ -105,8 +101,10 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, and ask for a backup.
-  readonly hostCommands: Capability<Pick<NixieOperations, HostCommandOperation | 'backups.stage'>>;
+  // export the log, ask for a backup, and run the operations that a host command names.
+  readonly hostCommands: Capability<
+    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+  >;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
@@ -160,7 +158,7 @@ export function openNixieHost(
 ): Promise<OpenedHost> {
   return openWiredHost(
     store,
-    { opening, openNetwork: openPublicNetwork, buildNixie },
+    { opening, openNetwork: deps.openNetwork ?? openPublicNetwork, buildNixie },
     options,
     deps,
   );
@@ -241,10 +239,10 @@ async function resolveNixiePlan(
     ...(logExport === undefined ? {} : { logExport }),
   });
 
-  const issue = findConsentIssue(
-    LONG_QUESTION_OPERATIONS,
-    listOperations(nixie.plan.features, nixie.plan.services).map((listed) => listed.operation),
-  );
+  const issue = nixie.built.ruling.findNameIssue({
+    features: nixie.plan.features,
+    services: nixie.plan.services,
+  });
 
   if (issue !== null) {
     network.stop();
@@ -272,6 +270,12 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;
@@ -280,7 +284,7 @@ async function startNixie(
 
   try {
     // A feature can send to the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,

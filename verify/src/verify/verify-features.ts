@@ -2,6 +2,11 @@
 // holds. The index lists the areas in the order their first feature appears here.
 export const verifyFeatures = [
   { name: 'sign-in', summary: 'Enrol a browser with a code, and sign it in', area: 'Access' },
+  {
+    name: 'devices',
+    summary: 'See, rename and sign out browsers, and add or remove a passkey',
+    area: 'Access',
+  },
   { name: 'lock', summary: 'Lock a browser, and open it with a passkey', area: 'Access' },
   {
     name: 'locked-secrets',
@@ -9,9 +14,37 @@ export const verifyFeatures = [
     area: 'Access',
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
-  { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
-  { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
-  { name: 'reminders', summary: 'Set a reminder, and see it come due', area: 'Conversation' },
+  {
+    name: 'recordings',
+    summary: 'Send a recording, and let the assistant ask about it',
+    area: 'Conversation',
+  },
+  {
+    name: 'memory',
+    summary: 'Save, find, correct and forget what nixie remembers',
+    area: 'Conversation',
+  },
+  {
+    name: 'instructions',
+    summary: 'Write the persona, and change a prompt part by part',
+    area: 'Conversation',
+  },
+  {
+    name: 'skills',
+    summary: 'Read, change, switch off and undo a skill',
+    area: 'Conversation',
+  },
+  {
+    name: 'notebook',
+    summary: 'Read notes, open a private one, and forget one',
+    area: 'Conversation',
+  },
+  { name: 'moments', summary: 'Keep a stretch, read it back, and forget it', area: 'Conversation' },
+  {
+    name: 'reminders',
+    summary: 'Set, change and forget a reminder, and see it come',
+    area: 'Conversation',
+  },
   {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
@@ -22,15 +55,51 @@ export const verifyFeatures = [
     summary: 'Read and change a rule, and approve a mandate with a condition',
     area: 'Approvals',
   },
-  { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
+  {
+    name: 'places',
+    summary: 'Mark a place known, block one, and answer a proposal',
+    area: 'Approvals',
+  },
+  {
+    name: 'tasks',
+    summary: 'Create a task, change it, and see it ask, hold at its limit and report',
+    area: 'Work',
+  },
   {
     name: 'triggers',
     summary: 'Start a task at a time, on a schedule or when it is quiet',
     area: 'Work',
   },
+  {
+    name: 'activity',
+    summary: 'Read why an action ran, forget it, and see what a long turn is doing',
+    area: 'Work',
+  },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  { name: 'servers', summary: 'Connect an outside tool server, and use its tools', area: 'Work' },
+  {
+    name: 'spending',
+    summary: 'Read what tools and models cost, and set an allowance',
+    area: 'Work',
+  },
+  {
+    name: 'notifications',
+    summary: 'Tell a browser that something waits, and stay silent while you look',
+    area: 'Work',
+  },
+  {
+    name: 'web',
+    summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
+  {
+    name: 'backups',
+    summary: 'See how the backups are, back up now, and go back to an earlier hour',
+    area: 'Work',
+  },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
+  { name: 'health', summary: 'See which part of nixie is not well, and why', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
-  { name: 'files', summary: 'Open a file that a code run made, and forget it', area: 'Work' },
+  { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
 ] as const;

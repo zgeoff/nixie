@@ -1,5 +1,9 @@
 import type { RuleBody } from '@heynixie/rules';
-import { HOST_CODE_OPERATIONS, SIGN_IN_OPERATIONS } from '../start/constants.ts';
+import {
+  HOST_CODE_OPERATIONS,
+  HOST_PLACE_OPERATIONS,
+  SIGN_IN_OPERATIONS,
+} from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
 // The generic rules every installation starts with, naming no person: what each allows runs unasked
@@ -22,9 +26,28 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-reminder-cancel',
       ruling: 'allow',
-      effects: ['reminders.cancel'],
+      effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
       impact: { destinations: 'none' },
-      note: "Cancelling a reminder never asks, though it can't be undone.",
+      note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
+    },
+    {
+      name: 'deny-blocked',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['@blocked'] },
+          { kind: 'address', in: ['@blocked'] },
+          { kind: 'phone-number', in: ['@blocked'] },
+        ],
+      },
+      note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+    },
+    {
+      name: 'allow-host-places',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_PLACE_OPERATIONS],
+      note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
     },
     {
       name: 'allow-sign-in',
@@ -41,11 +64,31 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-passkey-removal',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['devices.revoke-passkey'],
+      note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
+    },
+    {
+      name: 'allow-host-tasks',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['tasks.stop', 'tasks.raise-limits'],
+      note: "Stopping a task or raising its limits from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+    },
+    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
     },
   ];
 }
@@ -60,6 +103,7 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',
@@ -76,13 +120,6 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
-    },
-    {
-      name: 'allow-notebook',
-      ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire'],
-      impact: { destinations: 'none' },
-      note: 'Linking and retiring a note never asks.',
     },
   ];
 }

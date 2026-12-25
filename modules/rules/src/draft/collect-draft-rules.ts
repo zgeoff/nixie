@@ -16,7 +16,6 @@ export interface DraftRules {
 export function collectDraftRules(
   stored: readonly StoredRule[],
   draft: Draft,
-  issues: readonly string[],
   atMs: number,
 ): DraftRules | null {
   const replaced = draft.rule === null ? null : stored.find((rule) => rule.shortID === draft.rule);
@@ -32,7 +31,6 @@ export function collectDraftRules(
     atMs,
     changedSeq: replaced?.changedSeq ?? 0,
     body: draft.body,
-    issues,
   };
 
   return {

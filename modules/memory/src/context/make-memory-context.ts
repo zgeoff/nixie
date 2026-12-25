@@ -1,11 +1,12 @@
-import type { ContextBlock, ContextSource } from '@heynixie/agent';
+import type { Changed, ContextBlock, ContextSource } from '@heynixie/agent';
 import { MAX_GIVEN_ITEMS, SHOWN_MEMORY_NAMESPACE } from '../constants.ts';
 import { contextOutput } from '../operations/reads/build-context.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
-import { collectContextBlocks } from './collect-context-blocks.ts';
+import { collectContextBlocks, collectRelatedBlocks } from './collect-context-blocks.ts';
 import { formatItemCount } from './format-item-count.ts';
 import { makeDayFormatter } from './make-day-formatter.ts';
 import { pickToldPins } from './pick-told-pins.ts';
+import { pickToldSeq } from './pick-told-seq.ts';
 
 export interface MemoryContextOptions {
   // Whether the thread gets memory at all, which the distribution decides for each thread.
@@ -13,31 +14,52 @@ export interface MemoryContextOptions {
 
   // Whether the status lines of the thread's transcripts say how much is pinned.
   readonly includesStatus: (threadID: string) => boolean;
+
+  // Whether the thread hears what changed in memory outside it.
+  readonly includesNews: (threadID: string) => boolean;
+
+  // The operations whose changes are worth a look for related items.
+  readonly relatedAfter: readonly string[];
+
+  // The thread that the user talks in.
+  readonly conversationThreadID: string;
   readonly nowMs: () => number;
 
   // The user's configured name.
   readonly ownerName: string;
 }
 
-// The model loop's per-turn context reader. It runs memory.context through the query's act, so
-// grants and policy apply. A call that did not run throws with its result's kind, so the loop
-// records the failure instead of a turn that silently lost its memory, and no pin reads as unpinned.
+// The model loop's context reader. It runs memory.context through the query's act, so grants and
+// policy apply. A call that did not run throws with its result's kind, so the loop records the
+// failure instead of a turn that silently lost its memory, and no pin reads as unpinned.
 export function makeMemoryContext(options: MemoryContextOptions): ContextSource {
   return async (query) => {
-    // Memory recalls nothing for a change yet, and its pins already came with the turn's messages.
-    const isForChangeAlone = query.text === '' && query.changed.length > 0;
+    const relatedTo = pickRelatedText(query.changed, options.relatedAfter);
 
-    if (isForChangeAlone || !options.includesThread(query.threadID)) {
+    // The pins already came with the turn's messages, so a step's changes bring related items alone.
+    const isForChangeAlone =
+      query.text === '' && query.changed.length > 0 && query.opening === null;
+
+    if ((isForChangeAlone && relatedTo === null) || !options.includesThread(query.threadID)) {
       return [];
     }
 
-    const told = pickToldPins(query.givenItems);
+    const opens = query.opening !== null;
+    const told = opens ? null : pickToldPins(query.givenItems);
+    const includesNews = options.includesNews(query.threadID);
+
+    const toldSeq =
+      includesNews && !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
 
     const result = await query.act('memory.context', {
       threadID: query.threadID,
+      epoch: query.epoch,
+      opens,
       text: query.text,
       given: collectGivenItems(query.givenItems),
       told: told ?? [],
+      ...(toldSeq === null ? {} : { toldSeq }),
+      ...(relatedTo === null ? {} : { relatedTo }),
     });
 
     if (result.kind !== 'done') {
@@ -48,16 +70,37 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
 
     const output = contextOutput.parse(result.value);
 
-    const blocks = collectContextBlocks(output, {
+    const view = {
       told,
+      includesNews,
+      threadID: query.threadID,
+      conversationThreadID: options.conversationThreadID,
       formatDay: makeDayFormatter(query.zone, options.nowMs()),
       ownerName: options.ownerName,
-    });
+    };
 
-    return query.opening !== null && options.includesStatus(query.threadID)
+    if (isForChangeAlone) {
+      return collectRelatedBlocks(output, view);
+    }
+
+    const blocks = collectContextBlocks(output, view);
+
+    return opens && options.includesStatus(query.threadID)
       ? [...buildStatus(output.core), ...blocks]
       : blocks;
   };
+}
+
+// What the changes worth a look said, or null when there is none.
+function pickRelatedText(
+  changed: readonly Changed[],
+  relatedAfter: readonly string[],
+): string | null {
+  const texts = changed
+    .filter((change) => relatedAfter.includes(change.operation) && change.text.trim() !== '')
+    .map((change) => change.text);
+
+  return texts.length === 0 ? null : texts.join('\n');
 }
 
 // Memory's own shown items, once each. Past the cap only the newest stay, so a long thread resends its

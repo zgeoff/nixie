@@ -1,8 +1,23 @@
-import type { ModelThreads } from '@heynixie/agent';
-import type { Actor, SubjectRef, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { ModelThreads, SummaryTarget } from '@heynixie/agent';
+import type {
+  ActionOrigin,
+  Actor,
+  SubjectRef,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { Threads, Waits } from '@heynixie/threads';
-import type { FindPrice, QuestionFamily, TaskTool } from '../types.ts';
+import type { FindPrice, TaskItemRow, TaskTool } from '../types.ts';
 import type { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
+import type { PassedView } from './passed/passed-view.ts';
+import type { TaskDefinition } from './state/stored-definition.ts';
+import type { WorkRow } from './view/work-row.ts';
+
+// A task's row, with all that it was given read.
+export interface TaskItem extends Omit<TaskItemRow, 'definition'> {
+  readonly definition: TaskDefinition;
+}
 
 // What a task's prompt shows of nixie's own context. Each part is on unless the task was created
 // without it.
@@ -28,6 +43,9 @@ export interface RuleProposal {
   // Operations that a rule left as it is may still ask about, and those a deny refuses in each run.
   readonly mayStillAsk: readonly string[];
   readonly refused: readonly string[];
+
+  // What asks wherever the rules stand, as words for the assistant.
+  readonly elsewhere: string;
 }
 
 // A task as the rules read it: its own subject, the type of its runs, and the operations it was given
@@ -38,15 +56,20 @@ export interface TaskGrant {
   readonly runType: string;
   readonly operations: readonly string[];
 
-  // false for a one-off that starts once, now or at one time.
-  readonly runsAgain: boolean;
+  // the places outside nixie that its tools may reach
+  readonly places: readonly string[];
+
+  // false for a one-off that started at once
+  readonly startsLater: boolean;
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
-  readonly readProposal: WiredReadPort<[grant: TaskGrant], RuleProposal>;
+  // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
+  // it asks. Null when none are due.
+  readonly offer: WiredPort<[grant: TaskGrant], RuleProposal | null>;
 
-  // Takes back what a yes to the task's rules added, once the task has ended.
+  // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
 }
 
@@ -59,10 +82,97 @@ export interface TaskAction {
   readonly source: 'nixie' | 'server' | 'trigger';
 }
 
+// What started a run, and whether it came late.
+export interface StartedBy {
+  readonly on: string;
+  readonly dueAtMs: number | null;
+  readonly isLate: boolean;
+}
+
+// A model that the user marked for tasks, by the name they gave it.
+export interface NamedModel {
+  readonly name: string;
+  readonly about: string;
+
+  // Whether the user is asked before a task gets it.
+  readonly asksFirst: boolean;
+}
+
+// An account that the user connected and that is on.
+export interface TaskAccount extends SubjectRef {
+  readonly name: string;
+}
+
+// What a feature says of the skills a task would be given: all of them stand, or the names that don't
+// beside those the caller could have named.
+export type PickedSkills =
+  | { readonly kind: 'found' }
+  | {
+      readonly kind: 'unknown';
+      readonly unknown: readonly string[];
+      readonly skills: readonly string[];
+    };
+
+// A time of a task's trigger that came late, or that passed and never came.
+export interface PassedStart {
+  readonly dueAtMs: number;
+
+  // null: it never came, and reason says why.
+  readonly cameAtMs: number | null;
+
+  // How many earlier times went by unheard with it.
+  readonly missed: number;
+  readonly reason: string | null;
+}
+
+interface PassedQuery {
+  readonly waitID: string;
+  readonly sinceMs: number;
+}
+
 export interface CreateTasksOptions {
+  // The thread that starts tasks and hears what they report.
+  readonly threadID: string;
+
   // The tools a task may be given, each with the operation it names. It is asked each time, since a
   // server's tools come and go while nixie runs.
   readonly listTools: () => readonly TaskTool[];
+
+  // The name of the tool that runs an operation.
+  readonly toToolName: (operation: string) => string;
+
+  // The triggers that a task may wait for.
+  readonly listTriggers: () => readonly string[];
+
+  // The models that the user marked for tasks.
+  readonly listModels: WiredReadPort<[], readonly NamedModel[]>;
+
+  // Checks the skills that a task is given. Left out, no task can be given a list of them.
+  readonly pickSkills?: WiredReadPort<
+    [action: Pick<ActionOrigin, 'actor' | 'cause'>, names: readonly string[]],
+    PickedSkills
+  >;
+
+  // The user's accounts that are on, from each feature that has some, and each type an account can have.
+  // A task is held to its accounts of every type, so it gets none of one it had none of. Left out, there
+  // are no accounts.
+  readonly accounts?: {
+    readonly types: readonly string[];
+    readonly list: WiredReadPort<[], readonly TaskAccount[]>;
+  };
+
+  // The times of one wait that came late or went by. Left out, no trigger tells of any.
+  readonly readPassed?: WiredReadPort<[query: PassedQuery], readonly PassedStart[]>;
+
+  // The words that ask for a summary of about so many words. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    task: WorkFrame,
+    summary: SummaryTarget,
+  ) => Promise<string>;
+
+  // Work beside tasks that the list of tasks shows. Each reader owns the shape of its rows.
+  readonly otherWork?: readonly WiredReadPort<[], readonly WorkRow[]>[];
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
@@ -82,17 +192,15 @@ export interface CreateTasksOptions {
   readonly isOwner: (actor: Actor) => boolean;
   readonly findPrice: FindPrice;
 
-  // false while nixie knows no price for the tasks' model, so no dollar limit can be kept.
-  readonly hasPrices: WiredReadPort<[], boolean>;
+  // false while nixie knows no price for a task's model, so no dollar limit can be kept. taskModel is
+  // the name the task asked for, or null for the usual one.
+  readonly hasPrices: WiredReadPort<[taskModel: string | null], boolean>;
 
   // How many messages in a row threads may wake each other with, as the threads service counts them.
   readonly wakeLimit: number;
 
   // Left out, a new task proposes no rules.
   readonly rules?: TaskRules;
-
-  // The family each operation's question lists under, for each operation that isn't a plain action.
-  readonly family?: Readonly<Record<string, QuestionFamily>>;
 
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
@@ -104,4 +212,9 @@ export interface TaskParts {
   readonly messages: Threads<typeof TASK_MESSAGE_TYPES>;
   readonly waits: Waits;
   readonly options: CreateTasksOptions;
+}
+
+// A time that came late, or that started nothing, with the task it was for.
+export interface TaskPassed extends PassedView {
+  readonly taskID: string;
 }

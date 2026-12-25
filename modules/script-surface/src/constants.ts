@@ -23,6 +23,12 @@ export const EXECUTE_TOOL = 'execute';
 // What a script calls that is no action.
 export const HELP_FUNCTION = 'scripts.help';
 export const SHOW_FUNCTION = 'scripts.show';
+
+// The longest input that the list of functions shows.
+export const INPUT_LIMIT_CHARACTERS = 400;
+
+// The longest result that the list shows, once it is rough.
+export const RESULT_LIMIT_CHARACTERS = 500;
 export const CODE_LIMIT_CHARACTERS = 50_000;
 export const CALLS_LIMIT = 1000;
 export const CALLS_AT_ONCE = 16;

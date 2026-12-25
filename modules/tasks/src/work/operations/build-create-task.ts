@@ -1,41 +1,46 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { DescriptionField, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { When } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
-import { parseActions } from '../choice/parse-actions.ts';
+import type { TasksScope } from '../../types.ts';
+import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
-import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
-import { TASK_KINDS } from '../constants.ts';
-import { readTaskGrant } from '../grant/read-task-grant.ts';
+import { GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT, TASK_KINDS } from '../constants.ts';
+import { buildCreatedDefinition } from '../definition/build-created-definition.ts';
+import { collectChangedFields } from '../definition/collect-changed-fields.ts';
+import { SETTING_LABELS } from '../definition/constants.ts';
+import { describeSettingRefusal } from '../definition/describe-setting-refusal.ts';
+import { formatSetting } from '../definition/format-setting.ts';
+import type { SettingField } from '../definition/format-setting.ts';
+import { pickNextDefinition } from '../definition/pick-next-definition.ts';
+import { readSettingFacts } from '../definition/read-setting-facts.ts';
+import { writeDefinitionChanged } from '../definition/write-definition-changed.ts';
+import { offeredRules, writeRulesOffered } from '../grant/write-rules-offered.ts';
 import { createTaskInput } from '../inputs/create-task-input.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { readTaskTools } from '../read-task-tools.ts';
-import { writeBrief } from '../runs/write-brief.ts';
-import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
-import { writeThreadOpened } from '../runs/write-thread-opened.ts';
+import { writeFirstThread } from '../runs/write-first-thread.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
-import { toTaskThreadID } from '../state/to-task-thread-id.ts';
-import type { TaskAction, TaskParts } from '../types.ts';
+import type { TaskDefinition } from '../state/stored-definition.ts';
+import { readWhenText } from '../triggers/read-when-text.ts';
+import { writeTaskWait } from '../triggers/write-task-wait.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { createRefusal } from './create-refusal.ts';
-import type { overLimitRefusal } from './create-refusal.ts';
 import { readCreatePlan } from './read-create-plan.ts';
-
-const words = z.array(z.string());
-const proposedRules = z.object({ changes: words, mayStillAsk: words, refused: words });
 
 const createTaskOutput = z.object({
   kind: z.literal('created'),
   taskID: field.id('tasks.task'),
   isRepeat: z.boolean(),
   sentence: z.string().optional(),
-  tools: words,
+  tools: z.array(z.string()),
   firstAtMs: field.time().nullable(),
-  rules: proposedRules.nullable(),
+  rules: offeredRules.nullable(),
 });
 
 type CreateTaskOutput = z.infer<typeof createTaskOutput>;
@@ -45,8 +50,9 @@ const DESCRIPTION = [
   'Its report reaches you as a message after this turn.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
-  'To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.',
+  'For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once.',
+  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
+  'To change a task that has not ended, use tasks_change.',
 ].join(' ');
 
 export function buildCreateTask(
@@ -61,14 +67,13 @@ export function buildCreateTask(
     refusal: createRefusal,
     describeRefusal: (refusal) =>
       match(refusal)
-        .with({ kind: 'over-limit' }, (over) => describeOverLimit(over))
-        .with({ kind: 'unknown-tools' }, () => 'The task asks for a tool that it may not use.')
         .with(
           { kind: 'already-open' },
           () => 'This task was already there, so nothing was created.',
         )
-        .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (refused) => refused.sentence)
-        .exhaustive(),
+        .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (one) => one.sentence)
+        .otherwise((one) => describeSettingRefusal(one)),
+    effects: ['tasks.create', GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT],
 
     // Looking for the name opens every open task, and the result holds nothing of the others.
     sources: (output, touched) =>
@@ -76,28 +81,26 @@ export function buildCreateTask(
         (subject) => subject.type !== TASK_SUBJECT_TYPE || subject.id === output.taskID,
       ),
     check: async (input, tx) => {
-      const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
+      const plan = await readCreatePlan(tx, parts, input, tx.action);
 
       return plan.kind === 'refused' || plan.kind === 'invalid' ? plan : undefined;
     },
-    impact: () => CHANGES_TASKS,
+    impact: async (input, tx) => {
+      const plan = await readCreatePlan(tx, parts, input, tx.action);
+
+      return {
+        ...CHANGES_TASKS,
+        effects: ['tasks.create', ...(plan.kind === 'new' ? plan.effects : [])],
+      };
+    },
     describe: async (input, tx) => ({
       sentence: input.ongoing === true ? 'Create an ongoing task' : 'Create a task',
-      fields: [
-        { label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } },
-        { label: 'Brief', value: input.brief, edit: { path: ['brief'], kind: 'text' } },
-        { label: 'Tools', value: await readToolsShown(tx, input) },
-        ...(input.when === undefined
-          ? []
-          : [
-              { label: 'Starts on', value: `${input.when.on} ${JSON.stringify(input.when.match)}` },
-            ]),
-      ],
+      fields: await readCardFields(tx, parts, input),
     }),
     expiresAtMs: (input) =>
       input.when === undefined ? null : parts.waits.pickTooLateAtMs(input.when),
     apply: async (tx, input) => {
-      const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
+      const plan = await readCreatePlan(tx, parts, input, tx.action);
 
       if (plan.kind === 'refused') {
         return refuse(plan.refusal);
@@ -107,10 +110,17 @@ export function buildCreateTask(
         return refuse({ kind: 'wait-refused', sentence: plan.message } as const);
       }
 
-      const task =
-        plan.kind === 'repeat' ? plan.task : await writeCreated(tx, parts, input, plan.actions);
+      const when = input.when ?? null;
 
-      const waitRefusal = await writeWait(tx, parts, input, task);
+      const task =
+        plan.kind === 'new'
+          ? await writeCreated(tx, parts, input, plan.definition)
+          : await writeDefinitionChanged(tx, plan.task, {
+              words: { ...plan.words, when },
+              definition: { ...plan.task.definition, startsOn: when?.on ?? null },
+            });
+
+      const waitRefusal = when === null ? null : await writeTaskWait(tx, parts, task, when);
 
       // Nothing is kept of a task that could not wait.
       if (waitRefusal !== null) {
@@ -118,49 +128,72 @@ export function buildCreateTask(
       }
 
       if (plan.kind === 'new') {
-        await writeFirstThread(tx, parts, task, { hasWait: input.when !== undefined });
+        await writeFirstThread(tx, parts, task);
       }
 
       const wait = await parts.waits.read(tx.wired, task.task_id);
 
-      const tools = pickGivenTools(readTaskTools(parts), parseActions(task.actions));
+      const tools = pickGivenTools(readTaskTools(parts), pickActionNames(task.definition));
+
+      const sentence =
+        plan.kind === 'new'
+          ? pickUnnamedSentence(task, parts.options.ownerName, wait?.comesOnce === false)
+          : plan.sentence;
 
       return done({
         kind: 'created',
         taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE),
         isRepeat: plan.kind === 'repeat',
-        ...(plan.kind === 'repeat' && plan.sentence !== null ? { sentence: plan.sentence } : {}),
+        ...(sentence === null ? {} : { sentence }),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
-        rules: await readRules(tx, parts, task),
+
+        // a task that was there already had its card
+        rules: plan.kind === 'new' ? await writeRulesOffered(tx, parts, task) : null,
       } as const);
     },
   };
 }
 
-function describeOverLimit(over: z.infer<typeof overLimitRefusal>): string {
-  const most = over.limit === 'turns' ? `${String(over.max)} turns` : `$${String(over.max)}`;
-
-  return `The limit of a task is at most ${most}, so nothing was created. Create it again with a lower one, or leave it out.`;
-}
-
-// The tools the task will have. A create that repeats a task leaves it the ones it was given. Only
-// one with a when can repeat a task, so any other opens none, and a forget of one leaves its card.
-async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): Promise<string> {
+// A create that repeats a task leaves it what it was given, so the card shows that. Only one with a when
+// can repeat a task, so any other opens none, and a forget of one leaves its card.
+async function readCardFields(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  input: CreateTaskInput,
+): Promise<DescriptionField[]> {
   const named = input.when === undefined ? null : await readNamedTask(tx, input.name);
 
-  const actions =
-    named?.brief === input.brief ? parseActions(named.task.actions) : (input.actions ?? null);
+  const facts = await readSettingFacts(tx, parts, null, input);
 
-  return actions?.join(', ') ?? 'Everything a task may use';
+  const base = buildCreatedDefinition({ startsOn: input.when?.on ?? null }, facts);
+  const picked = pickNextDefinition(base, input, facts);
+  const fresh = picked.kind === 'next' ? picked.definition : base;
+  const definition = named?.words.brief === input.brief ? named.task.definition : fresh;
+
+  const given = collectChangedFields(base, definition).filter(
+    (one): one is Exclude<SettingField, 'actions'> => one !== 'actions',
+  );
+
+  return [
+    { label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } },
+    { label: 'Brief', value: input.brief, edit: { path: ['brief'], kind: 'text' } },
+    ...(input.when === undefined
+      ? []
+      : [{ label: 'Starts on', value: await readWhenText(tx, parts, input.when) }]),
+    ...['actions' as const, ...given].map((one) => ({
+      label: SETTING_LABELS[one],
+      value: formatSetting(definition, one, facts.accounts),
+    })),
+  ];
 }
 
 async function writeCreated(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   input: CreateTaskInput,
-  actions: readonly TaskAction[] | null,
-): Promise<TaskItemRow> {
+  definition: TaskDefinition,
+): Promise<TaskItem> {
   const carriedID = parts.options.readCarriedTaskID?.() ?? null;
 
   const subject =
@@ -171,16 +204,8 @@ async function writeCreated(
   await tx.append({
     kind: TASK_KINDS.created,
     subject,
-    clear: {
-      isOngoing: input.ongoing === true,
-      actions: actions === null ? null : actions.map((action) => ({ ...action })),
-      context: {
-        persona: input.context?.persona !== false,
-        memory: input.context?.memory !== false,
-      },
-      limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
-    },
-    payload: { name: input.name, brief: input.brief },
+    clear: { isOngoing: input.ongoing === true, definition: { ...definition } },
+    payload: { name: input.name, brief: input.brief, when: toStoredWhen(input.when) },
   });
 
   const task = await readTask(tx, subject.id);
@@ -190,92 +215,17 @@ async function writeCreated(
   return task;
 }
 
-// Sets what the task waits for, under the task's ID. It returns why that is refused, or null.
-async function writeWait(
-  tx: ApplyTx<TasksScope, never>,
-  parts: TaskParts,
-  input: CreateTaskInput,
-  task: TaskItemRow,
-): Promise<string | null> {
-  if (input.when === undefined) {
-    return null;
-  }
-
-  const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id } as const;
-
-  const set = await parts.waits.set(tx.wired, {
-    key: task.task_id,
-    when: input.when,
-    cause: tx.action.cause,
-    onlyUses: tx.action.onlyUses,
-    copies: [subject],
-    ...pickWaitOperations(parseActions(task.actions), input.when.on),
-  });
-
-  if (set.kind === 'refused') {
-    return set.reason;
-  }
-
-  if (task.wait_break !== null) {
-    await tx.append({ kind: TASK_KINDS.waitSet, subject, clear: {} });
-  }
-
-  return null;
+function toStoredWhen(when: When | undefined): { on: string; match: When['match'] } | null {
+  return when === undefined ? null : { on: when.on, match: when.match };
 }
 
-interface WaitFacts {
-  readonly hasWait: boolean;
-}
-
-// An ongoing task has its one thread from the start, with its brief for the first run to read. A
-// one-off that waits for nothing starts now.
-async function writeFirstThread(
-  tx: WriteTx<TasksScope>,
-  parts: TaskParts,
-  task: TaskItemRow,
-  facts: WaitFacts,
-): Promise<void> {
-  if (task.is_ongoing === 1) {
-    const threadID = toTaskThreadID(task.task_id, null);
-
-    await writeThreadOpened(tx, parts, task, threadID);
-    await writeBrief(tx, parts, task, { threadID, wakes: false });
-
-    return;
-  }
-
-  if (!facts.hasWait) {
-    await writeOneOffOpened(tx, parts, task, { wakes: true });
-  }
-}
-
-// The rules that would let a task run without asking, for one that runs more than once and was given
-// tools by name. The starter rules already let any other task read and make changes that can be undone,
-// and a yes to every other tool at once would go unread.
-async function readRules(
-  tx: WriteTx<TasksScope>,
-  parts: TaskParts,
-  task: TaskItemRow,
-): Promise<CreateTaskOutput['rules']> {
-  const rules = parts.options.rules;
-
-  if (rules === undefined || task.actions === null) {
-    return null;
-  }
-
-  const grant = await readTaskGrant(tx, parts, task.task_id);
-
-  if (grant?.runsAgain !== true) {
-    return null;
-  }
-
-  const proposal = await rules.readProposal(tx.wired, grant);
-
-  return proposal.changes.length === 0
-    ? null
-    : {
-        changes: [...proposal.changes],
-        mayStillAsk: [...proposal.mayStillAsk],
-        refused: [...proposal.refused],
-      };
+// Tells whoever made a repeating task with no tools named how the user could answer for it once.
+function pickUnnamedSentence(
+  task: TaskItem,
+  ownerName: string,
+  isRepeating: boolean,
+): string | null {
+  return isRepeating && task.definition.actions === null
+    ? `This task names no tools, so it asks ${ownerName} in the middle of its work, once for each action the rules ask about. To let ${ownerName} answer once, name its tools with tasks_change.`
+    : null;
 }

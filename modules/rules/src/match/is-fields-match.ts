@@ -120,7 +120,10 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     )
     .with(
       { op: 'matches' },
-      (pattern) => typeof value === 'string' && isPatternMatch(pattern.value, value),
+      (pattern) =>
+        typeof value === 'string' &&
+        (isPatternMatch(pattern.value, value) ||
+          (!isCovering && isPatternMatch(toCaughtText(pattern.value), toCaughtText(value)))),
     )
     .with(
       { op: 'first-words' },
@@ -134,13 +137,19 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
 }
 
 // An allow covers the exact text alone, because the operation acts on that. An ask or a deny also
-// catches text that only looks the same.
+// catches text that only looks the same, or that differs in case alone, because an operation can take
+// both as one name.
 function isSameScalar(
   listed: string | number | boolean,
   value: unknown,
   isCovering: boolean,
 ): boolean {
   return !isCovering && typeof listed === 'string' && typeof value === 'string'
-    ? listed.normalize('NFC') === value.normalize('NFC')
+    ? toCaughtText(listed) === toCaughtText(value)
     : listed === value;
+}
+
+// Lower case writes a sigma in two ways, by what follows it, so both become one.
+function toCaughtText(text: string): string {
+  return text.normalize('NFC').toLowerCase().replaceAll('\u{3C2}', '\u{3C3}').normalize('NFC');
 }

@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { buildMeaningEncoder } from './test-utils/build-meaning-encoder.ts';
-import { readDone, readDoneValue } from './test-utils/read-done.ts';
+import { readDoneValue } from './test-utils/read-done.ts';
+import { readRecalled } from './test-utils/read-recalled.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
 
 test('it keeps no item text, label or trigger in the store, and finds items again after a restart', async () => {
   const ctx = await startMemoryHost();
 
   await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'Prefers oat milk in coffee',
     subject: 'owner',
     gist: 'coffee order',
@@ -15,14 +17,18 @@ test('it keeps no item text, label or trigger in the store, and finds items agai
     triggers: ['flat white'],
   });
 
-  await ctx.owner.act('memory.remember', { text: 'Allergic to hazelnuts', subject: 'owner' });
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Allergic to hazelnuts',
+    subject: 'owner',
+  });
 
   const restarted = await ctx.restart();
   const found = await restarted.assistant.act('memory.recall', { query: 'coffee' });
 
   const stored = restarted.readStoreText();
 
-  expect(readDone(found).items.map((item) => item.text)).toStrictEqual([
+  expect(readRecalled(found).items.map((item) => item.text)).toStrictEqual([
     'Prefers oat milk in coffee',
   ]);
 
@@ -39,7 +45,11 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
 
   const ctx = await startMemoryHost({ encoder: meaning.encoder });
 
-  await ctx.owner.act('memory.remember', { text: 'Takes the train to work', subject: 'owner' });
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Takes the train to work',
+    subject: 'owner',
+  });
 
   const opensBeforeWorker = meaning.readOpens();
 
@@ -54,9 +64,9 @@ test('it opens no encoder to start, finds an item by meaning once its encode wor
   const recalled = await waitFor(async () => {
     await restarted.runWorker('search.memory-encode-search');
 
-    const read = await readDoneValue(
-      restarted.assistant.act('memory.recall', { query: 'railway' }),
-    );
+    const result = await restarted.assistant.act('memory.recall', { query: 'railway' });
+
+    const read = readRecalled(result);
 
     expect(read.searchMode).toBe('hybrid');
     expect(read.fallback).toBeUndefined();
@@ -85,10 +95,16 @@ test('it finds nothing by meaning for an item forgotten before its encode worker
   const ctx = await startMemoryHost({ encoder: meaning.encoder });
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Takes the train to work', subject: 'owner' }),
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Takes the train to work',
+      subject: 'owner',
+    }),
   );
 
-  await ctx.owner.act('memory.forget', { itemID: written.itemID, version: 1 });
+  await ctx.owner.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
 
   await waitFor(async () => {
     await ctx.runWorker('search.memory-encode-search');
@@ -98,11 +114,11 @@ test('it finds nothing by meaning for an item forgotten before its encode worker
 
   await ctx.runWorker('search.memory-encode-search');
 
-  const recalled = await readDoneValue(ctx.assistant.act('memory.recall', { query: 'railway' }));
+  const recalled = await ctx.assistant.act('memory.recall', { query: 'railway' });
 
   expect({
     documents: meaning.encoded.filter((entry) => entry.kind === 'document'),
-    found: recalled.items,
+    found: readRecalled(recalled).items,
     reported: ctx.reported,
   }).toStrictEqual({ documents: [], found: [], reported: [] });
 });
@@ -112,7 +128,13 @@ test('it runs every memory read for the assistant under a rule that asks before 
 
   const results = await Promise.all([
     ctx.assistant.act('memory.recall', { query: 'library' }),
-    ctx.assistant.act('memory.context', { threadID: 'thread-1', text: 'library', given: [] }),
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      epoch: 'start',
+      opens: true,
+      text: 'library',
+      given: [],
+    }),
     ctx.owner.act('memory.notices', {}),
   ]);
 

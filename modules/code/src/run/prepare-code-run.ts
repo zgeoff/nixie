@@ -1,26 +1,28 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
-import type { Clock, PrepareContext } from '@heynixie/kernel';
+import type { Clock, PrepareContext, SubjectRef } from '@heynixie/kernel';
 import type { OpenSandbox, RefusingSandboxes } from '@heynixie/sandboxes';
-import type { z } from 'zod';
 import { CODE_RUN_LIMITS, CODE_RUN_MESSAGES } from '../constants.ts';
-import type { codeRunInput } from '../inputs/code-run-input.ts';
+import type { CodeRunInput } from '../inputs/code-run-input.ts';
 import type {
   CodeFile,
+  CodeInputPorts,
   CodeOptions,
   CodeScope,
   CodeStep,
   FinishedRun,
   PreparedRun,
+  StagedOutput,
+  WrittenFile,
 } from '../types.ts';
 import { buildPreparedRun } from './build-prepared-run.ts';
-import { formatCodeRunSize } from './format-code-run-size.ts';
+import { collectFileEntries } from './collect-file-entries.ts';
 import { pickFailureCode } from './pick-failure-code.ts';
 import { readInputFiles } from './read-input-files.ts';
-import { readInputSize } from './read-input-size.ts';
+import { readOwnedInputs } from './read-owned-inputs.ts';
+import { readRunInputs } from './read-run-inputs.ts';
 import { runCodeProgram } from './run-code-program.ts';
 import { waitWithinLimit } from './wait-within-limit.ts';
-
-type CodeRunInput = z.infer<typeof codeRunInput>;
 
 export interface CodeRunPlan {
   // null when the distribution has no code image
@@ -28,11 +30,12 @@ export interface CodeRunPlan {
   readonly clock: Clock;
   readonly files: Pick<Files, 'readInfo' | 'readBytes' | 'stage'>;
   readonly onFailure: CodeOptions['onFailure'];
+  readonly ports: CodeInputPorts;
 }
 
-// Checks the inputs' total size from their facts, reads the inputs the caller may open, then runs
-// the program in a sandbox of its own, which it closes on every way out, and stages each file the
-// program wrote. It saves nothing: the run step saves the files.
+// Reads every input again, because a card can wait for days, then runs the program in a sandbox of
+// its own, which it closes on every way out, and stages each file the program wrote. It saves
+// nothing: the run step saves the files.
 export async function prepareCodeRun(
   plan: CodeRunPlan,
   input: CodeRunInput,
@@ -44,25 +47,15 @@ export async function prepareCodeRun(
     return { kind: 'refused', message: CODE_RUN_MESSAGES.noImage };
   }
 
-  const entries = input.files ?? [];
+  const owned = await readRunInputs(plan.files, context, input, () =>
+    context.read((tx) => readOwnedInputs(plan.ports, tx.wired, context.action, input)),
+  );
 
-  const measured = await readInputSize(plan.files, context, entries);
-
-  if (measured.kind === 'refused') {
-    return measured;
+  if (owned.kind === 'refused') {
+    return owned;
   }
 
-  const bytes = Buffer.byteLength(input.program) + measured.bytes;
-
-  if (bytes > CODE_RUN_LIMITS.inputBytes) {
-    const size = formatCodeRunSize(bytes);
-    const limit = formatCodeRunSize(CODE_RUN_LIMITS.inputBytes);
-
-    return {
-      kind: 'refused',
-      message: `The inputs come to ${size}, past the limit of ${limit}. Pass fewer or smaller files.`,
-    };
-  }
+  const entries = collectFileEntries(input);
 
   const resolved = await readInputFiles(plan.files, context, entries);
 
@@ -72,11 +65,25 @@ export async function prepareCodeRun(
 
   const finished = await runWithinCallLimit(
     { ...plan, runs },
-    { input, files: resolved.files },
+    { input, files: [...resolved.files, ...owned.files] },
     context.signal,
   );
 
-  return stageWritten(plan.files, finished, context);
+  if (finished.kind === 'refused') {
+    return finished;
+  }
+
+  const { written, ...ending } = finished;
+
+  return {
+    ...ending,
+    staged: await stageWritten(plan.files, written, context),
+    inputs: collectSubjects([
+      ...entries.map((entry) => ({ type: FILE_SUBJECT_TYPE, id: entry.fileID })),
+      ...owned.subjects,
+    ]),
+    isPrivate: owned.isPrivate,
+  };
 }
 
 interface SandboxedPlan extends CodeRunPlan {
@@ -95,9 +102,9 @@ interface RunTrace {
   step: CodeStep;
 }
 
-// Answers within the call limit, whichever step hangs: create, copy in, the program, copy out or
-// destroy. A call past its limit closes its sandbox, and the sandboxes service destroys it after
-// the call answers.
+// Answers within the call limit when the create, the copy in, the program or the copy out hangs. A
+// call past its limit closes its sandbox, and the sandboxes service destroys it after the call
+// answers. Once the program's work is out, a slow destroy costs its own wait and never the output.
 async function runWithinCallLimit(
   plan: SandboxedPlan,
   run: SandboxedRun,
@@ -139,9 +146,25 @@ async function runWithinCallLimit(
       return { kind: 'refused', message: CODE_RUN_MESSAGES.callTimeout };
     }
 
-    return outcome.kind === 'settled'
-      ? outcome.value
-      : { kind: 'refused', message: CODE_RUN_MESSAGES.runFailed };
+    if (outcome.kind === 'failed') {
+      return { kind: 'refused', message: CODE_RUN_MESSAGES.runFailed };
+    }
+
+    const ended = outcome.value;
+
+    // The service holds the slot until the sandbox is gone, and a stop waits, so no sandbox outlives
+    // the host.
+    if (ended.closing !== null) {
+      await (signal.aborted
+        ? ended.closing
+        : waitWithinLimit(
+            ended.closing,
+            plan.clock,
+            plan.clock.now() + CODE_RUN_LIMITS.destroyWaitMs,
+          ));
+    }
+
+    return ended.run;
   } finally {
     signal.removeEventListener('abort', onStop);
   }
@@ -156,23 +179,60 @@ interface CallControl {
   readonly trace: RunTrace;
 }
 
+interface EndedRun {
+  readonly run: FinishedRun;
+
+  // settles once the sandbox is destroyed, or null when none was opened
+  readonly closing: Promise<void> | null;
+}
+
 async function runInSandbox(
   plan: SandboxedPlan,
   run: SandboxedRun,
   control: CallControl,
-): Promise<FinishedRun> {
+): Promise<EndedRun> {
   if (control.call.signal.aborted) {
-    return { kind: 'refused', message: CODE_RUN_MESSAGES.stopped };
+    return { run: { kind: 'refused', message: CODE_RUN_MESSAGES.stopped }, closing: null };
   }
 
   const opened = await openRunSandbox(plan.runs, control);
 
   if (opened.kind === 'refused') {
-    return opened;
+    return { run: opened, closing: null };
   }
 
-  const sandbox = opened.sandbox;
+  const finished = await runInOpenSandbox(plan, run, opened.sandbox, control);
 
+  return { run: finished, closing: opened.sandbox.close() };
+}
+
+type OpenedRun =
+  | { readonly kind: 'open'; readonly sandbox: OpenSandbox }
+  | { readonly kind: 'refused'; readonly message: string };
+
+// Opens the run's sandbox, which the end of the call closes, or says why there is none.
+async function openRunSandbox(runs: RefusingSandboxes, control: CallControl): Promise<OpenedRun> {
+  try {
+    const sandbox = await runs.open({ signal: control.call.signal });
+
+    return sandbox === null
+      ? { kind: 'refused', message: CODE_RUN_MESSAGES.runsAtOnce }
+      : { kind: 'open', sandbox };
+  } catch {
+    const message = control.hostSignal.aborted
+      ? CODE_RUN_MESSAGES.stopped
+      : CODE_RUN_MESSAGES.startFailed;
+
+    return { kind: 'refused', message };
+  }
+}
+
+async function runInOpenSandbox(
+  plan: SandboxedPlan,
+  run: SandboxedRun,
+  sandbox: OpenSandbox,
+  control: CallControl,
+): Promise<FinishedRun> {
   control.trace.sandboxID = sandbox.sandboxID;
 
   // The program stops at its wall time and still leaves its files to copy out; the end of the call
@@ -213,37 +273,6 @@ async function runInSandbox(
     return { kind: 'refused', message };
   } finally {
     control.call.signal.removeEventListener('abort', onCallEnd);
-
-    control.trace.step = 'close';
-
-    // A destroy that hangs past the call limit would lose the program's output. The service holds
-    // the slot until the sandbox is gone, and a stop waits, so no sandbox outlives the host.
-    const closing = sandbox.close();
-
-    await (control.hostSignal.aborted
-      ? closing
-      : waitWithinLimit(closing, plan.clock, plan.clock.now() + CODE_RUN_LIMITS.destroyWaitMs));
-  }
-}
-
-type OpenedRun =
-  | { readonly kind: 'open'; readonly sandbox: OpenSandbox }
-  | { readonly kind: 'refused'; readonly message: string };
-
-// Opens the run's sandbox, which the end of the call closes, or says why there is none.
-async function openRunSandbox(runs: RefusingSandboxes, control: CallControl): Promise<OpenedRun> {
-  try {
-    const sandbox = await runs.open({ signal: control.call.signal });
-
-    return sandbox === null
-      ? { kind: 'refused', message: CODE_RUN_MESSAGES.runsAtOnce }
-      : { kind: 'open', sandbox };
-  } catch {
-    const message = control.hostSignal.aborted
-      ? CODE_RUN_MESSAGES.stopped
-      : CODE_RUN_MESSAGES.startFailed;
-
-    return { kind: 'refused', message };
   }
 }
 
@@ -267,24 +296,28 @@ function writeRunFailure(
 // Each file the program wrote, by its bare name, waits staged for the run step to save.
 async function stageWritten(
   files: Pick<Files, 'stage'>,
-  finished: FinishedRun,
+  written: readonly WrittenFile[],
   context: PrepareContext<CodeScope>,
-): Promise<PreparedRun> {
-  if (finished.kind === 'refused') {
-    return finished;
-  }
-
-  const { written, ...ending } = finished;
-  const staged = [];
+): Promise<readonly StagedOutput[]> {
+  const outputs: StagedOutput[] = [];
 
   for (const file of written) {
-    const one = await files.stage(
+    const stage = await files.stage(
       { name: file.path, mediaType: file.mediaType, bytes: file.content },
       context,
     );
 
-    staged.push({ ...one, isStream: file.isStream === true });
+    outputs.push({
+      staged: stage.staged,
+      path: file.path,
+      mediaType: file.mediaType,
+      stream: file.stream,
+    });
   }
 
-  return { ...ending, staged };
+  return outputs;
+}
+
+function collectSubjects(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
+  return [...new Map(subjects.map((ref) => [`${ref.type} ${ref.id}`, ref])).values()];
 }

@@ -13,7 +13,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openHostCommands } from '../../host/open-host-commands.ts';
-import { makePreviewWriter } from '../../loop/make-preview-writer.ts';
 import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
@@ -24,6 +23,7 @@ import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
 import { pickNetworkSettings } from '../pick-network-settings.ts';
 import { startNixieHost } from '../start-nixie-host.ts';
+import type { NixieStartDeps } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 export interface ModelHostPlan {
@@ -46,6 +46,9 @@ export interface ModelHostPlan {
 
   // Where the copies of the requests go. Left out, nixie offers none.
   readonly requestCopyStorage?: FileStorage;
+
+  // Makes the network of the start. Left out, the real one.
+  readonly openNetwork?: NixieStartDeps['openNetwork'];
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -112,7 +115,7 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, homeZone: 'UTC' },
     {
       ...opened,
-      ...(web === null ? {} : { origin: web.url, onUpdate: makePreviewWriter(web.live) }),
+      ...(web === null ? {} : { origin: web.url, live: web.live }),
       networkSettings: pickNetworkSettings({
         NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
           (url) => new URL(url).origin,
@@ -120,6 +123,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
       model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
+      ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
       ...(plan.requestCopyStorage === undefined
         ? {}
         : { requestCopyStorage: plan.requestCopyStorage }),

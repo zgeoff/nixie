@@ -7,6 +7,7 @@ import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { pickPair } from './fetch/pick-pair.ts';
 import { runPublish } from './run-publish.ts';
+import { buildMockSnapshotMark } from './test-utils/build-mock-snapshot-mark.ts';
 import { createTestRepository } from './test-utils/create-test-repository.ts';
 import type { RepositoryCall } from './test-utils/create-test-repository.ts';
 import { writeStagedSet } from './test-utils/write-staged-set.ts';
@@ -140,6 +141,9 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
         copyID: 'copy-41',
         logSeq: 200,
         lines: [{ lineID: 'first', fromSeq: 0 }],
+        set: 41,
+        why: 'schedule',
+        takenAtMs: 1000,
       },
       paths: [join(ctx.backupDir, '000000000041', 'nixie.db'), ctx.filesDir],
     },
@@ -242,7 +246,7 @@ test.each([
   'it counts from the highest publish number of either repo: %s',
   async (_name, inData, inKeys) => {
     const ctx = setupTest();
-    const mark = { copyID: 'older', logSeq: 1, lines: [{ lineID: 'first', fromSeq: 0 }] };
+    const mark = buildMockSnapshotMark({ copyID: 'older', logSeq: 1 });
 
     ctx.data.add({
       snapshotID: 'older-data',
@@ -581,12 +585,7 @@ test('it keeps the keys that another nixie writes while the set ships', async ()
       snapshotID: 'other-keys',
       paths: ['/keys.db'],
       isUnfinished: false,
-      mark: {
-        publish: 1,
-        copyID: 'copy-9',
-        logSeq: 50,
-        lines: [{ lineID: 'other', fromSeq: 0 }],
-      },
+      mark: buildMockSnapshotMark({ copyID: 'copy-9', lines: [{ lineID: 'other', fromSeq: 0 }] }),
     });
   });
 
@@ -810,12 +809,7 @@ test('it publishes after a first set whose data reached storage in a write that 
         snapshotID: 'stray',
         paths: [],
         isUnfinished: true,
-        mark: {
-          publish: 1,
-          copyID: 'copy-1',
-          logSeq: 100,
-          lines: [{ lineID: 'first', fromSeq: 0 }],
-        },
+        mark: buildMockSnapshotMark(),
       });
 
       throw new RepositoryError('the answer was lost');
@@ -850,7 +844,7 @@ test('it still refuses a mistyped key address while finished data sits beside un
     snapshotID: 'stray',
     paths: [],
     isUnfinished: true,
-    mark: { publish: 2, copyID: 'copy-9', logSeq: 150, lines: [{ lineID: 'first', fromSeq: 0 }] },
+    mark: buildMockSnapshotMark({ publish: 2, copyID: 'copy-9' }),
   });
 
   ctx.stage(2, 200);
@@ -882,7 +876,7 @@ test('it fails a set while storage keeps the data of one that was cut short', as
     snapshotID: 'stray',
     paths: [],
     isUnfinished: true,
-    mark: { publish: 1, copyID: 'copy-1', logSeq: 100, lines: [{ lineID: 'first', fromSeq: 0 }] },
+    mark: buildMockSnapshotMark(),
   });
 
   ctx.stage(2, 200);
@@ -940,7 +934,7 @@ test('it publishes a set while storage keeps the bytes of older data', async () 
     snapshotID: 'stray',
     paths: [],
     isUnfinished: true,
-    mark: { publish: 1, copyID: 'copy-1', logSeq: 100, lines: [{ lineID: 'first', fromSeq: 0 }] },
+    mark: buildMockSnapshotMark(),
   });
 
   ctx.data.setRefusesDeletes(true);

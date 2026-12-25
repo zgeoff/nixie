@@ -1,5 +1,10 @@
 import type { TaskLimits } from '../types.ts';
-import type { AskedLimits } from './pick-start-limits.ts';
+import { findOverLimit } from './find-over-limit.ts';
+
+interface AskedLimits {
+  readonly turns?: number | undefined;
+  readonly dollars?: number | undefined;
+}
 
 export interface LimitRaiseFacts {
   readonly limits: TaskLimits;
@@ -11,7 +16,8 @@ export type LimitRaise =
   | { readonly kind: 'not-raised' }
   | { readonly kind: 'over-limit'; readonly limit: keyof TaskLimits; readonly max: number };
 
-// Raises a run held at a limit. A meter with no limit has nothing to raise, so a value
+// Raises a run held at a limit. Only the limits asked for are checked against the most, so one that is
+// already past it, which was lowered since, never blocks a raise of the other. A meter with no limit has nothing to raise, so a value
 // asked for it sets a limit and refuses, as does a value at or below the limit it replaces.
 export function pickLimitRaise(facts: LimitRaiseFacts, asked: AskedLimits): LimitRaise {
   const held = facts.limits;
@@ -28,12 +34,7 @@ export function pickLimitRaise(facts: LimitRaiseFacts, asked: AskedLimits): Limi
     return { kind: 'not-raised' };
   }
 
-  const [over] = (['turns', 'dollars'] as const).flatMap((limit) => {
-    const value = limits[limit];
-    const max = facts.max[limit];
+  const over = findOverLimit(asked, facts.max);
 
-    return value !== null && max !== null && value > max ? [{ limit, max }] : [];
-  });
-
-  return over === undefined ? { kind: 'raised', limits } : { kind: 'over-limit', ...over };
+  return over === null ? { kind: 'raised', limits } : { kind: 'over-limit', ...over };
 }

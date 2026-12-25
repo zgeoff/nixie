@@ -18,6 +18,9 @@ export interface AppClient {
   // each event after seq, in the order nixie wrote them, until the signal aborts
   readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
 
+  // sends the file to the conversation with a message, and answers the file's ID
+  readonly sendUpload: (file: File, text: string) => Promise<string>;
+
   readonly readMessageText: (messageID: string) => Promise<string | null>;
 }
 
@@ -65,12 +68,57 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
         }
       }
     },
+    sendUpload: async (file, text) => {
+      const uploaded = await client.uploadFile(file);
+
+      if (uploaded.kind !== 'uploaded') {
+        throw new Error(`nixie answered ${JSON.stringify(uploaded)}`);
+      }
+
+      const posted = await client.act(
+        'conversation.post',
+        { text, files: [uploaded.fileID] },
+        { clientActionID: crypto.randomUUID() },
+      );
+
+      requireDone(posted);
+
+      return uploaded.fileID;
+    },
     readMessageText: async (messageID) => {
       const read = await client.act('conversation.read', { messageID });
 
       const [message] = requireDone(read);
 
       return message?.state === 'present' ? message.text : null;
+    },
+  };
+}
+
+export interface ReaderClient {
+  readonly readMessageCount: () => Promise<number>;
+  readonly readTaskCount: () => Promise<number>;
+}
+
+// The two reads of a nixie that somebody uses, on a token whose sessions can only read. The client
+// offers no other call, so no command can send one.
+export function createReaderClient(url: string, token: string): ReaderClient {
+  const client = buildNixieClient({
+    baseURL: url,
+    fetch: (input, init) => fetch(input, init),
+    headers: { [clientHeaderName]: 'verify', authorization: `Bearer ${token}` },
+  });
+
+  return {
+    readMessageCount: async () => {
+      const read = await client.act('conversation.read', { newest: true, limit: 5 });
+
+      return requireDone(read).length;
+    },
+    readTaskCount: async () => {
+      const listed = await client.act('tasks.list', {});
+
+      return requireDone(listed).tasks.length;
     },
   };
 }

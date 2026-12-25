@@ -8,14 +8,22 @@ export interface ScriptedBody {
 type ToolInput = Readonly<Record<string, unknown>>;
 
 interface ScriptedMatch {
-  // limits the reply to the requests it accepts; absent, it answers any request
+  // limits the reply to the requests it accepts; absent, it answers any request but one for the
+  // working line
   readonly when?: (body: ScriptedBody) => boolean;
 }
 
 export type ScriptedReply = ScriptedMatch &
   (
-    | { readonly text: string }
     | {
+        readonly text: string;
+
+        // how long the answer stays open once its words have come
+        readonly holdMs?: number;
+      }
+    | {
+        // the words the model writes before the call, in the same answer
+        readonly sayFirst?: string;
         readonly toolUse: {
           readonly name: string;
 
@@ -39,7 +47,14 @@ export interface FollowedEvent {
   readonly note: string | null;
 }
 
+// off, the stand-in tool server refuses every request; changed, it lists other tools than at first
+export type ToolServerState = 'on' | 'off' | 'changed';
+
 // the model that answers nixie: the provider's own, or the script of a check
 export type ModelKind = 'real' | 'scripted';
 
 export type RouteHandler = (request: Request) => Response | Promise<Response>;
+
+// What the stand-in for a provider's sign-in says: nobody typed the code, someone did, or the
+// provider ended the sign-in.
+export type SignInState = 'waiting' | 'approved' | 'ended';

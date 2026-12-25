@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/moments",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the stretches of a conversation that the assistant keeps under a title, with a note and reflections",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/search": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*"
+  }
+}

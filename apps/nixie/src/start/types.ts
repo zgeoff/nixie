@@ -1,6 +1,7 @@
-import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
+import type { Harness, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
+import type { LiveFeeds } from '@heynixie/http-surface';
 import type {
   Actor,
   AnyScope,
@@ -15,6 +16,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
+import type { PageReader } from '@heynixie/page-text';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
@@ -64,12 +66,12 @@ export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> 
   readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
-// What a one-time import carries over into the task it creates next.
+// What a one-time import carries over into the task or the repeating reminder it sets next.
 interface CarriedTask {
   // The time its wait counts from, so a time the import was running through still comes once.
   readonly afterMs: number;
 
-  // The ID it takes, or null to make one.
+  // The ID the task takes, or null to make one.
   readonly taskID: string | null;
 }
 
@@ -77,6 +79,12 @@ interface CarriedTask {
 export interface NixieScripts {
   readonly runtime: NixieRuntime;
   readonly process: ScriptProcess;
+}
+
+// What reads the text of a page, and the runtime of its sandbox.
+export interface NixiePages {
+  readonly runtime: NixieRuntime;
+  readonly reader: PageReader;
 }
 
 export interface NixieHostDeps {
@@ -96,7 +104,7 @@ export interface NixieHostDeps {
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
 
-  // What a one-time import carries over into each task it creates. A running start leaves it out.
+  // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
   // The time nixie was off before this start. Left out, it was not off for long.
@@ -108,13 +116,19 @@ export interface NixieHostDeps {
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
 
+  // Where the pages of the web are read. Left out, every fetch refuses and says so.
+  readonly pages?: NixiePages;
+
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
 
-  // Gets each step of every thread's running turn, such as the previews the served live stream
-  // carries. Left out, nobody watches.
-  readonly onUpdate?: WriteUpdate;
+  // The open pages of the web client, which get each step of the conversation's running turn and the
+  // working line, and say when one was last on screen. Left out, nobody watches.
+  readonly live?: Pick<
+    LiveFeeds,
+    'watchers' | 'previewsFor' | 'readLastShownAtMs' | 'writeTurnPreview'
+  >;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
@@ -126,6 +140,9 @@ export interface NixieHostDeps {
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
+
+  // Makes that network. Left out, it is the one that finds each address as the machine does.
+  readonly openNetwork?: (settings: NetworkSettings) => Network;
 
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.

@@ -45,9 +45,6 @@ export interface TaskTool {
   readonly canRun: boolean;
 }
 
-// The kind of question the assistant lists.
-export type QuestionFamily = 'action' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
-
 // unpriced: a dollar-limited run's request that the prices couldn't cover, or whose answer did not
 // say what it used.
 export type LimitMeter = 'turns' | 'dollars' | 'unpriced';
@@ -56,18 +53,16 @@ export type LimitMeter = 'turns' | 'dollars' | 'unpriced';
 // sealed events.
 export interface TaskItemRow {
   task_id: string;
-  created_event_id: string;
+
+  // The event that made or last changed it, which holds its name, its brief and what it waits for.
+  definition_event_id: string;
+
+  // All else it was given, as JSON.
+  definition: string;
   is_ongoing: 0 | 1;
 
-  // The actions the task was given and where each came from, as JSON, or null for all that a task
-  // may hold.
-  actions: string | null;
-  has_persona: 0 | 1;
-  has_memory: 0 | 1;
-
-  // The limits it asked for. Each null meter takes the user's default as a run opens.
-  limit_turns: number | null;
-  limit_dollars: number | null;
+  // The one thread of an ongoing task, or null for a task that opens a thread at each start.
+  thread_id: string | null;
   created_at_ms: number;
 
   // The event that says the task ends itself with this turn, or null.
@@ -87,6 +82,11 @@ export interface TaskRunRow {
   run_id: string;
   task_id: string;
   thread_id: string;
+
+  // What the task was given as the run opened. A one-off works by it to the end, and an ongoing task by
+  // what the task has now.
+  definition_event_id: string;
+  definition: string;
   state: 'open' | RunOutcome;
   limit_turns: number | null;
   limit_dollars: number | null;
@@ -96,7 +96,26 @@ export interface TaskRunRow {
   // The meter the run reached, or null while each has room.
   limit_meter: RunMeter | null;
   reply_event_id: string | null;
+
+  // The event that says why it failed, or null.
+  failure_event_id: string | null;
   opened_seq: number;
+  opened_at_ms: number;
+  ended_at_ms: number | null;
+
+  // When it last opened, sent a request, replied, asked or ended.
+  last_active_at_ms: number;
+
+  // The trigger that started it, or null for a message or the task's own making, with when that was due
+  // and whether it came late.
+  started_on: string | null;
+  due_at_ms: number | null;
+  is_late: 0 | 1;
+
+  // 1 while it works no turn and waits for something of its own.
+
+  // 1 once an answer came to it past the limit on wakes, until something wakes it.
+  has_unheard: 0 | 1;
 
   // 1 once what the model read on the run's thread was erased, after the thread ended.
   is_transcript_erased: 0 | 1;
@@ -107,19 +126,92 @@ export type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
 
 type RunOutcome = 'done' | 'failed' | 'stopped';
 
-// no-price: the run has a dollar limit, and its model has no price to count with.
-export type RunMeter = LimitMeter | 'no-price';
+// no-price: the run has a dollar limit, and its model has no price to count with. limits-damaged: the
+// user's stored limits can't be read.
+export type RunMeter = LimitMeter | 'no-price' | 'limits-damaged';
 
 // What the user must do to let a task go on, as a text says it.
 export interface OwnerClauses {
   readonly raises: string;
   readonly chooses: string;
+  readonly sets: string;
   readonly must: string;
+}
+
+// A start that tasks let go: what the task waits for came while it was held, or worked.
+interface TaskSkippedRow {
+  event_id: string;
+  task_id: string;
+  wait_id: string;
+  at_ms: number;
+  reason: 'held' | 'working';
+}
+
+// Each wait a task has had, so its late times still show once the wait is over.
+interface TaskWaitRow {
+  wait_id: string;
+  task_id: string;
+}
+
+// An open question of a run. asked is a task's ID, or the thread that hears reports.
+export interface TaskAskRow {
+  run_id: string;
+  task_id: string;
+  asked: string;
+
+  // JSON: the key that each message with the question was delivered under, the oldest first.
+  message_keys: string;
+  since_ms: number;
+}
+
+// A message that a task's next start reads.
+export interface TaskKeptRow {
+  event_id: string;
+  seq: number;
+  task_id: string;
+  from_task_id: string | null;
+  sent_by: 'task' | 'thread' | 'user';
+
+  // null for the user.
+  from_thread_id: string | null;
+  actor_id: string;
+  action_id: string;
+  at_ms: number;
+}
+
+interface TaskUnwokenRow {
+  message_id: string;
+  event_id: string;
+  task_id: string;
+}
+
+export interface TaskChangeRow {
+  change_id: string;
+  seq: number;
+  task_id: string;
+  kind: 'scheduled' | 'changed' | 'removed';
+  actor_id: string;
+  at_ms: number;
+
+  // Whether a trigger started the task before or after it.
+  is_on_trigger: 0 | 1;
+
+  // The task's definition with it, and before it, which is null for a new task.
+  definition_event_id: string;
+  before_event_id: string | null;
+  before_definition: string | null;
+  is_undone: 0 | 1;
 }
 
 export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
   tasks_tasks: TaskItemRow;
   tasks_runs: TaskRunRow;
+  tasks_skipped: TaskSkippedRow;
+  tasks_waits: TaskWaitRow;
+  tasks_asks: TaskAskRow;
+  tasks_kept: TaskKeptRow;
+  tasks_unwoken: TaskUnwokenRow;
+  tasks_changes: TaskChangeRow;
 }
 
 export interface TasksScope {

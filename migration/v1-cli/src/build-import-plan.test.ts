@@ -65,14 +65,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   });
 
   const listAssistantReminders = () =>
-    nixie.host
-      .capability(nixie.actors.assistant, ['reminders.list'])
-      .act('reminders.list', { include: 'all' });
+    nixie.host.capability(nixie.actors.assistant, ['reminders.list']).act('reminders.list', {});
 
   type AssistantReminderID = Extract<
     Awaited<ReturnType<typeof listAssistantReminders>>,
     { kind: 'done' }
-  >['value'][number]['reminderID'];
+  >['value']['reminders'][number]['reminderID'];
 
   return {
     fixture: copy.fixture,
@@ -92,13 +90,26 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.owner, ['reminders.set'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('reminders.set', { text, dueAtMs }),
+        .act('reminders.set', { name: 'Garden', note: text, when: { at: dueAtMs } }),
     setPrices: () =>
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
+    readSearchAllowances: async () => {
+      const read = await nixie.you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+    },
+    listPlaces: () =>
+      nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
+    markPlace: (place: string) =>
+      nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
+    listServers: () =>
+      nixie.host.capability(nixie.actors.owner, ['mcp.list-servers']).act('mcp.list-servers', {}),
     listTasks: () =>
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
@@ -136,6 +147,15 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
     },
+    readMoment: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      invariant(subject !== null, `no imported moment ${shortID}`);
+
+      return nixie.host
+        .capability(nixie.actors.owner, ['moments.read'])
+        .actByName('moments.read', { momentID: subject.id, include: 'all' });
+    },
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
@@ -143,9 +163,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         })
         .act('conversation.read', {}),
     listReminders: () =>
-      nixie.host
-        .capability(nixie.actors.owner, ['reminders.list'])
-        .act('reminders.list', { include: 'all' }),
+      nixie.host.capability(nixie.actors.owner, ['reminders.list']).act('reminders.list', {}),
     listAssistantReminders,
     post: (text: string) =>
       nixie.host
@@ -153,10 +171,10 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
-    rescheduleAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
+    editAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
       nixie.host
-        .capability(nixie.actors.assistant, ['reminders.reschedule'])
-        .act('reminders.reschedule', { reminderID, dueAtMs }),
+        .capability(nixie.actors.assistant, ['reminders.edit'])
+        .act('reminders.edit', { reminderID, when: { at: dueAtMs } }),
     approveAsOwner: async (actionID: string) => {
       const owner = nixie.host.capability(nixie.actors.owner, [
         'kernel.questions',
@@ -251,7 +269,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     rememberAsOwner: async (text: string) => {
       const written = await nixie.host
         .capability(nixie.actors.owner, ['memory.remember'])
-        .act('memory.remember', { text, subject: 'owner' });
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        });
 
       invariant(written.kind === 'done', () => `the memory write ended ${written.kind}`);
 
@@ -274,19 +298,31 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner' }),
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        }),
     rememberTopicAsAssistant: (text: string, topic: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner', topic }),
+        .act('memory.remember', {
+          gist: 'a note',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+          topic,
+        }),
     setReminderAsAssistant: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('reminders.set', { text, dueAtMs }),
+        .act('reminders.set', { name: 'Garden', note: text, when: { at: dueAtMs } }),
     readTimeAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['time.now'], {
@@ -319,11 +355,56 @@ test('it writes the starter rules first, then converts the models, the task sche
 
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
     'starter rules',
+    'reminders',
     'models',
+    'spending',
     'tasks',
     'rules',
+    'mcp',
     'definitions',
   ]);
+});
+
+test('it brings a v1 tool server with your description of it, which then waits for you to sign in', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.servers).toStrictEqual([{ name: 'orchard', about: 'Counts the trees.' }]);
+
+  const listed = await ctx.listServers();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      servers: [
+        {
+          name: 'orchard',
+          about: 'Counts the trees.',
+          url: 'https://orchard.example/mcp',
+          access: 'needs-sign-in',
+          signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
+          tools: null,
+        },
+      ],
+    },
+  });
+});
+
+test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+  ]);
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect({
+    allowances: await ctx.readSearchAllowances(),
+    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+  }).toStrictEqual({
+    allowances: { day: 2.5, week: null, month: 50 },
+    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  });
 });
 
 test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
@@ -358,6 +439,41 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
+  const ctx = await setupTest();
+
+  const kept = ctx.fixture.moment;
+
+  const read = await ctx.readMoment(kept.shortID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      momentID: kept.momentID,
+      title: kept.title,
+      isTitleYours: false,
+      version: 3,
+      state: 'active',
+      threadID: 'conversation',
+      note: { text: kept.note },
+      reflections: [kept.reflection],
+      recordCount: 4,
+      entries: [
+        { who: 'user', text: 'SYNTH-alpha' },
+        { who: 'user', text: null },
+        {
+          name: kept.toolUse.tool,
+          outcome: 'done',
+          input: JSON.stringify(kept.toolUse.input),
+          result: JSON.stringify(kept.toolUse.result),
+        },
+        { who: 'assistant', text: 'Here is the meter log.' },
+      ],
+      next: null,
+    },
+  });
 });
 
 test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {
@@ -428,9 +544,61 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
       { state: 'present', text: 'Here is the meter log.' },
       {
         state: 'present',
-        text: 'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
+        text: 'Reminder: Overdue call\nName: Overdue call\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
       },
     ],
+  });
+});
+
+test('it goes on with a v1 repeat from the last time v1 handled, so the time it missed comes once and says how late', async () => {
+  const ctx = await setupTest({
+    rules: [],
+    toolEffects: null,
+    repeats: [
+      {
+        reminderID: 'aaaaaaaa-0000-4000-8000-000000000081',
+        shortID: 'rp1',
+        name: 'Ferns',
+        note: 'Water the ferns',
+        schedule: { repeat: { frequency: 'daily', at: ['16:00'] }, zone: 'owner', catchUp: 'once' },
+        setAtMs: Date.parse('2026-02-27T00:00:00Z'),
+        firedAt: ['2026-03-01T05:00:01Z'],
+
+        // 16:00 on 1 March in Sydney. The import runs at 23:00 on 2 March.
+        after: '2026-03-01T05:00:00Z',
+        hold: null,
+      },
+    ],
+  });
+
+  const texts = await waitFor(async () => {
+    const read = await ctx.readConversation();
+
+    invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
+
+    const ferns = read.value.flatMap((message) =>
+      message.state === 'present' && message.text.includes('ferns') ? [message.text] : [],
+    );
+
+    expect(ferns).not.toBeEmpty();
+
+    return ferns;
+  });
+
+  const listed = await ctx.listReminders();
+
+  invariant(listed.kind === 'done', 'the reminders list');
+
+  expect({
+    texts,
+    next: listed.value.reminders
+      .filter((reminder) => reminder.name === 'Ferns')
+      .map((reminder) => reminder.nextAtMs),
+  }).toStrictEqual({
+    texts: [
+      'Reminder: Water the ferns\nName: Ferns\nIt was set for Mon 2 Mar, 16:00, Sydney, and came 7 h late.',
+    ],
+    next: [Date.parse('2026-03-03T05:00:00Z')],
   });
 });
 
@@ -475,7 +643,7 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
   expect({
     texts: read.map((message) => (message.state === 'present' ? message.text : null)),
     tasks: tasks.value.tasks.map((task) => String(task.taskID)),
-    scheduled: reminders.value
+    scheduled: reminders.value.reminders
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
   }).toStrictEqual({
@@ -483,8 +651,8 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
       'SYNTH-alpha',
       null,
       'Here is the meter log.',
-      'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
-      'Check the meter again',
+      'Reminder: Overdue call\nName: Overdue call\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
+      'Reminder: Check the meter again\nName: Garden\nIt was set for Mon 2 Mar, 23:01, Sydney.',
     ],
     tasks: ['meterrun01'],
     scheduled: ['aaaaaaaa-0000-4000-8000-000000000072'],
@@ -518,7 +686,7 @@ test('it keeps a future v1 reminder scheduled', async () => {
   invariant(listed.kind === 'done', () => `no reminders: ${JSON.stringify(listed)}`);
 
   expect(
-    listed.value
+    listed.value.reminders
       .filter((reminder) => reminder.state === 'scheduled')
       .map((reminder) => String(reminder.reminderID)),
   ).toStrictEqual(['aaaaaaaa-0000-4000-8000-000000000072']);
@@ -539,8 +707,8 @@ test('it lists every imported reminder for both the assistant and the owner, the
   invariant(assistant.kind === 'done', () => `no assistant list: ${JSON.stringify(assistant)}`);
 
   expect({
-    owner: owner.value.map((reminder) => String(reminder.reminderID)).toSorted(),
-    assistant: assistant.value.map((reminder) => String(reminder.reminderID)).toSorted(),
+    owner: owner.value.reminders.map((reminder) => String(reminder.reminderID)).toSorted(),
+    assistant: assistant.value.reminders.map((reminder) => String(reminder.reminderID)).toSorted(),
   }).toStrictEqual({
     owner: ['aaaaaaaa-0000-4000-8000-000000000071', 'aaaaaaaa-0000-4000-8000-000000000072'],
     assistant: ['aaaaaaaa-0000-4000-8000-000000000071', 'aaaaaaaa-0000-4000-8000-000000000072'],
@@ -567,7 +735,7 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
 
   invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
 
-  const moved = listed.value.find(
+  const moved = listed.value.reminders.find(
     (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
   );
 
@@ -575,7 +743,7 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
 
   const dueAtMs = Date.parse('2026-03-05T08:00:00Z');
 
-  const asked = await ctx.rescheduleAsAssistant(moved.reminderID, dueAtMs);
+  const asked = await ctx.editAsAssistant(moved.reminderID, dueAtMs);
 
   invariant(asked.kind === 'asked', () => `the reschedule was not asked: ${JSON.stringify(asked)}`);
 
@@ -586,13 +754,13 @@ test("it asks before the assistant reschedules the reminder v1 moved in, as v1's
   invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
 
   expect(
-    owner.value.find(
+    owner.value.reminders.find(
       (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    )?.dueAtMs,
+    )?.nextAtMs,
   ).toBe(dueAtMs);
 });
 
-test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask on schedules did, and the owner lists it cancelled once approved", async () => {
+test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask on schedules did, and the owner no longer lists it once approved", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.reminders).toContainEqual({
@@ -612,7 +780,7 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
 
   invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
 
-  const moved = listed.value.find(
+  const moved = listed.value.reminders.find(
     (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
   );
 
@@ -629,10 +797,10 @@ test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask
   invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
 
   expect(
-    owner.value.find(
+    owner.value.reminders.find(
       (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    )?.state,
-  ).toBe('cancelled');
+    ),
+  ).toBeUndefined();
 });
 
 test("it cancels a reminder of the assistant without asking once v1's ask on schedules is retired, and its record says that a cancel cannot be undone", async () => {
@@ -648,7 +816,7 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
   const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
 
-  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+  invariant(set.kind === 'done', 'the reminder is set');
 
   const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
   const activity = await ctx.readNewestActivity();
@@ -661,10 +829,10 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
     cancelled,
     reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
   }).toMatchObject({
-    cancelled: { kind: 'done', value: { kind: 'cancelled' } },
+    cancelled: { kind: 'done', value: { reminderID: set.value.reminderID } },
     reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
+      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
     ],
   });
 });
@@ -778,7 +946,7 @@ test.each([
 
     const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
 
-    invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder is set');
+    invariant(set.kind === 'done', 'the reminder is set');
 
     const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
 
@@ -917,12 +1085,7 @@ test('it says when the converted task runs, and accounts each task, reminder and
         },
       ],
       pending: [],
-      unrepresentable: [
-        {
-          what: 'when a v1 task reports',
-          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
-        },
-      ],
+      unrepresentable: [],
     },
     accounts: expect.arrayContaining([
       {
@@ -1187,14 +1350,33 @@ test.each([
     'an allow on schedules keeps every tool that only schedules, and leaves out the ones that create or stop a task, which do more than schedule',
     'allow' as const,
     'schedule',
-    ['reminders.cancel', 'reminders.set'],
+    ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
-  ['a deny on policy_widen holds tasks.create', 'deny' as const, 'policy_widen', ['tasks.create']],
+  [
+    'a deny on policy_widen holds a proposal of places and tasks.create',
+    'deny' as const,
+    'policy_widen',
+    ['places.propose', 'tasks.create', 'tasks.change'],
+  ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
     'deny' as const,
     'memory_write',
-    ['memory.edit', 'memory.pin', 'memory.remember', 'memory.retire', 'memory.restore'],
+    [
+      'memory.edit',
+      'memory.pin',
+      'memory.remember',
+      'memory.retire',
+      'memory.move-topic',
+      'moments.edit',
+      'moments.keep',
+      'moments.link',
+      'moments.retire',
+      'moments.reflect',
+      'moments.restore',
+      'memory.restore',
+      'moments.unlink',
+    ],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1203,8 +1385,11 @@ test.each([
     [
       'code.send-file',
       'notebook.edit',
+      'notebook.edit-checklist',
       'notebook.link',
       'notebook.retire',
+      'notebook.unlink',
+      'notebook.restore',
       'notebook.write',
       'kernel.withdraw',
       'rules.propose-mandate',
@@ -1216,6 +1401,7 @@ test.each([
       'tasks.send',
       'tasks.create',
       'skills.restore',
+      'tasks.change',
     ],
   ],
   [
@@ -1224,10 +1410,16 @@ test.each([
     'read',
     [
       'files.look',
+      'memory.list-unused',
       'memory.recall',
+      'moments.find',
+      'moments.read',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
+      'places.list',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1235,6 +1427,8 @@ test.each([
       'tasks.list',
       'time.now',
       'notebook.list',
+      'tasks.read',
+      'tasks.runs',
     ],
   ],
   [
@@ -1243,10 +1437,16 @@ test.each([
     'read',
     [
       'files.look',
+      'memory.list-unused',
       'memory.recall',
+      'moments.find',
+      'moments.read',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
+      'places.list',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1455,29 +1655,53 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
+test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
 
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
 
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
+  expect(conversion).toMatchObject({
+    changes: [],
+    matchesNothing: [{ v1RuleID: 'coarse' }],
+    refusals: [],
+  });
+});
+
+test('#convertV1Rules turns a deny on fetch into one on the page fetch, the web search and questions about a recording', () => {
+  const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
+
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
+
+  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+    {
+      kind: 'write',
+      body: {
+        name: 'no-web',
+        ruling: 'deny',
+        actors: ['assistant'],
+        effects: ['recordings.ask', 'web.fetch', 'web.search'],
+      },
+    },
+  ]);
+});
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1493,7 +1717,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
   expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
 });
 
-test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
+test("it maps v1's note history and listening tools, by their v1 names and their SDK names, to the task tools of this release", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
     buildListedNixie().built.assistant.listTaskTools(),
@@ -1502,7 +1726,12 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   expect({
     v1Name: renames['notebook.read_history'],
     sdkName: renames['notebook_read_history'],
-  }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
+    listening: [renames['audio.listen'], renames['audio_listen']],
+  }).toStrictEqual({
+    v1Name: 'notebook_versions',
+    sdkName: 'notebook_versions',
+    listening: ['recordings_ask', 'recordings_ask'],
+  });
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
@@ -1555,11 +1784,13 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'backups.read',
     'backups.stage',
     'code.forget',
+    'code.read-sent',
     'conversation.forget',
     'conversation.post',
     'conversation.read',
     'conversation.retry',
     'conversation.start-fresh',
+    'conversation.stop',
     'devices.enrol',
     'devices.issue-code',
     'devices.issue-operator-code',
@@ -1577,8 +1808,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.open',
     'files.upload',
     'health.read',
-    'instructions.change',
+    'instructions.edit',
+    'instructions.list',
     'instructions.read',
+    'instructions.versions',
     'kernel.activity',
     'kernel.actors',
     'kernel.answer',
@@ -1590,18 +1823,47 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mcp.connect',
+    'mcp.disconnect',
+    'mcp.find-sign-in',
+    'mcp.list-servers',
+    'mcp.sign-in',
     'memory.context',
     'memory.forget',
+    'memory.list',
+    'memory.list-citing',
     'memory.notices',
+    'memory.read-versions',
     'memory.undo',
     'models.choose',
     'models.connect',
+    'models.context',
     'models.disconnect',
     'models.keep-copies',
+    'models.list-for-tasks',
     'models.read',
     'models.read-copies',
     'models.read-copy',
     'models.read-sign-in',
+    'models.set-model',
+    'moments.forget',
+    'moments.list-holding',
+    'moments.note',
+    'moments.remove-reflection',
+    'notebook.list-linking',
+    'notebook.open-private',
+    'notifications.change-settings',
+    'notifications.push',
+    'notifications.read',
+    'notifications.turn-off',
+    'notifications.turn-on',
+    'places.lift-block',
+    'places.mark',
+    'places.rename',
+    'recordings.change',
+    'recordings.connect',
+    'recordings.disconnect',
+    'recordings.read',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
@@ -1609,18 +1871,30 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'rules.history',
     'rules.list',
     'rules.suggest',
+    'rules.take-back-task',
     'rules.test',
     'scripts.result',
     'scripts.run',
     'scripts.stop',
     'secrets.reveal',
     'skills.list',
+    'skills.notices',
+    'skills.open',
+    'skills.switch',
+    'skills.undo',
+    'spending.list-charges',
+    'spending.read',
+    'spending.set-allowance',
+    'spending.show-in',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',
+    'tasks.notices',
     'tasks.post',
     'tasks.raise-limits',
+    'tasks.read-unwoken',
     'tasks.set-limits',
+    'tasks.undo',
     'threads.list-waits',
     'threads.read',
     'threads.read-restored',
@@ -1630,6 +1904,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
+    'web.connect',
+    'web.connection',
+    'web.disconnect',
   ]);
 });
 
@@ -1654,6 +1931,7 @@ test('it keeps the converted quiet-time task waiting while you talk, and runs it
     },
     {
       text: 'Meter read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
   );
@@ -1827,5 +2105,40 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   expect(remembered).toMatchObject({
     kind: 'denied',
     reason: { text: expect.stringContaining('the rule no-health refuses memory.remember') },
+  });
+});
+
+test('it brings in each place that a v1 rule blocked, and writes no rule that denies everything', async () => {
+  const ctx = await setupTest({
+    rules: [
+      { id: 'place-blocked', outcome: 'deny', destinations: ['shop.example', '*@ads.example'] },
+    ],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const listed = await ctx.listPlaces();
+  const marked = await ctx.markPlace('www.shop.example');
+  const readTime = await ctx.readTimeAsAssistant();
+
+  expect({
+    conversion: ctx.outcome.manifest.conversions['rules'],
+    listed,
+    marked,
+    readTime: readTime.kind,
+  }).toMatchObject({
+    conversion: { applied: [], pending: [], unrepresentable: [] },
+    listed: {
+      kind: 'done',
+      value: {
+        places: expect.toIncludeSameMembers([
+          expect.objectContaining({ place: 'shop.example', level: 'blocked' }),
+          expect.objectContaining({ place: '@ads.example', level: 'blocked' }),
+        ]),
+      },
+    },
+    marked: { kind: 'refused', refusal: { kind: 'blocked' } },
+    readTime: 'done',
   });
 });

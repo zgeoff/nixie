@@ -5,12 +5,14 @@
   "description": "what the assistant remembers, and the context it reads from it",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/search": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@heynixie/versions": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@heynixie/events": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

@@ -23,6 +23,7 @@ test('it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly 
       data: { address: 's3:garden/data', password: 'data-word' },
       keys: { address: 's3:garden/keys', password: 'key-word' },
       retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+      pollMs: 60_000,
       storageEnv: { AWS_ACCESS_KEY_ID: 'garden' },
     },
   });
@@ -65,3 +66,17 @@ test('it refuses a count that is no whole number, without the value', () => {
     ],
   });
 });
+
+test.each(['0', '6e1', '1.5', ' 60', '-60', '100000'])(
+  'it refuses to let the loop wait %j seconds',
+  (seconds) => {
+    const read = readJobSettings({ NIXIE_BACKUP_POLL_SECONDS: seconds });
+
+    expect(read).toStrictEqual({
+      kind: 'refused',
+      lines: [
+        'refused bad-setting: NIXIE_BACKUP_POLL_SECONDS must be how many seconds the loop waits, such as 60',
+      ],
+    });
+  },
+);

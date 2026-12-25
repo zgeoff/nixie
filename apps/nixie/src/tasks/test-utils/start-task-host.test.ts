@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startTaskHost } from './start-task-host.ts';
 
 type TaskHost = Awaited<ReturnType<typeof startTaskHost>>;
@@ -27,6 +28,29 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
     ),
     task: expect.objectContaining({ state: 'done', report: 'The steel one is quieter.' }),
   });
+});
+
+test('it names the thread of the task that a report in the conversation came from', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') },
+    { text: 'Get the steel one.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Compare kettles', brief: 'Compare two kettles.' });
+  const read = await ctx.act('conversation.read', {});
+
+  expect(read).toStrictEqual([
+    expect.objectContaining({
+      author: {
+        kind: 'sender',
+        sender: 'tasks',
+        threadID: expect.toStartWith(`tasks/${taskID}`),
+      },
+    }),
+    expect.objectContaining({ author: { kind: 'sender', sender: 'assistant' } }),
+  ]);
 });
 
 test('it returns the same task for the same name and brief, and refuses the name with another brief until it ends', async () => {
@@ -79,7 +103,7 @@ test('it names each part of a repeat that it did not change, and sets the time a
     tools: ['yard_plant'],
     firstAtMs: ctx.startMs + 7_200_000,
     sentence:
-      'This task was already there, and this call did not change whether it is ongoing, its tools, its limit of turns, its dollar limit or whether it reads the memory. To change that, stop the task with tasks_stop, then create it again.',
+      'This task was already there, and this call did not change whether it is ongoing, its tools, whether it reads the memory, its limit of turns or its dollar limit. To change what a task was given, use tasks_change.',
   });
 });
 
@@ -102,9 +126,6 @@ test('it refuses a repeat with no when as a task that is already open', async ()
 
   const kept = 'This task was already there, and it goes on as it was.';
 
-  const capped =
-    'This task was already there, and this call did not change its dollar limit. To change that, stop the task with tasks_stop, then create it again.';
-
   expect({ same, less, more }).toStrictEqual({
     same: {
       kind: 'refused',
@@ -121,7 +142,12 @@ test('it refuses a repeat with no when as a task that is already open', async ()
     more: {
       kind: 'refused',
       actionID: expect.any(String),
-      refusal: { kind: 'already-open', taskID, sentence: capped },
+      refusal: {
+        kind: 'already-open',
+        taskID,
+        sentence:
+          'This task was already there, and this call did not change its dollar limit. To change what a task was given, use tasks_change.',
+      },
       sentence: 'This task was already there, so nothing was created.',
     },
   });
@@ -358,7 +384,13 @@ test('it gives each firing of a one-off a clean thread, with its brief first', a
     task: await ctx.readTask(taskID),
   }).toStrictEqual({
     requests: 2,
-    inputs: [expect.stringContaining('Sow peas.'), expect.any(String)],
+    inputs: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining(
+        'The start before this one was at 2027-03-02T19:00:00+00:00 (Tuesday). This start is at 2027-03-03T19:00:00+00:00 (Wednesday).',
+      ),
+      expect.any(String),
+    ],
     task: expect.objectContaining({
       state: 'waiting',
       report: 'Sown two rows.',
@@ -422,6 +454,7 @@ test('it starts a one-off at each later time of its repeat, though a run of it s
     requests: 4,
     inputs: [
       expect.stringContaining('Sow peas.'),
+      expect.stringContaining('The start before this one was at 2027-03-03T19:00:00+00:00'),
       expect.stringContaining('2027-03-04T19:00:00+00:00'),
     ],
     task: expect.objectContaining({ state: 'waiting', report: 'Sown three rows.' }),
@@ -467,6 +500,7 @@ test('it keeps the time that comes while a run of a one-off waits for your answe
     after: 4,
     inputs: [
       expect.stringContaining('Sow peas.'),
+      expect.stringContaining('The start before this one was at 2027-03-02T19:00:00+00:00'),
       expect.stringContaining('2027-03-02T20:00:00+00:00'),
     ],
     task: expect.objectContaining({ state: 'waiting', report: 'Sown two rows.' }),
@@ -492,7 +526,9 @@ test('it keeps one thread for an ongoing task, with what its earlier runs said',
   expect(last?.messages.map((message) => message.role)).toStrictEqual([
     'user',
     'user',
+    'user',
     'assistant',
+    'user',
     'user',
   ]);
 });
@@ -702,7 +738,11 @@ test.each([
     const early = await ctx.attempt('tasks.raise-limits', { taskID, ...row.raise });
 
     ctx.script(
-      { text: 'Sown.', when: ctx.isFor('Sow') },
+      {
+        text: 'Sown.',
+        usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+        when: ctx.isFor('Sow'),
+      },
       { text: 'Good.', when: ctx.isForConversation },
     );
 
@@ -772,7 +812,11 @@ test('it holds a run with a dollar limit at an answer that has no price, says so
   ctx.prices.dollarsEach = 0.1;
 
   ctx.script(
-    { text: 'Sown.', when: ctx.isFor('Sow') },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
@@ -974,7 +1018,11 @@ test('it holds a run with a dollar limit whose model has no price, says so, and 
   ctx.prices.dollarsEach = 0.1;
 
   ctx.script(
-    { text: 'Sown.', when: ctx.isFor('Sow') },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
@@ -1018,7 +1066,11 @@ test('it starts an ongoing task at its next time after you forgot the message th
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Kept.', when: ctx.isFor('Keeper') },
+    {
+      text: 'Kept.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Keeper'),
+    },
   );
 
   const helper = await ctx.createTask({ name: 'Helper', brief: 'Tell the keeper.' });
@@ -1123,7 +1175,7 @@ test('it keeps a run open while its question waits, and goes on with the answer'
     told: ctx.readTaskInputs('Sow').at(-1),
     after: await ctx.readTask(taskID),
   }).toStrictEqual({
-    waiting: 'running',
+    waiting: 'waiting',
     told: expect.stringMatching(
       /\nYour call to yard_plant \(`act_\w+`\) is done\. Your human approved it at Tue 2 Mar, 18:00, London\.\n"planted peas"\n/u,
     ),
@@ -1338,7 +1390,7 @@ test('it brings the conversation a picture that came after the run ended, which 
   });
 });
 
-test('it offers one card for the rules of a task, and takes them back once the task ends', async () => {
+test('it opens one card by itself for the rules of a task, and takes them back once the task ends', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
@@ -1367,16 +1419,6 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const created = ctx.requests.at(-1)?.messages.at(-1);
 
   const [task] = await ctx.readTasks();
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
-
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
-    { text: 'I offered them.' },
-    { text: 'Thanks.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
-
   const cards = await ctx.readQuestions();
 
   await ctx.answer('approve');
@@ -1391,7 +1433,6 @@ test('it offers one card for the rules of a task, and takes them back once the t
 
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
-  const again = await ctx.attempt('rules.grant-task', { taskID: task?.taskID });
 
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
@@ -1399,56 +1440,19 @@ test('it offers one card for the rules of a task, and takes them back once the t
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
 
-  expect({ created, cards, asked, granted, again, left }).toStrictEqual({
+  expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
-        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
+        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it widens no access, it reaches no place outside nixie',
       ),
     }),
-    cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'assistant' })],
+    cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' })],
     asked: [],
     granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),
       expect.objectContaining({ body: added }),
     ]),
-    again: expect.objectContaining({
-      kind: 'refused',
-      refusal: expect.objectContaining({ code: 'nothing_to_change' }),
-    }),
     left: [expect.objectContaining({ body: own })],
-  });
-});
-
-test('it closes the other card for the rules of a task once one of two is approved', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: ['yard_plant'],
-  });
-
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
-
-  const offer = { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] };
-
-  ctx.script(offer, { text: 'I offered them.' }, offer, { text: 'I offered them again.' });
-
-  await ctx.post({ text: 'Let it.' });
-  await ctx.post({ text: 'Let it.' });
-
-  const before = await ctx.readQuestions();
-
-  ctx.script({ text: 'Thanks.' });
-
-  await ctx.answer('approve');
-
-  const after = await ctx.readQuestions();
-
-  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
-    before: ['rules.grant-task', 'rules.grant-task'],
-    after: [],
   });
 });
 
@@ -1461,16 +1465,6 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
     when: ctx.daily,
     actions: ['yard_plant'],
   });
-
-  const [task] = await ctx.readTasks();
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
-
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
-    { text: 'I offered them.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
 
   const [question] = await ctx.readQuestions();
 
@@ -1489,29 +1483,14 @@ test('it offers no rules for a task that was given everything a task may use', a
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
-  const taskID = await ctx.createTask(sow);
+  await ctx.createTask(sow);
+
   const again = await ctx.act('tasks.create', sow);
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+  const asked = await ctx.readQuestions();
 
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
-    { text: 'There is none to offer.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
-
-  expect({
-    again,
-    asked: await ctx.readQuestions(),
-    told: ctx.requests.at(-1)?.messages.at(-1),
-  }).toStrictEqual({
+  expect({ again, asked }).toStrictEqual({
     again: expect.objectContaining({ rules: null }),
     asked: [],
-    told: expect.objectContaining({
-      text: expect.stringContaining(
-        'No tool was named for that task that it can use now, so there is no rule to offer.',
-      ),
-    }),
   });
 });
 
@@ -1564,7 +1543,11 @@ test.each([
 
     await row.wake(ctx, taskID);
 
-    const inputs: unknown = ctx.readTaskInputs('Peas').slice(-3);
+    // A start on the clock says when it is, which a message from you doesn't.
+    const inputs: unknown = ctx
+      .readTaskInputs('Peas')
+      .filter((input) => !input.includes('This start is at'))
+      .slice(-3);
 
     expect({ before, inputs }).toStrictEqual({
       before: 2,
@@ -1757,7 +1740,7 @@ test('it goes on with an interrupted task when its next time comes', async () =>
   expect([ctx.countTaskRequests('Sow'), task.report]).toStrictEqual([2, 'Sown.']);
 });
 
-test('it ends a one-off whose only time came while you had it paused', async () => {
+test('it ends a one-off whose only time came while you had it paused, and tells you once, across a restart', async () => {
   const ctx = await startTaskHost();
 
   const taskID = await ctx.createTask({
@@ -1766,14 +1749,27 @@ test('it ends a one-off whose only time came while you had it paused', async () 
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
   });
 
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.pass(3_600_000);
+  await ctx.sleep(60_000);
   await ctx.pass(3_600_000);
 
   const task = await ctx.readTask(taskID);
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+  expect({
+    state: task.state,
+    requests: ctx.countTaskRequests('Sow'),
+    heard: ctx.requests.filter((request) => ctx.isForConversation(request)).length,
+    told: ctx.readConversationInput(),
+  }).toStrictEqual({
     state: 'skipped',
     requests: 0,
+    heard: 1,
+    told: expect.stringContaining(
+      'The task "Sow" ended, because its only start time passed while it was paused. If it should still run, create it again.',
+    ),
   });
 });
 
@@ -1806,7 +1802,7 @@ test('it tells you once that an ongoing task missed its only start while you had
   }).toStrictEqual({
     heard: 1,
     told: expect.stringContaining(
-      'The task "Sow" missed its only start time while it was held, so send it a message or set a new time to start it.',
+      'The task "Sow" missed its only start time while it was held. If it should still run, send it a message or set a new time.',
     ),
     state: 'waiting',
     problem:
@@ -2129,6 +2125,7 @@ test("it starts a task without a server's tool that has gone, and says so", asyn
     inputs: [
       expect.stringContaining('garden.dig is gone: its server no longer lists it.'),
       expect.stringContaining('Dig a bed.'),
+      expect.stringContaining('This is the first start'),
       expect.any(String),
     ],
     problem: 'garden.dig is gone: its server no longer lists it.',
@@ -2164,6 +2161,7 @@ test('it starts an ongoing task whose tool nixie no longer has, and says so', as
   expect(ctx.readTaskInputs('Peas')).toStrictEqual([
     expect.stringContaining('yard.plant is gone: nixie no longer has it.'),
     expect.stringContaining('Count peas.'),
+    expect.stringContaining('This is the first start'),
     expect.any(String),
   ]);
 });
@@ -2185,7 +2183,7 @@ test('it lists the questions of the conversation and of the tasks it started, an
   await ctx.act('tasks.create', { name: 'Beans', brief: 'Sow beans.' }, conversation);
 
   const listed = await ctx.act('tasks.questions', {}, conversation);
-  const skills = await ctx.act('tasks.questions', { family: 'skill' }, conversation);
+  const skills = await ctx.act('tasks.questions', { tool: 'skills_write' }, conversation);
 
   const elsewhere = await ctx.act('tasks.questions', {}, [
     { type: 'threads.thread', id: 'tasks/kale' },
@@ -2193,7 +2191,7 @@ test('it lists the questions of the conversation and of the tasks it started, an
 
   const waiting = {
     shortID: expect.any(String),
-    family: 'action',
+    tool: 'yard_plant',
     state: 'pending',
     lapsesAt: null,
     seen: 'not seen yet',
@@ -2384,10 +2382,9 @@ test('it erases the result of creating a task and of setting its time again once
     reason: 'the record of this action was forgotten',
   };
 
-  // The second create wrote nothing of the task, so its input stays.
   expect(results).toStrictEqual([
     { result, input: { kind: 'forgotten' }, card: null },
-    { result, input: { kind: 'present', value: sow }, card: null },
+    { result, input: { kind: 'forgotten' }, card: null },
   ]);
 });
 
@@ -2605,5 +2602,2287 @@ test('it leaves nothing of a turn that the user cut off by stopping the task', a
   expect({ working, stopped: await ctx.readTaskTranscripts() }).toStrictEqual({
     working: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
     stopped: [[]],
+  });
+});
+
+test('it holds a task that asks the conversation until the answer comes, and shows whom it waits for', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'I will ask.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const waiting = await ctx.readTask(taskID);
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.script({ text: 'Sown the green ones.', when: ctx.isFor('Sow') });
+
+  await ctx.haveAssistantCall('tasks_message', { to: shortID, text: 'The green ones.' });
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    waiting: { state: waiting.state, waitsFor: waiting.waitsFor, report: waiting.report },
+    heard: ctx.readTaskInputs('Sow').at(-1),
+    after: { state: after.state, waitsFor: after.waitsFor, report: after.report },
+  }).toStrictEqual({
+    waiting: {
+      state: 'waiting',
+      waitsFor: [{ kind: 'answer', what: 'the conversation', sinceMs: ctx.startMs }],
+      report: null,
+    },
+    heard: expect.stringContaining('The green ones.'),
+    after: { state: 'done', waitsFor: [], report: 'Sown the green ones.' },
+  });
+});
+
+test('it lets one task ask another, and shows each who waits', async () => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+
+    // The card keeps its run open, and so the question.
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Keeper') },
+    { text: 'Let me look.', when: ctx.isFor('Keeper') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+  const asker = await ctx.readTask(sow);
+  const asked = await ctx.readTask(keeper);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'It is dry.', wake: false } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'I told it.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Look again.' });
+
+  const after = await ctx.readTask(sow);
+
+  expect({
+    asker: asker.waitsFor,
+    asked: asked.waitedForBy,
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({
+    asker: [{ kind: 'answer', what: 'Keeper', sinceMs: ctx.startMs }],
+    asked: [{ taskID: sow, name: 'Sow' }],
+
+    // The answer woke the asker, although its sender asked for no wake.
+    after: { state: 'done', report: 'Sown.' },
+  });
+});
+
+test('it gives the last words of an ongoing task to the task that asked it', async () => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'It is dry.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const asker = await ctx.readTask(sow);
+  const asked = await ctx.readTask(keeper);
+
+  expect({
+    heard: ctx.readTaskInputs('Sow').slice(1),
+    asker: { state: asker.state, waitsFor: asker.waitsFor, report: asker.report },
+    waitedForBy: asked.waitedForBy,
+  }).toStrictEqual({
+    heard: [expect.stringContaining('Message from the task "Keeper":\n\nIt is dry.')],
+    asker: { state: 'done', waitsFor: [], report: 'Sown.' },
+    waitedForBy: [],
+  });
+});
+
+test('it gives the last words of a one-off to the task that asked it as it worked', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Counting.', when: ctx.isFor('Count'), gate: gate.promise });
+
+  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.' });
+  const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: countID, text: 'How many?', asks: true } }],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'Nine peas.', when: ctx.isFor('Count') },
+    { text: 'Sown nine.', when: ctx.isFor('Sow') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').slice(1), report: after.report }).toStrictEqual({
+    heard: [expect.stringContaining('Message from the task "Count":\n\nNine peas.')],
+    report: 'Sown nine.',
+  });
+});
+
+test('it gives the last words of a task that ends itself to the task that asked it', async () => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    {
+      toolUses: [{ name: 'tasks_end', input: { reason: 'The shed is sold.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'It is dry.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').slice(1), report: after.report }).toStrictEqual({
+    heard: [expect.stringContaining('Message from the task "Keeper":\n\nIt is dry.')],
+    report: 'Sown.',
+  });
+});
+
+test('it leaves a question open for the next run of an ongoing task when this one never read it', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+
+  const gate = Promise.withResolvers<void>();
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'Sow them.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'I sweep.', when: ctx.isFor('Keeper'), gate: gate.promise },
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Start.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const unread = await ctx.readTask(sow);
+
+  ctx.script(
+    { text: 'It is dry.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Go on.' });
+
+  const after = await ctx.readTask(sow);
+
+  expect({ unread: unread.waitsFor, after: after.waitsFor, report: after.report }).toStrictEqual({
+    unread: [{ kind: 'answer', what: 'Keeper', sinceMs: expect.any(Number) }],
+    after: [],
+    report: 'Sown.',
+  });
+});
+
+test.each([
+  {
+    title: 'is stopped',
+    end: 'tasks.stop',
+    heard: 'The task "Keeper" that you asked was stopped, so no answer will come.',
+  },
+  {
+    title: 'is forgotten',
+    end: 'tasks.forget',
+    heard: 'A task that you asked was removed, so no answer will come.',
+  },
+])('it tells a task that the one it asked $title, and wakes it', async (row) => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+
+    // The card keeps its run open, and so the question.
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Keeper') },
+    { text: 'Let me look.', when: ctx.isFor('Keeper') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  ctx.script({ text: 'Sown anyway.', when: ctx.isFor('Sow') });
+
+  await ctx.act(row.end, { taskID: keeper });
+
+  const after = await ctx.readTask(sow);
+
+  expect({
+    heard: ctx.readTaskInputs('Sow').at(-1),
+    state: after.state,
+    report: after.report,
+  }).toStrictEqual({
+    heard: expect.stringContaining(row.heard),
+    state: 'done',
+    report: 'Sown anyway.',
+  });
+});
+
+test('it tells a task that asked a repeating one-off once the run that heard it fails', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Counted.', when: ctx.isFor('Count'), gate: gate.promise });
+
+  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+  const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
+
+  await ctx.pass(3_600_000);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: countID, text: 'How many?', asks: true } }],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    {
+      fail: { error: 'invalid_request', detail: 'the peas rolled away' },
+      when: ctx.isFor('Count'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown anyway.', when: ctx.isFor('Sow') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').at(-1), state: after.state }).toStrictEqual({
+    heard: expect.stringContaining(
+      'The task "Count" that you asked failed, so no answer will come. Go on without it.',
+    ),
+    state: 'done',
+  });
+});
+
+test.each([
+  {
+    title: 'says nothing',
+    reply: { text: '' },
+    heard: 'The task "Keeper" that you asked finished without answering, so no answer will come.',
+  },
+  {
+    title: 'fails',
+    reply: { fail: { error: 'invalid_request', detail: 'the shed is locked' } } as const,
+    heard: 'The task "Keeper" that you asked failed, so no answer will come.',
+  },
+])('it tells a task that asked an ongoing one whose run $title', async (row) => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { ...row.reply, when: ctx.isFor('Keeper') },
+    { text: 'Sown anyway.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').at(-1), report: after.report }).toStrictEqual({
+    heard: expect.stringContaining(row.heard),
+    report: 'Sown anyway.',
+  });
+});
+
+test('it tells a task that asked once its question was forgotten before the asked run read it', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+
+  const gate = Promise.withResolvers<void>();
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'Sow them.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'I sweep.', when: ctx.isFor('Keeper'), gate: gate.promise },
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'Sown anyway.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Start.' });
+
+  const read = await ctx.act('threads.read', {
+    threadID: `tasks/${keeper}`,
+    include: ['others'],
+  });
+
+  const entry = z.looseObject({ messageID: z.string() });
+  const page = z.object({ entries: z.array(entry) });
+  const question = page.parse(read).entries.at(-1);
+
+  await ctx.act('kernel.forget', {
+    subject: { type: 'threads.message', id: question?.messageID },
+  });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(sow);
+
+  expect({ heard: ctx.readTaskInputs('Sow').at(-1), report: after.report }).toStrictEqual({
+    heard: expect.stringContaining(
+      'The task "Keeper" that you asked finished without answering, so no answer will come.',
+    ),
+    report: 'Sown anyway.',
+  });
+});
+
+test('it refuses a question that wakes nobody, and one to a task between its starts', async () => {
+  const ctx = await startTaskHost();
+  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+  const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
+
+  const sow = { to: countID, text: 'How many?', asks: true };
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { ...sow, wake: false } },
+        { name: 'tasks_message', input: sow },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Nobody hears me.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await ctx.readTask(taskID);
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Sow')(request));
+  const results = last?.messages.filter((message) => message.role === 'result');
+
+  expect({ results, state: task.state }).toStrictEqual({
+    results: [
+      expect.objectContaining({
+        isError: true,
+        text: expect.stringContaining('leave wake out when asks is true'),
+      }),
+      expect.objectContaining({ text: expect.stringContaining('not working now') }),
+    ],
+    state: 'done',
+  });
+});
+
+test('it says that an answer did not wake the task past the limit on wakes, until you write to it', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.', ongoing: true });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?', asks: true } },
+      ],
+      when: ctx.isFor('Peas'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Peas') },
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'The green ones.' } }],
+      when: ctx.isForConversation,
+    },
+    { text: 'Told it.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+
+  const unheard = await ctx.readTask(taskID);
+
+  ctx.script(
+    { text: 'Counted.', when: ctx.isFor('Peas') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    unheard: { problem: unheard.problem, state: unheard.state },
+    after: { problem: after.problem, report: after.report },
+  }).toStrictEqual({
+    unheard: {
+      problem:
+        'What it asked for came, but too many messages in a row had woken it, so it has not read that. Send it a message to let it go on.',
+      state: 'waiting',
+    },
+    after: { problem: null, report: 'Counted.' },
+  });
+});
+
+test('it starts a task for a letter it names, and lets a one-off wait for the next one partway', async () => {
+  const ctx = await startTaskHost();
+
+  const wait = { on: 'post.arrived', match: { box: 'red' } };
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters about the tiles.',
+    actions: ['post.arrived', 'triggers_set'],
+    when: wait,
+  });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: wait, until: '2027-03-03T18:00' } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for the next letter.', when: ctx.isFor('Tiles') },
+  );
+
+  await ctx.takeInLetter('blue', 'wren');
+
+  const blue = ctx.countTaskRequests('Tiles');
+
+  await ctx.takeInLetter('red', 'robin');
+
+  const waiting = await ctx.readTask(taskID);
+
+  ctx.script(
+    { text: 'The tiles are green.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.pass(15 * 60_000);
+
+  expect({
+    blue,
+    waiting: {
+      state: waiting.state,
+      report: waiting.report,
+      waitsFor: waiting.waitsFor,
+      words: waiting.startsWhen,
+    },
+    heard: ctx.readTaskInputs('Tiles').at(-1),
+    threads: await ctx.listTaskThreadIDs(),
+  }).toStrictEqual({
+    blue: 0,
+    waiting: {
+      state: 'waiting',
+      report: null,
+      waitsFor: [{ kind: 'trigger', what: 'something it set itself to wait for', sinceMs: null }],
+      words: 'A letter arrives.',
+    },
+
+    // The second letter went on with the run that waited for it, and started no other.
+    heard: expect.stringContaining('Letter from robin'),
+    threads: [expect.any(String)],
+  });
+});
+
+test('it refuses a trigger that nobody offers, and names those a task may wait for', async () => {
+  const ctx = await startTaskHost();
+
+  const refused = await ctx.attempt('tasks.create', {
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    actions: ['mail.arrived'],
+    when: { on: 'post.arrived', match: {} },
+  });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'unknown-tools',
+      unknown: ['mail.arrived'],
+      available: expect.arrayContaining(['post.arrived', 'time.at', 'yard_plant']),
+    },
+  });
+});
+
+test('it hears nothing of a letter it may wait for but was not given among its actions', async () => {
+  const ctx = await startTaskHost();
+
+  const refused = await ctx.attempt('tasks.create', {
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    actions: ['yard_plant'],
+    when: { on: 'post.arrived', match: {} },
+  });
+
+  expect(refused.kind).toBe('invalid');
+});
+
+test('it holds a task to the accounts it was given, whatever comes to another', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.accounts.push(
+    { type: 'post.box', id: 'red', name: 'Red box' },
+    { type: 'post.box', id: 'blue', name: 'Blue box' },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    accounts: ['Red box'],
+    when: { on: 'post.arrived', match: {} },
+  });
+
+  ctx.script({ text: 'Read.', when: ctx.isFor('Tiles') });
+
+  await ctx.takeInLetter('blue', 'wren');
+
+  const blue = ctx.countTaskRequests('Tiles');
+
+  await ctx.takeInLetter('red', 'robin');
+
+  const read = await ctx.act('tasks.read', { taskID });
+  const unknown = await ctx.attempt('tasks.change', { taskID, accounts: ['Green box'] });
+
+  expect({ blue, red: ctx.countTaskRequests('Tiles'), read, unknown }).toStrictEqual({
+    blue: 0,
+    red: 1,
+    read: expect.objectContaining({ accounts: ['Red box'] }),
+    unknown: expect.objectContaining({
+      refusal: {
+        kind: 'unknown-accounts',
+        unknown: ['Green box'],
+        accounts: ['Red box', 'Blue box'],
+      },
+    }),
+  });
+});
+
+test('it ends the run of an ongoing task that set itself a wait with no end, and starts it at its next time', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: ctx.isFor('Peas'),
+    },
+    { text: 'Counted one.', when: ctx.isFor('Peas') },
+    { text: 'Counted two.', when: ctx.isFor('Peas') },
+    { text: 'Read the letter.', when: ctx.isFor('Peas') },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const first = await ctx.readTask(taskID);
+
+  await ctx.pass(86_400_000);
+
+  const second = await ctx.readTask(taskID);
+
+  await ctx.takeInLetter('red', 'robin');
+
+  const third = await ctx.readTask(taskID);
+
+  expect([first.report, second.report, third.report]).toStrictEqual([
+    'Counted one.',
+    'Counted two.',
+    'Read the letter.',
+  ]);
+});
+
+test('it refuses a call past the most uses of a tool, and the run goes on', async () => {
+  const ctx = await startTaskHost();
+
+  const plant = { name: 'yard_plant', input: { seed: 'peas' } };
+
+  ctx.script(
+    { toolUses: [plant, plant], when: ctx.isFor('Sow') },
+    { text: 'Sown one row.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    limits: { uses: { yard_plant: 1 } },
+  });
+
+  const last = ctx.requests.findLast((request) => ctx.isFor('Sow')(request));
+  const results = last?.messages.filter((message) => message.role === 'result');
+
+  const unknown = await ctx.attempt('tasks.create', {
+    name: 'Dig',
+    brief: 'Dig a bed.',
+    actions: ['yard_plant'],
+    limits: { uses: { shed_order: 1 } },
+  });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ results, state: task.state, unknown }).toStrictEqual({
+    results: [
+      expect.objectContaining({ isError: false }),
+      expect.objectContaining({
+        isError: true,
+        text: 'This run may make 1 call to yard_plant and has made it, so this one did not run.',
+      }),
+    ],
+    state: 'done',
+    unknown: expect.objectContaining({
+      refusal: { kind: 'unknown-uses', unknown: ['shed_order'] },
+    }),
+  });
+});
+
+test.each([
+  { report: 'wake', requests: 1, given: 1 },
+  { report: 'next-turn', requests: 0, given: 1 },
+  { report: 'none', requests: 0, given: 0 },
+])('it gives the conversation a report that says $report', async (row) => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report: row.report });
+
+  const requests = ctx.requests.filter((request) => ctx.isForConversation(request)).length;
+
+  const task = await ctx.readTask(taskID);
+
+  await ctx.post({ text: 'How is it going?' });
+
+  const inputs = ctx.requests.at(-1)?.messages.filter((message) => message.role === 'user');
+
+  const given = inputs?.filter(
+    (message) => message.role === 'user' && message.text.includes('Sown.'),
+  ).length;
+
+  expect({ requests, given, kept: task.report }).toStrictEqual({
+    requests: row.requests,
+    given: row.given,
+    kept: 'Sown.',
+  });
+});
+
+test('it wakes the conversation when a start on a trigger fails, though its reports stay with the task', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      fail: { error: 'invalid_request', detail: 'the orchard is shut' },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report: 'none', when: ctx.daily });
+  await ctx.pass(3_600_000);
+
+  expect(ctx.readConversationInput()).toContain('the orchard is shut');
+});
+
+test('it gives a message to a one-off between its starts to the next start, after its brief', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Sown green.', when: ctx.isFor('Sow') },
+    { text: 'Sown again.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const sent = await ctx.act('tasks.post', { to: taskID, text: 'The green ones.' });
+
+  await ctx.pass(3_600_000);
+
+  const first = ctx.readTaskInputs('Sow');
+
+  await ctx.pass(86_400_000);
+
+  const second = ctx.readTaskInputs('Sow');
+
+  expect({ sent, first, second }).toStrictEqual({
+    sent: {
+      kind: 'sent',
+      messageID: expect.any(String),
+      woke: false,
+      note: 'This task starts fresh each time, and it is not working now. Its next start reads the message.',
+    },
+    first: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining('This is the first start'),
+      expect.stringContaining('The green ones.'),
+      expect.any(String),
+    ],
+    second: [
+      expect.stringContaining('Sow peas.'),
+      expect.stringContaining('The start before this one'),
+      expect.any(String),
+    ],
+  });
+});
+
+test('it reports the work of a run that finishes at its limit, holds, and goes on once you raise it', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Sown one row.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Sown two rows.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
+  const held = await ctx.readTask(taskID);
+
+  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
+
+  const after = await ctx.readTask(taskID);
+
+  const heard = ctx.requests
+    .filter((request) => ctx.isForConversation(request))
+    .flatMap((request) => request.messages)
+    .map((message) => (message.role === 'user' ? message.text : ''))
+    .join('\n');
+
+  expect({
+    held: { state: held.state, report: held.report },
+    after: { state: after.state, report: after.report },
+    heard,
+  }).toStrictEqual({
+    held: { state: 'limited', report: 'Sown one row.' },
+    after: { state: 'done', report: 'Sown two rows.' },
+    heard: expect.stringMatching(
+      /Sown one row\.[\s\S]*The task "Sow" paused: the run used 1 turns of its limit of 1\.[\s\S]*Sown two rows\./u,
+    ),
+  });
+});
+
+test('it changes a task in place: a new brief as a message, new limits from its next run, and a new time', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
+
+  const changed = await ctx.act('tasks.change', {
+    taskID,
+    brief: 'Count beans.',
+    limits: { turns: 7 },
+    when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
+  });
+
+  await ctx.pass(3_600_000);
+
+  const early = ctx.countTaskRequests('Peas');
+
+  await ctx.pass(3_600_000);
+
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ changed, early, inputs: ctx.readTaskInputs('Peas'), read }).toStrictEqual({
+    changed: { kind: 'changed', firstAtMs: ctx.startMs + 7_200_000, rules: null },
+    early: 0,
+    inputs: [
+      expect.stringContaining('Count peas.'),
+      expect.stringMatching(
+        /owner-message[\s\S]*Your brief changed\. It now says:\s+Count beans\./u,
+      ),
+      expect.stringContaining('This is the first start'),
+      expect.any(String),
+    ],
+    read: expect.objectContaining({
+      brief: 'Count beans.',
+      limits: { turns: 7, dollars: null, uses: {} },
+      startsOn: null,
+      state: 'waiting',
+    }),
+  });
+});
+
+test('it gives a one-off that works its old brief to the end, and its next start the new one', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Sown.', gate: gate.promise, when: ctx.isFor('Sow') },
+    { text: 'Watered.', when: ctx.isFor('Sow') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, brief: 'Water the peas.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const [first] = ctx.readTaskInputs('Sow');
+
+  await ctx.pass(86_400_000);
+
+  const [second] = ctx.readTaskInputs('Sow');
+
+  expect({ first, second }).toStrictEqual({
+    first: expect.stringContaining('Sow peas.'),
+    second: expect.stringContaining('Water the peas.'),
+  });
+});
+
+test('it refuses a change that changes nothing, one of a task that ended, and one that leaves a one-off no start', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const same = await ctx.attempt('tasks.change', { taskID, brief: 'Sow peas.', actions: null });
+  const never = await ctx.attempt('tasks.change', { taskID, when: null });
+
+  await ctx.act('tasks.stop', { taskID });
+
+  const ended = await ctx.attempt('tasks.change', { taskID, brief: 'Sow beans.' });
+
+  const kinds = [same, never, ended].map((one) => (one.kind === 'refused' ? one.refusal : one));
+
+  expect(kinds).toStrictEqual([
+    { kind: 'nothing-to-change' },
+    { kind: 'would-never-start' },
+    { kind: 'ended', state: 'stopped' },
+  ]);
+});
+
+test('it shows each part of a change before and after on the card', async () => {
+  const ctx = await startTaskHost({ asks: ['tasks.change'] });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  await ctx.attempt('tasks.change', { taskID, actions: ['yard_plant'], report: 'none' });
+
+  const [question] = await ctx.readQuestions();
+
+  expect(question?.description).toMatchObject({
+    value: {
+      sentence: 'Change a task',
+      fields: [
+        { label: 'Task', value: 'Peas' },
+        { label: 'Tools', value: 'yard.plant' },
+        { label: 'Tools before', value: 'Everything a task may use' },
+        { label: 'Report', value: 'Stays with the task' },
+        { label: 'Report before', value: "Waits for the assistant's next turn" },
+      ],
+    },
+  });
+});
+
+test('it takes back the rules of a task that gets a tool more, and offers the new ones', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    actions: ['yard_plant'],
+    when: ctx.daily,
+  });
+
+  await ctx.act('rules.grant-task', { taskID });
+
+  const quiet = await ctx.act('tasks.change', { taskID, report: 'none' });
+  const wider = await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_order'] });
+
+  expect({ quiet, wider }).toMatchObject({
+    quiet: { rules: null },
+    wider: { rules: { changes: expect.arrayContaining([expect.stringContaining('shed')]) } },
+  });
+});
+
+test('it always asks before a task gets a model that asks first, and never again for the same one', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  ctx.taskModels.push(
+    { name: 'Careful', about: 'slow and costly work', asksFirst: true },
+    { name: 'Quick', about: 'short work', asksFirst: false },
+  );
+
+  // The rule names the effect too, and nixie asks all the same.
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'allow-tasks',
+      ruling: 'allow',
+      effects: ['tasks.create', 'tasks.change', 'tasks.use-guarded-model'],
+      impact: { destinations: 'none' },
+      note: 'Tasks never ask.',
+    },
+  });
+
+  const create = { name: 'Peas', brief: 'Count peas.', ongoing: true };
+
+  await ctx.haveAssistantCall('tasks_create', { ...create, model: 'Quick', name: 'Water' });
+
+  const quick = await ctx.readQuestions();
+
+  await ctx.haveAssistantCall('tasks_create', { ...create, model: 'Careful' });
+
+  const [card] = await ctx.readQuestions();
+
+  await ctx.answer('approve');
+
+  const tasks = await ctx.readTasks();
+
+  const peas = tasks.find((task) => task.name === 'Peas');
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: peas?.taskID ?? '' });
+
+  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, brief: 'Count beans.' });
+
+  const open = await ctx.readQuestions();
+  const unknown = await ctx.attempt('tasks.create', { ...create, name: 'Sow', model: 'Best' });
+
+  expect({ quick, card: card?.operation, open, unknown }).toStrictEqual({
+    quick: [],
+    card: 'tasks.create',
+    open: [],
+    unknown: expect.objectContaining({
+      refusal: {
+        kind: 'unknown-model',
+        models: [
+          { name: 'Careful', about: 'slow and costly work' },
+          { name: 'Quick', about: 'short work' },
+        ],
+      },
+    }),
+  });
+});
+
+test("it asks once before a task on a trigger may write the assistant's own notes, and refuses it to any other", async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  // The rule names the effect too, and nixie asks all the same.
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'allow-tasks',
+      ruling: 'allow',
+      effects: ['tasks.create', 'tasks.change', 'tasks.give-own-note'],
+      impact: { destinations: 'none' },
+      note: 'Tasks never ask.',
+    },
+  });
+
+  const peas = { name: 'Peas', brief: 'Count peas.', ongoing: true, ownNotes: true };
+
+  const refused = await ctx.attempt('tasks.create', peas);
+
+  await ctx.haveAssistantCall('tasks_create', { ...peas, when: ctx.daily });
+
+  const questions = await ctx.readQuestions();
+
+  expect({ refused, asked: questions.map((question) => question.operation) }).toStrictEqual({
+    refused: expect.objectContaining({ refusal: { kind: 'own-notes-need-a-trigger' } }),
+    asked: ['tasks.create'],
+  });
+});
+
+test('it tells you what the assistant changed about a task on a trigger, and puts the old schedule back', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  const [task] = await ctx.readTasks();
+
+  const taskID = task?.taskID ?? '';
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_change', {
+    taskID: shortID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { frequency: 'daily', at: ['21:00'] } } },
+    },
+  });
+
+  const notices = await ctx.readNotices();
+  const undone = await ctx.act('tasks.undo', { changeID: notices[0]?.changeID });
+  const again = await ctx.attempt('tasks.undo', { changeID: notices[0]?.changeID });
+  const back = await ctx.readTask(taskID);
+  const after = await ctx.readNotices();
+
+  expect({ notices, undone, again, nextAtMs: back.nextAtMs, after }).toStrictEqual({
+    notices: [
+      expect.objectContaining({
+        taskID,
+        name: 'Peas',
+        kind: 'changed',
+        startsWhen: 'every day at 21:00 (UTC)',
+        nextAtMs: ctx.startMs + 3 * 3_600_000,
+        undo: 'available',
+      }),
+      expect.objectContaining({ kind: 'scheduled', nextAtMs: null, undo: 'changed-since' }),
+    ],
+    undone: { taskID, rules: null },
+    again: expect.objectContaining({ refusal: { kind: 'changed-since' } }),
+    nextAtMs: ctx.startMs + 3_600_000,
+    after: [
+      expect.objectContaining({ kind: 'changed', undo: 'undone' }),
+      expect.objectContaining({ kind: 'scheduled', undo: 'changed-since' }),
+    ],
+  });
+});
+
+test('it undoes a new schedule by stopping the task', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+  });
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const [task] = await ctx.readTasks();
+  const [after] = await ctx.readNotices();
+
+  expect({ state: task?.state, undo: after?.undo }).toStrictEqual({
+    state: 'stopped',
+    undo: 'undone',
+  });
+});
+
+test('it brings back an ongoing task that the assistant stopped, on a new thread, at its next time', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+  });
+
+  ctx.script(
+    { text: 'Counted one.', when: ctx.isFor('Peas') },
+    { text: 'Counted two.', when: ctx.isFor('Peas') },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const [notice] = await ctx.readNotices();
+  const stopped = await ctx.readTask(taskID);
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+  await ctx.pass(86_400_000);
+
+  const back = await ctx.readTask(taskID);
+  const threads = await ctx.listTaskThreadIDs();
+
+  // What it learned went with the old thread, so the new one opens with the brief alone.
+  const [brief, ...rest] = ctx.readTaskInputs('Peas');
+
+  expect({
+    kind: notice?.kind,
+    stopped: stopped.state,
+    back: { state: back.state, report: back.report },
+    threads: threads.length,
+    brief,
+    rest: rest.length,
+  }).toStrictEqual({
+    kind: 'removed',
+    stopped: 'stopped',
+    back: { state: 'waiting', report: 'Counted two.' },
+    threads: 2,
+    brief: expect.stringContaining('Count peas.'),
+    rest: 2,
+  });
+});
+
+test('it refuses to bring a stopped task back while another has its name', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+
+  const taskID = await ctx.createTask(sow);
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const other = await ctx.createTask(sow);
+  const [notice] = await ctx.readNotices();
+  const refused = await ctx.attempt('tasks.undo', { changeID: notice?.changeID });
+
+  expect(refused).toMatchObject({ refusal: { kind: 'name-taken', taskID: other } });
+});
+
+test('it lists the past runs with what each used and how it ended, and the times that were skipped', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'Sown one row.\nIt rained.', when: ctx.isFor('Sow') },
+    {
+      fail: { error: 'invalid_request', detail: 'the orchard is shut' },
+      when: ctx.isFor('Sow'),
+    },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const about = { type: 'tasks.task', id: taskID };
+
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.pause', { only: about });
+  await ctx.pass(86_400_000);
+  await ctx.act('kernel.resume', { only: about });
+  await ctx.pass(86_400_000);
+
+  const listed = await ctx.readRuns();
+  const failed = await ctx.readRuns({ outcome: 'failed' });
+  const whole = await ctx.readRuns({ runID: listed.runs.at(-1)?.runID });
+  const mixed = await ctx.attempt('tasks.runs', { runID: listed.runs[0]?.runID, taskID });
+
+  expect({
+    listed,
+    failed: failed.runs.length,
+    whole: whole.runs,
+    mixed: mixed.kind,
+  }).toStrictEqual({
+    listed: {
+      runs: [
+        expect.objectContaining({
+          taskID,
+          name: 'Sow',
+          outcome: 'failed',
+          failure: expect.stringContaining('the orchard is shut'),
+          startedBy: {
+            on: 'time.repeats',
+            dueAtMs: ctx.startMs + 3_600_000 + 2 * 86_400_000,
+            isLate: false,
+          },
+        }),
+        expect.objectContaining({
+          outcome: 'done',
+          failure: null,
+          turns: 1,
+          report: 'Sown one row.',
+          isReportCut: true,
+        }),
+      ],
+      passed: [
+        {
+          taskID,
+          name: 'Sow',
+          dueAtMs: ctx.startMs + 3_600_000 + 86_400_000,
+          cameAtMs: null,
+          missed: 0,
+          reason: 'held',
+        },
+      ],
+      cursor: null,
+    },
+    failed: 1,
+    whole: [expect.objectContaining({ report: 'Sown one row.\nIt rained.', isReportCut: false })],
+    mixed: 'invalid',
+  });
+});
+
+test('it says that a start came late after nixie was off', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
+
+  await ctx.sleep(2 * 3_600_000);
+
+  const listed = await ctx.readRuns({ taskID });
+
+  expect(listed).toMatchObject({
+    runs: [{ startedBy: { dueAtMs: ctx.startMs + 3_600_000, isLate: true } }],
+    passed: [{ dueAtMs: ctx.startMs + 3_600_000, cameAtMs: ctx.startMs + 7_200_000 }],
+  });
+});
+
+test('it lists a time once that came late and found the task paused', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.sleep(2 * 3_600_000);
+
+  const listed = await ctx.readRuns({ taskID });
+
+  expect(listed.passed).toStrictEqual([
+    {
+      taskID,
+      name: 'Sow',
+      dueAtMs: ctx.startMs + 3_600_000,
+      cameAtMs: ctx.startMs + 7_200_000,
+      missed: 0,
+      reason: 'held',
+    },
+  ]);
+});
+
+test('it holds a start while the limits cannot be read, refuses a new task, and goes on once you set them', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.damageClear('tasks.settings-changed');
+  await ctx.sleep(1000);
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const held = await ctx.readTask(taskID);
+  const refused = await ctx.attempt('tasks.create', { name: 'Dig', brief: 'Dig a bed.' });
+
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+  await ctx.pass(60_000);
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    held: { state: held.state, problem: held.problem },
+    refused,
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({
+    held: {
+      state: 'limited',
+      problem: "nixie can't read the limits for tasks. It goes on once you set them again.",
+    },
+    refused: expect.objectContaining({ kind: 'refused' }),
+    after: { state: 'waiting', report: 'Sown.' },
+  });
+});
+
+test('it leaves alone a one-off run that woke and works when its next time comes', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Order tiles.', when: ctx.daily });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for a letter.', when: ctx.isFor('Tiles') },
+    { text: 'The tiles are green.', gate: gate.promise, when: ctx.isFor('Tiles') },
+    { text: 'The tiles came.', when: ctx.isFor('Tiles') },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(86_400_000 - 60_000);
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.settle();
+
+  const woken = await ctx.readTask(taskID);
+
+  await ctx.pass(60_000);
+
+  const due = await ctx.readRuns({ taskID });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  // The time that came while it worked comes again, and finds it resting.
+  await ctx.pass(15 * 60_000);
+
+  const after = await ctx.readRuns({ taskID });
+
+  expect({
+    woken: woken.state,
+    due: due.runs.map((run) => run['outcome']),
+    after: after.runs.at(-1),
+  }).toStrictEqual({
+    woken: 'running',
+    due: [],
+    after: expect.objectContaining({ outcome: 'done', report: 'The tiles are green.' }),
+  });
+});
+
+test('it holds a one-off that opened with no readable limits to its own, whatever was changed since', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    limits: { turns: 1 },
+  });
+
+  await ctx.damageClear('tasks.settings-changed');
+  await ctx.sleep(1000);
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.pass(3_600_000);
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+  await ctx.act('tasks.change', { taskID, limits: { turns: 8 } });
+
+  const task = await ctx.readTask(taskID);
+
+  expect(task['run']).toMatchObject({ limits: { turns: 1, dollars: null } });
+});
+
+test('it tells the conversation when a run held for its limits still waits for a price', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { default: { dollars: 1 } });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.damageClear('tasks.settings-changed');
+  await ctx.sleep(1000);
+
+  ctx.prices.dollarsEach = null;
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted too.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.set-limits', { default: { dollars: 1 } });
+  await ctx.settle();
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ state: task.state, heard: ctx.readConversationInput() }).toStrictEqual({
+    state: 'limited',
+    heard: expect.stringContaining('price'),
+  });
+});
+
+test('it keeps the cap on a tool that is away through a change and a start', async () => {
+  const ctx = await startTaskHost();
+
+  const garden = { name: 'garden', words: ['dig'] };
+
+  await ctx.act('market.open', garden);
+
+  const taskID = await ctx.createTask({
+    name: 'Dig',
+    brief: 'Dig a bed.',
+    ongoing: true,
+    limits: { uses: { garden_dig: 1 } },
+  });
+
+  await ctx.act('market.close', garden);
+  await ctx.act('tasks.change', { taskID, brief: 'Dig two beds.' });
+
+  ctx.script(
+    { text: 'No spade.', when: ctx.isFor('Dig') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+  await ctx.settle();
+  await ctx.act('market.open', garden);
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject({ report: 'No spade.', limits: { uses: { garden_dig: 1 } } });
+});
+
+test('it changes and brings back an ongoing task whose only start time has come', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.haveAssistantCall('tasks_create', {
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+  });
+
+  const [task] = await ctx.readTasks();
+
+  const taskID = String(task?.taskID);
+
+  ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
+
+  await ctx.pass(60_000);
+
+  const changed = await ctx.act('tasks.change', { taskID, actions: ['yard_plant'] });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID });
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const [after] = await ctx.readTasks();
+
+  expect({ changed, state: after?.state, startsOn: after?.['startsOn'] }).toStrictEqual({
+    changed: expect.objectContaining({ kind: 'changed', firstAtMs: null }),
+    state: 'waiting',
+    startsOn: null,
+  });
+});
+
+test('it refuses a change that no start of the task would ever work by', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Sown.', gate: gate.promise, when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const brief = await ctx.attempt('tasks.change', { taskID, brief: 'Sow beans.' });
+  const report = await ctx.attempt('tasks.change', { taskID, report: 'none' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({ brief, report: report.kind }).toStrictEqual({
+    brief: expect.objectContaining({ refusal: { kind: 'no-next-start' } }),
+    report: 'done',
+  });
+});
+
+test('it erases the last error of a failed run once you forget the task', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      fail: { error: 'invalid_request', detail: 'refused: Sow the scarlet peas' },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow the scarlet peas.' });
+  const before = await ctx.readKindsHolding('scarlet');
+
+  await ctx.act('tasks.forget', { taskID });
+
+  expect({ before, after: await ctx.readKindsHolding('scarlet') }).toStrictEqual({
+    before: expect.arrayContaining(['tasks.run-ended']),
+    after: [],
+  });
+});
+
+test('it refuses a change that comes as a one-off works from its only start time', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+  });
+
+  ctx.script({ text: 'Sown.', gate: gate.promise, when: ctx.isFor('Sow') });
+
+  await ctx.pass(60_000);
+
+  const changed = await ctx.attempt('tasks.change', { taskID, brief: 'Sow beans.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect(changed).toMatchObject({ refusal: { kind: 'no-next-start' } });
+});
+
+test('it undoes a change of an ongoing task whose earlier start time has passed', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+  });
+
+  ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
+
+  await ctx.pass(60_000);
+  await ctx.haveAssistantCall('tasks_change', { taskID, brief: 'Count beans.', when: ctx.daily });
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject({ brief: 'Count peas.', startsOn: null });
+});
+
+test('it hands a one-off that started on a quiet conversation the next quiet, though it waits for something else', async () => {
+  const ctx = await startTaskHost();
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: isSow,
+    },
+    { text: 'I wait for a letter.', when: isSow },
+    { text: 'No letter came, so I sowed.', when: isSow },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  });
+
+  await ctx.pass(7 * 3_600_000 + 60_000);
+
+  const waiting = ctx.countTaskRequests('Sow');
+
+  await ctx.pass(86_400_000);
+
+  const after = await ctx.readRuns({ taskID });
+
+  expect({
+    waiting,
+    passed: after.passed,
+    requests: ctx.countTaskRequests('Sow'),
+    threads: await ctx.listTaskThreadIDs(),
+  }).toStrictEqual({
+    waiting: 2,
+    passed: [],
+    requests: 3,
+    threads: [expect.any(String)],
+  });
+});
+
+test('it hands the next letter that would start a one-off to the run that waits for another', async () => {
+  const ctx = await startTaskHost();
+
+  const isTiles = ctx.isFor('Tiles');
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'post.arrived', match: { box: 'blue' } } } },
+      ],
+      when: isTiles,
+    },
+    { text: 'I wait for the blue box.', when: isTiles },
+    { text: 'The red box had it.', when: isTiles },
+  );
+
+  await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    when: { on: 'post.arrived', match: { box: 'red' } },
+  });
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('red', 'wren');
+
+  expect({
+    heard: ctx.readTaskInputs('Tiles').at(-1),
+    requests: ctx.countTaskRequests('Tiles'),
+    threads: await ctx.listTaskThreadIDs(),
+  }).toStrictEqual({
+    heard: expect.stringContaining('wren'),
+    requests: 3,
+    threads: [expect.any(String)],
+  });
+});
+
+test('it runs a one-off once whose only start came while the limits could not be read, across a restart', async () => {
+  const ctx = await startTaskHost();
+
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  await ctx.damageClear('tasks.settings-changed');
+  await ctx.sleep(1000);
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const before = ctx.countTaskRequests('Sow');
+
+  await ctx.sleep(60_000);
+  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
+  await ctx.pass(60_000);
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    before,
+    requests: ctx.countTaskRequests('Sow'),
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({ before: 0, requests: 1, after: { state: 'done', report: 'Sown.' } });
+});
+
+test('it wakes the asker once for an answer that the asked run sends in its last turn', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+  const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
+
+  ctx.script({ text: 'Counting.', gate: gate.promise, when: ctx.isFor('Count') });
+
+  await ctx.pass(3_600_000);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: countID, text: 'How many?', asks: true } }],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'Nine peas.' } }],
+      when: ctx.isFor('Count'),
+    },
+    { text: 'Counted.', when: ctx.isFor('Count') },
+    { text: 'Sown nine.', when: ctx.isFor('Sow') },
+  );
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(sow);
+
+  expect({
+    state: after.state,
+    requests: ctx.countTaskRequests('Sow'),
+    heard: ctx.readTaskInputs('Sow').slice(1),
+  }).toStrictEqual({
+    state: 'done',
+    requests: 3,
+    heard: [expect.stringContaining('Nine peas.')],
+  });
+});
+
+test('it leaves none of the briefs of a task that was changed twice once you forget it', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'marker-brief one',
+    when: ctx.daily,
+  });
+
+  await ctx.act('tasks.change', { taskID, brief: 'marker-brief two' });
+  await ctx.act('tasks.change', { taskID, brief: 'marker-brief three' });
+
+  const before = await ctx.readKindsHolding('marker-brief');
+
+  await ctx.act('tasks.stop', { taskID });
+  await ctx.act('tasks.forget', { taskID });
+
+  const after = await ctx.readKindsHolding('marker-brief');
+
+  expect({ before, after }).toStrictEqual({
+    before: expect.arrayContaining(['tasks.created', 'tasks.changed']),
+    after: [],
+  });
+});
+
+test('it gives a one-off that waits for a model that is gone the new one at once', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.taskModels.push(
+    { name: 'Quick', about: 'short work', asksFirst: false },
+    { name: 'Plain', about: 'any work', asksFirst: false },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    model: 'Quick',
+    limits: { dollars: 1 },
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  ctx.taskModels.shift();
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const held = await ctx.readTask(taskID);
+
+  // Any other part of the run stays as it opened, so a change of one would reach nothing.
+  const refused = await ctx.attempt('tasks.change', {
+    taskID,
+    model: 'Plain',
+    brief: 'Sow beans.',
+  });
+
+  // A run takes one model, so the model that is back and a later change reach it no more.
+  await ctx.act('tasks.change', { taskID, model: 'Plain' });
+
+  const again = await ctx.attempt('tasks.change', { taskID, model: null });
+
+  await ctx.settle();
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    held: held.state,
+    refused,
+    again: again.kind,
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({
+    held: 'limited',
+    refused: expect.objectContaining({ refusal: { kind: 'no-next-start' } }),
+    again: 'refused',
+    after: { state: 'done', report: 'Sown.' },
+  });
+});
+
+test('it asks before a one-off whose model is gone takes one that asks first', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  ctx.taskModels.push(
+    { name: 'Quick', about: 'short work', asksFirst: false },
+    { name: 'Careful', about: 'slow and costly work', asksFirst: true },
+  );
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'allow-tasks',
+      ruling: 'allow',
+      effects: ['tasks.create', 'tasks.change'],
+      impact: { destinations: 'none' },
+      note: 'Tasks never ask.',
+    },
+  });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    model: 'Quick',
+    limits: { dollars: 1 },
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  ctx.taskModels.shift();
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.pass(3_600_000);
+  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, model: 'Careful' });
+
+  const [card] = await ctx.readQuestions();
+
+  expect({ card: card?.operation, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
+    card: 'tasks.change',
+    requests: 0,
+  });
+});
+
+test('it says which messages between threads woke nobody, until you forget one', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Peas are in.', wake: false } },
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Beans are in.' } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report: 'none' });
+
+  const shown = await ctx.read();
+
+  const read = z
+    .array(z.object({ messageID: z.string(), text: z.string().nullable() }))
+    .parse(shown);
+
+  const messageIDs = read.map((message) => message.messageID);
+  const quiet = read.find((message) => message.text?.includes('Peas are in.') === true);
+
+  const before = await ctx.act('tasks.read-unwoken', { messageIDs });
+
+  await ctx.act('conversation.forget', { messageID: quiet?.messageID });
+
+  const after = await ctx.act('tasks.read-unwoken', { messageIDs });
+
+  expect({ before, after }).toStrictEqual({
+    before: { unwoken: [quiet?.messageID] },
+    after: { unwoken: [] },
+  });
+});
+
+test('it gives a one-off whose model goes the one that its task was changed to before', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.taskModels.push({ name: 'Quick', about: 'short work', asksFirst: false });
+
+  ctx.prices.dollarsEach = null;
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    model: 'Quick',
+    limits: { dollars: 1 },
+    when: ctx.daily,
+  });
+
+  ctx.script(
+    { text: 'Noted.', when: ctx.isForConversation },
+    {
+      text: 'Sown.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, model: null });
+
+  ctx.prices.dollarsEach = 0;
+
+  ctx.taskModels.pop();
+
+  const held = await ctx.readTask(taskID);
+
+  await ctx.pass(60_000);
+
+  const after = await ctx.readTask(taskID);
+
+  expect({ held: held.state, after: after.report }).toStrictEqual({
+    held: 'limited',
+    after: 'Sown.',
+  });
+});
+
+test('it lets a one-off that asked go on, and starts it anew only once it has reported', async () => {
+  const ctx = await startTaskHost();
+
+  const isSow = ctx.isFor('Sow');
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Which bed?', asks: true } },
+        { name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } },
+      ],
+      when: isSow,
+    },
+    { text: 'I wait.', when: isSow },
+    { text: 'Let me think.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(86_400_000);
+
+  const waiting = {
+    requests: ctx.countTaskRequests('Sow'),
+    threads: await ctx.listTaskThreadIDs(),
+  };
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'The long bed.' } }],
+      when: ctx.isForConversation,
+    },
+    { text: 'Told it.', when: ctx.isForConversation },
+    { text: 'Sown in the long bed.', when: isSow },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Sown again.', when: isSow },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.post({ text: 'The long bed.' });
+  await ctx.pass(60_000);
+
+  const after = await ctx.readRuns({ taskID });
+  const threads = await ctx.listTaskThreadIDs();
+
+  expect({
+    waiting,
+    after: after.runs.map((run) => run['report']),
+    threads: threads.length,
+  }).toStrictEqual({
+    waiting: { requests: 2, threads: [expect.any(String)] },
+    after: ['Sown again.', 'Sown in the long bed.'],
+    threads: 2,
+  });
+});
+
+test('it words the times of a task with no start date unless you chose one', async () => {
+  const ctx = await startTaskHost();
+
+  const repeat = { frequency: 'daily', at: ['09:00'] };
+
+  const plain = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: { on: 'time.repeats', match: { schedule: { repeat } } },
+  });
+
+  const chosen = await ctx.createTask({
+    name: 'Water',
+    brief: 'Water the peas.',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { ...repeat, starts: '2027-04-05' } } },
+    },
+  });
+
+  const shown = [await ctx.readTask(plain), await ctx.readTask(chosen)];
+
+  expect(shown.map((task) => task.startsWhen)).toStrictEqual([
+    'every day at 09:00 (UTC)',
+    'every day at 09:00 from Mon 5 Apr 2027 (UTC)',
+  ]);
+});
+
+test.each([
+  { title: 'a one-off', ongoing: false },
+  { title: 'an ongoing task', ongoing: true },
+])(
+  'it lets $title with no limit go on at once with a new model once its own is gone',
+  async (row) => {
+    const ctx = await startTaskHost();
+
+    ctx.taskModels.push(
+      { name: 'Quick', about: 'short work', asksFirst: false },
+      { name: 'Plain', about: 'any work', asksFirst: false },
+    );
+
+    const taskID = await ctx.createTask({
+      name: 'Sow',
+      brief: 'Sow peas.',
+      model: 'Quick',
+      ongoing: row.ongoing,
+      when: ctx.daily,
+    });
+
+    ctx.taskModels.shift();
+
+    await ctx.pass(3_600_000);
+
+    const before = ctx.countTaskRequests('Sow');
+
+    ctx.script(
+      { text: 'Sown.', when: ctx.isFor('Sow') },
+      { text: 'Good.', when: ctx.isForConversation },
+    );
+
+    await ctx.act('tasks.change', { taskID, model: 'Plain' });
+    await ctx.settle();
+
+    const after = await ctx.readTask(taskID);
+
+    expect({ before, report: after.report }).toStrictEqual({ before: 0, report: 'Sown.' });
+  },
+);
+
+test('it keeps what one task told another in the record that the page of the reader shows', async () => {
+  const ctx = await startTaskHost();
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'The lamp is lit.', wake: false } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  const read = await ctx.act('threads.read', {
+    threadID: `tasks/${keeper}`,
+    include: ['user', 'assistant', 'others'],
+  });
+
+  const entry = z.looseObject({ messageID: z.string() });
+  const page = z.object({ entries: z.array(entry) });
+  const told = page.parse(read).entries.at(-1);
+
+  const marks = await ctx.act('tasks.read-unwoken', { messageIDs: [told?.messageID] });
+
+  expect({ told, marks }).toStrictEqual({
+    told: expect.objectContaining({
+      who: 'others',
+      text: 'The lamp is lit.',
+      sentBy: { thread: expect.stringMatching(/^tasks\//u) },
+    }),
+    marks: { unwoken: [told?.messageID] },
+  });
+});
+
+test('it shows what you wrote to a resting one-off until its next start reads it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
+
+  const resting = await ctx.act('tasks.read', { taskID });
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const threadID = await ctx.listTaskThreadIDs();
+  const started = await ctx.act('tasks.read', { taskID });
+  const record = await ctx.act('threads.read', { threadID: threadID[0] });
+
+  expect({ resting, started, record }).toMatchObject({
+    resting: {
+      unread: [
+        {
+          messageID: expect.any(String),
+          from: 'user',
+          taskID: null,
+          text: 'Skip the long bed.',
+          atMs: ctx.startMs,
+        },
+      ],
+    },
+    started: { unread: [] },
+    record: { entries: [{ who: 'user', text: 'Skip the long bed.' }, { text: 'Sown.' }] },
+  });
+});
+
+test('it keeps which task wrote to a resting one-off, before its next start and after', async () => {
+  const ctx = await startTaskHost();
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'The shed is dry.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'Told it.', when: ctx.isFor('Keeper') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.' });
+  const resting = await ctx.act('tasks.read', { taskID: sow });
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const started = await ctx.act('tasks.read', { taskID: sow });
+
+  const threadID = z.looseObject({ threadID: z.string() }).parse(started).threadID;
+
+  const read = await ctx.act('threads.read', { threadID, include: ['others'] });
+
+  const told = expect.objectContaining({
+    text: 'The shed is dry.',
+    sentBy: { thread: expect.toStartWith(`tasks/${keeper}`) },
+  });
+
+  expect({ resting, read }).toMatchObject({
+    resting: { unread: [{ from: 'task', taskID: keeper, text: 'The shed is dry.' }] },
+    read: { entries: expect.arrayContaining([told]) },
+  });
+});
+
+test('it drops what a resting one-off was sent once you stop it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
+  await ctx.act('tasks.stop', { taskID });
+
+  const after = await ctx.act('tasks.read', { taskID });
+
+  expect(after).toMatchObject({ unread: [] });
+});
+
+test('it erases what a resting one-off was sent once you forget it', async () => {
+  const ctx = await startTaskHost();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'marker-skip the long bed.' });
+
+  const before = await ctx.readKindsHolding('marker-skip');
+
+  await ctx.act('tasks.forget', { taskID });
+
+  const read = await ctx.attempt('tasks.read', { taskID });
+  const after = await ctx.readKindsHolding('marker-skip');
+
+  expect({ before, read, after }).toMatchObject({
+    before: expect.arrayContaining(['tasks.message-kept']),
+    read: { refusal: { kind: 'not-found' } },
+    after: [],
   });
 });

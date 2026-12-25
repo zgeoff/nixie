@@ -26,7 +26,10 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
   const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
 
-  const local = await writeLocalNixie({ folder, hasCode });
+  // A start with NIXIE_VERIFY_BACKUPS=1 turns backups on.
+  const hasBackups = process.env['NIXIE_VERIFY_BACKUPS'] === '1';
+
+  const local = await writeLocalNixie({ folder, hasCode, hasBackups });
 
   // A stop in the middle of a code run can end nixie, and this harness, before the container goes.
   if (hasCode) {
@@ -42,6 +45,7 @@ export async function runVerifyHarness(): Promise<void> {
     env: local.env,
     nixiePort: 0,
     controlPort: 0,
+    toolServerPort: 0,
     realModelURL: null,
     commit: 'worktree',
 
@@ -49,6 +53,7 @@ export async function runVerifyHarness(): Promise<void> {
     resetRefusal: hasCode
       ? 'a nixie that runs code keeps its store: run `up --restart` for a fresh one'
       : null,
+    backupJob: local.backupJob,
     pickRoutes: () => ({}),
     onServing: (serving) => {
       const ready = {

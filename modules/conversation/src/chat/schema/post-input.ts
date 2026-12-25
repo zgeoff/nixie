@@ -1,8 +1,14 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { pastedSpansSchema } from './pasted-spans-schema.ts';
 
 export const TEXT_ISSUE = 'set text to the words of the message';
 export const FILES_ISSUE = 'name each file once';
+
+export const PASTED_ISSUE =
+  'set pasted to spans of text, in order, that lie inside it and share no part of it';
+
+const MAX_TEXT_LENGTH = 100_000;
 
 const ZONE_ISSUE =
   'set zone to a time zone name of 100 characters at most, such as Europe/Lisbon, or leave it out';
@@ -10,7 +16,12 @@ const ZONE_ISSUE =
 export const postInput = z.object(
   {
     // Blank only beside a file, which the operation checks.
-    text: z.string({ error: TEXT_ISSUE }),
+    text: z.string({ error: TEXT_ISSUE }).max(MAX_TEXT_LENGTH, {
+      error: `set text to ${MAX_TEXT_LENGTH.toLocaleString('en')} characters at most`,
+    }),
+
+    // The parts of the text that the user pasted or dropped, which the operation checks against it.
+    pasted: pastedSpansSchema.optional(),
 
     // Files the message holds, such as pictures the user just uploaded. Each counts against the
     // limit of its kind once, so it is named once.

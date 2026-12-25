@@ -14,6 +14,8 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { writeTestNote } from '../../notebook/test-utils/write-test-note.ts';
+import type { TestNote } from '../../notebook/test-utils/write-test-note.ts';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
@@ -69,7 +71,7 @@ export async function startScriptJourney(
       add: () => ({
         features: [office.buildFeature(), { ...buildMarket(), usableBy: ['conversation'] }],
         rows: {
-          'post.send': ['conversation'],
+          'post.send': ['conversation', 'tasks'],
           'market.open': ['you'],
           'market.close': ['you'],
         },
@@ -127,14 +129,26 @@ export async function startScriptJourney(
       return { fileID, shortID: String(shortID) };
     },
     readNotes: async (query: string) => {
-      const found = await current.nixie.you.act('notebook.find', { text: query });
+      const found = await current.nixie.you.act('notebook.find', { query });
 
       invariant(found.kind === 'done', `the search ended ${found.kind}`);
 
-      return found.value;
+      return found.value.notes;
+    },
+    writeNote: async (note: TestNote) => {
+      const written = await writeTestNote(current.nixie, note);
+
+      invariant(written.kind === 'done', `the note write ended ${written.kind}`);
     },
     office,
     listQuestions,
+    listTasks: async () => {
+      const read = await current.nixie.you.act('tasks.list', {});
+
+      invariant(read.kind === 'done', `the tasks read ended ${read.kind}`);
+
+      return read.value.tasks;
+    },
 
     // Waits until the conversation shows this reply, so its turn is over.
     waitForReply: (text: string) =>
@@ -161,6 +175,26 @@ export async function startScriptJourney(
         .find((source) => source.type === 'scripts.script');
 
       return act('scripts.result', { scriptID: script?.id });
+    },
+
+    // The sends that wait in the queue for the conversation, or for the task when one is given, named
+    // as the conversation's page names them.
+    readQueuedSends: async (taskID?: string) => {
+      const read = await current.nixie.you.act('kernel.activity', {
+        about:
+          taskID === undefined
+            ? { type: 'threads.thread', id: 'conversation' }
+            : { type: 'tasks.task', id: taskID },
+        state: 'open',
+      });
+
+      invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
+
+      return read.value.records.flatMap((record) =>
+        record.sends
+          .filter((send) => send.state === 'queued')
+          .map((send) => ({ actionID: record.id, sendID: send.sendID })),
+      );
     },
 
     // The assistant's last action of this operation.

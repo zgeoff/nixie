@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createDesk } from '@heynixie/code/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -24,15 +25,17 @@ async function setupTest(image = TEST_IMAGE) {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
+  const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie', '/skills'] });
 
   const clock = createFakeClock();
+  const desk = createDesk();
 
-  const feature = buildCodeFeature({
+  const coding = buildCodeFeature({
     runner: { runtime: docker.runtime, image },
     threadID: 'conversation',
     clock,
     onFailure: () => {},
+    ...desk.ports,
   });
 
   // Each container of a sandbox this test's runtime made, so another run on the same Docker daemon
@@ -75,7 +78,7 @@ async function setupTest(image = TEST_IMAGE) {
       filing,
       sandboxes.create({ runtime: docker.runtime, onFailure: () => {} }),
     ],
-    features: [feature],
+    features: [coding.feature, desk.feature],
     actors: [
       { id: 'assistant', label: 'Assistant' },
       { id: 'user', label: 'you' },
@@ -84,6 +87,7 @@ async function setupTest(image = TEST_IMAGE) {
 
   return {
     clock,
+    skills: desk.skills,
     run: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['code.run'], {
       cause: [{ type: 'threads.thread', id: 'conversation' }],
     }),
@@ -110,7 +114,13 @@ test('it runs a bash program as the code user in the work folder, and returns it
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { kind: 'ran', exitCode: 3, stdout: '1000\n/work\n', stderr: 'oops\n', limit: null },
+    value: {
+      kind: 'ran',
+      exitCode: 3,
+      stdout: { text: '1000\n/work\n' },
+      stderr: { text: 'oops\n' },
+      limit: null,
+    },
   });
 });
 
@@ -131,10 +141,13 @@ test('it copies a file of an earlier run into a javascript program that reads it
   const second = await ctx.run.act('code.run', {
     language: 'javascript',
     program: "console.log(require('node:fs').readFileSync('data/orders.csv', 'utf8'));",
-    files: [{ path: 'data/orders.csv', fileID: written }],
+    files: [{ path: 'data/orders.csv', fileID: written.fileID }],
   });
 
-  expect(second).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'apples,3\n' } });
+  expect(second).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'apples,3\n' } },
+  });
 });
 
 test('it returns each file a typescript program writes under out/', async () => {
@@ -150,7 +163,7 @@ test('it returns each file a typescript program writes under out/', async () => 
   const opened = [];
 
   for (const file of result.value.files) {
-    const one = await ctx.open(file);
+    const one = await ctx.open(file.fileID);
 
     const value = one.kind === 'done' ? one.value : one.kind;
 
@@ -173,7 +186,7 @@ test('it keeps no file, and names the limit, when out/ holds more than 50 files'
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { kind: 'ran', limit: expect.stringContaining('50 files'), files: [] },
+    value: { kind: 'ran', limit: { kind: 'files' }, files: [] },
   });
 });
 
@@ -192,7 +205,7 @@ test('it stops a program at its wall time', async () => {
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { kind: 'ran', limit: expect.stringContaining('60 s') },
+    value: { kind: 'ran', limit: { kind: 'wall_time' } },
   });
 });
 
@@ -200,7 +213,7 @@ test('it runs the program with no network but the loopback', async () => {
   const ctx = await setupTest();
   const result = await ctx.run.act('code.run', { language: 'bash', program: 'ls /sys/class/net' });
 
-  expect(result).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'lo\n' } });
+  expect(result).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: { text: 'lo\n' } } });
 });
 
 test('it destroys each run sandbox before it answers', async () => {
@@ -210,6 +223,57 @@ test('it destroys each run sandbox before it answers', async () => {
   await ctx.run.act('code.run', { language: 'bash', program: 'true' });
 
   expect(ctx.readLeftSandboxes()).toBe('');
+});
+
+test('it leaves out a file whose name is in a broken encoding, and keeps the output and the others', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run.act('code.run', {
+    language: 'bash',
+    program: String.raw`echo watered; echo a > out/beds.csv; echo b > "$(printf 'out/fr\xffst.csv')"`,
+  });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      stdout: { text: 'watered\n' },
+      files: [{ path: 'out/beds.csv' }],
+      filesLeftOut: 1,
+    },
+  });
+});
+
+test('it puts each skill under /skills, where the program reads it and can neither change nor add to it', async () => {
+  const ctx = await setupTest();
+
+  ctx.skills.set('screens:widgets', {
+    threadID: 'conversation',
+    skill: {
+      subject: null,
+      files: new Map([
+        ['SKILL.md', 'Draw beds.\n'],
+        ['colours/green.txt', 'moss\n'],
+      ]),
+    },
+  });
+
+  const result = await ctx.run.act('code.run', {
+    language: 'bash',
+    program: [
+      'cd /skills/screens:widgets',
+      'cat SKILL.md colours/green.txt',
+      'echo x >> SKILL.md || echo no-change',
+      'touch colours/red.txt || echo no-add',
+      'rm -f SKILL.md || echo no-remove',
+      'mv /skills/screens:widgets /skills/other || echo no-move',
+    ].join('\n'),
+    skills: ['screens:widgets'],
+  });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { stdout: { text: 'Draw beds.\nmoss\nno-change\nno-add\nno-remove\nno-move\n' } },
+  });
 });
 
 // The images job of main.yml sets NIXIE_CODE_IMAGE to the code image it built; elsewhere, set it to
@@ -234,8 +298,8 @@ test.skipIf(process.env['NIXIE_CODE_IMAGE'] === undefined)(
       value: {
         kind: 'ran',
         exitCode: 0,
-        stdout: "8 1000 ['lo']\n",
-        files: [expect.any(String)],
+        stdout: { text: "8 1000 ['lo']\n" },
+        files: [{ path: 'out/rows.csv' }],
       },
     });
   },

@@ -1,63 +1,173 @@
 import { field } from '@heynixie/kernel';
+import { MAX_TEXT_CHANGES } from '@heynixie/text-edit';
 import { z } from 'zod';
-import { PROMPT_IDS } from '../prompt/constants.ts';
 
-const baseSchema = z
-  .int()
-  .positive()
-  .nullable()
-  .describe('The version you read, or null when there is none yet.');
+const promptSchema = z
+  .string()
+  .describe('persona for who you are, or a prompt that instructions_list names, such as session.');
 
-const personaChangeSchema = z.strictObject({
-  kind: z.literal('persona'),
-  text: field.ownerText().describe("The persona's whole text, or empty for none."),
-  base: baseSchema,
+export const readInputSchema = z.strictObject({
+  prompt: promptSchema,
+  version: z
+    .int()
+    .positive()
+    .exactOptional()
+    .describe('An earlier version to read, such as 3. Leave it out for the text in force.'),
 });
 
-const partTextSchema = field.ownerText();
-
-const overrideChangeSchema = z.strictObject({
-  kind: z.literal('override'),
-  prompt: z.enum(PROMPT_IDS),
-  parts: z
-    .record(z.string(), partTextSchema)
-    .describe("Each part's replacement text by the part's name; leave a part out to keep it."),
-  template: partTextSchema.nullable(),
-  base: baseSchema,
+const changeSchema = z.strictObject({
+  find: z
+    .string()
+    .min(1)
+    .describe('The exact words to replace, such as "in one paragraph". They must match once.'),
+  replace: z.string().describe('The words to put there. Leave it empty to take the words out.'),
+  all: z
+    .boolean()
+    .exactOptional()
+    .describe('true replaces every match. Leave it out to replace the one match.'),
 });
 
-export const changeInputSchema = z.discriminatedUnion('kind', [
-  personaChangeSchema,
-  overrideChangeSchema,
-]);
+export const editInputSchema = z.strictObject({
+  prompt: promptSchema,
+  part: z
+    .string()
+    .exactOptional()
+    .describe(
+      "A part's name from instructions_read, such as conversation, or _template for the layout that puts the parts in order. Leave it out for the persona.",
+    ),
+  version: z
+    .int()
+    .positive()
+    .nullable()
+    .describe('The version that instructions_read gave, such as 6, or null when it gave null.'),
+  body: z
+    .string()
+    .exactOptional()
+    .describe(
+      'The whole new text, such as "Reply in one short paragraph." Give body, or changes and append, or reset.',
+    ),
+  changes: z
+    .array(changeSchema)
+    .min(1)
+    .max(MAX_TEXT_CHANGES)
+    .exactOptional()
+    .describe('Passages to replace, each in the result of the one before it.'),
+  append: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'Text to add at the end, after the changes, such as " Keep the dates." Start it with a newline for a new line.',
+    ),
+  reset: z
+    .literal(true)
+    .exactOptional()
+    .describe('true puts the built-in text back. Give it alone. The persona has none.'),
+  reason: z
+    .string()
+    .exactOptional()
+    .describe(
+      'Why the text should change, in a sentence for {{ owner.name }}, such as "Replies run long, so ask for shorter ones."',
+    ),
+});
 
-export type ChangeInput = z.infer<typeof changeInputSchema>;
+export type EditInput = z.infer<typeof editInputSchema>;
 
-export const changeRefusalSchema = z.discriminatedUnion('code', [
-  z.strictObject({ code: z.literal('stale'), current: z.int().nullable() }),
-  z.strictObject({ code: z.literal('unchanged') }),
-  z.strictObject({ code: z.literal('damaged'), detail: z.string() }),
-]);
-
-const overrideIssueSchema = z.strictObject({
+const issueSchema = z.strictObject({
   path: z.array(z.string()).readonly(),
   message: z.string(),
 });
 
-const overrideOutputSchema = z.strictObject({
-  parts: z.record(z.string(), z.string()),
-  template: z.string().nullable(),
+const issuesSchema = z.array(issueSchema).readonly();
+
+export const editOutputSchema = z.strictObject({
   version: z.int(),
 
-  // Why the prompt is the built-in one in place of this override, as a change refuses the same
-  // override now. Empty while the override is in use.
-  issues: z.array(overrideIssueSchema).readonly(),
+  // What still keeps the prompt out of use, none of which the edit brought.
+  issues: issuesSchema,
 });
 
-export const readOutputSchema = z.strictObject({
-  persona: z.strictObject({ text: z.string(), version: z.int() }).nullable(),
-  session: overrideOutputSchema.nullable(),
-  task: overrideOutputSchema.nullable(),
+const versionNowSchema = z.int().nullable();
+
+export const editRefusalSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('stale'), current: versionNowSchema }),
+  z.strictObject({ kind: z.literal('unchanged') }),
+  z.strictObject({ kind: z.literal('no-match'), change: z.int() }),
+  z.strictObject({ kind: z.literal('many-matches'), change: z.int(), count: z.int() }),
+  z.strictObject({ kind: z.literal('too-long') }),
+  z.strictObject({ kind: z.literal('issues'), issues: issuesSchema }),
+  z.strictObject({ kind: z.literal('hidden-character'), codePoint: z.string() }),
+  z.strictObject({ kind: z.literal('damaged'), detail: z.string() }),
+]);
+
+export type EditRefusal = z.infer<typeof editRefusalSchema>;
+
+const safetySchema = z.enum(['built-in', 'replaced', 'left-out']).nullable();
+
+const listedPromptSchema = z.strictObject({
+  prompt: z.string(),
+  version: versionNowSchema,
+
+  // false for a prompt that the user changed and this nixie doesn't have
+  isHere: z.boolean(),
+  isUsed: z.boolean(),
+  safety: safetySchema,
 });
+
+export const listOutputSchema = z.strictObject({ prompts: z.array(listedPromptSchema) });
+
+export type ListOutput = z.infer<typeof listOutputSchema>;
+
+const personaOutputSchema = z.strictObject({
+  prompt: z.literal('persona'),
+  version: versionNowSchema,
+  text: field.ownerText(),
+});
+
+const promptTextSchema = z.strictObject({
+  // null for a part that the prompt no longer has
+  builtIn: z.string().nullable(),
+  yours: field.ownerText().nullable(),
+  values: z.array(z.string()).readonly(),
+});
+
+const promptPartSchema = promptTextSchema.extend({ name: z.string() });
+
+const promptOutputSchema = z.strictObject({
+  prompt: z.string(),
+  version: versionNowSchema,
+
+  // false while the built-in prompt serves in its place, for the reasons in issues
+  isUsed: z.boolean(),
+  issues: issuesSchema,
+  safety: safetySchema,
+  parts: z.array(promptPartSchema).readonly(),
+  template: promptTextSchema,
+});
+
+export const readOutputSchema = z.union([personaOutputSchema, promptOutputSchema]);
 
 export type ReadOutput = z.infer<typeof readOutputSchema>;
+
+const promptNamesSchema = z.array(z.string()).readonly();
+
+export const readRefusalSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('no-prompt'), prompts: promptNamesSchema }),
+  z.strictObject({ kind: z.literal('no-version'), current: versionNowSchema }),
+]);
+
+export type ReadRefusal = z.infer<typeof readRefusalSchema>;
+
+export const versionsInputSchema = z.strictObject({ prompt: promptSchema });
+
+const versionSchema = z.strictObject({
+  version: z.int(),
+  atMs: field.time(),
+  actorID: z.string(),
+  reason: z.string().nullable(),
+  isForgotten: z.boolean(),
+});
+
+export const versionsOutputSchema = z.strictObject({
+  versions: z.array(versionSchema).readonly(),
+});

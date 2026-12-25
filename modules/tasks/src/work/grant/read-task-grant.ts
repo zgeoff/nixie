@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
-import { parseActions } from '../choice/parse-actions.ts';
+import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickGivenOperations } from '../choice/pick-given-operations.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { readTaskName } from '../state/read-task-name.ts';
@@ -20,7 +20,7 @@ export async function readTaskGrant(
     return null;
   }
 
-  const actions = parseActions(task.actions);
+  const actions = pickActionNames(task.definition);
 
   const wait = await parts.waits.read(tx.wired, taskID);
 
@@ -29,6 +29,7 @@ export async function readTaskGrant(
     task: { type: TASK_SUBJECT_TYPE, id: taskID },
     runType: RUN_SUBJECT_TYPE,
     operations: actions === null ? [] : pickGivenOperations(readTaskTools(parts), actions),
-    runsAgain: task.is_ongoing === 1 || (wait !== null && !wait.comesOnce),
+    places: [],
+    startsLater: task.is_ongoing === 1 || wait !== null,
   };
 }

@@ -1,6 +1,7 @@
-import type { WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { ForgottenMessage, RecordQuery, RecordedMessage, Threads } from '@heynixie/threads';
 import type { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
+import type { ChatScope } from '../types.ts';
 
 // What the operations do with the conversation's thread.
 export interface ChatThread {
@@ -13,5 +14,13 @@ export interface ChatThread {
   ) => Promise<readonly RecordedMessage[]>;
   readonly deliver: Threads<typeof CHAT_MESSAGE_TYPES>['deliver'];
   readonly startFresh: (wired: WiredTx) => Promise<void>;
+
+  // Ends the turn that runs, or nothing while none does.
+  readonly interrupt: (wired: WiredTx) => Promise<void>;
   readonly forgetMessage: (wired: WiredTx, messageID: string) => Promise<ForgottenMessage>;
+}
+
+// A look at the store for the action that runs.
+export interface AskedTx extends ReadTx<ChatScope> {
+  readonly action: Pick<ActionOrigin, 'cause'>;
 }

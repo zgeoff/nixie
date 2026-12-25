@@ -1,6 +1,6 @@
 import { P, match } from 'ts-pattern';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { LiveEvent } from '../../system/types.ts';
-import { conversationThreadID } from './constants.ts';
 import type { RetryWait } from './types.ts';
 
 // The conversation's wait for its model after the event, or null for none. The stream tells of a wait
@@ -10,7 +10,7 @@ export function pickRetryWait(current: RetryWait | null, event: LiveEvent): Retr
     return null;
   }
 
-  if (event.kind !== 'preview' || event.preview.threadID !== conversationThreadID) {
+  if (event.kind !== 'preview' || event.preview.threadID !== CONVERSATION_THREAD_ID) {
     return current;
   }
 
