@@ -1,4 +1,6 @@
 import type { V1Source } from '@heynixie/v1-import/extension';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { V1Text, V1TextSource } from './types.ts';
 
@@ -50,13 +52,20 @@ export async function readV1TextSource(source: V1Source): Promise<V1TextSource> 
         ? ({ kind: 'missing' } as const)
         : await source.openSealed(row.key_id, row.sealed, row.key_id);
 
-    if (opened.kind === 'open') {
-      texts.push(readText(source, row, opened.bytes));
-    } else if (opened.kind === 'missing') {
-      gone.forgotten += 1;
-    } else {
-      gone.lost += 1;
-    }
+    match(opened)
+      .with({ kind: 'open' }, (open) => {
+        texts.push(readText(source, row, open.bytes));
+      })
+      .with({ kind: 'missing' }, () => {
+        gone.forgotten += 1;
+      })
+      .with({ kind: 'discarded' }, { kind: 'lost' }, { kind: 'absent' }, () => {
+        gone.lost += 1;
+      })
+      .with({ kind: 'unreadable' }, () => {
+        invariant(false, 'the import refuses a source whose record does not open, before this');
+      })
+      .exhaustive();
   }
 
   const claims = countRow.parse(source.get('SELECT count(*) AS count FROM phone_send_claims'));

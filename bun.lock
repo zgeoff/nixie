@@ -643,12 +643,13 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/texts": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/secrets": "workspace:*",
         "@heynixie/threads": "workspace:*",
-        "tiny-invariant": "catalog:",
       },
     },
     "modules/agent": {
