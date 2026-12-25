@@ -6501,8 +6501,8 @@ test('it tells the conversation when a time starts a task that fails and its sta
 
   const failed = ctx.readConversationInput();
 
-  expect({ reported, failed }).toStrictEqual({
-    reported: expect.not.stringContaining('Sown in two rows.'),
+  expect({ hearsReport: reported?.includes('Sown in two rows.'), failed }).toStrictEqual({
+    hearsReport: false,
     failed: expect.stringMatching(
       /The task "Sow" failed and did no more work\.[\s\S]*the shed is locked/u,
     ),
@@ -7429,6 +7429,76 @@ test('it leaves a run that works out of the past ones, and finds those that you 
     ],
     stopped: [expect.objectContaining({ name: 'Prune' })],
   });
+});
+
+test('it lists the report of a run that finished at its limit once you stop the task', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'REAL REPORT', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
+
+  await ctx.act('tasks.stop', { taskID });
+
+  const listed = await ctx.readRuns();
+
+  expect(listed.runs).toStrictEqual([
+    expect.objectContaining({ taskID, outcome: 'stopped', report: 'REAL REPORT' }),
+  ]);
+});
+
+test('it lists the report of a run that finished at its limit, went on once you raised it, and failed', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    { text: 'REAL REPORT', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { text: 'Noted.', when: ctx.isForConversation },
+    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
+
+  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
+
+  const listed = await ctx.readRuns();
+
+  expect(listed.runs).toStrictEqual([
+    expect.objectContaining({
+      taskID,
+      outcome: 'failed',
+      failure: expect.stringContaining('the shed is locked'),
+      report: 'REAL REPORT',
+    }),
+  ]);
+});
+
+test('it lists no report for a run in which an ongoing task ended itself', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_end', input: { reason: 'The peas are in.' } }],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Over.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+
+  const listed = await ctx.readRuns();
+
+  expect(listed.runs).toStrictEqual([
+    expect.objectContaining({ taskID, outcome: 'done', report: null }),
+  ]);
 });
 
 test('it refuses the ID of a run that still works or that nobody had, and a cursor it never gave', async () => {
