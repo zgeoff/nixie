@@ -200,7 +200,7 @@ When you ask yourself, there is no thread, and you have every skill in force.
 // refuses: not-listed, stale { version }, unchanged, refused { problems }, and
 { kind: 'no-match'; change: number }
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
-{ kind: 'too-long' } // the edit passes 1,048,576 characters, the most that one file can hold
+{ kind: 'too-long' } // changes pass 1,048,576 characters. Any other file past 1 MiB is refused
 
 // skills.retire, skills.restore
 { name } // → { name, retired }
@@ -246,9 +246,10 @@ When you ask yourself, there is no thread, and you have every skill in force.
 - A write to a retired name of the assistant's brings the skill back with the new text, also when
   the text is the same. It gives one notice. A write of the text that is in force already is refused
   as `unchanged`.
-- **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
-  rules, a write and an edit are `undoable: false`: an undo brings your text back, and not what the
-  assistant did by the new one meanwhile. A retirement and a restore are `undoable: true`.
+- **Impact.** Every change stays inside nixie and closes an older card for the same skill. The card
+  names the skill by a keyed digest of its name, because a forget leaves that part of a card. For
+  your rules, a write and an edit are `undoable: false`: an undo brings your text back, and not what
+  the assistant did by the new one meanwhile. A retirement and a restore are `undoable: true`.
 - **Effects.** `skills.edit`, `skills.retire` and `skills.restore` each declare their own name and
   `skills.write`. A rule that asks or denies matches any effect of a call, so one on writing covers
   them all. A rule that allows has to name both effects of the call.
@@ -353,8 +354,12 @@ line in the conversation. The import from v1 works like this:
   name, so a task that names it keeps it.
 - When a skill of the assistant's has the same name as one of yours, yours comes in as a separate
   record beside it.
-- It adds `skills.write` to a rule that allows an edit or a retirement. A v1 rule on a retirement
-  covers bringing a skill back too, so the import adds `skills.restore` to it.
+- It gives the tools that a skill covers their v2 names, and reports each one that v2 doesn't have.
+- A skill of the assistant's that you undid in v1 comes in as retired by you, so the assistant can't
+  restore it.
+- It adds `skills.write` to a rule that allows an edit or a retirement, so that rule allows a plain
+  write too. A v1 rule on a retirement covers bringing a skill back too, so the import adds
+  `skills.restore` to it.
 
 The steps left:
 
