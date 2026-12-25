@@ -52,6 +52,31 @@ test('it keeps an hour from now current while the menu stays open', async () => 
   expect(ctx.onLater.mock.calls).toStrictEqual([[10_800_000]]);
 });
 
+test('it offers the usual times until a module reads the ones nixie is set to', async () => {
+  const gate = Promise.withResolvers<{
+    afterMinutes: number;
+    eveningAt: string;
+    morningAt: string;
+  }>();
+
+  const ctx = setupTest([{ name: 'garden', readLaterTimes: () => gate.promise }]);
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Later' }));
+
+  const usual = ctx.rendered.queryByRole('button', { name: 'In 1 hour' });
+
+  gate.resolve({ afterMinutes: 90, eveningAt: '19:30', morningAt: '07:15' });
+
+  const set = await ctx.rendered.findByRole('button', { name: 'In 90 minutes' });
+
+  await ctx.user.click(set);
+
+  expect({ usual, asked: ctx.onLater.mock.calls }).toStrictEqual({
+    usual: expect.any(HTMLElement),
+    asked: [[5_400_000]],
+  });
+});
+
 test('it offers this evening on the clock of the zone that a module reads', async () => {
   const ctx = setupTest([{ name: 'garden', readZone: () => Promise.resolve('Asia/Tokyo') }]);
 

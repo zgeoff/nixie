@@ -314,6 +314,7 @@ export function createRules(options: RulesOptions) {
     'rules.propose-mandate': kit.operation(
       buildProposeMandate({
         maxHours: maxMandateHours,
+        you: consent.you,
         readZone,
         writeRule,
         writeOpened: mandates.writeOpened,
@@ -326,6 +327,7 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
+        you: consent.you,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -360,7 +362,10 @@ export function createRules(options: RulesOptions) {
               rule.body === null
                 ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
                 : [...collectRuleIssues(rule.body, names)],
-            words: rule.body === null ? null : toRuleWords(rule.body, zone),
+            words:
+              rule.body === null
+                ? null
+                : toRuleWords(rule.body, { zone, writerID: rule.writerID, you: consent.you }),
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );

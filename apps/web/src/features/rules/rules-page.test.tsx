@@ -94,7 +94,26 @@ test.each([
   expect(within(row).queryAllByText(/nixie may do more/u)).toHaveLength(told);
 });
 
-test("it shows a condition's note and its words, and the expression behind a control", async () => {
+test("it labels a note that nixie wrote as nixie's note", async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      words: {
+        words: 'Allow mail.send.',
+        condition: { note: 'By day.', noteBy: 'nixie', words: 'it is day', cel: 'true' },
+      },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'seed orders' });
+
+  expect(row.textContent).toContain("nixie's note: By day.");
+});
+
+test("it shows a condition's note as yours, its words, and the expression behind a control", async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
@@ -103,6 +122,7 @@ test("it shows a condition's note and its words, and the expression behind a con
         words: 'Allow mail.send.',
         condition: {
           note: 'Mail can go out in the working day.',
+          noteBy: 'you',
           words: '`args.count` is less than 17',
           cel: 'args.count < 17',
         },
@@ -123,7 +143,7 @@ test("it shows a condition's note and its words, and the expression behind a con
     isOpen: control.closest('details')?.open,
   }).toStrictEqual({
     text: expect.stringContaining(
-      'Note: Mail can go out in the working day.Only when args.count is less than 17Show the expressionargs.count < 17',
+      'Your note: Mail can go out in the working day.Only when args.count is less than 17Show the expressionargs.count < 17',
     ),
     argument: 'CODE',
     control: 'SUMMARY',

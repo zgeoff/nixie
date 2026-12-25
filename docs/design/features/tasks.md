@@ -460,11 +460,12 @@ it.
 // tasks.create, in its own commit. Rules keeps that a card is due, and says what it asks
 // grant has the tools and, all NEW, the places and a line for each limit, skill and account
 const subject = { type: 'tasks.task', id: taskID };
-const rules = await options.rules.offer(tx.wired, subject, grant); // NEW, in place of readProposal
+// cause is what led to the task, without the task run that made it, so the card outlives that run
+const rules = await options.rules.offer(tx.wired, subject, grant, cause); // NEW, in place of readProposal
 // → { changes, mayStillAsk, refused }, or null when your rules already allow all of it
 
 // Rules' own worker opens the card, as it does for a rule that nixie suggests
-await context.act('rules.grant', { subject }, { once: offerID }); // CHANGED: from that worker alone
+await context.act('rules.grant', { subject }, { once: offerID, cause }); // CHANGED: from that worker alone
 ```
 
 - nixie opens the card by itself, as v1 does. Today the assistant has to ask for it in a second
@@ -715,8 +716,8 @@ await parts.work.begin(tx.wired, threadID, {
 
 ```ts
 // Threads
-formatMatch?: (match, zone) => string; // on a trigger: "every Monday at 09:00", for a card or a page
-waits.describe(wired, when); // those words for one wait, or null when nothing offers the trigger
+readMatchWords?(tx, asked, zone): Promise<string | null>; // on triggers.offer: "every Monday at 09:00"
+waits.describe(wired, when); // those words for a card or a page, or null when there are none
 messages.deliver(wired, threadID, name, { …, about: taskThreadID }); // the thread it tells of, for the link
 
 fired.dueAtMs; // when the start was due, or null, so the page can give that time

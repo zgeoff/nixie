@@ -287,7 +287,7 @@ async function startNixie(
 
   try {
     // A feature can send to the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,

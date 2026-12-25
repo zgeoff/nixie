@@ -43,6 +43,10 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
+  parseWholeNumber(value, 1, MAX_MINUTES),
+);
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
@@ -60,10 +64,6 @@ const network = buildSetting('must be one network, such as 192.168.1.20/32', par
 
 const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
   isLocale(value) ? value : null,
-);
-
-const minutes = buildSetting('must be a whole number of minutes from 1, such as 30', (value) =>
-  parseWholeNumber(value, 1, MAX_MINUTES),
 );
 
 const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
@@ -146,6 +146,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

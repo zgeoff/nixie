@@ -66,6 +66,19 @@ test.each([
     'Rule 1: Write the price as a number of dollars.',
   ],
   [
+    'a check with a value and no argument',
+    {
+      rules: [
+        {
+          ...buildEmptyRuleDraft(),
+          effects: 'wallet.pay',
+          checks: [{ arg: '', op: 'eq' as const, value: '13' }],
+        },
+      ],
+    },
+    'Rule 1: Say which argument each check looks at, or remove the check.',
+  ],
+  [
     'a rule left empty beside a filled one',
     { rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }, buildEmptyRuleDraft()] },
     'Rule 2: say what it allows, such as an action or a place. Without that it allows everything.',

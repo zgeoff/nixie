@@ -484,7 +484,7 @@ kit.worker({
     forgets: true, // so a forget of the last opening's conversation lets the desktop go at once
   },
   work: async ({ read }) => {
-    const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
+    const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // until each lapses, after 3 days by default
     const live = await read(readLiveUse); // a watch, a take-over or an open ask
 
     // With the last opening, whenMoving: 'refuse', and a connection to the guest.

@@ -69,15 +69,15 @@ test('it opens a saved store whose reminder holds the old field name', async () 
   const words = z.string().optional();
 
   const renamed = z
-    .looseObject({ words, text: words })
-    .refine((stored) => (stored.words ?? stored.text) !== undefined, { path: ['words'] });
+    .looseObject({ words, note: words })
+    .refine((stored) => (stored.words ?? stored.note) !== undefined, { path: ['words'] });
 
   const issues = await readSavedStoreIssues(
     ctx.saved,
     ctx.changeReader((payload) => {
       const stored = parseStored('reminders.set', renamed, payload);
 
-      return { ...payload, text: stored.words ?? stored.text ?? '' };
+      return { ...payload, note: stored.words ?? stored.note ?? '' };
     }),
   );
 
@@ -125,10 +125,7 @@ test('it reports an answer that changed', async () => {
 
   const issues = await readSavedStoreIssues(ctx.saved);
 
-  expect(issues).toStrictEqual([
-    `reminders.list {}: the answer[0].text ${change}`,
-    `reminders.list {"include":"all"}: the answer[2].text ${change}`,
-  ]);
+  expect(issues).toStrictEqual([`reminders.list {}: the answer.reminders[0].note ${change}`]);
 });
 
 test('it reports an index in memory that stopped on the store', async () => {

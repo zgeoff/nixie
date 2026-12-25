@@ -3,7 +3,7 @@ import type { ApplyTx, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CHANGES_TASKS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { parseActions } from '../choice/parse-actions.ts';
@@ -95,9 +95,7 @@ export function buildCreateTask(
         { label: 'Tools', value: await readToolsShown(tx, input) },
         ...(input.when === undefined
           ? []
-          : [
-              { label: 'Starts on', value: `${input.when.on} ${JSON.stringify(input.when.match)}` },
-            ]),
+          : [{ label: 'Starts on', value: await readStartWords(tx, parts, input.when) }]),
       ],
     }),
     expiresAtMs: (input) =>
@@ -161,6 +159,18 @@ async function readToolsShown(tx: ReadTx<TasksScope>, input: CreateTaskInput): P
     named?.brief === input.brief ? parseActions(named.task.actions) : (input.actions ?? null);
 
   return actions?.join(', ') ?? 'Everything a task may use';
+}
+
+// What starts the task, in the words of the feature that offers the trigger, or as it is asked for when
+// the feature has none.
+async function readStartWords(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  when: NonNullable<CreateTaskInput['when']>,
+): Promise<string> {
+  const described = await parts.waits.describe(tx.wired, when);
+
+  return described ?? `${when.on} ${JSON.stringify(when.match)}`;
 }
 
 async function writeCreated(
@@ -262,7 +272,7 @@ async function writeFirstThread(
 // starts later or goes on and was given tools by name. The starter rules already let any other task read and make changes that can be undone,
 // and a yes to every other tool at once would go unread.
 async function writeRulesOffered(
-  tx: WriteTx<TasksScope>,
+  tx: ApplyTx<TasksScope, never>,
   parts: TaskParts,
   task: TaskItemRow,
 ): Promise<CreateTaskOutput['rules']> {
@@ -280,7 +290,10 @@ async function writeRulesOffered(
     return null;
   }
 
-  const proposal = await rules.offer(tx.wired, subject, grant);
+  // The new task outlives the task run that made it, so stopping that run must not close its card.
+  const cause = tx.action.cause.filter((one) => one.type !== RUN_SUBJECT_TYPE);
+
+  const proposal = await rules.offer(tx.wired, subject, grant, cause);
 
   return proposal === null
     ? null

@@ -27,9 +27,10 @@ back.
 ## How to drive it
 
 Build the image from the repo root with
-`docker build -f guests/computer/Dockerfile -t computer:local .`. Start the test build with
-`NIXIE_VERIFY_COMPUTER=computer:local`. Open only `http://tide-shop.example/`, a shop that the test
-build serves. Any other address goes out to the internet.
+`docker build -f guests/computer/Dockerfile -t computer:local .`. Run
+`NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart`, and set the variable again on each
+later restart. Open only `http://tide-shop.example/`, a shop that the test build serves. Any other
+address goes out to the internet.
 
 Queue 5 replies first, because each of these starts a turn, in this order: your message, your answer
 to the card, the live view opening, the hand-back, and the live view closing. In each step of
@@ -90,8 +91,8 @@ bun verify action script-reply --computer '[{"use":"browser_open","input":{"url"
 ```
 
 To check the screen, keep a page open and queue 2 replies, because your answer to the card starts a
-turn. The card "Click a point on tide-shop.example" shows "Page", and "Screen" with the picture and
-a ring at the point. Approve it with "Click":
+turn. Send one message. The card "Click a point on tide-shop.example" shows "Page", and "Screen"
+with the picture and a ring at the point. Approve it with "Click":
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"screenshot"},{"use":"screen_click","input":{"x":640,"y":400}}]' --text 'I asked to click.'

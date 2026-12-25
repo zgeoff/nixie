@@ -139,7 +139,7 @@ export function buildTestRules(
         current: toTested(decide(stored)),
         draft: {
           ...toTested(decide(drafted.rules)),
-          words: toRuleWords(input.draft.body, zone),
+          words: toRuleWords(draft.body, { zone, writerID: draft.writerID, you: consent.you }),
         },
         issues: [
           ...issues,

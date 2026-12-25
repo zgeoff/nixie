@@ -220,6 +220,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   const inputs = {
     'reminders.cancel': { reminderID: 'reminder-1' },
+    'reminders.skip': { reminderID: 'reminder-1' },
+    'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
     'rules.list': {},

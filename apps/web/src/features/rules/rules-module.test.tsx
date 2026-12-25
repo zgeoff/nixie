@@ -37,6 +37,26 @@ function setupTest() {
   };
 }
 
+test('it offers the times nixie is set to when you put a card off', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.read-later-times', {
+    afterMinutes: 90,
+    eveningAt: '19:30',
+    morningAt: '07:15',
+  });
+
+  const rendered = ctx.renderCard(
+    buildMockQuestion({ choices: [{ choice: 'later', label: 'Later', takesEdits: false }] }),
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  await expect(
+    rendered.findByRole('button', { name: 'In 90 minutes' }),
+  ).resolves.toBeInTheDocument();
+});
+
 test('it leaves a suggested rule with one press on Not now', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.suggest' }));

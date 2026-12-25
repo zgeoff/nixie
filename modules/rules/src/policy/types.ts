@@ -58,7 +58,7 @@ export interface ConsentOptions {
   readonly tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
 
   // The actors whose approval counts as a recent tap, though they can't take one, such as whoever types
-  // a command on nixie's own machine. It never counts as a fresh one. Left out, no actor's does.
+  // a command on nixie's own machine. It never counts as an every-time one. Left out, no actor's does.
   readonly recentWithoutTap?: readonly string[];
 
   // Whether the evidence is good enough. The transport already checked what it covers.
