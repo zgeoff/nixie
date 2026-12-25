@@ -13,8 +13,10 @@ import {
 import type { GrantOffers } from './create-grant-offers.ts';
 import type { Grants } from './create-grants.ts';
 import { renderGrantChange } from './render-grant-change.ts';
+import { renderMayStillAsk } from './render-may-still-ask.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 import { toPlaceEntry } from './to-place-entry.ts';
+import { toSubjectNoun } from './to-subject-noun.ts';
 import type { Grant, GrantWiring, ReadGrantChanges } from './types.ts';
 
 export interface GrantRulesDeps
@@ -101,9 +103,9 @@ export function buildGrantRules(
       const changes = plan.proposed.changes;
 
       const listed = [
-        { label: 'May still ask', value: plan.proposed.mayStillAsk },
-        { label: 'Your rules still deny', value: plan.proposed.refused },
-        { label: 'Places your rules deny', value: plan.proposed.refusedPlaces },
+        { label: 'May still ask', value: renderMayStillAsk(plan.proposed.mayStillAsk) },
+        { label: 'Your rules still deny', value: plan.proposed.refused.join(', ') },
+        { label: 'Places your rules deny', value: plan.proposed.refusedPlaces.join(', ') },
       ].filter((field) => field.value.length > 0);
 
       return {
@@ -118,8 +120,9 @@ export function buildGrantRules(
             value: renderGrantChange(change, { subject: input.subject, zone }, 'plain'),
           })),
           { label: 'Asks you first', value: renderAsksFirst(grant.places) },
-          ...listed.map((field) => ({ label: field.label, value: field.value.join(', ') })),
+          ...listed.map((field) => ({ label: field.label, value: field.value })),
         ],
+        approveLabel: `Let the ${toSubjectNoun(input.subject.type)} run without asking`,
         basis: JSON.stringify({
           operations: grant.operations,
           places: grant.places,

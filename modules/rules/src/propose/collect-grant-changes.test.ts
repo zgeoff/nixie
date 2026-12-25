@@ -146,7 +146,11 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
       reaches: ['none'],
       atMs: 0,
     }),
-  ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
+  ).toStrictEqual({
+    changes: [],
+    mayStillAsk: [{ operation: 'mail.send', reason: 'ask-rule' }],
+    refused: [],
+  });
 });
 
 test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {
@@ -169,7 +173,11 @@ test('it leaves an ask rule on a thing the action uses as it is, and lists the o
       reaches: ['none'],
       atMs: 0,
     }),
-  ).toStrictEqual({ changes: [], mayStillAsk: ['wallet.pay'], refused: [] });
+  ).toStrictEqual({
+    changes: [],
+    mayStillAsk: [{ operation: 'wallet.pay', reason: 'ask-rule' }],
+    refused: [],
+  });
 });
 
 test('it leaves a rule that cannot be read out of the changes', () => {
@@ -344,7 +352,11 @@ test('it grants no effect that gets no standing rule, and lists what may still a
         },
       },
     ],
-    mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
+    mayStillAsk: [
+      { operation: 'page.click', reason: 'never-standing' },
+      { operation: 'page.use', reason: 'never-standing' },
+      { operation: 'vault.add-site', reason: 'always-asks' },
+    ],
     refused: [],
   });
 });
@@ -378,7 +390,10 @@ test('it covers at each place what no standing rule may, and never what always a
       [['page.click'], site],
       [['page.click'], address],
     ],
-    mayStillAsk: ['page.use', 'vault.add-site'],
+    mayStillAsk: [
+      { operation: 'page.use', reason: 'always-asks' },
+      { operation: 'vault.add-site', reason: 'always-asks' },
+    ],
   });
 });
 

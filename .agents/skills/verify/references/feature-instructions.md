@@ -9,7 +9,8 @@ The user also approves a change that the assistant proposes.
 - part: the user edits one part of a prompt, or the layout that puts the parts in order.
 - reset: the user puts the built-in text of a part back. A prompt that isn't in use has a reset of
   the whole prompt too.
-- safety: the user sees on the page when their words replace or leave out the safety part.
+- safety: the user sees on the page when their words replace or leave out the safety part. On a
+  proposal's card, the "Safety" line follows what the user types in the card's boxes.
 - history: the user sees who made each version and why. "Use this text" puts that version's words
   into the editor.
 - proposal: the assistant proposes a change, which waits on a card.

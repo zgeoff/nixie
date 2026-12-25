@@ -35,12 +35,21 @@ export interface GrantChange {
   readonly blocks: number;
 }
 
+// Why an operation may still ask: it asks every time, no standing rule may cover it, or an ask or a deny
+// rule left as it is reads its arguments, its places or a condition.
+export type AskReason = 'always-asks' | 'never-standing' | 'ask-rule' | 'deny-rule';
+
+export interface AskingOperation {
+  readonly operation: string;
+  readonly reason: AskReason;
+}
+
 export interface GrantChanges {
   readonly changes: readonly GrantChange[];
 
-  // Operations that may still ask: a rule left as it is reads their arguments, places or condition,
-  // they always ask, or no standing rule may cover them. A deny of places alone names none.
-  readonly mayStillAsk: readonly string[];
+  // Each operation that may still ask, with the first reason that holds. A deny of places alone names
+  // none.
+  readonly mayStillAsk: readonly AskingOperation[];
 
   // operations a deny refuses in every run, which a yes to the grant leaves refused
   readonly refused: readonly string[];
@@ -116,19 +125,27 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
 
   return {
     changes: [...excepted, ...added],
-    mayStillAsk: probes
-      .filter(
-        (probe) =>
-          isNamed(neverCovered, probe.operation) ||
-          live.some(
-            (rule) =>
-              rule.body.ruling !== 'allow' &&
-              !isFixedRule(rule.body) &&
-              !isPlacesDeny(rule.body) &&
-              isMetBy(toFixedFields(rule.body), probe.action),
-          ),
-      )
-      .map((probe) => probe.operation.operation),
+    mayStillAsk: probes.flatMap((probe) => {
+      const reading = live.filter(
+        (rule) =>
+          !isFixedRule(rule.body) &&
+          !isPlacesDeny(rule.body) &&
+          isMetBy(toFixedFields(rule.body), probe.action),
+      );
+
+      const reasons: readonly (readonly [AskReason, boolean])[] = [
+        ['always-asks', isNamed(input.consent.alwaysAsk, probe.operation)],
+        ['never-standing', isNamed(neverCovered, probe.operation)],
+        ['ask-rule', reading.some((rule) => rule.body.ruling === 'ask')],
+        ['deny-rule', reading.some((rule) => rule.body.ruling === 'deny')],
+      ];
+
+      const first = reasons.find(([, holds]) => holds);
+
+      return first === undefined
+        ? []
+        : [{ operation: probe.operation.operation, reason: first[0] }];
+    }),
     refused: probes
       .filter((probe) =>
         live.some(

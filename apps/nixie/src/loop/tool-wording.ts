@@ -93,6 +93,18 @@ export const TOOL_WORDING = {
       'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
     },
   },
+  'rules.propose-mandate': {
+    alongside: {
+      'memory.pin': [
+        'For memory, an allow rule covers a change only when its effects list both the operation and whose facts it changes.',
+        'The operations are memory.remember, memory.edit, memory.retire, memory.restore, memory.pin and memory.move-topic.',
+        'Whose facts it changes is memory.change-owner, memory.change-shared or memory.change-self.',
+        'A rule for memory.pin covers unpinning too: to allow one alone, check that isPinned is true for pinning, or false for unpinning.',
+        'A check reads the fields that you give the memory tool, such as itemID or to.topic.',
+        'For a memory tidy-up, propose one rule with memory.edit, memory.retire, memory.pin and each memory.change effect it needs.',
+      ].join(' '),
+    },
+  },
   'memory.recall': {
     alongside: { 'notebook.find': 'For your own longer thinking, use notebook_find.' },
   },

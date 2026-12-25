@@ -1,4 +1,4 @@
-import type { Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { DescriptionField, Operation, ReadTx, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
@@ -7,6 +7,7 @@ import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { RuleBody, WrittenRule } from '../types.ts';
+import { collectConditionFields } from './collect-condition-fields.ts';
 import {
   MANDATE_READ_LIMIT,
   MANDATE_RULE_WRITTEN_KIND,
@@ -19,6 +20,7 @@ import type { Mandates } from './create-mandates.ts';
 import { formatCardTime } from './format-card-time.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
 import type { MandateEnd } from './pick-mandate-end.ts';
+import { renderQuoted } from './render-quoted.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
@@ -39,7 +41,7 @@ const DESCRIPTION = [
   'Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today.',
   'Use it when {{ owner.name }} wants you to act without asking for a while.',
   'Check rules_list first, because a mandate may already cover the calls.',
-  '{{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.',
+  'Unless a rule that {{ owner.name }} wrote lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.',
 ].join(' ');
 
 // A mandate goes on one card, and writes its rules only on a yes, all of them or none. Each rule
@@ -60,6 +62,7 @@ export function buildProposeMandate(
     }),
     output: proposeMandateOutputSchema,
     refusal: mandateRefusalSchema,
+    describeRefusal: (refusal) => refusal.message,
     check: async (input, tx) => {
       if (input.title.trim() === '') {
         return invalid('title', 'Give the mandate a title with more than spaces in it.');
@@ -72,6 +75,7 @@ export function buildProposeMandate(
           kind: 'refused',
           refusal: {
             code: 'invalid_condition',
+            faults: [...faults],
             message: `nixie can't use this mandate: ${faults.join('; ')}. Fix each fault and propose it again. Give each rule with a condition a note that says what it means.`,
           },
         };
@@ -90,22 +94,26 @@ export function buildProposeMandate(
       const end = pickEnd(input, tx.nowMs, zone);
       const ends = end.kind === 'ends' ? formatCardTime(end.expiresAtMs, zone) : 'never';
 
-      return {
-        sentence: `Act without asking until ${ends}: ${input.title}`,
-        fields: [
-          { label: 'Ends', value: ends },
-          ...input.rules.flatMap((rule, index) => {
-            const label = `Rule ${index + 1}`;
+      const worded = input.rules.map((rule) => ({
+        rule,
+        words: renderRuleWords(rule, zone, 'plain'),
+      }));
 
-            return [
-              { label, value: renderRuleWords(rule, zone, 'plain') },
-              ...(rule.condition === undefined
-                ? []
-                : [{ label: `${label} condition`, value: rule.condition }]),
-              ...(rule.note === undefined ? [] : [{ label: `${label} note`, value: rule.note }]),
-            ];
+      // The title is the proposer's words, so the rules open the card and the title keeps to its field.
+      return {
+        sentence: worded.map((one) => one.words).join(' '),
+        fields: [
+          { label: 'Title', value: renderQuoted(input.title) },
+          { label: 'Ends', value: ends },
+          ...worded.flatMap((one, index) => {
+            const label = `Rule ${index + 1}`;
+            const words: DescriptionField = { label, value: one.words };
+
+            // A mandate of yours takes no card, so the notes on a card are nixie's.
+            return [[words], collectConditionFields(one.rule, { label, noteBy: 'nixie' })].flat();
           }),
         ],
+        approveLabel: 'Start the mandate',
       };
     },
     expiresAtMs: async (input, tx) => {

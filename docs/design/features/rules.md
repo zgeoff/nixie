@@ -319,7 +319,13 @@ stands after the cards that wait.
   and after. nixie refuses an answer to the old one, and your next press answers the new one.
 - A field that its feature marks as a list folds under its count when it holds more than 5 items.
   Text that only looks like a list shows in full, because whoever asks could hide a line in it.
-- The card of a rule change opens with the rule in words, the same words as on the rules page.
+- The card of a rule change opens with the rule in words, the same words as on the rules page. The
+  card of a mandate opens with all its rules. A rule's name and a mandate's title stand in quotes
+  beside their label, because whoever asks writes them.
+- A rule with a condition shows it in words and as written. Its note says who wrote it, you or
+  nixie.
+- The button says what your yes does: "Apply the rule change", "Start the mandate", "Allow this
+  rule" or "Let the task run without asking".
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
@@ -346,7 +352,8 @@ of places covers only an action that has a destination, or one that contacts not
 the list, such as a read of a page there. This needs a change in how rules match (NEW). At the
 task's places, the rule covers an effect in `neverStanding` too, such as a click, as in v1. That
 holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
-holds an effect in `alwaysAsk`, so such an action still asks.
+holds an effect in `alwaysAsk`, so such an action still asks. The card names each operation that may
+still ask, with the reason, such as an ask rule that reads the call.
 
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie

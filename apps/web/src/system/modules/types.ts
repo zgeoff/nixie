@@ -161,7 +161,7 @@ export interface RuleCardParts<Feature extends string> {
   readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
-export interface FollowedLine<Feature extends string> {
+interface FollowedLine<Feature extends string> {
   // the operation whose card has the line
   readonly operation: OperationOf<Feature>;
   readonly label: string;
