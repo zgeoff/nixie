@@ -30,9 +30,12 @@ export async function readChosenModel<Profile>(
 ): Promise<ReadModel<Profile> | null> {
   const read = await readChoices(tx, deps);
 
+  const now = pickAskedChoice(read.choices, asked);
+
+  // A task whose model lost its name waits, even in the middle of a turn.
   const picked =
-    asked.inTurn === undefined
-      ? pickAskedChoice(read.choices, asked)
+    asked.inTurn === undefined || now.kind === 'name-gone'
+      ? now
       : ({ kind: 'chosen', choice: asked.inTurn } as const);
 
   return match(picked)

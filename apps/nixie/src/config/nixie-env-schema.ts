@@ -62,7 +62,7 @@ const count = buildSetting('must be a whole number above 0', (value) =>
 );
 
 const days = buildSetting('must be a number of days, or 0', (value) =>
-  parseDecimal(value, (parsed) => parsed >= 0 && Number.isFinite(parsed)),
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
 );
 
 const alwaysOrOff = buildSetting('must be always or off', (value) =>

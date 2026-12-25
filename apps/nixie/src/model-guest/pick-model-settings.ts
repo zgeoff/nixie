@@ -138,6 +138,14 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     };
   }
 
+  if (named.length > 1) {
+    return {
+      kind: 'invalid',
+      issue:
+        'NIXIE_HOME_MODELS lists the server and model that NIXIE_MODEL names more than once, so leave only one of them',
+    };
+  }
+
   const [listedHome] = named;
 
   if (listedHome !== undefined) {
