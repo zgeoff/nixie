@@ -1,4 +1,4 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
@@ -413,19 +413,10 @@ test('it keeps the button for older files on a page that lists none, and says no
 test('it downloads a file under its name through a link that holds a blob', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
-  const saved: { name: string; href: string }[] = [];
-
-  const watchClick = (event: MouseEvent) => {
-    if (event.target instanceof HTMLAnchorElement && event.target.download !== '') {
-      event.preventDefault();
-      saved.push({ name: event.target.download, href: event.target.href });
-    }
-  };
-
-  document.addEventListener('click', watchClick, { capture: true });
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
 
   onTestFinished(() => {
-    document.removeEventListener('click', watchClick, { capture: true });
+    click.mockRestore();
   });
 
   ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
@@ -438,10 +429,13 @@ test('it downloads a file under its name through a link that holds a blob', asyn
   await user.click(download);
 
   await waitFor(() => {
-    expect(saved).toHaveLength(1);
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
-  expect(saved).toStrictEqual([{ name: 'plan.csv', href: expect.stringMatching(/^blob:/u) }]);
+  expect(click.mock.contexts).toStrictEqual([
+    expect.objectContaining({ download: 'plan.csv', href: expect.stringMatching(/^blob:/u) }),
+  ]);
+
   expect(ctx.openFile.mock.calls).toStrictEqual([['plan']]);
 });
 
