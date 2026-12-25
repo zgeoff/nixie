@@ -20,6 +20,6 @@ export function buildEmptyModelDraft(): OwnModelDraft {
     pictures: 'unknown',
     pictureCount: '',
     pictureMebibytes: '',
-    canLoadTools: false,
+    canLoadTools: true,
   };
 }
