@@ -165,6 +165,7 @@ await act('tasks.set-limits', { default: { turns: 30 }, max: { dollars: 5 } });
 await act('tasks.forget', { taskID });
 await act('tasks.notices', { limit: 50 }); // NEW. The assistant's changes, for the conversation
 await act('tasks.undo', { changeID }); // NEW
+await act('tasks.ask-again', { taskID }); // NEW. Opens the card again after your no
 await act('tasks.read-unwoken', { messageIDs }); // NEW. → { unwoken }, those that woke no reader
 await act('kernel.pause', { only: { type: 'tasks.task', id: taskID } }); // and kernel.resume
 await act('agent.interrupt', { threadID }); // ends the turn that works now
@@ -208,7 +209,13 @@ const tasked = createTasks({
   renderCompaction, // NEW here, from instructions: the words that ask for a summary
   otherWork: [coding.readWork], // NEW. Other work that the list shows, such as coding sessions
   wakeLimit: 20,
-  rules: { offer: ruling.offerTaskRules /* NEW */, takeBack: ruling.takeBackTask },
+  rules: {
+    offer: ruling.offerTaskRules, // NEW
+    takeBack: ruling.takeBackTask,
+    trim: ruling.trimTaskRules, // NEW. Takes out of the rules what the task no longer has
+    parsePlaces: ruling.parseTaskPlaces, // NEW. Each place in the one form that rules compare
+    collectWiderPlaces: ruling.collectWiderPlaces, // NEW. The places that a starter's don't cover
+  },
 });
 
 // Who may call what
@@ -216,8 +223,8 @@ const tasked = createTasks({
 'tasks.change': ['you', 'conversation'], // NEW
 'tasks.stop': ['you', 'conversation', 'tasks'], // NEW: 'tasks', in the same way
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'
-'tasks.read': ['you', 'conversation', 'reader'], // NEW
-'tasks.runs': ['you', 'conversation', 'reader'], // NEW
+'tasks.read': ['you', 'conversation'], // NEW
+'tasks.runs': ['you', 'conversation'], // NEW
 'tasks.questions': ['you', 'conversation'],
 'tasks.message': ['conversation'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
@@ -229,6 +236,7 @@ const tasked = createTasks({
 'tasks.forget': ['you'],
 'tasks.notices': ['you'], // NEW
 'tasks.undo': ['you'], // NEW
+'tasks.ask-again': ['you'], // NEW
 'tasks.read-unwoken': ['you'], // NEW
 
 // The tools that a later task can't have without a place for them. An outside server's tool that
@@ -285,11 +293,19 @@ What isn't listed here is built, and stays as it is.
   ownNotes?: boolean;
   limits?: { turns?: number | null; dollars?: number | null;
     uses?: Record<string, number> | null } }
-// → { kind: 'changed', firstAtMs: number | null, rules } // rules as tasks.create gives them
-//   { kind: 'waits', rules, replaced: string[] } // for your yes. replaced: what no longer waits
+// → { kind: 'changed', firstAtMs: number | null, rules, replaced: string[] }
+//   { kind: 'waits', rules, replaced: string[] } // for your yes
+// rules as tasks.create gives them. replaced: what an earlier change asked for, which no longer waits
 // refuses: not-found, ended, nothing-to-change, over-limit, wait-refused, limits-damaged, an unknown
 // model or cap, and as tasks.create does: tools-not-named, for what it would then be
 // and places-not-named, when the tools or the places change
+
+// tasks.stop refuses, beside what it refuses now
+{ kind: 'not-started-by-you' } // a task stops only what it started itself
+
+// tasks.ask-again
+{ taskID } // → { kind: 'asked-again', rules }
+// refuses: not-found, ended, not-declined
 
 // tasks.list, beside what it gives now. On each task:
 {
@@ -320,6 +336,8 @@ What isn't listed here is built, and stays as it is.
   skills: string[] | null; // null: every skill
   accounts: string[];
   places: string[];
+  card: 'none' | 'waiting' | 'yes' | 'no' | 'covered'; // covered: by your yes to its starter
+  waitingChange: string[] | null; // the parts of a change that waits for your yes, in words
   ownNotes: boolean;
   context: { persona: boolean; memory: boolean };
   threadID: string | null; // the thread that works now, or worked last
@@ -358,7 +376,8 @@ type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'hel
   unknown skill with the skills.
 - **`actions`** takes the name of each trigger that a task may wait for, beside the tools. Today it
   takes only the trigger in `when`. A name that fits nothing is refused with the tools and the
-  triggers. To wait partway, a task needs `triggers_set` in its list too.
+  triggers. A task that names its tools has to name the trigger in `when` too, except a time, and
+  the refusal says which one to add. To wait partway, a task needs `triggers_set` in its list too.
 - With no `when`, a one-off starts at once. An ongoing task rests until its first message, which is
   built.
 - `tasks.read` and `tasks.runs` change nothing. `tasks.change` changes data, reaches nothing outside
@@ -466,7 +485,8 @@ it.
 // tasks.create, in its own commit. Rules keeps that a card is due, and says what it asks
 // grant has the tools, the places, and a line for each limit, cap, skill and account
 const rules = await options.rules.offer(tx.wired, grant); // NEW, in place of readProposal
-// → { changes, mayStillAsk, refused }, or null when your rules already allow all of it
+// → { changes, mayStillAsk, refused, refusedPlaces, elsewhere }, or null when your rules already allow
+//   all of it
 
 // Rules' own worker opens the card, as it does for a rule that nixie suggests
 await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: from a worker, or you
@@ -517,8 +537,8 @@ which means with no place to send to and no other party to contact.
   waits and is then checked against the schedule again. Today any hold makes tasks skip such a
   start, and a pause or a limit still does.
 - Your answer lets the held task run go, with what the task has by then. Threads fixes a run's tools
-  as it begins, so when the tools changed meanwhile, tasks ends that run and begins another on the
-  same thread.
+  as it begins, so when the task changed meanwhile, tasks begins the same run again on its thread,
+  with what the task has by then. The run keeps its ID, and nobody hears of it.
 - A card that lapses opens again at once, and the task goes on waiting.
 - Rules tells tasks what became of the card, through `recordGrantAnswer`: a yes, a no, or that your
   rules allow all of it by now, so no card was needed.
@@ -538,9 +558,9 @@ nixie opens a card that shows each of these before and after, and the task goes 
 it.
 
 - On your yes, the whole change applies. On your no, none of it does, and your earlier yes stands.
-  The assistant hears either.
-- A second change that needs a yes takes the place of the first, whose card closes. The result names
-  what no longer waits.
+  The assistant reads either at its next turn, and doesn't wake for it.
+- A second change that needs a yes takes the place of the first, whose card closes. So does a change
+  that applies at once and sets a part of the first. The result names what no longer waits.
 - When you haven't answered the task's first card yet, the change applies at once, and nixie closes
   that card and opens a new one. It applies at once too in a task that you said no to, which asks
   about each action anyway, or in one that needed no card and needs none after the change.
@@ -684,8 +704,12 @@ await parts.work.begin(tx.wired, threadID, {
 - The new migration builds both tables again, and reads no older shape of an event.
 - `tasks.message-kept` has the task and the sender in the clear, and seals the words. `tasks_kept`
   has a row for each until a start reads it.
-- `tasks.change-waits` holds a change that waits for your yes, with its card. `tasks.changed`
-  follows on your yes.
+- `tasks.change-waits` holds a change that waits for your yes. `tasks.change-dropped` ends the wait,
+  and `tasks.changed` follows on your yes. `tasks_pending` has a row for each that waits.
+- `tasks.card-set` says what became of the card, which `tasks_tasks` keeps. `tasks.run-renewed` says
+  that a held run began again with what the task had by then.
+- `tasks.created` names the tasks above, the nearest first, and `tasks_ancestors` has a row for
+  each. `tasks.starter-freed` says that the starter no longer waits for a task run.
 - `tasks.undone` names the change, and `tasks_changes` has a row for each change: its task, who made
   it, and the event before it.
 - `tasks_skipped` has a row for each `tasks.skipped` event, with its time and reason. Nothing reads
@@ -712,11 +736,12 @@ await parts.work.begin(tx.wired, threadID, {
 - **`/tasks/ended`** lists past task runs: the task, how it ended, its turns and dollars, when, and
   the time that started it. Two filters pick a task and an outcome. Above them are the times that
   came late or were skipped, for every task, with why.
-- **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
-  the conversation is, with its steps and what it used. The conversation's line for a message links
-  here, through the `describeThread` of the tasks web module. So does a message of tasks itself,
-  such as one that a task holds at its limit, because tasks delivers it with `about`. A message box
-  sends `tasks.post`. A message between tasks says when it didn't wake its reader.
+- **`/tasks/$taskID`** shows the same facts with the whole brief, its places, and a change or a no
+  to its card, then the task's thread, drawn as the conversation is, with its steps and what it
+  used. The conversation's line for a message links here, through the `describeThread` of the tasks
+  web module. So does a message of tasks itself, such as one that a task holds at its limit, because
+  tasks delivers it with `about`. A message box sends `tasks.post`. A message between tasks says
+  when it didn't wake its reader.
 - The page asks `threads.read` for you, the assistant and others, so what another task said shows as
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
