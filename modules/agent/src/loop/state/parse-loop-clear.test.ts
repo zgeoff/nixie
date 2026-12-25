@@ -375,12 +375,27 @@ test.each([
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
   [
     'agent.news',
-    { turnID: 't-1', version: '2.0.0', persona: 'p-1', zone: 'Asia/Tokyo' },
+    { turnID: 't-1', version: '2.0.0', personaFingerprint: 'p-1', zone: 'Asia/Tokyo' },
     {
       kind: 'news',
       turnID: 't-1',
       version: '2.0.0',
-      persona: 'p-1',
+      personaFingerprint: 'p-1',
+      zone: 'Asia/Tokyo',
+      outageToMs: null,
+      restoredCopyID: null,
+    },
+  ],
+  [
+    'agent.news',
+
+    // persona held a fingerprint of the whole prompt, which says nothing of the persona
+    { turnID: 't-1', version: '2.0.0', persona: 'whole-prompt', zone: 'Asia/Tokyo' },
+    {
+      kind: 'news',
+      turnID: 't-1',
+      version: '2.0.0',
+      personaFingerprint: null,
       zone: 'Asia/Tokyo',
       outageToMs: null,
       restoredCopyID: null,
@@ -451,7 +466,7 @@ test.each([
   ['agent.compacted', { turnID: null, requestID: null }, 'zone'],
   ['agent.compacted', { turnID: 't-1', requestID: 'q-1', zone: null }, 'zone'],
   ['agent.renewed', { reason: 'forget', afterMessageID: null, sources: [] }, 'zone'],
-  ['agent.news', { turnID: 't-1', version: '2.0.0', persona: 'p-1' }, 'zone'],
+  ['agent.news', { turnID: 't-1', version: '2.0.0' }, 'zone'],
   ['agent.task-state', { turnID: 't-1' }, 'zone'],
   [
     'agent.input',
@@ -501,7 +516,7 @@ test.each([
   ['agent.renewed', { reason: 'forget', afterMessageID: null }, 'sources'],
   ['agent.limited', { turnID: 't-1' }, 'requestID'],
   ['agent.interrupt', {}, 'turnID'],
-  ['agent.news', { turnID: 't-1', version: '2.0.0' }, 'persona'],
+  ['agent.news', { turnID: 't-1', zone: 'UTC' }, 'version'],
   ['agent.task-state', null, 'content'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
   expect(() => parseLoopClear({ kind, clear })).toThrowWithMessage(

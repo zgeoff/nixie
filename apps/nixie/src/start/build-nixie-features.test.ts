@@ -48,7 +48,10 @@ test('it refuses a mandate the conversation proposes past 24 hours', async () =>
     refusal: {
       code: 'expires_beyond_max',
       message: expect.stringContaining('at most 24 hours'),
+      maxHours: 24,
+      latestAtMs: expect.any(Number),
     },
+    sentence: expect.stringContaining('at most 24 hours'),
   });
 });
 

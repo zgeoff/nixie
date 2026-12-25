@@ -94,6 +94,7 @@ export function buildSuggestRule(
             value: renderCovered(input.approvals, zone),
           },
         ],
+        approveLabel: 'Allow this rule',
       };
     },
     apply: async (tx, input) => {

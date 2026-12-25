@@ -104,7 +104,7 @@ test('it reads a damaged note as unknown everywhere, and hides no other note beh
     await ctx.asOwnerRefused('notebook.forget', { noteID }),
     await ctx.asAssistantRefused('notebook.unlink', {
       fromNoteID: noteID,
-      to: letter,
+      to: letter.id,
       type: 'cites',
     }),
     await ctx.asAssistantRefused('notebook.edit', { noteID, append: 'x' }),

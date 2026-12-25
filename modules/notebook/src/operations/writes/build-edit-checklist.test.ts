@@ -81,6 +81,26 @@ test('it gives each field of a new item a line of its own on the card, so an edi
   ]);
 });
 
+test('it takes more than 50 changes in one version', async () => {
+  const ctx = await startNotebookTestHost();
+
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'Jobs',
+    checklist: [{ text: 'Sow' }],
+  });
+
+  const changed = await ctx.asAssistant('notebook.edit-checklist', {
+    noteID: list.noteID,
+    version: 1,
+    changes: Array.from({ length: 51 }, (_, index) => ({ add: `Row ${String(index)}` })),
+  });
+
+  expect({ version: changed.version, added: changed.added.length }).toStrictEqual({
+    version: 2,
+    added: 51,
+  });
+});
+
 test('it counts an emoji as one character of the limit', async () => {
   const ctx = await setupTest();
 

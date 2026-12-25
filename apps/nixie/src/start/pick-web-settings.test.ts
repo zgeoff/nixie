@@ -16,7 +16,6 @@ test('it picks each limit, the address of a search and its price in dollars', ()
     NIXIE_WEB_FETCH_BACKOFF_CAP_MS: 3,
     NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: 4,
     NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
-    NIXIE_SEARCH_DAILY_CALL_CAP: 7,
     NIXIE_SEARCH_PRICE_MICROS: 15_000,
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
   });
@@ -36,7 +35,6 @@ test('it picks each limit, the address of a search and its price in dollars', ()
       mostPauseMs: 3,
       pauseWaitMs: 4,
       typedAddressCovers: 'address',
-      searchesADay: 7,
     },
     search: { dollars: 0.015, address: 'https://search.example/v2/search' },
   });

@@ -8,7 +8,7 @@ import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
 
-// What nixie spent: each paid tool with its allowances, then each model.
+// What nixie spent: each paid tool, then each model.
 export function SpendingPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'spending.read', {}));
@@ -52,17 +52,12 @@ export function SpendingPage(): ReactNode {
                 Paid tools
               </h2>
               <p className={pageStyles.muted}>
-                Each use of these tools costs money. A tool that has used up an allowance stops
-                until the next day, week or month, or until you raise that allowance.
+                Each use of these tools costs money. nixie shows the cost and never stops a tool for
+                it. To cap what a tool may cost, set a cap at its provider.
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
-                  <PaidTool
-                    key={tool.tool}
-                    shown={spending.shown}
-                    today={spending.day}
-                    tool={tool}
-                  />
+                  <PaidTool key={tool.tool} shown={spending.shown} tool={tool} />
                 ))}
               </ul>
             </section>

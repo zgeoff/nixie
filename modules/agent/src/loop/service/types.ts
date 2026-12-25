@@ -286,6 +286,10 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // one opens the next transcript.
   readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
+  // The part of the system prompt that says who the model is, so a restart can tell the thread that this
+  // part changed. Left out, the thread hears of no such change.
+  readonly readPersona?: (tx: ReadTx<S>, threadID: string) => Promise<string>;
+
   // The words that ask for a summary of about so many words. Left out, the agent's own. Quote nothing
   // that the user can forget, because a copy of the request names only what the transcript quotes.
   readonly renderCompaction?: (

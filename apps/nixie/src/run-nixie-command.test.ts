@@ -929,7 +929,7 @@ test('it prints what nixie spent as one JSON line, and the charges of one tool',
   });
 });
 
-test('it sets no allowance for a caller of the host socket', async () => {
+test("it runs none of the user's own operations for a caller of the host socket", async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -938,10 +938,7 @@ test('it sets no allowance for a caller of the host socket', async () => {
   const asked = await requestAction(
     ctx.socketPath,
     fetch,
-    {
-      operation: 'spending.set-allowance',
-      input: { tool: 'web.search', period: 'day', dollars: 5 },
-    },
+    { operation: 'conversation.post', input: { text: 'Water the peas.' } },
     5000,
   );
 
@@ -2357,6 +2354,31 @@ test('it asks for an operator code past every setting it refuses, and names each
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
   });
+});
+
+test('it names a settings file it refuses with each control character escaped', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install'], {
+    NIXIE_CONFIG_PATH: `${ctx.folder}/\u{1B}[2J\u{202E}shed.yaml`,
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      String.raw`refused bad-config: nixie can't read ${ctx.folder}/\u001b[2J\u202eshed.yaml, which NIXIE_CONFIG_PATH names; put the settings file there, and let nixie's user read it`,
+    ],
+  });
+});
+
+test('it logs an unknown setting with each control character of its name escaped', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['start'], { 'NIXIE_\u{1B}[2J\u{9B}\u{202E}SHED': 'on' });
+
+  expect(ctx.lines[0]).toEndWith(
+    String.raw`"event":"config.unknown_key","level":"warn","key":"NIXIE_\u001b[2J\u009b\u202eSHED"}`,
+  );
 });
 
 test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line, past every setting it refuses', async () => {

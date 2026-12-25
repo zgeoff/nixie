@@ -2,6 +2,7 @@ import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kern
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT } from '../constants.ts';
+import { isCallerMatch } from '../match/is-caller-match.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { StoredRule } from '../types.ts';
@@ -42,7 +43,8 @@ export function buildListStanding(
     apply: async (tx) => {
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
-      const caller = tx.action.actor.id;
+      // A rule for the runs of a task names a cause that no call from here has.
+      const caller = { actorID: tx.action.actor.id, cause: tx.action.cause };
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
         limit: MANDATE_READ_LIMIT,
@@ -95,7 +97,7 @@ export function buildListStanding(
           body === null ||
           body.ruling === 'deny' ||
           (body.expiresAtMs !== undefined && body.expiresAtMs <= tx.nowMs) ||
-          (body.actors !== undefined && !body.actors.includes(caller)) ||
+          !isCallerMatch(body, caller) ||
           listedIDs.has(rule.item.id)
         ) {
           return [];
