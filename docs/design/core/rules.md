@@ -332,7 +332,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - `price.atMost` and `price.over` judge one action. No rule adds amounts up.
 - An unknown price is `price: null`, and never raises a question by itself. A rule that names no
   price is judged without it. An allow rule that names a price doesn't match an unknown one, and an
-  ask or a deny rule that names a price does (NEW: today null asks ahead of every allow).
+  ask or a deny rule that names a price does (NEW: today null asks ahead of every allow, and no rule
+  that names a price matches it).
 - The policy reads only the store. It never calls a model or the network.
 - An update of the CEL library gets its own pull request, and `renovate.json` keeps it from merging
   by itself, because a new version can change what a condition answers.
