@@ -28,6 +28,29 @@ test('it shows a picture again with the prompt it was drawn from, whole or one p
   ]);
 });
 
+test('it shows a picture under the ID that the assistant reads, with that ID beside the whole one', async () => {
+  const ctx = await setupTest();
+  const drawn = await ctx.draw({ prompt: 'a small cove' });
+  const shortID = await ctx.readShortID(drawn.imageID);
+  const read = await ctx.you('images.read', { imageID: shortID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { imageID: drawn.imageID, shortID } });
+});
+
+test('it refuses the short ID of a thing that is no picture', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.writePicture('photo');
+
+  const shortID = await ctx.host.host.shortIDs.readShortID({
+    type: 'files.file',
+    id: photo.fileID,
+  });
+
+  const refused = await ctx.you('images.read', { imageID: shortID });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'no-image' } });
+});
+
 test('it refuses a forgotten picture, and names its source, so the chain goes on', async () => {
   const ctx = await setupTest();
   const first = await ctx.draw({ prompt: 'a cove' });

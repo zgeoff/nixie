@@ -21,6 +21,7 @@ import { previewHost } from './preview/preview-host.ts';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
 import { readServedCommit } from './preview/read-served-commit.ts';
 import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { buildProdMailCommand } from './prod/build-prod-mail-command.ts';
 import { readProdCount } from './prod/read-prod-count.ts';
 import { readProdErrors } from './prod/read-prod-errors.ts';
 import { readProdHealth } from './prod/read-prod-health.ts';
@@ -458,6 +459,7 @@ export function createVerifyRegistry(env: Env): Wringer {
         };
       },
     })
+    .command(buildProdMailCommand(env))
     .command({
       path: ['prod', 'tasks'],
       summary: "Read prod's open tasks with the read-only token, and count them",

@@ -71,8 +71,8 @@ export function createImages(options: ImagesOptions) {
     operations: {
       'images.draw': kit.operation(buildDraw(parts, profiles)),
       'images.import': kit.operation(buildImport(parts)),
-      'images.list': kit.operation(buildList()),
-      'images.read': kit.operation(buildRead()),
+      'images.list': kit.operation(buildList(options)),
+      'images.read': kit.operation(buildRead(options)),
       'images.name': kit.operation(buildName()),
       'images.pin': kit.operation(buildPin('pin')),
       'images.unpin': kit.operation(buildPin('unpin')),

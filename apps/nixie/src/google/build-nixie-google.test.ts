@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +20,7 @@ import { startTestCall } from '../start/test-utils/start-test-call.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
@@ -29,10 +30,7 @@ type TappedOperation = 'calls.connect' | 'google.set-client' | 'google.connect' 
 // requests to Google and to the speech service reach stand-ins on this machine, and any other request
 // fails.
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
-
-  onTestFinished(() => stack.disposeAsync());
-
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-google-'));
 
   stack.defer(() => {

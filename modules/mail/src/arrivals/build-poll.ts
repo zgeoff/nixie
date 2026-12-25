@@ -13,7 +13,7 @@ import { writeArrivals } from './write-arrivals.ts';
 import type { StageFile } from './write-arrivals.ts';
 
 // How the poll does, for the log.
-type PollHealth = 'running' | 'unhealthy';
+type PollHealth = 'running' | 'unhealthy' | 'stopped';
 
 // After this many failures in a row, the log calls the poll unhealthy.
 const UNHEALTHY_FAILURES = 3;
@@ -86,7 +86,11 @@ export function buildPoll(options: MailOptions, deps: PollDeps): Worker<MailScop
 
       if (mailbox === null) {
         state.retry = null;
-        state.health = null;
+
+        // Without this line, the log would still end on a mailbox that is read.
+        if (state.health !== null) {
+          logHealth(context, 'stopped');
+        }
 
         return { nextAtMs: null };
       }

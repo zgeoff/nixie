@@ -10,9 +10,15 @@ export function setupProcessSandboxes(): ProcessSandboxes {
   return {
     ...sandboxes,
     create: (id, spec, answer) => {
-      onTestFinished(() => sandboxes.destroy(id));
+      onTestFinished(makeDestroySandbox(sandboxes, id));
 
       return sandboxes.create(id, spec, answer);
     },
   };
+}
+
+// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
+// cleanup is made out here, where it can't reach the answer function, and through it the test's host.
+function makeDestroySandbox(sandboxes: ProcessSandboxes, id: string) {
+  return () => sandboxes.destroy(id);
 }

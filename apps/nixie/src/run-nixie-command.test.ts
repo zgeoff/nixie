@@ -938,7 +938,9 @@ test('it prints what nixie spent as one JSON line, and the charges of one tool',
   expect({ codes, printed }).toStrictEqual({
     codes: [0, 0, 1],
     printed: [
-      expect.stringMatching(/^\{"day":"\d{4}-\d{2}-\d{2}","tools":\[\{"tool":"web\.search",.*\}$/u),
+      expect.stringMatching(
+        /^\{"day":"\d{4}-\d{2}-\d{2}","dayEndsInMs":\d+,"tools":\[\{"tool":"web\.search",.*\}$/u,
+      ),
       expect.stringMatching(/^\{.*"charges":\[\].*\}$/u),
       expect.stringMatching(/^refused: .*It has web\.search, images\.draw/u),
     ],
