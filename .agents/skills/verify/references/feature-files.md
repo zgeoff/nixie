@@ -8,8 +8,9 @@ user opens an image there, and downloads any other file. The Files page lists th
 - download: a file that is no image shows as a button with its name and size, which downloads it.
 - image: a PNG, JPEG, GIF or WebP image shows inline. A click opens it full size, in the middle of
   the page under a "Close" button.
+- mark: a file that the assistant sent shows "Sent to you" on the Files page.
 - forget: the user forgets a file on the Files page. For a file that a code run wrote, nixie names
-  what goes with it, and forgets the whole code run.
+  what goes with it, and forgets the whole code run. The mark goes with the file.
 
 ## How a user reaches it
 
@@ -47,7 +48,7 @@ runs before and after:
 bun verify db query "select run_id from code_runs"
 bun verify browser goto /files
 bun verify browser click --role button --name Forget
-bun verify browser snapshot --until-text 'A code run wrote this file'
+bun verify browser snapshot --until-text 'forgets the whole code run'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'nixie keeps no files'
 bun verify db query "select run_id from code_runs"
