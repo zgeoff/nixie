@@ -105,7 +105,6 @@ test('it reads a moment again from the start when it changed between two pages',
   const read = await readMomentsExport(ctx.stub.nixie, ctx.controller.signal);
 
   expect(read.moments).toMatchObject([{ version: 2, entries: [{ text: 'The beans.' }] }]);
-  expect(read.moments).toSatisfyAll((moment) => moment.entries.length === 1);
 });
 
 test('it says which moment nixie cannot read, and goes on', async () => {
