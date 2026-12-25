@@ -42,6 +42,12 @@ test.each([
   ['a limit that is no number', { type: 'integer', minimum: '1' }],
   ['words to choose from that are no list', { enum: 'pear' }],
   ['a pattern that is no text', { type: 'string', pattern: 7 }],
+  ['a pattern that is no pattern', { pattern: '[' }],
+  ['a type of nothing', { type: [] }],
+  ['a list where one form belongs', { type: 'object', additionalProperties: [{}] }],
+  ['a list for the form of an argument', { type: 'object', properties: { bed: [{}] } }],
+  ['one form where a list belongs', { anyOf: { type: 'string' } }],
+  ['a choice of nothing', { oneOf: [] }],
 ])('it refuses a form with %s inside it', (_name, inner) => {
   expect(buildToolForm({ type: 'object', properties: { row: inner } })).toBeNull();
 });

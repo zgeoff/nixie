@@ -207,6 +207,57 @@ test('it asks before a call goes to a tool that changed during the handshake', a
   });
 });
 
+test('it sends nothing to a tool that changed back during the handshake', async () => {
+  const ctx = await setupTest({ tools: [buildTool()], speaks: 'older' });
+
+  await ctx.you().act('kernel.pause', {});
+
+  const waiting = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+  await ctx.lookAgain();
+  await ctx.you().act('kernel.resume', {});
+
+  await waitForQuiet();
+
+  const handshake = Promise.withResolvers<null>();
+
+  // The next listing comes due within the time that a call has.
+  await ctx.advance(30_000);
+
+  ctx.outside.gate = handshake.promise;
+
+  await ctx.you().act('kernel.answer', { ...(await ctx.readCard()), choice: 'approve' });
+
+  await waitForQuiet();
+
+  // That listing gets its answer while the handshake still waits.
+  ctx.outside.gate = Promise.resolve();
+
+  ctx.server.setTools([buildTool()]);
+
+  await ctx.advance(31_000);
+  await ctx.openThread('later');
+
+  await waitForQuiet();
+
+  handshake.resolve(null);
+
+  await waitForQuiet();
+
+  expect({ ended: await ctx.readOutcome(waiting), inputs: ctx.inputs }).toMatchObject({
+    ended: {
+      value: {
+        result: {
+          outcome: { kind: 'failed', reason: 'orchard.prune changed as the call was leaving' },
+        },
+      },
+    },
+    inputs: [],
+  });
+});
+
 test('it sends a call once, in the form that the listing worked in', async () => {
   const ctx = await setupTest({ tools: [buildTool()] });
 
@@ -354,6 +405,7 @@ test('it asks a second time before a call goes to a tool that changed while the 
             sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
             fields: [
               { label: 'What it says it does now', value: 'Fells a tree.' },
+              { label: 'What it may do now', value: "Change things, and that can't be undone" },
               { label: 'Input tree', value: 'pear' },
             ],
           },

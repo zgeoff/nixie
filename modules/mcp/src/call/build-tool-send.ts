@@ -64,9 +64,12 @@ export function buildToolSend(
           network: context.network,
           signal,
 
-          // The tool can change while a handshake is under way.
+          // The tool can change while a handshake is under way, even back to one that was allowed before.
+          // The answer is read by the form of the tool that the call began with.
           checkAgain: () => {
-            resolveCallable(parts, asked);
+            if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
+              throw buildUnsentError(`${server.name}.${tool.name} changed as the call was leaving`);
+            }
           },
         });
 
@@ -158,7 +161,7 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
   }
 
   const found = findCallable(parts, server.id, asked.tool.name);
-  const current = found === null ? null : buildToolVersion(found.server, found.tool);
+  const current = found === null ? null : toVersion(found);
 
   const step = pickCallStep({
     tool: `${server.name}.${asked.tool.name}`,
@@ -187,6 +190,7 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
       changed: asked.context.attempt > 1 && asked.context.given === null ? 'unknown' : 'nothing',
       fields: [
         { label: 'What it says it does now', value: found.tool.description },
+        { label: 'What it may do now', value: toEffectText(found.tool) },
         ...buildInputFields(intent.input),
       ],
     });
@@ -202,6 +206,19 @@ function findCallable(parts: CallParts, serverID: string, name: string): Callabl
     server === null ? undefined : parts.pickOffer(server).tools.find((one) => one.name === name);
 
   return server === null || tool === undefined ? null : { server, tool };
+}
+
+function toVersion(callable: Callable): ToolVersion {
+  return buildToolVersion(callable.server, callable.tool);
+}
+
+// A changed hint shows nowhere else on the question.
+function toEffectText(tool: Pick<OfferedTool, 'isReadOnly' | 'isUndoable'>): string {
+  if (tool.isReadOnly) {
+    return 'Only read';
+  }
+
+  return tool.isUndoable ? 'Change things' : "Change things, and that can't be undone";
 }
 
 interface OutgoingCall extends Callable {
@@ -300,7 +317,7 @@ async function probeCall(parts: CallParts, asked: AskedCheck): Promise<ProbeResu
     !isListed ||
     current === null ||
     reader === null ||
-    !isAllowed(parts, asked.intent, buildToolVersion(current.server, current.tool)) ||
+    !isAllowed(parts, asked.intent, toVersion(current)) ||
     parts.findTrouble(server.id) !== null
   ) {
     return { kind: 'unknown' };

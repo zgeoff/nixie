@@ -28,7 +28,7 @@ const typeName = z.enum(['array', 'boolean', 'integer', 'null', 'number', 'objec
 const KEPT: Readonly<Record<string, z.ZodType>> = {
   $schema: z.unknown(),
   $ref: z.string(),
-  type: z.union([typeName, z.array(typeName)]),
+  type: z.union([typeName, z.array(typeName).min(1)]),
   title: z.unknown(),
   description: z.unknown(),
   enum: z.array(z.unknown()),
@@ -36,7 +36,7 @@ const KEPT: Readonly<Record<string, z.ZodType>> = {
   default: z.unknown(),
   examples: z.unknown(),
   format: z.string(),
-  pattern: z.string(),
+  pattern: z.string().refine(isPattern),
   required: z.array(z.string()),
   minLength: z.number(),
   maxLength: z.number(),
@@ -84,6 +84,14 @@ export function buildToolForm(
   return Object.fromEntries(entries);
 }
 
+function isPattern(text: string): boolean {
+  try {
+    return new RegExp(text, 'u').source !== '';
+  } catch {
+    return false;
+  }
+}
+
 // A value of its own, because null is a value that a keyword can have.
 interface Kept {
   readonly value: JsonValue;
@@ -96,15 +104,25 @@ function buildKeyword(key: string, value: JsonValue, omitted: ReadonlySet<string
     return plain.safeParse(value).success ? { value } : null;
   }
 
-  if (FORM_MAPS.has(key)) {
-    const map = isObject(value) ? buildFormMap(value, omitted) : null;
+  const kept = buildForms(key, value, omitted);
 
-    return map === null ? null : { value: map };
+  return kept === null ? null : { value: kept };
+}
+
+// Keywords whose value is always a list of forms.
+const FORM_LISTS: ReadonlySet<string> = new Set(['prefixItems', 'anyOf', 'oneOf', 'allOf']);
+
+function buildForms(key: string, value: JsonValue, omitted: ReadonlySet<string>): JsonValue | null {
+  if (FORM_MAPS.has(key)) {
+    return isObject(value) ? buildFormMap(value, omitted) : null;
   }
 
-  const forms = buildForms(value, omitted);
+  // An older form lists the forms of the first entries under items.
+  if (isList(value)) {
+    return FORM_LISTS.has(key) || key === 'items' ? buildFormList(value, omitted) : null;
+  }
 
-  return forms === null ? null : { value: forms };
+  return FORM_LISTS.has(key) ? null : buildForm(value, omitted);
 }
 
 function isObject(value: JsonValue): value is JsonObject {
@@ -119,7 +137,7 @@ function buildFormMap(map: JsonObject, omitted: ReadonlySet<string>): JsonObject
   const entries: [string, JsonValue][] = [];
 
   for (const [name, form] of Object.entries(map)) {
-    const kept = buildForms(form, omitted);
+    const kept = buildForm(form, omitted);
 
     if (kept === null) {
       return null;
@@ -131,16 +149,19 @@ function buildFormMap(map: JsonObject, omitted: ReadonlySet<string>): JsonObject
   return Object.fromEntries(entries);
 }
 
-function buildForms(value: JsonValue, omitted: ReadonlySet<string>): JsonValue | null {
+function buildForm(value: JsonValue, omitted: ReadonlySet<string>): JsonValue | null {
   if (typeof value === 'boolean') {
     return value;
   }
 
-  if (isList(value)) {
-    const kept = value.map((form) => buildForms(form, omitted));
-
-    return kept.includes(null) ? null : kept;
-  }
-
   return isObject(value) ? buildToolForm(value, omitted) : null;
+}
+
+function buildFormList(
+  forms: readonly JsonValue[],
+  omitted: ReadonlySet<string>,
+): JsonValue | null {
+  const kept = forms.map((form) => buildForm(form, omitted));
+
+  return kept.length === 0 || kept.includes(null) ? null : kept;
 }

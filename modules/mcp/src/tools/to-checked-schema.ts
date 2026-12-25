@@ -2,6 +2,7 @@ import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildToolForm } from './build-tool-form.ts';
 import { isBoundedForm } from './is-bounded-form.ts';
+import { toTypedForm } from './to-typed-form.ts';
 
 // A default would put a value there that nobody saw, and an example is no part of the check.
 const UNCHECKED: ReadonlySet<string> = new Set(['default', 'examples']);
@@ -22,7 +23,7 @@ export function toCheckedSchema(form: JsonObject): Checked | null {
   }
 
   try {
-    return { schema: z.fromJSONSchema(checked), form: checked };
+    return { schema: z.fromJSONSchema(toTypedForm(checked)), form: checked };
   } catch {
     return null;
   }
