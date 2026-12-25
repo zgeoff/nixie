@@ -5,6 +5,8 @@ import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/module
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { ACTION_SUBJECT_TYPE, CODE_RUN_OPERATION, CODE_RUN_SUBJECT_TYPE } from './constants.ts';
+import { describeFileTaken, describeRunTaken } from './describe-file-taken.ts';
+import { readRunFiles } from './read-run-files.ts';
 
 // What a forget means for the code runs. A file that a code run wrote goes with its whole run, and so
 // does the action that ran it. A run that read a forgotten file loses what it printed.
@@ -22,7 +24,7 @@ export async function describeCodeForget(
     const madeWith = listed.files[0]?.madeWith ?? null;
 
     return madeWith?.type === CODE_RUN_SUBJECT_TYPE
-      ? describeRun(madeWith, 'Forgetting a file forgets the whole code run', read)
+      ? describeRun(madeWith, describeFileTaken, read)
       : buildDescription(
           'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
         );
@@ -72,7 +74,7 @@ async function describeAction(
   if (isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)) {
     return describeRun(
       { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run },
-      'nixie forgets the whole code run',
+      (made) => `nixie forgets the whole code run: ${describeRunTaken(made)}.`,
       read,
     );
   }
@@ -92,19 +94,17 @@ function buildDescription(sentence: string): ForgetDescription<'code'> {
 async function describeRun(
   run: SubjectRef,
 
-  // the start of the sentence that says what goes
-  opening: string,
+  // the sentence that says what goes, with the files of the run, or null when they did not load
+  describeTaken: (made: OutputOf<'files.list'> | null) => string,
   read: ReadAct,
 ): Promise<ForgetDescription<'code'>> {
   // The run is known, so a list that fails still leaves the right forget, and says so.
-  const listed = await toSettledResult(read('files.list', { madeWith: run, limit: 100 }));
-
-  const made = listed.status === 'fulfilled' ? listed.value : null;
+  const made = await readRunFiles(run, read);
 
   return {
     lines: [
       {
-        sentence: `${opening}: ${describeTaken(made)}.`,
+        sentence: describeTaken(made),
         items: made?.files.map((file) => formatFileName(file.name)) ?? [],
       },
       ...(made === null || made.next === null
@@ -117,15 +117,4 @@ async function describeRun(
     ],
     forget: { operation: 'code.forget', input: { run: run.id } },
   };
-}
-
-// null when the list of its files did not load
-function describeTaken(made: OutputOf<'files.list'> | null): string {
-  if (made === null || made.next !== null) {
-    return 'its output and all of its files';
-  }
-
-  return made.files.length === 0
-    ? 'its output'
-    : `its output and all ${String(made.files.length)} of its files`;
 }

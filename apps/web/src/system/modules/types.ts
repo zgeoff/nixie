@@ -93,6 +93,9 @@ export interface ListedFile {
 export interface FileOrigin {
   readonly label: string;
   readonly to?: string;
+
+  // What a forget of the file takes with it, which the page shows before you press anything.
+  readonly forgetNote?: string;
 }
 
 interface ModuleProviderProps {
