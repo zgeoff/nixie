@@ -593,6 +593,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   `headers` and `body` to `/scan` on its own proxy, and sends only on a `200` whose `rule` is null.
   - It scans the request as the site will get it: after the cookies are added, and again for each
     redirect and the first request of a new tab.
+  - It passes a value that nixie typed on a page to the value's own site, and still refuses any
+    other secret in the same request.
   - The driver can't hold a WebRTC call or a page that Chromium loads ahead, so the browser turns
     both off.
   - It blocks a request it can't read whole, a WebSocket and a service worker.

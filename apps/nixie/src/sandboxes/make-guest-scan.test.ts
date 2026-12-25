@@ -3,6 +3,7 @@ import { openGuestProxies } from '@heynixie/network';
 import { askProxy } from '@heynixie/network/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { makeGuestScan } from './make-guest-scan.ts';
+import { startTypingHost } from './test-utils/start-typing-host.ts';
 
 function setupTest() {
   const lookedUp: string[] = [];
@@ -31,7 +32,7 @@ function setupTest() {
       const secretsService = secrets.create({ alsoKnown: new Set([kept]) });
 
       const proxy = await proxies.start({
-        scan: makeGuestScan(secretsService.scanText),
+        scan: makeGuestScan(secretsService.scanText, () => 'no value was typed'),
         canTunnel: true,
         signal: end.signal,
       });
@@ -52,7 +53,10 @@ test.each([
     alsoKnown: new Set(['marrowfat-kept-7']),
   });
 
-  const found = makeGuestScan(secretsService.scanText)({
+  const found = makeGuestScan(
+    secretsService.scanText,
+    () => 'no value was typed',
+  )({
     url: 'http://pages.test/',
     headers: '',
     body: '',
@@ -161,17 +165,20 @@ test('it passes a page whose path holds the letters of a kept value in another c
     isPage: true,
   };
 
-  expect(makeGuestScan(secretsService.scanText)(request)).toBeNull();
+  expect(makeGuestScan(secretsService.scanText, () => 'no value was typed')(request)).toBeNull();
 });
 
 test('it looks for the public shapes of keys in all but the traffic of a page', () => {
   const asked: boolean[] = [];
 
-  const scan = makeGuestScan((_text, options) => {
-    asked.push(options.shapes);
+  const scan = makeGuestScan(
+    (_text, options) => {
+      asked.push(options.shapes);
 
-    return null;
-  });
+      return null;
+    },
+    () => 'no value was typed',
+  );
 
   const request = { url: 'http://pages.test/', headers: '', body: '' };
   const found = [scan({ ...request, isPage: true }), scan({ ...request, isPage: false })];
@@ -180,4 +187,39 @@ test('it looks for the public shapes of keys in all but the traffic of a page', 
     found: [null, null],
     asked: [false, false, false, true, true, true],
   });
+});
+
+test.each([
+  { what: 'the value to its own site', url: 'https://shop.test/', more: '', rule: null },
+  { what: 'the value to another site', url: 'https://pages.test/', more: '', rule: 'kept' },
+  {
+    what: 'another kept value beside it',
+    url: 'https://shop.test/',
+    more: '&note=marrowfat-kept-7',
+    rule: 'kept',
+  },
+  {
+    what: 'another kept value in percent escapes beside it',
+    url: 'https://shop.test/',
+    more: '&note=%6Darrowfat-kept-7',
+    rule: 'kept',
+  },
+])('it answers $rule when the page of a typed value sends $what', async (row) => {
+  const host = await startTypingHost(['marrowfat-kept-7']);
+
+  const scan = makeGuestScan(
+    host.service.scanText,
+    host.service.unsealing.pageChecks.findRequestRefusal,
+  );
+
+  const found = await host.readWhileTyped('parsnip-typed-9', () =>
+    scan({
+      url: row.url,
+      headers: 'Origin: https://shop.test',
+      body: `password=parsnip-typed-9${row.more}`,
+      isPage: true,
+    }),
+  );
+
+  expect(found?.rule ?? null).toBe(row.rule);
 });

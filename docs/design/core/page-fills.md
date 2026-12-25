@@ -168,13 +168,10 @@ each does to the key of a locked secret is in
 ## Not built yet
 
 The secrets service's half of a fill is built: the checks, the opening, the report and the release
-of each value. These parts are not:
+of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`.
+These parts are not built:
 
-- No feature drives a browser, so nothing gives a `FillPage`, and the standard distribution makes no
-  `ports.fill`. [The computer](../features/computer.md) is to drive it.
-- The browser driver must also ask `secretsService.unsealing.pageChecks` before it lets anything out
-  of a page: `findRequestRefusal` for each request, `findTabRefusal` for a click, a scroll or a
-  download, and `findPictureRefusal` for a picture. Nothing calls them yet.
+- No feature fills a page, so the standard distribution makes no `ports.fill`.
 - No [wallet](../features/wallet.md) keeps a card.
 - The vault doesn't forget the old password once the site's page moves on.
 - A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
