@@ -48,6 +48,8 @@ These are easy to overlook, and today's importers leave most of them out:
 - **A task keeps its model, its skills, its accounts and how it reports.** One that was turned off
   arrives paused.
 - **A task that you keep open stays open.** It rests, and your next message wakes it.
+- **Your limit on how many times in a row threads wake each other** comes over when it isn't
+  v1's 20. You change it on the [tasks](tasks.md) page from then on.
 - **A note keeps its links** to memories and moments, and those that start at one item of a list.
 - **Your own words for the summary and for calls** come over with your other prompts.
 - **The history comes over as it is.** Each blocked place also becomes an entry in
