@@ -108,6 +108,57 @@ test('it says that the send is under way through each new try, then that it went
   expect(between).toBe('Approved. nixie is sending it.');
 });
 
+test('it says that a pause holds the send, and that nixie is sending it once the pause ends', async () => {
+  const ctx = setupTest();
+  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }] as const;
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', sends);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.updateAction(
+    {
+      kind: 'sending',
+      actionID: 'action-1',
+      sendID: 'send-1',
+      heldBy: [{ subject: { type: 'kernel.everything', id: 'all' }, reason: 'paused', sinceMs: 1 }],
+    },
+    'sending',
+    sends,
+  );
+
+  ctx.pushEvent('kernel.held');
+
+  const held = await rendered.findByText('Approved. nixie sends it once the hold ends.');
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', sends);
+  ctx.pushEvent('kernel.released');
+
+  await waitFor(() => {
+    expect(held).toHaveTextContent('Approved. nixie is sending it.');
+  });
+});
+
 test('it shows an end that came while the live connection was cut', async () => {
   const ctx = setupTest();
 
