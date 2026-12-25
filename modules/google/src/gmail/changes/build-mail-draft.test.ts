@@ -58,6 +58,32 @@ test.each([
   expect(written.kind).toBe('invalid');
 });
 
+test('it says on the card of a new draft that a change of the text drops the HTML', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-draft');
+
+  await ctx.act('google.mail-draft', { ...ctx.mail, html: '<p>Is it free?</p>' });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          fields: expect.arrayContaining([
+            {
+              label: 'If you change the text',
+              value:
+                'The HTML version of this mail is dropped, and the draft holds your text alone.',
+            },
+          ]),
+        },
+      },
+    },
+  ]);
+});
+
 test('it finds a draft whose answer was lost, and writes it once', async () => {
   const ctx = await setupTest();
 

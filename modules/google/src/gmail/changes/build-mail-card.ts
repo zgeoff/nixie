@@ -30,10 +30,11 @@ export interface CardParts {
 
 const VERBS = { answer: 'Reply to', draft: 'Write a draft to', send: 'Send a mail to' } as const;
 
-const DROPPED_HTML_LINE = {
-  label: 'If you change the text',
-  value: 'The HTML version of this mail is dropped, and nixie sends your text alone.',
-};
+const TEXT_ALONE = {
+  answer: 'nixie sends your text alone',
+  draft: 'the draft holds your text alone',
+  send: 'nixie sends your text alone',
+} as const;
 
 // The card of a mail, which shows everyone it reaches and every word of it.
 export function buildMailCard(mail: Outgoing, parts: CardParts): Description {
@@ -67,7 +68,14 @@ export function buildMailCard(mail: Outgoing, parts: CardParts): Description {
           : {}),
       },
       ...(mail.html === null ? [] : [{ label: 'As HTML', html: mail.html }]),
-      ...(mail.html === null || !canEdit.has('text') ? [] : [DROPPED_HTML_LINE]),
+      ...(mail.html === null || !canEdit.has('text')
+        ? []
+        : [
+            {
+              label: 'If you change the text',
+              value: `The HTML version of this mail is dropped, and ${TEXT_ALONE[parts.verb]}.`,
+            },
+          ]),
       ...mail.files.map((id) => ({ label: 'File', file: { type: FILE_SUBJECT_TYPE, id } })),
       ...parts.draftFiles.map((file) => ({
         label: 'File',
