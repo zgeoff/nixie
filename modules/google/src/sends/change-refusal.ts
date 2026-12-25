@@ -6,6 +6,7 @@ export const itemRefusal = z.object({
     'not-organizer',
     'cancelled',
     'not-invited',
+    'other-calendar',
     'no-organizer',
     'unwritable-guest',
     'nothing-to-change',

@@ -371,7 +371,10 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
   guests, Google emails nobody, and the action keeps its own name as its effect. Creating, changing
   and cancelling declare both effects, and each action reports exactly one, because an empty report
   counts as both. `calendar-respond` declares and reports only `google.calendar-invite`.
-- `not-organizer`, `cancelled`, `not-invited` and `no-organizer` refuse before a card.
+- `not-organizer`, `cancelled`, `not-invited`, `other-calendar` and `no-organizer` refuse before a
+  card.
+- nixie answers an invitation only on the account's own calendar. On any other calendar, the answer
+  would go as the person whose calendar it is, so nixie refuses with `other-calendar`.
 - An attempt reads the event first, and compares its guests with `context.destinations`. It refuses
   when they differ, and writes with `If-Match`. When Google answers 412, the event changed since, so
   the attempt reads it again from the start. It leaves the mark of this action on the event, in a

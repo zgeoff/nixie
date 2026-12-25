@@ -22,6 +22,11 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
     .with('cancelled', () => 'This event is cancelled.')
     .with('not-invited', () => 'This account is no guest of the event.')
     .with(
+      'other-calendar',
+      () =>
+        "The event is on a calendar that isn't this account's own, so the answer would go as somebody else. When the account is a guest too, find the event with calendar_list_events and no calendarID, then answer it there.",
+    )
+    .with(
       'no-organizer',
       () => 'The event names no organizer that nixie can write to, so nobody would get the answer.',
     )

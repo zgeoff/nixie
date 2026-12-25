@@ -100,6 +100,28 @@ test.each([
   expect(cards).toStrictEqual([]);
 });
 
+test("it refuses to answer from another person's calendar, because Google would send it as that person", async () => {
+  const ctx = await setupTest();
+
+  ctx.calendar.addCalendar(ctx.address, {
+    id: 'sam@example.org',
+    summary: 'Sam',
+    accessRole: 'writer',
+    timeZone: 'Pacific/Auckland',
+  });
+
+  const eventID = await ctx.showEvent(ctx.invitation, 'sam@example.org');
+
+  ctx.asks.add('google.calendar-respond');
+
+  const refused = await ctx.respond(eventID);
+  const cards = await ctx.readCards();
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'other-calendar' } });
+  expect(cards).toStrictEqual([]);
+  expect(ctx.listWrites()).toStrictEqual([]);
+});
+
 test('it answers nobody when another person organizes the event by now', async () => {
   const ctx = await setupTest();
   const eventID = await ctx.showEvent(ctx.invitation);

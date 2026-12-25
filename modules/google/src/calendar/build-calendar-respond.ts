@@ -6,7 +6,7 @@ import type { ServiceDeps } from '../sends/types.ts';
 import { buildAnswer } from './build-answer.ts';
 import { buildEventsURL } from './build-events-url.ts';
 import { changedOutput } from './changed-output.ts';
-import { EVENT_GONE, INVITE_EFFECT } from './constants.ts';
+import { EVENT_GONE, INVITE_EFFECT, PRIMARY } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { isSamePeople } from './is-same-people.ts';
@@ -38,7 +38,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
   return buildGoogleChange(deps, {
     toolName: 'calendar_respond',
     description:
-      "Answers an invitation in {{ owner.name }}'s Google calendar, and Google emails the answer to the organizer. Use it when {{ owner.name }} says whether they are coming. To call off an event that this account organizes, use calendar_cancel_event.",
+      "Answers an invitation in {{ owner.name }}'s Google calendar, and Google emails the answer to the organizer. Use it when {{ owner.name }} says whether they are coming. It answers only on the account's own calendar. To call off an event that this account organizes, use calendar_cancel_event.",
     input: respondInput,
     content: [],
     output: changedOutput,
@@ -56,6 +56,11 @@ export function buildCalendarRespond(deps: ServiceDeps) {
 
       if (!facts.isInvited || facts.isOurs || facts.organizer === asked.account.address) {
         return { kind: 'refused', refusal: { kind: 'not-invited' } };
+      }
+
+      // Google sends the answer as the person whose calendar holds the event.
+      if (facts.calendarID !== PRIMARY) {
+        return { kind: 'refused', refusal: { kind: 'other-calendar' } };
       }
 
       return facts.organizer === null
