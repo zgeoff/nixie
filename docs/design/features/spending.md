@@ -127,7 +127,7 @@ interface Charge {
     currency: 'EUR',
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
-  issues: [], // a sentence when nixie can't read every charge, and one for every model request
+  issues: [], // a sentence when some charges can't be read, and one when some model requests can't
 }
 ```
 
