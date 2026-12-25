@@ -1,9 +1,12 @@
 import { statSync } from 'node:fs';
+import type { PartReport } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
+import { toSettledResult } from '@zgeoff/std';
 import { Kysely, sql } from 'kysely';
 import type { Dialect } from 'kysely';
 import invariant from 'tiny-invariant';
+import { readStoreDamage } from './checks/read-store-damage.ts';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
@@ -14,6 +17,10 @@ export interface SqliteStore extends Store {
   // Resolves once the thread that runs the queries has ended and nobody closed the store. Every call
   // to the store fails from then on.
   readonly ended: Promise<void>;
+
+  // Whether the whole store is free of damage. The store reads and writes meanwhile, and a scrub or a
+  // close waits until the read ends, because a scrub fails while a reader holds the log.
+  readonly readDamage: () => Promise<PartReport>;
 }
 
 export type OpenStore =
@@ -98,13 +105,32 @@ export async function openReportedStore(
     onCommitHookError: options.onCommitHookError,
   });
 
-  const life: { closing: Promise<void> | undefined } = { closing: undefined };
+  const life: { closing: Promise<void> | undefined; reading: Promise<unknown> } = {
+    closing: undefined,
+    reading: Promise.resolve(),
+  };
 
   return {
     kind: 'opened',
     store: {
       ...store,
       ended: ended.promise,
+      readDamage: () => {
+        if (life.closing !== undefined) {
+          return Promise.reject(new Error('the store is closed'));
+        }
+
+        const reading = readStoreDamage(lock.realPath);
+
+        life.reading = toSettledResult(reading);
+
+        return reading;
+      },
+      scrub: async () => {
+        await life.reading;
+
+        await store.scrub();
+      },
 
       // The first call closes the store and then releases the lock; every later call shares it.
       close: () => {
@@ -112,7 +138,7 @@ export async function openReportedStore(
           return store.close();
         }
 
-        life.closing ??= closeAndRelease(store, release);
+        life.closing ??= closeAndRelease(store, life.reading, release);
 
         return life.closing;
       },
@@ -175,8 +201,14 @@ function formatError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function closeAndRelease(store: Store, release: () => void): Promise<void> {
+async function closeAndRelease(
+  store: Store,
+  reading: Promise<unknown>,
+  release: () => void,
+): Promise<void> {
   try {
+    await reading;
+
     await store.close();
   } finally {
     release();

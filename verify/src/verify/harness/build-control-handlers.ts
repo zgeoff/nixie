@@ -243,6 +243,11 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return service;
     },
+    updateModelService: (service) => {
+      model.setDown(service.state === 'off');
+
+      return service;
+    },
     speechSessions: () => ({
       sessions: (parts.speech?.sessions ?? []).map((session) => ({
         voice: session.voice,

@@ -18,6 +18,7 @@ import { controlRoutes } from './harness/control-routes.ts';
 import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { modelServiceAction } from './model-service-action.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
@@ -40,6 +41,7 @@ import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
+import { speechServiceAction } from './speech-service-action.ts';
 import { addGoogleStandIn } from './tabs/add-google-stand-in.ts';
 import { addPasskeyHolder } from './tabs/add-passkey-holder.ts';
 import { addTabSetups } from './tabs/add-tab-setups.ts';
@@ -386,15 +388,8 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.speak.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.speak, input),
     })
-    .action({
-      name: 'speech-service',
-      summary:
-        'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. Only `local` has the stand-in',
-      effect: 'write',
-      input: controlRoutes.updateSpeechService.input,
-      data: controlRoutes.updateSpeechService.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
-    })
+    .action(speechServiceAction)
+    .action(modelServiceAction)
     .command({
       path: ['speech', 'sessions'],
       summary:

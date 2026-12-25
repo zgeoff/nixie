@@ -153,6 +153,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     readWaiting: () =>
       running.host.read(running.shed, (tx) => running.backups.waiting.read(tx.wired)),
     readHealth: askHealth,
+    readHasLooked: () => running.backups.check.hasLooked(),
     read: async () => {
       const result = await running.host.capability().act('backups.read', {});
 
