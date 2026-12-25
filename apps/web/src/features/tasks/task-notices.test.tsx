@@ -4,13 +4,13 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { TaskNotices } from './task-notices.tsx';
 
-test('it warns before the undo of a stop, and offers the rules that the undo took back', async () => {
+test('it warns before the undo of a stop, and says what the task may still ask you for', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
     'tasks.undo': {
       taskID: 'task-1',
-      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [], elsewhere: '' },
+      rules: { changes: [], mayStillAsk: ['shed_dig'], refused: [], elsewhere: '' },
     },
   });
 
@@ -38,7 +38,7 @@ test('it warns before the undo of a stop, and offers the rules that the undo too
   const before = line.textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Undo' }));
-  await rendered.findByRole('button', { name: 'Allow these' });
+  await rendered.findByText('It may still ask you for:');
 
   expect({ before, undone: stub.calls }).toStrictEqual({
     before: 'Stopped: Water the ferns · An undo starts it again without what it remembered. Undo',

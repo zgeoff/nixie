@@ -104,9 +104,7 @@ function TaskView(props: TaskViewProps): ReactNode {
           <p className={words}>{formatOutsideText(task.report)}</p>
         </section>
       )}
-      {rules === null ? null : (
-        <RuleOffer key={changes} rules={rules} shownBy="tasks.read" taskID={task.taskID} />
-      )}
+      {rules === null ? null : <RuleOffer key={changes} rules={rules} />}
       {open === null ? (
         <div className={pageStyles.actions}>
           {isOpen ? (

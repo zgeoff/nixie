@@ -48,9 +48,13 @@ function setupTest(task: WholeTask) {
     'tasks.change': {
       kind: 'changed',
       firstAtMs: null,
-      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [], elsewhere: '' },
+      rules: {
+        changes: ['Let it use shed_dig'],
+        mayStillAsk: ['shed_order'],
+        refused: [],
+        elsewhere: '',
+      },
     },
-    'rules.grant-task': { rules: ['rule-1'] },
     'tasks.post': {
       kind: 'sent',
       messageID: 'm-3',
@@ -121,7 +125,7 @@ test.each([
   await expect(rendered.findByText(text)).resolves.toBeInTheDocument();
 });
 
-test('it changes only what you edited, then offers the rules that the change took back', async () => {
+test('it changes only what you edited, then says what the task may still ask you for', async () => {
   const ctx = setupTest(buildMockWholeTask());
   const rendered = ctx.render();
 
@@ -134,42 +138,11 @@ test('it changes only what you edited, then offers the rules that the change too
   await ctx.user.clear(brief);
   await ctx.user.type(brief, 'Mist the moss.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
-
-  const allow = await rendered.findByRole('button', { name: 'Allow these' });
-
-  await ctx.user.click(allow);
-  await rendered.findByText('The task may do these without asking you.');
+  await rendered.findByText('It may still ask you for:');
 
   expect(ctx.stub.calls).toIncludeAllPartialMembers([
     { operation: 'tasks.change', input: { taskID: 'task-1', brief: 'Mist the moss.' } },
-    { operation: 'rules.grant-task', input: { taskID: 'task-1' } },
   ]);
-});
-
-test('it offers the rules of a second change anew after you allowed the first', async () => {
-  const ctx = setupTest(buildMockWholeTask());
-  const rendered = ctx.render();
-
-  for (const words of ['Mist the moss.', 'Mist the ferns.']) {
-    const change = await rendered.findByRole('button', { name: 'Change' });
-
-    await ctx.user.click(change);
-
-    const brief = rendered.getByRole('textbox', { name: 'Brief' });
-
-    await ctx.user.clear(brief);
-    await ctx.user.type(brief, words);
-    await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
-
-    const allow = await rendered.findByRole('button', { name: 'Allow these' });
-
-    await ctx.user.click(allow);
-    await rendered.findByText('The task may do these without asking you.');
-  }
-
-  const grants = ctx.stub.calls.filter((call) => call.operation === 'rules.grant-task');
-
-  expect(grants).toHaveLength(2);
 });
 
 test('it says what a forget takes with it before you confirm', async () => {

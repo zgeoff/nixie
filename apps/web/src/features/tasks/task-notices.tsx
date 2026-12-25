@@ -82,9 +82,7 @@ function NoticeLine(props: NoticeLineProps): ReactNode {
       {undo.isError ? (
         <p role="alert">{describePressError('The undo did not go through.', undo.error)}</p>
       ) : null}
-      {rules === null ? null : (
-        <RuleOffer rules={rules} shownBy="tasks.notices" taskID={notice.taskID} />
-      )}
+      {rules === null ? null : <RuleOffer rules={rules} />}
     </li>
   );
 }
