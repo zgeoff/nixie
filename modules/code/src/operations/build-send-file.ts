@@ -58,7 +58,7 @@ export function buildSendFile(
   ReadSent
 > {
   return {
-    description: `Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file${plan.hasCode ? ', such as a chart that code_run made' : ''}, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file.`,
+    description: `Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a download. Use it to hand over a file${plan.hasCode ? ', such as a chart that code_run made' : ''}, because {{ owner.name }} sees no file until you send it. Send one file per call. In a task, also name the file's ID in your report, so the conversation can open it. It sends nothing outside nixie, and it refuses a forgotten file${plan.hasCode ? ' and the output that code_run printed' : ''}.`,
     toolName: 'files_send',
     input: sendFileInput,
     output: sendFileOutput,
