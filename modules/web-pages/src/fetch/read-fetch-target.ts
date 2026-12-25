@@ -109,7 +109,7 @@ const PAGE_REASONS: Readonly<Record<Exclude<PageRead['kind'], 'page'>, string>> 
   elsewhere:
     'that page ID is from before a fresh start or from another conversation, so fetch the page again by its URL',
   unknown:
-    'nixie has no page with that ID, because it was forgotten or the ID is wrong, so fetch the page again by its URL',
+    'nixie can open no page with that ID, because it was forgotten or damaged, or the ID is wrong, so fetch the page again by its URL',
 };
 
 async function readPageTarget(
@@ -146,12 +146,14 @@ async function readAsked(
   const number = parseLinkNumber(input.linkID);
 
   if (number === null) {
-    const isPageID = await probeIsPageID(tx, input.linkID);
+    const given = input.linkID.trim();
+
+    const isPageID = await probeIsPageID(tx, given);
 
     return {
       kind: 'unknown-id',
       reason: isPageID
-        ? `${input.linkID} is a page ID, not a link ID, so give it as pageID with part or find`
+        ? `${given} is a page ID, not a link ID, so give it as pageID with part or find`
         : 'that is no link ID; one reads like L12',
     };
   }

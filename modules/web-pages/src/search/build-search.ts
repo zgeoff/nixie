@@ -3,6 +3,7 @@ import type { Operation, SealedSecret, WiredRead, WriteTx } from '@heynixie/kern
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parsePageAddress } from '../address/parse-page-address.ts';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
 import { NOTHING_REACHED } from '../constants.ts';
 import { escapeLinkTags } from '../links/escape-link-tags.ts';
 import { writeLinkNumbers } from '../links/write-link-numbers.ts';
@@ -204,7 +205,7 @@ function buildHit(hit: FoundHit, number: number | undefined): SearchOutput['hits
         {
           linkID: `L${String(number)}`,
           title: escapeLinkTags(hit.title),
-          url: hit.url,
+          url: toLoginFreeText(hit.url),
           snippet: hit.snippet === null ? null : escapeLinkTags(hit.snippet),
           ...(date.success ? { date: date.data } : {}),
         },

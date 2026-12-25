@@ -10,6 +10,7 @@ test.each([
   ['backslashes', String.raw`https:\\gate@tides.test/`, String.raw`https:\\tides.test/`],
   ['no slashes', 'https:gate@tides.test/', 'https:tides.test/'],
   ['a line break inside', 'htt\nps://gate:mar\nrow@tides.test/', 'https://tides.test/'],
+  ['a control character first', '\u0001 https://gate@tides.test/', '\u0001 https://tides.test/'],
   ['a port that no URL has', 'https://gate:marrow@tides.test:99999/', 'https://tides.test:99999/'],
   ['another scheme', 'ftp://gate:marrow@tides.test/a', 'ftp://tides.test/a'],
 ])('it takes the login out of an address with %s', (_, text, expected) => {

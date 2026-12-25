@@ -785,7 +785,7 @@ test('it forgets a page, whose ID then opens nothing', async () => {
     refusal: {
       kind: 'unknown-id',
       reason:
-        'nixie has no page with that ID, because it was forgotten or the ID is wrong, so fetch the page again by its URL',
+        'nixie can open no page with that ID, because it was forgotten or damaged, or the ID is wrong, so fetch the page again by its URL',
     },
   });
 });
@@ -1062,7 +1062,7 @@ test('it says that a page ID is one when it is given as a link ID', async () => 
 
   const pageID = await ctx.readNewestPageID();
   const stored = await ctx.fetch({ linkID: pageID });
-  const short = await ctx.fetch({ linkID: 'pag_7k2m' });
+  const short = await ctx.fetch({ linkID: ' pag_7k2m ' });
 
   expect([stored, short]).toMatchObject([
     {
@@ -1117,6 +1117,46 @@ test('it goes to a typed URL with a login and a secret, and where that redirects
 
     // The kernel's own record of what the caller sent.
     ['kernel.action-started'],
+  ]);
+});
+
+test('it never follows a redirect to an address with a secret for a login that nobody typed', async () => {
+  const ctx = await startWebHost();
+
+  ctx.state.typed.add('https://tides.test/spring');
+  ctx.writeRedirect('https://tides.test/spring', 'https://quay.test/?key=hush');
+
+  const result = await ctx.fetch({ url: 'https://gate:marrow@tides.test/spring' });
+
+  expect([result, ctx.requests]).toMatchObject([
+    { refusal: { reason: expect.stringContaining('holds a secret') } },
+    ['https://tides.test/spring'],
+  ]);
+});
+
+test('it shows no login of a link that the log holds with one', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.write(ctx.web.feature, async (tx) => {
+    const url = 'https://gate:marrow@tides.test/spring';
+
+    await tx.append({
+      kind: 'web.linked',
+      subject: tx.newSubject('web.links'),
+      clear: { transcriptID: 'first', firstNumber: 1, urlKeys: [tx.fingerprint(url)] },
+      copies: [],
+      payload: { urls: [url] },
+    });
+  });
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const result = await ctx.fetch({ linkID: 'L1' });
+  const sentences = await ctx.listSentences('web.fetch');
+
+  expect([result, sentences]).toMatchObject([
+    { value: { text: 'High at 6.' } },
+    ['Read https://tides.test/spring'],
   ]);
 });
 

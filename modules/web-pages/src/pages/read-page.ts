@@ -9,7 +9,7 @@ import type { StoredPage } from './types.ts';
 export type PageRead =
   | { readonly kind: 'page'; readonly page: StoredPage }
 
-  // no such page, or one that was forgotten
+  // no such page, or one that was forgotten or damaged
   | { readonly kind: 'unknown' }
 
   // from another transcript

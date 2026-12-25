@@ -50,6 +50,30 @@ test('it returns hits whose link IDs open their pages', async () => {
   ]);
 });
 
+test('it shows a hit with no user name and no password', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push({
+    kind: 'hits',
+    hits: [
+      {
+        title: 'Spring tides',
+        url: 'https://gate:marrow@tides.test/spring',
+        snippet: null,
+        date: null,
+      },
+    ],
+  });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect(found).toMatchObject({
+    value: { hits: [{ linkID: 'L1', url: 'https://tides.test/spring' }] },
+  });
+});
+
 test('it gives a hit the ID that its URL has already, also twice in one search', async () => {
   const ctx = await startWebHost();
 

@@ -23,8 +23,8 @@ pastes the search key on the "Web search" page, `/web-search`.
 
 ## How to drive it
 
-Save a key first. With `refused-key` the search service refuses each search, and with `limited-key`
-it asks nixie to wait a minute. Searches work with any other key:
+Save a key first. To have the search service refuse each search, save `refused-key`. To have it ask
+nixie to wait a minute, save `limited-key`. Searches work with any other key:
 
 ```wringer
 bun verify browser goto /web-search

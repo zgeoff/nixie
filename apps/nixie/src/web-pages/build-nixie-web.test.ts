@@ -154,11 +154,11 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
 
   await ctx.ask('And now?');
 
-  const forgotten = await ctx.waitForResultWith('it was forgotten or the ID is wrong');
+  const forgotten = await ctx.waitForResultWith('it was forgotten or damaged, or the ID is wrong');
 
   expect({ before, forgotten }).toStrictEqual({
     before: expect.stringContaining('from before a fresh start'),
-    forgotten: expect.stringContaining('nixie has no page with that ID'),
+    forgotten: expect.stringContaining('nixie can open no page with that ID'),
   });
 });
 

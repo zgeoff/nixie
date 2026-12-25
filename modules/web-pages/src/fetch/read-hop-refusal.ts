@@ -16,9 +16,9 @@ export async function readHopRefusal(
     const mayBeExempt = hop.number === 0 || deps.settings.typedAddressCovers === 'redirects';
 
     const isTyped = await context.read((tx) =>
-      start.wasTypedWithLogin === true
-        ? Promise.resolve(true)
-        : deps.wasTyped(tx.wired, context.action, start.asked),
+      start.wasTypedWithLogin === undefined
+        ? deps.wasTyped(tx.wired, context.action, start.asked)
+        : Promise.resolve(start.wasTypedWithLogin),
     );
 
     if (!mayBeExempt || !isTyped) {
