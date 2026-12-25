@@ -15,8 +15,8 @@ day, a week or a month. The page is `/spending`.
   save what it cost as the allowance of a day, and ask for another picture.
 - a damaged record: when nixie can't read an allowance, every paid tool stops, and a line at the top
   says what to do. Can't be driven: the test build has no way to damage a stored record.
-- models: what each model cost today and this month, by provider. A cost that nixie can't tell shows
-  as "at least" an amount, or as "cost not known".
+- models: what each model cost today and this month, by provider. A total reads "at least" when
+  nixie can't tell what one of its requests cost.
 - a second currency: each figure also shows about how much it is in the currency that the
   `NIXIE_DISPLAY_CURRENCY` setting names, with the date of the rate. Can't be driven: the test build
   sets no second currency.
@@ -52,5 +52,5 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 ## Gotchas
 
 - The scripted model has no price until you type one in, as the [models map](feature-models.md)
-  says. Its cost shows as not known, or as "at least" an amount once some requests have a price.
+  says. Until then its cost reads "at least $0.00".
 - The day starts at midnight in the user's zone, so `action advance-clock` past it starts a new day.

@@ -56,7 +56,7 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
     subjects: {
       settings: { shortIDPrefix: 'spd', forget: 'never' },
       charge: { shortIDPrefix: 'chg', forget: 'never' },
-      model: { shortIDPrefix: 'spm', forget: 'never' },
+      request: { shortIDPrefix: 'spq', forget: 'never' },
       rate: { shortIDPrefix: 'spr', forget: 'never' },
     },
     migrations: SPENDING_MIGRATIONS,

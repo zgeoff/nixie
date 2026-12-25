@@ -232,7 +232,7 @@ test('it shows each model under its provider, and says how much of a cost it kno
   const tables = await ctx.page.findAllByRole('table');
 
   expect(tables.map((table) => table.textContent)).toStrictEqual([
-    'orchardModelTodayThis monthfern-4cost not knownat least $3.20',
+    'orchardModelTodayThis monthfern-4at least $0.00at least $3.20',
     'shedModelTodayThis monthmoss$0.50$2.00',
   ]);
 });

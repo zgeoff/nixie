@@ -3095,7 +3095,6 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst?: boolean;
             } | null
           >
         >;
@@ -3206,8 +3205,6 @@ declare module '@heynixie/contract' {
           readonly isPlainHTTP: boolean;
           readonly fingerprint: string | null;
           readonly lastDay: string | null;
-          readonly warning: string | null;
-          readonly cap: 'billing' | 'quota' | null;
           readonly asks: string | null;
           readonly pricesFrom: string | null;
           readonly models: readonly {
@@ -3237,7 +3234,6 @@ declare module '@heynixie/contract' {
             } | null;
             readonly canLoadTools: boolean;
             readonly isYours: boolean;
-            readonly isListed: boolean;
           }[];
         }[];
         readonly conversation: {
@@ -3282,7 +3278,6 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst: boolean;
               readonly waiting: string | null;
             }
           >
@@ -3347,7 +3342,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Adds a model that a provider's list lacks, or changes what the list says of one. With null it takes your entry away.
+    // Adds a model that a provider's list lacks. With null it takes one that you added away.
     // effects: models.set-model
     readonly 'models.set-model': {
       readonly input: {
@@ -3385,7 +3380,7 @@ declare module '@heynixie/contract' {
             readonly provider: string;
           }
         | {
-            readonly kind: 'no-model';
+            readonly kind: 'is-listed';
             readonly name: string;
             readonly model: string;
           }

@@ -60,7 +60,7 @@ export async function runNixieStart(
       backupDir: settings.backup?.folder ?? null,
       dataPath: settings.dataPath,
       rootKeyPath: settings.rootKeyPath,
-      requestCopiesDir: settings.requestCopiesDir ?? null,
+      requestCopiesDir: settings.requestCopies?.folder ?? null,
       sources: [],
     });
 
@@ -253,7 +253,7 @@ async function openHost(
           settings.dataPath,
           settings.filesDir,
           settings.backup?.folder,
-          settings.requestCopiesDir,
+          settings.requestCopies?.folder,
         ].filter((path) => path !== null && path !== undefined),
         fullPercent: DISK_FULL_PERCENT,
       }),
@@ -274,9 +274,16 @@ async function openHost(
     ...(settings.filesDir === null
       ? {}
       : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
-    ...(settings.requestCopiesDir === undefined
+    ...(settings.requestCopies === undefined
       ? {}
-      : { requestCopyStorage: createFolderStorage(openNodeFolder(settings.requestCopiesDir)) }),
+      : {
+          requestCopies: {
+            storage: createFolderStorage(openNodeFolder(settings.requestCopies.folder)),
+            startsOn: settings.requestCopies.startsOn,
+            days: settings.requestCopies.days,
+            bytes: settings.requestCopies.bytes,
+          },
+        }),
   });
 
   if (hosted.kind === 'refused') {

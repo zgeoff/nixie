@@ -19,7 +19,6 @@ export function ProviderRow(props: ProviderRowProps): ReactNode {
     <li aria-label={provider.name} className={pageStyles.row}>
       <span>{provider.name}</span>
       <span className={pageStyles.muted}>{formatProviderState(provider)}</span>
-      {provider.warning === null ? null : <p role="alert">{provider.warning}</p>}
       <div className={pageStyles.stack}>
         {provider.connect === 'paste' ? <KeyForm provider={provider} /> : null}
         {provider.connect === 'code' ? <CodeSignIn provider={provider} /> : null}

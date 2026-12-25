@@ -1,7 +1,7 @@
 import type { StoryPart } from './types.ts';
 
-// A model that the user typed in, the conversation, tasks and small requests each on a model of their own, with a task model removed
-// again, a smaller window, and a provider that is connected twice, then disconnected.
+// A provider connected twice then disconnected, a model that the user typed in, a model of its own for
+// the conversation, tasks and small requests, a task model removed again, and a smaller window.
 export const MODELS_STORY: StoryPart = {
   feature: 'models',
   write: async (nixie) => {
@@ -32,7 +32,6 @@ export const MODELS_STORY: StoryPart = {
         careful: {
           choice: { provider: 'home', model: 'orchard-large', effort: 'high' },
           about: 'For long research.',
-          asksFirst: true,
         },
         quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For a short look.' },
       },
