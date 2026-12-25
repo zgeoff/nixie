@@ -558,8 +558,8 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
 
     for (const [index, profile] of profiles.entries()) {
       // Bun collects late in a process whose heap is large, and the 3,109 requests of the openrouter
-      // route can leave 234 MiB of garbage there.
-      if (index % 100 === 99) {
+      // route can leave 234 MiB of garbage there. One collection can take 240 ms, so it makes few.
+      if (index % 300 === 299) {
         Bun.gc(true);
       }
 
