@@ -1,10 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { NARROWS_PLACES, PLACE_SUBJECT_TYPE } from '../constants.ts';
-import { formatPlace } from '../parse/format-place.ts';
-import { parsePlace } from '../parse/parse-place.ts';
-import { readRow } from '../state/read-row.ts';
+import { NARROWS_PLACES } from '../constants.ts';
 import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
@@ -13,6 +10,7 @@ import { describePlaceRefusal } from './describe-place-refusal.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
+import { readEntryImpact } from './read-entry-impact.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
@@ -60,18 +58,7 @@ export function buildBlockPlace(
 
       return read.kind === 'refused' ? read : undefined;
     },
-    impact: async (input, tx) => {
-      const parsed = parsePlace(input.place);
-
-      const row =
-        parsed.kind === 'place'
-          ? await readRow(tx, { text: formatPlace(parsed.place) })
-          : undefined;
-
-      return row === undefined
-        ? NARROWS_PLACES
-        : { ...NARROWS_PLACES, uses: [{ type: PLACE_SUBJECT_TYPE, id: row.place_id }] };
-    },
+    impact: (input, tx) => readEntryImpact(tx, NARROWS_PLACES, [input.place]),
     describe: (input) => ({
       sentence: 'Block a place',
       fields: buildBlockFields(input.place),

@@ -12,7 +12,6 @@ import { buildRemovePlace } from './operations/build-remove-place.ts';
 import { buildRenamePlace } from './operations/build-rename-place.ts';
 import { PLACE_MIGRATIONS } from './schema/place-migrations.ts';
 import { placesProjection } from './state/places-projection.ts';
-import { readIsBlockedEntry } from './state/read-is-blocked-entry.ts';
 import type { PlacesOptions, PlacesTables } from './types.ts';
 
 // The places you know and the ones nixie must never reach. Rules reads them as lists and decides, so
@@ -39,7 +38,7 @@ export function createPlaces(options: PlacesOptions) {
       'places.lift-block': kit.operation(buildLiftBlock(options)),
     },
     projections: [kit.projection(placesProjection)],
-    forgetWidens: readIsBlockedEntry,
+    forgetWidens: () => Promise.resolve(true),
   });
 
   return {

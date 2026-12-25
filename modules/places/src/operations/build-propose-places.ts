@@ -10,6 +10,7 @@ import { describePlaceRefusal } from './describe-place-refusal.ts';
 import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
+import { readEntryImpact } from './read-entry-impact.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
 import { renderProposal } from './render-proposal.ts';
@@ -106,7 +107,12 @@ export function buildProposePlaces(
 
       return read.kind === 'refused' ? read : undefined;
     },
-    impact: () => WIDENS_PLACES,
+    impact: (input, tx) =>
+      readEntryImpact(
+        tx,
+        WIDENS_PLACES,
+        input.places.map((asked) => asked.place),
+      ),
     describe: async (input, tx) => {
       const read = await readProposal(tx, input);
 

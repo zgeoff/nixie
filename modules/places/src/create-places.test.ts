@@ -249,24 +249,49 @@ test('it never takes a mark of the host for your press on a card', async () => {
   expect(listed.places[0]?.addedBy).toBe('you');
 });
 
-test.each<['known' | 'blocked', boolean]>([
-  ['known', false],
-  ['blocked', true],
-])('it says that a forget of a %s place widens access: %p', async (level, expected) => {
+test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise<unknown>]>([
+  [
+    'to block it',
+    (ctx) =>
+      ctx.assistant.act('places.propose', {
+        places: [{ place: 'Sam@orchard.example', level: 'blocked', why: 'You left the orchard.' }],
+      }),
+  ],
+  [
+    'to know it',
+    (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
+  ],
+])('it closes the card that asks %s once you forget the place', async (_title, propose) => {
   const ctx = await startPlacesHost();
+  const placeID = await ctx.mark('sam@orchard.example');
 
-  const placeID =
-    level === 'known' ? await ctx.mark('shop.example') : await ctx.block('shop.example');
+  await propose(ctx);
 
   await ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } });
 
-  const entries = await ctx.readEntries();
+  const open = await ctx.you.act('kernel.questions', { state: 'open' });
 
-  expect({ widens: ctx.readForgetWidens(), entries }).toStrictEqual({
-    widens: expected,
-    entries: [],
-  });
+  expect(open).toMatchObject({ kind: 'done', value: [] });
 });
+
+test.each(['known', 'blocked'])(
+  'it says that a forget of a %s place widens access',
+  async (level) => {
+    const ctx = await startPlacesHost();
+
+    const placeID =
+      level === 'known' ? await ctx.mark('shop.example') : await ctx.block('shop.example');
+
+    await ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } });
+
+    const entries = await ctx.readEntries();
+
+    expect({ widens: ctx.readForgetWidens(), entries }).toStrictEqual({
+      widens: true,
+      entries: [],
+    });
+  },
+);
 
 test('it leaves no word of a place once you forget it', async () => {
   const ctx = await startPlacesHost();
