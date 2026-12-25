@@ -6,6 +6,7 @@ import type { PartCheck } from '@heynixie/health';
 import type { LiveFeeds } from '@heynixie/http-surface';
 import type { Actor, AnyScope, Clock, Feature, IDSource, KeyRing, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MCPSettings } from '@heynixie/mcp';
 import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
@@ -174,6 +175,10 @@ export interface NixieHostDeps {
   // Makes that network. Left out, it is the one that finds each address as the machine does.
   readonly openNetwork?: (settings: NetworkSettings) => Network;
 
+  // The origins on this machine where a tool server may be, such as the stand-in of the test build.
+  // Left out, nixie refuses each server on its own machine. No setting holds this.
+  readonly toolServerOrigins?: readonly string[];
+
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
@@ -269,6 +274,9 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // What the user set about tool servers. Left out, each has its default.
+  readonly mcp?: MCPSettings;
 
   // How long a steer waits, and which events of a coding session wake the assistant. Left out, each is
   // the coding feature's own.

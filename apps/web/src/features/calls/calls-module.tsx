@@ -27,6 +27,7 @@ export const callsModule: WebModule<'calls'> = {
     { eventKindPrefix: 'events.erased', operations: ['threads.read'] },
   ],
   subjects: { types: ['calls.call'], name: () => Promise.resolve('a call') },
+  popsUpAnywhere: (threadID) => threadID.startsWith('calls/'),
   Notice: CallBar,
   OnCover: CallCover,
   describeLock: describeCallLock,

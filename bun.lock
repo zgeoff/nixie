@@ -636,6 +636,7 @@
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
         "@heynixie/v1-mail": "workspace:*",
+        "@heynixie/v1-mcp": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
@@ -849,6 +850,21 @@
         "@heynixie/secrets": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "migration/v1-mcp": {
+      "name": "@heynixie/v1-mcp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mcp": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "migration/v1-memory": {
@@ -1328,9 +1344,14 @@
       "name": "@heynixie/mcp",
       "version": "0.0.0",
       "dependencies": {
+        "@cfworker/json-schema": "catalog:",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
@@ -1791,6 +1812,7 @@
         "@heynixie/mail-text": "workspace:*",
         "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
+        "@heynixie/network": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
@@ -1817,6 +1839,7 @@
     "@atcx/client": "10.0.0-rc.4",
     "@atcx/contract": "10.0.0-rc.4",
     "@babel/core": "8.1.5",
+    "@cfworker/json-schema": "4.1.8",
     "@earendil-works/pi-ai": "1.11.0",
     "@huggingface/tokenizers": "0.2.0",
     "@impz/client": "9.0.0-rc.4",
@@ -1979,6 +2002,8 @@
     "@cacheable/memory": ["@cacheable/memory@2.2.0", "", { "dependencies": { "@cacheable/utils": "^2.5.0", "@keyv/bigmap": "^1.3.1", "hookified": "^1.15.1", "keyv": "^5.6.0" } }, "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ=="],
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
+
+    "@cfworker/json-schema": ["@cfworker/json-schema@4.1.8", "", {}, "sha512-VwbbNDbsYFimYnp9xSdm37HwWj8EAomlWWdPB37wzxUF6CREMB5jXvJB2+/EwLiOVmbyotefzWekLWCwVhMM8Q=="],
 
     "@clack/core": ["@clack/core@1.4.3", "", { "dependencies": { "fast-wrap-ansi": "^0.2.0", "sisteransi": "^1.0.5" } }, "sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ=="],
 
@@ -2237,6 +2262,8 @@
     "@heynixie/v1-loop": ["@heynixie/v1-loop@workspace:migration/v1-loop"],
 
     "@heynixie/v1-mail": ["@heynixie/v1-mail@workspace:migration/v1-mail"],
+
+    "@heynixie/v1-mcp": ["@heynixie/v1-mcp@workspace:migration/v1-mcp"],
 
     "@heynixie/v1-memory": ["@heynixie/v1-memory@workspace:migration/v1-memory"],
 

@@ -19,6 +19,7 @@ await act('calls.decline', { callID });
 await act('calls.hang-up', { callID }); // → { endedBy: 'you' }
 await act('calls.listen', { callID, tabID }); // opens the sound, for the tab that carries the call
 await act('calls.read', {}); // the call now, your settings and the voices
+await act('calls.read', { callID }); // also how that call stands, such as a ring that is over
 await act('calls.change', { doNotDisturb: true }); // or any other setting, below
 await act('calls.connect', { key });
 await act('calls.disconnect', {});
@@ -301,14 +302,15 @@ starts reports to the conversation, as every task does.
   started minute is charged once, under the call and the minute. The first is charged in the commit
   that makes the call live. A charge refuses nothing. It records the price that the call began with,
   or null when none was set, which the [spending](spending.md) page shows as an unknown cost.
-- **The summary** is one ask, over at most the last 32,000 characters of the transcript. The report
-  gives the summary and the thread to read. When the ask gives no answer, the report says that there
-  is no summary, and lists what the call's actions came to. An ask that ends as `forgotten` gave no
-  answer either.
-- **The report** lists every line it was drawn from in `copies`, so a forgotten line leaves the
-  conversation too. It also passes on what came too late for the call to hear, such as your answer
-  to a card while the summary is written. Then the thread finishes. An answer that comes later goes
-  to the thread's starter, which is the conversation.
+- **The summary** is one ask, over at most the last 32,000 characters of the transcript. The
+  transcript holds what was said and what each tool gave. The report gives the summary and the
+  thread to read. When the ask gives no answer, the report says that there is no summary, and lists
+  what the call's actions came to. An ask that ends as `forgotten` gave no answer either.
+- **The report** lists every line it was drawn from in `copies`, and the sources and the action of
+  each tool result, so what you forget leaves the conversation too. It also passes on what came too
+  late for the call to hear, such as your answer to a card while the summary is written. Then the
+  thread finishes. An answer that comes later goes to the thread's starter, which is the
+  conversation.
 
 What the assistant is told:
 
@@ -376,9 +378,10 @@ type SpeechEvent =
   asks the service about the key with one plain request, and answers `key-refused` when the service
   refuses it. The call ends at once, and the page says v1's "The speech service refused nixie. Check
   its key."
-- **A new session** gets the instructions, and the thread's last 40 lines up to 24,000 characters,
-  sent as background and without the lines that were cut short. The first session of a ring says the
-  ring's reason first. A later session says the line for a reconnect.
+- **A new session** gets the instructions, and the call's last 40 lines up to 24,000 characters,
+  sent as background and without the lines that were cut short. The lines are what was said, what
+  each tool gave, and the messages that the call took, such as what became of a card. The first
+  session of a ring says the ring's reason first. A later session says the line for a reconnect.
 - **While the socket is open** the step asks `unread` each second, so a brief reaches the call at
   once. The speech model takes it as background and brings it up at a pause, never over you. The
   same tick charges the minutes.
@@ -390,7 +393,9 @@ type SpeechEvent =
   step keeps the `sources` and `shownItems` of what each session was given, and passes them back as
   `seen` and `seenItems`. It adds them only once the service took the results, adds none for a
   result it replaced as too long, and starts empty with each new session.
-- **Results of an older session** stay out of a new one, except as the thread's own record.
+- **Results of an older session** reach a new one only among the call's last 40 lines. The
+  instructions of a tool stay out of those lines, so the model reads them again before it uses the
+  tool.
 - **Interruptions.** The browser lowers the volume on possible speech, and only speech counts. After
   a confirmed interruption the adapter cancels the reply, waits for quiet and sends what you said
   once. When that takes over 5 seconds, it drops the sound, and the page asks you to repeat.
@@ -399,6 +404,9 @@ type SpeechEvent =
 - **Losing one side.** When the socket drops, the step opens another, every 2 seconds for up to 30.
   When the browser drops, the step waits 30 seconds for `calls.listen` from the same tab. Then the
   call ends as `dropped`. A key that the service refuses ends it at once.
+- **A rule that denies the service** ends the call as `dropped` with no wait. The step asks the
+  rules after each drop, before it charges a minute and before it ends a call as `dropped`. So it
+  never charges a minute that starts after the rule.
 
 ### The browser's sound
 
@@ -435,12 +443,14 @@ const sound: LiveConnection = {
 | `calls.answered`       | the session and its tab                                                                             |                   |
 | `calls.connected`      | whether it is the first time                                                                        |                   |
 | `calls.minute-started` | the minute                                                                                          |                   |
+| `calls.tool-used`      | the tool request, how it ended and the subjects its result copies                                   | the result's text |
 | `calls.ended`          | who or what ended it                                                                                |                   |
 | `calls.key-changed`    | the key's ref and the action that brought it, or null                                               |                   |
 
-- One table, `calls_calls`, has a row for each call: its state, session, tab, thread, times, minutes
-  charged and end. A second table, `calls_speech`, has one row with the kept key. The settings are
-  kept with the settings package:
+- `calls_calls` has a row for each call: its state, session, tab, thread, times, minutes charged and
+  end. `calls_tool_uses` has a row for each tool request of a call, and points at the event that
+  holds its result. `calls_speech` has one row with the kept key. The settings are kept with the
+  settings package:
 
   | Setting                             | Starts as                                                                   |
   | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -450,10 +460,12 @@ const sound: LiveConnection = {
   | `ringSeconds`, `ringsPerHour`       | 45 and 3                                                                    |
   | `reconnectLine`                     | "I dropped out for a second."                                               |
 
-- "One call at a time" is a check on that table, in the commit that opens a call.
+- "One call at a time" is a check on `calls_calls`, in the commit that opens a call.
 - The words live in the thread's record. Your words are marked as spoken, so they never pass for
   typed ones.
 - Every line copies the call. Forgetting the call erases its lines, the reason and the report.
+- What a tool gave copies each source of its result and quotes the action, so a forget of either
+  erases it.
 
 ### In your browser
 
@@ -467,6 +479,10 @@ const sound: LiveConnection = {
   ring is over.
 - **The bar** shows on every other page during a call: the time, mute, hang up and the way back. You
   can look at anything while you talk.
+- **A card of the call** pops up below the bar. On a phone it takes the lower half of the screen, so
+  mute and hang up stay in reach. It stays as you change pages, and once you have answered it shows
+  what became of it until you press Dismiss. `/approvals` shows the card itself, so nothing pops up
+  there. A locked browser and a wall screen show no card.
 - **The words** are v1's, for each state, each reason a call didn't start, and each way it ended.
   They include "Connection unstable" and "Missed that · please repeat", and for a ring "Another
   device answered this call." and "The call did not connect. Answer again to connect it."
@@ -493,7 +509,11 @@ const sound: LiveConnection = {
 ```ts
 await act('calls.read', {});
 // → { isConnected: true, service: 'Grok Voice', voices: ['eve', …], settings,
-//     call: { callID, threadID, state: 'live', isHere: true, startedAtMs, ringEndsAtMs: null } }
+//     call: { callID, threadID, state: 'live', isHere: true, startedAtMs, ringEndsAtMs: null },
+//     asked: null }
+
+await act('calls.read', { callID }); // a ring that nobody answered
+// → { …, call: null, asked: { state: 'ended', endedBy: 'missed', isHere: false, wasLive: false } }
 ```
 
 ### When something arrives in the middle

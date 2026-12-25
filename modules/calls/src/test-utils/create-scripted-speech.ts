@@ -76,6 +76,17 @@ export function createScriptedSpeech() {
       socket.close();
     };
 
+    // The network can cut the socket off, such as for a rule.
+    const watchSocket = async (): Promise<void> => {
+      try {
+        await Array.fromAsync(socket.messages);
+      } catch (error) {
+        close(new Error('the socket failed', { cause: error }));
+      }
+    };
+
+    void watchSocket();
+
     opening.signal.addEventListener(
       'abort',
       () => {

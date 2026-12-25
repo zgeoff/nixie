@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { CALL_SUBJECT_TYPE } from '../constants.ts';
@@ -37,16 +37,29 @@ const refusal = z.discriminatedUnion('kind', [
 export function buildRing(
   parts: CallParts,
 ): Operation<CallsScope, z.infer<typeof input>, z.infer<typeof output>, z.infer<typeof refusal>> {
+  // As the settings stood when the operation was last offered. nixie reads the text just after that,
+  // and a description of its own can't read the settings.
+  const offered: { ringsPerHour: number | null } = { ringsPerHour: null };
+
+  const readIsOffered = async (tx: ReadTx<CallsScope>): Promise<boolean> => {
+    const settings = await parts.settings.read(tx);
+
+    offered.ringsPerHour = settings.values.ringsPerHour;
+
+    return readHasKey(tx);
+  };
+
   return {
-    description:
-      "Rings {{ owner.name }}'s browsers for a voice call with you, and gives the call's ID while it rings. Use it only when something needs {{ owner.name }} now and a message could reach them too late, such as a change to a plan they are about to act on. For anything that can wait, send a message instead, and send one when the ring is refused. When {{ owner.name }} answers, the call opens by saying your reason, and it runs on a thread of its own. How the ring ended reaches you as a message: answered, declined, or missed when nobody answered.",
+    get description() {
+      return renderRingDescription(offered.ringsPerHour);
+    },
     toolName: 'calls_ring',
     input,
     content: ['reason'],
     output,
     refusal,
     describeRefusal: describeCallRefusal,
-    isOffered: readHasKey,
+    isOffered: readIsOffered,
     check: async (_given, tx) => {
       const refused = await readRingRefusal(tx, parts);
 
@@ -102,4 +115,18 @@ export function buildRing(
       return done({ callID: call.callID });
     },
   };
+}
+
+const DESCRIPTION =
+  "Rings {{ owner.name }}'s browsers for a voice call with you, and gives the call's ID while it rings. Use it only when something needs {{ owner.name }} now and a message could reach them too late, such as a change to a plan they are about to act on. For anything that can wait, send a message instead, and send one when the ring is refused. When {{ owner.name }} answers, the call opens by saying your reason, and it runs on a thread of its own. How the ring ended reaches you as a message: answered, declined, or missed when nobody answered.";
+
+// Leaves the limit out until the settings were read.
+function renderRingDescription(ringsPerHour: number | null): string {
+  if (ringsPerHour === null) {
+    return DESCRIPTION;
+  }
+
+  const times = ringsPerHour === 1 ? 'once' : `${String(ringsPerHour)} times`;
+
+  return `${DESCRIPTION} You can ring at most ${times} an hour.`;
 }

@@ -3,6 +3,8 @@ import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
+import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
@@ -1259,7 +1261,10 @@ test('it pops up a card that came from the conversation over it, and leaves out 
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
         <OutboxProvider>
-          <Conversation />
+          <PopupThreadsProvider>
+            <QuestionPopup />
+            <Conversation />
+          </PopupThreadsProvider>
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,

@@ -10,6 +10,7 @@ import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import { z } from 'zod';
 import { runNixieCommand } from '../../run-nixie-command.ts';
+import { makePlainLog } from '../../start/make-plain-log.ts';
 import { openPublicNetwork } from '../../start/open-nixie-host.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
@@ -20,6 +21,7 @@ import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
+import { installWithToolServer, signedInServerSchema } from './install-with-tool-server.ts';
 import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
@@ -28,6 +30,8 @@ const {
   NIXIE_FAULT_POINT: faultPoint,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+  NIXIE_TEST_TOOL_SERVER: toolServer,
+  NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServerOrigin,
   NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
   NIXIE_TEST_STAND_INS: standIns,
 
@@ -73,13 +77,29 @@ const stopRequested = new Promise<void>((resolve) => {
 
 watchNixieFaults({ process, print });
 
+const argv = process.argv.slice(2);
+
+if (toolServer !== undefined && argv[0] === 'install') {
+  await installWithToolServer(
+    {
+      dataPath: env['NIXIE_DATA_PATH'] ?? '',
+      rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
+    },
+    signedInServerSchema.parse(JSON.parse(toolServer)),
+    { clock, log: makePlainLog(print) },
+  );
+
+  process.exit(0);
+}
+
 process.exitCode = await runNixieCommand({
-  argv: process.argv.slice(2),
+  argv,
   env,
   fetch,
   print,
   stopRequested,
   clock,
+  toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
   readVolume: makeSwitchedVolumeReader(diskFullPath),
   openNetwork: (settings) => {
     const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
