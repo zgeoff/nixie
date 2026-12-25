@@ -13,7 +13,7 @@ const CONVERSATION = 'threads.conversation-1';
 
 // A mailbox at a regional host that is connected twice, two mails that arrive, one of them opened and one
 // forgotten, and three that the assistant sends: one goes, one is refused, and one gets no answer, so nixie
-// asks you whether it went, and tries once more.
+// asks you whether it went.
 export const MAIL_STORY: StoryPart = {
   feature: 'mail',
   write: async (nixie) => {
@@ -106,14 +106,10 @@ async function writeUnanswered(nixie: StoryNixie, text: string): Promise<void> {
 
   const turn = nixie.runWorker(CONVERSATION);
 
-  const first = await readUnknown(nixie, text);
+  const question = await readUnknown(nixie, text);
 
   await turn;
-  await writeStoryAnswer(nixie, first, { choice: 'retry' });
-
-  const second = await readUnknown(nixie, text);
-
-  await writeStoryAnswer(nixie, second, { choice: 'happened' });
+  await writeStoryAnswer(nixie, question, { choice: 'happened' });
 }
 
 // The question comes once the attempt is given up on and the look for the mail found none.
