@@ -11,8 +11,8 @@ user can read, message, change, limit and stop it on its own page.
   its next start" lists what a one-off was sent between its starts. "Change" opens a form.
 - past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
   newest.
-- past-runs: `/tasks/ended` lists the runs that ended, and the start times that came late or were
-  skipped, each with why.
+- past-runs: `/tasks/ended` lists the task runs that ended, and the start times that came late or
+  were skipped, each with why.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
 - card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
@@ -44,7 +44,7 @@ user can read, message, change, limit and stop it on its own page.
 - Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
 - Press the name of a task in a line of the conversation. The name beside a message from a task
   opens the task's page at that message, on the start that sent it.
-- Press a run on `/tasks/ended` for the page of the task at that start.
+- Press a task run on `/tasks/ended` for the page of the task at that start.
 
 ## How to drive it
 
@@ -90,10 +90,10 @@ bun verify browser snapshot --until-text 'Tidy notes'
 Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
 takes a tap. To see the task work before the yes, queue a `notebook_forget` of a note for it with
 `--as`, and move the clock to the hour. The task asks about that one action. Press "Approve" on the
-card of the task, and the same action in its next run asks nothing.
+card of the task, and the same action in its next task run asks nothing.
 
 For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
-no, and the next run asks about that tool and nothing else. A new brief brings no card.
+no, and the next task run asks about that tool and nothing else. A new brief brings no card.
 
 For a task that starts another, give the first `"actions":["tasks_create"]`, and queue its
 `tasks_create` call with `--as` and its name:
