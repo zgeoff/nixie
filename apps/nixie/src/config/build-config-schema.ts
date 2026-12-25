@@ -5,8 +5,10 @@ import { formatConfigKey } from './format-config-key.ts';
 
 const JSON_TYPES: Readonly<Record<ConfigSetting['shape'], JsonObject>> = {
   text: { type: ['string', 'null'] },
-  number: { type: ['integer', 'null'] },
+  integer: { type: ['integer', 'null'] },
+  number: { type: ['number', 'null'] },
   list: { type: ['array', 'null'], items: { type: 'string' } },
+  mappings: { type: ['array', 'null'], items: { type: 'object' } },
 };
 
 // The JSON Schema of the settings file, which an editor checks the file against.

@@ -10,13 +10,15 @@ test('it matches the committed config.schema.json, which bun run config:schema w
   expect(committed).toStrictEqual(buildConfigSchema());
 });
 
-test('it describes a text, a number and a list, and refuses any other key', () => {
+test('it describes each shape of setting, and marks any other key', () => {
   expect(buildConfigSchema()).toMatchObject({
     additionalProperties: false,
     properties: {
       owner_name: { description: 'The name the model calls you.', type: ['string', 'null'] },
       port: { type: ['integer', 'null'] },
+      compaction_threshold: { type: ['number', 'null'] },
       egress_deny: { type: ['array', 'null'], items: { type: 'string' } },
+      home_models: { type: ['array', 'null'], items: { type: 'object' } },
     },
   });
 });

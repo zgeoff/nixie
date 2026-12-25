@@ -1,9 +1,10 @@
 import type { NixieEnvSettings } from '../types.ts';
 
-type SettingShape = 'text' | 'number' | 'list';
+type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mappings';
 
 export interface ConfigSetting {
-  // What the settings file holds for it. A list is one the command reads split on commas.
+  // What the settings file holds for it. The variable holds a list split on commas, and mappings as
+  // JSON.
   readonly shape: SettingShape;
 
   // What an editor shows beside the key.
@@ -25,7 +26,7 @@ export const CONFIG_SETTINGS = {
     about: 'How long the conversation is idle before nixie wakes it, such as 15m.',
   },
   NIXIE_LOG_LEVEL: { shape: 'text', about: 'debug, info, warn or error. info by default.' },
-  NIXIE_PORT: { shape: 'number', about: 'The port that serves the API and the web client.' },
+  NIXIE_PORT: { shape: 'integer', about: 'The port that serves the API and the web client.' },
   NIXIE_LISTEN: {
     shape: 'text',
     about: 'The IP address to listen on. This machine alone by default.',
@@ -49,6 +50,18 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'How often nixie backs itself up, such as 30m, or off. 1h by default.',
   },
+  NIXIE_REQUEST_COPIES: {
+    shape: 'text',
+    about: 'always to keep a copy of each request to the model, or off. off by default.',
+  },
+  NIXIE_REQUEST_COPIES_DAYS: {
+    shape: 'integer',
+    about: 'How many days nixie keeps each copy: 3, 7 or 30. 7 by default.',
+  },
+  NIXIE_REQUEST_COPIES_BYTES: {
+    shape: 'integer',
+    about: 'How many bytes the copies may take. 2147483648 by default.',
+  },
   NIXIE_REQUEST_COPIES_DIR: {
     shape: 'text',
     about: 'The folder that keeps a copy of each request to the model.',
@@ -60,7 +73,7 @@ export const CONFIG_SETTINGS = {
   NIXIE_MODEL_CREDENTIAL: { shape: 'text', about: 'The kind of credential the key file holds.' },
   NIXIE_MODEL_KEY_PATH: { shape: 'text', about: "The file that holds the model's key." },
   NIXIE_MODEL_CONTEXT_WINDOW: {
-    shape: 'number',
+    shape: 'integer',
     about: "The model's context window in tokens, for a model server of your own.",
   },
   NIXIE_MODEL_WITHIN: {
@@ -68,6 +81,38 @@ export const CONFIG_SETTINGS = {
     about: 'The one private network that the model may answer from, such as 192.168.1.20/32.',
   },
   NIXIE_MODEL_SEES_PICTURES: { shape: 'text', about: 'yes when the model reads images, or no.' },
+  NIXIE_HOME_MODELS: {
+    shape: 'mappings',
+    about: 'The model servers of your own, each with an id, a base_url and a model.',
+  },
+  NIXIE_KEY_WARN_DAYS: {
+    shape: 'number',
+    about: "How many days before a model's credential ends nixie warns you. 3 by default.",
+  },
+  NIXIE_COMPACTION_THRESHOLD: {
+    shape: 'number',
+    about: 'The share of the context window at which nixie compacts a thread. 0.8 by default.',
+  },
+  NIXIE_COMPACTION_HEADS_UP: {
+    shape: 'number',
+    about: 'The share at which nixie tells the model that a compaction is near. 0.7 by default.',
+  },
+  NIXIE_COMPACTION_SUMMARY_TOKENS: {
+    shape: 'integer',
+    about: 'How many tokens the summary of a compaction may take. 2000 by default.',
+  },
+  NIXIE_COMPACTION_RECENT_TOKENS: {
+    shape: 'integer',
+    about: 'How many tokens of the newest messages a compaction keeps whole. 20000 by default.',
+  },
+  NIXIE_MODEL_CALLS_PER_TURN: {
+    shape: 'integer',
+    about: 'How many requests one turn may send to the model. 100 by default.',
+  },
+  NIXIE_UNANSWERED_REQUESTS: {
+    shape: 'integer',
+    about: 'How many requests in a row may go unanswered before a turn waits. 3 by default.',
+  },
   NIXIE_IMPD_URL: {
     shape: 'text',
     about: 'The address of the sandbox host. With none, nixie runs with no model.',
@@ -96,6 +141,54 @@ export const CONFIG_SETTINGS = {
     shape: 'list',
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
+  },
+  NIXIE_PROPOSED_RULES_APPROVALS: {
+    shape: 'integer',
+    about: 'How many alike approvals make nixie propose a rule. 3 by default.',
+  },
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: {
+    shape: 'integer',
+    about: 'How many days those approvals may span. 30 by default.',
+  },
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: {
+    shape: 'integer',
+    about: 'How many days nixie waits before it proposes a refused rule again. 30 by default.',
+  },
+  NIXIE_MANDATES_MAX_HOURS: {
+    shape: 'integer',
+    about: 'How many hours a mandate may last at most.',
+  },
+  NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: {
+    shape: 'integer',
+    about: 'How many minutes a card waits when you put it off.',
+  },
+  NIXIE_APPROVALS_DEFER_EVENING_AT: {
+    shape: 'text',
+    about: 'When a card that you put off to the evening comes back, such as 18:00.',
+  },
+  NIXIE_APPROVALS_DEFER_MORNING_AT: {
+    shape: 'text',
+    about: 'When a card that you put off to the morning comes back, such as 08:00.',
+  },
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: {
+    shape: 'integer',
+    about: 'How many days a card for an action waits for you before it lapses.',
+  },
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: {
+    shape: 'integer',
+    about: 'How many days a card for a skill waits for you before it lapses.',
+  },
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: {
+    shape: 'integer',
+    about: 'How many days a card for a change of a rule waits for you before it lapses.',
+  },
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: {
+    shape: 'integer',
+    about: 'How many days a card for a change of the prompt waits for you before it lapses.',
+  },
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: {
+    shape: 'integer',
+    about: 'The fewest minutes between two reminders of one series. 15 by default.',
   },
 } as const satisfies Readonly<
   Record<Exclude<keyof NixieEnvSettings, 'NIXIE_CONFIG_PATH'>, ConfigSetting>

@@ -2128,13 +2128,11 @@ test('it asks for an operator code past every setting it refuses, and names each
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
     NIXIE_WAKE_AFTER: 'soon',
-    NIXIE_EGRES_DENY: '10.0.0.0/8',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
@@ -2258,41 +2256,39 @@ test.each([
   },
 );
 
-test('it refuses a misspelt setting before it opens the store, and prints no value', async () => {
+test('it warns of a misspelt variable and an unknown file key without their values, and starts', async () => {
   const ctx = setupTest();
+  const configPath = join(ctx.folder, 'config.yaml');
+
+  writeFileSync(configPath, 'trowel: Secret-Marker-91\n');
 
   await ctx.writeInstalledStore();
 
-  const before = ctx.readFolder();
-
-  const code = await ctx.run(['start'], { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
-
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
-    ],
-    folder: before,
+  const started = await ctx.startRunning({
+    NIXIE_CONFIG_PATH: configPath,
+    NIXIE_EGRES_DENY: 'Secret-Marker-91',
   });
-});
 
-test.each([
-  ['install', ['install']],
-  ['backup', ['backup', '--to', 'saved']],
-  ['restore', ['restore', '--from', 'saved', '--yes']],
-  ['export', ['export', '--to', 'log.db']],
-])('it refuses a misspelt setting for nixie %s, and writes nothing', async (_name, argv) => {
-  const ctx = setupTest();
-  const before = ctx.readFolder();
+  const code = await started.stop();
 
-  const code = await ctx.run(argv, { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+  const log = ctx.readLog();
 
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+  expect({
+    code,
+    warned: log.slice(0, 2),
+    isValueShown: ctx.lines.join('\n').includes('Secret-Marker-91'),
+  }).toMatchObject({
+    code: 0,
+    warned: [
+      { level: 'warn', event: 'config.unknown_key', key: 'trowel' },
+      {
+        level: 'warn',
+        event: 'config.unknown_key',
+        key: 'NIXIE_EGRES_DENY',
+        hint: 'did you mean NIXIE_EGRESS_DENY?',
+      },
     ],
-    folder: before,
+    isValueShown: false,
   });
 });
 

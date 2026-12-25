@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { HostAction } from '@heynixie/contract/host';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { runHostAction } from './run-host-action.ts';
@@ -9,7 +10,7 @@ async function setupTest() {
   const nixie = testHost.nixie;
 
   return {
-    act: (operation: string, input: Readonly<Record<string, unknown>> = {}) =>
+    act: (operation: string, input: HostAction['input'] = {}) =>
       runHostAction(nixie.hostCommands, { operation, input }),
     createTask: async () => {
       const created = await nixie.you.act('tasks.create', {
