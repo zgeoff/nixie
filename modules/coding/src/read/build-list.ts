@@ -30,7 +30,7 @@ export function buildList(): Operation<
 > {
   return {
     description:
-      'Lists the coding sessions that nixie follows, each with its state and whether nixie started or joined it. To find one that nixie does not follow, use coding_find_sessions.',
+      'Lists the coding sessions that nixie follows, each with its state and whether nixie started or joined it.',
     input: listInput,
     output: listOutput,
     impact: () => ({ ...CHANGES_CODING, changesData: false }),
