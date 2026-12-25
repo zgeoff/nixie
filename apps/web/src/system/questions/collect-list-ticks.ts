@@ -1,4 +1,4 @@
-import { isSameValue } from '../rule-form/is-same-value.ts';
+import { isSameValue } from '../utils/is-same-value.ts';
 import { pickPath } from './pick-path.ts';
 import type { QuestionField } from './types.ts';
 

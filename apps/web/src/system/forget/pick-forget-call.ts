@@ -1,14 +1,13 @@
-import type { ForgetCall, ForgetDescription, SubjectRef, WebModule } from '../modules/types.ts';
+import type { ForgetCall, SubjectRef, WebModule } from '../modules/types.ts';
 
-// The one action a forget runs: what the module that owns the subject described, or else that
-// module's own forget, or else the kernel's.
+// The one action a forget runs: what a module described for this subject, or else the forget of the
+// module that owns the subject, or else the kernel's.
 export function pickForgetCall(
   subject: SubjectRef,
-  owner: WebModule | undefined,
-  described: ForgetDescription | null,
+  owner: WebModule<string> | undefined,
+  described: ForgetCall | undefined,
 ): ForgetCall {
   return (
-    described?.forget ??
-    owner?.forgets?.(subject) ?? { operation: 'kernel.forget', input: { subject } }
+    described ?? owner?.forgets?.(subject) ?? { operation: 'kernel.forget', input: { subject } }
   );
 }

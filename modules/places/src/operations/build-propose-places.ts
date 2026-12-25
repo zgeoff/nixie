@@ -7,6 +7,7 @@ import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
+import { openHeldEntries } from './open-held-entries.ts';
 import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
@@ -22,7 +23,6 @@ const proposedPlace = z.strictObject({
   level: levelField.describe(
     'known lets a rule for the places {{ owner.name }} knows cover it, such as one that sends without asking. blocked keeps nixie from ever reaching it.',
   ),
-  name: placeFields.name.exactOptional(),
   why: placeFields.why,
 });
 
@@ -55,7 +55,6 @@ type ProposeRefusal = z.output<typeof proposeRefusal>;
 interface ProposedPlace {
   readonly wanted: WantedPlace;
   readonly level: 'known' | 'blocked';
-  readonly name: string | null;
   readonly why: string;
 }
 
@@ -65,11 +64,7 @@ type ReadProposal =
 
 type AskedTx = Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint' | 'wired'>;
 
-const PROPOSE = 'places.propose';
-const LIFT = 'places.lift-block';
-
-// Puts up to 20 places on one card, each to know or to block. It always asks you, and takes a passkey
-// only when a yes would lift a block.
+// Puts up to 20 places on one card, each to know or to block. It always asks you.
 export function buildProposePlaces(
   options: Pick<PlacesOptions, 'own'>,
 ): Operation<PlacesScope, ProposeInput, z.output<typeof proposeOutput>, ProposeRefusal> {
@@ -78,7 +73,7 @@ export function buildProposePlaces(
       [];
 
     for (const asked of input.places) {
-      const read = await readWantedPlace(tx, options, { text: asked.place, level: asked.level });
+      const read = await readWantedPlace(tx, options, asked.place);
 
       reads.push({ asked, read });
     }
@@ -93,14 +88,7 @@ export function buildProposePlaces(
       kind: 'read',
       places: reads.flatMap((one) =>
         one.read.kind === 'read'
-          ? [
-              {
-                wanted: one.read.wanted,
-                level: one.asked.level,
-                name: pickNewName(one.read.wanted, one.asked.name),
-                why: one.asked.why,
-              },
-            ]
+          ? [{ wanted: one.read.wanted, level: one.asked.level, why: one.asked.why }]
           : [],
       ),
     };
@@ -108,26 +96,24 @@ export function buildProposePlaces(
 
   return {
     description:
-      'Proposes up to 20 places for {{ owner.name }} to know or to block, on one card, and returns the ones that {{ owner.name }} marked. Use it when {{ owner.name }} wants you to write to someone or use a site regularly, or when you asked about one place several times. It always asks. To block a place that is on the list already, use places_block.',
+      'Proposes up to 20 places for {{ owner.name }} to know or to block, on one card, and returns the ones that {{ owner.name }} marked. Use it when work keeps needing a place that {{ owner.name }} has not marked yet. It always asks. For one contact to write to, use places_propose_contact. To block a place that is on the list already, use places_block.',
     toolName: 'places_propose',
     input: proposeInput,
     output: proposeOutput,
     refusal: proposeRefusal,
     describeRefusal: (refusal) => refusal.places.map((bad) => describePlaceRefusal(bad)).join(' '),
-    effects: [PROPOSE, LIFT],
     check: async (input, tx) => {
       const read = await readProposal(tx, input);
 
       return read.kind === 'refused' ? read : undefined;
     },
-    impact: async (input, tx) => {
-      const read = await readProposal(tx, input);
-
-      const isLifting = read.kind === 'read' && read.places.some((place) => isLift(place));
-
-      return { ...WIDENS_PLACES, effects: isLifting ? [PROPOSE, LIFT] : [PROPOSE] };
-    },
+    impact: () => WIDENS_PLACES,
     describe: async (input, tx) => {
+      await openHeldEntries(
+        tx,
+        input.places.map((asked) => asked.place),
+      );
+
       const read = await readProposal(tx, input);
 
       const places = read.kind === 'read' ? read.places : [];
@@ -136,9 +122,8 @@ export function buildProposePlaces(
         places.map((place) => ({
           words: formatPlaceWords(place.wanted.place, place.level),
           level: place.level,
-          name: place.name,
           why: place.why,
-          isLift: isLift(place),
+          isLift: place.level === 'known' && place.wanted.row?.level === 'blocked',
         })),
       );
 
@@ -181,7 +166,7 @@ export function buildProposePlaces(
             kind: wanted.place.kind,
             text: wanted.text,
             level: proposed.level,
-            name: proposed.name,
+            name: null,
             addedBy: 'proposal',
           });
         }
@@ -225,13 +210,4 @@ function collectRefusals(
       ? [{ kind: 'yours', place: text }]
       : [];
   });
-}
-
-// A yes names only an entry that it adds, so the card shows a name for no other.
-function pickNewName(wanted: WantedPlace, name: string | undefined): string | null {
-  return wanted.isOwn || wanted.row !== null ? null : (name ?? null);
-}
-
-function isLift(proposed: ProposedPlace): boolean {
-  return proposed.level === 'known' && proposed.wanted.row?.level === 'blocked';
 }

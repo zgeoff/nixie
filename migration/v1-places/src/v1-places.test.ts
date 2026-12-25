@@ -180,7 +180,7 @@ function setupTest() {
 
       return {
         list: async () => {
-          const listed = await you.act('places.list', {});
+          const listed = await you.act('places.list', { detail: true });
 
           invariant(listed.kind === 'done', () => `no list: ${JSON.stringify(listed)}`);
 

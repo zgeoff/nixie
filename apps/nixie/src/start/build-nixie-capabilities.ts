@@ -119,6 +119,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.block': ['you', ...threads],
     'places.remove': ['you', ...threads, 'host'],
     'places.propose': threads,
+    'places.propose-contact': threads,
     'places.mark': ['you', 'host'],
     'places.rename': ['you'],
     'places.lift-block': ['you'],
@@ -127,8 +128,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.suggest': [],
 
     // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
-    'rules.grant-task': [],
-    'rules.take-back-task': ['you'],
+    'rules.grant': [],
+    'rules.take-back-grant': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],

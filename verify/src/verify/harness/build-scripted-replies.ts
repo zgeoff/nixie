@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -39,11 +40,7 @@ export function buildScriptedReplies(
       ? []
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
-  const placeProposal =
-    reply.placeProposal === undefined
-      ? []
-      : [{ toolUse: { name: 'places_propose', input: { places: reply.placeProposal } } }];
-
+  const places = buildPlaceReplies(reply);
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
@@ -57,7 +54,7 @@ export function buildScriptedReplies(
     ...reminder,
     ...ruleCondition,
     ...ruleWrite,
-    ...placeProposal,
+    ...places,
     ...notebook,
     ...skillRead,
     ...codeRun,

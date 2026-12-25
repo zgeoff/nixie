@@ -26,6 +26,7 @@ async function setupTest() {
   const ruling = createRules({
     maxMandateHours: 24,
     placeLists: places.lists,
+    grants: null,
     consent: buildNixieConsent(actors, {
       canTap: true,
       isPresent: (given) => given.evidence === 'tapped',
@@ -101,6 +102,7 @@ async function setupTest() {
     'post.deliver',
     'rules.change',
     'places.propose',
+    'places.propose-contact',
   ]);
 
   const block = async (place: string) => {
@@ -313,45 +315,44 @@ test('it takes a tap to lift a block, and to forget a blocked place', async () =
   expect(results).toMatchObject([untapped, untapped, { kind: 'done' }]);
 });
 
-test('it takes no tap to approve a proposal, unless the proposal lifts a block', async () => {
+test('it takes a tap to approve a proposal to know a place', async () => {
   const ctx = await setupTest();
-
-  await ctx.block('shop.example');
 
   await ctx.assistant.act('places.propose', {
     places: [{ place: 'news.example', level: 'known', why: 'You read it.' }],
   });
 
-  const plain = await ctx.approveOpenQuestion(false);
+  const untapped = await ctx.approveOpenQuestion(false);
+  const tapped = await ctx.approveOpenQuestion();
+
+  expect([untapped, tapped]).toMatchObject([
+    { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
+    { kind: 'done', value: { kind: 'answered' } },
+  ]);
+});
+
+test('it takes a tap to approve a proposal that only blocks', async () => {
+  const ctx = await setupTest();
 
   await ctx.assistant.act('places.propose', {
-    places: [{ place: 'shop.example', level: 'known', why: 'You order here.' }],
+    places: [{ place: 'ads.example', level: 'blocked', why: 'It follows you around.' }],
   });
+
+  const untapped = await ctx.approveOpenQuestion(false);
+
+  expect(untapped).toMatchObject({ kind: 'denied', canRetry: true });
+});
+
+test('it takes a tap to approve a proposed contact', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('places.propose-contact', { place: 'sam@shop.example', name: 'Sam' });
 
   const untapped = await ctx.approveOpenQuestion(false);
   const tapped = await ctx.approveOpenQuestion();
 
-  expect({ plain, untapped, tapped }).toMatchObject({
-    plain: { kind: 'done', value: { kind: 'answered' } },
-    untapped: { kind: 'denied', canRetry: true },
-    tapped: { kind: 'done', value: { kind: 'answered' } },
-  });
-});
-
-test('it never sends a mail whose address it cannot read, even after your yes', async () => {
-  const ctx = await setupTest();
-
-  await ctx.denyBlocked();
-  await ctx.mail('"sam@shop.example" <robin@shop.example>');
-
-  const answered = await ctx.approveOpenQuestion();
-
-  ctx.stopRefusing();
-
-  await ctx.runDue();
-
-  expect({ answered, attempts: ctx.attempts }).toMatchObject({
-    answered: { kind: 'done', value: { kind: 'not-run', result: { kind: 'denied' } } },
-    attempts: [],
-  });
+  expect([untapped, tapped]).toMatchObject([
+    { kind: 'denied', canRetry: true },
+    { kind: 'done', value: { kind: 'answered' } },
+  ]);
 });

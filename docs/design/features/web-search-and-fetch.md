@@ -39,32 +39,28 @@ await act('web.disconnect', {});
   nixie rewrites it to, and the one where a stored copy came from. When a rule would ask you about
   the site of a redirect, the fetch stops and names that site, so the assistant can fetch it
   directly, and then you get the question.
-- **Three requests can go at once.** This is an addition. v1 fetches one page at a time. The sandbox
-  still reads one page at a time, to save memory.
-- **You connect web search in the client,** with every other key. v1 reads the key from the config
-  file.
-- **A fetched picture is a file,** so the assistant can look at it again, edit it or send it.
-- **Forgetting doesn't clear the pauses of sites.** Each one runs out within 5 minutes, and holds no
-  more than a host's name in memory.
+
+- **You connect web search in the client,** with every other key, because in v2 the secrets service
+  holds each one. v1 reads the key from the config file.
+- **A fetched picture is a file,** because v2 hands every picture over as one. The assistant can
+  look at it again, edit it or send it.
 - **A site that never answers over https fails.** It uses up the 15 seconds, and the assistant can
-  ask for another page.
+  ask for another page. v1 gives https a fifth of the time and then tries http. In v2 the network
+  opens the connection, and it tells an attempt only that none opened.
 - **You lose the final address on the line of a fetch.** After a redirect, v1's line names the page
   that nixie read. Here it names the address that was asked for, because nixie writes an action's
   words before it runs. Open the result to see where it ended.
 - **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
-  conversation has its own.
+  conversation has its own, and in v2 a script acts for its thread.
 
-Everything else stays as in v1, except the named characters below. A builder could overlook these
-behaviours:
+Everything else stays as in v1. A builder could overlook these behaviours:
 
 - GitHub, npm, PyPI and Wikipedia addresses are rewritten to their raw or JSON form. nixie goes back
   to the URL as given on a 404, a rate limit or a paused host.
-- An `http` URL with no port is tried over https first. nixie goes back to http only when https is
-  refused or has no server, and never once https connected and then failed.
+- An `http` URL with no port is tried over https first. nixie goes back to http only when no https
+  connection opened, and never once https connected and then failed.
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
-- nixie decodes numbered HTML characters and the 14 common named ones, such as `&nbsp;`. Any other
-  name, such as `&eacute;`, stays as it is written.
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
   v1, no number ever comes back, in any transcript. `describe`, which words a card, isn't told which
   conversation asked, so the number alone has to name the URL. An old ID that a summary carries over
@@ -76,8 +72,15 @@ behaviours:
   they start again. This holds beside the [spending](spending.md) allowance.
 - A URL that you typed may hold a secret, and so may its redirects. A setting makes that cover only
   the URL itself.
+- nixie fetches one page at a time.
+- Every named HTML character is decoded with `entities`, the library that v1 uses, in pages and in
+  search results alike.
 
 ### What shouldn't come along
+
+- **The settings `secret_own_values` and `secret_own_value_min_chars`.** v2 scans for the secrets
+  that it keeps itself, with a fixed least length of 8 characters. The setting `package_registry`
+  moves to [wall screens](wall-screens.md).
 
 - **An import of v1's stored pages and links.** A link ID lasts for one transcript, and v2's tools
   open a new one at the first turn after the move. The words that the assistant read stay in the
@@ -95,7 +98,7 @@ export function createWeb(options: WebOptions) {
     subjects: {
       page: { shortIDPrefix: 'pag' }, // one fetched page, which you can forget
       links: { shortIDPrefix: 'lnk' }, // the numbered links of one transcript
-      search: { shortIDPrefix: 'sch', neverForgotten: true }, // one search, for the day's count
+      search: { shortIDPrefix: 'sch', forget: 'never' }, // one search, for the day's count
     },
     migrations,
     uses: {
@@ -134,7 +137,7 @@ interface WebPorts {
   // or from another transcript.
   readPageText: WiredReadPort<
     [action: ActionOrigin, pageID: string],
-    { subject: SubjectRef; text: string; isPrivate: false } | null
+    { subject: SubjectRef; text: string } | null
   >;
 }
 ```
@@ -146,14 +149,14 @@ The app wires it and says who may call what:
 const web = createWeb({
   clock, // for the pauses, the waits between tries and the 15 seconds
   reader, // adapters/page-reader (NEW), or null without sandboxes: each fetch then refuses and says why
-  search: createKagiSearch({}), // adapters/search-kagi (NEW), which can take a price and an address
+  search: createKagiSearch(settings.search), // adapters/search-kagi (NEW)
   wasTyped, // threads
   readTranscript, // agent
   readZone, // threads, for the day that searches count in
   scanText: secretsService.scanText,
   scrubText: secretsService.scrubText,
   paid, // NEW, from spending
-  settings: {}, // each limit and timeout, with v1's value when left out
+    settings, // from the settings file, as below
 });
 
 // capabilities
@@ -166,6 +169,28 @@ const web = createWeb({
 // STARTS_LOADED gains web.fetch and web.search
 // agent.onTranscriptOpened calls web.endTranscript with the transcript that ended
 // the code feature takes pages: { subjectType: 'web.page', read: web.readPageText }
+```
+
+As in v1, you can set each limit in the settings file that [deployment](deployment.md) describes.
+These are v1's defaults:
+
+```yaml
+web_fetch_body_bytes: 2097152 # of a page
+web_fetch_image_bytes: 5242880 # of a picture
+web_fetch_image_long_edge: 1568 # pixels, and a larger picture is made smaller
+web_fetch_timeout_ms: 15000
+web_fetch_redirects: 5
+web_fetch_text_bytes: 20000 # of text in one part
+web_fetch_link_path_chars: 24 # of a link's path in its tag
+web_fetch_page_store_bytes: 20971520 # of pages in one transcript
+web_fetch_cache_ms: 300000 # how long a stored page answers. 0 turns that off
+web_fetch_backoff_ms: 30000 # the pause of a site that names no time
+web_fetch_backoff_cap_ms: 300000 # the longest pause
+web_fetch_backoff_wait_ms: 5000 # how long a call waits for a pause to end
+web_fetch_secret_typed_url_covers: redirects # or named_url, for the URL you typed alone
+search_daily_call_cap: 200
+search_price_micros: 12000 # what one search costs, in millionths of a dollar
+search_api_url: https://kagi.com/api/v1
 ```
 
 The starter rule `allow-reads` already covers both tools at any site, so the feature adds no rule.
@@ -239,8 +264,8 @@ type FetchRefusal =
   origin of each, and the http one too when the URL says `http`. Reading by page ID names no site.
 - **Outside text:** every output field except the numbers, the flags and the page ID, and every
   refusal's `reason` and `host`, is marked `field.outsideText()`.
-- **Send:** `repeatable`, `waitMs` 30 seconds, in a lane `pages` with 3 at once. A slow page answers
-  later, as any send does.
+- **Send:** `repeatable`, `waitMs` 30 seconds, in a lane `pages` with one at a time. A slow page
+  answers later, as any send does.
 - **Redirects:** the attempt scans each new address for a secret, then asks `checkDestination`,
   which judges it by your rules as they stand at that moment. A refusal names the site.
 - **Tries:** up to 3 inside one attempt, for a rate limit, a server error or no answer, because the
@@ -249,7 +274,7 @@ type FetchRefusal =
 - **Pauses:** a host that answers 429 or 503, or sends `retry-after`, is paused for the time it
   names, or 30 seconds, and at most 5 minutes. A later answer never shortens a pause. A call waits
   up to 5 seconds for one. After a redirect, the first and the final host are both paused. An answer
-  from bot protection sets no pause. Pauses live in memory.
+  from bot protection sets no pause. Pauses live in memory, and a forget of a page clears them all.
 - **Stored copy:** `apply` answers from a page fetched in the last 5 minutes, by its first or final
   URL, without a send, even while its host is paused. Only a 2xx page counts.
 - **Secrets:** `check` scans with `scanText(url, { shapes: true, isAddress: true })`, unless
@@ -261,12 +286,8 @@ type FetchRefusal =
   gives the network a higher `maxBytes`, because the network fails a reply that passes its own. A
   picture past its limit comes back as `isTruncated` with no picture.
 - **Tags:** nixie alone writes them. A bracket in the page's own text that reads like a tag shows as
-  `(`. One text gets at most 5,000 tags, whose addresses take at most 1 MiB together. A link after
-  those keeps its words and gets no ID.
-- **Limits:** 2 MiB for a page, 5 MiB for a picture, 15 seconds, 5 redirects, 20,000 bytes of text
-  in a part, 24 characters of a link's path in its tag, and 20 MiB of pages in a transcript. These,
-  the pause times, the 5 minutes of a stored copy and the 200 searches a day are fields of
-  `settings`.
+  `(`. The addresses of one text's links take at most 4 times the bytes that its text may have, as
+  in v1. A link after those keeps its words and gets no ID.
 
 ### web.search
 
@@ -374,16 +395,16 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-All the steps below are built. Mail and Google don't call `tagLinks` yet, and code runs don't call
-`readPageText`.
+Nothing is built.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
    and returns text and links. nixie copies it into each fresh sandbox, as it does the program that
-   runs the model's code, so it needs no image or setting of its own. The port and the link marks go
-   in a shared lib, `libs/page-text`, and the program and its host half in `adapters/page-reader`.
-   [Mail](mail.md) and [Google](google.md) take the same port for HTML. The program strips any link
-   mark that was already in the page. The host then takes only text within the limit, and only
-   `http` and `https` links within a length and a count.
+   runs the model's code, in the image that `NIXIE_MODEL_IMAGE` names, so it needs no image or
+   setting of its own. The port and the link marks go in a shared lib, `libs/page-text`, and the
+   program and its host half in `adapters/page-reader`. [Mail](mail.md) and [Google](google.md) take
+   the same port for HTML. The program strips any link mark that was already in the page. The host
+   then takes only text within the limit, and only `http` and `https` links within a length and a
+   count.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
 3. **Link IDs:** the numbering, the tags, and `tagLinks`.

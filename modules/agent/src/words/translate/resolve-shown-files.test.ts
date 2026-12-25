@@ -22,7 +22,7 @@ test('it shows a file by its short ID in a union whose file branch comes before 
   const shown = await resolveShownFiles(
     z.toJSONSchema(result),
     { cover: 'file-1' },
-    { readFile: () => Promise.resolve(null), shortIDs: ctx.shortIDs },
+    { readFile: () => Promise.resolve(null), fileType: 'files.file', shortIDs: ctx.shortIDs },
   );
 
   expect(shown).toStrictEqual({
@@ -38,7 +38,7 @@ test('it shows a file that a key names by its short ID', async () => {
   const shown = await resolveShownFiles(
     z.toJSONSchema(result),
     { captions: { 'file-1': 'the bed in June' } },
-    { readFile: () => Promise.resolve(null), shortIDs: ctx.shortIDs },
+    { readFile: () => Promise.resolve(null), fileType: 'files.file', shortIDs: ctx.shortIDs },
   );
 
   expect(shown).toStrictEqual({

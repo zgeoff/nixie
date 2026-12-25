@@ -6,10 +6,9 @@
 - **Read with:** [outside access](outside-access.md), which owns where a send may go
 
 A send is how an action changes or reads something outside nixie. The kernel commits what to send
-with the action, attempts it after the commit, and never repeats one that may have gone. Today eight
-silent services stop every other send. A read that gets no answer ends in a question to you. A
-server that says "still working" looks like one that never answered. A mail approved on Friday can
-leave on Monday. This design settles those, so a send ends in good time and says what is known.
+with the action, attempts it after the commit, and never repeats one that may have gone. A silent
+service never stops a send to another one, and a read that gets no answer fails without asking you.
+A send ends in good time and says what is known.
 
 A send that may have gone goes again only on proof that it never arrived, or when a repeat can do no
 harm. Unless it is found done, its outcome says that it may have gone.
@@ -32,33 +31,33 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                      | v2          | v1 test to carry across, or the reason for a change                                                                                                                                                                                                                                                                                                                          |
-| --------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keeps the key after an unknown outcome, and changes it after a refusal            | changed     | v2 has one key for all today. `it calls the provider with the action ID as the idempotency key`, `it calls the provider with the action ID and the count of refused attempts as the key after a refusal`, `it retries an unknown outcome under the same key while the provider keeps the key`. Unlike v1, the key also stays while an earlier attempt under it may have gone |
-| Lets a refused send that waits for its next try go on after a stop                | changed     | A stop ends it, because you stopped the work                                                                                                                                                                                                                                                                                                                                 |
-| Settles an unknown outcome as done when a check finds it, and sends nothing again | kept, built | `it settles an unknown outcome as done when the check finds the send, and sends nothing again`                                                                                                                                                                                                                                                                               |
-| Waits before it trusts a check that finds nothing                                 | changed     | `it runs the check once the declared trust time has passed since the attempt started`. The time counts from the end of the attempt, because an attempt can now last as long as the wait                                                                                                                                                                                      |
-| Brings the 3rd unknown outcome in a row to you, whatever the connector declares   | changed     | The probe always goes first, and `whenUnknown` says whether you are asked                                                                                                                                                                                                                                                                                                    |
-| Lets a connector say that a check which finds nothing proves nothing              | kept        | `it brings an unknown outcome to the owner when the check finds nothing and the connector asks`. The probe answers `unknown`                                                                                                                                                                                                                                                 |
-| Ends a read that gets no answer as failed, and asks nobody                        | kept        | None for the queue, because v1's reads never entered it. The builder writes one                                                                                                                                                                                                                                                                                              |
-| Tries a refusal that can clear 5 times on a schedule                              | kept, built | `it fails a refusal that can clear on its fifth attempt`                                                                                                                                                                                                                                                                                                                     |
-| Tries a notification 3 times, and a ring once                                     | kept        | `tries`, below                                                                                                                                                                                                                                                                                                                                                               |
-| Runs 4 actions at once                                                            | changed     | `it runs 4 actions at once by default` becomes 4 for each service a feature contacts                                                                                                                                                                                                                                                                                         |
-| Does one thing at a time on the desktop                                           | kept        | A lane named by the desktop's subject                                                                                                                                                                                                                                                                                                                                        |
-| Fails an action past its deadline, before and after the rules check               | kept        | `it fails an action past its deadline before it records an attempt or calls the provider`, and `it fails an action whose deadline passes while its policy check runs, and calls no provider`                                                                                                                                                                                 |
-| Starts nothing new while nixie is paused, and lets an attempt under way finish    | kept, built | `it starts no attempt and calls nothing when a hold begins between the last check and the commit`                                                                                                                                                                                                                                                                            |
-| Notifies you while nixie is paused                                                | kept        | `runsWhileHeld`, below                                                                                                                                                                                                                                                                                                                                                       |
-| Lets one text settle one send only                                                | kept        | `foundID`, below                                                                                                                                                                                                                                                                                                                                                             |
-| Records a payment that may have gone as unconfirmed, and asks nobody              | kept        | `whenUnknown: 'fail'`, below                                                                                                                                                                                                                                                                                                                                                 |
-| Ends a request to a tool server at 60 seconds                                     | changed     | The limit stays the default. A server that says it is still working is asked again later                                                                                                                                                                                                                                                                                     |
-| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed     | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" comes with [spending](../features/spending.md), which has a charge to give back                                                                                                                                                                                      |
+| What v1 does                                                                      | v2      | v1 test, or the reason for a change                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keeps the key after an unknown outcome, and changes it after a refusal            | changed | `it calls the provider with the action ID as the idempotency key`, `it calls the provider with the action ID and the count of refused attempts as the key after a refusal`, `it retries an unknown outcome under the same key while the provider keeps the key`. Unlike v1, the key also stays while an earlier attempt under it may have gone |
+| Lets a refused send that waits for its next try go on after a stop                | changed | A stop ends it, because you stopped the work                                                                                                                                                                                                                                                                                                   |
+| Settles an unknown outcome as done when a check finds it, and sends nothing again | kept    | `it settles an unknown outcome as done when the check finds the send, and sends nothing again`                                                                                                                                                                                                                                                 |
+| Waits before it trusts a check that finds nothing                                 | changed | `it runs the check once the declared trust time has passed since the attempt started`. The time counts from the end of the attempt, because an attempt can now last as long as the wait                                                                                                                                                        |
+| Brings the 3rd unknown outcome in a row to you, whatever the connector declares   | changed | The probe always goes first, and `whenUnknown` says whether you are asked                                                                                                                                                                                                                                                                      |
+| Lets a connector say that a check which finds nothing proves nothing              | kept    | `it brings an unknown outcome to the owner when the check finds nothing and the connector asks`. The probe answers `unknown`                                                                                                                                                                                                                   |
+| Ends a read that gets no answer as failed, and asks nobody                        | kept    | None for the queue, because v1's reads never entered it                                                                                                                                                                                                                                                                                        |
+| Tries a refusal that can clear 5 times on a schedule                              | kept    | `it fails a refusal that can clear on its fifth attempt`                                                                                                                                                                                                                                                                                       |
+| Tries a notification 3 times, and a ring once                                     | kept    | `tries`, below                                                                                                                                                                                                                                                                                                                                 |
+| Runs 4 actions at once                                                            | changed | `it runs 4 actions at once by default` becomes 4 for each service a feature contacts                                                                                                                                                                                                                                                           |
+| Does one thing at a time on the desktop                                           | kept    | A lane named by the desktop's subject                                                                                                                                                                                                                                                                                                          |
+| Fails an action past its deadline, before and after the rules check               | kept    | `it fails an action past its deadline before it records an attempt or calls the provider`, and `it fails an action whose deadline passes while its policy check runs, and calls no provider`                                                                                                                                                   |
+| Starts nothing new while nixie is paused, and lets an attempt under way finish    | kept    | `it starts no attempt and calls nothing when a hold begins between the last check and the commit`                                                                                                                                                                                                                                              |
+| Notifies you while nixie is paused                                                | kept    | `runsWhileHeld`, below                                                                                                                                                                                                                                                                                                                         |
+| Lets one text settle one send only                                                | kept    | `foundID`, below                                                                                                                                                                                                                                                                                                                               |
+| Records a payment that may have gone as unconfirmed, and asks nobody              | kept    | `whenUnknown: 'fail'`, below                                                                                                                                                                                                                                                                                                                   |
+| Ends a request to a tool server at 60 seconds                                     | kept    | The default limit ends it                                                                                                                                                                                                                                                                                                                      |
+| Lets you say that an unknown send did not happen, and shows when each attempt ran | changed | The card offers "Send it again", "It happened" and "Drop it", and counts the tries. "It did not happen" is left out, because no action with a charge raises this card                                                                                                                                                                          |
 
 ## Contracts
 
 ### What a send declares
 
 ```ts
-// The kernel module. Each new field may be left out.
+// The kernel module. Each field below may be left out.
 interface Send<S extends Scope, Intent, Sent, Output, Refusal> {
   // …existing fields: intent, attempt, probe, retry, waitMs, record
   timeLimitMs?: number; // 60_000. To the reply's first byte, and again between bytes. No socket
@@ -96,7 +95,7 @@ and says so, and whoever asked can read again.
 ### What an attempt and a probe can say
 
 ```ts
-// In an attempt. The server has the work and answers later.
+// In an attempt. The server has the work and answers later. The kernel doesn't export this class yet.
 throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 
 // The server wants you, and may already have changed something. Without the option nothing has.
@@ -118,7 +117,7 @@ interface ProbeContext<S extends Scope> {
 }
 
 type Outcome<Sent> =
-  // …existing kinds. 'abandoned' has mayHaveGone today
+  // …existing kinds. 'abandoned' has mayHaveGone too
   { kind: 'failed'; reason: string; tooLate?: true; mayHaveGone?: true };
 
 // A member of ActionResult. heldBy is worked out for each reply, and never stored.
@@ -128,7 +127,7 @@ type Sending = { kind: 'sending'; /* …existing fields */ heldBy?: readonly Hol
 ### What the log keeps
 
 ```ts
-// The kernel's events. A new state 'working' joins kernel_sends.
+// The kernel's events.
 'kernel.send-queued': { /* …existing fields */ whenUnknown: 'ask' | 'fail'; broughtBy?: string };
 'kernel.send-answered': { /* …existing fields */ givenAtMs?: number };
 'kernel.send-held': { /* …existing fields */ mayHaveChanged?: true };
@@ -167,23 +166,14 @@ send: {
 }
 ```
 
-**A tool of an outside server.** The attempt lasts seconds, and the work an hour.
+**A tool of an outside server.** Only a tool that reads, by the word of a server you trust, may be
+called again.
 
 ```ts
 send: {
   intent, // holds the form of the tool that you approved; the attempt refuses when it has changed
   retry: { kind: server.isHintTrusted && tool.isReadOnly ? 'repeatable' : 'never' },
-  attempt: async (intent, context) => {
-    const reply = await client.callTool(context.network, intent);
-    if (reply.kind !== 'working') return reply.result;
-
-    await context.write((tx) => mcp.writeTask(tx.wired, context.key, reply.taskID));
-    throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
-  },
-  probe: async (_intent, context) => {
-    const taskID = await context.read((tx) => mcp.readTask(tx.wired, context.key));
-    return taskID === null ? { kind: 'unknown' } : client.readTask(context.network, taskID);
-  },
+  attempt: (intent, context) => client.callTool(context.network, intent),
   record,
 }
 ```
@@ -302,7 +292,8 @@ send: {
 
 ### Still working
 
-- `StillWorkingError` needs a probe. From a send without one, it counts as an unknown outcome.
+- `StillWorkingError` is [not exported](#not-built-yet) yet, so no feature can throw it. It needs a
+  probe. From a send without one, it counts as an unknown outcome.
 - The kernel probes at `lookAtMs`, and never sooner than 1 second from now.
 - Once an attempt or a probe has said that the work goes on, a probe that throws or answers
   `unknown` is asked again after 30 seconds, then 2, 8 and 30 minutes. The fifth in a row follows
@@ -354,7 +345,8 @@ that may have gone. They end what comes after it.
 
 | Contract                                                   | Owner                                                          | Who uses it                                                      |
 | ---------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `Send`, `ProbeResult`, `StillWorkingError`                 | the kernel's sends                                             | every feature that goes outside                                  |
+| `Send`, `ProbeResult`                                      | the kernel's sends                                             | every feature that goes outside                                  |
+| `StillWorkingError`, once the kernel exports it            | the kernel's sends                                             | no feature yet                                                   |
 | `context.network`, `checkDestination`, `PlaceRefusedError` | [outside access](outside-access.md)                            | every attempt and probe                                          |
 | `HostPlan.whenUnknown`                                     | the kernel. The distribution sets it                           | record 0019 names the setting                                    |
 | `heldBy` on `sending`                                      | the kernel's sends                                             | the assistant's tools word it, and the conversation shows it     |
@@ -382,43 +374,13 @@ that may have gone. They end what comes after it.
 
 - How digests are stored and dropped, how the worker finds the next send, wording, and names.
 
-## Build order
+## Not built yet
 
-Build this before [outside access](outside-access.md). It needs no network.
-
-1. Correct what exists: the approval's time, the wait before a probe, the probe first, `missing`,
-   `mayHaveGone` on every ending, a forget, a stop, a restore, and a `lane` that throws.
-2. Add `whenUnknown`, `tries`, `startBeforeMs` and `mayHaveChanged`, with a new version of the sends
-   projection, the contract snapshot and activity.
-3. Add the time limit and the lanes, then everything that refuses once an attempt has ended. Until
-   outside access adds `contacts`, a send that names no lane uses its feature's own. That change
-   also moves the default to the first contact, with a test that four silent sends to one service
-   stop no send of the same feature to another.
-4. Add still working, `foundID`, `heldBy` and `runsWhileHeld`.
-
-## Done when
-
-Each line is a test on a real store and the manual clock.
-
-- Nine sends to a silent service stop no send to another service, and each ends at its limit.
-- An approval resumed after `startBeforeMs` sends nothing and says too late. So does a deadline that
-  passes while the rules are read.
-- A probe starts `settlesWithinMs` after the attempt ended, and not before.
-- Five attempts, each proven missing, end as `failed` with no question and no `mayHaveGone`.
-- Every cell of the table above ends as written, and each state survives a restart and a restore.
-- In a restored copy, a send that nixie never attempted waits while its task is paused, also once a
-  probe proves it missing.
-- A restored payment is never attempted, whichever state the copy held it in.
-- A payment with no answer ends as `failed` with `mayHaveGone`, and asks nothing.
-- After a plain refusal the next attempt has a new key. After a lost attempt, and a refusal that
-  follows it, it has the same one. A restored send with only a key stays unsent.
-- A refusal after a lost attempt never reads as "not sent".
-- A sandbox opened by an attempt that hit its limit refuses its next call, and so does a write that
-  was waiting for the store.
-- Two alike texts, one of which arrived, end as one done and one unknown.
-- The card of an unknown outcome gives why nixie can't tell, and each check with its time.
-- A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
-- After the probe, your answer to a question asked with `mayHaveChanged` lets one attempt go, under
-  each kind of `retry`.
-- A send queued before its feature was left out goes, or ends as too late, once the feature is back.
-- A store from before this change opens, and its sends end as the older-store row says.
+- **`StillWorkingError` for features.** The kernel handles it, and its public entry doesn't export
+  it. No feature design uses it: a [tool server](../features/mcp.md) gets 60 seconds to answer. The
+  features that connect a tool server have no probe, so a call that a server answers with "still
+  working" ends as `failed`, with a note that it may have happened.
+- No feature sends a mail, a text, a notification or a payment, or works on the desktop. Each
+  example that names one shows how the feature uses the contract.
+- No test walks every cell of the table under
+  [what arrives in the middle](#what-arrives-in-the-middle).

@@ -40,6 +40,7 @@ export async function startDeskHost(settings: DeskOptions = {}) {
   const createParts = () => {
     const rules = createRules({
       maxMandateHours: 24,
+      grants: null,
       readZone: () => Promise.resolve('UTC'),
       waiting: {
         readQuestions: ports?.readWaitingQuestions ?? (() => Promise.resolve([])),

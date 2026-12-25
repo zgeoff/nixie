@@ -2,6 +2,8 @@ import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
 import type { TapOpener } from '../passkeys/types.ts';
+import type { SchemaDraft } from '../questions/collect-edits.ts';
+import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { NixieClient } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
@@ -9,6 +11,15 @@ export interface SubjectRef {
   readonly type: string;
   readonly id: string;
 }
+
+// The core features whose names any module may use. Add one here once a module watches it.
+type CoreFeature = 'agent' | 'devices' | 'events' | 'files' | 'kernel' | 'secrets' | 'threads';
+
+// The names that a feature may use: its own and core's.
+type NameFor<Feature extends string> = `${CoreFeature | Feature}.${string}`;
+
+// The operations of this distribution that a feature declares.
+type OperationOf<Feature extends string> = Extract<OperationName, `${Feature}.${string}`>;
 
 // The reads to do again when the stream sends an event whose kind starts with the prefix.
 export interface LiveWatch {
@@ -41,7 +52,12 @@ export type OperationCall = {
 }[OperationName];
 
 // One operation that erases something for good, with its input.
-export type ForgetCall = OperationCall;
+export type ForgetCall<Feature extends string = string> = {
+  readonly [Name in OperationOf<Feature>]: {
+    readonly operation: Name;
+    readonly input: InputOf<Name>;
+  };
+}[OperationOf<Feature>];
 
 export interface ForgetLine {
   // such as: 1 note links to it, and stays:
@@ -49,12 +65,16 @@ export interface ForgetLine {
   readonly items: readonly string[];
 }
 
-export interface ForgetDescription {
+export interface ForgetDescription<Feature extends string = string> {
   readonly lines: readonly ForgetLine[];
 
   // The action to run in place of a plain forget, when what you forget was made together with more,
-  // such as the code run that made a file. Only the module that owns the subject gives it.
-  readonly forget?: ForgetCall;
+  // such as the code run that made a file. The page takes it from the module that owns the subject, or
+  // else from the one that owns what the subject was made with.
+  readonly forget?: ForgetCall<Feature>;
+
+  // What the subject was made with, from the module that owns the subject.
+  readonly madeWith?: SubjectRef;
 }
 
 // A file as the page that lists them shows it.
@@ -94,41 +114,87 @@ export interface SubjectNamer {
   readonly name: (subject: SubjectRef, read: ReadAct) => Promise<string | null>;
 }
 
-// One opt-in content module. The shell reads each module the build lists and imports none.
-export interface WebModule {
-  readonly name: string;
+export interface RuleEditorProps {
+  readonly label: string;
+  readonly rule: OfferedRule;
+  readonly zone: string;
+  readonly isReadOnly: boolean;
+
+  // told null while the form says what the action already holds
+  readonly onDraft: (draft: SchemaDraft | null) => void;
+}
+
+export interface RuleAddedProps {
+  readonly saved: SavedRule;
+}
+
+export interface GrantUndoProps {
+  // the action of the approved card that gave the rules
+  readonly grantActionID: string;
+}
+
+// What a question's card shows of the rules, from the module that owns them.
+export interface RuleCardParts<Feature extends string> {
+  // The operation that suggests a rule. It asks for nothing, so leaving its card is one press.
+  readonly suggestOperation: `${Feature}.${string}`;
+
+  // edits the rule that a card suggests
+  readonly RuleEditor: ComponentType<RuleEditorProps>;
+
+  // the rule that Always allow saved
+  readonly RuleAdded: ComponentType<RuleAddedProps>;
+
+  // the operation whose approved card gives a set of rules, which GrantUndo takes back
+  readonly grantOperation: `${Feature}.${string}`;
+  readonly GrantUndo: ComponentType<GrantUndoProps>;
+}
+
+// One opt-in content module. The shell reads each module the build lists and imports none. A module
+// writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
+// operations as its own. A list of modules is of WebModule<string>.
+export interface WebModule<Feature extends string> {
+  readonly name: Feature;
   readonly nav?: readonly NavEntry[];
 
   // Left out of the bar and the routes when the session holds none of these operations.
-  readonly needs?: readonly string[];
+  readonly needs?: readonly NameFor<Feature>[];
   readonly routes?: (root: AnyRoute) => readonly AnyRoute[];
-  readonly watches?: readonly LiveWatch[];
+  readonly watches?: readonly (LiveWatch & {
+    readonly eventKindPrefix: NameFor<Feature>;
+    readonly operations: readonly OperationOf<CoreFeature | Feature>[];
+  })[];
 
   // Names subjects this module's feature owns, such as a task a question came from or a rule an
   // answer credits, as a noun phrase: the task “Seed order”.
-  readonly subjects?: SubjectNamer;
+  readonly subjects?: SubjectNamer & { readonly types: readonly NameFor<Feature>[] };
 
   // This module's own forget of a subject whose type its subjects name. Left out, the page runs
   // kernel.forget.
-  readonly forgets?: (subject: SubjectRef) => ForgetCall;
+  readonly forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
 
   // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
   // for nothing.
   readonly describeForget?: (
     subject: SubjectRef,
     read: ReadAct,
-  ) => Promise<ForgetDescription | null>;
+  ) => Promise<ForgetDescription<Feature> | null>;
 
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
 
+  // The zone nixie is set to. One module at most. With none, a page uses the browser's.
+  readonly readZone?: (read: ReadAct) => Promise<string>;
+
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
-  readonly erasingOperations?: readonly OperationName[];
+  readonly erasingOperations?: readonly OperationOf<Feature>[];
 
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
-  readonly programOperations?: readonly OperationName[];
+  readonly programOperations?: readonly OperationOf<Feature>[];
+
+  // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
+  readonly ruleCardParts?: RuleCardParts<Feature>;
 
   // Each operation that posts what you write on one of this module's pages. The browser keeps an
   // unsent message with the operation's name, and asks here for its input when it sends it.

@@ -5,7 +5,7 @@ import type { Question } from './types.ts';
 // What a question came from, such as a task: the first subject of its cause that a page names, or the
 // first one when none does. null for a question with no cause.
 export function pickQuestionSource(
-  modules: readonly WebModule[],
+  modules: readonly WebModule<string>[],
   question: Question,
 ): SubjectRef | null {
   const named = question.cause.find(

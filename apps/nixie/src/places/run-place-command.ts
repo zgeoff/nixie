@@ -22,14 +22,17 @@ const listedPlace = z.object({
   kind: z.string(),
   level: z.string(),
   name: z.string().nullable(),
-  addedBy: z.string().nullable(),
+
+  // left out for one of your own places
+  addedBy: z.string().exactOptional(),
   addedAtMs: z.number().nullable(),
 });
 
 // isNew is false for a place that the list held already.
 const markedPlace = z.object({ placeID: z.string(), isNew: z.boolean() });
 
-// A rule of yours asks first, nothing came of it, or nixie stopped once it had begun.
+// A rule of yours asks first, nothing came of it, or nixie had the command and gave no answer, so it may
+// have made the change.
 type Undone =
   | { readonly kind: 'asked' }
   | { readonly kind: 'refused' | 'unfinished'; readonly detail: string };
@@ -76,7 +79,7 @@ async function listEveryPlace(run: PlaceCommandRun): Promise<PlaceAnswer> {
   let next: { readonly after?: string } = {};
 
   for (;;) {
-    const acted = await act(run, 'places.list', { limit: 200, ...next });
+    const acted = await act(run, 'places.list', { detail: true, limit: 200, ...next });
 
     if (acted.kind === 'refused' && next.after !== undefined) {
       return {
@@ -122,11 +125,11 @@ async function act(
       detail: `nixie answered ${failed.detail}`,
     }))
     .with({ kind: 'cut-off' }, (cut) => ({
-      kind: 'refused',
+      kind: 'unfinished',
       detail: `nixie stopped answering, and may have made the change: ${cut.detail}`,
     }))
     .with({ kind: 'unfinished' }, () => ({
-      kind: 'refused',
+      kind: 'unfinished',
       detail: 'nixie took the command, and has not answered it yet',
     }))
     .exhaustive();

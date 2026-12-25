@@ -3,7 +3,7 @@ import { readOwnPlaces } from '../lists/read-own-places.ts';
 import { formatPlace } from '../parse/format-place.ts';
 import { parsePlace } from '../parse/parse-place.ts';
 import { readRow } from '../state/read-row.ts';
-import type { Place, PlaceLevel, PlaceRow, PlacesOptions, PlacesScope } from '../types.ts';
+import type { Place, PlaceRow, PlacesOptions, PlacesScope } from '../types.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 
 export interface WantedPlace {
@@ -23,21 +23,16 @@ export type ReadPlace =
   | { readonly kind: 'read'; readonly wanted: WantedPlace }
   | { readonly kind: 'refused'; readonly refusal: PlaceRefusal };
 
-interface AskedPlace {
-  readonly text: string;
-  readonly level: PlaceLevel;
-}
-
-// The place that some text names, for an entry at the level, with what the list holds of it now.
+// The place that some text names, with what the list holds of it now.
 export async function readWantedPlace(
   tx: Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint' | 'wired'>,
   options: Pick<PlacesOptions, 'own'>,
-  asked: AskedPlace,
+  asked: string,
 ): Promise<ReadPlace> {
-  const parsed = parsePlace(asked.text, asked.level);
+  const parsed = parsePlace(asked);
 
   if (parsed.kind !== 'place') {
-    return { kind: 'refused', refusal: { kind: parsed.kind, place: asked.text } };
+    return { kind: 'refused', refusal: { kind: parsed.kind, place: asked } };
   }
 
   const text = formatPlace(parsed.place);

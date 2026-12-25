@@ -8,8 +8,9 @@ import { readRow } from '../state/read-row.ts';
 import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
+import { buildBlockFields } from './build-block-fields.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
-import { formatAskedPlace } from './format-asked-place.ts';
+import { openHeldEntries } from './open-held-entries.ts';
 import { placeFields, placeOutput } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
@@ -41,7 +42,7 @@ export function buildBlockPlace(
       return { kind: 'refused', refusal: { kind: 'assistant-acting' } };
     }
 
-    const read = await readWantedPlace(tx, options, { text: input.place, level: 'blocked' });
+    const read = await readWantedPlace(tx, options, input.place);
 
     return read.kind === 'refused'
       ? read
@@ -61,7 +62,7 @@ export function buildBlockPlace(
       return read.kind === 'refused' ? read : undefined;
     },
     impact: async (input, tx) => {
-      const parsed = parsePlace(input.place, 'blocked');
+      const parsed = parsePlace(input.place);
 
       const row =
         parsed.kind === 'place'
@@ -72,10 +73,11 @@ export function buildBlockPlace(
         ? NARROWS_PLACES
         : { ...NARROWS_PLACES, uses: [{ type: PLACE_SUBJECT_TYPE, id: row.place_id }] };
     },
-    describe: (input) => ({
-      sentence: 'Block a place',
-      fields: [{ label: 'Place', value: formatAskedPlace(input.place, 'blocked') }],
-    }),
+    describe: async (input, tx) => {
+      await openHeldEntries(tx, [input.place]);
+
+      return { sentence: 'Block a place', fields: buildBlockFields(input.place) };
+    },
     apply: async (tx, input) => {
       const read = await readBlockable(tx, input);
 

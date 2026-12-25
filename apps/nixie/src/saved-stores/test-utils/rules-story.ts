@@ -192,7 +192,7 @@ async function writeTaskRules(nixie: StoryNixie): Promise<void> {
 
   const taskID = createdTask.parse(created).taskID;
 
-  await nixie.runWorker('rules.task-offers');
+  await nixie.runWorker('rules.grant-offers');
 
   const card = await readStoryQuestion(nixie, 'Tidy the seed notes');
 

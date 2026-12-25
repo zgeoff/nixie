@@ -92,7 +92,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'memory.forget'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
-        | 'rules.grant-task',
+        | 'rules.grant',
       input: unknown,
     ) =>
       nixie.host
@@ -580,7 +580,7 @@ test('it asks you once by itself for the rules that a task needs, under your rul
   const rule = await ctx.writeRule({
     name: 'grant away',
     ruling: 'allow',
-    effects: ['rules.grant-task'],
+    effects: ['rules.grant'],
   });
 
   invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
@@ -607,9 +607,7 @@ test('it asks you once by itself for the rules that a task needs, under your rul
       refused: [],
       elsewhere: expect.stringContaining('a place outside nixie'),
     },
-    questions: [
-      expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' }),
-    ],
+    questions: [expect.objectContaining({ operation: 'rules.grant', actorID: 'system/rules' })],
   });
 });
 

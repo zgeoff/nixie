@@ -85,7 +85,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.retire',
   'skills.restore',
   'rules.change',
-  'rules.grant-task',
+  'rules.grant',
   'rules.suggest',
   'instructions.change',
 ] as const satisfies readonly (keyof NixieOperations)[];
@@ -105,10 +105,8 @@ export const TAP_LEVELS = {
   'vault.replace-recovery-copy': 'fresh',
   'secrets.reveal': 'fresh',
 
-  // You can take a mark back at once. A proposal that lifts a block takes the tap of the lift.
+  // You can take a mark back at once.
   'places.mark': 'none',
-  'places.propose': 'none',
-  'places.lift-block': 'recent',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

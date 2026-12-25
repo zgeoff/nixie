@@ -1185,7 +1185,7 @@ test('it keeps a deny on a site alone, and says which calls of a connected serve
 test.each([
   { tool: 'place.list', effects: ['places.list'] },
   { tool: 'place.propose', effects: ['places.propose'] },
-  { tool: 'contact.mark_known', effects: ['places.propose'] },
+  { tool: 'contact.mark_known', effects: ['places.propose-contact'] },
   { tool: 'place.narrow', effects: ['places.block', 'places.remove'] },
 ])("it holds what does the work of v1's $tool now, for a deny that named it", (entry) => {
   const source = buildMockV1RuleSource([{ id: 'no-places', outcome: 'deny', tools: [entry.tool] }]);
@@ -1194,6 +1194,7 @@ test.each([
     effects: new Map([
       ['places.list', []],
       ['places.propose', []],
+      ['places.propose-contact', []],
       ['places.block', []],
       ['places.remove', []],
     ]),

@@ -24,7 +24,7 @@ import { collectDescriptionChanges } from './collect-description-changes.ts';
 import { collectEdits } from './collect-edits.ts';
 import type { SchemaDraft } from './collect-edits.ts';
 import { DescriptionChanges } from './description-changes.tsx';
-import type { RuleOffer } from './find-rule-offer.ts';
+import type { RuleOffer, SavedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
@@ -40,14 +40,12 @@ import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { ProgramPart } from './program-part.tsx';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
-import { RuleAdded } from './rule-added.tsx';
-import type { SavedRule } from './rule-added.tsx';
-import { TaskRulesUndo } from './task-rules-undo.tsx';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
+import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
@@ -173,18 +171,18 @@ const controls = css({
   },
 });
 
-const SUGGEST_OPERATION = 'rules.suggest';
-const GRANT_TASK_OPERATION = 'rules.grant-task';
-
 // One question as a card. Its words come from the drawn description, the rule that asked and the
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
 // card that runs a program. The answer names the description shown, which nixie refuses once stale.
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const question = props.question;
   const answerPress = usePress('kernel.answer', question);
+
+  // oxlint-disable-next-line nixie/declared-names -- a ruling offers a rule and names no operation that saves it
   const rulePress = usePress('rules.change', question);
   const queryClient = useQueryClient();
   const modules = useWebModules();
+  const ruleParts = useRuleCardParts();
   const names = useCardNames(question, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
@@ -310,7 +308,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       : collectDescriptionChanges(answeredDrawing, drawn);
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
-  const isSuggestion = question.operation === SUGGEST_OPERATION;
+  const isSuggestion = question.operation === ruleParts?.suggestOperation;
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
@@ -419,9 +417,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
-      {savedRule === null ? null : <RuleAdded saved={savedRule} />}
-      {question.operation === GRANT_TASK_OPERATION && isDoneOutcome(outcome) ? (
-        <TaskRulesUndo grantActionID={question.actionID} />
+      {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
+      {question.operation === ruleParts?.grantOperation && isDoneOutcome(outcome) ? (
+        <ruleParts.GrantUndo grantActionID={question.actionID} />
       ) : null}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (

@@ -13,7 +13,19 @@ test.each<[Partial<ListedPlace>, string]>([
     { kind: 'mail-domain', level: 'known', addedBy: 'proposal' },
     'Mail domain · Known · Proposed by the assistant',
   ],
-  [{ kind: 'number', level: 'yours', addedBy: null }, 'Phone number · Your own'],
 ])('it says the kind, the level and who added %j', (overrides, expected) => {
   expect(formatPlaceFacts(buildMockListedPlace(overrides))).toBe(expected);
+});
+
+test('it says that a place is your own, which nobody added', () => {
+  const facts = formatPlaceFacts({
+    placeID: null,
+    place: '+447700900123',
+    kind: 'number',
+    level: 'yours',
+    name: null,
+    addedAtMs: null,
+  });
+
+  expect(facts).toBe('Phone number · Your own');
 });

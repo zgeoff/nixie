@@ -30,6 +30,6 @@ function formatAddedBy(addedBy: ListedPlace['addedBy']): string | null {
     .with('you', () => 'Added by you')
     .with('card', () => 'Added from a card')
     .with('proposal', () => 'Proposed by the assistant')
-    .with(null, () => null)
+    .with(undefined, () => null)
     .exhaustive();
 }

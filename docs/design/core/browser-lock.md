@@ -23,19 +23,22 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                      | v2   | v1 test to carry across                                                                                                                                                   |
-| --------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Locking by hand covers one session and all its tabs, and needs a passkey          | kept | `it refuses private reads on the locked session and leaves another session open`                                                                                          |
-| A browser locks itself after 1 minute to 24 hours without a key, pointer or touch | kept | `it closes a private stream at the idle deadline`, `it covers the page once the idle time passes on the clock it is given`                                                |
-| A later lock cancels an unlock on its way                                         | kept | `it refuses an unlock after a newer manual lock`                                                                                                                          |
-| Input that is late or names an older lock changes nothing                         | kept | `it refuses a stale activity update after a fresh unlock`, `it refuses activity at expiry after a passive read and an earlier keyboard input`                             |
-| A locked browser can sign out                                                     | kept | `it lets a locked client sign out and refuses a pending unlock`                                                                                                           |
-| Changing the idle time takes a fresh tap for that time                            | kept | `it refuses a passkey confirmation for a different idle duration`                                                                                                         |
-| A page covers itself when you leave it, and checks before it shows anything again | kept | `it covers the page when it comes back online after the idle time passes on the clock it is given`, `it keeps form input when the user switches back before the deadline` |
-| A lock you press reaches nixie when the browser's storage is full                 | kept | `it locks the session when the browser has no storage left`                                                                                                               |
-| A lock that can't be timed counts as locked                                       | kept | None found. The builder writes one                                                                                                                                        |
-| "Lock now" asks first when it would end a call                                    | kept | None found. The builder writes one                                                                                                                                        |
-| A call ends when you lock by hand, and goes on after an idle lock                 | kept | It comes with calls                                                                                                                                                       |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                      | v2            | v1 test                                                                                                                                                                   |
+| --------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locking by hand covers one session and all its tabs, and needs a passkey          | kept          | `it refuses private reads on the locked session and leaves another session open`                                                                                          |
+| A browser locks itself after 1 minute to 24 hours without a key, pointer or touch | kept          | `it closes a private stream at the idle deadline`, `it covers the page once the idle time passes on the clock it is given`                                                |
+| A later lock cancels an unlock on its way                                         | kept          | `it refuses an unlock after a newer manual lock`                                                                                                                          |
+| Input that is late or names an older lock changes nothing                         | kept          | `it refuses a stale activity update after a fresh unlock`, `it refuses activity at expiry after a passive read and an earlier keyboard input`                             |
+| A locked browser can sign out                                                     | kept          | `it lets a locked client sign out and refuses a pending unlock`                                                                                                           |
+| Changing the idle time takes a fresh tap for that time                            | kept          | `it refuses a passkey confirmation for a different idle duration`                                                                                                         |
+| A page covers itself when you leave it, and checks before it shows anything again | kept          | `it covers the page when it comes back online after the idle time passes on the clock it is given`, `it keeps form input when the user switches back before the deadline` |
+| A lock you press reaches nixie when the browser's storage is full                 | kept          | `it locks the session when the browser has no storage left`                                                                                                               |
+| A lock that can't be timed counts as locked                                       | kept          | None found                                                                                                                                                                |
+| "Lock now" asks first when it would end a call                                    | built in part | None found. The page asks each module, and no feature makes calls                                                                                                         |
+| A call ends when you lock by hand, and goes on after an idle lock                 | not built     | It comes with [calls](../features/calls.md)                                                                                                                               |
 
 ## Contracts
 
@@ -128,7 +131,7 @@ type LockEvents = {
 | Contract                                                | Owner                                              | Who relies on it                                                      |
 | ------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
 | `waitForClose`, `canRunLocked`, `unlock`, `recordInput` | devices                                            | [the web server](web-server.md) and [connections](web-connections.md) |
-| `onLockByHand`                                          | devices                                            | calls                                                                 |
+| `onLockByHand`                                          | devices                                            | [calls](../features/calls.md), once built                             |
 | The cover                                               | the system half of [the web client](web-client.md) | every page                                                            |
 
 ## Designer's calls and assumptions
@@ -147,27 +150,12 @@ type LockEvents = {
 - **A lock you press keeps the page under its cover for up to 2 seconds**, until nixie answers, so a
   lock that nixie refuses loses nothing you typed. Somebody at the browser could read it there.
 
-## Build order
+## Not built yet
 
-1. Build the lock, its deadline and `until: 'locked'` of `waitForClose` in devices, after passkeys.
-2. Close feeds, connections and private calls in the web server.
-3. Build the cover and the shared deadline in the page.
-
-**Write these tests first:**
-
-- A lock pressed while an unlock is on its way stays locked.
-- A restart one second before the deadline still locks on time.
-- Going back to a page after the deadline shows the cover and none of the page.
-
-## Done when
-
-- [ ] An idle lock closes the feed on time in a real browser, and survives a restart.
-- [ ] After an idle lock you can hang up a call and do nothing else. A lock you press ends the call,
-      after the page asks.
-- [ ] An action that was on its way when the lock fell writes nothing while the browser is locked.
-- [ ] A laptop that slept past its deadline wakes covered.
-- [ ] Two tabs lock and open together.
-- [ ] Each v1 test named above passes in its v2 form.
+- **Calls.** The standard distribution passes neither `onLockByHand` nor `whileLocked`, so a locked
+  browser can lock again, unlock, read its lock and sign out, and nothing else.
+  [Calls](../features/calls.md) needs both.
+- Nobody has recorded that a real laptop that slept past its deadline wakes covered.
 
 ## Builder decides
 
