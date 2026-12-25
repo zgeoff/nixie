@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
@@ -182,7 +183,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  await nixie.built.assistant.openConversation(host);
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
@@ -196,12 +197,17 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   return {
     kind: 'started',
     act: (operation, input) => runAct(you, operation, input),
-    actAs: (caller, operation, input) =>
-      runAct(
-        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+    actAs: (caller, operation, input) => {
+      const isAssistant = caller === 'assistant';
+      const operations = isAssistant ? [operation] : nixie.capabilities.for(caller);
+      const cause = isAssistant ? [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] : [];
+
+      return runAct(
+        host.capability(installation.actors[caller], operations, { cause }),
         operation,
         input,
-      ),
+      );
+    },
     actOn: (sessionID, operation, input, presence) =>
       runAct(
         makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),

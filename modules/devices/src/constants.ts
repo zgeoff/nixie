@@ -32,8 +32,8 @@ export const CODE_LIFETIME_MS = 15 * 60 * 1000;
 export const SESSION_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_PASSKEYS = 10;
 
-// One tap covers the widenings of the next 10 minutes in the browser it was given in.
-export const TAP_WINDOW_MS = 10 * 60 * 1000;
+// How long one tap covers the widenings in the browser it was given in, unless a distribution says.
+export const DEFAULT_PASSKEY_WINDOW_MINUTES = 10;
 
 // How long the options for a tap or a new passkey work.
 export const CHALLENGE_LIFETIME_MS = 5 * 60 * 1000;

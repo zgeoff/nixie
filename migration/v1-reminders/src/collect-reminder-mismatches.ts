@@ -1,5 +1,5 @@
 import { UnreadableEventError } from '@heynixie/events';
-import type { JsonObject, Reference, SubjectRef } from '@heynixie/events';
+import type { SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import { REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from '@heynixie/reminders';
 import { parseTimerEvent, timerSubjectType } from '@heynixie/timers';
@@ -7,20 +7,10 @@ import type { Mismatch } from '@heynixie/v1-import/extension';
 import { match } from 'ts-pattern';
 import type { EventIdentity } from './build-reminder-events.ts';
 import { buildReminderEvents } from './build-reminder-events.ts';
-import { toCanonicalJSON } from './parse-reminder-records.ts';
-import type { ImportedReminder } from './types.ts';
-
-export interface StagedEvent {
-  readonly eventID: string;
-  readonly kind: string;
-  readonly atMs: number;
-  readonly actorID: string;
-  readonly subject: SubjectRef;
-  readonly shortID: string | null;
-  readonly references: readonly Reference[];
-  readonly origin: string;
-  readonly payload: JsonObject | null;
-}
+import { REPEAT_SUBJECT_TYPE } from './constants.ts';
+import { toCanonicalJSON } from './plan/parse-reminder-records.ts';
+import { collectRepeatingDifferences } from './repeats/collect-repeating-differences.ts';
+import type { ImportedReminder, StagedEvent } from './types.ts';
 
 export interface StagedSubject {
   readonly kind: string;
@@ -33,6 +23,9 @@ export interface StagedReminders {
 
   // the events whose subject is each reminder timer, by timer key, in seq order
   readonly timerEvents: ReadonlyMap<string, readonly StagedEvent[]>;
+
+  // the events whose subject is each reminder's repeat, by its key, in seq order
+  readonly repeatEvents: ReadonlyMap<string, readonly StagedEvent[]>;
 
   // each kind and subject of an event that is a reminders kind, or about a reminder or its timer
   readonly subjects: readonly StagedSubject[];
@@ -54,32 +47,46 @@ export function collectReminderMismatches(
   for (const reminder of reminders) {
     const label = `reminder ${reminder.reminderID}`;
     const events = staged.events.get(reminder.reminderID) ?? [];
-    const occurrenceID = events[0]?.payload?.['occurrenceID'];
-
-    if (typeof occurrenceID !== 'string' || occurrenceID === '') {
-      mismatches.push({ what: label, detail: 'has no reminders.set that names an occurrence' });
-      continue;
-    }
-
-    const expected = buildReminderEvents(reminder, { ...identity, newID: () => occurrenceID });
-    const timerKey = `${REMINDER_TIMER_TOPIC}/${occurrenceID}`;
+    const expected = buildReminderEvents(reminder, { ...identity, newID: () => '' });
+    const timerKey = `${REMINDER_TIMER_TOPIC}/${reminder.reminderID}`;
 
     timerKeys.add(timerKey);
+
+    if (reminder.occurrence.kind === 'repeating') {
+      const imported = events.filter((event) => event.origin === 'imported');
+
+      const found = [
+        ...collectEventDifferences(
+          'imported reminder events',
+          reminder.shortID,
+          imported,
+          expected,
+        ),
+        ...collectRepeatingDifferences({
+          imported,
+          converted: events.filter((event) => event.origin !== 'imported'),
+          repeats: staged.repeatEvents.get(timerKey) ?? [],
+        }),
+      ];
+
+      mismatches.push(...found.map((detail) => ({ what: label, detail })));
+      continue;
+    }
 
     const differences = [
       ...collectEventDifferences(
         'reminder events',
         reminder.shortID,
         events,
-        expected.records.filter((record) => record.subject.type === REMINDER_SUBJECT_TYPE),
+        expected.filter((record) => record.subject.type === REMINDER_SUBJECT_TYPE),
       ),
       ...collectEventDifferences(
         'timer events',
         null,
         staged.timerEvents.get(timerKey) ?? [],
-        expected.records.filter((record) => record.subject.type !== REMINDER_SUBJECT_TYPE),
+        expected.filter((record) => record.subject.type !== REMINDER_SUBJECT_TYPE),
       ),
-      ...collectUnreadableTimerEvents(staged.timerEvents.get(timerKey) ?? [], expected.records),
+      ...collectUnreadableTimerEvents(staged.timerEvents.get(timerKey) ?? [], expected),
     ];
 
     for (const detail of differences) {
@@ -185,8 +192,13 @@ function isOwnedSubject(
   reminderIDs: ReadonlySet<string>,
   timerKeys: ReadonlySet<string>,
 ): boolean {
-  return match(staged.subject.type)
-    .with(REMINDER_SUBJECT_TYPE, () => reminderIDs.has(staged.subject.id))
-    .with(timerSubjectType, () => timerKeys.has(staged.subject.id))
-    .otherwise(() => false);
+  return (
+    match(staged.subject.type)
+      .with(REMINDER_SUBJECT_TYPE, () => reminderIDs.has(staged.subject.id))
+      .with(REPEAT_SUBJECT_TYPE, () => timerKeys.has(staged.subject.id))
+
+      // The timer of a repeat's one time adds that time to the key.
+      .with(timerSubjectType, () => timerKeys.has(staged.subject.id.split('|')[0] ?? ''))
+      .otherwise(() => false)
+  );
 }

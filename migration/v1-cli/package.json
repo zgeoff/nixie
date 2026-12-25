@@ -16,6 +16,7 @@
     "@heynixie/v1-code": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
     "@heynixie/v1-definitions": "workspace:*",
+    "@heynixie/v1-devices": "workspace:*",
     "@heynixie/v1-images": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@heynixie/v1-loop": "workspace:*",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@heynixie/agent": "workspace:*",
+    "@heynixie/devices": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"

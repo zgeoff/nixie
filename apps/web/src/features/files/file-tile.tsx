@@ -9,6 +9,7 @@ import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx'
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { formatFileName } from '../../system/subjects/format-file-name.ts';
 import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { describeMediaType } from './describe-media-type.ts';
 import { FileFailure } from './file-failure.tsx';
@@ -43,28 +44,29 @@ const nameLine = css({ fontWeight: 'semibold' });
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
-  const label = file.name ?? 'A file whose record is damaged';
-  const origins = useFileOrigins(file);
-  const forgetNote = origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
+  const name = formatFileName(file.name);
+  const named = { id: file.file, name };
+  const asked = useFileOrigins(file);
+  const forgetNote = asked.origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
   return (
-    <li aria-label={label} className={tile}>
-      {file.name !== null && isInlineImage(file.mediaType) ? (
-        <ImagePreview file={{ id: file.file, name: file.name }} />
-      ) : null}
-      <span className={nameLine}>{label}</span>
+    <li aria-label={name} className={tile}>
+      {isInlineImage(file.mediaType) ? <ImagePreview file={named} /> : null}
+      <span className={nameLine}>{name}</span>
       <span className={pageStyles.muted}>
         {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
       </span>
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins origins={origins} />
+      <FileOrigins origins={asked.origins} />
       {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
-      {forgetNote === undefined ? null : <p className={pageStyles.muted}>{forgetNote}</p>}
+      {isForgetting || forgetNote === undefined ? null : (
+        <p className={pageStyles.muted}>{forgetNote}</p>
+      )}
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -81,10 +83,10 @@ export function FileTile(props: FileTileProps): ReactNode {
         />
       ) : (
         <div className={pageStyles.actions}>
-          {file.name === null ? null : <Download file={{ id: file.file, name: file.name }} />}
+          <Download file={named} />
           <button
             className={pageStyles.button}
-            disabled={isCatchingUp}
+            disabled={isCatchingUp || asked.isPending}
             onClick={() => {
               setForgetting(true);
             }}
@@ -102,8 +104,7 @@ interface NamedFileProps {
   readonly file: NamedFile;
 }
 
-// The thumbnail draws nothing for an image that doesn't decode, and then no button is left to press.
-const previewButton = css({ cursor: 'zoom-in', display: 'block', _empty: { display: 'none' } });
+const previewButton = css({ cursor: 'zoom-in', height: 'full', maxWidth: 'full' });
 
 function ImagePreview(props: NamedFileProps): ReactNode {
   // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
@@ -112,16 +113,22 @@ function ImagePreview(props: NamedFileProps): ReactNode {
 
   return (
     <>
-      <button
-        aria-label={`Open ${props.file.name} full size`}
-        className={previewButton}
-        onClick={() => {
-          setOpening(opening + 1);
-        }}
-        type="button"
-      >
-        <Thumbnail alt={props.file.name} fileID={props.file.id} />
-      </button>
+      <Thumbnail
+        alt={props.file.name}
+        fileID={props.file.id}
+        wrapPicture={(picture) => (
+          <button
+            aria-label={`Open ${props.file.name} full size`}
+            className={previewButton}
+            onClick={() => {
+              setOpening(opening + 1);
+            }}
+            type="button"
+          >
+            {picture}
+          </button>
+        )}
+      />
       {opening > 0 ? (
         <FullImage
           file={props.file}

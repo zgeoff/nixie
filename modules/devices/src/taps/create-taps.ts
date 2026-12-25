@@ -25,6 +25,9 @@ export interface TapsOptions {
   readonly transport: string;
   readonly inputs: InputTimes;
 
+  // How long the window that a tap opens lasts.
+  readonly windowMs: number;
+
   // Throws while the service is not running.
   readonly readContext: () => ServiceContext;
 }
@@ -53,7 +56,7 @@ export function createTaps(options: TapsOptions): Taps {
   const readContext = options.readContext;
   const now = (): number => readContext().clock.now();
   const pending = createPendingChallenges<AskedTap>(now);
-  const windows = createTapWindows(now);
+  const windows = createTapWindows(now, options.windowMs);
   const recordUse = options.kit.port(writePasskeyUse);
 
   // Only a passkey of the address nixie is served on can answer in this browser.

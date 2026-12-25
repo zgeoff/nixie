@@ -222,6 +222,7 @@ test('it builds the view of a condition with a phrase for each part', () => {
 
   expect(checked).toStrictEqual({
     ok: true,
+    capitals: [],
     view: {
       kind: 'all',
       parts: [
@@ -334,6 +335,7 @@ test('it accepts a timestamp method with no zone, which reads the configured zon
 
   expect(ctx.check('now.getHours() == 1')).toStrictEqual({
     ok: true,
+    capitals: [],
     view: {
       kind: 'compare',
       subject: { kind: 'time', part: 'hour', zone: null },

@@ -32,20 +32,36 @@ test('it takes the filter from the address, and keeps each choice there', async 
 
   const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
 
-  await rendered.findByText('No other files here.');
+  await rendered.findByText('No other files match.');
   await user.click(rendered.getByRole('button', { name: 'Images' }));
-  await rendered.findByText('No images here.');
+  await rendered.findByText('No images match.');
 
   const filtered = router.state.location.href;
 
   await user.click(rendered.getByRole('button', { name: 'All' }));
-  await rendered.findByText('nixie keeps no files.');
+  await rendered.findByText(/^No files yet\./u);
 
   const all = router.state.location.href;
 
   router.history.back();
 
-  await rendered.findByText('No images here.');
+  await rendered.findByText('No images match.');
 
   expect([filtered, all]).toStrictEqual(['/files?kind=image', '/files']);
+});
+
+test('it lists every file for a filter it does not know, and takes that filter out of the address', async () => {
+  const stub = buildStubNixie({ 'files.list': { files: [], next: null } });
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/files?kind=unknown'] }),
+    routeTree: root.addChildren([...(filesModule.routes?.(root) ?? [])]),
+  });
+
+  const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
+
+  await rendered.findByText(/^No files yet\./u);
+
+  expect(router.history.location.href).toBe('/files');
 });

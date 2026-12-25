@@ -49,6 +49,9 @@ export interface AssistantTestHostOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
+  // The least time between two times of a repeating reminder. Left out, it is the product's default.
+  readonly remindersMinGapMinutes?: number;
+
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
 
@@ -68,6 +71,9 @@ export interface AssistantTestHostOptions {
   // Whether the store stays in memory, on the test's own thread, for a test of what the model reads
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
+
+  // The open pages that follow the host. Left out, nobody watches.
+  readonly live?: NixieHostDeps['live'];
 
   // The data file of a host that stopped, to carry on from in memory. Left out, the host starts on a
   // fresh install.
@@ -152,6 +158,9 @@ export async function startAssistantTestHost(
   const planOptions = {
     homeZone: options.homeZone ?? 'UTC',
     ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
+    ...(options.remindersMinGapMinutes === undefined
+      ? {}
+      : { remindersMinGapMinutes: options.remindersMinGapMinutes }),
   };
 
   const hostDeps = {
@@ -159,6 +168,7 @@ export async function startAssistantTestHost(
     model,
     ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+    ...(options.live === undefined ? {} : { live: options.live }),
   };
 
   const started =

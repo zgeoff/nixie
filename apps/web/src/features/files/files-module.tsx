@@ -1,5 +1,5 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
+import { createRoute, redirect, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
 import { FILE_SUBJECT_TYPE } from './constants.ts';
@@ -21,6 +21,15 @@ export const filesModule: WebModule<'files'> = {
       getParentRoute: () => root,
       path: '/files',
       validateSearch: readFilesSearch,
+
+      // the router keeps a filter that the page doesn't know, so this takes it out of the address
+      beforeLoad: (options) => {
+        const search: Record<string, unknown> = options.location.search;
+
+        if (search['kind'] !== readFilesSearch(search).kind) {
+          redirect({ to: '/files', search: {}, replace: true, throw: true });
+        }
+      },
       component: FilesRoute,
     }),
   ],

@@ -20,9 +20,19 @@ export function usePrivateWords(actionID: string, drawing: string | null): Priva
   const queryClient = useQueryClient();
   const queryKey = [...PRIVATE_WORDS_KEY, actionID, drawing];
 
+  // Taking the signal before the read starts lets a part that closes cancel it, so words that come
+  // late never show in the next opening.
   const read = useQuery({
     queryKey,
-    queryFn: () => runRead(nixie, 'kernel.result', { actionID, showPrivate: true }),
+    queryFn: async (context) => {
+      const signal = context.signal;
+
+      const words = await runRead(nixie, 'kernel.result', { actionID, showPrivate: true });
+
+      signal.throwIfAborted();
+
+      return words;
+    },
     enabled: false,
     gcTime: 0,
     retry: false,

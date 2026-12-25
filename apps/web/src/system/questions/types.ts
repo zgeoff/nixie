@@ -12,5 +12,3 @@ export type QuestionField = Extract<
   Question['description'],
   { kind: 'drawn' }
 >['value']['fields'][number];
-
-export type FileField = Extract<QuestionField, { readonly file: unknown }>;

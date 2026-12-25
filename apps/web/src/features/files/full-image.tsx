@@ -19,7 +19,9 @@ export function FullImage(props: FullImageProps): ReactNode {
   const read = useQuery({
     queryKey: ['file', props.file.id],
     queryFn: () => nixie.client.openFile(props.file.id),
-    staleTime: Number.POSITIVE_INFINITY,
+
+    // the next press reads an image that did not open again
+    staleTime: (query) => (query.state.data?.kind === 'opened' ? Number.POSITIVE_INFINITY : 0),
     retry: false,
   });
 

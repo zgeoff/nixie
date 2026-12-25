@@ -159,8 +159,9 @@ try {
       const startedAtMs = performance.now();
 
       const set = await nixie.you.act('reminders.set', {
-        text: 'Water the ferns',
-        dueAtMs: 4_000_000_000_000,
+        name: 'Ferns',
+        note: 'Water the ferns',
+        when: { at: 4_000_000_000_000 },
       });
 
       invariant(set.kind === 'done', `the act ended ${set.kind}`);

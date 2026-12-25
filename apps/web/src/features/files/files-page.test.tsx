@@ -1,4 +1,4 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
@@ -23,13 +23,18 @@ function setupTest() {
     'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
   });
 
-  const openFile = mock<typeof stub.nixie.client.openFile>(() =>
+  const openFile = mock<(file: string) => Promise<OpenedFile>>(() =>
     Promise.resolve({ kind: 'missing' }),
+  );
+
+  const openThumbnail = mock<(file: string) => Promise<OpenedFile>>(() =>
+    Promise.resolve({ kind: 'opened', file: new File(['x'], 'small.webp') }),
   );
 
   const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
+    AfterForget: () => <p>The garden keeps a copy for a week.</p>,
   };
 
   // stands for a module that wrote some of the files, and forgets them together
@@ -65,7 +70,17 @@ function setupTest() {
     ...stub,
     view,
     openFile,
+    openThumbnail,
     onKind,
+
+    // Scrolls the one picture of the page into view, and waits for its button.
+    showPicture: async (rendered: ReturnType<typeof renderWithRouter>) => {
+      const waiting = await rendered.findByText('Loading…');
+
+      view.setIntersecting(waiting, true);
+
+      return rendered.findByRole('button', { name: /^Open .* full size$/u });
+    },
     buildFile: (file: string, facts: Partial<FileFacts> = {}): FileFacts => ({
       file,
       name: `${file}.csv`,
@@ -78,10 +93,20 @@ function setupTest() {
       madeWith: { type: 'code.run', id: 'run-1' },
       ...facts,
     }),
-    renderPage: (kind?: FileKind) =>
+    renderPage: (
+      kind?: FileKind,
+      modules: readonly WebModule<string>[] = [gardenModule, filesModule, runsModule],
+    ) =>
       renderWithRouter(<FilesPage kind={kind} onKind={onKind} />, {
-        nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } },
-        modules: [gardenModule, filesModule, runsModule],
+        nixie: {
+          ...stub.nixie,
+          client: {
+            ...stub.nixie.client,
+            openFile: (file, options) =>
+              options?.size === 'thumbnail' ? openThumbnail(file) : openFile(file),
+          },
+        },
+        modules,
       }),
   };
 }
@@ -102,6 +127,28 @@ test('it shows the name, type, size and origin of a file, and that a forget take
   expect(tile).toHaveTextContent('csv · 2.0 KiB');
   expect(tile).toHaveTextContent('From the garden · A code run wrote it');
   expect(tile).toHaveTextContent('Forgetting it forgets the whole code run.');
+});
+
+test('it takes no forget before the tile says what else the forget takes', async () => {
+  const ctx = setupTest();
+  const answer = Promise.withResolvers<{ label: string; forgetNote: string }>();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage(undefined, [
+    { name: 'slow', describeFile: () => answer.promise },
+  ]);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  const wasDisabled = forget.hasAttribute('disabled');
+
+  answer.resolve({ label: 'A slow run wrote it', forgetNote: 'The slow run goes too.' });
+
+  await rendered.findByText('The slow run goes too.');
+
+  expect(wasDisabled).toBeTrue();
+  expect(forget).toBeEnabled();
 });
 
 test('it says nothing of a code run on a file that came with a message', async () => {
@@ -140,9 +187,13 @@ test('it marks each file that was sent to you, and asks once for each page', asy
 });
 
 test.each<{ kind?: FileKind; input: unknown; empty: string }>([
-  { input: { limit: 30 }, empty: 'nixie keeps no files.' },
-  { kind: 'image', input: { limit: 30, kind: 'image' }, empty: 'No images here.' },
-  { kind: 'other', input: { limit: 30, kind: 'other' }, empty: 'No other files here.' },
+  {
+    input: { limit: 30 },
+    empty:
+      'No files yet. Files appear here when nixie runs code that writes them, copies one off the computer or saves an attachment.',
+  },
+  { kind: 'image', input: { limit: 30, kind: 'image' }, empty: 'No images match.' },
+  { kind: 'other', input: { limit: 30, kind: 'other' }, empty: 'No other files match.' },
 ])('it asks for $input and says "$empty" when none is there', async (row) => {
   const ctx = setupTest();
   const rendered = ctx.renderPage(row.kind);
@@ -169,6 +220,28 @@ test.each([
   expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
 });
 
+test("it shows each module's line once a file is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('Forgetting it forgets the whole code run.');
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  const early = rendered.queryByText('The garden keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The garden keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it loads a thumbnail once the tile is seen, and opens the full size on a press', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
@@ -182,23 +255,49 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
 
   const rendered = ctx.renderPage();
 
-  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+  await rendered.findByText('Loading…');
 
-  const unseen = ctx.openFile.mock.calls.length;
+  const unseen = {
+    reads: ctx.openThumbnail.mock.calls.length,
+    open: rendered.queryByRole('button', { name: /^Open/u }),
+  };
 
-  ctx.view.setIntersecting(rendered.getByText('Loading…'), true);
+  const open = await ctx.showPicture(rendered);
 
-  await rendered.findByRole('img', { name: 'bed.png' });
   await user.click(open);
 
   const viewer = await rendered.findByRole('dialog', { name: 'bed.png' });
 
   expect(viewer).toBeVisible();
 
-  expect({ unseen, calls: ctx.openFile.mock.calls }).toStrictEqual({
-    unseen: 0,
-    calls: [['bed', { size: 'thumbnail' }], ['bed']],
+  expect({
+    unseen,
+    small: ctx.openThumbnail.mock.calls,
+    full: ctx.openFile.mock.calls,
+  }).toStrictEqual({ unseen: { reads: 0, open: null }, small: [['bed']], full: [['bed']] });
+});
+
+test('it offers nothing to open for an image that has no thumbnail', async () => {
+  const ctx = setupTest();
+
+  ctx.openThumbnail.mockResolvedValue({ kind: 'missing' });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
   });
+
+  const rendered = ctx.renderPage();
+
+  const waiting = await rendered.findByText('Loading…');
+
+  ctx.view.setIntersecting(waiting, true);
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Loading…')).toBeNull();
+  });
+
+  expect(rendered.queryByRole('button', { name: /^Open/u })).toBeNull();
 });
 
 test('it opens the full size from the keyboard', async () => {
@@ -214,7 +313,7 @@ test('it opens the full size from the keyboard', async () => {
 
   const rendered = ctx.renderPage();
 
-  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+  const open = await ctx.showPicture(rendered);
 
   // The three filters come before the first tile.
   await user.tab();
@@ -245,7 +344,7 @@ test('it closes the full size on a press', async () => {
 
   const rendered = ctx.renderPage();
 
-  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+  const open = await ctx.showPicture(rendered);
 
   await user.click(open);
 
@@ -256,11 +355,14 @@ test('it closes the full size on a press', async () => {
   expect(rendered.queryByRole('dialog')).toBeNull();
 });
 
-test('it reads an image again on the next press after it did not open', async () => {
+test.each<[string, () => Promise<OpenedFile>]>([
+  ['the network dropped', () => Promise.reject(new Error('the network dropped'))],
+  ['nixie answered that it is missing', () => Promise.resolve({ kind: 'missing' })],
+])('it reads an image again on the next press after %s', async (_what, answer) => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
-  ctx.openFile.mockRejectedValueOnce(new Error('the network dropped'));
+  ctx.openFile.mockImplementationOnce(answer);
   ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
 
   ctx.updateValue('files.list', {
@@ -270,7 +372,7 @@ test('it reads an image again on the next press after it did not open', async ()
 
   const rendered = ctx.renderPage();
 
-  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+  const open = await ctx.showPicture(rendered);
 
   await user.click(open);
   await rendered.findByText('The image did not open.');
@@ -317,39 +419,27 @@ test.each([
   expect(rendered.queryByRole('button', { name: /^Open/u })).toBeNull();
 });
 
-test('it offers only the forget of a file whose record is damaged', async () => {
+test('it keeps the button for older files on a page that lists none, and says nothing of no files', async () => {
   const ctx = setupTest();
 
-  ctx.updateValue('files.list', {
-    files: [ctx.buildFile('bed', { name: null, mediaType: 'image/png' })],
-    next: null,
-  });
+  ctx.updateValue('files.list', { files: [], next: 41 });
 
   const rendered = ctx.renderPage();
 
-  const tile = await rendered.findByRole('listitem', { name: 'A file whose record is damaged' });
+  await expect(
+    rendered.findByRole('button', { name: 'Show older files' }),
+  ).resolves.toBeInTheDocument();
 
-  const buttons = [...tile.querySelectorAll('button')].map((button) => button.textContent);
-
-  expect(buttons).toStrictEqual(['Forget']);
+  expect(rendered.queryByText(/No files yet/u)).toBeNull();
 });
 
 test('it downloads a file under its name through a link that holds a blob', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
-  const saved: { name: string; href: string }[] = [];
-
-  const watchClick = (event: MouseEvent) => {
-    if (event.target instanceof HTMLAnchorElement && event.target.download !== '') {
-      event.preventDefault();
-      saved.push({ name: event.target.download, href: event.target.href });
-    }
-  };
-
-  document.addEventListener('click', watchClick, { capture: true });
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
 
   onTestFinished(() => {
-    document.removeEventListener('click', watchClick, { capture: true });
+    click.mockRestore();
   });
 
   ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
@@ -362,10 +452,13 @@ test('it downloads a file under its name through a link that holds a blob', asyn
   await user.click(download);
 
   await waitFor(() => {
-    expect(saved).toHaveLength(1);
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
-  expect(saved).toStrictEqual([{ name: 'plan.csv', href: expect.stringMatching(/^blob:/u) }]);
+  expect(click.mock.contexts).toStrictEqual([
+    expect.objectContaining({ download: 'plan.csv', href: expect.stringMatching(/^blob:/u) }),
+  ]);
+
   expect(ctx.openFile.mock.calls).toStrictEqual([['plan']]);
 });
 
@@ -419,7 +512,7 @@ test('it says that the file is gone when an image was forgotten before it opened
 
   const rendered = ctx.renderPage();
 
-  const open = await rendered.findByRole('button', { name: 'Open bed.png full size' });
+  const open = await ctx.showPicture(rendered);
 
   await user.click(open);
 

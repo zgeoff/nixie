@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done } from '@heynixie/kernel';
+import { createKernelPorts, defineFeature, done } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -189,6 +189,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'rules.change',
     'rules.list',
     'rules.history',
+    'rules.read-later-times',
     'rules.test',
     'market.open',
     'wallet.add-card',
@@ -421,6 +422,16 @@ test('it refuses an action a deny rule matches, crediting the rule at its versio
         detail: { deniedBy: [{ rule: 'no notes' }] },
       },
     },
+  });
+});
+
+test('it offers an hour, 18:00 and 08:00 for a card you put off, when the distribution sets no times', async () => {
+  const ctx = await setupTest();
+  const times = await ctx.owner.act('rules.read-later-times', {});
+
+  expect(times).toMatchObject({
+    kind: 'done',
+    value: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   });
 });
 
@@ -954,7 +965,7 @@ test('it reads your zone only for an action that a rule with a condition may jud
 
   const readsBefore = ctx.zone.reads;
 
-  await ctx.owner.act('rules.change', {
+  const written = await ctx.owner.act('rules.change', {
     kind: 'write',
     body: {
       name: 'notes by day',
@@ -965,9 +976,13 @@ test('it reads your zone only for an action that a rule with a condition may jud
     },
   });
 
-  await ctx.owner.act('rules.list', {});
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
 
-  const readsForYou = ctx.zone.reads;
+  const readsForWords = ctx.zone.reads;
+
+  await ctx.owner.act('rules.history', { rule: written.value.rule });
+
+  const readsForYou = ctx.zone.reads - readsForWords;
 
   await ctx.assistant.act('notebook.write', { title: 'groceries' });
 
@@ -999,6 +1014,8 @@ test('it lists a rule that names an unknown effect with its issue', async () => 
         issues: [
           'it names wallet.purchase, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],
+        words: { words: '**Deny** `wallet.purchase`.' },
+        mandateID: null,
       },
     ],
   });
@@ -1037,6 +1054,8 @@ test('it lists a rule you retired with the issue of the unknown effect it names'
         issues: [
           'it names wallet.purchase, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],
+        words: { words: '**Deny** `wallet.purchase`.' },
+        mandateID: null,
       },
     ],
   });
@@ -1089,6 +1108,51 @@ test('it asks before the assistant writes an allow rule, even under a rule that 
   });
 });
 
+test('it lets a rule of yours lift the question, until the assistant is the last to restore it', async () => {
+  const ctx = await setupTest();
+
+  const lifting = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'rules', ruling: 'allow', impact: { widensAccess: true } },
+  });
+
+  invariant(lifting.kind === 'done', `the rule write ended ${lifting.kind}`);
+
+  const rule = lifting.value.rule;
+
+  const propose = async (name: string) => {
+    const result = await ctx.assistant.act('rules.change', {
+      kind: 'write',
+      body: { name, ruling: 'allow', effects: ['notebook.write'] },
+    });
+
+    return result.kind;
+  };
+
+  const whenWritten = await propose('one');
+
+  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
+
+  const restored = await ctx.assistant.act('rules.change', { kind: 'restore', rule, base: 1 });
+
+  invariant(restored.kind === 'asked', `the restore ended ${restored.kind}`);
+
+  await ctx.readWeakestTap();
+
+  const whenRestoredByAssistant = await propose('two');
+
+  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
+  await ctx.owner.act('rules.change', { kind: 'restore', rule, base: 1 });
+
+  const whenRestoredByYou = await propose('three');
+
+  expect([whenWritten, whenRestoredByAssistant, whenRestoredByYou]).toStrictEqual([
+    'done',
+    'asked',
+    'done',
+  ]);
+});
+
 test('it refuses an edit against a version that is no longer the latest', async () => {
   const ctx = await setupTest();
 
@@ -1114,6 +1178,117 @@ test('it refuses an edit against a version that is no longer the latest', async 
   });
 
   expect(stale).toMatchObject({ kind: 'refused', refusal: { code: 'stale' } });
+});
+
+test("it refuses the assistant's change from an old version, with no card and the version it has now", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const rule = written.value.rule;
+
+  await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule,
+    base: 1,
+    body: { name: 'notes', ruling: 'deny', effects: ['notebook.write'] },
+  });
+
+  const proposed = await ctx.assistant.act('rules.change', {
+    kind: 'edit',
+    rule,
+    base: 1,
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  expect({ proposed, open }).toMatchObject({
+    proposed: { kind: 'refused', refusal: { code: 'stale', current: 2 } },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test("it closes the assistant's card about a rule once you change that rule, and leaves a card about another", async () => {
+  const ctx = await setupTest();
+
+  const writeRule = async (name: string) => {
+    const written = await ctx.owner.act('rules.change', {
+      kind: 'write',
+      body: { name, ruling: 'ask', effects: ['notebook.write'] },
+    });
+
+    invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+    return written.value.rule;
+  };
+
+  const changed = await writeRule('notes');
+  const other = await writeRule('more notes');
+
+  await ctx.assistant.act('rules.change', { kind: 'retire', rule: changed, base: 1 });
+  await ctx.assistant.act('rules.change', { kind: 'retire', rule: other, base: 1 });
+  await ctx.assistant.act('notebook.write', { title: 'groceries' });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule: changed,
+    base: 1,
+    body: { name: 'notes', ruling: 'deny', effects: ['notebook.publish'] },
+  });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'you can list the questions');
+
+  expect(
+    open.value.map((card) => card.description.kind === 'drawn' && card.description.value.sentence),
+  ).toIncludeSameMembers([
+    'Retire a rule that makes nixie ask you first: "more notes"',
+    'Write the note groceries.',
+  ]);
+});
+
+test('it shows the whole rule on a card, before and after an edit', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'ask', effects: ['notebook.write'], note: 'for now' },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const description = await ctx.describeChange({
+    kind: 'edit',
+    rule: written.value.rule,
+    base: 1,
+    body: {
+      name: 'late notes',
+      ruling: 'deny',
+      effects: ['notebook.write'],
+      condition: 'now.getHours("UTC") > 21',
+      note: 'late at night',
+    },
+  });
+
+  expect(description).toStrictEqual({
+    sentence:
+      'Change a rule that makes nixie ask you first into one that stops nixie from acting: "notes"',
+    fields: [
+      { label: 'Before', value: 'Ask before notebook.write.' },
+      { label: 'Before note', value: 'for now' },
+      { label: 'New name', value: 'late notes' },
+      { label: 'After', value: 'Deny notebook.write, when its condition holds.' },
+      { label: 'After condition', value: 'now.getHours("UTC") > 21' },
+      { label: 'After note', value: 'late at night' },
+    ],
+  });
 });
 
 test('it refuses a rule whose condition fails the check, before it is written', async () => {
@@ -1356,13 +1531,8 @@ test('it shows the rule as it stands in the description of a retire', async () =
   });
 
   expect(description).toStrictEqual({
-    sentence: `Retire the rule ${written.value.rule}`,
-    fields: [
-      {
-        label: 'Before',
-        value: JSON.stringify({ name: 'no notes', ruling: 'deny', effects: ['notebook.write'] }),
-      },
-    ],
+    sentence: 'Retire a rule that stops nixie from acting: "no notes"',
+    fields: [{ label: 'Rule', value: 'Deny notebook.write.' }],
   });
 });
 
@@ -1406,6 +1576,7 @@ test('it tests a draft allow against an action without running it or writing a r
         kind: 'allow',
         text: 'the rule notes allows notebook.write',
         credits: [{ rule: 'draft', version: 1, isDraft: true }],
+        words: { words: '**Allow** `notebook.write`.' },
       },
       issues: [],
     },
@@ -1444,6 +1615,7 @@ test('it tests an action whose destination calls itself an origin and is none', 
         kind: 'deny',
         text: 'the rule the dock refuses notebook.write',
         credits: [{ rule: 'draft', version: 1, isDraft: true }],
+        words: { words: '**Deny** any action when a place it reaches is any origin.' },
       },
       issues: [],
     },
@@ -2239,7 +2411,17 @@ test.each<{
   expect(tested).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { current: row.current, draft: row.draft, issues: [] },
+    value: {
+      current: row.current,
+      draft: {
+        ...row.draft,
+        words: {
+          words:
+            '**Allow** `wallet.pay` when it costs at most $30 and every `wallet.card` it uses is `crd1`.',
+        },
+      },
+      issues: [],
+    },
     sources: [],
   });
 });
@@ -2270,6 +2452,7 @@ test('it tests a payment with no known rate as asking, under a draft that allows
     kind: 'ask',
     text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
+    words: { words: '**Allow** `wallet.pay`.' },
   });
 });
 
@@ -2393,7 +2576,7 @@ test('it keeps a poll in, with no question, when no rule covers it', async () =>
 test('it asks about an action on the list of those that always ask, past a rule that allows it, and offers no rule', async () => {
   const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.run'], tapLevels: {} } });
 
-  await desk.writeRule({ name: 'commands', ruling: 'allow', effects: ['desk.run'] });
+  await desk.writeRule({ name: 'desk', ruling: 'allow', effects: ['desk.*'] });
 
   const result = await desk.assistant.act('desk.run', { command: 'git status' });
 
@@ -2601,6 +2784,54 @@ test.each([
   expect(desk.tried).toHaveLength(row.tries);
 });
 
+test.each<{ readonly title: string; readonly body: RuleBody }>([
+  {
+    title: 'a list',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+    },
+  },
+  {
+    title: 'another case',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'address', in: ['Sam@shop.example'] }] },
+    },
+  },
+  {
+    title: 'a condition in capitals',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      condition: "'Sam@Shop.example' in destinations",
+      note: 'Never write to Sam.',
+    },
+  },
+  {
+    title: 'a condition',
+    body: {
+      name: 'never',
+      ruling: 'deny',
+      condition: "'sam@shop.example' in destinations",
+      note: 'Never write to Sam.',
+    },
+  },
+])('it refuses a mail to SAM@Shop.example when a deny names that person by $title', async (row) => {
+  const desk = await startDeskHost({
+    placeLists: { '@blocked': buildStubKeeper(new Map([['sam@shop.example', 0]])) },
+  });
+
+  await desk.writeRule(row.body);
+
+  const from = await desk.addAccount();
+  const sent = await desk.assistant.act('desk.mail', { to: 'SAM@Shop.example', from });
+
+  expect(sent.kind).toBe('denied');
+});
+
 test('it leaves a card open when its place is marked known, though a rule then allows the action', async () => {
   const known = new Map<string, number>();
 
@@ -2673,11 +2904,14 @@ test('it asks and names the rule when the list of a deny can not be read', async
   });
 });
 
-test('it tests an action that always asks as asking, under a draft that allows it', async () => {
+test.each([
+  { title: 'asking, under a draft that allows it with a *', effect: 'desk.*', kind: 'ask' },
+  { title: 'allowed, under a draft that names it', effect: 'desk.run', kind: 'allow' },
+])('it tests an action that always asks as $title', async (row) => {
   const desk = await startDeskHost({ consent: { alwaysAsk: ['desk.run'] } });
 
   const tested = await desk.you.act('rules.test', {
-    draft: { body: { name: 'commands', ruling: 'allow', effects: ['desk.run'] } },
+    draft: { body: { name: 'commands', ruling: 'allow', effects: [row.effect] } },
     action: {
       operation: 'desk.run',
       actorID: 'assistant',
@@ -2686,10 +2920,7 @@ test('it tests an action that always asks as asking, under a draft that allows i
     },
   });
 
-  expect(tested).toMatchObject({
-    kind: 'done',
-    value: { draft: { kind: 'ask', text: 'desk.run always asks', credits: [] } },
-  });
+  expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: row.kind } } });
 });
 
 test('it says that a move to an account a rule allows widens access, and that the move back does not', async () => {
@@ -2739,6 +2970,51 @@ test('it tests an action by what that action does, past an effect of its operati
 
   expect(tested).toMatchObject({ kind: 'done', value: { draft: { kind: 'allow' } } });
 });
+
+test.each([
+  { does: 'file', price: 3, kind: 'allow', real: 'done' },
+  { does: 'file', price: 9, kind: 'ask', real: 'asked' },
+  { does: 'file', price: null, kind: 'ask', real: 'asked' },
+  { does: 'shred', price: 3, kind: 'deny', real: 'denied' },
+] as const)(
+  'it tests an action that names one effect, $does at a price of $price, as the rules decide it',
+  async (row) => {
+    const desk = await startDeskHost();
+
+    await desk.writeRule({ name: 'no shredding', ruling: 'deny', effects: ['desk.shred'] });
+
+    await desk.writeRule({
+      name: 'cheap filing',
+      ruling: 'allow',
+      effects: ['desk.file'],
+      impact: { price: { atMost: 5 } },
+    });
+
+    const tested = await desk.you.act('rules.test', {
+      draft: { body: { name: 'mail', ruling: 'ask', effects: ['desk.mail'] } },
+      action: {
+        operation: 'desk.clear',
+        actorID: 'assistant',
+        input: { does: row.does, price: row.price },
+        impact: {
+          changesData: true,
+          undoable: false,
+          widensAccess: false,
+          destinations: [],
+          effects: [`desk.${row.does}`],
+          price: row.price,
+        },
+      },
+    });
+
+    const cleared = await desk.assistant.act('desk.clear', { does: row.does, price: row.price });
+
+    expect({ tested, cleared }).toMatchObject({
+      tested: { kind: 'done', value: { current: { kind: row.kind } } },
+      cleared: { kind: row.real },
+    });
+  },
+);
 
 test('it flags an effect that no installed feature has in the action it tests', async () => {
   const desk = await startDeskHost();
@@ -2804,8 +3080,62 @@ test('it lets a read that never asks run past a rule that asks, and tests it the
     tested: {
       kind: 'done',
       actionID: expect.any(String),
-      value: { current: allowed, draft: allowed, issues: [] },
+      value: {
+        current: allowed,
+        draft: { ...allowed, words: { words: expect.any(String) } },
+        issues: [],
+      },
       sources: expect.any(Array),
+    },
+  });
+});
+
+test('it gives the cards that wait, without one put off or one that is left out', async () => {
+  const ctx = await startDeskHost({ ports: createKernelPorts() });
+
+  const readWaiting = () => ctx.testHost.host.readPorts((wired) => ctx.rules.waiting.read(wired));
+
+  const waits = await ctx.assistant.act('desk.run', { command: 'prune' });
+  const putOff = await ctx.assistant.act('desk.run', { command: 'mow' });
+
+  await ctx.assistant.act('web.open', { url: 'https://seeds.test/' });
+
+  invariant(waits.kind === 'asked' && putOff.kind === 'asked', 'both commands ask');
+
+  const raisedAtMs = ctx.clock.now();
+  const laterUntilMs = raisedAtMs + 60_000;
+
+  await ctx.you.act('kernel.answer', {
+    questionID: putOff.questionID,
+    choice: 'later',
+    seenDescriptionVersion: null,
+    laterUntilMs,
+  });
+
+  const before = await readWaiting();
+
+  ctx.clock.advance(60_000);
+
+  const after = await readWaiting();
+
+  const first = {
+    subject: { type: 'kernel.question', id: waits.questionID },
+    sinceMs: raisedAtMs,
+    level: 'silent',
+  } as const;
+
+  expect({ before, after }).toStrictEqual({
+    before: { items: [first], nextAtMs: laterUntilMs },
+    after: {
+      items: [
+        first,
+        {
+          subject: { type: 'kernel.question', id: putOff.questionID },
+          sinceMs: laterUntilMs,
+          level: 'alert',
+        },
+      ],
+      nextAtMs: null,
     },
   });
 });

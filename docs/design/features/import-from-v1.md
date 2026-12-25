@@ -184,8 +184,8 @@ doesn't know stays in the history, and the report lists it too.
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
 | Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
 | The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
-| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                                     | with the vault                                     |
-| Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                                             | to build                                           |
+| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                      | with the vault                                     |
+| Passkeys                                                      | old events of the devices service, with their public keys, their v1 IDs and the address each was made at. Each one works only while nixie keeps that address        | built                                              |
 | Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
@@ -218,24 +218,14 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The reminders importer refuses the whole import while one repeating reminder is active. Bring over
-  its name, its note, its schedule, the last 3 times it came and a snoozed next time, as in
-  [reminders](reminders.md). The importer also joins the name and the note of every reminder into
-  one text. Keep them apart.
 - The memory importer reads the quote that an older fact was saved with, then drops it. Write it
   with the fact, as in [memory](memory.md).
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item
   of a list.
-- The definitions importer drops your words for the summary. Bring them over as the prompt
-  `compaction` of [instructions](instructions.md).
-- It writes a whole prompt with `instructions.change`. That becomes `instructions.edit`, which takes
-  one part, so a prompt with several parts is several edits, each with the version from the last
-  one.
-- It leaves out each skill that v1 kept from the conversation, and a task that names one loses it.
-  Write the skill as well, then call `skills.switch` with `isOn: false`, as in [skills](skills.md).
-- It runs after the tasks importer. Run it before, because `tasks.create` refuses a skill that it
-  doesn't know. In a task's list, `devices:widgets` becomes `screens:widgets`, which comes with
-  [wall screens](wall-screens.md).
+- The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
+- It runs after the tasks importer. When you bring over the skills that a task names, run it before,
+  because the design of `tasks.create` refuses a skill that it doesn't know. Write `devices:widgets`
+  in a task's list as `screens:widgets`, which comes with [wall screens](wall-screens.md).
 
 Bring the vault over in one write, in this order. `importLocks` takes the locks and returns the IDs
 of their keys, and `importKept` takes the values and names those keys as `sealed.keyID`. The
@@ -272,7 +262,7 @@ import.
 
 - An agent writes each v1 rule in force into the starter rules of your distribution, with v2's names
   for actions. That includes the rules made from a card, and leaves out those of a mandate, which
-  end within a day.
+  end within a day, and the two block rules, whose places go into [places](places.md).
 - v2's actions are not v1's, so one rule can cover more or less than it did. You read the translated
   rules once, before the move.
 - On the day, compare the report's list with the rules you translated. A rule that is new or changed

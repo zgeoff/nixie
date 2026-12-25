@@ -23,3 +23,20 @@ test('it reads tomorrow on the zone clock when the day there is ahead of UTC', (
     { label: 'Tomorrow morning', atMs: Date.parse('2031-05-10T22:00:00Z') },
   ]);
 });
+
+test('it offers the times that the app sets', () => {
+  const nowMs = Date.parse('2031-05-09T04:00:00Z');
+  const settings = { afterMinutes: 90, eveningAt: '19:30', morningAt: '06:45' };
+
+  expect(buildLaterTimes(nowMs, 'Australia/Sydney', settings)).toStrictEqual([
+    { label: 'In 90 minutes', atMs: Date.parse('2031-05-09T05:30:00Z') },
+    { label: 'This evening', atMs: Date.parse('2031-05-09T09:30:00Z') },
+    { label: 'Tomorrow morning', atMs: Date.parse('2031-05-09T20:45:00Z') },
+  ]);
+});
+
+test.each(['8:00', '24:00', '18:60', '18:00:00'])('it refuses %s as a time of day', (eveningAt) => {
+  const settings = { afterMinutes: 60, eveningAt, morningAt: '08:00' };
+
+  expect(() => buildLaterTimes(0, 'UTC', settings)).toThrow();
+});

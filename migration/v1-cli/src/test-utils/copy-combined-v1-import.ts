@@ -1,15 +1,23 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
-import { buildV1ReminderContents, buildV1ReminderSource } from '@heynixie/v1-reminders/test-utils';
+import {
+  buildV1ReminderContents,
+  buildV1ReminderSource,
+  buildV1RepeatSource,
+} from '@heynixie/v1-reminders/test-utils';
+import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
 import {
   buildMockV1RuleSource,
   buildV1RuleSQL,
@@ -62,6 +70,9 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // repeating reminders beside the combined source's own
+  readonly repeats?: readonly MockRepeat[];
 }
 
 export interface CombinedImportCopy {
@@ -70,6 +81,9 @@ export interface CombinedImportCopy {
 
   // the test's own copy of the import's outcome, which it may change
   readonly outcome: ImportOutcome;
+
+  // what holds the source's one passkey, which it made at https://nixie.example
+  readonly authenticator: TestAuthenticator;
 
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
@@ -95,6 +109,7 @@ export async function copyCombinedV1Import(
   return {
     fixture: structuredClone(combined.fixture),
     outcome: structuredClone(combined.outcome),
+    authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
   };
@@ -103,6 +118,7 @@ export async function copyCombinedV1Import(
 interface CombinedImport {
   readonly fixture: CombinedV1Fixture;
   readonly outcome: ImportOutcome;
+  readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
 }
@@ -187,7 +203,18 @@ async function writeCombinedImport(
     11,
   );
 
-  const reminders = buildV1ReminderContents(reminderSource);
+  const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
+  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+
+  const reminders = buildV1ReminderContents({
+    ...reminderSource,
+    reminders: [...reminderSource.reminders, ...repeatSource.reminders],
+    versions: [...reminderSource.versions, ...repeatSource.versions],
+    definitions: [...reminderSource.definitions, ...repeatSource.definitions],
+    sourceKeys: [...reminderSource.sourceKeys, ...repeatSource.sourceKeys],
+    records: [...reminderSource.records, ...repeatSource.records],
+  });
+
   const sentReply = buildV1Record({ sequence: 11, kind: 'model.reply', thread: 'conversation' });
 
   const sends = fixture.files.flatMap((file) =>
@@ -195,6 +222,19 @@ async function writeCombinedImport(
       ? []
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
+
+  const authenticator = await createTestAuthenticator();
+
+  const passkeys = buildV1PasskeyContents([
+    buildMockV1Passkey({
+      credentialID: authenticator.credentialID,
+      publicKey: authenticator.publicKey,
+      origin: 'https://nixie.example',
+      label: 'Shed laptop',
+      registeredAtMs: nowMs - 86_400_000,
+      lastUsedAtMs: nowMs - 3_600_000,
+    }),
+  ]);
 
   const files = await createV1Source(folder, {
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
@@ -218,6 +258,7 @@ async function writeCombinedImport(
       ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
+      ...passkeys.extraSQL,
       ...meterFiles.sql,
       ...buildV1ImageSQL([]),
       ...buildV1BudgetSQL(fixture.budgets),
@@ -261,6 +302,7 @@ async function writeCombinedImport(
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
+    authenticator,
     data: readFileSync(dataPath),
     rootKey: readFileSync(rootKeyPath),
   };

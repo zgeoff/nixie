@@ -13,12 +13,20 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['notebook.find', 'notebook_find'],
   ['notebook.link', 'notebook_link'],
   ['notebook.forget', 'notebook_forget'],
+  ['notebook.edit_checklist', 'notebook_edit_checklist'],
+  ['notebook.read_history', 'notebook_versions'],
+  ['notebook.unlink', 'notebook_unlink'],
+  ['notebook.walk', 'notebook_walk'],
+  ['notebook.check', 'notebook_list_broken_links'],
+  ['notebook.retire', 'notebook_retire'],
+  ['notebook.unretire', 'notebook_restore'],
   ['reminder.set', 'reminders_set'],
   ['reminder.list', 'reminders_list'],
   ['reminders.list', 'reminders_list'],
   ['reminder.cancel', 'reminders_cancel'],
-  ['reminder.snooze', 'reminders_reschedule'],
-  ['reminder.update', 'reminders_reschedule'],
+  ['reminder.snooze', 'reminders_snooze'],
+  ['reminder.skip', 'reminders_skip'],
+  ['reminder.update', 'reminders_edit'],
   ['task.start', 'tasks_create'],
   ['task.list', 'tasks_list'],
   ['tasks.list', 'tasks_list'],
@@ -27,7 +35,41 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['proposal.withdraw', 'proposals_withdraw'],
   ['skill.read', 'skills_read'],
   ['skill_read', 'skills_read'],
+  ['skill.write', 'skills_write'],
+  ['skill.edit', 'skills_edit'],
+  ['skill.retire', 'skills_retire'],
+  ['task.define', 'tasks_create'],
+  ['task.list_definitions', 'tasks_list'],
+  ['task.message', 'tasks_message'],
+  ['task.close', 'tasks_stop'],
+  ['task.undefine', 'tasks_stop'],
+  ['memory.retopic', 'memory_edit'],
+  ['notebook.edit_checklist', 'notebook_edit'],
+  ['notebook.read_history', 'notebook_versions'],
+  ['notebook.retire', 'notebook_retire'],
+  ['log.read', 'log_read'],
+  ['log.read_image', 'files_look'],
+  ['file.send', 'files_send'],
+  ['code.run', 'code_run'],
+  ['rule.list', 'rules_list'],
+  ['rule.propose_mandate', 'rules_propose_mandate'],
 ]);
 
 // v1 also matched a tool by the name its model saw, which this prefix starts.
 export const V1_SDK_PREFIX = 'mcp__nixie__';
+
+// What v1 filled into a prompt, or named as a part of one, and this release has no more, each with why.
+export const RETIRED_NAMES: ReadonlyMap<string, string> = new Map([
+  [
+    'skillCatalog',
+    'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'deferredTools',
+    'the list of tools to load now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'task.reportTargetSentence',
+    'a report now always goes to the conversation, so the import leaves out the sentence that says where',
+  ],
+]);

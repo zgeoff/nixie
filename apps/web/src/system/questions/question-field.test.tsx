@@ -1,8 +1,5 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
-import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer.ts';
-import { render } from '../test-utils/render.tsx';
 import { QuestionField } from './question-field.tsx';
 import type { QuestionField as Field } from './types.ts';
 
@@ -38,15 +35,14 @@ test.each<[string, Field, string | null, RegExp]>([
     /^ferns\.pdf \(application\/pdf\)$/u,
   ],
   [
-    'a point on a file',
+    'a long list',
     {
-      label: 'Click',
-      file: { type: 'files.file', id: 'file-1' },
-      point: { x: 120, y: 80 },
-      facts: { name: 'plan.pdf', type: 'application/pdf' },
+      label: 'Beds',
+      value: '- a\n- b\n- c\n- d\n- e\n- f',
+      edit: { kind: 'list' as const, path: ['beds'] },
     },
     null,
-    /^plan\.pdf \(application\/pdf\), at the point 120, 80$/u,
+    /^<details><summary>6 items<\/summary>- a\n- b\n- c\n- d\n- e\n- f<\/details>$/u,
   ],
   [
     'a file nixie can no longer read',
@@ -56,38 +52,17 @@ test.each<[string, Field, string | null, RegExp]>([
   ],
 ])('it shows %s in words', (_name, field, draft, expected) => {
   const markup = renderToStaticMarkup(
-    <QuestionField draft={draft} field={field} isReadOnly={false} onDraft={() => {}} />,
+    <QuestionField
+      actionID="action-1"
+      draft={draft}
+      field={field}
+      isEditing={false}
+      isReadOnly={false}
+      isRule={false}
+      onDraft={() => {}}
+      onSchemaDraft={() => {}}
+    />,
   );
 
   expect(markup).toMatch(expected);
-});
-
-test('it shows a picture above its name', async () => {
-  const view = registerStubIntersectionObserver();
-  const stub = buildStubNixie({});
-
-  const openFile = mock<typeof stub.nixie.client.openFile>(() =>
-    Promise.resolve({ kind: 'opened', file: new File(['x'], 'fence.png') }),
-  );
-
-  const rendered = render(
-    <QuestionField
-      draft={null}
-      field={{
-        label: 'Picture to change',
-        file: { type: 'files.file', id: 'file-1' },
-        facts: { name: 'fence.png', type: 'image/png' },
-      }}
-      isReadOnly={false}
-      onDraft={() => {}}
-    />,
-    { nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } } },
-  );
-
-  view.setIntersecting(rendered.getByText('Loading…'), true);
-
-  const picture = await rendered.findByRole('img', { name: 'fence.png' });
-
-  expect(picture).toBeVisible();
-  expect(rendered.container).toHaveTextContent('fence.png (image/png)');
 });

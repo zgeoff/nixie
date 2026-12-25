@@ -1,4 +1,5 @@
-import type { RuleBody, TestInput } from './types.ts';
+import type { RuleBody } from './rule-form/types.ts';
+import type { TestInput } from './types.ts';
 
 export interface TestForm {
   readonly operation: string;

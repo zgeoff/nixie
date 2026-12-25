@@ -17,7 +17,13 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
   'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
   'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
+  'reminder.update': { kind: 'renamed', operation: 'reminders.edit' },
+  'reminder.snooze': { kind: 'renamed', operation: 'reminders.snooze' },
+  'reminder.skip': { kind: 'renamed', operation: 'reminders.skip' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
+  'notebook.check': { kind: 'renamed', operation: 'notebook.list-broken-links' },
+  'notebook.edit_checklist': { kind: 'renamed', operation: 'notebook.edit-checklist' },
+  'notebook.unretire': { kind: 'renamed', operation: 'notebook.restore' },
   'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
   'task.close': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.undefine'] },
@@ -40,12 +46,14 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'image.pin': { kind: 'renamed', operation: 'images.pin' },
   'image.read': { kind: 'renamed', operation: 'images.read' },
   'image.unpin': { kind: 'renamed', operation: 'images.unpin' },
+  'log.read': { kind: 'renamed', operation: 'threads.read' },
   'log.read_image': { kind: 'renamed', operation: 'files.look' },
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task and its schedule with tasks.list, so name that',
+    successor: 'tasks.list',
   },
   'task.report': {
     kind: 'gone',
@@ -54,21 +62,6 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.vendor': {
     kind: 'gone',
     fix: 'this release fetches no skills from outside, so remove the name',
-  },
-  'reminder.update': {
-    kind: 'gone',
-    fix: 'this release moves a reminder with reminders.reschedule, so name that',
-    successor: 'reminders.reschedule',
-  },
-  'reminder.snooze': {
-    kind: 'gone',
-    fix: 'this release moves a reminder with reminders.reschedule, so name that',
-    successor: 'reminders.reschedule',
-  },
-  'reminder.skip': {
-    kind: 'gone',
-    fix: 'this release has no skip; reminders.reschedule moves a reminder, so name that or remove the name',
-    successor: 'reminders.reschedule',
   },
   'memory.unpin': {
     kind: 'gone',
@@ -85,12 +78,4 @@ export const V1_TOOL_NAMES: V1ToolNames = {
     kind: 'gone',
     fix: 'this release has no list of unused items, so remove the name',
   },
-  'notebook.check': { kind: 'gone', fix: 'this release has no link check, so remove the name' },
-  'notebook.edit_checklist': {
-    kind: 'gone',
-    fix: 'this release has no checklists and changes a note with notebook.edit, so name that',
-    successor: 'notebook.edit',
-  },
-  'notebook.unlink': { kind: 'gone', fix: 'this release has no unlink, so remove the name' },
-  'notebook.walk': { kind: 'gone', fix: 'this release has no link walk, so remove the name' },
 };

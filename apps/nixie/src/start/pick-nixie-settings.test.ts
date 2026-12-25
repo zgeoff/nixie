@@ -1,6 +1,44 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
+import { RULE_SETTINGS } from './constants.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
+
+test.each(['install', 'start'] as const)(
+  'it reads how nixie suggests rules, and how long mandates and cards last, for %s',
+  (command) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: '/data/nixie.db',
+        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+        NIXIE_PROPOSED_RULES_APPROVALS: '5',
+        NIXIE_PROPOSED_RULES_WINDOW_DAYS: '20',
+        NIXIE_PROPOSED_RULES_QUIET_DAYS: '40',
+        NIXIE_MANDATES_MAX_HOURS: '48',
+        NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: '90',
+        NIXIE_APPROVALS_DEFER_EVENING_AT: '19:30',
+        NIXIE_APPROVALS_DEFER_MORNING_AT: '07:15',
+        NIXIE_APPROVALS_LAPSE_DAYS_ACTION: '4',
+        NIXIE_APPROVALS_LAPSE_DAYS_SKILL: '10',
+        NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: '11',
+        NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: '12',
+      }).settings,
+      command,
+    );
+
+    expect(picked).toMatchObject({
+      kind: 'picked',
+      settings: {
+        ruleSettings: {
+          suggest: { approvals: 5, windowDays: 20, quietDays: 40 },
+          maxMandateHours: 48,
+          laterTimes: { afterMinutes: 90, eveningAt: '19:30', morningAt: '07:15' },
+          lapseDays: { action: 4, skill: 10, ruleChange: 11, prompt: 12 },
+        },
+      },
+    });
+  },
+);
 
 test.each([
   ['no data path', { NIXIE_ROOT_KEY_PATH: '/keys/root.key' }],
@@ -35,6 +73,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -66,6 +105,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -93,6 +133,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -140,6 +181,19 @@ test('it starts with the second currency and where its rate comes from', () => {
   });
 });
 
+test('it starts with how many minutes one passkey tap covers', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_PASSKEY_WINDOW_MINUTES: '3',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { passkeyWindowMinutes: 3 } });
+});
+
 test('it starts with the files folder set, so the files keep their bytes there', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -163,6 +217,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       filesDir: '/data/files',
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -196,6 +251,7 @@ test("it reads what a start's network may reach", () => {
         deniedRanges: ['198.51.100.0/24'],
         localOrigins: ['http://localhost:11434'],
       },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -223,10 +279,49 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
   });
 });
+
+test("it passes the notebook's limits on to a start", () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTEBOOK_MAX_NOTES: '400',
+      NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { maxNotes: 400, noteChars: 20_000 },
+  });
+});
+
+test.each([
+  { command: 'start', expected: 5 },
+  { command: 'install', expected: undefined },
+] as const)(
+  'it picks the least time between two times of a reminder as $expected on $command',
+  (row) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: '/data/nixie.db',
+        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+        NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
+      }).settings,
+      row.command,
+    );
+
+    invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
+
+    expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
+  },
+);
 
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(
@@ -294,6 +389,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -374,6 +470,7 @@ test('it installs with model and serve settings set, since install runs and serv
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -435,6 +532,7 @@ test.each([
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });
@@ -478,6 +576,7 @@ test('it installs with a code image and no model, since install reads neither', 
       filesDir: null,
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
+      ruleSettings: RULE_SETTINGS,
     },
   });
 });

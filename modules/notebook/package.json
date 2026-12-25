@@ -2,14 +2,19 @@
   "name": "@heynixie/notebook",
   "version": "0.0.0",
   "private": true,
-  "description": "the assistant's notebook: notes, versions, links, privacy and forgetting",
+  "description": "the assistant's notebook: notes, checklists, versions, links, privacy and forgetting",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./import": "./src/import/index.ts"
   },
   "dependencies": {
+    "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/search": "workspace:*",
+    "@heynixie/text-edit": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "@heynixie/versions": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",

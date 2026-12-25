@@ -1,9 +1,8 @@
 import type { Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
-import type { VersionedCore } from '@heynixie/versions';
 import type { z } from 'zod';
-import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
-import type { RuleBody } from '../types.ts';
+import type { RuleItems } from '../change/create-rule-items.ts';
+import type { RulesScope } from '../schema/rules-tables.ts';
 import {
   endMandateInputSchema,
   endMandateOutputSchema,
@@ -13,10 +12,7 @@ import type { MandateRow, Mandates } from './create-mandates.ts';
 import { parseRuleIDs } from './parse-rule-ids.ts';
 
 export interface EndMandateDeps {
-  readonly items: Pick<
-    VersionedCore<'rules', 'rule', RulesTables, RuleBody, never>,
-    'list' | 'retire'
-  >;
+  readonly items: Pick<RuleItems, 'list' | 'retire'>;
   readonly writeEnded: Mandates['writeEnded'];
 }
 
