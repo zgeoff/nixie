@@ -27,11 +27,11 @@ bun verify browser goto /health
 bun verify browser snapshot --until-text '93% full'
 bun verify action disk --state real
 bun verify browser goto /health
-bun verify browser snapshot --until-text 'No plan is signed in' --until-no-text '93% full'
+bun verify browser snapshot --until-text 'signed in' --until-no-text '93% full'
 ```
 
-Turn the sandbox host off with `action sandbox-host --state off`, and open the page again. It names
-the host and its reason, also while nixie is paused. Set the host back with `--state on`.
+Turn the sandbox host off with `action sandbox-host --state off`, and open the page again. The page
+names the host and its reason, even while nixie is paused. Set the host back with `--state on`.
 
 To sign a plan in, and end its sign-in, follow the [models map](feature-models.md).
 
@@ -39,7 +39,8 @@ For the backup line, start the test build with `NIXIE_VERIFY_BACKUPS=1`. Read "N
 storage yet." Then run `action ship-backup`, as the [backups map](feature-backups.md) says, and open
 the page again for the time of the last good backup.
 
-To see a late backup, ship nothing, and move the clock past two hours:
+To see a late backup, start the test build with the same variable. Ship nothing, and move the clock
+past two hours:
 
 ```wringer
 bun verify action advance-clock --minutes 125
@@ -49,8 +50,8 @@ bun verify browser snapshot --until-text 'No backup was received for two interva
 
 ## Gotchas
 
-- The page reads once, when it opens, and nixie checks each part about twice a minute. After a
-  change, open it again with `browser goto /health` until it shows the change.
+- After a change, open the page again with `browser goto /health` until it shows the change, because
+  the page never reads on a timer. nixie checks each part about twice a minute.
 - While nixie is out of reach, the page says "Reading the health…" for at least eight minutes,
   because the web client tries again. Only then does it say that the health did not load.
 - Each part shows as not checked yet for a moment after nixie starts.

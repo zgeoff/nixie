@@ -121,12 +121,12 @@ again."
 
 ## How it's built
 
-The feature is built, with its tests. The tests of the plan line and the backup line port
-`apps/web/src/admin/format-health.test.ts` from v1, each beside the check that writes the line.
+The feature is built, with its tests. v1's `apps/web/src/admin/format-health.test.ts` is ported as
+the tests of the plan line and the backup line, each beside the check that writes the line.
 
 An action of `bun verify` makes nixie read its disk as 93% full, with no real disk filled. A test
-build with backups on ships a backup only when a check asks for it, so a backup is late once the
-clock moves.
+build with backups on ships a backup only when `bun verify` asks for it. To make a backup late,
+`bun verify` ships nothing and moves the clock.
 
 These `bun verify` journeys prove it:
 
