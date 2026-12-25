@@ -19,7 +19,7 @@ import type { FailedRow } from './run-each.ts';
 import type { MemoryRow, MemorySubject } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
-export type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
+type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
 
 export interface MemoryBulkActionsProps {
   // the ticked rows
