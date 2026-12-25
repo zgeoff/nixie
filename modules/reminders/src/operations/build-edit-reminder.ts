@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { InvalidInput, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import { formatSchedule } from '@heynixie/timers';
 import type { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { editReminderInput } from '../inputs/edit-reminder-input.ts';
@@ -162,17 +163,26 @@ async function readEditedFields(
 
   const zone = await ports.readZone(tx.wired);
 
-  const [keptAtMs = null] =
-    input.when === undefined
+  const [nextAtMs = null] =
+    input.when === undefined || isSameRepeat(before.when, input.when)
       ? await ports.timers.readNext(tx.wired, input.reminderID, 1)
       : [pickFirstTime(input.when, tx.nowMs, zone)];
 
   return buildContentFields(mergeEdit(before, input), {
     zone,
     nowMs: tx.nowMs,
-    nextAtMs: keptAtMs,
+    nextAtMs,
     edited: (['name', 'note', 'when'] as const).filter((name) => input[name] !== undefined),
   });
+}
+
+// The timers keep a skip and a snooze when the same schedule is set again.
+function isSameRepeat(before: ReminderWhen, after: ReminderWhen): boolean {
+  return (
+    'schedule' in before &&
+    'schedule' in after &&
+    formatSchedule(before.schedule) === formatSchedule(after.schedule)
+  );
 }
 
 interface MovedTime {

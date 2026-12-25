@@ -15,7 +15,7 @@ export async function readReminderFields(
   const row = await readReminderRow(tx, reminderID);
 
   if (row === undefined) {
-    return [{ label: 'Reminder', value: 'gone, or not yours to see' }];
+    return [{ label: 'Reminder', value: 'gone' }];
   }
 
   const content = await readReminderContent(tx, row);

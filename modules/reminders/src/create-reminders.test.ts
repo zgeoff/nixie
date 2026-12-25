@@ -1284,6 +1284,31 @@ test('it shows the reminder as an edit would leave it, and lets only what the ed
   ]);
 });
 
+test('it shows the time after a skip on the card of an edit that passes the same schedule again', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.owner.act('reminders.skip', { reminderID });
+
+  ctx.hold('reminders.edit');
+
+  await ctx.helper.actByName('reminders.edit', {
+    reminderID,
+    when: { schedule: { repeat: { frequency: 'daily', interval: 1, at: ['09:00'] } } },
+  });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards.map((card) => card.description?.fields.at(-1))).toStrictEqual([
+    { label: 'Next time', value: 'Fri 18 Dec, 09:00, Sydney' },
+  ]);
+});
+
 test.each([
   ['reminders.skip', {}, '2026-12-16T22:00:00Z'],
   ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }, '2026-12-16T22:00:00Z'],
@@ -1361,7 +1386,7 @@ test('it describes a reminder it cannot find as gone', async () => {
 
   expect(description).toStrictEqual({
     sentence: 'Cancel a reminder',
-    fields: [{ label: 'Reminder', value: 'gone, or not yours to see' }],
+    fields: [{ label: 'Reminder', value: 'gone' }],
   });
 });
 

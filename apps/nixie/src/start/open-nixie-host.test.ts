@@ -182,7 +182,7 @@ test.each([
     'reminder',
     {
       sentence: 'Forget a reminder',
-      fields: [{ label: 'Reminder', value: 'gone, or not yours to see' }],
+      fields: [{ label: 'Reminder', value: 'gone' }],
     },
   ],
   ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
@@ -239,7 +239,7 @@ test.each([
     'reminder',
     {
       sentence: 'Forget a reminder',
-      fields: [{ label: 'Reminder', value: 'gone, or not yours to see' }],
+      fields: [{ label: 'Reminder', value: 'gone' }],
     },
   ],
   ['note', { sentence: "Forget a note you can't read: it is private, or gone", fields: [] }],
