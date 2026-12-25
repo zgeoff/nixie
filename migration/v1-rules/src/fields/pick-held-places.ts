@@ -49,6 +49,6 @@ function findHost(entry: string): string | null {
   const host = URL.parse(url)?.hostname ?? '';
   const site = host.replace(/\.$/u, '');
 
-  // v1 read www.localhost as localhost, and www.com as itself
+  // v1 read www.localhost as localhost and www.com as itself, so neither names one site for sure
   return site === '' || /^www\.[^.]+$/u.test(site) ? null : site.replace(/^www\./u, '');
 }
