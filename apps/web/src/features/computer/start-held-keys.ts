@@ -58,7 +58,13 @@ export function startHeldKeys(target: HTMLElement): HeldKeys {
   target.addEventListener('keyup', hearKeyUp, options);
 
   // The release of a key goes to whatever has the keyboard by then.
-  target.addEventListener('focusout', lift, options);
+  target.addEventListener(
+    'focusout',
+    () => {
+      lift();
+    },
+    options,
+  );
 
   return {
     lift,
