@@ -44,7 +44,8 @@ test.each<[string, RuleMatch, Price, Partial<RuledAction['impact']>]>([
   ['a price over over', 'match', { over: 100 }, { price: 150 }],
   ['a price equal to over', 'miss', { over: 100 }, { price: 100 }],
   ['a price between over and atMost', 'match', { over: 10, atMost: 30 }, { price: 20 }],
-  ['a price with no rate', 'miss', { atMost: 30 }, { price: null }],
+  ['an unknown price', 'miss', { atMost: 30 }, { price: null }],
+  ['a free action', 'match', { atMost: 30 }, { price: 0 }],
   ['an action with no price', 'miss', { atMost: 30 }, {}],
 ])('#matchRule reads %s as a %s', (_title, result, price, impact) => {
   const ctx = setupTest();
@@ -52,6 +53,38 @@ test.each<[string, RuleMatch, Price, Partial<RuledAction['impact']>]>([
 
   expect(ctx.match(rule, impact)).toBe(result);
 });
+
+test.each<[RuleBody['ruling'], RuleMatch, Price]>([
+  ['allow', 'miss', { over: 50 }],
+  ['ask', 'match', { over: 50 }],
+  ['ask', 'match', { atMost: 50 }],
+  ['deny', 'match', { over: 50 }],
+  ['deny', 'match', { atMost: 50 }],
+])('#matchRule reads an unknown price under an %s rule as a %s of %o', (ruling, result, price) => {
+  const ctx = setupTest();
+  const rule: RuleBody = { name: 'payments', ruling, impact: { price } };
+
+  expect(ctx.match(rule, { price: null })).toBe(result);
+});
+
+test.each<[RuleBody['ruling'], RuleMatch]>([
+  ['allow', 'miss'],
+  ['ask', 'match'],
+  ['deny', 'match'],
+])(
+  '#matchRule reads an unknown price under an %s rule that spares a price as a %s',
+  (ruling, result) => {
+    const ctx = setupTest();
+
+    const rule: RuleBody = {
+      name: 'payments',
+      ruling,
+      except: [{ impact: { price: { over: 50 } } }],
+    };
+
+    expect(ctx.match(rule, { price: null })).toBe(result);
+  },
+);
 
 interface UsesRow {
   readonly title: string;

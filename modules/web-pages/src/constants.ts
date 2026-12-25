@@ -2,12 +2,10 @@ import type { WebSettings } from './types.ts';
 
 export const PAGE_SUBJECT_TYPE = 'web.page';
 export const LINKS_SUBJECT_TYPE = 'web.links';
-export const SEARCH_SUBJECT_TYPE = 'web.search';
 
 export const WEB_KINDS = {
   fetched: 'web.fetched',
   linked: 'web.linked',
-  searched: 'web.searched',
 } as const;
 
 const MIB = 1024 * 1024;
@@ -26,7 +24,6 @@ export const DEFAULT_WEB_SETTINGS: WebSettings = {
   mostPauseMs: 5 * 60_000,
   pauseWaitMs: 5000,
   typedAddressCovers: 'redirects',
-  searchesADay: 200,
 };
 
 // How many times one fetch or one search is sent.

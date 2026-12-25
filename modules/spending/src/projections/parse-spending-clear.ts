@@ -9,7 +9,9 @@ const charged = z.object({
 
   // In the user's zone, as the charge was made.
   date: z.iso.date(),
-  micros: z.int().positive(),
+
+  // null for an unknown price.
+  micros: z.int().nonnegative().nullable(),
 });
 
 const credited = z.object({ tool: z.string(), key: z.string() });

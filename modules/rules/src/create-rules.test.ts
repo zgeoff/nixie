@@ -2139,7 +2139,7 @@ test.each([
   },
 );
 
-test('it asks about a payment with no rate under a rule that allows every payment, and offers no rule', async () => {
+test('it lets a payment with an unknown price through under a rule that allows every payment', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('rules.change', {
@@ -2152,19 +2152,88 @@ test('it asks about a payment with no rate under a rule that allows every paymen
   const result = await ctx.assistant.act('wallet.pay', { page, card });
 
   expect(result).toStrictEqual({
+    kind: 'sending',
+    actionID: expect.any(String),
+    sendID: expect.any(String),
+    sources: [],
+  });
+});
+
+test('it asks about a payment with an unknown price under a rule that asks above 50 dollars', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'any payment', ruling: 'allow', effects: ['wallet.pay'] },
+  });
+
+  await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'big payments',
+      ruling: 'ask',
+      effects: ['wallet.pay'],
+      impact: { price: { over: 50 } },
+    },
+  });
+
+  const card = await ctx.addCard();
+  const page = await ctx.addPage('5.00', 'XTS');
+  const result = await ctx.assistant.act('wallet.pay', { page, card });
+
+  expect(result).toStrictEqual({
     kind: 'asked',
     actionID: expect.any(String),
     questionID: expect.any(String),
     shortID: expect.any(String),
     reason: {
-      text: 'nixie has no exchange rate today, so it does not know what it costs',
-      credits: [],
-      detail: { answerTakes: 'none' },
+      text: 'the rule big payments asks before wallet.pay',
+      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      detail: {
+        answerTakes: 'none',
+        held: { by: 'ask-rule', rule: 'big payments', effects: ['wallet.pay'] },
+      },
     },
   });
 });
 
-test('it refuses a payment with no rate that a deny rule matches', async () => {
+test('it offers a rule with no price for a payment with an unknown price', async () => {
+  const ctx = await setupTest();
+  const card = await ctx.addCard();
+  const shortID = await ctx.readCardShortID(card);
+  const page = await ctx.addPage('5.00', 'XTS');
+  const result = await ctx.assistant.act('wallet.pay', { page, card });
+
+  expect(result).toStrictEqual({
+    kind: 'asked',
+    actionID: expect.any(String),
+    questionID: expect.any(String),
+    shortID: expect.any(String),
+    reason: {
+      text: 'no rule allows wallet.pay',
+      credits: [],
+      detail: {
+        answerTakes: 'none',
+        held: { by: 'no-rule', effects: ['wallet.pay'] },
+        always: {
+          name: 'always wallet.pay',
+          ruling: 'allow',
+          effects: ['wallet.pay'],
+          actors: ['assistant'],
+          checks: [
+            { arg: 'page', op: 'eq', value: page },
+            { arg: 'card', op: 'eq', value: card },
+          ],
+          uses: [{ type: 'wallet.card', in: [shortID] }],
+          impact: { destinations: [{ kind: 'host', in: ['seeds.example'] }] },
+        },
+        alwaysWords: expect.stringMatching(/^(?!.*it costs)/su),
+      },
+    },
+  });
+});
+
+test('it refuses a payment with an unknown price that a deny rule matches', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('rules.change', {
@@ -2370,18 +2439,10 @@ test.each<{
     },
   },
   {
-    title: 'no known rate',
+    title: 'an unknown price',
     price: null,
-    current: {
-      kind: 'ask',
-      text: 'nixie has no exchange rate today, so it does not know what it costs',
-      credits: [],
-    },
-    draft: {
-      kind: 'ask',
-      text: 'nixie has no exchange rate today, so it does not know what it costs',
-      credits: [],
-    },
+    current: { kind: 'ask', text: 'no rule allows wallet.pay', credits: [] },
+    draft: { kind: 'ask', text: 'no rule allows wallet.pay', credits: [] },
   },
 ])('it tests a draft with a price limit on a payment of $title', async (row) => {
   const ctx = await setupTest();
@@ -2429,7 +2490,7 @@ test.each<{
   });
 });
 
-test('it tests a payment with no known rate as asking, under a draft that allows every payment', async () => {
+test('it tests a payment with an unknown price as allowed, under a draft that allows every payment', async () => {
   const ctx = await setupTest();
 
   const tested = await ctx.owner.act('rules.test', {
@@ -2452,9 +2513,9 @@ test('it tests a payment with no known rate as asking, under a draft that allows
   invariant(tested.kind === 'done', `the test ended ${tested.kind}`);
 
   expect(tested.value.draft).toStrictEqual({
-    kind: 'ask',
-    text: 'nixie has no exchange rate today, so it does not know what it costs',
-    credits: [],
+    kind: 'allow',
+    text: 'the rule every payment allows wallet.pay',
+    credits: [{ rule: 'draft', version: 1, isDraft: true }],
     words: { words: '**Allow** `wallet.pay`.' },
   });
 });

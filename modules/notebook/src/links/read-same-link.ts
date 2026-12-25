@@ -1,12 +1,12 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { UnlinkInput } from '../inputs/link-input.ts';
+import type { LinkInput } from '../inputs/link-input.ts';
 import { readLinksFrom } from '../reads/read-links.ts';
 import type { LinksTable, NotebookScope } from '../types.ts';
 
 // The link with the same ends, item and type, or undefined.
 export async function readSameLink(
   tx: ReadTx<NotebookScope>,
-  input: UnlinkInput,
+  input: LinkInput,
 ): Promise<LinksTable | undefined> {
   const links = await readLinksFrom(tx, input.fromNoteID);
 

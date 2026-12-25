@@ -24,6 +24,9 @@ export interface LinkedRecord {
 
   // the page that shows it, or left out for a kind with no page
   readonly to?: string;
+
+  // the search that opens one record on that page, or left out for a page that opens none
+  readonly buildSearch?: (id: string) => Readonly<Record<string, string>>;
 }
 
 export type ReadNote = Extract<OutputOf<'notebook.read'>, { kind: 'note' }>;

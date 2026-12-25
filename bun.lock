@@ -745,7 +745,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/v1-import": "workspace:*",
-        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -1224,7 +1223,6 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
-        "@heynixie/settings": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
