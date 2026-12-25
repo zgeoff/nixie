@@ -10,6 +10,7 @@ import type { StoredBody } from '../../items/build-memory-items.ts';
 import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -117,6 +118,12 @@ async function readUndoOptions(
   const item = target.found.item;
   const byOwner = parts.isOwner(tx.action.actor);
 
+  const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [item.body.subject]);
+
+  if (ownNotes !== null) {
+    return { kind: 'refused', refusal: ownNotes };
+  }
+
   const stateFacts = {
     shortID: item.shortID,
     state: item.state,
@@ -193,6 +200,12 @@ async function readEditUndoOptions(
         message: `item ${item.shortID} no longer holds the version before the edit`,
       },
     };
+  }
+
+  const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [earlier.item.body.subject]);
+
+  if (ownNotes !== null) {
+    return { kind: 'refused', refusal: ownNotes };
   }
 
   const refusal =

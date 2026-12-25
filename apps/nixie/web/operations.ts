@@ -2648,7 +2648,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2680,7 +2681,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2751,7 +2753,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2860,7 +2863,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2893,7 +2897,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2926,7 +2931,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };
@@ -2957,7 +2963,8 @@ declare module '@heynixie/contract' {
           | 'NOT_ACTIVE'
           | 'NOT_RETIRED'
           | 'UNCHANGED'
-          | 'DAMAGED';
+          | 'DAMAGED'
+          | 'OWN_NOTES_NOT_ALLOWED';
         readonly message: string;
       };
     };

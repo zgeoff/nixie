@@ -1,4 +1,4 @@
-import type { Actor, SubjectID } from '@heynixie/kernel';
+import type { Actor, SubjectID, WiredRead } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
 import type { VersionsTables } from '@heynixie/versions';
 
@@ -53,6 +53,9 @@ export interface MemoryOptions {
   // The user's configured name.
   readonly ownerName: string;
   readonly pinnedCoreTokens?: number;
+
+  // Whether a thread may write the assistant's notes about itself. Left out: no thread may.
+  readonly readOwnNotesGrant?: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 type RefusalCode =
@@ -66,7 +69,8 @@ type RefusalCode =
   | 'NOT_ACTIVE'
   | 'NOT_RETIRED'
   | 'UNCHANGED'
-  | 'DAMAGED';
+  | 'DAMAGED'
+  | 'OWN_NOTES_NOT_ALLOWED';
 
 export interface MemoryRefusal {
   readonly code: RefusalCode;

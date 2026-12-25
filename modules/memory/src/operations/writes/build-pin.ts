@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { Versioned } from '@heynixie/versions';
 import type { z } from 'zod';
 import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
@@ -8,6 +8,7 @@ import type { PinInput } from '../../inputs/item-version-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -28,7 +29,7 @@ export function buildPin(
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
     check: async (input, tx) => {
-      const found = await readPinnable(tx, parts, input);
+      const found = await readPinnable(tx, parts, input, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -42,7 +43,7 @@ export function buildPin(
     }),
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readPinnable(tx, parts, input);
+      const found = await readPinnable(tx, parts, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;
@@ -75,6 +76,7 @@ async function readPinnable(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: PinInput,
+  action: ActionOrigin,
 ): Promise<Pinnable> {
   const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
@@ -103,6 +105,12 @@ async function readPinnable(
       code: 'UNCHANGED',
       message: `Item ${item.shortID} is ${input.isPinned ? 'pinned already' : 'not pinned'}, so nothing changed.`,
     });
+  }
+
+  const ownNotes = await readOwnNotesRefusal(tx, parts, action, [item.body.subject]);
+
+  if (ownNotes !== null) {
+    return refuse(ownNotes);
   }
 
   const refusal = input.isPinned

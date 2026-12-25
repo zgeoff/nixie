@@ -32,11 +32,10 @@ export function memory(options: MemoryOptions) {
   });
 
   const parts: MemoryParts = {
+    ...options,
     items,
     search: kit.uses.search,
     phrases: kit.uses.phrases,
-    isOwner: options.isOwner,
-    ownerName: options.ownerName,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
   };
 

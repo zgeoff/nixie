@@ -900,6 +900,7 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",

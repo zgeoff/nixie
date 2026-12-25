@@ -21,6 +21,7 @@ export const memoryRefusal = z.object({
     'NOT_RETIRED',
     'UNCHANGED',
     'DAMAGED',
+    'OWN_NOTES_NOT_ALLOWED',
   ]),
   message: z.string(),
 });

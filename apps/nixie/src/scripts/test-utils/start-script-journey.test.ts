@@ -589,6 +589,25 @@ test("it reads the task's own thread when a script that a task started leaves ou
   }).toStrictEqual({ isOwn: true, isConversation: false });
 });
 
+test('it refuses a script of a task without ownNotes a fact about the assistant', async () => {
+  const code = "return nixie.memory.remember({ text: 'I answer too long', subject: 'self' })";
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'Done.' },
+  ]);
+
+  await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
+
+  const read = await ctx.waitForResult(2);
+  const recalled = await ctx.act('memory.recall', {});
+
+  expect({ read, recalled }).toStrictEqual({
+    read: expect.stringContaining('This task may not write notes about'),
+    recalled: expect.objectContaining({ items: [] }),
+  });
+});
+
 test('it lists what waits for you on the conversation and on its tasks, for a script that the conversation started', async () => {
   const ctx = await setupTest([
     { toolUses: [{ name: 'notebook_write', input: { title: 'Peas', body: 'In May.' } }] },

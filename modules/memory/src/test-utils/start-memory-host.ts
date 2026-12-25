@@ -1,6 +1,10 @@
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
-import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  capabilityAllExcept,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
@@ -10,6 +14,15 @@ import { buildWordIndex } from './build-word-index.ts';
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+const THREAD_REACH = [
+  'memory.remember',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.undo',
+] as const;
 
 export interface MemoryHostOptions {
   readonly startMs?: number;
@@ -21,6 +34,13 @@ export interface MemoryHostOptions {
   // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
   readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
+
+  // whether a thread may write the assistant's notes about itself, asked at each write. Left out:
+  // every thread may.
+  readonly readOwnNotesGrant?: (threadID: string) => boolean;
+
+  // memory gets no port that says which tasks may write those notes
+  readonly omitsOwnNotesPort?: true;
 
   // the policy asks the owner before each change the assistant makes
   readonly asksBeforeAssistantChanges?: true;
@@ -50,6 +70,13 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     reported,
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
+
+    // The assistant at work on a thread, which its changes then name. A script's own thread comes
+    // before the one that asks.
+    inThread: (...threadIDs: readonly string[]) =>
+      host.host.capability(ASSISTANT, THREAD_REACH, {
+        cause: threadIDs.map((id) => ({ type: 'threads.thread', id })),
+      }),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
         const subject = tx.newSubject('letters.letter');
@@ -133,6 +160,12 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     ...(options.pinnedCoreTokens === undefined
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),
+    ...(options.omitsOwnNotesPort === true
+      ? {}
+      : {
+          readOwnNotesGrant: (_wired, threadID) =>
+            Promise.resolve(options.readOwnNotesGrant?.(threadID) ?? true),
+        }),
   });
 
   const letters = buildLetters();
@@ -141,7 +174,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     memory: feature,
     letters,
     features: [feature, letters] as const,
-    services: [searching] as const,
+    services: [searching, buildSubjectsService('threads', ['thread'])] as const,
   };
 }
 

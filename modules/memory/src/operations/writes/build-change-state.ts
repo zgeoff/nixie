@@ -10,6 +10,7 @@ import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import type { StateChange } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -56,7 +57,13 @@ export function buildChangeState(
     check: async (input, tx) => {
       const found = await readChangeable(tx, parts, change, input);
 
-      return found.kind === 'refused' ? found : undefined;
+      if (found.kind === 'refused') {
+        return found;
+      }
+
+      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [found.item.body.subject]);
+
+      return ownNotes === null ? undefined : refuse(ownNotes);
     },
     impact: (input) => ({
       ...CHANGES_MEMORY,
@@ -83,6 +90,13 @@ export function buildChangeState(
       }
 
       const item = found.item;
+
+      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [item.body.subject]);
+
+      if (ownNotes !== null) {
+        return refuse(ownNotes);
+      }
+
       const options = buildChangeOptions(parts.isOwner(tx.action.actor));
 
       const result =

@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { rememberInput } from '../../inputs/remember-input.ts';
@@ -7,6 +7,7 @@ import type { RememberInput } from '../../inputs/remember-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
+import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
@@ -39,7 +40,7 @@ export function buildRemember(
     describeRefusal: describeMemoryRefusal,
     content: ['text', 'gist', 'topic', 'triggers'],
     check: async (input, tx) => {
-      const refusal = await readRememberRefusal(tx, parts, input);
+      const refusal = await readRememberRefusal(tx, parts, input, tx.action);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -55,7 +56,7 @@ export function buildRemember(
       const byOwner = parts.isOwner(tx.action.actor);
       const isPinned = input.isPinned === true;
 
-      const refusal = await readRememberRefusal(tx, parts, input);
+      const refusal = await readRememberRefusal(tx, parts, input, tx.action);
 
       if (refusal !== null) {
         return refuse(refusal);
@@ -75,18 +76,24 @@ export function buildRemember(
   };
 }
 
-function readRememberRefusal(
+async function readRememberRefusal(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: RememberInput,
+  action: ActionOrigin,
 ): Promise<MemoryRefusal | null> {
   const body = buildRememberBody(input);
 
-  return readContentRefusal(tx, parts.items, {
-    body,
-    sources: body.sources,
-    core: input.isPinned === true ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
-  });
+  const ownNotes = await readOwnNotesRefusal(tx, parts, action, [body.subject]);
+
+  return (
+    ownNotes ??
+    readContentRefusal(tx, parts.items, {
+      body,
+      sources: body.sources,
+      core: input.isPinned === true ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
+    })
+  );
 }
 
 function buildRememberBody(input: RememberInput): StoredBody {
