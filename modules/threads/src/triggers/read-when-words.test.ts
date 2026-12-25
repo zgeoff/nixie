@@ -100,14 +100,14 @@ test.each([
     words: 'frogs at the East pond (Australia/Sydney)',
   },
   {
-    name: 'the description when the feature has no words for the match',
+    name: 'null when the feature has no words for the match',
     when: { on: 'pond.frogs', match: {} },
-    words: 'Frogs come.',
+    words: null,
   },
   {
-    name: 'the description when the feature words none of its triggers',
+    name: 'null when the feature words none of its triggers',
     when: { on: 'letters.arrived', match: { sender: 'robin' } },
-    words: 'A letter arrives.',
+    words: null,
   },
   {
     name: 'null when the match no longer fits the trigger',

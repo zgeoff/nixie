@@ -3,8 +3,8 @@ import type { ThreadsScope, When } from '../types.ts';
 import { toOfferedName } from './to-offered-name.ts';
 import type { TriggerDeps } from './types.ts';
 
-// What someone waits for, in the words of the feature that offers the trigger, asked as that feature,
-// or else the trigger's description. null while nothing offers it, or once the match no longer fits.
+// What someone waits for, in the words of the feature that offers the trigger, asked as that feature.
+// null while nothing offers it, once the match no longer fits, or when the feature has no words for it.
 export async function readWhenWords(
   tx: ReadTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
@@ -26,5 +26,5 @@ export async function readWhenWords(
     zone,
   );
 
-  return words ?? offer.trigger.description;
+  return words ?? null;
 }

@@ -142,7 +142,7 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
 
   // What a wait asks for, in words the user reads, such as "every Monday at 09:00". zone is the
-  // user's IANA zone. Left out, or null, the trigger's description stands for it.
+  // user's IANA zone. Left out, or null, the feature has no words for it.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 
@@ -380,8 +380,8 @@ export interface Waits {
   readonly pickTooLateAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
 
-  // What someone waits for, in words the user reads, or null while nothing offers the trigger, or
-  // once the match no longer fits it.
+  // What someone waits for, in words the user reads. null while nothing offers the trigger, once the
+  // match no longer fits it, or when the feature that offers it has no words for the match.
   readonly describe: (wired: WiredRead, when: When) => Promise<string | null>;
 
   // null for no wait under the key, one past its end, or one whose match was forgotten.
