@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { standInAccounts } from './constants.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -70,6 +71,46 @@ const webFetchSchema = z.strictObject({
   lastPage: z.boolean().optional(),
   find: z.string().min(1).optional(),
   part: z.int().positive().optional(),
+});
+
+const createdEventSchema = z.strictObject({
+  title: z.string().min(1),
+
+  // each a time with its offset, or a date for a whole day
+  start: z.string().min(1),
+  end: z.string().min(1),
+  guests: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const sentMailSchema = z.strictObject({
+  account: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  hasHTML: z.boolean(),
+  isReply: z.boolean(),
+});
+
+const eventEmailSchema = z.strictObject({ to: z.string(), about: z.string() });
+
+const writtenEventSchema = z.strictObject({
+  account: z.string(),
+  title: z.string(),
+  start: z.string(),
+  end: z.string(),
+  status: z.string(),
+  guests: z.array(z.string()),
+
+  // the mails that Google sent about the event
+  emails: z.array(eventEmailSchema),
+});
+
+const driveFileSchema = z.strictObject({
+  account: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  text: z.string(),
+  isInTrash: z.boolean(),
 });
 
 export const controlRoutes = {
@@ -179,6 +220,31 @@ export const controlRoutes = {
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // the sender that the model waits for in the connected Google account's mail, as an address or
+      // `@domain`
+      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+
+      // the model searches that account's mail, and answers the newest mail it finds with this text
+      gmailReply: z
+        .strictObject({
+          query: z.string().min(1),
+          text: z.string().min(1),
+
+          // the same words as HTML
+          html: z.string().min(1).optional(),
+        })
+        .optional(),
+
+      // an event the model puts in that account's calendar, and a file it makes in its Drive
+      calendarCreate: createdEventSchema.optional(),
+      driveCreate: z
+        .strictObject({
+          name: z.string().min(1),
+          text: z.string().min(1),
+          as: z.enum(['google_doc', 'text']).default('text'),
+        })
+        .optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
@@ -201,6 +267,31 @@ export const controlRoutes = {
     path: '/control/update-plan-sign-in',
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+  },
+  deliverGmail: {
+    path: '/control/deliver-gmail',
+    input: z.strictObject({
+      from: z.string().min(1),
+      subject: z.string().min(1),
+      text: z.string().min(1).default('The note says no more than its subject.'),
+      account: z.string().min(1).default(standInAccounts[0].address),
+    }),
+    output: z.strictObject({ account: z.string() }),
+  },
+  gmailSent: {
+    path: '/control/gmail-sent',
+    input: z.strictObject({}),
+    output: z.strictObject({ sent: z.array(sentMailSchema) }),
+  },
+  calendarWritten: {
+    path: '/control/calendar-written',
+    input: z.strictObject({}),
+    output: z.strictObject({ events: z.array(writtenEventSchema) }),
+  },
+  driveFiles: {
+    path: '/control/drive-files',
+    input: z.strictObject({}),
+    output: z.strictObject({ files: z.array(driveFileSchema) }),
   },
   modelReceived: {
     path: '/control/model-received',

@@ -37,6 +37,9 @@ interface Grant extends Consent {
 type SilentWhen = 'after' | 'before';
 
 export interface StandInGoogle {
+  // Where it listens. Each real address is a path of this one.
+  readonly url: string;
+
   // The way out to the stand-in, which holds each request to its pass and follows no redirect.
   readonly network: PassNetwork & { readonly localOrigins: ReadonlySet<string> };
 
@@ -290,6 +293,7 @@ export function startStandInGoogle(): StandInGoogle {
   };
 
   return {
+    url: site.url.href,
     network: {
       localOrigins: new Set(),
       fetch: async (pass, url, init = {}) => {

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./import": "./src/import/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    "./test-utils": "./src/test-utils/index.ts",
+    "./test-utils/stand-in-google": "./src/test-utils/start-stand-in-google.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
