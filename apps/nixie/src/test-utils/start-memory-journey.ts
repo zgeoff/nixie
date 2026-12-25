@@ -5,6 +5,8 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
+import type { HeldHost } from '../loop/test-utils/make-stop-host.ts';
 import { openNixieHost } from '../start/open-nixie-host.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -33,13 +35,11 @@ export async function startMemoryJourney(
 ): Promise<MemoryJourney> {
   const rootKey = await readFile(store.rootKeyPath);
 
-  const held: { nixie: NixieHost | null } = { nixie: null };
+  const held: HeldHost = { nixie: null };
 
   // Registered before a store opens: cleanups run in the order they were registered, and the host
   // needs its store to stop.
-  onTestFinished(async () => {
-    await held.nixie?.stop({ graceMs: 0 });
-  });
+  onTestFinished(makeStopHost(held));
 
   const open = async (bytes: Uint8Array): Promise<MemoryJourney> => {
     const opened = await createTestStore([], { bytes });
