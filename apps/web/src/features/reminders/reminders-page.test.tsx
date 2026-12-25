@@ -183,6 +183,55 @@ test('it forgets a reminder on the second press, and says when the forget may ha
   });
 });
 
+test("it shows each module's line once a reminder is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'reminders.list': {
+      reminders: [
+        {
+          reminderID: 'reminder-1',
+          name: 'Kiln',
+          note: 'Open the kiln.',
+          timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
+        },
+      ],
+      next: null,
+    },
+    'reminders.forget': { kind: 'forgotten' },
+  });
+
+  const rendered = renderWithRouter(<RemindersPage />, {
+    nixie: stub.nixie,
+    modules: [
+      remindersModule,
+      { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+    ],
+  });
+
+  const ask = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(forget);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it keeps a reminder when you close the question of a forget', async () => {
   const ctx = setupTest([
     {
