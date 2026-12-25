@@ -349,22 +349,6 @@ Setting and ending:
 
 ## Not built yet
 
-- **`formatMatch`**, an optional function on a trigger. It gives what a wait asks for in words a
-  person reads. The threads module owns it.
-
-  ```ts
-  interface Trigger {
-    // …existing members
-    // 'every Monday at 09:00'. zone is the reader's, such as 'Europe/Paris'. Left out, a reader shows
-    // the trigger's description.
-    formatMatch?(match: Match, zone: string): string;
-  }
-  ```
-
-  These features need it: [tasks](../features/tasks.md), [mail](../features/mail.md),
-  [Google](../features/google.md), [texts](../features/texts.md) and
-  [wall screens](../features/wall-screens.md).
-
 - No feature offers `mail.arrived`, `texts.arrived`, `google.mail-arrived` or `screens.changed`.
 - No feature calls `setForAsker` or gives a trigger `readRecent`, so no sent mail waits 7 days for
   its reply, and the two sketches that name mail are examples.
