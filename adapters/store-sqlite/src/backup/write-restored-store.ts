@@ -3,9 +3,9 @@ import { KEY_TABLES } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
-import { formatStoreFiles } from './format-store-files.ts';
 import { isSystemError } from './is-system-error.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
+import { readStoreFiles } from './read-store-files.ts';
 import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
 import { writeLiveKeys } from './write-live-keys.ts';
 import type { LiveKeys } from './write-live-keys.ts';
@@ -98,7 +98,7 @@ async function writeJoinedStore(
       return {
         kind: 'refused',
         reason: joined.reason,
-        detail: formatJoinRefusal(request, storePath, joined),
+        detail: formatJoinRefusal(request, readStoreFiles(request.dataPath, storePath), joined),
       };
     }
 
@@ -143,7 +143,7 @@ type RestoreRefusal = Extract<Awaited<ReturnType<typeof restoreStoreCopy>>, { ki
 
 function formatJoinRefusal(
   request: BackupRestoreRequest,
-  storePath: string,
+  storeFiles: string,
   joined: RestoreRefusal,
 ): string {
   return match(joined.reason)
@@ -155,12 +155,12 @@ function formatJoinRefusal(
     .with(
       'apart-older',
       () =>
-        `the store at ${request.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was. Restore an older backup, or move the store aside first${formatStoreFiles(storePath)}, to restore this one with its own keys, and anything you forgot after the backup comes back`,
+        `the store at ${request.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was. Restore an older backup, or move the store aside first with ${storeFiles}, to restore this one with its own keys, and anything you forgot after the backup comes back`,
     )
     .with(
       'apart-other-line',
       () =>
-        `the backup comes from another line of history than the store at ${request.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first${formatStoreFiles(storePath)}, and anything you forgot after the backup comes back`,
+        `the backup comes from another line of history than the store at ${request.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first with ${storeFiles}, and anything you forgot after the backup comes back`,
     )
     .with(
       'store-exists',

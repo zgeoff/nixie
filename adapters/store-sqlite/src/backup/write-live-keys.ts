@@ -6,8 +6,8 @@ import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
-import { formatStoreFiles } from './format-store-files.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
+import { readStoreFiles } from './read-store-files.ts';
 import { readStoreIssue } from './read-store-issue.ts';
 import type { RefusedRestore, RestoreWork } from './types.ts';
 
@@ -28,11 +28,12 @@ export async function writeLiveKeys(
   const request = work.request;
   const steps = work.steps;
   const lock = work.lock;
+  const storeFiles = readStoreFiles(request.dataPath, lock.realPath);
 
   const issue = await readStoreIssue(lock.realPath, steps.readBytes);
 
   if (issue !== null) {
-    return buildDamageRefusal(request.dataPath, lock.realPath, issue);
+    return buildDamageRefusal(request.dataPath, storeFiles, issue);
   }
 
   const opened = await steps.openStore(request.dataPath, {
@@ -49,7 +50,7 @@ export async function writeLiveKeys(
         detail: `${request.dataPath} has a second hard link`,
       }))
       .with({ kind: 'unreadable', isDamaged: true }, (damaged) =>
-        buildDamageRefusal(request.dataPath, lock.realPath, damaged.reason),
+        buildDamageRefusal(request.dataPath, storeFiles, damaged.reason),
       )
       .with({ kind: 'unreadable' }, (unreadable) => ({
         kind: 'refused' as const,
@@ -85,7 +86,7 @@ export async function writeLiveKeys(
 
     // The open reads only the start of the file, and the copy reads every page.
     if (error instanceof DatabaseError && isDamageError(error)) {
-      return buildDamageRefusal(request.dataPath, lock.realPath, error.message);
+      return buildDamageRefusal(request.dataPath, storeFiles, error.message);
     }
 
     throw error;
@@ -94,11 +95,11 @@ export async function writeLiveKeys(
   }
 }
 
-function buildDamageRefusal(dataPath: string, storePath: string, reason: string): RefusedRestore {
+function buildDamageRefusal(dataPath: string, storeFiles: string, reason: string): RefusedRestore {
   return {
     kind: 'refused',
     reason: 'store-unreadable',
-    detail: `${dataPath}: ${reason}; to restore with the backup's own keys, move the store aside first${formatStoreFiles(storePath)}, and anything you forgot after the backup comes back`,
+    detail: `${dataPath}: ${reason}; to restore with the backup's own keys, move the store aside first with ${storeFiles}, and anything you forgot after the backup comes back`,
   };
 }
 

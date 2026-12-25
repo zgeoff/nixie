@@ -14,6 +14,12 @@ test.each([
   expect(isDamageError(new DatabaseError('the open failed', code))).toBe(isDamage);
 });
 
+test('it reads a schema format that SQLite does not know as a damaged file', () => {
+  const error = new DatabaseError('unsupported file format', 'SQLITE_ERROR');
+
+  expect(isDamageError(error)).toBe(true);
+});
+
 test('it reads an error that SQLite did not give as no damage', () => {
   expect(isDamageError(new Error('the SQLite worker has stopped'))).toBe(false);
 });

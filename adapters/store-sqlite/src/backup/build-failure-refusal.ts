@@ -23,7 +23,8 @@ export function buildFailureRefusal(failed: FailedRestore): RefusedRestore {
     ? `, and the backups that waited in ${String(request.backupDir)} for the backup job may be gone`
     : '';
 
-  const next = isFullError(error) ? 'Make room on the disk' : 'Put that right';
+  const code = 'code' in error ? String(error.code) : '';
+  const next = pickNextStep(code);
 
   return {
     kind: 'refused',
@@ -32,6 +33,13 @@ export function buildFailureRefusal(failed: FailedRestore): RefusedRestore {
   };
 }
 
-function isFullError(error: Error): boolean {
-  return 'code' in error && ['ENOSPC', 'EDQUOT', 'SQLITE_FULL'].includes(String(error.code));
+function pickNextStep(code: string): string {
+  if (['ENOSPC', 'EDQUOT', 'SQLITE_FULL'].includes(code)) {
+    return 'Make room on the disk';
+  }
+
+  // SQLite gives a disk that is full to the last bytes the same code as one that fails.
+  return code.startsWith('SQLITE_IOERR')
+    ? 'Make room on the disk if it is full, and otherwise check the disk'
+    : 'Put that right';
 }

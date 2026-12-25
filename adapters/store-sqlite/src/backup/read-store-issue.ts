@@ -9,7 +9,7 @@ import { isSystemError } from './is-system-error.ts';
 import type { readEveryByte } from './read-every-byte.ts';
 
 // Why the file in place can never give its keys, or null when it may. It changes nothing in the file
-// or beside it, because an open for writing turns an empty file into a new database. It leaves a
+// or its log, because an open for writing turns an empty file into a new database. It leaves a
 // store that this user may not read, or that another program locks, for the open to report.
 export async function readStoreIssue(
   storePath: string,

@@ -205,7 +205,7 @@ async function runRestoreSteps(
     const detail =
       lock.kind === 'locked'
         ? `nixie runs on ${request.dataPath}, or a backup or another restore holds it; stop nixie first`
-        : `${request.dataPath}: ${lock.reason}`;
+        : `${request.dataPath}: ${lock.reason}; nothing was changed. Put that right, such as by making room on a full disk or letting this user write to the store's folder, then run the restore again`;
 
     return { kind: 'refused', reason: `store-${lock.kind}`, detail };
   }
@@ -239,11 +239,12 @@ function readAccessIssue(path: string): string | null {
 
     return null;
   } catch (error) {
-    if (isSystemError(error)) {
-      return error.message;
+    if (!isSystemError(error)) {
+      throw error;
     }
 
-    throw error;
+    // A path through a file leads to no backup, whoever reads it.
+    return 'code' in error && error.code === 'ENOTDIR' ? null : error.message;
   }
 }
 

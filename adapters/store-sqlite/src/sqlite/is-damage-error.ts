@@ -5,6 +5,9 @@ import { DatabaseError } from './database-error.ts';
 export function isDamageError(error: unknown): boolean {
   return (
     error instanceof DatabaseError &&
-    (error.code === 'SQLITE_NOTADB' || error.code?.startsWith('SQLITE_CORRUPT') === true)
+    (error.code === 'SQLITE_NOTADB' ||
+      error.code?.startsWith('SQLITE_CORRUPT') === true ||
+      // SQLite gives a header with an impossible schema format the code of any wrong statement.
+      error.message === 'unsupported file format')
   );
 }

@@ -1682,6 +1682,82 @@ test('it says to make room when the disk is full, and removes the half-made stor
   });
 });
 
+test('it says to make room if the disk is full when SQLite reports only a failed write', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreWith('saved', {
+    restoreCopy: () => Promise.reject(new DatabaseError('disk I/O error', 'SQLITE_IOERR_WRITE')),
+  });
+
+  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused restore-failed: .*: disk I\/O error; the store there stays as it was\. Make room on the disk if it is full, and otherwise check the disk, then run the restore again$/u,
+    ),
+  });
+});
+
+test('it says what to do when the writer lock cannot be taken', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreWith('saved', {
+    openLock: (path) => ({ kind: 'unreadable', path, reason: 'database or disk is full' }),
+  });
+
+  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
+    ended: 'refused',
+    line: `refused store-unreadable: ${ctx.dataPath}: database or disk is full; nothing was changed. Put that right, such as by making room on a full disk or letting this user write to the store's folder, then run the restore again`,
+  });
+});
+
+test('it throws on a wrong statement, which nobody can put right on the disk', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const restoring = ctx.restoreWith('saved', {
+    restoreCopy: () => Promise.reject(new DatabaseError('no such table: sheds', 'SQLITE_ERROR')),
+  });
+
+  await expect(restoring).rejects.toThrow('no such table: sheds');
+});
+
+test('it says that a file named as the backup holds no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restore('saved/keys.db');
+
+  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused no-backup: .* name the folder that nixie backup wrote$/u),
+  });
+});
+
+test('it says to move the link too when the data path is one', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.clearFile('nixie.db');
+  ctx.moveFolder('nixie.db', 'elsewhere.db');
+  ctx.linkFolder('nixie.db', 'elsewhere.db');
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /move the store aside first with the link at .*nixie\.db and every file whose path starts with .*elsewhere\.db, such as .*elsewhere\.db-wal, and/u,
+    ),
+  });
+});
+
 test('it says that the backups for the job may be gone when the last step fails', async () => {
   const ctx = setupTest();
   const shared = ctx.writeSharedFolder();
