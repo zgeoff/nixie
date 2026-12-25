@@ -180,7 +180,7 @@ async function setupTest() {
 
       invariant(file !== undefined, 'the run wrote one file');
 
-      return file;
+      return file.fileID;
     },
   };
 }

@@ -64,7 +64,7 @@ test("it acts a read that a part added with an ID the store gave, after the part
   const story = await writeStory(ctx.story, part, new Map());
 
   expect(story.saved.reads).toStrictEqual([
-    { operation: 'reminders.list', input: {}, output: [] },
+    { operation: 'reminders.list', input: {}, output: { reminders: [], next: null } },
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },

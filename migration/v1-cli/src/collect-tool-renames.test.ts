@@ -22,13 +22,13 @@ test('it names no tool for a v1 tool that v2 dropped, even one with a successor'
   expect(
     collectToolRenames(
       {
-        'reminder.snooze': {
+        'memory.unpin': {
           kind: 'gone',
-          fix: 'this release moves a reminder with reminders.reschedule, so name that',
-          successor: 'reminders.reschedule',
+          fix: 'this release unpins with memory.pin, so name that',
+          successor: 'memory.pin',
         },
       },
-      [{ name: 'reminders_reschedule', operation: 'reminders.reschedule' }],
+      [{ name: 'memory_pin', operation: 'memory.pin' }],
     ),
   ).toStrictEqual({});
 });

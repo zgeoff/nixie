@@ -299,7 +299,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
     const texts = await ctx.readConversation(first.you);
 
     expect(texts.slice(-2)).toStrictEqual([
-      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
       'Noted.',
     ]);
   });
@@ -397,9 +397,9 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
       'Noted.',
       question,
       'The fern is retired.',
@@ -437,7 +437,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
             type: 'tool_use',
             id: 'toolu_reminders',
             name: 'reminders_list',
-            input: { include: 'all' },
+            input: {},
           },
         ],
         stopReason: 'tool_use',
@@ -540,7 +540,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
   const listedTask = z.object({ name: z.string() });
-  const listedReminder = z.object({ text: z.string(), state: z.string() });
+  const listedReminder = z.object({ name: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
   const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
@@ -548,7 +548,11 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const readJSON: unknown = JSON.parse(resultOf('toolu_read') ?? 'null');
   const modelNotes = z.object({ notes: z.array(listedNote) }).parse(notesJSON).notes;
   const modelTasks = z.object({ tasks: z.array(listedTask) }).parse(tasksJSON).tasks;
-  const modelReminders = z.array(listedReminder).parse(remindersJSON);
+
+  const modelReminders = z
+    .object({ reminders: z.array(listedReminder) })
+    .parse(remindersJSON).reminders;
+
   const modelRead = readNote.safeParse(readJSON);
   const modelBody = modelRead.success ? modelRead.data.body : null;
 
@@ -557,7 +561,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   );
 
   const unsent = ['Starter', 'Seeds', 'Dentist'].filter((title) =>
-    model.requests.some((body) => body.includes(`${title}\\n\\n`)),
+    model.requests.some((body) => body.includes(`Name: ${title}`)),
   );
 
   expect({
@@ -568,10 +572,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
         : tasksBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
     modelTasks: modelTasks.map((task) => task.name),
-    modelReminders: modelReminders.map((reminder) => [
-      reminder.text.split('\n')[0],
-      reminder.state,
-    ]),
+    modelReminders: modelReminders.map((reminder) => [reminder.name, reminder.state]),
     modelReadLength: modelBody?.length ?? null,
     isReadAsYouRead: modelBody !== null && modelBody === ownerBody,
     sentinels,
@@ -586,13 +587,11 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     ],
     modelTasks: [reachable.job.name],
     modelReminders: [
-      ['Starter', 'delivered'],
-      ['Seeds', 'cancelled'],
-      ['Bins', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Dentist', 'cancelled'],
-      ['Plumber', 'delivered'],
       ['Chimney', 'scheduled'],
+      ['Plumber', 'delivered'],
+      ['Kiln', 'delivered'],
+      ['Bins', 'delivered'],
+      ['Starter', 'delivered'],
     ],
     modelReadLength: 29,
     isReadAsYouRead: true,
@@ -603,9 +602,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
       'Noted.',
       question,
       'Here is the plan.',
@@ -684,7 +683,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
 
   const questions = await you.act('kernel.questions', {});
   const tasks = await you.act('tasks.list', {});
-  const reminders = await you.act('reminders.list', { include: 'all' });
+  const reminders = await you.act('reminders.list', {});
 
   expect({
     scheduleQuestions:
@@ -696,7 +695,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
     taskNames: tasks.kind === 'done' ? tasks.value.tasks.map((task) => task.name) : tasks.kind,
     reminders:
       reminders.kind === 'done'
-        ? reminders.value.map((reminder) => [reminder.text.split('\n')[0], reminder.state])
+        ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
         : reminders.kind,
     beforeRestart,
     afterRestart,
@@ -704,22 +703,20 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
     scheduleQuestions: [[held.id, 'answered']],
     taskNames: [reachable.job.name],
     reminders: [
-      ['Starter', 'delivered'],
-      ['Seeds', 'cancelled'],
-      ['Bins', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Dentist', 'cancelled'],
-      ['Plumber', 'delivered'],
       ['Chimney', 'scheduled'],
+      ['Plumber', 'delivered'],
+      ['Kiln', 'delivered'],
+      ['Bins', 'delivered'],
+      ['Starter', 'delivered'],
     ],
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Bins\n\nPut the bins out.\n\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Kiln\n\nUnload the kiln.\n\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Plumber\n\nCall the plumber about the boiler.\n\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],

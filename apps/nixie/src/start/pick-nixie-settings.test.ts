@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
 
@@ -218,6 +219,27 @@ test("it passes the notebook's limits on to a start", () => {
     settings: { maxNotes: 400, noteChars: 20_000 },
   });
 });
+
+test.each([
+  { command: 'start', expected: 5 },
+  { command: 'install', expected: undefined },
+] as const)(
+  'it picks the least time between two times of a reminder as $expected on $command',
+  (row) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: '/data/nixie.db',
+        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+        NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
+      }).settings,
+      row.command,
+    );
+
+    invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
+
+    expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
+  },
+);
 
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(

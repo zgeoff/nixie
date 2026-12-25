@@ -17,6 +17,9 @@ export interface FileImport {
   // the feature that saved the file, which may hand it on
   readonly feature: string;
   readonly threadIDs: readonly string[];
+
+  // Left out of files.list, for a working part of something else.
+  readonly isListed?: false;
   readonly atMs: number;
   readonly actorID: string;
 
@@ -62,6 +65,7 @@ export function buildFileImport(file: FileImport, newID: () => string): Imported
       ruleType: mediaType,
       bytes: file.content.byteLength,
       threadIDs: [...new Set(file.threadIDs)],
+      ...(file.isListed === false ? { isListed: false } : {}),
     },
     content: {
       kind: 'present',

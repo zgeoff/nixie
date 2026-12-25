@@ -47,7 +47,10 @@ test('it sets a reminder due that many minutes after the call', () => {
   let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
 
   const replies = buildScriptedReplies(
-    { text: 'The reminder is set.', reminder: { text: 'Check the bees', inMinutes: 90 } },
+    {
+      text: 'The reminder is set.',
+      reminder: { name: 'Bees', note: 'Check the bees', inMinutes: 90 },
+    },
     { nowMs: () => nowMs },
   );
 
@@ -56,7 +59,7 @@ test('it sets a reminder due that many minutes after the call', () => {
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
       name: 'reminders_set',
-      input: { text: 'Check the bees', dueAt: '2026-03-04T13:30:00.000Z' },
+      input: { name: 'Bees', note: 'Check the bees', when: { at: '2026-03-04T13:30:00.000Z' } },
     },
     'The reminder is set.',
   ]);
@@ -273,7 +276,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   );
 
   const body = buildScriptedBody([
-    { name: 'code_run', input: {}, result: '{"files":[{"file":"fle_a1"}]}' },
+    {
+      name: 'code_run',
+      input: {},
+      result: '{"files":[{"fileID":{"file":"fle_a1"},"path":"out/a.txt"}]}',
+    },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([

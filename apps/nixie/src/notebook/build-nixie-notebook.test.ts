@@ -218,8 +218,9 @@ test('it refuses a link to a reminder, and to a message that never existed', asy
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
   await ctx.you.act('reminders.set', {
-    text: 'Glaze the bowls.',
-    dueAtMs: ctx.readNowMs() + 3_600_000,
+    name: 'Bowls',
+    note: 'Glaze the bowls.',
+    when: { at: ctx.readNowMs() + 3_600_000 },
   });
 
   const [reminder] = await ctx.readSubjects(['reminders.set'], 1);
@@ -250,8 +251,9 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
   });
 
   await ctx.you.act('reminders.set', {
-    text: 'Glaze the bowls.',
-    dueAtMs: ctx.readNowMs() + 3_600_000,
+    name: 'Bowls',
+    note: 'Glaze the bowls.',
+    when: { at: ctx.readNowMs() + 3_600_000 },
   });
 
   ctx.advanceClock(3_600_000);
@@ -298,7 +300,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
       ]),
     note: await ctx.you.act('notebook.read', { noteID: written.noteID }),
     texts: messages.value.map((message) => (message.state === 'present' ? message.text : null)),
-    reminders: await ctx.you.act('reminders.list', { include: 'all' }),
+    reminders: await ctx.you.act('reminders.list', {}),
   };
 
   const forgottenReason = new Set(['The reason for this ruling was forgotten.']);
@@ -313,10 +315,16 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
       ['notebook.forget', new Set(['you acted'])],
     ],
     note: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),
-    texts: expect.toIncludeAllMembers(['The kiln cools by noon.', 'Glaze the bowls.']),
+    texts: expect.toIncludeAllMembers([
+      'The kiln cools by noon.',
+      expect.stringContaining('Glaze the bowls.'),
+    ]),
     reminders: expect.objectContaining({
       kind: 'done',
-      value: [expect.objectContaining({ text: 'Glaze the bowls.', state: 'delivered' })],
+      value: {
+        reminders: [expect.objectContaining({ note: 'Glaze the bowls.', state: 'delivered' })],
+        next: null,
+      },
     }),
   });
 });

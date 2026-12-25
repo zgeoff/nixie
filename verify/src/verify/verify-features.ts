@@ -15,7 +15,11 @@ export const verifyFeatures = [
     summary: 'Read notes, open a private one, and forget one',
     area: 'Conversation',
   },
-  { name: 'reminders', summary: 'Set a reminder, and see it come due', area: 'Conversation' },
+  {
+    name: 'reminders',
+    summary: 'Set, change and forget a reminder, and see it come',
+    area: 'Conversation',
+  },
   {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',

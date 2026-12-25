@@ -117,7 +117,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return created.value;
     },
     setReminderInHalfAnHour: async (text: string) => {
-      const set = await readYou().act('reminders.set', { text, dueAtMs: Date.now() + 1_800_000 });
+      const set = await readYou().act('reminders.set', {
+        name: 'Garden',
+        note: text,
+        when: { at: Date.now() + 1_800_000 },
+      });
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
@@ -794,9 +798,11 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_walk',
       'notebook_write',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'skills_edit',
       'skills_read',
       'skills_restore',
@@ -835,9 +841,11 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'notebook_write',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'skills_edit',
       'skills_read',
@@ -883,9 +891,11 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_grant',
       'rules_list',
@@ -1262,8 +1272,9 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'memory_remember',
     'notebook_edit',
     'notebook_write',
-    'reminders_reschedule',
+    'reminders_edit',
     'reminders_set',
+    'reminders_snooze',
     'triggers_set',
   ]);
 });

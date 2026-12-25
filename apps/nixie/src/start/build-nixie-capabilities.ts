@@ -58,7 +58,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
+    'reminders.edit': ['you', ...threads],
+    'reminders.skip': ['you', ...threads],
+    'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
     'memory.edit': ['you', ...threads],
@@ -67,7 +69,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -170,6 +172,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.change': ['you'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

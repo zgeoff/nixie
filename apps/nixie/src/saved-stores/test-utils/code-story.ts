@@ -37,7 +37,8 @@ export const CODE_STORY: StoryPart = {
   ],
 };
 
-const ranProgram = z.object({ run: z.string(), files: z.array(z.string()) });
+const writtenFile = z.object({ fileID: z.string() });
+const ranProgram = z.object({ run: z.string(), files: z.array(writtenFile) });
 
 interface RunInput {
   readonly program: string;
@@ -57,7 +58,7 @@ async function writeFile(nixie: StoryNixie, program: string): Promise<string> {
 
   invariant(file !== undefined, 'the program wrote a file');
 
-  return file;
+  return file.fileID;
 }
 
 // The conversation's own code run, whose cause names its thread.

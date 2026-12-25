@@ -11,7 +11,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
   feature: 'kernel',
   name: 'kernel-host',
   write: async (nixie) => {
-    await writeAskedReminders(nixie, [{ text: 'Lift the dahlias', hours: 100 }]);
+    await writeAskedReminders(nixie, [{ note: 'Lift the dahlias', hours: 100 }]);
     await writeOpened(nixie);
     await writeSubjectHolds(nixie);
     await writeFailures(nixie);
@@ -21,7 +21,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
     { operation: 'kernel.questions', input: {} },
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.status', input: {} },
-    { operation: 'reminders.list', input: { include: 'all' } },
+    { operation: 'reminders.list', input: {} },
   ],
 };
 
@@ -72,7 +72,7 @@ async function writeRestored(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['text'], value: 'Lift the dahlias and dry them' }],
+    edits: [{ path: ['note'], value: 'Lift the dahlias and dry them' }],
   });
 
   await nixie.restoreBackup();

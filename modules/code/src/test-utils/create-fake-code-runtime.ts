@@ -1,4 +1,4 @@
-import type { ExecResult, RunSpec, RuntimeSpec } from '@heynixie/sandbox';
+import type { ExecResult, Guest, RunSpec, RuntimeSpec } from '@heynixie/sandbox';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { FakeRuntime, RuntimeMoment } from '@heynixie/sandboxes/test-utils';
 
@@ -6,8 +6,10 @@ import type { FakeRuntime, RuntimeMoment } from '@heynixie/sandboxes/test-utils'
 export interface FakeRun {
   readonly stdout?: string;
   readonly stderr?: string;
+  readonly exitCode?: number;
 
-  // each file written under out/, by its path below the work folder, such as "out/a.csv"
+  // Each file written under out/, by its path below the work folder, such as "out/a.csv". One that
+  // starts with "base64:" copies out as the bytes it encodes, because a fake sandbox holds text.
   readonly writes?: Readonly<Record<string, string>>;
 }
 
@@ -38,7 +40,19 @@ export function createFakeCodeRuntime(program: FakeProgram): FakeCodeRuntime {
     gate: { isHeld: false, waiting: [] },
   };
 
-  const fake: FakeCodeRuntime = Object.assign(createFakeRuntime(), records);
+  const base = createFakeRuntime();
+  const runtime = base.runtime;
+
+  const fake: FakeCodeRuntime = Object.assign(base, records, {
+    runtime: {
+      ...runtime,
+      create: async (...args: Parameters<typeof runtime.create>) => {
+        const guest = await runtime.create(...args);
+
+        return toBytesGuest(guest);
+      },
+    },
+  });
 
   fake.exec = (command, files) => Promise.resolve(runFakeCommand(command, files, program));
   fake.at = (moment, id) => recordMoment(fake, moment, id);
@@ -46,7 +60,27 @@ export function createFakeCodeRuntime(program: FakeProgram): FakeCodeRuntime {
   return fake;
 }
 
+const ENCODED = 'base64:';
+
+function toBytesGuest(guest: Guest): Guest {
+  return {
+    ...guest,
+    copyOut: async (paths) => {
+      const files = await guest.copyOut(paths);
+
+      return files.map((file) => {
+        const text = new TextDecoder().decode(file.content);
+
+        return text.startsWith(ENCODED)
+          ? { path: file.path, content: Uint8Array.fromBase64(text.slice(ENCODED.length)) }
+          : file;
+      });
+    },
+  };
+}
+
 const WORK = '/work/';
+const SKILLS = '/skills/';
 const PROGRAM_FOLDER = '/opt/nixie/';
 
 function runFakeCommand(
@@ -74,6 +108,8 @@ function runFakeCommand(
   for (const [path, text] of files) {
     if (path.startsWith(WORK)) {
       inputs.set(path.slice(WORK.length), text);
+    } else if (path.startsWith(SKILLS)) {
+      inputs.set(path, text);
     }
   }
 
@@ -83,7 +119,7 @@ function runFakeCommand(
     files.set(`${WORK}${path}`, text);
   }
 
-  return buildExit(ran.stdout ?? '', ran.stderr ?? '');
+  return { ...buildExit(ran.stdout ?? '', ran.stderr ?? ''), code: ran.exitCode ?? 0 };
 }
 
 function buildExit(stdout: string, stderr: string): ExecResult {
