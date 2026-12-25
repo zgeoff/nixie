@@ -23,8 +23,9 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - skill: a program reads the files of each skill that the call names, under `/skills/`. nixie
   refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
   off.
-- inputs: a program reads a note or a fetched page. nixie refuses a page that isn't stored any more,
-  such as one that the user's "Start fresh" removed.
+- note: a program reads a note that the call names, as a file of its current text.
+- page: a program reads a fetched page. nixie refuses a page that isn't stored any more, such as one
+  that the user's "Start fresh" removed.
 - script: the model runs the same program from a script. Can't be driven: `action script-reply`
   can't queue a script.
 
