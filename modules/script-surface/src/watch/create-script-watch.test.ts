@@ -64,15 +64,41 @@ test('it tells a step under way that its script was stopped', () => {
   const stopping = watch.openStopping('script-1');
   const other = watch.openStopping('script-2');
 
-  watch.addStop('script-1');
-
+  void watch.addStop('script-1', new AbortController().signal);
   expect([stopping.signal.aborted, other.signal.aborted]).toStrictEqual([true, false]);
 });
 
 test('it tells a step that opens after its script was stopped', () => {
   const watch = createScriptWatch();
 
-  watch.addStop('script-1');
-
+  void watch.addStop('script-1', new AbortController().signal);
   expect(watch.openStopping('script-1').signal.aborted).toBeTrue();
+});
+
+test('it keeps whoever asked for a stop until the stop is stored', async () => {
+  const watch = createScriptWatch();
+  const order: string[] = [];
+
+  const goOn = async () => {
+    await watch.addStop('script-1', new AbortController().signal);
+
+    order.push('turn went on');
+  };
+
+  const waited = goOn();
+
+  await waitForQuiet();
+
+  order.push('stop stored');
+  watch.removeStop('script-1');
+
+  await waited;
+
+  expect(order).toStrictEqual(['stop stored', 'turn went on']);
+});
+
+test('it keeps nobody waiting for a stop once nixie itself stops', async () => {
+  const watch = createScriptWatch();
+
+  await expect(watch.addStop('script-1', AbortSignal.abort())).resolves.toBeUndefined();
 });
