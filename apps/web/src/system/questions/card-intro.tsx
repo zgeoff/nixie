@@ -9,6 +9,7 @@ import { collectFailedConditions } from './collect-failed-conditions.ts';
 import { formatLapsesIn } from './format-lapses-in.ts';
 import { formatQuestionReason } from './format-question-reason.ts';
 import { isRoutineQuestion } from './is-routine-question.ts';
+import { isTapWait } from './is-tap-wait.ts';
 import { SendChecks } from './send-checks.tsx';
 import type { Question } from './types.ts';
 import type { CardNames } from './use-card-names.ts';
@@ -51,7 +52,9 @@ export function CardIntro(props: CardIntroProps): ReactNode {
   return (
     <div>
       <p className={meta}>
-        {question.reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
+        {question.reason.kind === 'ruling' &&
+        !isRoutineQuestion(question) &&
+        !isTapWait(question) ? (
           <>
             <strong className={mark}>Always asks</strong>{' '}
           </>

@@ -45,7 +45,7 @@ interface PageTrackedQuestion extends TrackedQuestion {
   readonly listReadAtMs: number;
 }
 
-const PARTS: readonly CardPart[] = ['unknown', 'always', 'routine', 'later'];
+const PARTS: readonly CardPart[] = ['tap', 'unknown', 'always', 'routine', 'later'];
 
 // The cards of one page, or of the pop-up over a thread, which shows only some. Each question keeps its
 // card, with how it ended, until you leave.

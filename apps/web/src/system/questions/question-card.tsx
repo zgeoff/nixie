@@ -44,6 +44,7 @@ import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useHeldHeight } from './use-held-height.ts';
+import { useQuestionDrawing } from './use-question-drawing.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
@@ -196,7 +197,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const [first] = useState(question);
   const version = pickDrawingVersion(question);
   const words = usePrivateWords(question.actionID, version);
-  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
+  const drawing = useQuestionDrawing(question);
+  const drawn = drawing.value;
   const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
 
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
@@ -274,6 +276,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp ||
     answer.isPending ||
+    drawing.isLoading ||
     !props.areNamesSettled ||
     props.isRedrawDue === true ||
     props.isBeingAnswered === true;
