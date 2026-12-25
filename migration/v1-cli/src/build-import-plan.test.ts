@@ -42,10 +42,11 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   };
 
   // Starts the imported store as nixie start does.
-  const startNixie = async () => {
+  const startNixie = async (parts: { readonly origin?: string } = {}) => {
     const started = await startNixieHost(
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
+        ...parts,
         clock,
         ids: systemIDs,
         model,
@@ -83,6 +84,35 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       await nixie.stop({ graceMs: 0 });
 
       nixie = await startNixie();
+    },
+
+    // Stops nixie and starts the same store again, served to browsers at an address.
+    restartAt: async (origin: string) => {
+      await nixie.stop({ graceMs: 0 });
+
+      nixie = await startNixie({ origin });
+    },
+    listPasskeys: () => nixie.you.act('devices.list-passkeys', {}),
+
+    // Taps the passkey that v1 held, in the one signed-in browser.
+    tapV1Passkey: async () => {
+      const purpose = { kind: 'act', operation: 'rules.change', inputDigest: 'a rule' } as const;
+
+      const listed = await nixie.you.act('devices.list', {});
+
+      invariant(listed.kind === 'done', () => `the list of browsers ended ${listed.kind}`);
+
+      const sessionID = listed.value[0]?.sessionID;
+
+      invariant(sessionID !== undefined, 'no browser is signed in');
+
+      const asked = await nixie.devices.taps.ask({ sessionID, purpose });
+
+      invariant(asked.kind === 'asked', () => `no tap was asked for: ${asked.kind}`);
+
+      const evidence = await copy.authenticator.assert(asked.options);
+
+      return nixie.devices.taps.verify({ sessionID, purpose, evidence });
     },
     readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
@@ -905,6 +935,48 @@ test('it signs a device in with that code, unasked, on an imported store', async
   expect(enrolled).toMatchObject({
     kind: 'done',
     value: { kind: 'enrolled', sessionID: expect.any(String) },
+  });
+});
+
+test('it lists a v1 passkey under its ID, with its name and its times', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.listPasskeys();
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [{ type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' }],
+    value: [
+      {
+        passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
+        label: 'Shed laptop',
+        isSynced: false,
+        allowedBy: 'host-code',
+        addedAtMs: ctx.fixture.startsAtMs - 86_400_000,
+        lastUsedAtMs: ctx.fixture.startsAtMs - 3_600_000,
+        endedAtMs: null,
+        neededFor: [],
+      },
+    ],
+  });
+});
+
+test('it takes a tap of a v1 passkey while nixie keeps its address', async () => {
+  const ctx = await setupTest();
+
+  await ctx.restartAt('https://nixie.example');
+
+  const issued = await ctx.issueOperatorCode();
+
+  invariant(issued.kind === 'done', 'the host issued no code');
+
+  await ctx.enrol(issued.value.code);
+
+  const tapped = await ctx.tapV1Passkey();
+
+  expect(tapped).toMatchObject({
+    kind: 'tapped',
+    passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
   });
 });
 

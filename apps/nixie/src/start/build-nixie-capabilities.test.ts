@@ -594,6 +594,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'rules.suggest',
     'rules.grant',
     'agent.read-results',
+    'devices.rename',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

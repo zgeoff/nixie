@@ -247,7 +247,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return {
         rename: (name: string) =>
-          readYou().act('devices.rename', { sessionID: device.sessionID, deviceName: name }),
+          nixie.hostCommands.act('devices.rename', {
+            sessionID: device.sessionID,
+            deviceName: name,
+          }),
         post: (next: string) => writer.act('conversation.post', { text: next }),
       };
     },

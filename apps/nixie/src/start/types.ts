@@ -172,6 +172,9 @@ export interface NixiePlanOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
+  // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
+  readonly passkeyWindowMinutes?: number;
+
   // The currency that each figure of what nixie spent also shows in, such as EUR. Left out, figures
   // show in dollars alone.
   readonly displayCurrency?: string;
