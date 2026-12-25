@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
@@ -105,6 +106,39 @@ test('it stops a host on a store in memory with nothing left undone', async () =
   const report = await testHost.nixie.stop({ graceMs: 0 });
 
   expect(report).toStrictEqual({ abandoned: [], errors: [] });
+});
+
+test('it carries on in memory from the data file of a host that stopped', async () => {
+  const first = await startAssistantTestHost();
+  const written = await first.nixie.you.act('notebook.write', { title: 'Peas', body: 'Sow them.' });
+
+  await first.nixie.stop({ graceMs: 0 });
+
+  const second = await startAssistantTestHost([], {
+    storeBytes: await readFile(join(first.folder, 'nixie.db')),
+  });
+
+  invariant(written.kind === 'done', 'the write did not finish');
+
+  const read = await second.nixie.you.act('notebook.read', { noteID: written.value.noteID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { note: { body: 'Sow them.' } } });
+});
+
+test('it hands its cleanups to a caller that asks for them', async () => {
+  const cleanups: (() => void | Promise<void>)[] = [];
+
+  const testHost = await startAssistantTestHost([], {
+    addCleanup: (cleanup) => {
+      cleanups.push(cleanup);
+    },
+  });
+
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  expect(existsSync(testHost.folder)).toBeFalse();
 });
 
 test('it shows the model the same short IDs on each run with the same ID source', async () => {
