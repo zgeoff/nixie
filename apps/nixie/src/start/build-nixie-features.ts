@@ -4,6 +4,7 @@ import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import { buildSignInReturnURL } from '@heynixie/http-surface';
+import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
@@ -16,6 +17,7 @@ import type { SecretsService } from '@heynixie/secrets';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
+import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
@@ -147,6 +149,18 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const computer = buildComputerFeature({
+    computer: parts.computer,
+    settings: parts.computerSettings,
+    clock: parts.clock,
+    threadID: CONVERSATION_THREAD_ID,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    scanText: secretsService.scanText,
+    pageChecks: secretsService.unsealing.pageChecks,
+    wasTyped: assistant.threads.wasTyped,
+    timeZone: () => parts.homeZone,
+  });
+
   const backups = createBackups({
     source: parts.backups ?? null,
     clock: parts.clock,
@@ -186,6 +200,7 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     assistant,
+    computer,
     health,
     features: [
       ruling.feature,
@@ -194,6 +209,7 @@ export function buildNixieFeatures(
       health.feature,
       backups.feature,
       vault.feature,
+      computer.feature,
       ...assistant.features,
     ] as const,
     services: [
@@ -208,18 +224,20 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
-// runtime.
+// The one service runs the sandboxes of the model, of its code, of the computer and of its scripts, so
+// all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'computer' | 'scripts'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
-    user === undefined ? [] : [user.runtime],
-  );
+  const users = [parts.model?.sandboxes, parts.code, parts.computer, parts.scripts];
+  const named = users.flatMap((user) => (user === undefined ? [] : [user.runtime]));
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, the computer and its scripts run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

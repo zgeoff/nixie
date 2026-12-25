@@ -16,8 +16,13 @@ function setupTest() {
   const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean, hasScripts = false) =>
-      buildNixieCapabilities({ hasCode, hasScripts, features: listed.plan.features }),
+    build: (hasCode: boolean, hasScripts = false, hasComputer = false) =>
+      buildNixieCapabilities({
+        hasCode,
+        hasComputer,
+        hasScripts,
+        features: listed.plan.features,
+      }),
     readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
@@ -288,7 +293,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test('it lets a task be granted its tools in the table order, the code ones included, and leaves out those its own thread adds', () => {
+test('it lets a task be granted its tools in the table order, the code and computer ones included, and leaves out those its own thread adds', () => {
   const ctx = setupTest();
 
   expect(ctx.readTaskToolNames()).toStrictEqual([
@@ -319,6 +324,24 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'memory_pin',
     'code_run',
     'files_send',
+    'computer_browser_open',
+    'computer_browser_navigate',
+    'computer_browser_reload',
+    'computer_browser_read',
+    'computer_browser_screenshot',
+    'computer_browser_scroll',
+    'computer_browser_click',
+    'computer_browser_fill',
+    'computer_browser_download',
+    'computer_browser_close',
+    'computer_screenshot',
+    'computer_screen_click',
+    'computer_screen_type',
+    'computer_screen_scroll',
+    'computer_run',
+    'computer_read_file',
+    'computer_write_file',
+    'computer_export_file',
     'execute',
     'log_read',
     'triggers_set',
@@ -486,7 +509,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, using the computer, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -496,6 +519,27 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'time.at',
     'time.repeats',
     'conversation.quiet',
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+    'computer.hand-over',
+    'computer.cancel-hand-over',
+    'computer.take-back',
     'scripts.run',
     'tasks.message',
     'tasks.send',
@@ -579,6 +623,47 @@ test('it gives the conversation and a task scripts only when scripts have a plac
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
     on: [reached, reached, yours],
+    off: [[], [], yours],
+  });
+});
+
+test('it gives the computer to the conversation and a task only when there is one, and leaves its page to you', () => {
+  const ctx = setupTest();
+
+  const listComputer = (hasComputer: boolean) =>
+    ['conversation', 'tasks', 'you'].map((kind) =>
+      ctx
+        .build(false, false, hasComputer)
+        .forKind(kind)
+        .filter((name) => name.startsWith('computer.')),
+    );
+
+  const shared = [
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+  ];
+
+  const alone = ['computer.hand-over', 'computer.cancel-hand-over', 'computer.take-back'];
+  const yours = ['computer.watch', 'computer.take-over', 'computer.hand-back', 'computer.read'];
+
+  expect({ on: listComputer(true), off: listComputer(false) }).toStrictEqual({
+    on: [[...shared, ...alone], shared, yours],
     off: [[], [], yours],
   });
 });

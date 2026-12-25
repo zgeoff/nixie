@@ -1,3 +1,4 @@
+import type { ChallengeSolver } from '@heynixie/computer';
 import { createFolderStorage, listKeptInFolder } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import type { LiveFeeds } from '@heynixie/http-surface';
@@ -5,6 +6,7 @@ import type { Log, LogFields } from '@heynixie/kernel';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Listening } from '@heynixie/local-server';
 import { toErrorFields } from '@heynixie/logger';
+import { createCapsolver } from '@heynixie/solver-capsolver';
 import {
   checkDataFile,
   createBackupSource,
@@ -21,7 +23,7 @@ import {
   writeBackup,
 } from '@heynixie/store-sqlite';
 import type { SqliteStore } from '@heynixie/store-sqlite';
-import { toSettledResult } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import { makePreviewWriter } from '../loop/make-preview-writer.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
@@ -32,6 +34,7 @@ import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
+import { readMountedSecret } from './read-mounted-secret.ts';
 import { readReaderTokens } from './read-reader-tokens.ts';
 import type { NixieStartDeps } from './start-nixie-host.ts';
 import type { MountedFiles } from './types.ts';
@@ -223,7 +226,7 @@ async function openHost(
       {
         reason: 'model',
         detail:
-          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
+          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE, NIXIE_COMPUTER_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       },
       { ...toErrorFields(started.error), ...pickErrorPath(started.error) },
     );
@@ -259,6 +262,10 @@ async function openHost(
       createFilesCheck(keptFolder),
     ],
     ...started.model,
+    computerSettings: {
+      locale: settings.computerLocale ?? null,
+      solver: buildSolver(settings.solverKeyPath, mounted),
+    },
     ...(settings.backup === null
       ? {}
       : {
@@ -340,6 +347,16 @@ function pickErrorPath(error: unknown): LogFields {
   return error instanceof Error && 'path' in error && typeof error.path === 'string'
     ? { path: error.path }
     : {};
+}
+
+// Reads its key from the mounted file at each challenge.
+function buildSolver(keyPath: string | undefined, mounted: MountedFiles): ChallengeSolver | null {
+  return keyPath === undefined
+    ? null
+    : createCapsolver({
+        readKey: () => readMountedSecret(keyPath, mounted),
+        clock: systemClock,
+      });
 }
 
 interface RunningParts extends OpenHost {

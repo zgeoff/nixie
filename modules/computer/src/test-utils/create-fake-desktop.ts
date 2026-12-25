@@ -104,9 +104,9 @@ const TAB_LIMIT = 5;
 
 // A sandbox runtime whose one sandbox runs a guest in memory: it opens pages of a made-up web, keeps
 // tabs and values, and answers as the real guest does.
-export async function createFakeDesktop(): Promise<FakeDesktop> {
-  const fake = createFakeRuntime(['none', 'public']);
-
+export async function createFakeDesktop(
+  fake: FakeRuntime = createFakeRuntime(['none', 'public']),
+): Promise<FakeDesktop> {
   const picture = await encodeTestPicture({ width: 64, height: 40 }, 'jpeg');
 
   const base64 = picture.toBase64();

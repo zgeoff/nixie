@@ -538,3 +538,65 @@ test.each([undefined, '127.0.0.1', '::1'])(
     });
   },
 );
+
+test('it reads the solver of page challenges, its key file and the language that sites see', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_CAPTCHA_SOLVER: 'capsolver',
+      NIXIE_CAPTCHA_SOLVER_KEY_PATH: '/keys/solver.key',
+      NIXIE_COMPUTER_LOCALE: 'en-AU',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: {
+      solverHost: 'api.capsolver.com',
+      solverKeyPath: '/keys/solver.key',
+      computerLocale: 'en-AU',
+    },
+  });
+});
+
+test.each([
+  {
+    env: { NIXIE_CAPTCHA_SOLVER: 'capsolver' },
+    detail:
+      'NIXIE_CAPTCHA_SOLVER is set, so set NIXIE_CAPTCHA_SOLVER_KEY_PATH too, or unset NIXIE_CAPTCHA_SOLVER',
+  },
+  {
+    env: { NIXIE_CAPTCHA_SOLVER_KEY_PATH: '/keys/solver.key' },
+    detail:
+      'NIXIE_CAPTCHA_SOLVER_KEY_PATH is set, so set NIXIE_CAPTCHA_SOLVER too, or unset NIXIE_CAPTCHA_SOLVER_KEY_PATH',
+  },
+])('it refuses a start with half of the solver settings: $detail', (row) => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      ...row.env,
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({ kind: 'refused', reason: 'captcha-solver', detail: row.detail });
+});
+
+test('it installs with the site of the solver, for the rule that lets nixie ask it, and no key', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_CAPTCHA_SOLVER: 'capsolver',
+    }).settings,
+    'install',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { solverHost: 'api.capsolver.com' },
+  });
+});

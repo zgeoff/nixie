@@ -34,6 +34,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    openLiveView: () => Promise.resolve('connection-1'),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
       failures.push(reason);

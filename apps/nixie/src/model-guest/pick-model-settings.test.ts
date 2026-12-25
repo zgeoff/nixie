@@ -34,6 +34,7 @@ test.each(['', undefined])(
         impdTokenPath: '/run/secrets/impd-token',
         image: `guest@sha256:${'a'.repeat(64)}`,
         codeImage: null,
+        computerImage: null,
       },
     });
   },
@@ -75,6 +76,7 @@ test('it reads every model setting, with the key and the token left in their fil
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      computerImage: null,
     },
   });
 });
@@ -134,6 +136,7 @@ test.each([
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      computerImage: null,
     },
   });
 });
@@ -564,5 +567,28 @@ test.each([
 
   expect(pickModelSettings(settings)).toMatchObject({
     settings: { home: { contextWindow: 200_000, ...row.seen } },
+  });
+});
+
+test.each([
+  { name: 'NIXIE_CODE_IMAGE', runs: "runs the model's code" },
+  { name: 'NIXIE_COMPUTER_IMAGE', runs: "runs the assistant's computer" },
+])('it refuses $name with nothing to run it on', (row) => {
+  const settings = readNixieSettings({ [row.name]: 'registry.example/image@sha256:1' }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue: `${row.name} ${row.runs}, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset ${row.name}`,
+  });
+});
+
+test('it reads the image of the computer beside the model', () => {
+  const settings = readNixieSettings({
+    ...setupTest().full,
+    NIXIE_COMPUTER_IMAGE: 'registry.example/computer@sha256:1',
+  }).settings;
+
+  expect(pickModelSettings(settings)).toMatchObject({
+    settings: { computerImage: 'registry.example/computer@sha256:1' },
   });
 });

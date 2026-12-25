@@ -6,6 +6,7 @@ import { parseIPNetwork } from '../start/parse-ip-network.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
+import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseOrigin } from './parse-origin.ts';
 
@@ -55,6 +56,14 @@ const ranges = buildSetting(
 
 const network = buildSetting('must be one network, such as 192.168.1.20/32', parseIPNetwork);
 
+const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
+  isLocale(value) ? value : null,
+);
+
+const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
+  value === 'capsolver' ? value : null,
+);
+
 const localOrigins = buildSetting(
   'must hold origins, such as http://localhost:11434, split on commas or spaces',
   parseLocalOrigins,
@@ -90,6 +99,10 @@ export const nixieEnvSchema = z.object({
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
+  NIXIE_COMPUTER_IMAGE: text,
+  NIXIE_COMPUTER_LOCALE: locale,
+  NIXIE_CAPTCHA_SOLVER: captchaSolver,
+  NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,

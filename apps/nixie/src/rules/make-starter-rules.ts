@@ -8,9 +8,9 @@ const WRITE_RULE = 'rules.change' satisfies keyof NixieOperations;
 
 // The import that writes each starter rule as yours. Throws on a rule that ends other than done, so the installation is never
 // switched on without a way to sign in.
-export function makeStarterRules(actors: Actors): Import<NixieRole> {
+export function makeStarterRules(actors: Actors, solverHost: string | null): Import<NixieRole> {
   return async (into) => {
-    for (const body of buildNixieStarterRules(actors)) {
+    for (const body of buildNixieStarterRules(actors, solverHost)) {
       const written = await into.act('owner', WRITE_RULE, { kind: 'write', body });
 
       if (written.kind !== 'done') {

@@ -29,14 +29,15 @@ export interface Capsolver {
   readonly solve: (widget: Widget, context: SolverContext) => Promise<string | null>;
 }
 
-const HOST = 'api.capsolver.com';
+// The service's one site.
+export const CAPSOLVER_HOST = 'api.capsolver.com';
 const FAMILIES = ['recaptcha_v2', 'turnstile'] as const;
 
 // Asks the service for a widget's answer, and asks again until it has one. Whatever goes wrong there
 // is no answer, so a person then has to look.
 export function createCapsolver(options: CapsolverOptions): Capsolver {
   return {
-    host: HOST,
+    host: CAPSOLVER_HOST,
     solve: async (challenge, context) => {
       if (!isOneOf(challenge.family, FAMILIES)) {
         return null;
@@ -125,7 +126,7 @@ async function runTask(
 }
 
 async function sendJSON(context: SolverContext, call: string, body: unknown): Promise<unknown> {
-  const response = await context.network.fetch(`https://${HOST}/${call}`, {
+  const response = await context.network.fetch(`https://${CAPSOLVER_HOST}/${call}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),

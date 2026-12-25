@@ -1,3 +1,4 @@
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -25,7 +26,10 @@ interface NixieServeSettings {
 
 // The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
 // when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+export interface NixieSettings extends Pick<
+  NixiePlanOptions,
+  'ownerName' | 'solverHost' | 'wakeAfterMs'
+> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -54,6 +58,13 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // The folder the copies of model requests go in, sealed. Left out, nixie offers to keep none.
   readonly requestCopiesDir?: string;
 
+  // The file that holds the key of the solver, whose site is the solver host. Left out, every challenge
+  // of a page goes to the user, and install never reads it.
+  readonly solverKeyPath?: string;
+
+  // The language that sites see on the computer. Left out, the browser's own.
+  readonly computerLocale?: string;
+
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 }
@@ -79,6 +90,9 @@ export function pickNixieSettings(
   const homeZone = settings.NIXIE_OWNER_ZONE;
   const wakeAfterMs = settings.NIXIE_WAKE_AFTER;
 
+  // The one service that the setting takes.
+  const solverHost = settings.NIXIE_CAPTCHA_SOLVER === undefined ? null : CAPSOLVER_HOST;
+
   if (command === 'install') {
     return {
       kind: 'picked',
@@ -93,6 +107,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        ...(solverHost === null ? {} : { solverHost }),
       },
     };
   }
@@ -122,6 +137,22 @@ export function pickNixieSettings(
     };
   }
 
+  const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
+
+  if ((solverHost === null) !== (solverKeyPath === undefined)) {
+    const [set, missing] =
+      solverHost === null
+        ? (['NIXIE_CAPTCHA_SOLVER_KEY_PATH', 'NIXIE_CAPTCHA_SOLVER'] as const)
+        : (['NIXIE_CAPTCHA_SOLVER', 'NIXIE_CAPTCHA_SOLVER_KEY_PATH'] as const);
+
+    return {
+      kind: 'refused',
+      reason: 'captcha-solver',
+      detail: `${set} is set, so set ${missing} too, or unset ${set}`,
+    };
+  }
+
+  const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
@@ -140,6 +171,9 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
+      ...(solverHost === null ? {} : { solverHost }),
+      ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
+      ...(computerLocale === undefined ? {} : { computerLocale }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },

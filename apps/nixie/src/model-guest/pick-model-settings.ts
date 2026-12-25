@@ -41,6 +41,9 @@ export interface NixieModelSettings {
   // the sandbox image the model's code runs in, pinned by its digest; null offers the model no code
   // tools
   readonly codeImage: string | null;
+
+  // the sandbox image of the computer, pinned by its digest; null gives nixie no computer
+  readonly computerImage: string | null;
 }
 
 export type PickedModelSettings =
@@ -50,6 +53,12 @@ export type PickedModelSettings =
 
 const SANDBOX_REQUIRED = ['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'] as const;
 const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as const;
+
+// Each image that runs in a sandbox beside the model's.
+const IMAGES = [
+  { name: 'NIXIE_CODE_IMAGE', runs: "runs the model's code" },
+  { name: 'NIXIE_COMPUTER_IMAGE', runs: "runs the assistant's computer" },
+] as const;
 
 // What nixie holds itself about each provider that it knows.
 const HOME_REQUIRED = ['NIXIE_MODEL_BASE_URL', 'NIXIE_MODEL_CONTEXT_WINDOW'] as const;
@@ -74,6 +83,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
     image: String(settings.NIXIE_MODEL_IMAGE),
     codeImage,
+    computerImage: settings.NIXIE_COMPUTER_IMAGE ?? null,
   };
 
   if (api === undefined) {
@@ -83,11 +93,13 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
       return { kind: 'set', settings: { choice: null, home: null, keyPath: null, ...sandbox } };
     }
 
-    return codeImage === null
+    const image = IMAGES.find((each) => settings[each.name] !== undefined);
+
+    return image === undefined
       ? { kind: 'none' }
       : {
           kind: 'invalid',
-          issue: `NIXIE_CODE_IMAGE runs the model's code, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset NIXIE_CODE_IMAGE`,
+          issue: `${image.name} ${image.runs}, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset ${image.name}`,
         };
   }
 

@@ -3,6 +3,7 @@ import {
   CONTEXT_OPERATIONS,
   HOST_CODE_OPERATIONS,
   LONG_QUESTION_OPERATIONS,
+  ONE_PRESS_EFFECTS,
   TAP_LEVELS,
 } from './constants.ts';
 import type { Actors } from './types.ts';
@@ -27,7 +28,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
     alwaysAsk: [],
     neverAsk: CONTEXT_OPERATIONS,
-    neverStanding: [],
+    neverStanding: ONE_PRESS_EFFECTS,
     neverNamed: ['tasks.run'],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,

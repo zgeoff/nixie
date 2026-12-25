@@ -51,8 +51,12 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 }
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
-// leaves these out, because the user's own rules decide.
-export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
+// leaves these out, because the user's own rules decide. The solver's host is the site that answers a
+// page's challenge, or null for an installation that names none.
+export function buildNixieStarterRules(
+  actors: Actors,
+  solverHost: string | null = null,
+): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
@@ -84,5 +88,40 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Linking and retiring a note never asks.',
     },
+    {
+      name: 'allow-acting-on-known-sites',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send', 'computer.screen-act'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'Clicking and typing on a site you know never asks.',
+    },
+    {
+      name: 'allow-commands',
+      ruling: 'allow',
+      effects: ['computer.run', 'computer.write-file', 'computer.export-file'],
+      note: 'Commands and files on the computer never ask, because it is a machine apart from nixie.',
+    },
+    {
+      name: 'allow-computer-care',
+      ruling: 'allow',
+      effects: [
+        'computer.browser-close',
+        'computer.hand-over',
+        'computer.cancel-hand-over',
+        'computer.take-back',
+      ],
+      note: 'Closing a tab, and asking you to take over the computer, never ask.',
+    },
+    ...(solverHost === null ? [] : [buildSolvingRule(solverHost)]),
   ];
+}
+
+function buildSolvingRule(solverHost: string): RuleBody {
+  return {
+    name: 'allow-solving',
+    ruling: 'allow',
+    effects: ['computer.fetch', 'computer.send'],
+    impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
+    note: "Sending a page's challenge to the solver that you set never asks.",
+  };
 }

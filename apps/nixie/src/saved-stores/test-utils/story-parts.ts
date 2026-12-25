@@ -2,6 +2,7 @@ import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
 import { BACKUPS_STORY } from './backups-story.ts';
 import { CODE_STORY } from './code-story.ts';
+import { COMPUTER_STORY } from './computer-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
@@ -49,6 +50,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TASKS_STORY,
   TASK_TIMES_STORY,
   CODE_STORY,
+  COMPUTER_STORY,
   SCRIPTS_STORY,
   SANDBOXES_STORY,
   KERNEL_STORY,

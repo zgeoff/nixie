@@ -54,7 +54,7 @@ async function openOnce(plan: OpenPlan, signal?: AbortSignal): ReturnType<typeof
 
   return openImpRuntime({
     port: buildImpPort({ url: plan.settings.impdURL, token }),
-    images: images.code === null ? [images.model] : [images.model, images.code],
+    images: [images.model, images.code, images.computer].filter((image) => image !== null),
     ...(signal === undefined ? {} : { signal }),
   });
 }

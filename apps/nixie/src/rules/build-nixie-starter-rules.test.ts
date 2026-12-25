@@ -11,6 +11,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
+import { LISTED_ACTORS } from '../start/constants.ts';
+import { buildNixieStarterRules } from './build-nixie-starter-rules.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -154,6 +156,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     testRuling: (
       row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
+        readonly effects?: string[];
       },
     ) =>
       nixie.you.act('rules.test', {
@@ -169,6 +172,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
+            ...(row.effects === undefined ? {} : { effects: row.effects }),
           },
         },
       }),
@@ -1186,4 +1190,43 @@ test('it lets the assistant read a site outside nixie with no question, and asks
   };
 
   expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
+});
+
+test('it lets the assistant run commands on its computer with no question, and asks before it acts on a site nobody named', async () => {
+  const ctx = await setupTest();
+
+  const testAct = async (effect: string, hosts: readonly string[]) => {
+    const tested = await ctx.testRuling({
+      operation: effect,
+      changesData: true,
+      undoable: false,
+      effects: [effect],
+      destinations: hosts.map((id) => ({ kind: 'host', id })),
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    command: await testAct('computer.run', []),
+    click: await testAct('computer.send', ['shop.example']),
+  }).toStrictEqual({ command: 'allow', click: 'ask' });
+});
+
+test('it allows the solver only on an installation that names one, and only at its own site', () => {
+  const none = buildNixieStarterRules(LISTED_ACTORS, null);
+  const named = buildNixieStarterRules(LISTED_ACTORS, 'solver.example');
+
+  expect({
+    none: none.filter((rule) => rule.name === 'allow-solving'),
+    named: named.filter((rule) => rule.name === 'allow-solving'),
+  }).toMatchObject({
+    none: [],
+    named: [
+      {
+        effects: ['computer.fetch', 'computer.send'],
+        impact: { destinations: [{ kind: 'host', in: ['solver.example'] }] },
+      },
+    ],
+  });
 });

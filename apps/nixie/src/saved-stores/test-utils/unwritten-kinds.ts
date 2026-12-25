@@ -1,7 +1,10 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
+const NEVER_AGAIN =
+  'only the computer sends, and it tries each act once and gives up on one whose answer never came';
+
+const NO_WAIT =
+  'only the computer sends, and no part of the story pauses nixie or restores a backup while one of its acts waits';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -12,6 +15,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'computer.site-noted':
+    'only a feature that signs in for the user notes a site, and the standard distribution has none yet',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',
@@ -20,16 +25,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
-  'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
-  'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
-  'kernel.send-restored': NO_SEND,
-  'kernel.send-retry-scheduled': NO_SEND,
-  'kernel.send-unknown': NO_SEND,
-  'kernel.send-working': NO_SEND,
+  'kernel.send-answered': NEVER_AGAIN,
+  'kernel.send-held': NO_WAIT,
+  'kernel.send-probed': NEVER_AGAIN,
+  'kernel.send-restored': NO_WAIT,
+  'kernel.send-retry-scheduled': NEVER_AGAIN,
+  'kernel.send-unknown': NEVER_AGAIN,
+  'kernel.send-working': NEVER_AGAIN,
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

@@ -1,5 +1,6 @@
 import type { WebModule } from '@heynixie/web';
 import {
+  computerModule,
   conversationModule,
   devicesModule,
   filesModule,
@@ -20,6 +21,7 @@ export const webModules: readonly WebModule[] = [
   notebookModule,
   remindersModule,
   tasksModule,
+  computerModule,
   memoryModule,
   rulesModule,
   modelsModule,

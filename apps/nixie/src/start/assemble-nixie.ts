@@ -14,7 +14,7 @@ const POLICY_TIMEOUT_MS = 5000;
 // signed-out device never reaches.
 export function assembleNixie(
   actors: Actors,
-  parts: Pick<NixieParts, 'network'>,
+  parts: Pick<NixieParts, 'network' | 'solverHost'>,
   built: NixieFeatures,
   tables: Pick<NixieTables, 'features' | 'capabilities'>,
 ) {
@@ -47,5 +47,10 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  return { plan, capabilities, imports: [makeStarterRules(actors)], built };
+  return {
+    plan,
+    capabilities,
+    imports: [makeStarterRules(actors, parts.solverHost ?? null)],
+    built,
+  };
 }

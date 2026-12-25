@@ -62,6 +62,9 @@ export interface StoryNixie {
   // signed-in browser.
   readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
+  // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
+  readonly openLiveView: () => Promise<string>;
+
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;
 

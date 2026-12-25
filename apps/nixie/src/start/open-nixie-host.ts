@@ -10,6 +10,7 @@ import type {
   DownloadPort,
   FinishSignIn,
   HTTPTransportOptions,
+  LiveConnection,
   OpenCapability,
   TapKeysPort,
 } from '@heynixie/http-surface';
@@ -86,6 +87,9 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The operations that a client opens as a live connection.
+  readonly connections: readonly LiveConnection[];
 
   // What else a client downloads, by the name its address has.
   readonly downloads: Readonly<Record<string, DownloadPort>>;
@@ -345,6 +349,7 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
+      connections: [nixie.built.computer.watch],
       downloads:
         copies === null
           ? {}

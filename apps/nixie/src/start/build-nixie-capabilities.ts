@@ -11,6 +11,9 @@ export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
   readonly hasCode: boolean;
 
+  // Whether nixie has a computer. Without one, no thread may ask for anything on it.
+  readonly hasComputer: boolean;
+
   // Whether scripts have a place to run. Without one, no thread may start one.
   readonly hasScripts: boolean;
 
@@ -26,6 +29,8 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
+  const computing = options.hasComputer ? threads : [];
+  const computingAlone = options.hasComputer ? (['conversation'] as const) : [];
   const scripters = options.hasScripts ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
@@ -63,6 +68,36 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...coders],
+
+    'computer.browser-open': computing,
+    'computer.browser-navigate': computing,
+    'computer.browser-reload': computing,
+    'computer.browser-read': computing,
+    'computer.browser-screenshot': computing,
+    'computer.browser-scroll': computing,
+    'computer.browser-click': computing,
+    'computer.browser-fill': computing,
+    'computer.browser-download': computing,
+    'computer.browser-close': computing,
+    'computer.screenshot': computing,
+    'computer.screen-click': computing,
+    'computer.screen-type': computing,
+    'computer.screen-scroll': computing,
+    'computer.run': computing,
+    'computer.read-file': computing,
+    'computer.write-file': computing,
+    'computer.export-file': computing,
+
+    // Only the conversation asks you for something at the screen. A task asks through it.
+    'computer.hand-over': computingAlone,
+    'computer.cancel-hand-over': computingAlone,
+    'computer.take-back': computingAlone,
+
+    // The Computer page. It says when nixie has no computer.
+    'computer.watch': ['you'],
+    'computer.take-over': ['you'],
+    'computer.hand-back': ['you'],
+    'computer.read': ['you'],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.

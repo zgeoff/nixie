@@ -20,6 +20,7 @@ import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -105,6 +106,13 @@ export interface NixieHostDeps {
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
 
+  // Where the assistant's computer runs. Left out, nixie has none.
+  readonly computer?: NixieComputer;
+
+  // What the settings say for the pages of that computer. Left out, no solver, and the browser's own
+  // language.
+  readonly computerSettings?: NixieComputerSettings;
+
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
 
@@ -146,6 +154,10 @@ export interface NixiePlanOptions {
 
   // The name the owner's messages show the model. Left out, it is "your human".
   readonly ownerName?: string;
+
+  // The site of the solver that the settings name, which a new installation gets a rule for. Left out,
+  // it gets none.
+  readonly solverHost?: string;
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
