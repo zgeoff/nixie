@@ -5,6 +5,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_read',
   'backups_stage',
   'calendar_create_event',
+  'calls_brief',
+  'calls_ring',
   'code_run',
   'drive_create',
   'files_send',

@@ -14,6 +14,7 @@ import { startImageAPI } from './start-image-api.ts';
 import { startMailAPI } from './start-mail-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
+import { startSpeechAPI } from './start-speech-api.ts';
 import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
@@ -120,6 +121,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => images?.stop());
 
+  const speech = options.realModelURL === null ? startSpeechAPI() : null;
+
+  stack.defer(() => speech?.stop());
+
   // The real model reads the real web.
   const webAPI =
     options.realModelURL === null
@@ -153,7 +158,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
     standIns:
-      signIn === null || images === null
+      signIn === null || images === null || speech === null
         ? {}
         : {
             'https://api.openai.com': images.url,
@@ -161,6 +166,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
             ...mail?.standIns,
             ...google?.standIns,
@@ -315,6 +321,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       signIn,
       mail,
       google,
+      speech,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

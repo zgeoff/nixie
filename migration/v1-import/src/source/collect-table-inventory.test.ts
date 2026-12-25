@@ -10,7 +10,7 @@ test.each([
     { class: 'derived', reason: 'an index of record sequences per thread, rebuilt from history' },
   ],
   ['notebook_notes', 0, { class: 'empty' }],
-  ['calls', 3, { class: 'no-feature-yet', feature: 'phone calls and texts' }],
+  ['vault_entries', 3, { class: 'no-feature-yet', feature: 'vault and credentials' }],
   ['identities', 2, { class: 'not-supported', feature: 'sign-in' }],
   [
     'enrolment_codes',

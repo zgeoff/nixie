@@ -17,7 +17,7 @@ export const mailArrived = threads.messages.type({
   // Never events: a turn that hears only events has nothing to answer, so none opens.
   pickShownAs: () => 'mail',
   formatWords: (mail) =>
-    `A mail arrived (${String(mail.mailID)}, thread ${String(mail.threadID)}) from:\n${mail.from}\n\nIts subject:\n${mail.subject}`,
+    `A mail arrived (${mail.mailID}, thread ${mail.threadID}) from:\n${mail.from}\n\nIts subject:\n${mail.subject}`,
 });
 
 export const MAIL_OFFERS = {

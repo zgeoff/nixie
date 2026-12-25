@@ -6,6 +6,7 @@ import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
+import { buildV1DoNotDisturbSQL } from '@heynixie/v1-calls/test-utils';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { createV1GoogleContents } from '@heynixie/v1-google/test-utils';
@@ -305,6 +306,7 @@ async function writeCombinedImport(
       ...meterFiles.sql,
       ...buildV1ImageSQL([fixture.image]),
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1DoNotDisturbSQL(1),
       ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...google.extraSQL,
@@ -391,6 +393,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       },
     ],
     budgets: [
+      { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
       { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [

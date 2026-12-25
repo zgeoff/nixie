@@ -45,6 +45,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'calls',
+    summary: 'Talk with the assistant on a call, and answer when it rings',
+    area: 'Conversation',
+  },
+  {
     name: 'screens',
     summary: 'Sign a screen in with a code, and show something on it',
     area: 'Conversation',
