@@ -1284,30 +1284,36 @@ test('it shows the reminder as an edit would leave it, and lets only what the ed
   ]);
 });
 
-test('it shows the time after a skip on the card of an edit that passes the same schedule again', async () => {
-  const ctx = await setupTest();
+test.each([
+  ['written another way', { frequency: 'daily', at: ['09:00'] }],
+  ['without its start date', { frequency: 'daily', at: ['09:00'], starts: '2026-12-10' }],
+] as const)(
+  'it shows the time after a skip on the card of an edit that passes the same schedule %s',
+  async (_name, repeat) => {
+    const ctx = await setupTest();
 
-  const reminderID = await ctx.setReminder({
-    name: 'Ferns',
-    note: 'Water the ferns',
-    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
-  });
+    const reminderID = await ctx.setReminder({
+      name: 'Ferns',
+      note: 'Water the ferns',
+      when: { schedule: { repeat: { ...repeat, at: [...repeat.at] } } },
+    });
 
-  await ctx.owner.act('reminders.skip', { reminderID });
+    await ctx.owner.act('reminders.skip', { reminderID });
 
-  ctx.hold('reminders.edit');
+    ctx.hold('reminders.edit');
 
-  await ctx.helper.actByName('reminders.edit', {
-    reminderID,
-    when: { schedule: { repeat: { frequency: 'daily', interval: 1, at: ['09:00'] } } },
-  });
+    await ctx.helper.actByName('reminders.edit', {
+      reminderID,
+      when: { schedule: { repeat: { frequency: 'daily', interval: 1, at: ['09:00'] } } },
+    });
 
-  const cards = await ctx.readOpenCards();
+    const cards = await ctx.readOpenCards();
 
-  expect(cards.map((card) => card.description?.fields.at(-1))).toStrictEqual([
-    { label: 'Next time', value: 'Fri 18 Dec, 09:00, Sydney' },
-  ]);
-});
+    expect(cards.map((card) => card.description?.fields.at(-1))).toStrictEqual([
+      { label: 'Next time', value: 'Fri 18 Dec, 09:00, Sydney' },
+    ]);
+  },
+);
 
 test.each([
   ['reminders.skip', {}, '2026-12-16T22:00:00Z'],

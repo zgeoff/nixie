@@ -3,8 +3,9 @@ import type { ConversionResult, ConversionSession } from '@heynixie/v1-import/ex
 import { isRecord } from '@zgeoff/std';
 import type { ImportedReminder, RepeatingOccurrence } from '../types.ts';
 
+// snooze-dropped: it goes on without its snooze, because the time after the snoozed one has passed too.
 export type RepeatingWritten =
-  | { readonly kind: 'written' }
+  | { readonly kind: 'written' | 'snooze-dropped' }
   | { readonly kind: 'refused'; readonly detail: string };
 
 type RepeatingReminder = Omit<ImportedReminder, 'occurrence'> & {
@@ -63,9 +64,9 @@ export async function writeRepeating(
 
     const soonestMs = ports.readNowMs() + ENDED_SNOOZE_DELAY_MS;
 
-    // The time after the snoozed one has come too, and takes its place.
+    // A snooze can't move a time past the one after it.
     if (hold.untilMs < soonestMs && followingAtMs !== undefined && followingAtMs <= soonestMs) {
-      return { kind: 'written' };
+      return { kind: 'snooze-dropped' };
     }
 
     result = await session.act('owner', 'reminders.snooze', {

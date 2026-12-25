@@ -148,7 +148,12 @@ async function convertRepeating(
       } else {
         const from = new Date(reminder.occurrence.afterMs).toISOString();
 
-        applied.push({ what, detail: `goes on from ${from}, the last time v1 handled` });
+        const snooze =
+          written.kind === 'snooze-dropped'
+            ? ', without its snooze, because the time after the snoozed one has passed too'
+            : '';
+
+        applied.push({ what, detail: `goes on from ${from}, the last time v1 handled${snooze}` });
       }
     }
   }

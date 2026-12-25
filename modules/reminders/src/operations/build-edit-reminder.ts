@@ -176,13 +176,19 @@ async function readEditedFields(
   });
 }
 
-// The timers keep a skip and a snooze when the same schedule is set again.
+// The timers keep a skip and a snooze when the same schedule is set again. A start date left out
+// stands for the kept one, except for a repeat of every hour, which counts from none.
 function isSameRepeat(before: ReminderWhen, after: ReminderWhen): boolean {
-  return (
-    'schedule' in before &&
-    'schedule' in after &&
-    formatSchedule(before.schedule) === formatSchedule(after.schedule)
-  );
+  if ('at' in before || 'at' in after) {
+    return false;
+  }
+
+  const repeat = after.schedule.repeat;
+  const isEveryHour = repeat.frequency === 'hourly' && (repeat.interval ?? 1) === 1;
+  const starts = repeat.starts ?? (isEveryHour ? undefined : before.schedule.repeat.starts);
+  const asked = starts === undefined ? repeat : { ...repeat, starts };
+
+  return formatSchedule(before.schedule) === formatSchedule({ ...after.schedule, repeat: asked });
 }
 
 interface MovedTime {

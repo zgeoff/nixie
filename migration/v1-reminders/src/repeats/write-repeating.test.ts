@@ -187,12 +187,6 @@ test.each([
     hold: { slot: '2030-03-17T09:00:00.000Z', until: '2030-03-17T15:00:00.000Z' },
     next: '2030-03-17T17:47:40.000Z',
   },
-  {
-    name: 'an ended snooze whose following time has come too as the time it moved',
-    after: '2030-03-15T09:00:00.000Z',
-    hold: { slot: '2030-03-16T09:00:00.000Z', until: '2030-03-16T15:00:00.000Z' },
-    next: '2030-03-16T09:00:00.000Z',
-  },
 ])('it brings over $name', async (row) => {
   const ctx = setupTest();
 
@@ -217,6 +211,36 @@ test.each([
       {
         what: 'v1 reminder rp1',
         detail: `goes on from ${row.after}, the last time v1 handled`,
+      },
+    ],
+  });
+});
+
+test('it drops an ended snooze when the time after it has passed too, and says so', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importRepeat({
+    schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
+    setAtMs: Date.parse('2030-03-14T00:00:00.000Z'),
+    firedAt: [],
+    after: '2030-03-15T09:00:00.000Z',
+    hold: { slot: '2030-03-16T09:00:00.000Z', until: '2030-03-16T15:00:00.000Z' },
+  });
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  const listed = await ctx.listImported();
+
+  expect({
+    next: listed.map((reminder) => reminder.nextAtMs),
+    applied: outcome.manifest.conversions['reminders']?.applied,
+  }).toStrictEqual({
+    next: [Date.parse('2030-03-16T09:00:00.000Z')],
+    applied: [
+      {
+        what: 'v1 reminder rp1',
+        detail:
+          'goes on from 2030-03-15T09:00:00.000Z, the last time v1 handled, without its snooze, because the time after the snoozed one has passed too',
       },
     ],
   });
