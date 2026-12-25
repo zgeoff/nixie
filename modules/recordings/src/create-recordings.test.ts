@@ -29,13 +29,11 @@ async function setupTest() {
   const outside = createOutsideStorage();
   const requests: { readonly url: string; readonly key: string | null }[] = [];
   const rules = { asksAboutQuestions: false };
-  const zone = { read: () => Promise.resolve('UTC') };
 
   const createParts = () => {
     const recordings = createRecordings({
       listener: scripted.listener,
       paid: paid.paid,
-      readZone: () => zone.read(),
     });
 
     const shed = createShed();
@@ -97,7 +95,6 @@ async function setupTest() {
     testHost,
     scripted,
     paid,
-    zone,
     requests,
     you: user,
     createParts,
@@ -173,7 +170,6 @@ test('it answers from the recording, and the listener gets the file, the part an
       kind: 'done',
       value: {
         answer: 'Someone counts to four.',
-        isCutOff: false,
         durationMs: 95_000,
         mediaType: 'audio/ogg',
       },
@@ -210,24 +206,16 @@ test('it charges for each second of the whole file and once for the question, al
   ]);
 });
 
-test('it names the length that the price counts as the end, so a file with a false one is heard no further', async () => {
+test('it names no start and no end for a question about the whole file', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
 
-  // It holds 20 seconds of sound, and its header says 1.
-  const bytes = buildWAVBytes(20);
-
-  new DataView(bytes.buffer).setUint32(28, bytes.length - 44, true);
-
-  const fileID = await ctx.writeFile('garden', bytes, 'audio/wav');
+  const fileID = await ctx.writeFile('garden', buildWAVBytes(20), 'audio/wav');
 
   await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
 
-  expect([ctx.scripted.asked, ctx.paid.listCharges()]).toMatchObject([
-    [{ fromMs: null, toMs: 1000 }],
-    [{ dollars: expect.closeTo(0.011, 9) }],
-  ]);
+  expect(ctx.scripted.asked).toMatchObject([{ fromMs: null, toMs: null }]);
 });
 
 test('it takes a part that ends at the length of the file', async () => {
@@ -365,7 +353,7 @@ test('it says when it works again once the allowance is used, and asks nobody', 
   expect([asked, ctx.scripted.asked]).toMatchObject([
     {
       kind: 'refused',
-      sentence: expect.stringContaining('Listening to recordings has stopped until 5 November'),
+      sentence: 'budget reached: recordings.ask-day. Resets at midnight.',
       refusal: { kind: 'no-room', resetsOn: '2026-11-05' },
     },
     [],
@@ -403,6 +391,79 @@ test.each([
     expect(ctx.paid.listCharges()).toMatchObject([{ isGivenBack }]);
   },
 );
+
+test('it asks again after a failure that was not billed, and charges the question once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  ctx.scripted.answerWith(() =>
+    ctx.scripted.asked.length === 1
+      ? Promise.reject(new SendRefusedError('the listener is busy', { canClear: true }))
+      : Promise.resolve('A kettle boils.'),
+  );
+
+  const asking = ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.asked).toHaveLength(1);
+  });
+
+  await waitForQuiet();
+
+  ctx.testHost.clock.advance(30_000);
+
+  const asked = await asking;
+
+  expect([asked, ctx.scripted.asked.length, ctx.paid.listCharges()]).toMatchObject([
+    { kind: 'done', value: { answer: 'A kettle boils.' } },
+    2,
+    [{ isGivenBack: false }],
+  ]);
+});
+
+test('it gives up after 3 tries that were not billed, and gives the money back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  ctx.scripted.answerWith(() =>
+    Promise.reject(new SendRefusedError('the listener is busy', { canClear: true })),
+  );
+
+  const asking = ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.asked).toHaveLength(1);
+  });
+
+  await waitForQuiet();
+
+  ctx.testHost.clock.advance(30_000);
+
+  await waitFor(() => {
+    expect(ctx.scripted.asked).toHaveLength(2);
+  });
+
+  await waitForQuiet();
+
+  ctx.testHost.clock.advance(120_000);
+
+  const asked = await asking;
+
+  expect([asked, ctx.scripted.asked.length, ctx.paid.listCharges()]).toMatchObject([
+    {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: expect.stringContaining('the listener is busy') },
+    },
+    3,
+    [{ isGivenBack: true }],
+  ]);
+});
 
 test('it keeps the charge for a listener that broke in a way nobody planned for', async () => {
   const ctx = await setupTest();
@@ -701,7 +762,7 @@ test('it reads the shipped model and prices until they are changed', async () =>
   const ctx = await setupTest();
   const shipped = await ctx.you.act('recordings.read', {});
 
-  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.02 });
+  await ctx.you.act('recordings.change', { model: 'fern-ear-2', dollarsPerQuestion: 0.002 });
 
   const changed = await ctx.you.act('recordings.read', {});
 
@@ -712,28 +773,11 @@ test('it reads the shipped model and prices until they are changed', async () =>
     model: 'fern-ear-1',
     dollarsPerSecond: 0.001,
     dollarsPerQuestion: 0.01,
-    leastDollarsPerQuestion: 0.01,
   };
 
   expect([shipped, changed]).toMatchObject([
     { kind: 'done', value: values },
-    { kind: 'done', value: { ...values, model: 'fern-ear-2', dollarsPerQuestion: 0.02 } },
-  ]);
-});
-
-test('it refuses a price for a question below the shipped one, and changes nothing', async () => {
-  const ctx = await setupTest();
-
-  const refused = await ctx.you.act('recordings.change', {
-    model: 'fern-ear-2',
-    dollarsPerQuestion: 0.0099,
-  });
-
-  const read = await ctx.you.act('recordings.read', {});
-
-  expect([refused, read]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'price-too-low', least: 0.01 } },
-    { kind: 'done', value: { model: 'fern-ear-1' } },
+    { kind: 'done', value: { ...values, model: 'fern-ear-2', dollarsPerQuestion: 0.002 } },
   ]);
 });
 
@@ -779,23 +823,4 @@ test('it keeps the model and the price it was asked with, when they change while
   expect(ctx.paid.listCharges()).toStrictEqual([
     { dollars: expect.closeTo(0.03, 9), isGivenBack: false },
   ]);
-});
-
-test.each([
-  ['the zone of the user', () => Promise.resolve('America/Vancouver'), '1969-12-31'],
-  ['UTC when the zone is no zone', () => Promise.resolve('Garden/Shed'), '1970-01-01'],
-  ['UTC when no zone can be read', () => Promise.reject(new Error('no zone')), '1970-01-01'],
-])('it takes the date of a refusal from %s', async (_title, readZone, today) => {
-  const ctx = await setupTest();
-
-  await ctx.connect();
-
-  ctx.zone.read = readZone;
-
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' });
-
-  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
-  const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
-
-  expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'no-room', today } });
 });

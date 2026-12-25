@@ -15,7 +15,6 @@ function setupTest(read: Partial<RecordingsRead> = {}) {
     model: 'ear-2',
     dollarsPerSecond: 0.000032,
     dollarsPerQuestion: 0.009,
-    leastDollarsPerQuestion: 0.009,
     ...read,
   };
 

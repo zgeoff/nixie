@@ -1,7 +1,7 @@
 import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import { failures } from '../failures.ts';
 import type { GeminiLine } from '../types.ts';
-import { isKeyRefused } from './is-key-refused.ts';
+import { describeErrorReply } from './describe-error-reply.ts';
 
 export interface GeminiRequest {
   readonly method: 'GET' | 'POST';
@@ -18,17 +18,14 @@ export interface GeminiReply {
   readonly text: string;
 }
 
-// Sends one request with the key, and gives its reply once Gemini took it. Any other end throws in
-// words of nixie's own, except a request cut off by its signal, whose reason only the caller knows.
+// Sends one request with the key, and gives its reply once Gemini took it. Any other end throws the
+// sentence for the assistant, except a request cut off by its signal, whose reason only the caller
+// knows.
 export async function sendRequest(line: GeminiLine, request: GeminiRequest): Promise<GeminiReply> {
   const reply = await readReply(line, request);
 
-  if (isKeyRefused(reply.status, reply.text)) {
-    throw failures.keyRefused();
-  }
-
   if (reply.status !== 200) {
-    throw failures.notTaken();
+    throw failures.answeredError(describeErrorReply(reply.status, reply.text));
   }
 
   return reply;
@@ -56,8 +53,15 @@ async function readReply(line: GeminiLine, request: GeminiRequest) {
     }
 
     // A network that opened no connection sent nothing, whatever an earlier request did.
-    if (!request.isBilled || error instanceof PlaceRefusedError) {
-      throw failures.notTaken();
+    if (error instanceof PlaceRefusedError) {
+      throw failures.notReached();
+    }
+
+    // With the key gone no other try can work, and Gemini bills nothing for an upload.
+    if (!request.isBilled) {
+      throw error instanceof SendRefusedError
+        ? new SendRefusedError(error.message)
+        : failures.notReached();
     }
 
     // A key that is gone stops a request before it leaves, and also cuts off one that left. Only the

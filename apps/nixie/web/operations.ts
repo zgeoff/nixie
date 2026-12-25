@@ -3530,51 +3530,6 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. isCutOff is true when the answer stops before its end.
-    // effects: recordings.ask
-    readonly 'recordings.ask': {
-      readonly input: {
-        // field: file
-        readonly fileID: string;
-        readonly question: string;
-        readonly from?: string;
-        readonly to?: string;
-      };
-      readonly output: {
-        // field: outside-text
-        readonly answer: string;
-        readonly isCutOff: boolean;
-        readonly durationMs: number;
-        readonly mediaType: string;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'not-connected';
-          }
-        | {
-            readonly kind: 'no-file';
-          }
-        | {
-            readonly kind: 'unreadable';
-          }
-        | {
-            readonly kind: 'too-long';
-          }
-        | {
-            readonly kind: 'outside-file';
-            readonly durationMs: number;
-          }
-        | {
-            readonly kind: 'to-before-from';
-          }
-        | {
-            readonly kind: 'no-room';
-            readonly period: 'day' | 'week' | 'month';
-            readonly resetsOn: string | null;
-            readonly today: string;
-          };
-    };
-
     // Changes the model that listens to recordings, or what it costs.
     // effects: recordings.change
     readonly 'recordings.change': {
@@ -3584,10 +3539,7 @@ declare module '@heynixie/contract' {
         readonly dollarsPerQuestion?: number;
       };
       readonly output: null;
-      readonly refusal: {
-        readonly kind: 'price-too-low';
-        readonly least: number;
-      };
+      readonly refusal: never;
     };
 
     // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.
@@ -3619,7 +3571,6 @@ declare module '@heynixie/contract' {
         readonly model: string;
         readonly dollarsPerSecond: number;
         readonly dollarsPerQuestion: number;
-        readonly leastDollarsPerQuestion: number;
       };
       readonly refusal: never;
     };

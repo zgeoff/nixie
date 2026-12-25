@@ -5,7 +5,7 @@ export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
 export { recordingsModule } from '../features/recordings/recordings-module.ts';
-export { useTakesRecordings } from '../features/recordings/use-takes-recordings.ts';
+export { useCanListen } from '../features/recordings/use-can-listen.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';

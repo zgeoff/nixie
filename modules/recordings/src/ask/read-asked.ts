@@ -17,10 +17,10 @@ export interface AskableQuestion {
   readonly kind: 'askable';
   readonly keyRef: string;
   readonly model: string;
-  readonly fromMs: number | null;
 
-  // The end of the part, or the length that the price counts.
-  readonly toMs: number;
+  // null for an end that the question left out.
+  readonly fromMs: number | null;
+  readonly toMs: number | null;
 
   // For the seconds of the whole file, also when the question is about a part of it.
   readonly dollars: number;
@@ -74,7 +74,7 @@ export async function readAsked(
     keyRef: connection.keyRef,
     model: kept.values.model,
     fromMs: part.fromSeconds === null ? null : part.fromSeconds * 1000,
-    toMs: part.toSeconds === null ? file.durationMs : part.toSeconds * 1000,
+    toMs: part.toSeconds === null ? null : part.toSeconds * 1000,
     dollars: kept.values.dollarsPerQuestion + seconds * kept.values.dollarsPerSecond,
   };
 }

@@ -1,21 +1,23 @@
 import { SendRefusedError } from '@heynixie/kernel';
 
-// Each says in nixie's own words what went wrong, because the text of the service could quote the
-// recording. mayHaveChanged keeps the charge of a question that Gemini may have billed.
+// What the assistant hears when no answer came. mayHaveChanged keeps the charge of a question that
+// Gemini may have billed. canClear lets nixie try again, because Gemini billed nothing.
 export const failures = {
-  keyRefused: () =>
-    new SendRefusedError(
-      'Gemini refused the key, so it has to be replaced on the Recordings page before you ask again',
-    ),
   questionTooLong: () =>
     new SendRefusedError('the question is too long for the listener, so shorten it'),
-  notTaken: () => new SendRefusedError("the listener couldn't take the recording"),
+  notReached: () => new SendRefusedError('Gemini could not be reached', { canClear: true }),
+  answeredError: (reason: string) => new SendRefusedError(reason, { canClear: true }),
+  notTaken: () => new SendRefusedError('Gemini did not take the audio file', { canClear: true }),
+  notProcessed: () =>
+    new SendRefusedError('Gemini could not process the audio file', { canClear: true }),
   noAnswer: () =>
-    new SendRefusedError('the listener heard the recording and gave no answer', {
+    new SendRefusedError('Gemini listened and gave no answer', { mayHaveChanged: true }),
+  unreadable: () =>
+    new SendRefusedError('Gemini answered with a reply nixie cannot read', {
       mayHaveChanged: true,
     }),
   brokeOff: () =>
-    new SendRefusedError('the listener broke off, so no answer came', { mayHaveChanged: true }),
+    new SendRefusedError('Gemini broke off, so no answer came', { mayHaveChanged: true }),
   tookTooLong: () =>
     new SendRefusedError('the listener took too long to answer', { mayHaveChanged: true }),
 } as const;

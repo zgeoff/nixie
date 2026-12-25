@@ -8,15 +8,13 @@ import { ASK_REFUSAL, describeAskRefusal } from '../ask/ask-refusal.ts';
 import type { AskRefusal } from '../ask/ask-refusal.ts';
 import { readAsked } from '../ask/read-asked.ts';
 import type { AskDeps } from '../ask/read-asked.ts';
-import { readToday } from '../ask/read-today.ts';
 import { ASK_TIME_LIMIT_MS, ASK_WAIT_MS } from '../constants.ts';
 import { readHasKey } from '../listener/read-has-key.ts';
-import type { Keys, Listener, PaidPort, ReadZone, RecordingsScope } from '../types.ts';
+import type { Keys, Listener, PaidPort, RecordingsScope } from '../types.ts';
 
 export interface AskOptions extends AskDeps {
   readonly listener: Listener;
   readonly paid: PaidPort;
-  readonly readZone: ReadZone;
   readonly keys: Keys;
 }
 
@@ -24,7 +22,7 @@ const askIntent = z.object({
   fileID: z.string(),
   question: z.string(),
   fromMs: z.int().nullable(),
-  toMs: z.int(),
+  toMs: z.int().nullable(),
   keyRef: z.string(),
   model: z.string(),
 
@@ -36,14 +34,14 @@ type AskIntent = z.infer<typeof askIntent>;
 
 const askOutput = z.object({
   answer: field.outsideText(),
-  isCutOff: z.boolean(),
   durationMs: z.int(),
   mediaType: z.string(),
 });
 
 type AskOutput = z.infer<typeof askOutput>;
 
-// Asks the listener once. A second request costs money, so nothing sends one again.
+// Asks the listener, and again only after a failure that it didn't bill, because a second answer costs
+// money.
 export function buildAsk(
   options: AskOptions,
 ): Operation<RecordingsScope, AskInput, AskOutput, AskRefusal, undefined, AskIntent, AskOutput> {
@@ -54,7 +52,7 @@ export function buildAsk(
 
   return {
     description:
-      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. isCutOff is true when the answer stops before its end.',
+      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes.',
     input: ASK_INPUT,
     output: askOutput,
     refusal: ASK_REFUSAL,
@@ -69,9 +67,7 @@ export function buildAsk(
 
       const room = await paid.readRoom(tx.wired, asked.dollars);
 
-      return room.kind === 'room'
-        ? undefined
-        : refuse({ ...room, today: await readToday(tx, options.readZone) });
+      return room.kind === 'room' ? undefined : refuse(room);
     },
 
     // A paid read stays a read, so no starter rule has to name it.
@@ -108,9 +104,7 @@ export function buildAsk(
       const room = await paid.charge(tx.wired, { key: chargeKey, dollars: asked.dollars });
 
       if (room.kind !== 'room') {
-        const today = await readToday(tx, options.readZone);
-
-        return refuse({ ...room, today });
+        return refuse(room);
       }
 
       return tx.send({
@@ -126,6 +120,7 @@ export function buildAsk(
     send: {
       intent: askIntent,
       retry: { kind: 'never' },
+      tries: () => 3,
       waitMs: ASK_WAIT_MS,
       timeLimitMs: ASK_TIME_LIMIT_MS,
       attempt: async (intent, context) => {
@@ -138,7 +133,7 @@ export function buildAsk(
         const durationMs = read.file.durationMs;
         const mediaType = read.file.mediaType;
 
-        const heard = await listener.ask(
+        const answer = await listener.ask(
           {
             model: intent.model,
             bytes: read.bytes,
@@ -154,7 +149,7 @@ export function buildAsk(
           },
         );
 
-        return { ...heard, durationMs, mediaType };
+        return { answer, durationMs, mediaType };
       },
       record: async (tx, intent, outcome) => {
         const mayBeBilled = outcome.kind === 'done' || outcome.mayHaveGone === true;

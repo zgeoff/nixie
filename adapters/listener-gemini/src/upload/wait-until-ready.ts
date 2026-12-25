@@ -23,14 +23,14 @@ export async function waitUntilReady(line: GeminiLine, uploaded: UploadedFile): 
     const parsed = UPLOADED_FILE.safeParse(parseJSONText(looked.text));
 
     if (!parsed.success) {
-      throw failures.notTaken();
+      throw failures.notProcessed();
     }
 
     found = parsed.data;
   }
 
   if (found.state !== undefined && found.state !== 'ACTIVE') {
-    throw failures.notTaken();
+    throw failures.notProcessed();
   }
 
   return found.uri;

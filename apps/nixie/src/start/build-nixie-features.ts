@@ -145,10 +145,7 @@ export function buildNixieFeatures(
     readZone,
   });
 
-  const recordings = buildNixieRecordings(parts.clock, {
-    paid: spending.paidFor('recordings.ask'),
-    readZone,
-  });
+  const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,

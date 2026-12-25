@@ -27,10 +27,7 @@ export function renderConversation(stub: StubNixie, options: RenderConversationO
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [
-        buildConversationModule({ useTakesRecordings: () => false }),
-        ...(options.modules ?? []),
-      ],
+      modules: [buildConversationModule({ useCanListen: () => false }), ...(options.modules ?? [])],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );

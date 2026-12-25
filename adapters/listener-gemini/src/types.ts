@@ -2,20 +2,14 @@ import type { Clock, FeatureNetwork, SealedSecret } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { UPLOADED_FILE } from './upload/uploaded-file.ts';
 
-// What Gemini said. It stops before its end once it used up its tokens.
-export interface Heard {
-  readonly answer: string;
-  readonly isCutOff: boolean;
-}
-
-// A question about a recording from fromMs to toMs, where null is its start.
+// A question about a recording from fromMs to toMs, where null is an end that it left out.
 export interface Asked {
   readonly model: string;
   readonly bytes: Uint8Array<ArrayBuffer>;
   readonly mediaType: string;
   readonly question: string;
   readonly fromMs: number | null;
-  readonly toMs: number;
+  readonly toMs: number | null;
 }
 
 export interface ListenerContext {

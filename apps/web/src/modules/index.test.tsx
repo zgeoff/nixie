@@ -23,7 +23,7 @@ import {
   filesModule,
   notebookModule,
   recordingsModule,
-  useTakesRecordings,
+  useCanListen,
 } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
@@ -91,7 +91,7 @@ test('it says that a question came from the conversation by name', async () => {
     />,
     {
       nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
-      modules: [buildConversationModule({ useTakesRecordings: () => false })],
+      modules: [buildConversationModule({ useCanListen: () => false })],
     },
   );
 
@@ -192,7 +192,6 @@ test('it offers to attach a recording in the open conversation once you save a k
     model: 'ear-2',
     dollarsPerSecond: 0.000032,
     dollarsPerQuestion: 0.009,
-    leastDollarsPerQuestion: 0.009,
   };
 
   const stub = buildStubNixie({
@@ -202,7 +201,7 @@ test('it offers to attach a recording in the open conversation once you save a k
     'recordings.read': read,
   });
 
-  const conversation = buildConversationModule({ useTakesRecordings });
+  const conversation = buildConversationModule({ useCanListen });
   const root = createRootRoute();
 
   const router = createRouter({

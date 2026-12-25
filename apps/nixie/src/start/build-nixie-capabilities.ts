@@ -157,7 +157,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
-    'recordings.ask': ['you', ...threads],
+    'recordings.ask': threads,
     'recordings.read': ['you'],
     'recordings.connect': ['you'],
     'recordings.change': ['you'],

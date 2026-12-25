@@ -1,19 +1,6 @@
-import type {
-  FeatureNetwork,
-  SealedSecret,
-  WiredPort,
-  WiredRead,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { FeatureNetwork, SealedSecret, WiredPort, WiredReadPort } from '@heynixie/kernel';
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
-
-interface Heard {
-  readonly answer: string;
-
-  // Whether the answer stops before its end.
-  readonly isCutOff: boolean;
-}
 
 // What the listener is asked: a whole file, and the part that the question is about.
 export interface Asked {
@@ -22,12 +9,9 @@ export interface Asked {
   readonly mediaType: string;
   readonly question: string;
 
-  // null for the start of the file.
+  // null for an end of the part that the question left out.
   readonly fromMs: number | null;
-
-  // Always set. A file can hold more sound than its header says, and the price counts what the header
-  // says, so the listener must hear no more than that.
-  readonly toMs: number;
+  readonly toMs: number | null;
 }
 
 export interface ListenerContext {
@@ -47,13 +31,13 @@ export interface Listener {
   // Where the key may go, and the header it goes in.
   readonly keySites: Sites;
 
-  // What a setting left alone has. dollarsPerQuestion is also the least that a question may be priced
-  // at, because the user's allowance counts in it.
+  // What a setting left alone has.
   readonly defaults: ListenerValues;
 
-  // Gives the answer, or throws SendRefusedError with a sentence of nixie's own, with mayHaveChanged
-  // when the service may have billed. Any other error keeps its charge too.
-  readonly ask: (asked: Asked, context: ListenerContext) => Promise<Heard>;
+  // Gives the answer, or throws SendRefusedError with the sentence for the assistant. It sets
+  // mayHaveChanged when the service may have billed, and canClear when another try may work. Any other
+  // error keeps its charge too.
+  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>;
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature
@@ -63,7 +47,7 @@ export type ListenerValues = {
   readonly dollarsPerQuestion: number;
 };
 
-type Period = 'day' | 'week' | 'month';
+export type Period = 'day' | 'week' | 'month';
 
 interface NoRoom {
   readonly kind: 'no-room';
@@ -83,8 +67,6 @@ export interface PaidPort {
   // false gives the money back.
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
-
-export type ReadZone = (wired: WiredRead) => Promise<string>;
 
 interface ListenerRow {
   // Always 1, so there is one row at most.

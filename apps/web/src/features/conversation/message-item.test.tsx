@@ -96,7 +96,7 @@ test('it says a message that quotes a forgotten one may stay when a record of it
       }}
       onForgotten={() => {}}
     />,
-    { nixie: stub.nixie, modules: [buildConversationModule({ useTakesRecordings: () => false })] },
+    { nixie: stub.nixie, modules: [buildConversationModule({ useCanListen: () => false })] },
   );
 
   await user.click(rendered.getByRole('button', { name: 'Forget' }));

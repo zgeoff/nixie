@@ -4,9 +4,6 @@ import { createRecordings } from '@heynixie/recordings';
 import type { RecordingsOptions } from '@heynixie/recordings';
 
 // Questions about a recording, which Gemini listens to once you paste a key for it.
-export function buildNixieRecordings(
-  clock: Clock,
-  options: Pick<RecordingsOptions, 'paid' | 'readZone'>,
-) {
-  return createRecordings({ listener: createGeminiListener({ clock }), ...options });
+export function buildNixieRecordings(clock: Clock, paid: RecordingsOptions['paid']) {
+  return createRecordings({ listener: createGeminiListener({ clock }), paid });
 }

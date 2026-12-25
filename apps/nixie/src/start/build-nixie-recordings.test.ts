@@ -30,13 +30,14 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
+  const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
   const scripted = buildScriptedProvider([]);
   const shed = createShed();
 
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC' },
     deps: {
-      clock: buildJourneyClock(Date.parse('2030-11-04T10:00:00Z')),
+      clock,
       ids: systemIDs,
       log: throwHookFailure,
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
@@ -90,6 +91,7 @@ async function setupTest() {
     });
 
   return {
+    clock,
     gemini,
     scripted,
     you,
@@ -230,7 +232,7 @@ test('it raises no card for an answer that was lost, and keeps its charge', asyn
       kind: 'sent',
       outcome: {
         kind: 'failed',
-        reason: 'the listener heard the recording and gave no answer',
+        reason: 'Gemini answered with a reply nixie cannot read',
       },
     },
     { kind: 'done', value: [] },
@@ -264,17 +266,33 @@ test('it keeps the charge of a question that Gemini has when you disconnect', as
   ]);
 });
 
-test('it tells the assistant that the key was refused, and gives the money back', async () => {
+test('it tells the assistant what Gemini said of a wrong key after 3 tries, and gives the money back', async () => {
   const ctx = await setupTest();
 
   await ctx.you.act('recordings.connect', { key: 'pear-pear-wrong' });
 
   const sent = await ctx.sendRecording('Keep this.');
-  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  const asking = ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  // Each look moves the clock towards the next try.
+  await waitFor(() => {
+    ctx.clock.advance(5000);
+
+    expect(ctx.gemini.requests).toHaveLength(3);
+  });
+
+  const asked = await asking;
   const used = await ctx.readRecordingsUsed();
 
   expect([asked, used]).toMatchObject([
-    { kind: 'sent', outcome: { reason: expect.stringContaining('Gemini refused the key') } },
+    {
+      kind: 'sent',
+      outcome: {
+        kind: 'failed',
+        reason: expect.stringContaining('Gemini answered 400: API key not valid.'),
+      },
+    },
     0,
   ]);
 });
@@ -299,8 +317,7 @@ test('it stops at the allowance of a day, and asks Gemini nothing more', async (
   expect([stopped, ctx.gemini.questions.length]).toMatchObject([
     {
       kind: 'refused',
-      sentence:
-        'Listening to recordings has stopped until 5 November, because of its allowance for the day. The Spending page says more.',
+      sentence: 'budget reached: recordings.ask-day. Resets at midnight.',
     },
     1,
   ]);

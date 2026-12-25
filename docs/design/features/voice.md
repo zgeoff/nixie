@@ -120,14 +120,13 @@ export function createRecordings(options: RecordingsOptions) {
 const recordings = createRecordings({
   listener: createGeminiListener({ clock }), // NEW: adapters/listener-gemini
   paid: spending.paidFor('recordings.ask'), // NEW: the spending feature's
-  readZone, // your time zone, whose year decides if a refusal names the year
 });
 
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
 // → isOn: isListening, on the upload rule for sound. isOn is built, and nothing sets it yet
 
 // The web entry. NEW: the conversation's module becomes a function with this option
-buildConversationModule({ useTakesRecordings }); // exported beside recordingsModule, over recordings.read
+buildConversationModule({ useCanListen }); // exported beside recordingsModule, over recordings.read
 
 // The capabilities table
 'recordings.ask': threads, // and 'calls', once calls are there
@@ -230,7 +229,8 @@ When the listener gives no answer:
 
 An answer that stops at 500 tokens comes back as it is. A failure that wasn't billed is tried again,
 3 tries in all. The kernel waits 30 seconds and then 2 minutes between them, and v1 waited 1 and 2
-seconds.
+seconds. nixie finds a question too long before it sends anything, so no other try could change
+that, and it ends at once.
 
 ### What is stored
 
@@ -251,10 +251,10 @@ file erases the answer. The question stays, because it is the assistant's own wo
   name. It has the model, the two prices and a field for the key, **Save** and **Disconnect**. It
   also says that a recording the assistant asks about goes to that service.
 - **The composer** belongs to the [conversation](conversation.md). It offers to pick a recording
-  only while something can listen. The app passes it the hook `useTakesRecordings`, because no
-  module imports another. The offer comes and goes while the page is open, as you save a key or
-  disconnect it. A sound file that you drop or paste without a listener is left out, and the upload
-  refuses one from any other client.
+  only while something can listen. The app passes it the hook `useCanListen`, because no module
+  imports another. The offer comes and goes while the page is open, as you save a key or disconnect
+  it. A sound file that you drop or paste without a listener is left out, and the upload refuses one
+  from any other client.
 - **Voice typing** is a small control beside the composer. It works with no listener and no key:
 
   | The browser's microphone   | The control                                                                            |

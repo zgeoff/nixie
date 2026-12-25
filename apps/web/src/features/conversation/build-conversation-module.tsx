@@ -14,17 +14,17 @@ import { readConversationSearch } from './read-conversation-search.ts';
 export interface ConversationModuleOptions {
   // Whether anything can listen to a recording now. The composer offers to attach one only then. It
   // is a hook, because the answer changes while the page is open.
-  readonly useTakesRecordings: () => boolean;
+  readonly useCanListen: () => boolean;
 }
 
 // The conversation, on the home page, with the draft and the wait for its model kept above every page.
 export function buildConversationModule(options: ConversationModuleOptions): WebModule {
-  const useTakesRecordings = options.useTakesRecordings;
+  const useCanListen = options.useCanListen;
 
   const ConversationRoute = (): ReactNode => {
     const search = readConversationSearch(useSearch({ strict: false }));
 
-    return <Conversation canListen={useTakesRecordings()} linkedMessageID={search.message} />;
+    return <Conversation canListen={useCanListen()} linkedMessageID={search.message} />;
   };
 
   return {

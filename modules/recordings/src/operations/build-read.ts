@@ -13,7 +13,6 @@ const readOutput = z.object({
   model: z.string(),
   dollarsPerSecond: z.number(),
   dollarsPerQuestion: z.number(),
-  leastDollarsPerQuestion: z.number(),
 });
 
 export function buildRead(
@@ -41,7 +40,6 @@ export function buildRead(
         listener: listener.name,
         origin: listener.origin,
         ...kept.values,
-        leastDollarsPerQuestion: listener.defaults.dollarsPerQuestion,
       });
     },
   };
