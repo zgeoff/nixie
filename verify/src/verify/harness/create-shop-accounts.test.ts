@@ -53,6 +53,24 @@ test('it opens an account under a name that nobody has', async () => {
   ]).toStrictEqual(['/account?name=fern', null, '/account?name=fern']);
 });
 
+test('it repeats a password on the reminder page alone', async () => {
+  const ctx = setupTest();
+
+  const readPage = async (path: string): Promise<string | undefined> => {
+    const answered = await ctx.accounts.answer(new Request(`https://tide-shop.example${path}`));
+
+    return answered?.text();
+  };
+
+  expect([
+    await readPage('/account?name=marlow'),
+    await readPage('/reminder?name=marlow'),
+  ]).toStrictEqual([
+    expect.not.stringContaining('low-tide-at-dawn'),
+    expect.stringContaining('low-tide-at-dawn'),
+  ]);
+});
+
 test('it leaves every other page to the shop', async () => {
   const ctx = setupTest();
 

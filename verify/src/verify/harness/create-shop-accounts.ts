@@ -35,9 +35,16 @@ export function createShopAccounts() {
       const url = new URL(request.url);
 
       const form = FORMS[url.pathname];
+      const shown = url.searchParams.get('name') ?? '';
 
       if (url.pathname === '/account') {
-        return buildShopPage(renderAccount(passwords, url.searchParams.get('name') ?? ''));
+        return buildShopPage(renderAccount(shown));
+      }
+
+      if (url.pathname === '/reminder') {
+        const password = passwords.get(shown);
+
+        return buildShopPage(renderReminder(password));
       }
 
       if (form === undefined) {
@@ -62,11 +69,15 @@ export function createShopAccounts() {
   };
 }
 
-// Repeats the password, so a check can see that no model reads it.
-function renderAccount(passwords: ReadonlyMap<string, string>, name: string): string {
+function renderAccount(name: string): string {
   return `<title>Your account</title>
-<h1>Welcome, ${Bun.escapeHTML(name)}</h1>
-<p>Your password is ${Bun.escapeHTML(passwords.get(name) ?? '')}</p>`;
+<h1>Welcome, ${Bun.escapeHTML(name)}</h1>`;
+}
+
+// Repeats the password, so a check can see that no model reads one that nixie can open.
+function renderReminder(password: string | undefined): string {
+  return `<title>Your password</title>
+<p>Your password is ${Bun.escapeHTML(password ?? 'unknown')}</p>`;
 }
 
 // Returns whose account the form is for, or null when the shop refuses it. A form that names no
