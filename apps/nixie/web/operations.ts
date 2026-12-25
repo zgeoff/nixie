@@ -4288,6 +4288,50 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Sets or clears quiet hours, in which only what is urgent alerts.
+    // effects: notifications.change-settings
+    readonly 'notifications.change-settings': {
+      readonly input: {
+        readonly quietHours: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Reads whether this browser gets notifications, and your quiet hours.
+    // effects: notifications.read
+    readonly 'notifications.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly publicKey: string | null;
+        readonly isOn: boolean;
+        readonly quietHours: {
+          readonly from: string;
+          readonly until: string;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Turns notifications on for this browser.
+    // effects: notifications.turn-on
+    readonly 'notifications.turn-on': {
+      readonly input: {
+        readonly endpoint: string;
+        readonly keys: {
+          readonly p256dh: string;
+          readonly auth: string;
+        };
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly code: 'no-session';
+      };
+    };
+
     // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.
     // effects: places.block
     readonly 'places.block': {

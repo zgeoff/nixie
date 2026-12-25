@@ -150,6 +150,10 @@ export const WIDGET_FILE_LIMITS = {
   totalBytes: 4 * 1024 ** 3,
 } as const;
 
+// How long an alert waits after a page was last on screen, and how long nixie waits for more to tell
+// of at once, unless a setting says otherwise.
+export const NOTICE_WAITS = { presenceSeconds: 120, batchSeconds: 30 } as const;
+
 // Where the packages of widgets come from, unless a setting names another registry.
 export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 

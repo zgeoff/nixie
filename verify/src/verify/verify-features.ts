@@ -78,6 +78,11 @@ export const verifyFeatures = [
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
   { name: 'spending', summary: 'Read what paid tools and models cost', area: 'Work' },
   {
+    name: 'notifications',
+    summary: 'Tell a browser that something waits, and stay silent while you look',
+    area: 'Work',
+  },
+  {
     name: 'web',
     summary: 'Set the search key, search the web and read a page',
     area: 'Work',
