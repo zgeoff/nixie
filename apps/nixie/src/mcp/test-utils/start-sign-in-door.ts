@@ -19,7 +19,8 @@ export async function startSignInDoor(
   const tls = await createTestCertificate(['localhost']);
 
   const door = Bun.serve({
-    hostname: 'localhost',
+    // nixie takes the IPv4 address of a name that has both, and the server would take the first.
+    hostname: '127.0.0.1',
     port: 0,
     tls,
     fetch: (request) => answerRequest(request),

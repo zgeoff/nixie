@@ -100,7 +100,8 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
   };
 
   const server = Bun.serve({
-    hostname: 'localhost',
+    // nixie takes the IPv4 address of a name that has both, and the server would take the first.
+    hostname: '127.0.0.1',
     port: options.port,
     tls: options.tls,
     fetch: answerRequest,
