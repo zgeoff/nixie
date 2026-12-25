@@ -1,6 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
 import { runMeter } from '../state/run-meter.ts';
 import { endedAs, renderEndedAs } from './ended-as.ts';
@@ -25,6 +26,25 @@ const newBrief = threads.messages.type({
   pickShownAs: () => 'owner',
   value: z.object({ text: field.ownerText() }),
   formatWords: (shown) => `Your brief changed. It now says:\n\n${shown.text}`,
+});
+
+const starterBrief = z.object({ starterID: field.id(TASK_SUBJECT_TYPE), text: z.string() });
+
+// The brief that another task wrote, which reads as that task's words.
+const startedBrief = threads.messages.type({
+  hasWords: true,
+  endsBatch: true,
+  pickShownAs,
+  value: starterBrief,
+  formatWords: (shown) =>
+    `The task ${shown.starterID} started you. Your brief from it:\n\n${shown.text}`,
+});
+
+const startedNewBrief = threads.messages.type({
+  pickShownAs,
+  value: starterBrief,
+  formatWords: (shown) =>
+    `Your brief changed back to the one from the task ${shown.starterID}, which started you:\n\n${shown.text}`,
 });
 
 // How far back a start looks, for a brief that says "since last time".
@@ -184,6 +204,8 @@ const skipped = threads.messages.type({
 export const TASK_MESSAGE_TYPES = {
   brief,
   newBrief,
+  startedBrief,
+  startedNewBrief,
   started,
   askEnded,
   report,

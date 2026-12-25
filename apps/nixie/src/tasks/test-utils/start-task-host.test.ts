@@ -6096,6 +6096,135 @@ test('it tells the task that started others how each ended though their reports 
   });
 });
 
+test('it gives a task the brief of its starter as words of that task, and your own brief as yours', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Started.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Changed.', when: ctx.isFor('Sow') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  const gardenID = await ctx.readShortID({ type: 'tasks.task', id: garden });
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow')?.taskID;
+
+  await ctx.act('tasks.post', { to: sow, text: 'Start.' });
+
+  const [first] = ctx.readTaskInputs('Sow');
+
+  await ctx.act('tasks.change', { taskID: sow, brief: 'Sow beans.' });
+  await ctx.act('tasks.post', { to: sow, text: 'Go on.' });
+
+  const changed = ctx.readTaskInputs('Sow').at(-2);
+  const [own] = ctx.readTaskInputs('Garden');
+
+  expect({ first, changed, own }).toStrictEqual({
+    first: expect.stringMatching(
+      new RegExp(
+        `^<system-message type="task-messages"[^>]*>\\nThe task ${gardenID} started you\\. Your brief from it:\\n\\nSow peas\\.\\n</system-message`,
+        'u',
+      ),
+    ),
+    changed: expect.stringMatching(
+      /<owner-message[^>]*>\nYour brief changed\. It now says:\n\nSow beans\./u,
+    ),
+    own: expect.stringMatching(/^<owner-message[^>]*>\nDo the garden\./u),
+  });
+});
+
+test('it gives a task the brief of its starter as words of that task again once you undo a new one', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  const gardenID = await ctx.readShortID({ type: 'tasks.task', id: garden });
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow')?.taskID ?? '';
+
+  await ctx.act('tasks.change', { taskID: sow, when: ctx.daily });
+
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+
+  await ctx.haveAssistantCall('tasks_change', { taskID: sowID, brief: 'Sow beans.' });
+
+  const [notice] = await ctx.readNotices();
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  ctx.script({ text: 'Started.', when: ctx.isFor('Sow') });
+
+  await ctx.act('tasks.post', { to: sow, text: 'Start.' });
+
+  expect(ctx.readTaskInputs('Sow').join('\n')).toMatch(
+    new RegExp(
+      `<system-message type="task-messages"[^>]*>\\nYour brief changed back to the one from the task ${gardenID}, which started you:\\n\\nSow peas\\.`,
+      'u',
+    ),
+  );
+});
+
+test('it keeps the brief of a task that another one started once the starter is forgotten', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Started.', when: ctx.isFor('Sow') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  await ctx.act('tasks.forget', { taskID: garden });
+
+  const [sow] = await ctx.readTasks();
+
+  await ctx.act('tasks.post', { to: sow?.taskID, text: 'Start.' });
+
+  expect(ctx.readTaskInputs('Sow').join('\n')).toContain('Sow peas.');
+});
+
 test('it tells the conversation when a time starts a task that fails and its starter has ended, and keeps a report on its page', async () => {
   const ctx = await startTaskHost();
 
