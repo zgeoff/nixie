@@ -160,6 +160,74 @@ export const CONFIG_SETTINGS = {
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
   },
+  NIXIE_WEB_FETCH_BODY_BYTES: {
+    shape: 'integer',
+    about: 'The most bytes that nixie reads of a page. 2097152 by default.',
+  },
+  NIXIE_WEB_FETCH_IMAGE_BYTES: {
+    shape: 'integer',
+    about: 'The most bytes of a picture that nixie fetches. 5242880 by default.',
+  },
+  NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: {
+    shape: 'integer',
+    about:
+      'The most pixels on the long edge of a fetched picture. nixie makes a larger one smaller. 1568 by default.',
+  },
+  NIXIE_WEB_FETCH_TIMEOUT_MS: {
+    shape: 'integer',
+    about: 'How many milliseconds nixie waits for a page. 15000 by default.',
+  },
+  NIXIE_WEB_FETCH_REDIRECTS: {
+    shape: 'integer',
+    about: 'How many redirects one fetch follows. 5 by default.',
+  },
+  NIXIE_WEB_FETCH_TEXT_BYTES: {
+    shape: 'integer',
+    about: 'How many bytes of text one part of a page holds. 20000 by default.',
+  },
+  NIXIE_WEB_FETCH_LINK_PATH_CHARS: {
+    shape: 'integer',
+    about: "How many characters of a link's path its tag shows. 24 by default.",
+  },
+  NIXIE_WEB_FETCH_PAGE_STORE_BYTES: {
+    shape: 'integer',
+    about: 'How many bytes of pages nixie keeps for one transcript. 20971520 by default.',
+  },
+  NIXIE_WEB_FETCH_CACHE_MS: {
+    shape: 'integer',
+    about:
+      'How many milliseconds a stored page answers a new fetch, or 0 for never. 300000 by default.',
+  },
+  NIXIE_WEB_FETCH_BACKOFF_MS: {
+    shape: 'integer',
+    about:
+      'How many milliseconds nixie pauses for a site that asks for a pause and names no time. 30000 by default.',
+  },
+  NIXIE_WEB_FETCH_BACKOFF_CAP_MS: {
+    shape: 'integer',
+    about: 'The most milliseconds that nixie pauses for a site. 300000 by default.',
+  },
+  NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: {
+    shape: 'integer',
+    about: 'How many milliseconds a fetch waits for a pause to end. 5000 by default.',
+  },
+  NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: {
+    shape: 'text',
+    about:
+      'What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.',
+  },
+  NIXIE_SEARCH_DAILY_CALL_CAP: {
+    shape: 'integer',
+    about: 'How many web searches nixie makes in one day. 200 by default.',
+  },
+  NIXIE_SEARCH_PRICE_MICROS: {
+    shape: 'integer',
+    about: 'What one web search costs, in millionths of a dollar. 12000 by default.',
+  },
+  NIXIE_SEARCH_API_URL: {
+    shape: 'text',
+    about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
+  },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',
     about: 'How many alike approvals make nixie propose a rule. 3 by default.',

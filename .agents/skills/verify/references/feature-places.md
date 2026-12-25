@@ -21,10 +21,11 @@ for the places they know.
   nixie runs on.
 - own: the user's own addresses and numbers stand above the rest, with no buttons. Can't be driven:
   no feature of nixie has an account or a number yet.
-- reach: a known site opens to both a fetch and the assistant's browser, and a blocked one to
-  neither. Can't be driven: nixie fetches no page and drives no browser yet.
-- card-choice: a card about one place offers to mark it known. Can't be driven: no feature of nixie
-  reaches a place outside it yet.
+- reach: a known site opens to a fetch. nixie sends a blocked one no request, even when another page
+  redirects there.
+- browser-reach: a known site opens to the assistant's browser too, and a blocked one doesn't. Can't
+  be driven: nixie drives no browser yet.
+- card-choice: a card about one place offers to mark it known.
 - closed: while the assistant acts in a browser, the page says so and takes no change. Can't be
   driven: nixie drives no browser yet.
 
@@ -52,6 +53,20 @@ To see how the rules treat a place, open a rule or "New rule", and test a call u
 any operation, untick "Can be undone", and give the place as the call's destination with the kind
 `address`, `host` or `phone-number`. For a blocked place, expect the rule `deny-blocked` in the
 answer, whichever of its forms you give, such as `CDN.Ads.example` once `ads.example` is blocked.
+
+To check what a fetch reaches, add `tides.example` as known and `harbour.example` as blocked. The
+test build stands in for both sites, and its page `/away` redirects to the harbour site. Queue the
+fetches, and send a message as the [chat map](feature-chat.md) says. Read which sites nixie asked in
+the `web-site.asked` records of `conversation turn`:
+
+```wringer
+bun verify action script-reply --web-fetches '[{"url":"https://tides.example/long"},{"url":"https://tides.example/away"},{"url":"https://harbour.example/hours"}]' --text 'I read what I may.'
+bun verify conversation turn
+```
+
+To see a card offer to mark its place known, write a rule that asks first for `web.fetch`, as the
+[rules map](feature-rules.md) says. Then queue a fetch of a site on neither list, send a message,
+and open the card in `/approvals`.
 
 Queue a proposal, and send a message as the [chat map](feature-chat.md) says. Queue a second reply
 for the turn that your answer starts, then answer the card in `/approvals`:

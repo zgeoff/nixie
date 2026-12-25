@@ -204,6 +204,70 @@
         "type": "string"
       }
     },
+    "web_fetch_body_bytes": {
+      "description": "The most bytes that nixie reads of a page. 2097152 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_image_bytes": {
+      "description": "The most bytes of a picture that nixie fetches. 5242880 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_image_long_edge": {
+      "description": "The most pixels on the long edge of a fetched picture. nixie makes a larger one smaller. 1568 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_timeout_ms": {
+      "description": "How many milliseconds nixie waits for a page. 15000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_redirects": {
+      "description": "How many redirects one fetch follows. 5 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_text_bytes": {
+      "description": "How many bytes of text one part of a page holds. 20000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_link_path_chars": {
+      "description": "How many characters of a link's path its tag shows. 24 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_page_store_bytes": {
+      "description": "How many bytes of pages nixie keeps for one transcript. 20971520 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_cache_ms": {
+      "description": "How many milliseconds a stored page answers a new fetch, or 0 for never. 300000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_ms": {
+      "description": "How many milliseconds nixie pauses for a site that asks for a pause and names no time. 30000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_cap_ms": {
+      "description": "The most milliseconds that nixie pauses for a site. 300000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_wait_ms": {
+      "description": "How many milliseconds a fetch waits for a pause to end. 5000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_secret_typed_url_covers": {
+      "description": "What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.",
+      "type": ["string", "null"]
+    },
+    "search_daily_call_cap": {
+      "description": "How many web searches nixie makes in one day. 200 by default.",
+      "type": ["integer", "null"]
+    },
+    "search_price_micros": {
+      "description": "What one web search costs, in millionths of a dollar. 12000 by default.",
+      "type": ["integer", "null"]
+    },
+    "search_api_url": {
+      "description": "The https address of the search service. https://kagi.com/api/v1 by default.",
+      "type": ["string", "null"]
+    },
     "proposed_rules_approvals": {
       "description": "How many alike approvals make nixie propose a rule. 3 by default.",
       "type": ["integer", "null"]
