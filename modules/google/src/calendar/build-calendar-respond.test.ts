@@ -84,6 +84,25 @@ test('it says on the card whom it tells which answer, and which event it is abou
   ]);
 });
 
+test('it says on the card for an event of its own that it notes the answer', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ ...ctx.invitation, organizer: ctx.address });
+
+  ctx.asks.add('google.calendar-respond');
+
+  await ctx.respond(eventID, 'declined');
+
+  const [card] = await ctx.readCards();
+
+  expect(card).toMatchObject({
+    description: {
+      value: {
+        sentence: 'Note that you declined "Harvest supper" on Tue 2 Mar 2027, 09:00 Auckland',
+      },
+    },
+  });
+});
+
 test('it keeps the guests that Google left out of the event', async () => {
   const ctx = await setupTest();
 

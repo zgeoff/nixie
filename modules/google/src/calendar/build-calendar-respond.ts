@@ -74,6 +74,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
               answer: asked.input.answer,
             },
             destinations: [facts.organizer],
+            ...(facts.organizer === asked.account.address ? { isEmailing: false } : {}),
             effect: INVITE_EFFECT,
             undoable: false,
           };
@@ -82,9 +83,10 @@ export function buildCalendarRespond(deps: ServiceDeps) {
       const facts = parseEventFacts(asked.item);
       const organizer = planned.destinations.join(', ');
       const start = formatEventTime(facts.start, 'start', zone);
+      const tells = planned.isEmailing === false ? 'Note that' : `Tell ${organizer}`;
 
       return {
-        sentence: `Tell ${organizer} you ${ANSWER_WORDS[planned.plan.answer]} "${facts.title}" on ${start}`,
+        sentence: `${tells} you ${ANSWER_WORDS[planned.plan.answer]} "${facts.title}" on ${start}`,
         fields: [
           ...listEventFields(facts, { address: asked.account.address, zone }),
           ...(facts.guests.length === 0
