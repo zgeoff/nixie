@@ -285,7 +285,8 @@ const draw = kit.operation({
   server error counts as unbilled, as in v1. A draw leaves nothing at the provider but its charge,
   so a failure that cost nothing counts as one that changed nothing.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
-  allow" on it lets later draws from any photo go to that provider, at up to the same price.
+  allow" on it lets later draws from any photo go to that provider, at up to the same price. When
+  the price is unknown, it lets them go at any price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, and
   when another feature kept it and said that it shows one. An import of a file that the library
   itself holds keeps the mark of that picture. A picture from a mail or from the computer counts

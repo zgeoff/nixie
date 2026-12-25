@@ -76,7 +76,8 @@ export function buildDraw(
       };
     },
 
-    // "Always allow" then holds to the provider and the price, and not to one picture.
+    // "Always allow" then holds to the provider, and to the price when it's known, and not to one
+    // picture.
     pins: { size: 'any', profile: 'any', fromImageID: 'any', referenceImageIDs: 'any' },
     describe: async (input, tx) => {
       const plan = await readDrawPlan(tx, profiles, input);
