@@ -25,7 +25,9 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS] }],
-    alwaysAsk: [],
+
+    // It widens access, so it asks anyway. Here a task's card can name it among what may still ask.
+    alwaysAsk: ['places.propose'],
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
     neverNamed: ['tasks.run'],
