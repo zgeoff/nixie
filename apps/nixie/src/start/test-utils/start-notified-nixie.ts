@@ -82,7 +82,12 @@ export async function startNotifiedNixie() {
 
   const conversation = nixie.host.capability(
     nixie.actors.assistant,
-    ['rules.propose-mandate', 'computer.browser-open', 'computer.hand-over'],
+    [
+      'rules.propose-mandate',
+      'computer.browser-open',
+      'computer.hand-over',
+      'computer.cancel-hand-over',
+    ],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -161,6 +166,16 @@ export async function startNotifiedNixie() {
 
       invariant(opened.kind === 'done', () => `the page ended ${JSON.stringify(opened)}`);
       invariant(asked.kind === 'done', () => `the ask ended ${JSON.stringify(asked)}`);
+    },
+
+    // Has the conversation take back its ask.
+    withdrawAsk: async () => {
+      const withdrawn = await conversation.act('computer.cancel-hand-over', {});
+
+      invariant(
+        withdrawn.kind === 'done',
+        () => `the withdrawal ended ${JSON.stringify(withdrawn)}`,
+      );
     },
   };
 }
