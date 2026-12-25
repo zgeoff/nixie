@@ -14,6 +14,7 @@ import {
   stageImport,
 } from '@heynixie/kernel/test-utils';
 import { memory } from '@heynixie/memory';
+import { buildTestPorts, readRecalled } from '@heynixie/memory/test-utils';
 import { search } from '@heynixie/search';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
@@ -310,7 +311,7 @@ export async function startV1MemoryImport() {
 
             invariant(read.kind === 'done', `the recall answers: ${JSON.stringify(read)}`);
 
-            return read.value.items;
+            return readRecalled(read).items;
           },
         },
       };
@@ -322,6 +323,7 @@ function buildParts() {
   const conversing = createTestConversation({ ownerID: OWNER.id, assistantID: ASSISTANT.id });
 
   const memoryFeature = memory({
+    ...buildTestPorts(),
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
   }).feature;

@@ -363,10 +363,10 @@
       ]
     },
     {
-      "what": "v1 and v2 name and describe the memory tools differently, and v2 lacks some of them",
+      "what": "v1 and v2 name and describe the memory tools differently. v2 has one tool to pin and to unpin, a tool that restores an item, and none that sets how the index folds",
       "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
+        "kind": "choice",
+        "choice": "the memory design, which waits for its sign-off"
       },
       "parts": [
         {
@@ -436,21 +436,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "e7f53736e242",
+          "digest": "e960f639f576",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "c7711928ccae",
+          "digest": "2ef5a68afb1b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_recall",
-          "digest": "e0d8634e9b6a",
+          "digest": "bf578f1238d3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -464,7 +464,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_restore",
-          "digest": "e6ce362e8510",
+          "digest": "23e8ad6b8245",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -472,6 +472,20 @@
           "thread": "conversation",
           "part": "the tool memory_pin",
           "digest": "e14abbc0e878",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_move_topic",
+          "digest": "d6c47f15fc70",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool memory_list_unused",
+          "digest": "1f73b692ef77",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1121,7 +1135,7 @@
       ]
     },
     {
-      "what": "v2 gives a task the pinned memory, and says when nothing is pinned, where v1's task gets no memory",
+      "what": "v2 gives a task the pinned memory and the memory index, and says when nothing is pinned, where v1's task gets no memory",
       "why": {
         "kind": "decision",
         "decision": "A task gets every action and memory unless the assistant narrows it"
@@ -1138,7 +1152,7 @@
           "side": "v2",
           "thread": "task",
           "part": "a message",
-          "digest": "a486e70b450b",
+          "digest": "9551ad3fe230",
           "steps": [6]
         }
       ]
@@ -1169,8 +1183,8 @@
     {
       "what": "v1 and v2 take and answer memory calls differently",
       "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
+        "kind": "choice",
+        "choice": "the memory design, which waits for its sign-off"
       },
       "parts": [
         {
@@ -1184,7 +1198,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "b512d9d1e7b1",
+          "digest": "83ba1d865007",
           "steps": [1]
         },
         {
@@ -1219,14 +1233,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "d1a417c1007f",
+          "digest": "9252a8d145a0",
           "steps": [5]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0184dca703a2",
+          "digest": "1cd1ef3a9411",
           "steps": [4]
         }
       ]
@@ -1234,8 +1248,8 @@
     {
       "what": "v1 and v2 name a memory write's effect differently in the sentence that says which rule held it: v1 memory_write, and v2 memory.remember. For good, v2 also says it in plainer words",
       "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
+        "kind": "choice",
+        "choice": "the memory design, which waits for its sign-off"
       },
       "parts": [
         {
@@ -1249,7 +1263,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "a8d4d7fc063c",
+          "digest": "c16e7e0555b8",
           "steps": [1, 5]
         }
       ]
@@ -1257,8 +1271,8 @@
     {
       "what": "v1 and v2 name the memory tool and show its result differently in a late result. For good, v2 also gives the outcome as a sentence that names who approved the action, and leaves out v1's message number, attempt and fence round the user's own data",
       "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
+        "kind": "choice",
+        "choice": "the memory design, which waits for its sign-off"
       },
       "parts": [
         {
@@ -1272,7 +1286,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "225ac296efa5",
+          "digest": "d1c788b8f436",
           "steps": [2]
         }
       ]
@@ -1516,21 +1530,21 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "e7f53736e242",
+          "digest": "e960f639f576",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "c7711928ccae",
+          "digest": "2ef5a68afb1b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_recall",
-          "digest": "e0d8634e9b6a",
+          "digest": "bf578f1238d3",
           "steps": [6]
         },
         {
@@ -1544,7 +1558,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_restore",
-          "digest": "e6ce362e8510",
+          "digest": "23e8ad6b8245",
           "steps": [6]
         },
         {
@@ -1629,6 +1643,20 @@
           "thread": "task",
           "part": "the tool log_read",
           "digest": "469ccecd5cf2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_move_topic",
+          "digest": "d6c47f15fc70",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_list_unused",
+          "digest": "1f73b692ef77",
           "steps": [6]
         }
       ]
@@ -1967,7 +1995,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0afaad5f127e",
+          "digest": "fcbdcb4defb2",
           "steps": [6]
         },
         {
@@ -2089,19 +2117,12 @@
       ]
     },
     {
-      "what": "v1 opens a transcript that a forget or a compaction shortened with the memory index, which v2 lacks, and lists the recent messages one to a line. v2 opens it with the recent messages as it first sent them, and warns after a forget that the earlier tool calls and results are gone",
+      "what": "v1 opens a transcript that a forget or a compaction shortened with the recent messages one to a line. v2 opens it with the recent messages as it first sent them, leaves out the outcome of an action whose card showed words of a forgotten message, words the memory index in its own way, and warns after a forget that the earlier tool calls and results are gone",
       "why": {
         "kind": "feature",
-        "feature": "memory, until its port"
+        "feature": "the memory design, until its sign-off"
       },
       "parts": [
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "225ac296efa5",
-          "steps": [10]
-        },
         {
           "side": "v2",
           "thread": "conversation",
@@ -2183,7 +2204,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "8ce60d8e8993",
+          "digest": "e601b4245ca5",
           "steps": [9]
         },
         {
@@ -2274,14 +2295,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1a3d96e58bb0",
+          "digest": "c6b23035de72",
           "steps": [9]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "5948382dfb07",
+          "digest": "5f901e7340b3",
           "steps": [10]
         }
       ]

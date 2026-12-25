@@ -51,3 +51,14 @@ test('it collects nothing for an operation the distribution leaves out', () => {
     attention: [],
   });
 });
+
+test('it holds a move to another topic too for a hold on an edit', () => {
+  const installed = new Map([['memory.move-topic', []]]);
+
+  expect(collectHeldToo(['memory.edit'], null, installed)).toStrictEqual({
+    operations: ['memory.move-topic'],
+    attention: [
+      'v1 judged a move to another topic by a rule on memory.edit too, so the rule holds memory.move-topic too',
+    ],
+  });
+});
