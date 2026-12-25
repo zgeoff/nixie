@@ -10,6 +10,7 @@ import { v1Devices } from '@heynixie/v1-devices';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
+import { v1Mail } from '@heynixie/v1-mail';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
@@ -121,6 +122,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           },
         }),
         v1Places(),
+        v1Mail(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Spending(),
         v1Tasks({
