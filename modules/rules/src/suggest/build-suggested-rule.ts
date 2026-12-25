@@ -11,7 +11,7 @@ export interface SuggestedRule {
 }
 
 // The narrowest rule that covers each of these alike actions, or null when no rule can name what they
-// did. The highest price is the most it may cost.
+// did. The highest price is the most it may cost, and an unknown one leaves the price out.
 export function buildSuggestedRule(
   kept: readonly KeptAnswer[],
   taken: OperationArguments,
@@ -24,13 +24,7 @@ export function buildSuggestedRule(
   }
 
   const differing = collectDiffering(bodies.map((body) => body?.checks ?? []));
-  const prices = kept.flatMap((one) => (one.price === undefined ? [] : [one.price]));
-
-  const body = buildOneRule(
-    { ...first, ...(prices.length === 0 ? {} : { price: Math.max(...prices) }) },
-    taken,
-    new Set(differing),
-  );
+  const body = buildOneRule({ ...first, ...pickMostPrice(kept) }, taken, new Set(differing));
 
   if (body === null) {
     return null;
@@ -84,4 +78,15 @@ function collectDiffering(checks: readonly (readonly RuleCheck[])[]): readonly s
 
     return forms.size > 1;
   });
+}
+
+function pickMostPrice(kept: readonly KeptAnswer[]): Pick<KeptAnswer, 'price'> {
+  const prices = kept.flatMap((one) => (one.price === undefined ? [] : [one.price]));
+  const known = prices.filter((price) => price !== null);
+
+  if (known.length < prices.length) {
+    return { price: null };
+  }
+
+  return known.length === 0 ? {} : { price: Math.max(...known) };
 }

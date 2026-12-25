@@ -146,40 +146,56 @@ test('it pins each thing the action used by its type and short ID, and the price
   });
 });
 
-test.each([
-  [
-    'a price nobody knows',
-    [],
-    null,
-    'nobody knows what it costs, so a rule has no price to hold to',
-  ],
-  [
-    'a thing used that has no short ID yet',
-    [{ type: 'skills.skill', id: null }],
-    undefined,
-    'the skills.skill it uses has no ID yet for a rule to name',
-  ],
-] as const)(
-  'it proposes no rule for an action with %s, and says why',
-  (_title, uses, price, reason) => {
-    expect(
-      buildAlwaysAllowRule({
-        operation: 'wallet.pay',
-        effects: ['wallet.pay'],
-        actorID: 'assistant',
-        input: {},
-        contentArgs: new Set(),
-        argumentNames: [],
-        pins: {},
-        isBrought: false,
-        contacts: [],
-        destinations: [],
-        uses,
-        ...(price === undefined ? {} : { price }),
-      }),
-    ).toStrictEqual({ kind: 'none', reason });
-  },
-);
+test('it leaves an unknown price out of the rule', () => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'wallet.pay',
+      effects: ['wallet.pay'],
+      actorID: 'assistant',
+      input: { page: 'wpg3' },
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
+      isBrought: false,
+      contacts: [],
+      destinations: [{ kind: 'host', id: 'seeds.example' }],
+      uses: [{ type: 'vault.card', id: 'crd2' }],
+      price: null,
+    }),
+  ).toStrictEqual({
+    kind: 'rule',
+    body: {
+      name: 'always wallet.pay',
+      ruling: 'allow',
+      effects: ['wallet.pay'],
+      actors: ['assistant'],
+      checks: [{ arg: 'page', op: 'eq', value: 'wpg3' }],
+      uses: [{ type: 'vault.card', in: ['crd2'] }],
+      impact: { destinations: [{ kind: 'host', in: ['seeds.example'] }] },
+    },
+  });
+});
+
+test('it proposes no rule for an action that uses a thing with no short ID yet, and says why', () => {
+  expect(
+    buildAlwaysAllowRule({
+      operation: 'wallet.pay',
+      effects: ['wallet.pay'],
+      actorID: 'assistant',
+      input: {},
+      contentArgs: new Set(),
+      argumentNames: [],
+      pins: {},
+      isBrought: false,
+      contacts: [],
+      destinations: [],
+      uses: [{ type: 'skills.skill', id: null }],
+    }),
+  ).toStrictEqual({
+    kind: 'none',
+    reason: 'the skills.skill it uses has no ID yet for a rule to name',
+  });
+});
 
 test.each([
   [
