@@ -190,6 +190,19 @@ test('it starts with the second currency and where its rate comes from', () => {
   });
 });
 
+test('it starts with how many minutes off are an outage to tell of', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_OUTAGE_NOTICE_MINUTES: '45',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { outageNoticeMinutes: 45 } });
+});
+
 test('it starts with how many minutes one passkey tap covers', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

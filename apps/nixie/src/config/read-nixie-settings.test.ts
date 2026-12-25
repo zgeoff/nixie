@@ -139,6 +139,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
       NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
+    unknownKeys: [],
   });
 });
 
@@ -166,6 +167,7 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -194,6 +196,7 @@ test.each([
     kind: 'refused',
     lines: [`refused bad-setting: ${name} ${message}`],
     settings: { NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -201,31 +204,26 @@ test('it reads every section, with the default of each setting the deployment le
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db' })).toStrictEqual({
     kind: 'read',
     settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
 test.each([
-  [
-    'NIXIE_EGRES_DENY',
-    'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
-  ],
-  [
-    'NIXIE_TEST_STAND_INS',
-    'refused unknown-setting: nixie reads no setting named NIXIE_TEST_STAND_INS',
-  ],
+  ['NIXIE_EGRES_DENY', { hint: 'did you mean NIXIE_EGRESS_DENY?' }],
+  ['NIXIE_TEST_STAND_INS', {}],
   [
     'NIXIE_BACKUP_DATA_PASSWORD',
-    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_DATA_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+    { hint: 'it belongs to the backup job, and nixie must not hold it' },
   ],
   [
     'NIXIE_BACKUP_KEY_PASSWORD',
-    'refused unknown-setting: nixie reads no setting named NIXIE_BACKUP_KEY_PASSWORD: it belongs to the backup job, and nixie must not hold it',
+    { hint: 'it belongs to the backup job, and nixie must not hold it' },
   ],
-])('it refuses %s without its value', (name, line) => {
+])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({
-    kind: 'refused',
-    lines: [line],
+    kind: 'read',
     settings: { NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [{ key: name, ...hint }],
   });
 });
 
@@ -338,6 +336,7 @@ test.each([
     kind: 'refused',
     lines: [`refused bad-setting: ${name} ${message}`],
     settings: { NIXIE_DATA_PATH: '/data/nixie.db', NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -354,5 +353,6 @@ test.each([
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
