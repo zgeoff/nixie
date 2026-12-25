@@ -1,9 +1,13 @@
-const ADDRESS = /^[^@\s/:]+@[^@\s/?#\\]+$/u;
+import { normalizeMailHost } from './normalize-mail-host.ts';
 
-// An address alone, such as sam@example.org, in lower case and composed letters, with no dot at the end
-// of its domain. Null for any other text, a name around an address included.
+const ADDRESS = /^(?<name>[^@\s/:]+)@(?<host>[^@\s/?#\\]+)$/u;
+
+// An address alone, such as sam@example.org, in lower case and composed letters, with its domain as
+// people read it and no dot at the end. Null for any other text, a name around an address included.
 export function parseAddress(text: string): string | null {
-  const address = text.normalize('NFC').trim().toLowerCase().replace(/\.$/u, '');
+  const parts = ADDRESS.exec(text.normalize('NFC').trim())?.groups;
+  const name = parts?.['name'] ?? '';
+  const host = normalizeMailHost(parts?.['host'] ?? '');
 
-  return ADDRESS.test(address) ? address : null;
+  return name === '' || host === '' ? null : `${name.toLowerCase().normalize('NFC')}@${host}`;
 }

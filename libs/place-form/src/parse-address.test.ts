@@ -7,7 +7,10 @@ test.each<[string, string, string]>([
   ['an address with a dot at its end', 'sam@example.org.', 'sam@example.org'],
   ['an address with a plus part', 'sam+news@example.org', 'sam+news@example.org'],
   ['an address in split letters', 'zoe\u{308}@example.org', 'zo\u{EB}@example.org'],
+  ['a capital in split letters', 'J\u{30C}im@example.org', '\u{1F0}im@example.org'],
   ['a domain in its own letters', 'sam@Bücher.example', 'sam@bücher.example'],
+  ['a domain in the xn-- form', 'sam@xn--bcher-kva.example', 'sam@bücher.example'],
+  ['a domain that is an IP address', 'sam@[::1]', 'sam@[::1]'],
 ])('#parseAddress reads %s', (_title, text, expected) => {
   expect(parseAddress(text)).toBe(expected);
 });

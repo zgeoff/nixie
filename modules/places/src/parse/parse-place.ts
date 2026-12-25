@@ -1,4 +1,4 @@
-import { isPublicSuffix, parseHost } from '@heynixie/place-form';
+import { isPublicSuffix, normalizeMailHost, parseHost } from '@heynixie/place-form';
 import type { ParsedPlace, Place } from '../types.ts';
 import { parseReachedPlace } from './parse-reached-place.ts';
 
@@ -35,11 +35,8 @@ const MAIL_HOST = /^[^\s/@:*?#\\]+$/u;
 
 function parseMailDomain(text: string): Place | null {
   const hasSubdomains = text.startsWith('*.');
-
-  const host = (hasSubdomains ? text.slice('*.'.length) : text)
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/\.$/u, '');
+  const written = hasSubdomains ? text.slice('*.'.length) : text;
+  const host = normalizeMailHost(written);
 
   return MAIL_HOST.test(host) ? { kind: 'mail-domain', host, hasSubdomains } : null;
 }

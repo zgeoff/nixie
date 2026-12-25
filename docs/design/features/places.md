@@ -122,8 +122,9 @@ and list uses that function.
   v1. Host names are read as a browser reads them, so a lookalike in another alphabet is another
   place. A URL whose host holds a backslash is unreadable.
 - An address is trimmed, put in lower case and in composed letters (NFC), and loses a dot at the end
-  of its domain. It holds one `@` and no space, slash or colon before it. So text with a name around
-  an address, such as `Robin <robin@shop.example>`, is unreadable.
+  of its domain. A mail domain written in its `xn--` form is kept in its own letters, as rules
+  compares it. An address holds one `@` and no space, slash or colon before it. So text with a name
+  around an address, such as `Robin <robin@shop.example>`, is unreadable.
 - A number may hold spaces and dashes after its `+`.
 - `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
   along.

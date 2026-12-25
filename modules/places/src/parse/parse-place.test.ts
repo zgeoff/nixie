@@ -20,6 +20,7 @@ test.each<[string, string, string]>([
   ['a mail domain', '@Example.org.', 'mail-domain @example.org'],
   ['a mail domain that starts with www', '@www.example.org', 'mail-domain @www.example.org'],
   ['a mail domain and its subdomains', '@*.example.org', 'mail-domain @*.example.org'],
+  ['a mail domain in the xn-- form', '@xn--bcher-kva.example', 'mail-domain @bücher.example'],
   ['the mail domain of a public suffix', '@co.uk', 'mail-domain @co.uk'],
   ['a phone number with spaces', '+44 7700 900123', 'number +447700900123'],
   ['a phone number with dashes', '+44-7700-900123', 'number +447700900123'],
@@ -57,6 +58,7 @@ test.each([
   'xn--bcher-kva.example',
   '@example.org',
   '@*.example.org',
+  '@bücher.example',
   'sam+news@example.org',
   '+447700900123',
 ])('#formatPlace gives %s back to parsePlace unchanged', (text) => {

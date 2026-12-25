@@ -142,6 +142,19 @@ test.each<[string, string, string, string]>([
   ['the address itself', 'robin@bücher.example', 'address', 'robin@bücher.example'],
   ['the address in capitals', 'robin@bücher.example', 'address', 'ROBIN@BÜCHER.EXAMPLE'],
   ['a dot at its end', 'robin@bücher.example', 'address', 'robin@bücher.example.'],
+  [
+    'the address with its domain in the xn-- form',
+    'robin@xn--bcher-kva.example',
+    'address',
+    'robin@xn--bcher-kva.example',
+  ],
+  ['a capital in split letters', 'J\u{30C}im@shop.example', 'address', 'J\u{30C}im@shop.example'],
+  [
+    'an address at a blocked mail domain in the xn-- form',
+    '@xn--bcher-kva.example',
+    'address',
+    'robin@xn--bcher-kva.example',
+  ],
   ['an address at a blocked mail domain', '@shop.example', 'address', 'Robin@Shop.example.'],
   ['a number with spaces', '+447700900123', 'phone-number', '+44 7700 900123'],
   ['a subdomain of a blocked site', 'ads.example', 'host', 'cdn.ads.example'],
@@ -163,6 +176,7 @@ test.each<[string, string]>([
   ['the address itself', 'robin@bücher.example'],
   ['the address in capitals', 'ROBIN@BÜCHER.EXAMPLE'],
   ['a dot at its end', 'robin@bücher.example.'],
+  ['the address with its domain in the xn-- form', 'robin@xn--bcher-kva.example'],
 ])(
   'it follows your rule for places you know when the place is written as %s',
   async (_title, to) => {
