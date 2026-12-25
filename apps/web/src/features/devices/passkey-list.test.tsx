@@ -224,3 +224,25 @@ test('it counts no removed passkey as one that can allow another', async () => {
     rendered.findByRole('button', { name: 'Add with a passkey' }),
   ).resolves.toBeDisabled();
 });
+
+test('it says that the passkeys did not load, and never that you have none, then loads them again', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  const alert = rendered.getByRole('alert').textContent;
+  const empties = rendered.queryAllByText('You have no passkey yet.').length;
+
+  stub.updateValue('devices.list-passkeys', [buildMockPasskey({ label: 'Phone' })]);
+
+  await user.click(again);
+  await rendered.findByRole('button', { name: 'Remove Phone' });
+
+  expect({ alert, empties, alertsAfter: rendered.queryAllByRole('alert').length }).toStrictEqual({
+    alert: expect.toStartWith('The passkeys did not load.'),
+    empties: 0,
+    alertsAfter: 0,
+  });
+});
