@@ -49,6 +49,26 @@ bun verify browser goto /health
 bun verify browser snapshot --until-text 'No backup was received for two intervals'
 ```
 
+To see turns that keep failing, make the model's service refuse each request, and send a message.
+nixie tries again after 30 seconds, then after twice as long each time, so move the clock between
+the tries. The page names "Turns" from the third failure in a row:
+
+```wringer
+bun verify action model-service --state off
+bun verify action post-message --text 'Are the plums ripe?'
+```
+
+Queue a reply, set the service back with `--state on`, and move the clock once more. The part goes
+once the model answers. A task that keeps failing never shows here.
+
+To see each part as not checked yet, restart nixie on the same store with
+`action advance-clock --minutes 1 --off`, and open the page at once.
+
+To see a damaged store, overwrite the page of an index that no start reads, such as
+`notebook_links_to`, in the file that `up` prints as `db`. Restart nixie the same way. The page
+names "Store", and `/health/ready` answers `unready`. Only `up --restart` or `action reset-data`
+gives a whole store again.
+
 ## Gotchas
 
 - After a change, open the page again with `browser goto /health` until it shows the change, because
@@ -60,6 +80,9 @@ bun verify browser snapshot --until-text 'No backup was received for two interva
   load.
 - When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
   after about a second. Then the page says that the health did not load. No banner shows.
-- Each part shows as not checked yet for a moment after nixie starts.
+- Each part shows as not checked yet for a moment after nixie starts. The store, the backups and the
+  models take a second or more, and nixie checks the three again each second until then.
+- Read `/health/ready` with `http request --endpoint web --path /health/ready`. Without the
+  endpoint, the request goes to the harness and gets a 404.
 - Set the disk and the sandbox host back before you check another feature. Both stay as you set them
   when nixie restarts.

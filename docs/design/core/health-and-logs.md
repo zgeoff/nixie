@@ -30,6 +30,7 @@ under its own titles.
 | Failing advice never changes the status                                                             | kept    | The v1 test that gives 200 while an advisory part fails                                                                                           |
 | Cuts each check off after 2 seconds, and shows only an error's class                                | kept    | `it reports a check that never settles as unready once the timeout passes`, `it reports a check that throws as unready with the error name alone` |
 | Checks slow parts in the background, and counts one that hasn't run as failing                      | kept    | `it answers with the last report while a later check runs`, `it reports a part unready before its first check ends`                               |
+| Checks the whole database for damage at each start, before it listens                               | changed | nixie listens first, and `/health/ready` gives 503 until the check ends, because the check of a large store takes a while                         |
 | Warns at 90% disk, and when no set was received for two intervals                                   | kept    | `it reports unready at 90% full`                                                                                                                  |
 | Counts those two intervals from the start, when the last backup is older                            | kept    | `it reports backups ready within twice the interval of a restart, after an upload older than that`                                                |
 | Watches the sandbox host and its images, the conversation's sandbox, and failed turns               | kept    | [Sandboxes](../../architecture/sandboxes.md#what-the-user-and-the-log-are-told) and the [agent](agent.md) give the checks                         |
@@ -58,6 +59,11 @@ type PartReport = { isReady: true; note?: string } | { isReady: false; reason: s
 interface HealthPort {
   readStatus: () => 'ready' | 'degraded' | 'unready'; // from memory, never a promise
 }
+
+// The health module's own: a check that answers from what other work looked at.
+interface PartCheck extends HealthCheck {
+  hasLooked?: () => boolean; // false until that work has ended its first look
+}
 ```
 
 ```ts
@@ -65,7 +71,7 @@ interface HealthPort {
 const health = createHealth({
   clock, // the host's own, which tells how old a check's answer is
   checks: [
-    createStoreCheck(store), // required
+    createStoreCheck(store, dataPath), // required
     createDiskCheck({ paths: [dataPath, filesDir, backupDir], fullPercent: 90 }), // dependency
     createFilesCheck({ filesDir, listKept }), // dependency: files gone from the files folder
     boxes.healthCheck, // dependency: the host, its images and the sandboxes that nixie keeps
@@ -117,6 +123,11 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   `advice` changes neither.
 - A part that hasn't been checked, or whose last answer is older than three of its intervals, isn't
   ready. So a loop that died can't leave a green light on.
+- A part counts as not checked while its `hasLooked` is false, unless its check already finds it not
+  ready. Health checks such a part again each second.
+- The store's first check starts one read of the whole store with SQLite's `quick_check`, and waits
+  for none of it. The read has a thread and a read-only connection of its own, so the store's reads
+  and writes go on. What it finds stands until nixie restarts.
 - A check that throws or takes over 2 seconds isn't ready, and the reason is its error's class or
   the time. The next round of that check waits until the slow one ends.
 - The checks run with `runsWhileHeld: true`, so a pause hides nothing.

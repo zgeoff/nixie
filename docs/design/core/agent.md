@@ -364,10 +364,11 @@ sent with.
   unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
   after the copy was taken. The model reads that nixie doesn't know whether it ran. A use that
   changes only the store runs once in the restored store.
-- `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
-  credential. Its reason gives the count and the kind of failure. It is read from the log, so a
-  restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
-  names the conversation in `watchedThreadID`.
+- `healthCheck` isn't ready from the conversation's third failed model request in a row, once its
+  turn gives up, or at the first refused model credential. A task that keeps failing never shows
+  there. The reason gives the count and the kind of failure. It is read from the log, so a restart
+  keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution names
+  the conversation in `watchedThreadID`.
 
 ### Words
 
