@@ -18,7 +18,8 @@ export function useSkillNotices(threadID: string): TimelineNotes {
     enabled: isShown,
   });
 
-  const listed = isShown ? (notices.data ?? []) : [];
+  // nixie answers the newest first, and the timeline shows them in the order they were saved.
+  const listed = isShown ? (notices.data ?? []).toReversed() : [];
 
   return {
     notes: listed.map((notice) => ({ key: notice.changeID, atMs: notice.atMs })),

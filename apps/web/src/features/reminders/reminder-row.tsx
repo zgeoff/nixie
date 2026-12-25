@@ -101,6 +101,9 @@ function ReminderTimes(props: ReminderTimesProps): ReactNode {
   const reminder = props.reminder;
   const cameOnceAtMs = reminder.state === 'delivered' ? reminder.cameAtMs.at(-1) : undefined;
 
+  // the line above says it already
+  const isOnlyTime = cameOnceAtMs !== undefined && reminder.cameAtMs.length === 1;
+
   return (
     <>
       <span className={pageStyles.muted}>
@@ -118,7 +121,7 @@ function ReminderTimes(props: ReminderTimesProps): ReactNode {
           </>
         )}
       </span>
-      {reminder.state === 'delivered' || reminder.cameAtMs.length === 0 ? null : (
+      {reminder.cameAtMs.length === 0 || isOnlyTime ? null : (
         <span className={pageStyles.muted}>
           Last came:{' '}
           {reminder.cameAtMs.map((atMs, index) => (
