@@ -19,7 +19,7 @@ export interface SurfaceHostParts {
   readonly zone?: string;
 
   // Left out, each file shows by its ID alone.
-  readonly files?: Pick<ThreadFiles, 'readInfo'>;
+  readonly files?: Pick<ThreadFiles, 'readInfo' | 'subjectType'>;
 
   // Left out, no operation is installed.
   readonly findOperation?: WordsHost['findOperation'];

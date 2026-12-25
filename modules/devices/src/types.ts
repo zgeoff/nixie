@@ -531,6 +531,12 @@ export interface DevicesService extends Service<
   // Whether a presence meets the level that an action takes, for the rules. It compares no time.
   readonly isPresent: (presence: Presence, level: TapLevel) => boolean;
 
+  // The operations that the web server runs to sign a browser in and out.
+  readonly operations: {
+    readonly enrol: keyof DeviceOperations;
+    readonly signOut: keyof DeviceOperations;
+  };
+
   // As the distribution declared them, the first kind first.
   readonly sessionKinds: DevicesOptions['sessionKinds'];
 

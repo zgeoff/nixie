@@ -8,7 +8,7 @@ const LIMIT_MS = 2000;
 // too long says nothing, because you may be locking this browser in a hurry.
 export async function readLockWarnings(
   nixie: Pick<NixieClient, 'startTimer'>,
-  modules: readonly WebModule[],
+  modules: readonly WebModule<string>[],
   read: ReadAct,
 ): Promise<readonly string[]> {
   const answers = await Promise.allSettled(

@@ -235,6 +235,11 @@ sign-in as the session that started it. No server log held the code.
 - **A connection whose session ended while it was down never learns why.** Browsers hide the 401 of
   a refused opening, so it looks like a lost network. The page's own feed gets the same 401 once the
   page is on screen, and the page then shows the sign-in.
+- **A page keeps trying a connection that can never open.** Browsers hide the 403 of a wrong
+  `origin` and the 404 of an operation with no connection too. The page says that it waits, and
+  tries every 30 seconds until you set the right `origin` or load the page again.
+- **A connection can end as locked in a browser that is open.** That happens when `waitForClose`
+  fails. What the connection showed stays away until you load the page again.
 - **A connection can look open for minutes after its network died.** The browser says nothing until
   it gives up, and what the page sends meanwhile is lost.
 - **A client that was behind when its session ended still reads what was sent before the end.** That

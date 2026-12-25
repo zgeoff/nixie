@@ -45,9 +45,10 @@ function refuse(refusal: TextEditRefusal): TextEditResult {
   return { kind: 'refused', refusal };
 }
 
-// Splitting at an empty text would cut between all the characters.
+// Splitting at an empty text would cut between all the characters, and splitting at half an emoji would
+// cut the emoji.
 function splitAtMatches(text: string, find: string): readonly string[] {
-  return find === '' ? [text] : text.split(find);
+  return find === '' || !find.isWellFormed() ? [text] : text.split(find);
 }
 
 // An emoji takes two places in a string, and counts as one character.

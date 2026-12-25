@@ -24,7 +24,12 @@ export interface NixieClient {
   readonly client: ContractNixieClient;
   readonly now: () => number;
   readonly page: PageView;
+
+  // runs nothing once the page is gone, as at a lock
   readonly startTimer: StartTimer;
+
+  // Goes on at a lock, for a live connection that outlives the page. Signing out ends it.
+  readonly startLastingTimer: StartTimer;
   readonly openSocket: OpenSocket;
   readonly storage: TabStorage;
   readonly passkeys: {

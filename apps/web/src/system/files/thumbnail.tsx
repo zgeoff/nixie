@@ -44,11 +44,11 @@ export function Thumbnail(props: ThumbnailProps): ReactNode {
   const picked = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(picked);
 
-  if (read.data !== undefined && read.data.kind !== 'opened') {
+  if (read.data?.kind === 'missing') {
     return null;
   }
 
-  const waiting = read.isError ? 'Unavailable' : 'Loading…';
+  const waiting = read.isError || read.data?.kind === 'refused' ? 'Unavailable' : 'Loading…';
 
   return (
     <span className={frame} ref={ref}>

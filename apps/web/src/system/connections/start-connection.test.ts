@@ -12,7 +12,7 @@ function setupTest() {
   const messages: unknown[] = [];
 
   const connection = startConnection(
-    { openSocket: sockets.openSocket, startTimer: timer.startTimer },
+    { openSocket: sockets.openSocket, startLastingTimer: timer.startTimer },
     {
       operation: 'files.open',
       input: { file: 'fle_bean' },

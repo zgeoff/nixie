@@ -322,6 +322,7 @@ export function buildStubNixie(
       now: () => 1_800_000_000_000,
       page: { isShown: () => true, subscribe: () => () => {} },
       startTimer: () => () => {},
+      startLastingTimer: () => () => {},
       openSocket: buildStubSockets().openSocket,
       storage: buildStubDevice().buildTab(),
       passkeys: {

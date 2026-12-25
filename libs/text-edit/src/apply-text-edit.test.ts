@@ -80,6 +80,15 @@ test.each([
   expect(applyTextEdit('bed 1, bed 2', edit, 100)).toStrictEqual({ kind: 'refused', refusal });
 });
 
+test('it finds no match for half of an emoji', () => {
+  const edit = { changes: [{ find: '\uD83C', replace: 'row', all: true }] };
+
+  expect(applyTextEdit('🌱', edit, 100)).toStrictEqual({
+    kind: 'refused',
+    refusal: { kind: 'no-match', change: 0 },
+  });
+});
+
 test.each([
   ['a body', { body: 'abcdef' }, 'abcdef'],
   ['an addition', { append: 'cdef' }, 'abcdef'],

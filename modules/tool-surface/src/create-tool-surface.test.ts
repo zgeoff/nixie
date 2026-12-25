@@ -1224,7 +1224,10 @@ test('it says at once that a read failed to a reader who asks once, and still ho
       },
       readPorts: ctx.surfaceHost.read,
     },
-    files: { readInfo: () => Promise.reject(new Error('the shed is locked')) },
+    files: {
+      subjectType: 'files.file',
+      readInfo: () => Promise.reject(new Error('the shed is locked')),
+    },
   });
 
   const surface = openSurfaces(

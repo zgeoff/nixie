@@ -47,9 +47,9 @@ export const steadyAfterMs = 30_000;
 
 // Opens the live connection of an operation, and opens it again after a drop by running the operation
 // again, until it ends or the caller closes it. It stays open while the page is off screen, because a
-// call and a wall screen do.
+// call and a wall screen do. It opens again behind a lock too, where nixie says whether it may stay.
 export function startConnection<Name extends OperationName>(
-  nixie: Pick<NixieClient, 'openSocket' | 'startTimer'>,
+  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer'>,
   options: ConnectionOptions<Name>,
 ): Connection {
   const state: ConnectionState = {
@@ -88,7 +88,7 @@ export function startConnection<Name extends OperationName>(
 
     leaveSocket();
 
-    state.stopTimer = nixie.startTimer(open, pickReconnectDelay(state.drops));
+    state.stopTimer = nixie.startLastingTimer(open, pickReconnectDelay(state.drops));
 
     options.onChange({ kind: 'waiting' });
   };
@@ -103,7 +103,7 @@ export function startConnection<Name extends OperationName>(
 
       state.isOpen = true;
 
-      state.stopTimer = nixie.startTimer(() => {
+      state.stopTimer = nixie.startLastingTimer(() => {
         state.drops = 0;
       }, steadyAfterMs);
 
@@ -124,7 +124,7 @@ export function startConnection<Name extends OperationName>(
 
     state.socket = socket;
     socket.binaryType = 'arraybuffer';
-    state.stopTimer = nixie.startTimer(drop, openLimitMs);
+    state.stopTimer = nixie.startLastingTimer(drop, openLimitMs);
 
     socket.addEventListener('message', (event: MessageEvent<unknown>) => {
       const data = event.data;
