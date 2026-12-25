@@ -162,7 +162,7 @@ test("it shows you v1's memory, public notes and conversation on the imported st
       notes.kind === 'done'
         ? notes.value.notes
             .map((note) => note.title)
-            .toSorted((left, right) => (String(left) < String(right) ? -1 : 1))
+            .toSorted((left, right) => (left < right ? -1 : 1))
         : notes.kind,
     hasKeptMessage: reads.includes(reachable.messages.kept),
     sentinels: reachable.sentinels.filter((sentinel) => reads.includes(sentinel)),

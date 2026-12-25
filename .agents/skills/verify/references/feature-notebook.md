@@ -19,10 +19,10 @@ presses "Open".
 - private: with "Show private" off, the lists, the counts and the searches leave a private note out,
   and a user who opens its address sees only that the note is private.
 - broken-links: `/notebook/check` lists each link to something the user forgot.
-- damaged: a note whose record can't be read stays in the list, and the user can still forget it.
-  Can't be driven: no command damages a record.
 - forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
-  for good" or "Keep".
+  for good" or "Keep". The assistant hears of it in its next turn.
+- forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
+  on the card in "Approvals".
 
 ## How a user reaches it
 
@@ -51,7 +51,19 @@ To make the assistant do anything else to a note, such as edit it or link it, qu
 with `--tool-calls`, and send a message:
 
 ```wringer
-bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_write","input":{"title":"Boiler jobs","checklist":[{"text":"Call the plumber"}]}}]}' --text 'The list is in the notebook.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_write","input":{"title":"Boiler jobs","checklist":[{"text":"Call the plumber"},{"text":"Bleed the valves"}]}}]}' --text 'The list is in the notebook.'
+```
+
+To check an item, take the note's long ID from the address of its page, queue the change, and send a
+message. Then open the note again. The page leaves the checked item out until you tick "Show
+checked":
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<note ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'
+bun verify browser goto '/notebook/<note ID>'
+bun verify browser snapshot --until-text 'Bleed the valves'
+bun verify browser click --role checkbox --name 'Show checked'
+bun verify browser snapshot --until-text 'Call the plumber'
 ```
 
 To make a broken link, link one note to another with `notebook_link`, then forget the note it links
@@ -65,6 +77,21 @@ bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'The note is forgotten.'
 ```
 
+To check that the assistant hears of it, queue a reply, send a message, and count the model's
+requests that name the note by its short ID. Expect more than 0:
+
+```wringer
+bun verify model received --text 'forgot note <short ID>'
+```
+
+To have the assistant ask to forget a note, queue the request with its long ID, and send a message.
+Then approve the card as the [approvals map](feature-approvals.md) says, and open the note's page
+again. Expect: "No note has this ID.":
+
+```wringer
+bun verify action script-reply --forget-note '<note ID>' --text 'I asked you about that note.'
+```
+
 ## Gotchas
 
 - When your change touches private notes, look for the private note's words, with "Show private"
@@ -73,5 +100,3 @@ bun verify browser snapshot --until-text 'The note is forgotten.'
 - `--notebook` queues 4 replies: the writes, a link between the notes, and the closing text.
 - The address holds "Show private". When you open a page by its plain address, "Show private" is
   off.
-- The assistant can ask to forget a note too. That call waits for the user, as the
-  [approvals map](feature-approvals.md) says.
