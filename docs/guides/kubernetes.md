@@ -84,12 +84,48 @@ cause. The component never changes that job once it exists, so delete it with `k
 
 When the new release refuses to start, `pulumi up` waits for up to 30 minutes. Read why in
 `kubectl --namespace nixie logs nixie-0 --container nixie`, and press Ctrl+C. When the log says that
-nothing in the store was changed, put the old image back, and run `pulumi up --refresh`. Without
-`--refresh`, Pulumi may find nothing to change, because it doesn't know what the stopped update did.
-When the log says that the store was upgraded, or the release turns out bad later, follow
-[Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run its
-restore in the job under [Restore a backup](#restore-a-backup), with the copy's folder after
-`--from` and without the `fetch` container.
+nothing in the store was changed, put the old component version and `image` back, and run
+`pulumi up --refresh`. Without `--refresh`, Pulumi may find nothing to change, because it doesn't
+know what the stopped update did. When the log says that the store was upgraded, or the release
+turns out bad later, do the steps under
+[Go back to the copy from before an upgrade](#go-back-to-the-copy-from-before-an-upgrade).
+
+### Go back to the copy from before an upgrade
+
+nixie copies the store before it upgrades it. When you go back to that copy, you lose what nixie
+wrote since the upgrade.
+
+1. Find the copy's folder. When the log prints a `nixie restore` command, take the folder after its
+   `--from`. Otherwise list the folders, and take the `nixie.db.schema-` folder that ends in the
+   highest number:
+
+   ```bash
+   kubectl --namespace nixie exec nixie-0 --container nixie -- ls /data
+   ```
+
+2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
+   `<nixie_image>`, `/data/<copy_folder>` after `--from`, and no `fetch` container.
+
+   Expect: a last line that starts with `restored /data/nixie.db from /data/<copy_folder>`.
+
+3. In your program, put back the old component version, the old `image`, and each setting that you
+   changed for the new release.
+4. Delete the job, then start the old release with Pulumi. Never run `kubectl scale` here, because
+   it would start the new release, which upgrades the store again:
+
+   ```bash
+   kubectl --namespace nixie delete job nixie-restore
+   PULUMI_K8S_ENABLE_PATCH_FORCE=true pulumi up --refresh
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   ```
+
+   Set the variable so that Pulumi can set the replicas back to 1 along with the old image. Without
+   it, Pulumi refuses with a conflict, because `kubectl scale` set them last.
+
+   Expect: the StatefulSet updated, and `nixie-0` ready on the old image.
+
+5. When the restore's last line said `nixie starts held`, do step 7 of the restore. When it said
+   `with no new hold`, nixie runs its work again, unless you had paused it.
 
 ## Restore a backup
 
@@ -209,7 +245,9 @@ the empty store.
 
    Expect: a last line that starts with `restored /data/nixie.db from /restore/newest`.
 
-6. Delete the job, and start nixie and its backup job:
+6. When you restored the copy from before an upgrade, skip this step and go on from step 3 of
+   [Go back to the copy from before an upgrade](#go-back-to-the-copy-from-before-an-upgrade).
+   Otherwise, delete the job, and start nixie and its backup job:
 
    ```bash
    kubectl --namespace nixie delete job nixie-restore
