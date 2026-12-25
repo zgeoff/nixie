@@ -225,7 +225,9 @@ do more from then on. The rules of a mandate sit under the mandate.
 `rules.list` returns two more fields for each rule:
 
 ```ts
-words: RuleWords | null, // the words the cards use. null when the rule can't be read
+// the words the cards use. null when the rule can't be read. A condition's words say who wrote its
+// note, 'you' or 'nixie', and the page shows it as "Your note" or "nixie's note"
+words: RuleWords | null,
 mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 
@@ -324,7 +326,9 @@ when the rule names one, because a rule that names no site allows contact with a
 
 **A new task's card opens by itself.** Tasks calls `offerGrant` (NEW) as it makes a task that starts
 later or more than once. Rules keeps `rules.grant-offered` (NEW), and its worker runs `rules.grant`
-with `{ subject }`, which opens the card, as it does for a suggested rule. `tasks_create` no longer
+with `{ subject }`, which opens the card, as it does for a suggested rule. Tasks passes what led to
+the task as the card's cause, so the card pops up in the conversation that asked for the task.
+Stopping the task run that made another task leaves that task's card open. `tasks_create` no longer
 tells the assistant to call `rules_grant`. When the card lapses, the task goes on and asks about
 each action.
 

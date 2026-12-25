@@ -61,8 +61,11 @@ export interface TaskGrant {
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
   // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
-  // it asks. Null when none are due.
-  readonly offer: WiredPort<[task: SubjectRef, grant: TaskGrant], RuleProposal | null>;
+  // it asks. Null when none are due. The cause is what led to the task, which the card names.
+  readonly offer: WiredPort<
+    [task: SubjectRef, grant: TaskGrant, cause: readonly SubjectRef[]],
+    RuleProposal | null
+  >;
 
   // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;

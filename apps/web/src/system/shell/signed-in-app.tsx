@@ -102,8 +102,8 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       now: props.now,
       storage: browserTabStorage,
       page: browserPageView,
-      ...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes }),
       openSocket: openBrowserSocket,
+      ...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes }),
       passkeys: {
         prompts: browserPasskeyPrompts,
         request: desk.request,

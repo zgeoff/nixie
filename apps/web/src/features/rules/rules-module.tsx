@@ -27,6 +27,7 @@ export const rulesModule: WebModule<'rules'> = {
     },
   ],
   subjects: { types: ['rules.rule'], name: nameRuleSubject },
+  readLaterTimes: (read) => read('rules.read-later-times', {}),
   ruleCardParts: {
     suggestOperation: 'rules.suggest',
     RuleEditor: SuggestedRuleEditor,

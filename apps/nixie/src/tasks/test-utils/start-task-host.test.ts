@@ -1401,6 +1401,9 @@ test('it opens one card by itself for the rules of a task, and takes them back o
         operation: 'rules.grant',
         actorID: 'system/rules',
         description: drawn,
+
+        // the conversation that asked for the task
+        cause: [{ type: 'threads.thread', id: expect.any(String) }],
       }),
     ],
     asked: [],

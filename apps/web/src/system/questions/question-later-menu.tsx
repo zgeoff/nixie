@@ -8,6 +8,7 @@ import { useNixieZone } from '../utils/use-nixie-zone.ts';
 import { buildLaterTimes } from './build-later-times.ts';
 import { isLaterAllowed } from './is-later-allowed.ts';
 import { parseLocalTime } from './parse-local-time.ts';
+import { useLaterSettings } from './use-later-settings.ts';
 
 export interface QuestionLaterMenuProps {
   // the words of the button that opens the menu, from the question's choice
@@ -31,6 +32,7 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
   const zone = useNixieZone() ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const settings = useLaterSettings();
   const isCatchingUp = useCatchingUp('kernel.questions');
 
   // The time the offered ones count from, or null while the menu is closed.
@@ -56,7 +58,7 @@ export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
     );
   }
 
-  const offered = buildLaterTimes(nowMs, zone, nixie.laterTimes).filter((later) =>
+  const offered = buildLaterTimes(nowMs, zone, settings).filter((later) =>
     isLaterAllowed(nowMs, later.atMs, props.deadlineMs),
   );
 

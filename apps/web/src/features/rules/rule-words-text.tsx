@@ -23,7 +23,8 @@ export function RuleWordsText(props: RuleWordsTextProps): ReactNode {
       {condition === undefined ? null : (
         <>
           <p>
-            <strong>Note:</strong> {condition.note}
+            <strong>{condition.noteBy === 'you' ? 'Your note' : "nixie's note"}:</strong>{' '}
+            {condition.note}
           </p>
           <p>
             Only when <RuleSentence sentence={condition.words} />
