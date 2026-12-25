@@ -6,6 +6,7 @@ import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readOwnAsks } from '../asks/read-own-asks.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
+import { readOpenStarter } from '../started/read-open-starter.ts';
 import { writeStarterTold } from '../started/write-starter-told.ts';
 import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { readTaskName } from '../state/read-task-name.ts';
@@ -83,7 +84,8 @@ export async function writeRunJudged(
     .exhaustive();
 }
 
-// The task ended itself during the turn. Its reason is its last message, in place of a report.
+// The task ended itself during the turn. Its reason is its last message, in place of a report, and the
+// conversation hears it once the task that started this one has ended.
 async function writeEndReason(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -99,7 +101,9 @@ async function writeEndReason(
 
   const reason = words?.reason ?? '';
 
-  if (task.started_by !== null) {
+  const starter = await readOpenStarter(tx, task);
+
+  if (starter !== null) {
     await writeStarterTold(tx, parts, task, {
       key: `ended/${task.task_id}`,
       news: { kind: 'ended', name, state: 'ended', reason },
@@ -141,8 +145,8 @@ interface FailedRun {
 }
 
 // A run that a trigger started tells of its failure whatever its report does, because nobody waits for
-// it and would notice. So does a run of a task that another started, which never wakes the starter under
-// none.
+// it and would notice. The conversation hears it once the task that started this one has ended. So does
+// a run of a task that another started, which never wakes the starter under none.
 async function writeFailure(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -153,7 +157,12 @@ async function writeFailure(
   const lastError = failed.failure?.lastError ?? null;
   const report = run.started_on === null ? task.definition.report : 'wake';
 
-  if (report === 'none' && task.started_by === null) {
+  const starter = await readOpenStarter(tx, task);
+
+  // What a starter would have heard of any other run stays on the task's page.
+  const isKept = report === 'none' || (task.started_by !== null && run.started_on === null);
+
+  if (starter === null && isKept) {
     return;
   }
 
@@ -163,7 +172,7 @@ async function writeFailure(
     lastError: lastError === null ? null : cutLastError(lastError),
   };
 
-  if (task.started_by !== null) {
+  if (starter !== null) {
     await writeStarterTold(tx, parts, task, {
       key: `failed/${run.run_id}`,
       news: { kind: 'failed', ...value },

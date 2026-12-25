@@ -6056,6 +6056,111 @@ test('it tells the task that started others how each ended though their reports 
   });
 });
 
+test('it tells the conversation when a time starts a task that fails and its starter has ended, and keeps a report on its page', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Sown in two rows.', when: ctx.isFor('Sow') },
+    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Garden', brief: 'Do the garden.', actions: ['tasks_create'] });
+
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow')?.taskID;
+
+  await ctx.act('tasks.change', { taskID: sow, when: ctx.daily });
+  await ctx.pass(3_600_000);
+
+  const reported = ctx.readConversationInput();
+
+  await ctx.pass(86_400_000);
+
+  const failed = ctx.readConversationInput();
+
+  expect({ reported, failed }).toStrictEqual({
+    reported: expect.not.stringContaining('Sown in two rows.'),
+    failed: expect.stringMatching(
+      /The task "Sow" failed and did no more work\.[\s\S]*the shed is locked/u,
+    ),
+  });
+});
+
+test('it tells the conversation why a task ended itself once its starter has ended', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+    {
+      toolUses: [{ name: 'tasks_end', input: { reason: 'The peas are in.' } }],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'Over.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Garden', brief: 'Do the garden.', actions: ['tasks_create'] });
+
+  const tasks = await ctx.readTasks();
+
+  await ctx.act('tasks.post', {
+    to: tasks.find((task) => task.name === 'Sow')?.taskID,
+    text: 'Start.',
+  });
+
+  expect(ctx.readConversationInput()).toContain('The task "Sow" ended itself: The peas are in.');
+});
+
+test('it tells the conversation when nothing can start a task any more and its starter has ended', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', ongoing: true } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Garden done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Garden', brief: 'Do the garden.', actions: ['tasks_create'] });
+
+  const tasks = await ctx.readTasks();
+
+  await ctx.act('tasks.change', {
+    taskID: tasks.find((task) => task.name === 'Sow')?.taskID,
+    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+  });
+
+  ctx.columns.set('tasks', []);
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.pass(3_600_000);
+
+  expect(ctx.readConversationInput()).toContain(
+    'The trigger that starts the task "Sow" is in trouble',
+  );
+});
+
 test('it shows how each started task ended in the record that the page of its starter shows', async () => {
   const ctx = await startTaskHost();
 
