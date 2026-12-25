@@ -50,13 +50,13 @@ backups: take a backup now, and read how the backups are.
 The list lets a model act in its first script, where it would otherwise spend one or more scripts on
 finding out what there is. When the list shows some functions of an area, it names the others too,
 because a model would otherwise take the ones it sees for all there are. nixie builds the list from
-what each operation already has, so a feature author writes nothing for it. A description that names
-another tool names its function instead, because a script can't call the tool. The code that picks
-the functions for the list also picks them for the check of a script's calls, so the two agree on
-which operations are functions.
+what each operation already has, so a feature author writes nothing for it. When a description names
+another tool, the list shows the name of its function instead, because a script can't call the tool.
+The code that picks the functions for the list also picks them for the check of a script's calls, so
+the two agree on which operations are functions.
 
 Help gives every field of an area with its description, and what each function returns. It shows
-each function's description in the feature's own words, without what the distribution changed. For a
+each function's description in the feature's own words, without the distribution's changes. For a
 word that names no area, help also gives the functions that match it, by the search behind
 `tool_search`.
 
@@ -70,7 +70,7 @@ limit is just above the longest result in the standard app's list.
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
 longest sketch of an ordinary operation, and it holds back the few that would take a page. A
 connected server's description, and its line about itself, are cut at the same length, because a
-server can write any length.
+server can write text of any length.
 
 A transcript keeps the list it opened with. A change to the list opens no new transcript, because
 the model would lose what it read. When functions come or go, such as when a server connects, the
