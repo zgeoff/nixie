@@ -7,7 +7,7 @@ import type { AnyScope, ReadTx, WriteTx } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<{ readonly garden_beds: { bed_id: string } }>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [
       {
         name: 'create-beds',
@@ -37,7 +37,7 @@ async function setupTest() {
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 'tol' } },
+    subjects: { tool: { shortIDPrefix: 'tol', forget: 'plain' } },
     migrations: [],
   });
 
@@ -137,6 +137,22 @@ async function setupTest() {
     shedRead: (eventID: string) => testHost.read(shed, (tx) => tx.derived.read(eventID, 'vectors')),
   };
 }
+
+test('#append takes an event with a payload only when it names what it copies', () => {
+  type Appended = Parameters<WriteTx<AnyScope>['append']>[0];
+
+  interface Planted {
+    readonly kind: 'garden.bed-planted';
+    readonly subject: { readonly type: 'garden.bed' & `${string}.${string}`; readonly id: string };
+  }
+
+  expectTypeOf<Planted>().toExtend<Appended>();
+  expectTypeOf<Planted & { readonly payload: { name: string } }>().not.toExtend<Appended>();
+
+  expectTypeOf<
+    Planted & { readonly payload: { name: string }; readonly copies: readonly SubjectRef[] }
+  >().toExtend<Appended>();
+});
 
 test('#fingerprint gives the same text the same fingerprint in a write, and in a read after a restart', async () => {
   const ctx = await setupTest();

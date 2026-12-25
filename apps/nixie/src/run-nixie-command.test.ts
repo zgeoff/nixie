@@ -1434,7 +1434,7 @@ test('it refuses a backup while a restore holds the store, and writes no backup'
     code: 1,
     lines: [
       expect.stringMatching(
-        /^refused store-locked: .* is held by a nixie that did not answer at .*, or by a restore; try again once it ends$/u,
+        /^refused store-locked: .* is locked by a nixie that did not answer at .*, by a restore, or by another program, such as a database tool; try again once it has ended$/u,
       ),
     ],
     isWritten: false,
@@ -2773,7 +2773,6 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'backups', isReady: true, note: 'backups are off' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
-        { part: 'prompts', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
@@ -2821,7 +2820,6 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'turns', isReady: true },
       { part: 'models', isReady: true },
-      { part: 'prompts', isReady: true },
       { part: 'work', isReady: true },
     ],
   });

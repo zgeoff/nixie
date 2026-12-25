@@ -17,8 +17,8 @@ import type {
   FireResult,
   MessageTypes,
   NewWait,
-  SetForAsker,
   SetWait,
+  SetWaitForAsker,
   ThreadView,
   WaitView,
   When,
@@ -69,7 +69,8 @@ export interface ThreadsPorts {
   // Each takes the waiter's feature, which the service knows from the use.
   readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
   readonly checkWait: (wired: WiredRead, feature: string, wait: NewWait) => Promise<Refused | null>;
-  readonly pickTooLateAtMs: (when: When) => number | null;
+  readonly pickExpiresAtMs: (when: When) => number | null;
+  readonly describeWhen: (wired: WiredRead, when: When) => Promise<string | null>;
   readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
 
   // Refuses a thread that the feature didn't open.
@@ -81,7 +82,7 @@ export interface ThreadsPorts {
     feature: string,
     action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
     wait: AskerWait,
-  ) => Promise<SetForAsker>;
+  ) => Promise<SetWaitForAsker>;
   readonly endAskerWait: (
     wired: WiredTx,
     feature: string,

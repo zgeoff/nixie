@@ -12,7 +12,7 @@ const limitMs = 5000;
 // nixie, because the page may hold an older answer.
 export async function readForgetPlan(
   nixie: NixieClient,
-  modules: readonly WebModule[],
+  modules: readonly WebModule<string>[],
   subject: SubjectRef,
 ): Promise<ForgetPlan> {
   const read: ReadAct = (name, input) => runRead(nixie, name, input);
@@ -29,7 +29,7 @@ export async function readForgetPlan(
     }),
   );
 
-  const owner = modules.find((module) => module.subjects?.types.includes(subject.type) === true);
+  const owner = findOwner(modules, subject);
 
   const described = asked.flatMap((one) =>
     one.answer.status === 'fulfilled' && one.answer.value !== null
@@ -37,14 +37,22 @@ export async function readForgetPlan(
       : [],
   );
 
-  // Where a module owns the subject, only that one says what to run.
-  const given = described
-    .filter((one) => owner === undefined || one.module === owner)
-    .flatMap((one) => one.description.forget ?? []);
+  const owned = described.find((one) => one.module === owner)?.description;
+  const maker = findOwner(modules, owned?.madeWith);
+  const made = described.find((one) => one.module === maker)?.description;
 
   return {
     lines: described.flatMap((one) => one.description.lines),
     unchecked: asked.flatMap((one) => (one.answer.status === 'rejected' ? [one.module.name] : [])),
-    call: pickForgetCall(subject, owner, given),
+    call: pickForgetCall(subject, owner, owned?.forget ?? made?.forget),
   };
+}
+
+function findOwner(
+  modules: readonly WebModule<string>[],
+  subject: SubjectRef | undefined,
+): WebModule<string> | undefined {
+  return modules.find(
+    (module) => subject !== undefined && module.subjects?.types.includes(subject.type) === true,
+  );
 }

@@ -6,7 +6,7 @@ import type { NixieClient } from '../types.ts';
 // What each module says you may do next with a new passkey. The passkey is stored already, so a
 // module that can't tell says nothing.
 export async function readPasskeyNotes(
-  modules: readonly WebModule[],
+  modules: readonly WebModule<string>[],
   nixie: NixieClient,
 ): Promise<readonly ReactNode[]> {
   const read = await Promise.all(

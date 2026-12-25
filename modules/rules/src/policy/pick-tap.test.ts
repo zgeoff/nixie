@@ -35,7 +35,7 @@ test.each([
   {
     title: 'the level of its operation',
     action: { operation: 'vault.reveal', effects: [], widensAccess: false, alwaysAsks: false },
-    expected: 'fresh',
+    expected: 'every-time',
   },
   {
     title: 'no tap when a name says none, though it widens access',
@@ -50,7 +50,7 @@ test.each([
       widensAccess: false,
       alwaysAsks: false,
     },
-    expected: 'fresh',
+    expected: 'every-time',
   },
   {
     title: 'the strongest level when several names fit',
@@ -60,11 +60,11 @@ test.each([
       widensAccess: true,
       alwaysAsks: false,
     },
-    expected: 'fresh',
+    expected: 'every-time',
   },
 ] as const)('it takes $title', (row) => {
   const tap = pickTap(
-    { 'devices.issue-code': 'none', 'vault.reveal': 'fresh', 'vault.export': 'recent' },
+    { 'devices.issue-code': 'none', 'vault.reveal': 'every-time', 'vault.export': 'recent' },
     row.action,
   );
 

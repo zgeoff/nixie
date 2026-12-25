@@ -57,8 +57,8 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 
 - GitHub, npm, PyPI and Wikipedia addresses are rewritten to their raw or JSON form. nixie goes back
   to the URL as given on a 404, a rate limit or a paused host.
-- An `http` URL with no port is tried over https first. nixie goes back to http only when https is
-  refused or has no server, and never once https connected and then failed.
+- An `http` URL with no port is tried over https first. nixie goes back to http only when no https
+  connection opened, and never once https connected and then failed.
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
@@ -78,6 +78,10 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 
 ### What shouldn't come along
 
+- **The settings `secret_own_values` and `secret_own_value_min_chars`.** v2 scans for the secrets
+  that it keeps itself, with a fixed least length of 8 characters. The setting `package_registry`
+  moves to [wall screens](wall-screens.md).
+
 - **An import of v1's stored pages and links.** A link ID lasts for one transcript, and v2's tools
   open a new one at the first turn after the move. The words that the assistant read stay in the
   history.
@@ -92,9 +96,9 @@ export function createWeb(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag' }, // one fetched page, which you can forget
-      links: { shortIDPrefix: 'lnk' }, // the numbered links of one transcript
-      search: { shortIDPrefix: 'sch', neverForgotten: true }, // one search, for the day's count
+      page: { shortIDPrefix: 'pag', forget: 'plain' }, // one fetched page, which you can forget
+      links: { shortIDPrefix: 'lnk', forget: 'plain' }, // the numbered links of one transcript
+      search: { shortIDPrefix: 'sch', forget: 'never' }, // one search, for the day's count
     },
     migrations,
     uses: {
@@ -258,6 +262,7 @@ type FetchRefusal =
   part, so you never approve a call that can't work.
 - **Impact:** changes nothing, and names the hosts as destinations. The contacts are the https
   origin of each, and the http one too when the URL says `http`. Reading by page ID names no site.
+  `uses` is `[]`, and the price is 0.
 - **Outside text:** every output field except the numbers, the flags and the page ID, and every
   refusal's `reason` and `host`, is marked `field.outsideText()`.
 - **Send:** `repeatable`, `waitMs` 30 seconds, in a lane `pages` with one at a time. A slow page
@@ -314,9 +319,9 @@ interface SearchProvider {
 }
 ```
 
-- **Impact:** changes nothing, names the provider's host, and carries the price. `content` is `[]`,
-  so a rule can read the query. It lists `web.searched` in `recordsUse`, because the count is
-  written by a call that changes nothing.
+- **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
+  price. `content` is `[]`, so a rule can read the query. It lists `web.searched` in `recordsUse`,
+  because the count is written by a call that changes nothing.
 - **Refusals:** `check` refuses with no key, the day's searches used up or no room in the allowance.
   `record` refuses with `started-afresh` when the thread opened a new transcript during the search.
   The others are the provider's `rate-limited`, `refused`, `failed` and `no-answer`. The provider's
@@ -395,11 +400,12 @@ Nothing is built.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
    and returns text and links. nixie copies it into each fresh sandbox, as it does the program that
-   runs the model's code, so it needs no image or setting of its own. The port and the link marks go
-   in a shared lib, `libs/page-text`, and the program and its host half in `adapters/page-reader`.
-   [Mail](mail.md) and [Google](google.md) take the same port for HTML. The program strips any link
-   mark that was already in the page. The host then takes only text within the limit, and only
-   `http` and `https` links within a length and a count.
+   runs the model's code, in the image that `NIXIE_MODEL_IMAGE` names, so it needs no image or
+   setting of its own. The port and the link marks go in a shared lib, `libs/page-text`, and the
+   program and its host half in `adapters/page-reader`. [Mail](mail.md) and [Google](google.md) take
+   the same port for HTML. The program strips any link mark that was already in the page. The host
+   then takes only text within the limit, and only `http` and `https` links within a length and a
+   count.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
 3. **Link IDs:** the numbering, the tags, and `tagLinks`.

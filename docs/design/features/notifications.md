@@ -80,8 +80,8 @@ const notifications = createNotifications({
   batchSeconds: settings.noticeBatchSeconds,
   presenceSeconds: settings.noticePresenceSeconds,
   pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-  isSessionLive: signedIn.isSessionLive,
-  hasLock: signedIn.hasLock, // locked now, or locks by itself
+  isSessionLive: devices.isSessionLive,
+  hasLock: devices.hasLock, // locked now, or locks by itself
   readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
   // calls: { isLive, isRinging, onRung }, which the calls port adds
 });
@@ -148,6 +148,8 @@ const push = kit.operation({
     widensAccess: false,
     destinations: [], // the kernel takes the contact's host
     contacts: [await readPushOrigin(tx, input.browserID)],
+    uses: [],
+    price: 0,
   }),
   describe: describePush,
   apply: async (tx, input) => tx.send(await readPushIntent(tx, input)),
@@ -181,13 +183,14 @@ urgent it is, or a ring could arrive after the call has ended. v1 uses the `web-
 also wants the private key to sign the token with, and secrets never gives one out. nixie would take
 one function from it, so v2 doesn't add the package. It builds the signed token itself.
 
-| The push service answers  | The attempt                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 2xx                       | is `sent`                                                                                                            |
-| 404 or 410                | is `gone`, and `record` forgets the browser, unless it registered again since the attempt began                      |
-| 429, or 500 and up        | throws `SendRefusedError` with `canClear` and the wait the service names, 30 seconds when none and 5 minutes at most |
-| anything else             | throws `SendRefusedError`, and nothing tries again                                                                   |
-| nothing within 15 seconds | ends as failed                                                                                                       |
+| The push service answers  | The attempt                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2xx                       | is `sent`                                                                                                                                                                                                        |
+| 404 or 410                | is `gone`, and `record` forgets the browser, unless it registered again since the attempt began                                                                                                                  |
+| 429                       | throws `SendRefusedError` with `changed: 'nothing'`, `canClear: true` and `retryAfterMs`, the wait the service names, 30 seconds when none and 5 minutes at most. The kernel's own wait counts when it is longer |
+| another 4xx               | throws `SendRefusedError` with `changed: 'nothing'`, and nothing tries again                                                                                                                                     |
+| any other answer          | throws `SendRefusedError` with `changed: 'unknown'`. Nothing tries again, because the push may have gone                                                                                                         |
+| nothing within 15 seconds | ends as failed                                                                                                                                                                                                   |
 
 ### Deciding when to send
 
@@ -297,8 +300,9 @@ is an `alert`, and an unfinished vault entry is `silent`.
 
 - `notifications.held` says in clear that an alert waits, and since when.
 - The subjects are `notifications.keys`, `notifications.browser` and `notifications.notice`, which
-  is one decision or one ring. Your quiet hours are kept with the settings package, as the models
-  feature keeps its choices.
+  is one decision or one ring. Each has `forget: 'never'`, because none holds words of yours, and
+  turning notifications off ends a browser. Your quiet hours are kept with the settings package, as
+  the models feature keeps its choices.
 - Four tables come from these events: `notifications_keys`, `notifications_browsers`,
   `notifications_notices` with the last count told, and `notifications_pushes` with one row for each
   notice and browser.

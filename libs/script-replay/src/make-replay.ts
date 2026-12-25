@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { MEMORY_LIMIT_BYTES, REPLAY_LIMIT_MS, RESULT_LIMIT_CHARACTERS } from './constants.ts';
 import { isNestedTooDeep } from './is-nested-too-deep.ts';
 import { PRELUDE } from './prelude.ts';
-import { toFunctionPath } from './to-function-path.ts';
 import type { CallPlace, End, Heard, Next, Replay, Script, Want } from './types.ts';
 
 // Runs a script from its start with what it heard before, in the same order, and says what it wants
@@ -200,10 +199,7 @@ function runHeard(vm: QuickJS, source: string, script: Script, heard: readonly H
 }
 
 function renderPlan(script: Script): string {
-  return JSON.stringify({
-    seed: script.seed,
-    functions: script.functions.map((operation) => ({ operation, ...toFunctionPath(operation) })),
-  });
+  return JSON.stringify({ seed: script.seed, functions: script.functions });
 }
 
 // What the script gave, checked for its depth before anything walks it.

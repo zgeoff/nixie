@@ -25,7 +25,7 @@ await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other'
 ```ts
 // The API client. The route already serves the thumbnail.
 await openFile(options, 'fle_8d1c'); // built: the whole file
-await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, from the web client's own step
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, in the web client
 ```
 
 ```tsx
@@ -36,7 +36,8 @@ await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, from the web
 ```
 
 ```ts
-// The "Sent to you" mark. NEW, modules/code, whose code.send-file is the one way to send a file.
+// The "Sent to you" mark. NEW, from the code feature's web module, through markFiles. Its
+// code.send-file is the one way to send a file.
 await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sent: ['fle_8d1c'] }
 ```
 
@@ -89,9 +90,11 @@ The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` alread
 | Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard                                                                         |
 | Empty lists | "No files yet. Files appear here when nixie runs code that writes them, copies one off the computer or saves an attachment.", "No images match." or "No other files match.", by the filter            |
 
-Where a file came from is a line from each web module's `describeFile`, so the files module names no
-other feature. Tasks says "From the task “Seed order”". Its link goes to that task's page in
-[tasks](tasks.md), `/tasks/$taskID`.
+Where a file came from is a line from each web module's `describeFile`, and its mark comes from
+`markFiles` (NEW, in the [web client](../core/web-client.md#the-list-of-pages)). So the files module
+names no other feature. The code module gives the mark, and the forget of a whole code run. Tasks
+says "From the task “Seed order”". Its link goes to that task's page in [tasks](tasks.md),
+`/tasks/$taskID`.
 
 `files.list` leaves out a file whose record is damaged, as in v1, so a page can hold fewer than 30
 files and still have a next one. It leaves out what you uploaded. An image that doesn't decode shows
@@ -102,8 +105,8 @@ its name and type with no thumbnail, and downloads.
 `code.send-file` also appends `code.file-sent`, about a new `code.send`, a subject that
 `modules/code` declares for this. The event has the file's ID in the clear and nothing sealed. It
 copies what the message copies, the code run or the file, so the mark goes with it. A `code_sends`
-table holds the IDs. The page asks once for each 30 files that it loads, and shows no mark when the
-app has no code feature.
+table holds the IDs. The page asks `markFiles` once for each 30 files that it loads, and the code
+module answers from `code.read-sent`. An app with no code feature shows no mark.
 
 `files.list` puts the last saved file first, so `code.run` saves its files in the reverse order of
 their paths. The result that the assistant reads keeps them in path order.
@@ -126,16 +129,18 @@ The assistant has no tool for this list. It reaches a file by the ID that it rea
 ## How it's built
 
 The service, its operations, the file route with thumbnails, the plain list, the origins and the
-forget are built. The page waits for the web client's own step, which brings a `Thumbnail` that
-loads once it is seen, and the `size` option of `openFile`. The [Images](images.md) page uses both
-too. These steps are left:
+forget are built. The page waits for the web client's
+[thumbnails](../core/web-client.md#thumbnails). The [Images](images.md) page uses both too. These
+steps are left:
 
 1. In `modules/code`: record each sent file, add `code.read-sent`, and save a code run's files from
    last to first. Do the same in its `src/import/build-code-import-events.ts`.
    [Code runs](scripts.md) holds the detail.
 2. In `modules/files`: change `files.list`, which is built. It leaves out your uploads and damaged
-   files, and `kind: 'image'` means PNG, JPEG, GIF and WebP alone.
-3. Replace the row with the tile, and add Download, the filter, its empty texts and the load on
+   files, unless the read names a `file` or `madeWith`, because the forget of a message and the
+   names on cards look single files up. `kind: 'image'` means PNG, JPEG, GIF and WebP alone.
+3. In the code feature's web module: add `markFiles`.
+4. Replace the row with the tile, and add Download, the filter, its empty texts and the load on
    scroll.
 
 Carry these v1 tests across:

@@ -32,9 +32,9 @@ export function createMail(options: MailOptions) {
   const kit = defineFeature<MailTables>()({
     name: 'mail',
     subjects: {
-      mail: { shortIDPrefix: 'mai' },
-      thread: { shortIDPrefix: 'mth', neverForgotten: true }, // it holds no words
-      mailbox: { shortIDPrefix: 'mbx', neverForgotten: true }, // mail.disconnect ends it
+      mail: { shortIDPrefix: 'mai', forget: 'plain' },
+      thread: { shortIDPrefix: 'mth', forget: 'never' }, // it holds no words
+      mailbox: { shortIDPrefix: 'mbx', forget: 'never' }, // mail.disconnect ends it
     },
     migrations: MAIL_MIGRATIONS,
     uses: {
@@ -47,7 +47,8 @@ export function createMail(options: MailOptions) {
         readRecent: readRecentMatches,
       }),
       files: files.use(),
-      html: sandboxes.disposable({ name: 'html', image, limits, slots: 1, whenFull: 'wait' }), // reaches nothing
+      // reaches nothing. The image and the limits come from options.reader. With no reader, it is left out
+      html: sandboxes.disposable({ name: 'html', image, limits, slots: 1, whenFull: 'wait' }),
     },
   });
 
@@ -163,7 +164,7 @@ Everything else stays as in v1. A builder could overlook these:
 
 | Operation                 | Impact                                    | Refuses                                                                           |
 | ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------- |
-| `mail.list`               | a read                                    |                                                                                   |
+| `mail.list`               | a read                                    | sent mail, for anyone but you                                                     |
 | `mail.read`               | a read. `recordsUse` names `mail.opened`  | unknown, forgotten, no such part, unreadable HTML with no text                    |
 | `mail.save-attachment`    | an undoable change inside nixie           | unknown, forgotten, no such number, one past the first 25 MiB                     |
 | `mail.send`, `mail.reply` | can't be undone, and goes to each address | a bad address, a file the caller can't open, too many bytes, a forgotten original |
@@ -177,6 +178,8 @@ Everything else stays as in v1. A builder could overlook these:
   needs that one alone.
 - Everything that came from a mail is `field.outsideText()`: names, addresses, the subject, the text
   and attachment names. A saved attachment is an untrusted file that the calling thread may open.
+- `mail.list` refuses anyone but you, by `isOwner`, who asks for `sent` or names a sent mail in
+  `mailID`.
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
   the words.
 - `mail.read` shows up to 50 addresses of each list and 50 attachments, each cut at 1,000
@@ -197,6 +200,7 @@ impact: async (input, tx) => ({
   destinations: input.to.map((id) => ({ kind: 'address', id: id.toLowerCase() })),
   contacts: await readOrigins(tx), // the service's own, and each it reported later
   uses: [await readMailbox(tx)], // so a disconnected mailbox holds the mail
+  price: 0,
   effects: ['mail.send'], // for a reply too, so one rule covers both
 }),
 apply: async (tx, input) => {
@@ -205,7 +209,7 @@ apply: async (tx, input) => {
 
   const replyWakeMs = readReplyWakeMs(input, settings); // null for 'off'
 
-  const wait = replyWakeMs === null ? null : await triggers.setForAsker(tx.wired, tx.action, {
+  const wait = replyWakeMs === null ? null : await triggers.setWaitForAsker(tx.wired, tx.action, {
     key: mail.id, name: 'arrived', match: { threadID }, copies: [mail],
     windowMs: Math.min(settings.wakeWindowMs, replyWakeMs), // a window can't outlast its wait
   });
@@ -214,7 +218,7 @@ apply: async (tx, input) => {
   return tx.send(toIntent(mail, input, { nowMs: tx.nowMs, replyWakeMs, wait }));
 },
 send: {
-  retry: { kind: 'never' }, // a plain refusal still gets 5 tries. An uncertain one asks you
+  retry: { kind: 'never' }, // a refusal that can clear gets up to 5 tries. An unknown outcome goes to the probe, then to you
   startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + 24 * HOUR_MS,
   attempt: sendThroughHost, // returns the time that it began, as the probe does
   probe: findByMessageID, // landed or unknown, and never missing
@@ -226,8 +230,8 @@ send: {
     const fromMs = outcome.kind === 'done' ? (outcome.sent?.startedAtMs ?? tx.nowMs) : tx.nowMs;
 
     await (outcome.kind === 'done' || outcome.mayHaveGone
-      ? triggers.endForAsker(tx.wired, intent.mailID, fromMs + intent.replyWakeMs)
-      : triggers.stopForAsker(tx.wired, intent.mailID)); // nothing went, so nobody answers
+      ? triggers.limitWaitForAsker(tx.wired, intent.mailID, fromMs + intent.replyWakeMs)
+      : triggers.stopWaitForAsker(tx.wired, intent.mailID)); // nothing went, so nobody answers
 
     return writeOutcome(tx, intent, outcome);
   },
@@ -246,8 +250,8 @@ send: {
   only you can say that it went, the time counts from your answer, because `record` isn't told when
   that attempt began.
 - **Before it sends**, an attempt compares `intent.to` with `context.destinations`, reads each file,
-  and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`,
-  and nothing goes.
+  and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`
+  with `changed: 'nothing'`, and nothing goes.
 - **When nobody can tell whether it went**, the probe looks for the Message-ID in the sent mail,
   then in the drafts that were submitted. If it finds none, nixie asks you once. "Send it again"
   reuses the draft and never submits a mail twice.
@@ -261,7 +265,7 @@ kit.worker({
   name: 'poll',
   everyMs: settings.hostPollIntervalMs,
   wakesOn: { kinds: ['mail.connected'] }, // so a new token is tried at once
-  runsWhileHeld: 'paused', // mail comes in during a pause, and waits after a restore
+  runsWhileHeld: 'only-a-pause', // mail comes in during a pause, and waits after a restore
   reaches: (tx) => readReaches(tx), // each origin, with coveredBy: the action that connected it
   work: readNewMail,
 });
@@ -291,9 +295,8 @@ await triggers.fire(tx.wired, 'arrived', {
   alone. nixie keeps attachments up to the first 25 MiB of a mail.
 - A mail joins the thread of the newest stored mail that its reply headers name.
 - An idle round writes nothing.
-- The trigger's `formatMatch` says in words what a wait asks for, such as
-  `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. It is an
-  optional function, NEW on a trigger in threads.
+- `readMatchWords`, an option of `threads.triggers.offer`, says in words what a wait asks for, such
+  as `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card.
 - After a failure, the poll waits a minute, then twice as long each time, up to an hour, and never
   less than the service asks. It keeps that wait itself and hands the kernel its `failures`, because
   a worker's `backOffMs` holds it asleep also when you connect the mailbox again. The health page
@@ -328,9 +331,10 @@ a `PlaceRefusedError`, because no rule has judged it.
 
 1. The poll meets it first. When the host fits a suffix, the poll saves it as `mail.origin-found`
    and ends the round. The next round names it in `reaches`, and the rules judge it as a read.
-2. A send never saves one. It turns the refusal into a `SendRefusedError` that can clear, so the
-   mail tries again and names the saved host in its `contacts`. If you approved the mail on a card,
-   you are asked once more.
+2. A send never saves one. When nothing has left yet, it turns the refusal into a `SendRefusedError`
+   with `changed: 'nothing'` and `canClear: true`, so the mail tries again and names the saved host
+   in its `contacts`. If you approved the mail on a card, you are asked once more. After an earlier
+   request of the attempt has left, it throws the network's own error again, and the probe looks.
 3. Any other host stays refused, and the token is never sent to it.
 
 ### Connecting
@@ -426,6 +430,9 @@ const mail = createMail({
   // feature: each link's address then stands beside its words
   // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
   tagLinks: web.tagLinks,
+  // adapters/page-reader, which web and Google get too. Null in a nixie without sandboxes
+  reader,
+  isOwner, // whether you act, as memory takes it
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
     settings, // from the settings file, as below
 
@@ -471,9 +478,9 @@ sends are built too. The steps left, after [places](places.md):
 2. `mail.list`, `mail.read` with plain text, `mail.save-attachment`, and the trigger with
    `checkWait`.
 3. `mail.send` and `mail.reply`, with their part of the shared starter rule and the reply wait.
-4. HTML and links, once the web feature has its guest image and `tagLinks`.
+4. HTML and links, once the web feature has built its page reader and `tagLinks`.
 5. The Fastmail adapter, ported from v1 onto `network.fetch` and the sealed token.
-6. The page, and the trigger's `formatMatch` once threads takes it.
+6. The page, and `readMatchWords` for the trigger.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
 thorough. The code that builds a raw mail and its header words is in `libs/mail-text` (NEW), which

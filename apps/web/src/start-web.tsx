@@ -15,7 +15,7 @@ import { startPlatformTimer } from './system/utils/start-platform-timer.ts';
 
 export interface WebOptions {
   // the pages of this distribution's features, in the order the bar lists them
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
 }
 
 // Starts the web client in the page that the build made. A distribution's web entry calls it once.

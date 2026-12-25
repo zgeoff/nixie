@@ -45,7 +45,6 @@ function buildPersonaEdit(request: PromptEditRequest, base: PromptEditBase): Pro
     : {
         kind: 'edited',
         body: { kind: 'persona', text: edited.text },
-        issues: [],
         safety: null,
       };
 }
@@ -100,7 +99,14 @@ function buildOverrideEdit(
 ): PromptEdit {
   const prompt = request.prompt;
   const change = request.change;
-  const part = request.part ?? '';
+  const part = request.part;
+
+  if (part === null) {
+    invariant(change === 'reset', 'the operation takes no other edit without a part');
+
+    return buildWholeReset(registry, prompt, base);
+  }
+
   const shape = findPromptShape(registry, prompt);
   const override = pickOverride(base.now?.body ?? null);
   const yours = pickOwnText(override, part);
@@ -127,18 +133,53 @@ function buildOverrideEdit(
   if (change === 'reset') {
     return yours === null
       ? refuse({ kind: 'unchanged' })
-      : buildOverrideResult(registry, prompt, override, buildWithout(override, part));
+      : buildOverrideResult(registry, prompt, buildWithout(override, part));
   }
 
   const edited = buildEditedText(yours ?? builtIn ?? '', change);
 
   return edited.kind === 'refused'
     ? edited
-    : buildOverrideResult(registry, prompt, override, buildWith(override, part, edited.text));
+    : buildOverrideResult(registry, prompt, buildWith(override, part, edited.text));
+}
+
+// Drops every text of yours. It takes a prompt that isn't here too, since nothing is left to refuse.
+function buildWholeReset(
+  registry: PromptRegistry,
+  prompt: string,
+  base: PromptEditBase,
+): PromptEdit {
+  const override = pickOverride(base.now?.body ?? null);
+
+  if (base.read === 'unknown' || !hasSameTexts(pickOverride(base.read), override)) {
+    return refuse({ kind: 'stale', current: base.now?.version ?? null });
+  }
+
+  if (hasSameTexts(override, NO_OVERRIDE)) {
+    return refuse({ kind: 'unchanged' });
+  }
+
+  const shape = findPromptShape(registry, prompt);
+
+  return {
+    kind: 'edited',
+    body: { kind: 'override', prompt, parts: {}, template: null },
+    safety: shape === null ? null : pickPromptSafety(shape, null),
+  };
 }
 
 function pickOverride(body: PromptBody | null): PromptOverride {
   return body?.kind === 'override' ? body : NO_OVERRIDE;
+}
+
+function hasSameTexts(one: PromptOverride, other: PromptOverride): boolean {
+  const parts = Object.keys(one.parts);
+
+  return (
+    one.template === other.template &&
+    parts.length === Object.keys(other.parts).length &&
+    parts.every((part) => pickOwnText(one, part) === pickOwnText(other, part))
+  );
 }
 
 function pickOwnText(override: PromptOverride, part: string): string | null {
@@ -161,28 +202,20 @@ function formatMissingPart(prompt: string, shape: PromptShape): string {
   return `the ${prompt} prompt has no such part; its parts are ${[...Object.keys(shape.parts), TEMPLATE_PART].join(', ')}`;
 }
 
-// Refused for an issue that the edit brings, and never for one that was there.
+// Refused for any issue in the prompt that the edit makes, whoever brought it.
 function buildOverrideResult(
   registry: PromptRegistry,
   prompt: string,
-  before: PromptOverride,
   after: PromptOverride,
 ): PromptEdit {
   const shape = findPromptShape(registry, prompt);
   const issues = collectOverrideIssues(registry, prompt, after);
 
-  const had = new Set(
-    collectOverrideIssues(registry, prompt, before).map((issue) => JSON.stringify(issue)),
-  );
-
-  const brought = issues.filter((issue) => !had.has(JSON.stringify(issue)));
-
-  return brought.length > 0
-    ? refuse({ kind: 'issues', issues: brought })
+  return issues.length > 0
+    ? refuse({ kind: 'issues', issues })
     : {
         kind: 'edited',
         body: { kind: 'override', prompt, parts: after.parts, template: after.template },
-        issues,
         safety: shape === null ? null : pickPromptSafety(shape, after),
       };
 }

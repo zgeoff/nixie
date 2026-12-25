@@ -98,10 +98,8 @@ export async function writeNews(
         ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
       },
       payload: { tools, items: items.map((item) => toNewsWords(item)) },
-      references: sources.flatMap((event) => [
-        { role: 'copies', target: event.source },
-        { role: 'quotes', target: event.source },
-      ]),
+      copies: sources.map((event) => event.source),
+      references: sources.map((event) => ({ role: 'quotes', target: event.source })),
     });
 
   // A forget of an event erases the record that quotes it, so the restore gets a record of its own.

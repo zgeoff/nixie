@@ -3,10 +3,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { TEMPLATE_PART } from './constants.ts';
 import { formatPromptName } from './format-prompt-name.ts';
 import { listShownTexts } from './list-shown-texts.ts';
 import { PromptHistory } from './prompt-history.tsx';
@@ -40,16 +39,17 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
       <h2 className={pageStyles.heading}>{name}</h2>
       {read.isPending ? <p className={pageStyles.muted}>Loading the prompt…</p> : null}
       {read.isError ? (
-        <p role="alert">The prompt did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The prompt did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {shown === null ? null : (
         <>
-          <UnusedNote isHere={props.isHere} onSaved={setSaved} read={shown} />
+          <UnusedNote isHere={props.isHere} name={name} onSaved={setSaved} read={shown} />
           <SafetyNote safety={shown.safety} />
           <SavedNote version={saved} />
           {listShownTexts(shown).map((text) =>
             props.isHere || text.yours !== null ? (
               <TextSection
+                canReset={props.isHere}
                 draft={drafts[text.part ?? ''] ?? null}
                 key={text.part}
                 name={`${text.label} in ${name}`}
@@ -76,12 +76,14 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
 }
 
 interface UnusedNoteProps {
+  readonly name: string;
   readonly read: PromptRead;
   readonly isHere: boolean;
   readonly onSaved: (version: number) => void;
 }
 
-// Says that your words are not in use and which part or value is gone, with a reset beside each.
+// Says that your words are not in use and which part or value is gone, with a reset of the whole
+// prompt.
 function UnusedNote(props: UnusedNoteProps): ReactNode {
   const read = props.read;
 
@@ -89,39 +91,34 @@ function UnusedNote(props: UnusedNoteProps): ReactNode {
     return null;
   }
 
-  if (!props.isHere) {
-    return (
-      <p role="alert">
-        This nixie has no such prompt, so none of these words are in use. Reset each part to clear
-        them.
-      </p>
-    );
-  }
-
-  const byPart = Map.groupBy(read.issues, (issue) =>
-    issue.path[0] === 'parts' ? (issue.path[1] ?? TEMPLATE_PART) : TEMPLATE_PART,
-  );
-
   return (
     <div className={pageStyles.stack} role="alert">
-      <p>
-        nixie uses its built-in words for this prompt, because yours name something that is gone.
-        Change or reset each part below, and nixie uses the rest again.
-      </p>
-      <ul className={pageStyles.list}>
-        {[...byPart].map(([part, issues]) => (
-          <li className={pageStyles.row} key={part}>
-            <span>{issues.map((issue) => issue.message).join('. ')}</span>
-            <ResetControl
-              label={`${part === TEMPLATE_PART ? 'Layout' : part}, which nixie can't use`}
-              onDone={props.onSaved}
-              part={part}
-              prompt={read.prompt}
-              version={read.version}
-            />
-          </li>
-        ))}
-      </ul>
+      {props.isHere ? (
+        <>
+          <p>
+            nixie uses its built-in words for this prompt, because yours name something that is
+            gone. Change what is wrong, or reset the whole prompt.
+          </p>
+          <ul className={pageStyles.list}>
+            {read.issues.map((issue) => (
+              <li key={`${issue.path.join('.')} ${issue.message}`}>{issue.message}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>
+          This nixie has no such prompt, so none of these words are in use. Reset the whole prompt
+          to clear them.
+        </p>
+      )}
+      <div className={pageStyles.actions}>
+        <ResetControl
+          label={`all of ${props.name}`}
+          onDone={props.onSaved}
+          prompt={read.prompt}
+          version={read.version}
+        />
+      </div>
     </div>
   );
 }

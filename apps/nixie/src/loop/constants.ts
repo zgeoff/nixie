@@ -22,3 +22,9 @@ export const STARTS_LOADED = [
   'threads.read',
   'time.now',
 ] as const;
+
+// What the description of execute shows a thread that can find notes.
+export const SCRIPT_EXAMPLE = {
+  operation: 'notebook.find',
+  code: "const notes = await nixie.notebook.find({ text: 'garden' }); return notes.map((note) => note.title);",
+} as const;

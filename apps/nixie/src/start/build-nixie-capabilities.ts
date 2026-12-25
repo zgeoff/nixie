@@ -65,7 +65,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...callers],
     'memory.pin': ['you', ...callers],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread. A call hands longer work to a task.
@@ -203,6 +203,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.edit': ['you', 'conversation', 'calls'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

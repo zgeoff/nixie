@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { Leave, OwnThreads } from '@heynixie/threads';
@@ -70,7 +70,7 @@ export function createModelThreadsUse<S extends Scope>(
     probeInterrupted: (wired, threadID) => attachment.getPorts().probeInterrupted(wired, threadID),
     service: AGENT_SERVICE,
     runsOn: running,
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, interrupt: running.interrupt },
   };
 }

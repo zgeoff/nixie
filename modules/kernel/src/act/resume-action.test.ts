@@ -9,7 +9,7 @@ import type { Answer, PolicyInput } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -202,7 +202,12 @@ async function setupTest() {
     stampAtOnce: () => capability.act('garden.stamp', { name: 'south' }),
     waterBed: () =>
       testHost.write(garden, (tx) =>
-        tx.append({ kind: 'garden.watered', subject: tx.newSubject('garden.bed'), payload: {} }),
+        tx.append({
+          kind: 'garden.watered',
+          subject: tx.newSubject('garden.bed'),
+          copies: [],
+          payload: {},
+        }),
       ),
     readOpenQuestion: async (actionID: string) => {
       const listed = await capability.act('kernel.questions', { state: 'open' });

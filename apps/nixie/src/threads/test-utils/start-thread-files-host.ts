@@ -296,7 +296,7 @@ function buildPost(broken: BrokenWait[]) {
 
   const post = defineFeature<object>()({
     name: 'post',
-    subjects: { parcel: { shortIDPrefix: 'pcl' } },
+    subjects: { parcel: { shortIDPrefix: 'pcl', forget: 'plain' } },
     migrations: [],
     uses: {
       files: files.use(),

@@ -34,7 +34,7 @@ export function buildMenuSurface(pick: MenuPick): AgentSurface {
             };
           },
           use: runPick,
-          findOperation: () => pick.operation,
+          findOperationName: () => pick.operation,
         };
       },
     }),

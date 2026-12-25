@@ -17,4 +17,5 @@ export interface InstructionsParts {
   readonly listHeld: () => readonly HeldPrompt[];
   readonly isOwner: (actor: Actor) => boolean;
   readonly onSafetyMissing: (prompts: readonly PromptWithoutSafety[]) => void;
+  readonly onUnused: (prompts: readonly string[]) => void;
 }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { PolicyInput } from '@heynixie/kernel';
 import { manualClock, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { createMCP } from './create-mcp.ts';
@@ -7,11 +8,17 @@ async function setupTest() {
   const secretsService = secrets.create({ alsoKnown: new Set() });
   const clock = manualClock(0);
   const requests: string[] = [];
+  const judged: PolicyInput[] = [];
 
   const testHost = await startTestHost({
     features: [createMCP({ usableBy: ['owner'], clock }).feature],
     services: [secretsService],
     workers: 'running',
+    policy: (_wired, input) => {
+      judged.push(input);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'as the test says', credits: [] } });
+    },
     network: withSecrets(
       {
         localOrigins: new Set<string>(),
@@ -54,6 +61,7 @@ async function setupTest() {
 
   return {
     you,
+    judged,
 
     // The server that each request went to, in order.
     requests,
@@ -83,6 +91,17 @@ async function setupTest() {
     },
   };
 }
+
+test('it tells the rules which connected server a tool uses', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('ready');
+  await ctx.you.actByName('ready.dig', {});
+
+  expect(ctx.judged.find((input) => input.operation === 'ready.dig')?.impact.uses).toStrictEqual([
+    { type: 'mcp.server', id: expect.any(String) },
+  ]);
+});
 
 test('it lists a server at once while another that was connected before it stays silent', async () => {
   const ctx = await setupTest();

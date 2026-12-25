@@ -1,6 +1,5 @@
 import { timerEventKinds, timerSubjectType, topicPattern } from '../constants.ts';
 import type { TimerDraft, TimerSetPayload } from '../types.ts';
-import { buildTimerReferences } from './build-timer-references.ts';
 
 // The event that arms a timer. An importer appends the same draft, so an imported timer and a live
 // one are the same event.
@@ -24,7 +23,7 @@ export function buildTimerSetDraft(timer: TimerDraft) {
   return {
     kind: timerEventKinds.set,
     subject: { type: timerSubjectType, id: timer.key } as const,
-    references: buildTimerReferences(timer.copies),
+    copies: timer.copies ?? [],
     payload: {
       key: timer.key,
       topic: timer.topic,

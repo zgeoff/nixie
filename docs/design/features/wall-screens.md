@@ -44,8 +44,9 @@ await act('screens.preview', { screenID: 'scn_4k' }); // → a picture, and the 
 await act('screens.show', { screenID: 'scn_4k', fileID: 'fle_9t', minutes: 10 }); // covers it all
 ```
 
-So the assistant asks you in two cases: when it deletes a saved layout, and when it publishes,
-places or restores a widget that fetches from a site no rule allows. Both ask in v1 too.
+So the assistant asks you in three cases: when it deletes a saved layout, when it adds a package,
+and when it publishes, places or restores a widget that fetches from a site no rule allows. All
+three ask in v1 too.
 
 ## What changes from v1, and why
 
@@ -60,9 +61,8 @@ places or restores a widget that fetches from a site no rule allows. Both ask in
   with its session. v2 keeps a screen apart from its session.
 - **A show or an idle scene takes any picture file.** v1 takes only a picture of the image library.
   In v2 every picture is a file.
-- **A card for a package shows less.** You see one only when you take the starter rule away. It has
-  the name, the version and the registry. The publisher, the size and the hash come with the result,
-  because a v2 card shows only what nixie already holds.
+- **A card for a package shows less.** It has the name, the version and the registry. The publisher,
+  the size and the hash come with the result, because a v2 card shows only what nixie already holds.
 - **Each open tab has its own connection, and the server joins those of one session.** v1's tabs
   elect a leader that relays to the others.
 - **The screen reports over its connection.** Its size, its open pages, their errors and their reads
@@ -108,18 +108,20 @@ The feature:
 const kit = defineFeature<ScreensTables>()({
   name: 'screens',
   subjects: {
-    screen: { shortIDPrefix: 'scn', neverForgotten: true }, // you remove it
-    layout: { shortIDPrefix: 'lay' }, // a saved one
-    widget: { shortIDPrefix: 'wdg' },
-    instance: { shortIDPrefix: 'wdi' },
-    package: { shortIDPrefix: 'pkg' },
+    screen: { shortIDPrefix: 'scn', forget: 'never' }, // you remove it
+    layout: { shortIDPrefix: 'lay', forget: 'plain' }, // a saved one
+    widget: { shortIDPrefix: 'wdg', forget: 'never' }, // only screens.forget-widget erases it, with its instances
+    instance: { shortIDPrefix: 'wdi', forget: 'never' },
+    package: { shortIDPrefix: 'pkg', forget: 'plain' },
   },
   migrations: SCREENS_MIGRATIONS,
   uses: {
     files: files.use(),
     messages: threads.messages.use({ tapped, changed }),
-    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // changed. Its optional
-    // formatMatch (NEW, threads) says what it waits for: "the Hallway tablet goes offline"
+    triggers: threads.triggers.offer({
+      offers: SCREENS_OFFERS, // changed
+      readMatchWords, // reads the screen's name: "the Hallway tablet goes offline"
+    }),
     ...(draw === null ? {} : { draw }), // a disposable sandbox with one slot, from options.drawing
   },
 });
@@ -150,13 +152,15 @@ const screens = createScreens({
   drawing: { image, clock, readPage },
   pickSessionID, // the session in an action's cause
   screenActorID: actors.screen.id, // tells a wall screen from your own browser
-  isSessionOpen: signedIn.isSessionOpen, // asked for each request of a page
-  isSessionLive: signedIn.isSessionLive, // for screens.remove alone
-  readDeviceName: signedIn.readDeviceName,
+  isSessionOpen: devices.isSessionOpen, // asked for each request of a page
+  isSessionLive: devices.isSessionLive, // for screens.remove alone
+  readDeviceName: devices.readDeviceName,
   readLastWriter, // from the thread's record and the action behind it: the browser that sent your last message
   library: images.library, // NEW, from images. null until images lands, and then a preview can't be saved
-  limits: { projectBytes: 256 * MIB, totalBytes: 4 * GIB }, // for the files of widgets
+  // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
+  limits: { projectBytes: settings.projectsProjectBytes, totalBytes: settings.projectsTotalBytes },
   readCallSession, // NEW, from calls. Left out until calls lands
+  packageRegistry: settings.screensPackageRegistry, // where add-package reads. The public npm registry by default
   scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
 });
 
@@ -197,8 +201,7 @@ Who may call what:
 { name: 'allow-wall-screens', ruling: 'allow', actors: [actors.screen.id],
   effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
   note: 'A wall screen never waits for a question that nobody is there to answer.' },
-{ name: 'allow-package-installs', ruling: 'allow', effects: ['screens.add-package'],
-  note: 'nixie installs an exact version and checks its hash against the registry.' },
+
 ```
 
 ### Screens and layouts
@@ -283,21 +286,21 @@ interface Region {
 Writing, editing, publishing, retiring and restoring say `undoable: true`, because every revision
 stays. `set-inputs` and `send-to-page` say `undoable: false`.
 
-| Operation                | Input                                                                                                                                             | Output                                                                 | Refuses, and notes                                                                                                                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `screens.write-widget`   | `name`, `manifest`, `put`. To replace, `widgetID` and `revision`. `from` copies an older revision                                                 | `widgetID`, `revision`                                                 | `stale`, `name-taken`, `bad-widget` with each problem                                                                                                                                                                                                       |
-| `screens.edit-widget`    | `widgetID`, `revision`, `changes`: put, remove, move, find and replace, name, manifest                                                            | `revision`                                                             | The same, and `no-match` unless the text is there exactly once                                                                                                                                                                                              |
-| `screens.publish-widget` | `widgetID`, `revision`                                                                                                                            | the instances and screens it changed                                   | `inputs-do-not-fit` with the instances, `bad-widget`, `has-secret`. Its `contacts` name each site it fetches                                                                                                                                                |
-| `screens.add-instance`   | `widgetID`, `name`, `inputs` (16 KiB)                                                                                                             | `instanceID`                                                           | `not-published`, `name-taken`, `inputs-do-not-fit`                                                                                                                                                                                                          |
-| `screens.set-inputs`     | `instanceID`, `name?`, and `merge` (top-level fields) or `replace`                                                                                | `mounted` and `listening`, counts of open views                        | `inputs-do-not-fit`, `retired`                                                                                                                                                                                                                              |
-| `screens.send-to-page`   | `instanceID`, `data` (16 KiB)                                                                                                                     | `sent`, a count of open views                                          | `no-instance`. Never kept for a page that isn't open                                                                                                                                                                                                        |
-| `screens.list-widgets`   | `includeRetired?`                                                                                                                                 | each widget and its instances                                          | A read                                                                                                                                                                                                                                                      |
-| `screens.read-widget`    | `widgetID` with `revision?`, and `path` or `history`. Or an `instanceID`                                                                          | files and manifest, one file, the revisions, or live views with errors | `missing`. A read                                                                                                                                                                                                                                           |
-| `screens.preview-widget` | `widgetID` with `revision?` and `inputs?`, or an `instanceID` with its own. `width?` and `height?` (up to 3840, or 1280 by 720), `theme?` (light) | as `screens.preview`                                                   | `missing`, `inputs-do-not-fit`                                                                                                                                                                                                                              |
-| `screens.retire`         | a `widgetID` or an `instanceID`                                                                                                                   | `null`                                                                 | `in-use` with where. A saved layout and a covered `previous` count as use                                                                                                                                                                                   |
-| `screens.restore`        | a `widgetID`, or an `instanceID` with `inputs?`                                                                                                   | `null`                                                                 | `missing`, `name-taken`, `inputs-do-not-fit`                                                                                                                                                                                                                |
-| `screens.forget-widget`  | `widgetID`, and the `name` and `instanceIDs` that you saw                                                                                         | `null`                                                                 | `in-use` unless the widget and each instance are retired and shown nowhere. `list-changed` when the instances differ from those you saw. You alone may call it                                                                                              |
-| `screens.add-package`    | `name`, an exact `version`                                                                                                                        | publisher, size, hash, up to 200 file paths, and the count             | `not-exact`, `missing`, `too-big` past 5 MiB unpacked, `already-added`, `bad-package`, `registry-unavailable`, `no-renderer`. The assistant has no such tool in a nixie without the image. A send, with `undoable: false`. Its `contacts` name the registry |
+| Operation                | Input                                                                                                                                             | Output                                                                 | Refuses, and notes                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens.write-widget`   | `name`, `manifest`, `put`. To replace, `widgetID` and `revision`. `from` copies an older revision                                                 | `widgetID`, `revision`                                                 | `stale`, `name-taken`, `bad-widget` with each problem                                                                                                                                                                                                                                  |
+| `screens.edit-widget`    | `widgetID`, `revision`, `changes`: put, remove, move, find and replace, name, manifest                                                            | `revision`                                                             | The same, and `no-match` unless the text is there exactly once                                                                                                                                                                                                                         |
+| `screens.publish-widget` | `widgetID`, `revision`                                                                                                                            | the instances and screens it changed                                   | `inputs-do-not-fit` with the instances, `bad-widget`, `has-secret`. Its `contacts` name each site it fetches                                                                                                                                                                           |
+| `screens.add-instance`   | `widgetID`, `name`, `inputs` (16 KiB)                                                                                                             | `instanceID`                                                           | `not-published`, `name-taken`, `inputs-do-not-fit`                                                                                                                                                                                                                                     |
+| `screens.set-inputs`     | `instanceID`, `name?`, and `merge` (top-level fields) or `replace`                                                                                | `mounted` and `listening`, counts of open views                        | `inputs-do-not-fit`, `retired`                                                                                                                                                                                                                                                         |
+| `screens.send-to-page`   | `instanceID`, `data` (16 KiB)                                                                                                                     | `sent`, a count of open views                                          | `no-instance`. Never kept for a page that isn't open                                                                                                                                                                                                                                   |
+| `screens.list-widgets`   | `includeRetired?`                                                                                                                                 | each widget and its instances                                          | A read                                                                                                                                                                                                                                                                                 |
+| `screens.read-widget`    | `widgetID` with `revision?`, and `path` or `history`. Or an `instanceID`                                                                          | files and manifest, one file, the revisions, or live views with errors | `missing`. A read                                                                                                                                                                                                                                                                      |
+| `screens.preview-widget` | `widgetID` with `revision?` and `inputs?`, or an `instanceID` with its own. `width?` and `height?` (up to 3840, or 1280 by 720), `theme?` (light) | as `screens.preview`                                                   | `missing`, `inputs-do-not-fit`                                                                                                                                                                                                                                                         |
+| `screens.retire`         | a `widgetID` or an `instanceID`                                                                                                                   | `null`                                                                 | `in-use` with where. A saved layout and a covered `previous` count as use                                                                                                                                                                                                              |
+| `screens.restore`        | a `widgetID`, or an `instanceID` with `inputs?`                                                                                                   | `null`                                                                 | `missing`, `name-taken`, `inputs-do-not-fit`                                                                                                                                                                                                                                           |
+| `screens.forget-widget`  | `widgetID`, and the `name` and `instanceIDs` that you saw                                                                                         | `null`                                                                 | `in-use` unless the widget and each instance are retired and shown nowhere. `list-changed` when the instances differ from those you saw. You alone may call it                                                                                                                         |
+| `screens.add-package`    | `name`, an exact `version`                                                                                                                        | publisher, size, hash, up to 200 file paths, and the count             | `not-exact`, `missing`, `too-big` past 5 MiB unpacked, `already-added`, `bad-package`, `registry-unavailable`, `no-renderer`. The assistant has no such tool in a nixie without the image. A send, with `undoable: false`, `uses: []` and `price: 0`. Its `contacts` name the registry |
 
 ```ts
 interface Manifest {
@@ -347,8 +350,8 @@ img.src = nixie.image(fileID); // a declared picture
 
 - **Publish, place and restore** say what goes on which screen, and list each site that the pages
   fetch and how often.
-- **Add a package**, in a nixie without the starter rule, shows the name, the exact version and the
-  registry, and says that its code runs only inside a widget's frame.
+- **Add a package** shows the name, the exact version and the registry, and says that its code runs
+  only inside a widget's frame.
 
 ### The screen's side
 
@@ -430,7 +433,7 @@ await kit.uses.messages.deliver(tx.wired, threadID, 'tapped', {
 kit.worker({
   name: 'page-data',
   everyMs: 60_000,
-  runsWhileHeld: 'paused', // a tide table stays right while you pause nixie
+  runsWhileHeld: 'only-a-pause', // a tide table stays right while you pause nixie
   wakesOn: { kinds: [PLACED, LAYOUT_RESTORED, PUBLISHED, SWITCHED, CONNECTED] },
   reaches: (tx) => readDueSources(tx), // [{ origin, coveredBy }], for screens that are online and on
   work: fetchDueSources,
@@ -511,7 +514,14 @@ everything that stays out.
 - Your screens and their saved layouts stay out, because every session ends with the move and a
   layout goes back only on its own screen. Sign each tablet in again, and the assistant sets its
   layout anew.
-- Packages and declared pictures aren't in v1's database, so the report lists each one to add again.
+- Declared pictures come along under their v1 IDs. The
+  [images importer](images.md#what-comes-from-v1) brings them first, and this one copies each into
+  its widget. `nixie.image()` still takes the v1 ID, so a page's own script finds them. The report
+  lists a picture that v1 no longer holds.
+- Packages come from the folder `device-packages/` beside v1's database, with their names, versions
+  and files. v1 keeps no hash of a file, so the importer checks the paths and the total size against
+  v1's record. It brings the packages before it publishes a widget. The report lists a package that
+  is missing or doesn't match.
 - A record of v1 about a tap or a placement copies its widget, so forgetting the widget erases it.
 
 ## How it's built

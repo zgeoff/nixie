@@ -35,7 +35,7 @@ async function setupTest() {
   const buildPost = (changedRule?: RetryRule) => {
     const kit = defineFeature<object>()({
       name: 'post',
-      subjects: { record: { shortIDPrefix: 'rec' } },
+      subjects: { record: { shortIDPrefix: 'rec', forget: 'plain' } },
       migrations: [],
     });
 
@@ -49,6 +49,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'service', id: 'test-service' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
         apply: (tx, input) => {

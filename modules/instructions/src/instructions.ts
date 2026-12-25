@@ -1,4 +1,3 @@
-import type { HealthCheck } from '@heynixie/kernel';
 import { defineFeature } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { PERSONA_NAME } from './constants.ts';
@@ -8,10 +7,9 @@ import { buildRead } from './operations/build-read.ts';
 import { buildVersions } from './operations/build-versions.ts';
 import type { InstructionsParts } from './operations/types.ts';
 import { buildPromptRegistry } from './prompt/build-prompt-registry.ts';
-import { collectOverrideIssues } from './prompt/collect-override-issues.ts';
 import { collectPromptsWithoutSafety } from './prompt/collect-prompts-without-safety.ts';
-import { listPromptNames } from './prompt/list-prompt-names.ts';
 import { renderPrompt } from './prompt/render-prompt.ts';
+import { collectUnusedPrompts } from './state/collect-unused-prompts.ts';
 import { collectUsedOverrides } from './state/collect-used-overrides.ts';
 import { createCurrentBodies } from './state/create-current-bodies.ts';
 import { createPromptVersions } from './state/create-prompt-versions.ts';
@@ -32,7 +30,7 @@ export function instructions(options: InstructionsOptions) {
 
   const kit = defineFeature<InstructionsTables>()({
     name: 'instructions',
-    subjects: { prompt: { shortIDPrefix: 'prm' } },
+    subjects: { prompt: { shortIDPrefix: 'prm', forget: 'plain' } },
     migrations: [...versions.migrations],
   });
 
@@ -44,6 +42,7 @@ export function instructions(options: InstructionsOptions) {
     listHeld: () => current.list(),
     isOwner: options.isOwner,
     onSafetyMissing: options.onSafetyMissing ?? (() => {}),
+    onUnused: options.onUnused ?? (() => {}),
   };
 
   const feature = kit.feature({
@@ -105,30 +104,7 @@ export function instructions(options: InstructionsOptions) {
     readPromptsWithoutSafety: (): readonly PromptWithoutSafety[] =>
       collectPromptsWithoutSafety(registry, collectUsed()),
 
-    // Says that an upgrade stopped using a prompt the user wrote, until they fix it.
-    healthCheck: {
-      part: 'prompts',
-      weight: 'advice',
-      check: () => {
-        const names = listPromptNames(registry);
-
-        const unused = listBodies().flatMap((body) =>
-          body.kind === 'override' &&
-          names.includes(body.prompt) &&
-          collectOverrideIssues(registry, body.prompt, body).length > 0
-            ? [body.prompt]
-            : [],
-        );
-
-        if (unused.length === 0) {
-          return Promise.resolve({ isReady: true });
-        }
-
-        return Promise.resolve({
-          isReady: false,
-          reason: `nixie uses its built-in words for these prompts, because yours name something that is gone: ${unused.join(', ')}. Open Instructions to fix them`,
-        });
-      },
-    } satisfies HealthCheck,
+    // The prompts whose override names something that is gone, so the built-in one serves.
+    readUnusedPrompts: (): readonly string[] => collectUnusedPrompts(registry, listBodies()),
   };
 }

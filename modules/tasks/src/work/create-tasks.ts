@@ -58,7 +58,8 @@ export function createTasks(options: CreateTasksOptions) {
     ...(renderCompaction === undefined
       ? {}
       : {
-          renderCompaction: (tx, _threadID, summary) => renderCompaction(tx.wired, summary),
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
         }),
     onWoken: async (tx, threadID) => {
       const task = await readTask(tx, toTaskID(threadID));
@@ -79,9 +80,11 @@ export function createTasks(options: CreateTasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 'tsk' },
-      run: { shortIDPrefix: 'trn' },
-      settings: { shortIDPrefix: 'tse' },
+      task: { shortIDPrefix: 'tsk', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'plain' },
+
+      // Forgetting the settings takes the user's limits away, so each task runs with none.
+      settings: { shortIDPrefix: 'tse', forget: 'widens' },
     },
     migrations: WORK_MIGRATIONS,
     uses: {
@@ -204,6 +207,7 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
     kind: TASK_KINDS.replied,
     subject: { type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) },
     clear: { runID: reply.run.id },
+    copies: [],
     payload: { text: reply.text },
   });
 }

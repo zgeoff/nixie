@@ -65,7 +65,7 @@ export function createFixedTools(host: SurfaceHost, step: SurfaceStep): ToolSurf
       };
     },
     use: useTool,
-    findOperation: (name) =>
+    findOperationName: (name) =>
       ownNames.has(name) ? null : (step.findListing(name)?.operation ?? null),
   };
 }

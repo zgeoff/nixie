@@ -176,7 +176,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test("it offers the conversation's model and a task's model their tools by name, without the code ones, when no code runner is set", async () => {
+test("it offers the conversation's model and a task's model their tools by name, without code_run, when no code runner is set", async () => {
   const ctx = setupTest();
 
   const testHost = await ctx.startHost(false);
@@ -211,6 +211,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'calls_brief',
       'calls_list',
       'files_look',
+      'files_send',
       'instructions_edit',
       'instructions_list',
       'instructions_read',
@@ -263,6 +264,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'calls_list',
       'files_look',
+      'files_send',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -375,7 +377,7 @@ test('it lists no group of a feature that is off', async () => {
     notebook: listed.includes('- notebook: '),
     code: listed.includes('- code: '),
     names: ['code_run', 'files_send'].filter((name) => listed.includes(name)),
-  }).toStrictEqual({ notebook: true, code: false, names: [] });
+  }).toStrictEqual({ notebook: true, code: true, names: ['files_send'] });
 });
 
 test('it gives the conversation and a task their operations in order, the code ones included', () => {
@@ -493,7 +495,7 @@ test('it gives the conversation and a task their operations in order, the code o
   });
 });
 
-test('it keeps the code operations from the conversation and a task with no code runner, and leaves them to you', () => {
+test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(false);
 
@@ -502,9 +504,9 @@ test('it keeps the code operations from the conversation and a task with no code
     tasks: capabilities.forKind('tasks').filter((name) => name.startsWith('code.')),
     you: capabilities.forKind('you').filter((name) => name.startsWith('code.')),
   }).toStrictEqual({
-    conversation: [],
-    tasks: [],
-    you: ['code.run', 'code.send-file', 'code.forget'],
+    conversation: ['code.send-file'],
+    tasks: ['code.send-file'],
+    you: ['code.run', 'code.send-file', 'code.forget', 'code.read-sent'],
   });
 });
 
