@@ -213,6 +213,10 @@ export const ALWAYS_ASK: readonly Effect[] = [
   'places.propose-contact',
 ];
 
+// Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
+// for one never offers to allow the next.
+export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
+
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
 
