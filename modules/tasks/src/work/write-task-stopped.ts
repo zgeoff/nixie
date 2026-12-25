@@ -1,4 +1,5 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { ApplyTx } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import { RUN_SUBJECT_TYPE } from '../constants.ts';
 import type { TasksScope } from '../types.ts';
 import { writeAskedEnded } from './asks/write-asked-ended.ts';
@@ -15,7 +16,7 @@ type StopTold = 'stopped' | 'forgotten' | null;
 // Calls off each run of the task with what it asked, ends its threads and stops its wait. The tasks that
 // it started go on.
 export async function writeTaskStopped(
-  tx: WriteTx<TasksScope>,
+  tx: ApplyTx<TasksScope, never>,
   parts: TaskParts,
   task: TaskItem,
   told: StopTold,
@@ -63,6 +64,10 @@ export async function writeTaskStopped(
     });
   }
 
-  await writeAskedEnded(tx, parts, task.task_id, told ?? 'stopped');
+  await writeAskedEnded(tx, parts, task.task_id, {
+    state: told ?? 'stopped',
+    stopperThreadID: findAskingThread(tx.action.cause),
+  });
+
   await writeTaskEnded(tx, parts, task.task_id, 'stopped');
 }

@@ -3520,10 +3520,8 @@ test('it counts a stop by another task towards the limit on wakes, so the news o
   });
 
   const sow = await ctx.createTask({ ...ongoing, name: 'Sow', brief: 'Sow peas.' });
-
-  const [shedID, keeperID] = await Promise.all(
-    [shed, keeper].map((id) => ctx.readShortID({ type: 'tasks.task', id })),
-  );
+  const shedID = await ctx.readShortID({ type: 'tasks.task', id: shed });
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   const rested = Promise.withResolvers<void>();
 
