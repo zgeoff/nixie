@@ -14,6 +14,11 @@ export const verifyFeatures = [
     area: 'Access',
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
+  {
+    name: 'mail',
+    summary: 'Connect a mailbox, send a mail, and wake on its reply',
+    area: 'Conversation',
+  },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
   {
     name: 'instructions',

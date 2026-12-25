@@ -9,6 +9,7 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -26,6 +27,9 @@ export interface ControlParts {
 
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for the mail service, or null where the real one answers.
+  readonly mail: MailAPI | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -133,6 +137,13 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    deliverMail: (mail) => ({ messageID: requireMailAPI(parts).deliver(mail) }),
+    answerSends: (answer) => {
+      requireMailAPI(parts).update(answer.as);
+
+      return answer;
+    },
+    mailService: () => requireMailAPI(parts).read(),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -168,6 +179,14 @@ function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
   }
 
   return parts.backupJob;
+}
+
+function requireMailAPI(parts: Pick<ControlParts, 'mail'>): MailAPI {
+  if (parts.mail === null) {
+    throw new Error('this target reaches the real mail service');
+  }
+
+  return parts.mail;
 }
 
 // how long a check waits for the model to receive text

@@ -9,6 +9,7 @@ import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startMailAPI } from './start-mail-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startWebAPI } from './start-web-api.ts';
@@ -119,6 +120,15 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // it keeps nixie's time, once nixie has a clock
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a mailbox of their own.
+  const mail =
+    options.realModelURL === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
+
+  stack.defer(() => mail?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -134,6 +144,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
             ...webAPI?.standIns,
+            ...mail?.standIns,
           },
     port: options.nixiePort,
     model: firstModel,
@@ -141,6 +152,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -240,6 +254,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         model.reset(kind);
         signIn?.update('waiting');
+        mail?.reset();
       },
       afterStart: async () => {
         current.session = await openSession();
@@ -279,6 +294,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       signIn,
+      mail,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

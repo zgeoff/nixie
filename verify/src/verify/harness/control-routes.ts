@@ -82,6 +82,17 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const mailAnswerSchema = z.enum(['taken', 'taken-in-silence', 'lost-in-silence']);
+
+const sentMailSchema = z.strictObject({
+  messageID: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+
+  // how often the service took it for delivery
+  deliveries: z.int().nonnegative(),
+});
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
@@ -331,6 +342,36 @@ export const controlRoutes = {
     path: '/control/update-plan-sign-in',
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+  },
+  deliverMail: {
+    path: '/control/deliver-mail',
+    input: z.strictObject({
+      from: z.string().min(1),
+      subject: z.string(),
+      text: z.string().optional(),
+      html: z.string().optional(),
+      attachment: z.strictObject({ name: z.string().min(1), words: z.string() }).optional(),
+
+      // whether it answers the newest mail that nixie sent
+      reply: z.boolean().optional(),
+    }),
+    output: z.strictObject({ messageID: z.string() }),
+  },
+  answerSends: {
+    path: '/control/answer-sends',
+    input: z.strictObject({ as: mailAnswerSchema }),
+    output: z.strictObject({ as: mailAnswerSchema }),
+  },
+  mailService: {
+    path: '/control/mail-service',
+    input: z.strictObject({}),
+
+    // what connects the stand-in's mailbox, and each mail that nixie sent there, oldest first
+    output: z.strictObject({
+      address: z.string(),
+      token: z.string(),
+      sent: z.array(sentMailSchema),
+    }),
   },
   modelReceived: {
     path: '/control/model-received',
