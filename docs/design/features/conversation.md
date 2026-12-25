@@ -133,7 +133,8 @@ const chatting = createConversation({
   wordForUser,
   readDeviceName,
   idleWake,
-  readToolUses: (wired, query) => agent.readToolUses(wired, query), // NEW, an option of this feature
+  // NEW, an option of this feature
+  readToolUses: (wired, query) => agent.readToolUses(wired, query),
     renderCompaction, // NEW, an option of this feature, passed on to the agent
 });
 

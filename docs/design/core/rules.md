@@ -93,7 +93,8 @@ const rules = createRules({
       'vault.add-lock-copy': 'every-time',
       'vault.replace-recovery-copy': 'every-time',
       'vault.open-locked': 'every-time',
-      'wallet.open-locked': 'every-time', // and each other effect that opens or unlocks a locked secret
+      // This one, and each other effect that opens or unlocks a locked secret.
+      'wallet.open-locked': 'every-time',
     },
     isPresent: devices.isPresent, // from devices
     latestWordWins: true,
@@ -111,8 +112,9 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: [], neverStanding: [] and leftOutOfOfferedRules: ['tasks.run'], and
-// passes no placeLists and no cardOffers, until the features that they name exist.
+// The standard distribution has alwaysAsk: [], neverStanding: [] and
+// leftOutOfOfferedRules: ['tasks.run'], and passes no placeLists and no cardOffers, until the
+// features that they name exist.
 
 const plan = {
   features: [rules.feature],
@@ -207,7 +209,11 @@ interface CardOffer {
 }
 
 // A deny that a tap would lift. It uses up no key, so the same press works after the tap.
-{ kind: 'deny', canRetry: true, reason: { text, credits: [], detail: { level: 'recent' | 'every-time' } } }
+{
+  kind: 'deny',
+  canRetry: true,
+  reason: { text, credits: [], detail: { level: 'recent' | 'every-time' } },
+}
 
 // Exported for each surface that words a held or refused action. Null when no rule had a part in it.
 // The name is the one you set, as it opens a sentence.

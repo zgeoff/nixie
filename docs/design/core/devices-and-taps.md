@@ -77,7 +77,8 @@ const devices = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [devices /* …the rest */]; // the host puts the devices guard in front of the policy
+// The host puts the devices guard in front of the policy.
+const services = [devices /* …the rest */];
 const policy = rules.policy; // the rules hold tapLevels, and get isPresent from devices
 ```
 
@@ -192,7 +193,8 @@ type TapEvidence =
   | { kind: 'window'; passkeyID: string; lockNumber: number; untilMs: number };
 
 // What the rules ask. 'recent' takes a tap or the window, and 'every-time' a tap alone.
-isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean; // compares no digest and no time
+// It compares no digest and no time.
+isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean;
 ```
 
 The distribution's `tapLevels` says what takes a tap, and the [rules](./rules.md) apply it. For this

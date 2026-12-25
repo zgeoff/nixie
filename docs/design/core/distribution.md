@@ -149,7 +149,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 
   const plan = {
     ports,
-    you: actors.owner.id, // whose approval counts
+    yourActorID: actors.owner.id, // whose approval counts
     features,
     services,
     capabilities,

@@ -224,7 +224,7 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   ) => Promise<FireResult>;
 
   // Sets a wait for one of the feature's triggers for the last thread in the action's cause, such as
-  // for the reply to a mail it sent. It has no end until limitWaitForAsker gives it one, and hears by the
+  // for a reply to its mail. It has no end until limitWaitForAsker gives it one, and hears by the
   // thread's column and the action's onlyUses. What its task run was narrowed to doesn't count.
   readonly setWaitForAsker: <Name extends keyof Offers & string>(
     wired: WiredTx,
