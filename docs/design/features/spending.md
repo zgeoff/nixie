@@ -36,7 +36,7 @@ const room = await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0
   used of each. v1 shows tools only through a command on the host.
 - **A paid call is charged before it goes, so it never passes an allowance.** The kernel commits the
   charge with the [queued send](../core/sends.md). v1 records an approved call's charge with its
-  result, which can pass the budget.
+  result.
 
 Everything else stays as in v1. Six things are easy to miss: the settings name the second currency,
 a charge may use up an allowance exactly, a call that may have been billed keeps its charge, a
