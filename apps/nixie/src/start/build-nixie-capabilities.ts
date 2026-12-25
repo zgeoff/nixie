@@ -14,6 +14,9 @@ export interface NixieCapabilitiesOptions {
   // Whether scripts have a place to run. Without one, no thread may start one.
   readonly hasScripts: boolean;
 
+  // Whether a renderer is set, which unpacks a package. Without one, no thread may add one.
+  readonly hasRenderer: boolean;
+
   // The features built before the table, whose usableBy says who may use what each one brings.
   readonly features: readonly Feature[];
 }
@@ -21,12 +24,13 @@ export interface NixieCapabilitiesOptions {
 export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
-// the host commands, sign-in, a reader's token, and context, for the reads nixie makes as a turn
+// the host commands, sign-in, a wall screen, a reader's token, and context, for the reads nixie makes as a turn
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
   const scripters = options.hasScripts ? threads : [];
+  const packers = options.hasRenderer ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
@@ -68,6 +72,33 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.retire': ['you', ...threads],
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
+    'screens.view': ['you', 'screen'],
+    'screens.tap': ['you', 'screen'],
+    'screens.switch': ['you', 'screen'],
+    'screens.list': ['you', ...threads],
+    'screens.read': ['you', ...threads],
+    'screens.show': ['you', ...threads],
+    'screens.set-idle': ['you', ...threads],
+    'screens.set-layout': ['you', ...threads],
+    'screens.place': ['you', ...threads],
+    'screens.save-layout': ['you', ...threads],
+    'screens.restore-layout': ['you', ...threads],
+    'screens.list-layouts': ['you', ...threads],
+    'screens.remove-layout': ['you', ...threads],
+    'screens.write-widget': ['you', ...threads],
+    'screens.edit-widget': ['you', ...threads],
+    'screens.publish-widget': ['you', ...threads],
+    'screens.add-instance': ['you', ...threads],
+    'screens.set-inputs': ['you', ...threads],
+    'screens.send-to-page': ['you', ...threads],
+    'screens.list-widgets': ['you', ...threads],
+    'screens.read-widget': ['you', ...threads],
+    'screens.preview': ['you', ...threads],
+    'screens.preview-widget': ['you', ...threads],
+    'screens.add-package': ['you', ...packers],
+    'screens.retire': ['you', ...threads],
+    'screens.restore': ['you', ...threads],
+    'screens.changed': threads,
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...threads],
 
@@ -159,7 +190,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.revoke-passkey': ['you', 'host'],
 
     'devices.revoke': ['you'],
-    'devices.sign-out': ['you'],
+    'devices.sign-out': ['you', 'screen'],
     'devices.read-lock': ['you'],
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
@@ -185,6 +216,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.forget': ['you'],
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you'],
+    'screens.remove': ['you'],
+    'screens.forget-widget': ['you'],
     'skills.list': ['you'],
     'skills.open': ['you'],
     'skills.switch': ['you'],

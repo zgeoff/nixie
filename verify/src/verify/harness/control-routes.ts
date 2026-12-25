@@ -3,6 +3,14 @@ import { z } from 'zod';
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
+// a value in a call's input that an earlier result holds, such as an ID that nixie chose: the field
+// of the newest item that matches `where`, in the results of the tool `from`
+export const earlierResultSchema = z.strictObject({
+  from: z.string().min(1),
+  where: toolInputSchema.optional(),
+  field: z.string().min(1),
+});
+
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
   name: z.string(),
@@ -242,6 +250,11 @@ export const controlRoutes = {
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  postMessage: {
+    path: '/control/post-message',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ messageID: z.string() }),
   },
   advanceClock: {
     path: '/control/advance-clock',

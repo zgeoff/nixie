@@ -34,6 +34,10 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
       reason: 'v1 listed the definitions and the runs of tasks with tools of their own',
     },
   ],
+  [
+    'screens.retire',
+    { operations: ['screens.restore'], reason: "v1's widget.retire restored a retired one too" },
+  ],
 ]);
 
 // The v2 operations a v1 allow has to name besides the ones its v1 tools became, by what a tool became.
@@ -42,6 +46,7 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
 export const V1_TOOL_ALLOWS_TOO: ReadonlyMap<string, readonly string[]> = new Map([
   ['skills.edit', ['skills.write']],
   ['skills.retire', ['skills.restore', 'skills.write']],
+  ['screens.retire', ['screens.restore']],
 ]);
 
 // by the v1 effect an effects-only hold lists
