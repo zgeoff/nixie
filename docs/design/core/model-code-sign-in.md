@@ -8,7 +8,7 @@ asks the provider until you have typed it, then keeps the sign-in.
 
 ## Behaviours
 
-| What v1 does                                                       | v2      | v1 test to carry across, or the reason for a change                                                                                                                         |
+| What v1 does                                                       | v2      | v1 test, or the reason for a change                                                                                                                                         |
 | ------------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Signs in to a ChatGPT plan with a code, from a command on the host | changed | A button. `it polls every interval the code request names until the code is approved`, `it says device code login is off on a 404 for the code request, and writes no file` |
 | Prints no token or code while it signs in                          | kept    | `it prints no token, code or verifier`. The code shows on your page only                                                                                                    |
@@ -24,7 +24,7 @@ await act('models.read-sign-in', { provider: 'chatgpt-plan' }); // → { address
 // The models module. Each adapter that signs in with a code gives one of these as its connect.
 interface CodeSignIn {
   kind: 'code';
-  sites: Binding;
+  sites: Sites; // the secrets module's
   renewal: DefaultSignIn; // the secrets module's
   signInOrigin: string; // the one place start and check reach
   start: (
@@ -106,31 +106,18 @@ type CodeSignInEvents = {
   fails when you sign in from a phone. Its page on self-hosted machines hasn't been read. Look again
   if the provider closes the code sign-in.
 - **Each adapter owns its code sign-in.** The adapter sees the token once, and hands it over.
-- **Assumes a ChatGPT plan works with no account header,** which the adapter otherwise adds. The
-  builder makes one real sign-in with the owner, before the release.
+- **Assumes a ChatGPT plan works with no account header,** which the adapter otherwise adds.
 
 ## Accepted risks
 
 - **A sign-in is lost when nixie stops between the provider's answer and the commit.** You press
   connect again.
 
-## Build order
-
-1. The adapter's `start` and `check`, against a local provider.
-2. The worker, then `models.read-sign-in` and the page.
-
-First test: a restart between showing the code and typing it still ends in a kept sign-in.
-
-## Done when
-
-- Connecting while nixie is paused shows a code at once.
-- A look that gets no answer never ends a sign-in, and a refusal does.
-- A provider with codes off fails the sign-in with its reason.
-- Connecting again leaves the old sign-in working until the new one is kept.
-- One real ChatGPT sign-in, made with the owner, answers a message and renews once.
-- No event, action, log line or error holds a code, a handle or a token.
-- The v1 tests named in the table pass under their titles.
-
 ## Builder decides
 
 - The names of internal functions, files and tests, and the wording of the page.
+
+## Not built yet
+
+- Nobody has made a real ChatGPT sign-in. The builder makes one with the owner, before the release.
+  It answers a message and renews once.

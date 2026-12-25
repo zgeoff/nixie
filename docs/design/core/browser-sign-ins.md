@@ -24,26 +24,26 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                       | v2          | v1 test to carry across, or the reason for a change                                                                                      |
-| ---------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Signs in to Google with a secret client, and to a tool server with none            | kept        | One shape does both. `it sends the code, the verifier of the consent URL, the secret and the registered redirect URI`                    |
-| Names the tool server on the code, renewal and revoke requests                     | kept        | v2 keeps no `resource` today                                                                                                             |
-| Finishes a Google sign-in once, for the session that started it, within 10 minutes | kept        | `it refuses a state that another device session started, and lets the right one finish`, `it works once for a state`                     |
-| Finishes a tool server's sign-in once                                              | kept        | It takes the same shape as a Google sign-in                                                                                              |
-| Refuses a return with another issuer, or with none                                 | kept        | Also for Google, unless the feature says that a provider names none                                                                      |
-| Reads the account from the ID token                                                | kept        | `it checks the issuer of an ID token before it reads the claims`                                                                         |
-| Refuses another account when you sign in again to one                              | kept        | `it answers ACCOUNT_MISMATCH for a consent again with another account, and keeps its token out`                                          |
-| Keeps nothing, and revokes, when the provider gives no lasting token               | kept        | `it keeps nothing and revokes the access token for a token response with no refresh token`                                               |
-| Never revokes a grant that another live connection to the account still uses       | kept        | `it never revokes the grant of an account that another live connection reaches`                                                          |
-| Waits for a removal of the same account to finish, then refuses                    | kept        | v2 tells the provider after the commit, so it needs the wait too                                                                         |
-| Signs in to a tool server at a private address                                     | kept        | The range covers the one host that you named                                                                                             |
-| Keeps a tool server's pending sign-in in memory, so a restart ends it              | changed     | It is kept sealed, as Google's is, so the page can still finish                                                                          |
-| Gives a fresh address when you ask again                                           | changed     | Connecting again ends the older one                                                                                                      |
-| Renews 5 minutes before a token ends, and after 7 days when it is used             | kept, built | `it refreshes before the token expires, and not before`, `it refreshes a token at least every 7 days`. v2 also renews an unused one      |
-| Renews once for requests that arrive together                                      | kept, built | `it runs one refresh per credential at a time`                                                                                           |
-| Marks a sign-in failing after 3 renewals that fail, and working once one works     | kept        | `it marks the credential failing after 3 failed refreshes in a row`, `it returns a failing credential to active when a refresh succeeds` |
-| Asks for a new sign-in after a crash during a renewal                              | changed     | v2 tries again, and asks only when the provider refuses                                                                                  |
-| Tells the provider when a sign-in is removed, and keeps what it answered           | changed     | v2 keeps the outcome without the provider's words. `it records a removal as $outcome when the revoke endpoint answers $status`           |
+| What v1 does                                                                       | v2      | v1 test, or the reason for a change                                                                                                      |
+| ---------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Signs in to Google with a secret client, and to a tool server with none            | kept    | One shape does both. `it sends the code, the verifier of the consent URL, the secret and the registered redirect URI`                    |
+| Names the tool server on the code, renewal and revoke requests                     | kept    | `resource`, below                                                                                                                        |
+| Finishes a Google sign-in once, for the session that started it, within 10 minutes | kept    | `it refuses a state that another device session started, and lets the right one finish`, `it works once for a state`                     |
+| Finishes a tool server's sign-in once                                              | kept    | It takes the same shape as a Google sign-in                                                                                              |
+| Refuses a return with another issuer, or with none                                 | kept    | Also for Google, unless the feature says that a provider names none                                                                      |
+| Reads the account from the ID token                                                | kept    | `it checks the issuer of an ID token before it reads the claims`                                                                         |
+| Refuses another account when you sign in again to one                              | kept    | `it answers ACCOUNT_MISMATCH for a consent again with another account, and keeps its token out`                                          |
+| Keeps nothing, and revokes, when the provider gives no lasting token               | kept    | `it keeps nothing and revokes the access token for a token response with no refresh token`                                               |
+| Never revokes a grant that another live connection to the account still uses       | kept    | `it never revokes the grant of an account that another live connection reaches`                                                          |
+| Waits for a removal of the same account to finish, then refuses                    | kept    | v2 tells the provider after the commit, so it needs the wait too                                                                         |
+| Signs in to a tool server at a private address                                     | kept    | The range covers the one host that you named                                                                                             |
+| Keeps a tool server's pending sign-in in memory, so a restart ends it              | changed | It is kept sealed, as Google's is, so the page can still finish                                                                          |
+| Gives a fresh address when you ask again                                           | changed | Connecting again ends the older one                                                                                                      |
+| Renews 5 minutes before a token ends, and after 7 days when it is used             | kept    | `it refreshes before the token expires, and not before`, `it refreshes a token at least every 7 days`. v2 also renews an unused one      |
+| Renews once for requests that arrive together                                      | kept    | `it runs one refresh per credential at a time`                                                                                           |
+| Marks a sign-in failing after 3 renewals that fail, and working once one works     | kept    | `it marks the credential failing after 3 failed refreshes in a row`, `it returns a failing credential to active when a refresh succeeds` |
+| Asks for a new sign-in after a crash during a renewal                              | changed | v2 tries again, and asks only when the provider refuses                                                                                  |
+| Tells the provider when a sign-in is removed, and keeps what it answered           | changed | v2 keeps the outcome without the provider's words. `it records a removal as $outcome when the revoke endpoint answers $status`           |
 
 ## Contracts
 
@@ -65,13 +65,13 @@ const started = await kit.uses.accounts.begin(tx, {
 
 ```ts
 // The secrets module.
-interface Begin {
+interface BeginSignIn {
   // …the fields above
   resource?: string; // RFC 8707, for a tool server
   within?: string; // '192.168.1.0/24'. The private range that the server's own host may be in
 }
 
-interface Provider {
+interface SignInProvider {
   authorizeURL: string;
   tokenURL: string;
   revokeURL?: string;
@@ -170,8 +170,8 @@ type NewSignInEvents = {
   the session that approved it, which the action names in `approvedBy`. The tap is taken by that
   action.
 - The state is 32 random bytes, kept as a digest. The verifier is kept sealed. PKCE is always S256.
-- A sign-in lasts 10 minutes. A return after that is refused as `expired`. Nothing watches for the
-  end: the page works it out from `expiresAtMs`.
+- A sign-in lasts 10 minutes. A return after that is refused as `expired`. The page works out the
+  end from `expiresAtMs`, and no hook reports it. A worker ends the sign-in 24 hours after that.
 - The feature lists `authorizeURL` as secret output, so the kernel keeps nothing of it. When the
   page lost the address, connect again. A new `begin` by the same feature and session, for the same
   `replaces` or else the same token site, ends the older one with no hook.
@@ -278,34 +278,16 @@ type NewSignInEvents = {
 - **Signing in again with no ID token may bring another account.** nixie can't tell, and the page
   says so.
 
+## Not built yet
+
+- No feature of the standard distribution signs in with a browser, so the accounts in the sketches
+  are examples. [Google](../features/google.md) and [tool servers](../features/mcp.md) are to use
+  it.
+- No test ends the session that started a sign-in between the start and the return.
+
 ## Out of scope
 
 - Word that a sign-in ran out. The page works it out from `expiresAtMs`.
-
-## Build order
-
-1. `resource`, `within`, `account` and the client's ref on a kept sign-in, with an older store read.
-2. `begin`, and `finishSignIn` against a local provider that can refuse, stay silent and name a
-   wrong issuer.
-3. The return page of the web server.
-4. Shared grants, the wait for a removal, and `onChanged`.
-
-First tests: a return from another session changes nothing and the right one still finishes. A
-return with no issuer is refused, and passes from a provider that says `namesNoIssuer`.
-
-## Done when
-
-- A tool server's sign-in renews and is revoked with its `resource`, also at a private address.
-- A sign-in finishes after a restart, once, and only for its own session.
-- A crash after the code went out never sends it again.
-- A session that was locked or ended before the return gets nothing kept, and the token is revoked.
-- A return with another issuer is refused, also from a provider that says it names none. A return
-  with none finishes from that provider alone.
-- A renewal that ends after its sign-in was removed leaves another sign-in to the same account
-  working.
-- Removing one of two sign-ins of an account leaves the other working.
-- No event, action, log line or error holds a code, a verifier or a token.
-- The v1 tests named in the table pass under their titles.
 
 ## Builder decides
 
