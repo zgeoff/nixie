@@ -79,7 +79,7 @@ the history stays.
 
 ```ts
 type ProjectChange =
-  // Adds the file or replaces it. With no media type, the path's ending gives it, or else text/plain.
+  // Adds the file or replaces it. With no mediaType, nixie uses the path's ending, or else text/plain.
   | { put: { path: string; text: string; mediaType?: string } }
 
   // Copies in a file that the asker may open, such as a picture.
