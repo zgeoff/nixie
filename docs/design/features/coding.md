@@ -196,8 +196,8 @@ A task that starts later names `repository-host code.example` among its `places`
 them by the name `@task`.
 
 The settings of v1 stay yours. Until nixie reads the settings file that [deployment](deployment.md)
-describes, each one is a variable of nixie's environment. The 20 rounds are the setting that two
-tasks share.
+describes, each one is a variable of nixie's environment. The 20 rounds are
+`tasks_messaging_hop_limit`, the setting that two tasks share.
 
 ```sh
 NIXIE_CODING_TOOL_WAIT_MS=5000 # how long a steer or a message waits for its outcome
@@ -276,7 +276,7 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 apply: async (tx, input) => {
   const session = tx.newSubject('coding.session');
   await tx.append({ kind: 'coding.start-began', subject: session, copies: [], payload: { … } });
-  return tx.send({ codingID: session.id, wordsID, … }); // the event above keeps the words
+  return tx.send({ codingID: session.id, wordsID, … }); // the action's own key is the service's key
 },
 send: {
   intent,
@@ -303,7 +303,7 @@ send: {
 
 No intent holds words, because a forget of the session leaves the intent of its send in the log. The
 words of a start, a join, a steer and a message stay in an event of the session, and the attempt
-reads them there. The service tells a repeated call by the key of the action.
+reads them there.
 
 A kept cursor means that an earlier attempt may have reached the service. The next attempt then goes
 out even after a stop, because repeating the key is how nixie learns which session to stop. When the
@@ -379,7 +379,7 @@ follow: {
 | `coding.words-kept`                                                                   |                                                                                                         | the text of a steer, or of a message, or the words of a join |
 | `coding.steered`                                                                      | the thread that wrote to the session                                                                    |                                                              |
 | `coding.message-failed`                                                               | the action of the message                                                                               |                                                              |
-| `coding.key-refused`                                                                  | the key's reference, and the service's reason, or null once it takes the key again                      |                                                              |
+| `coding.key-refused`                                                                  | the service's reason, or null once it takes the key again                                               |                                                              |
 | `coding.trail-read`, `coding.caught-up`                                               | the place in the trail, or that nixie read a new session's own events                                   |                                                              |
 | `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked                                                 |                                                              |
 | `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost`, `coding.closed` | the reason                                                                                              |                                                              |
