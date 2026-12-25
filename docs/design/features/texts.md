@@ -71,7 +71,8 @@ export function createTexts(options: TextsOptions) {
     name: 'texts',
     subjects: {
       text: { shortIDPrefix: 'txt' },
-      number: { shortIDPrefix: 'num', neverForgotten: true }, // texts.disconnect ends it
+      number: { shortIDPrefix: 'num', forget: 'never' }, // texts.disconnect ends it
+      send: { shortIDPrefix: 'tsn' }, // one open send, for the probe
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -109,6 +110,7 @@ interface TextProvider {
   readSentTexts: (out: Outside, text: OutgoingText, sinceMs: number) => Promise<SentText[]>;
 
   // every page of the texts that came to this number
+  // Each has receivedAtMs, the start of the time it was stamped with, and precisionMs, 1000 for a second
   listArrived: (out: Outside, query: { number: string; sinceMs: number }) => Promise<ArrivedText[]>;
 }
 
@@ -201,8 +203,11 @@ send: {
   number with the same words, stamped with the second that the attempt began in or a later one,
   because the provider counts whole seconds. An earlier text of that second has a send of its own,
   and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
-  another open send has the same number and words, and always in a restored store. It never answers
-  `missing`, because nixie would then send the text again.
+  another open send has the same number and words, and always in a restored store. To know the open
+  sends, the attempt writes `texts.send-began` before its request, and `record` writes
+  `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
+  until the attempt has ended. The probe never answers `missing`, because nixie would then send the
+  text again.
 - The provider's own refusal ends the send with its words. A rate limit, a server error or silence
   is an unknown outcome, as in v1.
 
@@ -221,7 +226,8 @@ const arrivedTrigger = {
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
   fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
-  atMs: text.receivedAtMs, // and neither does one set after it came
+  // The provider counts whole seconds, so a wait set within that second hears it, as in v1
+  atMs: text.receivedAtMs + text.precisionMs - 1,
   uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
@@ -256,15 +262,17 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 
 ### Events and tables
 
-| Event                                   | Subject | Clear                                         | Sealed                  |
-| --------------------------------------- | ------- | --------------------------------------------- | ----------------------- |
-| `texts.connected`, `texts.disconnected` | number  | secret ref, action, and where the poll starts | the number, the account |
-| `texts.arrived`                         | text    | provider's ID, time                           | sender, words           |
-| `texts.sent`                            | text    | provider's ID, time                           | number, words           |
-| `texts.polled`                          | number  | the poll's place, when it moves               |                         |
+| Event                                   | Subject | Clear                                                                           | Sealed                  |
+| --------------------------------------- | ------- | ------------------------------------------------------------------------------- | ----------------------- |
+| `texts.connected`, `texts.disconnected` | number  | secret ref, action, and where the poll starts                                   | the number, the account |
+| `texts.send-began`, `texts.send-ended`  | send    | the action, and a keyed digest of the number and the words                      |                         |
+| `texts.arrived`                         | text    | provider's ID, time, the ID of the connected number. Empty for an imported text | sender, words           |
+| `texts.sent`                            | text    | provider's ID, time                                                             | number, words           |
+| `texts.polled`                          | number  | the poll's place, when it moves                                                 |                         |
 
-The tables are `texts_number` (one row, with the poll's place) and `texts_texts` (provider's ID,
-direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
+The tables are `texts_number` (one row, with the poll's place), `texts_texts` (provider's ID,
+direction, time, the number's ID) and `texts_open_sends` (the action and the digest). A sender is
+sealed, so a list from one sender opens the texts to filter them.
 
 The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
 or the connected number with buttons to replace its key and to disconnect it.
@@ -280,9 +288,10 @@ or the connected number with buttons to replace its key and to disconnect it.
 - The number and its key stay out, because v1 read them from the deployment's files. You connect
   them on the page, and the poll starts there, so no old text arrives twice. A text that comes after
   the move and before you connect the number never reaches nixie, so connect it soon after the move.
-- A rule that names `phone.send`, `phone.list`, `phone.read` or `phone.forget` names the operation
-  that does its work now. An allow on a wake tool stays out, because `threads.wait` waits for more
-  than texts, and the report says which operation to name.
+- [Your rules](import-from-v1.md#your-rules) are translated before the move, and the import changes
+  none. For whoever translates them, `phone.send`, `phone.list`, `phone.read` and `phone.forget`
+  become `texts.send`, `texts.list`, `texts.read` and `texts.forget`. Leave out an allow on a wake
+  tool, because `threads.wait` waits for more than texts.
 
 ### What arrives in the middle
 

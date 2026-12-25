@@ -58,8 +58,8 @@ const spending = createSpending({
   // The paid tools of this app, and the dollars each starts with. A week can be set too
   allowances: {
     'web.search': { label: 'Web search', day: 5, month: 50 },
-    'images.draw': { label: 'Drawing', day: 5, month: 50 },
-    'recordings.ask': { label: 'Listening to recordings', day: 5, month: 50 },
+    'images.draw': { label: 'Drawing', day: 2, month: 20 },
+    'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
     'calls.minute': { label: 'Calls', day: 5, month: 50 },
   },
   findPrice: modelChoice.findPrice, // built: what a model request cost, or null

@@ -74,7 +74,7 @@ const backups = createBackups({
   listKeptFiles: files.listKept, // null when the files live in the store
   probeLacksFiles, // whether files that nixie keeps are gone from their folder
 });
-// backups.feature, backups.check for health, and backups.waiting for the notifier
+// backups.feature, backups.check for health, and backups.waiting, which nothing uses today
 
 await act('backups.stage', {});
 // → { kind: 'asked' }, or refused: { code: 'set-waits', set: 41 }, 'off' or 'restore-waits'
@@ -382,7 +382,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 | The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, storage and its adapter, the job, recipes |
 | Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                 |
 | `HealthCheck`, `Host.restoredFrom`                           | the [kernel](../../architecture/actions.md)       | `backups.check`, and the start                                |
-| `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape and imports nothing    |
+| `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape. Nothing uses it today |
 | `devices.sign-out-all`                                       | [devices and taps](devices-and-taps.md)           | the start, after a restore                                    |
 | `threads.restored`, `threads.read-restored`                  | [threads](threads-and-triggers.md)                | the banner of a restored nixie                                |
 | When a failed upgrade is put back                            | [stored shapes](stored-shapes.md)                 | `restoreBackup`                                               |
