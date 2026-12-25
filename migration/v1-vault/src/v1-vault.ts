@@ -109,12 +109,7 @@ function buildReport(vault: V1Vault): ImportReport {
 
   const excluded = [
     { table: 'vault_lock', rows: lockRows - keptLocks, reason: NOTHING_LOCKED },
-    {
-      table: 'vault_lock_copies',
-      rows: rows.copies.length - vault.copies.length,
-      reason:
-        vault.lock === null ? NOTHING_LOCKED : 'the passkey was removed, so its copy opens nothing',
-    },
+    ...collectLeftCopies(vault),
     {
       table: 'locked_wrappers',
       rows: rows.wrapperCount,
@@ -155,6 +150,28 @@ function buildReport(vault: V1Vault): ImportReport {
           ],
         }),
   };
+}
+
+// The passkeys' copies that stay behind, by why.
+function collectLeftCopies(vault: V1Vault): ImportReport['excluded'] {
+  const all = vault.rows.copies.length;
+  const table = 'vault_lock_copies';
+
+  if (vault.lock === null) {
+    return [{ table, rows: all, reason: NOTHING_LOCKED }];
+  }
+
+  const live = vault.rows.copies.filter((row) => row.isLive && row.passkeyID !== null).length;
+
+  return [
+    { table, rows: all - live, reason: 'the passkey was removed, so its copy opens nothing' },
+    {
+      table,
+      rows: live - vault.copies.length,
+      reason:
+        "the copy can't be read, so open the lock with your recovery code to give that passkey a new one",
+    },
+  ];
 }
 
 function buildAccount(imported: number, skipped: number): TableAccount {

@@ -1,4 +1,5 @@
 import type { Refusal, V1Source } from '@heynixie/v1-import/extension';
+import { toLockCopy } from '@heynixie/vault/import';
 import { z } from 'zod';
 import { readV1VaultRows } from './read-v1-vault-rows.ts';
 import type { V1CopyRow, V1Entry, V1EntryRow, V1Value, V1Vault, V1VaultRows } from './types.ts';
@@ -176,15 +177,18 @@ async function readLock(source: V1Source, rows: V1VaultRows): Promise<LockRead |
 
   const copies = await Promise.all(
     listLiveCopies(rows.copies).map(async (row) => {
-      const copy = await readKept(source, row.keyID, 'lock_copy');
+      const text = await readKept(source, row.keyID, 'lock_copy');
+
+      const copy = text === null ? null : toLockCopy(text);
 
       return copy === null ? null : { passkeyID: row.passkeyID, copy };
     }),
   );
 
+  // one that is gone or broken stays out, because the recovery code still opens the lock
   const kept = copies.filter((copy) => copy !== null);
 
-  return kept.length < copies.length || (lock.recoveryKeyID !== null && recoveryCopy === null)
+  return lock.recoveryKeyID !== null && recoveryCopy === null
     ? null
     : {
         lock: {
