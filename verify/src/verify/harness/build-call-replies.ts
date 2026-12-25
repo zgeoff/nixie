@@ -4,22 +4,35 @@ import type { z } from 'zod';
 import { collectToolResults } from './collect-tool-results.ts';
 import { earlierResultSchema } from './control-routes.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { getUserMessageID } from './get-user-message-id.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 type CallScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['toolCalls']>;
 
+// Stands for the ID of the user's newest message.
+const MESSAGE_MARK = '$message';
+
 // Each call in order, with the values that an earlier result holds filled in when the model asks.
+// The model reads the user's newest message from the log first when a call names it.
 export function buildCallReplies(
   script: CallScript,
   match: Pick<ScriptedReply, 'when'> = {},
 ): ScriptedReply[] {
-  return script.calls.map((call) => ({
+  const calls = script.calls.map((call) => ({
     toolUse: {
       name: call.name,
       input: (body: ScriptedBody) => buildInput(body, call.input),
     },
     ...match,
   }));
+
+  if (!JSON.stringify(script.calls).includes(`"${MESSAGE_MARK}"`)) {
+    return calls;
+  }
+
+  const read = { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 };
+
+  return [{ toolUse: { name: 'log_read', input: read }, ...match }, ...calls];
 }
 
 function buildInput(body: ScriptedBody, input: Readonly<Record<string, unknown>>) {
@@ -29,6 +42,10 @@ function buildInput(body: ScriptedBody, input: Readonly<Record<string, unknown>>
 }
 
 function resolveValue(body: ScriptedBody, value: unknown): unknown {
+  if (value === MESSAGE_MARK) {
+    return getUserMessageID(body);
+  }
+
   const earlier = earlierResultSchema.safeParse(value).data;
 
   if (earlier !== undefined) {

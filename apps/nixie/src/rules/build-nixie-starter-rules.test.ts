@@ -87,7 +87,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     remember: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], { cause })
-        .act('memory.remember', { text, subject: 'owner' }),
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        }),
     actAsAssistant: (
       operation:
         | 'tasks.create'
@@ -1243,8 +1249,9 @@ test('it asks before the assistant forgets a memory, because no starter rule all
   invariant(remembered.kind === 'done', `the memory write ended ${remembered.kind}`);
 
   const forgotten = await ctx.actAsAssistant('memory.forget', {
-    itemID: remembered.value.itemID,
-    version: remembered.value.version,
+    items: [
+      { itemID: remembered.value.itemID, version: remembered.value.version, state: 'active' },
+    ],
   });
 
   expect(forgotten).toStrictEqual({
