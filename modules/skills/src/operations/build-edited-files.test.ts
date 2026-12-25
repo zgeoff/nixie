@@ -26,6 +26,12 @@ test.each([
     '---\nname: garden\n---\nWater.\n',
     'Beds.\n',
   ],
+  [
+    'replaces the file that a path with ./ names',
+    { path: './rows.md', body: 'Beds.\n' },
+    '---\nname: garden\n---\nWater.\n',
+    'Beds.\n',
+  ],
 ])('#buildEditedFiles %s', (_case, edit, skillText, rowsText) => {
   const skill = {
     name: 'garden',

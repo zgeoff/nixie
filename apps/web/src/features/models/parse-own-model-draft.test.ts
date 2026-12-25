@@ -46,7 +46,7 @@ test('it leaves out what you left empty', () => {
   const ctx = setupTest();
 
   expect(ctx.parse({})).toStrictEqual({
-    model: { contextWindow: 256_000, efforts: ['medium'], canLoadTools: false },
+    model: { contextWindow: 256_000, efforts: ['medium'], canLoadTools: true },
   });
 });
 

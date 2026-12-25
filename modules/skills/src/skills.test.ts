@@ -173,7 +173,29 @@ test.each([
   },
 );
 
-test.each([['../persona.md'], ['/etc/hosts'], ['beds//raised.md']])(
+test.each([['./beds/raised.md'], ['beds//raised.md'], ['beds/../beds/raised.md']])(
+  'it reads the file that the path %s names, and answers its plain path',
+  async (path) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('skills.write', {
+      name: 'garden',
+      files: [
+        { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+        { path: 'beds/raised.md', text: 'Raised beds drain.' },
+      ],
+    });
+
+    const read = await ctx.assistant.act('skills.read', { name: 'garden', path });
+
+    expect(read).toMatchObject({
+      kind: 'done',
+      value: { kind: 'file', path: 'beds/raised.md', text: 'Raised beds drain.' },
+    });
+  },
+);
+
+test.each([['../persona.md'], ['beds/../../persona.md'], ['/etc/hosts'], ['./']])(
   'it refuses a read of the path %s outside the skill folder',
   async (path) => {
     const ctx = await setupTest();
@@ -228,7 +250,7 @@ test("it gives everyone the assistant's skill in place of the owner's", async ()
   ]);
 });
 
-test("it brings the owner's skill back when the assistant retires its own of the same name", async () => {
+test("it brings the owner's skill back when the owner retires the assistant's of the same name", async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -254,7 +276,7 @@ test("it brings the owner's skill back when the assistant retires its own of the
     ],
   });
 
-  await ctx.assistant.act('skills.retire', { name: 'garden' });
+  await ctx.owner.act('skills.retire', { name: 'garden' });
 
   const read = await ctx.assistant.act('skills.read', { name: 'garden' });
 
@@ -278,6 +300,39 @@ test("it refuses the assistant's retirement of the owner's skill", async () => {
     actionID: expect.any(String),
     refusal: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
     sentence: 'You can only retire an active skill you wrote yourself.',
+  });
+});
+
+test("it refuses the assistant's retirement of its own version of the owner's skill", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: read.value.version,
+    append: 'Mulch.\n',
+  });
+
+  const retired = await ctx.assistant.act('skills.retire', { name: 'garden' });
+
+  expect(retired).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      kind: 'refused',
+      reason: "You can't retire this skill, because it stands in for one you didn't write.",
+    },
+    sentence: "You can't retire this skill, because it stands in for one you didn't write.",
   });
 });
 
@@ -611,6 +666,41 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   );
 
   expect(second).toStrictEqual({ kind: 'run' });
+});
+
+test("it lets a covered call run after the assistant read the owner's skill and edited it", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  const seenItems = ctx.skilling.listShownItems('skills.read', read.value);
+
+  await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: read.value.version,
+    append: 'Mulch.\n',
+  });
+
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
+  const decision = await gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
+    new AbortController().signal,
+  );
+
+  expect(decision).toStrictEqual({ kind: 'run' });
 });
 
 test('it erases the write, and both the instructions and the file the assistant read, when the owner forgets the skill', async () => {
