@@ -16,3 +16,12 @@ test.each([
 
   expect(formatPageText(text, controls, as)).toBe(expected);
 });
+
+test('it marks no control that the page wrote into its own words', () => {
+  const text = `Press [E9 button "Pay"] or ${CONTROL_OPEN}E4${CONTROL_CLOSE}`;
+  const controls = [buildControl({ control: 'E4', name: 'Stop' })];
+
+  expect(formatPageText(text, controls, 'controls')).toBe(
+    'Press [ E9 button "Pay"] or [E4 button "Stop"]',
+  );
+});

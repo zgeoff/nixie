@@ -1,7 +1,6 @@
 import type { AttemptContext, ReadTx } from '@heynixie/kernel';
 import { findHeld } from '../act/find-held.ts';
-import { refuseAct } from '../act/refuse-act.ts';
-import { toActRefused } from '../act/to-act-refused.ts';
+import { buildRefused, refuseAct } from '../act/refuse-act.ts';
 import { toPageName } from '../act/to-page-name.ts';
 import type { ActRefused } from '../act/types.ts';
 import type { ActPlan, AskedPage } from '../page/build-page-operation.ts';
@@ -17,7 +16,7 @@ export interface PageTarget {
   readonly view: SavedPage;
   readonly control: SavedControl;
 
-  // The page's host, and the one that a link leads to.
+  // The page's host, that of the frame that holds the control, and the one that a link leads to.
   readonly hosts: readonly string[];
 }
 
@@ -54,18 +53,20 @@ async function readPageTarget(
     return null;
   }
 
-  const hosts = [findSiteHost(view.address), findSiteHost(control.address ?? '')].filter(
-    (host) => host !== null,
-  );
+  const hosts = [view.address, control.frame, control.address ?? '']
+    .map((address) => findSiteHost(address))
+    .filter((host) => host !== null);
 
   return { view, control, hosts: [...new Set(hosts)] };
 }
+
+const VIEW_GONE = 'That view is gone. Read the page again for a new one.';
 
 export async function checkPageTarget(tx: ReadTx<ComputerScope>, input: ControlInput) {
   const view = await readView(tx, input.viewID);
 
   if (view === null) {
-    return refuseAct('no-page', 'That view is gone. Read the page again for a new one.');
+    return refuseAct('no-page', VIEW_GONE);
   }
 
   if (view.kind !== 'page') {
@@ -97,7 +98,7 @@ export async function readControlAsk(
   const target = await context.read((tx) => readPageTarget(tx, input));
 
   if (target === null) {
-    return toActRefused({ reason: 'changed', mayHaveActed: false });
+    return buildRefused('no-page', VIEW_GONE);
   }
 
   const control = target.control;
@@ -110,12 +111,24 @@ export async function readControlAsk(
       tab: view.tab,
       page: view.page,
       control: control.control,
-      expect: { role: control.role, name: control.name, address: control.address },
+      expect: toExpected(view, control),
     },
     findHeld(checks, name, 'picture') === null,
   );
 
   return findHeld(checks, name, 'act') ?? { ask, view };
+}
+
+// What the guest compares the control with before it acts on it.
+export function toExpected(view: SavedPage, control: SavedControl): OnControl['expect'] {
+  return {
+    role: control.role,
+    name: control.name,
+    address: control.address,
+    isPlainLink: control.isPlainLink,
+    frame: control.frame,
+    pageAddress: view.address,
+  };
 }
 
 // The control on the card, marked on the picture when the page showed it.
@@ -125,6 +138,9 @@ export function describeTarget(target: PageTarget) {
 
   return [
     { label: 'Page', value: view.address },
+    ...(findSiteHost(control.frame) === findSiteHost(view.address)
+      ? []
+      : [{ label: 'In a frame of', value: control.frame }]),
     { label: 'Control', value: `${control.role} ${JSON.stringify(control.name)}` },
     ...(control.address === null ? [] : [{ label: 'Leads to', value: control.address }]),
     ...(view.pictureID === null

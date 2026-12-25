@@ -1,9 +1,10 @@
 import type { Files } from '@heynixie/files';
 import { invalid } from '@heynixie/kernel';
 import type { AttemptContext } from '@heynixie/kernel';
+import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
 import { findHeld } from '../act/find-held.ts';
-import { refuseAct } from '../act/refuse-act.ts';
+import { buildRefused, refuseAct } from '../act/refuse-act.ts';
 import { toPageName } from '../act/to-page-name.ts';
 import type { ActRefused } from '../act/types.ts';
 import { PART_CHARACTERS } from '../constants.ts';
@@ -82,7 +83,7 @@ export function buildBrowserRead(plan: ActPlan) {
     as: (asked) => asked.as ?? 'controls',
     readAsk: (context, asked) =>
       asked.tabID === undefined
-        ? readSavedPart(plan.files, context, asked)
+        ? readSavedPart(plan.files, context, toTagged(asked.viewID ?? ''), asked)
         : readTabNow(plan, context, asked.tabID),
   });
 }
@@ -91,14 +92,9 @@ export function buildBrowserRead(plan: ActPlan) {
 async function readSavedPart(
   files: Files,
   context: AttemptContext<ComputerScope>,
-  asked: ReadInput,
+  viewID: AskedSaved['saved']['viewID'],
+  asked: Pick<ReadInput, 'as' | 'part'>,
 ): Promise<ActRefused | AskedSaved> {
-  if (asked.viewID === undefined) {
-    return buildRefused('no-page', 'Name a view, or a tab.');
-  }
-
-  const viewID = asked.viewID;
-
   const view = await context.read((tx) => readView(tx, viewID));
 
   const text =
@@ -137,10 +133,6 @@ async function readSavedPart(
       parts: parts.length,
     },
   };
-}
-
-function buildRefused(reason: ActRefused['reason'], message: string): ActRefused {
-  return { kind: 'refused', reason, message, page: null };
 }
 
 async function readTabNow(

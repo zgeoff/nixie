@@ -13,12 +13,13 @@ import type {
 } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ACT_LIMIT_MS, DESKTOP_SUBJECT_TYPE, PAST_LIMIT_MS } from '../constants.ts';
+import { requireDesktop } from '../control/require-desktop.ts';
 import { writePage } from '../page/write-page.ts';
 import type { ViewFiles } from '../page/write-page.ts';
 import { readControl } from '../state/read-control.ts';
 import { writeFilesChanged } from '../state/write-files-changed.ts';
 import type { ComputerScope } from '../types.ts';
-import { actIntent, readActIntent } from './act-intent.ts';
+import { actIntent, pickActIntent } from './act-intent.ts';
 import type { ActIntent } from './act-intent.ts';
 import { actRefusal } from './act-refusal.ts';
 import type { ActRefusal } from './act-refusal.ts';
@@ -92,7 +93,7 @@ export interface ActSpec<Input extends object, Output, Value> extends ActFields<
   readonly checksFiles?: true;
 }
 
-type InputIntent<Input> = ActIntent & { readonly input: Input };
+type InputIntent<Input> = ActIntent & { readonly desktopID: string; readonly input: Input };
 
 export type ActOperation<Input extends object, Output, Value> = Operation<
   ComputerScope,
@@ -153,8 +154,8 @@ export function buildActOperation<Input extends object, Output, Value>(
         widensAccess: false,
         destinations: [...new Set(reach.hosts)].map((id) => ({ kind: 'host' as const, id })),
 
-        // With no page to name, whatever it acts on may reach any site.
-        contacts: spec.opens === 'own' || reach.hosts.length === 0 ? 'any' : [],
+        // An act through the last opening reaches no site of its own but the ones it names.
+        contacts: spec.opens === 'own' ? 'any' : [],
         ...(reach.effects === undefined ? {} : { effects: reach.effects }),
         ...(control === null || spec.whileHeld === 'runs'
           ? {}
@@ -163,19 +164,20 @@ export function buildActOperation<Input extends object, Output, Value>(
     },
     describe: spec.describe,
     apply: async (tx: ApplyTx<ComputerScope, InputIntent<Input>>, input) => {
-      const by = await readActIntent(tx);
-
+      const by = pickActIntent(tx);
       const hasChanged = spec.checksFiles === true ? await readHasChanged(tx, by) : false;
 
       if (hasChanged) {
         return refuse({ kind: FILES_CHANGED.reason, message: FILES_CHANGED.message });
       }
 
-      return tx.send({ ...by, input });
+      const desktop = await requireDesktop(tx);
+
+      return tx.send({ ...by, desktopID: desktop.id, input });
     },
     send: {
       ...buildDeskSend(limitMs, limitMs + PAST_LIMIT_MS),
-      intent: z.object({ ...actIntent, input: spec.input }),
+      intent: z.object({ ...actIntent, desktopID: z.string(), input: spec.input }),
       attempt: async (intent, context) => {
         const hasChanged =
           spec.checksFiles === true

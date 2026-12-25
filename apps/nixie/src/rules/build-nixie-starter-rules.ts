@@ -55,7 +55,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 // page's challenge, or null for an installation that names none.
 export function buildNixieStarterRules(
   actors: Actors,
-  solverHost: string | null = null,
+  solverHost: string | null,
 ): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),

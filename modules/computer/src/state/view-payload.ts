@@ -7,6 +7,7 @@ const control = z.object({
   value: z.string().nullable(),
   address: z.string().nullable(),
   isPlainLink: z.boolean(),
+  frame: z.string(),
   takesPassword: z.boolean(),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });

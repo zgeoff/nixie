@@ -34,7 +34,15 @@ function setupTest(replies: readonly unknown[]) {
     },
   };
 
-  const solver = createCapsolver({ readKey: () => Promise.resolve('a made-up key'), clock });
+  const failures: string[] = [];
+
+  const solver = createCapsolver({
+    readKey: () => Promise.resolve('a made-up key'),
+    clock,
+    onFailure: (reason) => {
+      failures.push(reason);
+    },
+  });
 
   const solve = async (family = 'turnstile') => {
     const answer: { value?: string | null } = {};
@@ -54,7 +62,7 @@ function setupTest(replies: readonly unknown[]) {
     return answer.value;
   };
 
-  return { clock, sent, solve };
+  return { clock, sent, failures, solve };
 }
 
 test.each([
@@ -90,7 +98,7 @@ test.each([
 test('it asks again every 2 seconds until the answer is there', async () => {
   const ctx = setupTest([
     { errorId: 0, taskId: 'task' },
-    { errorId: 0, status: 'processing' },
+    { errorId: 0, status: 'idle' },
     { errorId: 0, status: 'processing' },
     { errorId: 0, status: 'ready', solution: { token: 'an answer' } },
   ]);
@@ -115,17 +123,21 @@ test('it gives up after 35 seconds', async () => {
 });
 
 test.each([
-  ['the balance is out', { errorId: 1, errorCode: 'ERROR_ZERO_BALANCE' }],
-  ['the key is refused', { errorId: 1, errorCode: 'ERROR_KEY_DOES_NOT_EXIST' }],
-  ['no task comes back', { errorId: 0 }],
-  ['an error page comes back', '<html>bad gateway</html>'],
-  ['the service is out of reach', new Error('no route')],
-])('it has no answer when %s', async (_name, reply) => {
+  ['the balance is out', { errorId: 1, errorCode: 'ERROR_ZERO_BALANCE' }, 'ERROR_ZERO_BALANCE'],
+  ['the key is refused', { errorId: 1, errorCode: 'ERROR_KEY_DENIED' }, 'ERROR_KEY_DENIED'],
+  ['no task comes back', { errorId: 0 }, 'the service made no task'],
+  ['an error page comes back', '<html>bad gateway</html>', expect.stringContaining('JSON')],
+  ['the service is out of reach', new Error('no route'), 'no route'],
+])('it has no answer when %s, and says why', async (_name, reply, reason) => {
   const ctx = setupTest([reply]);
 
   const answer = await ctx.solve();
 
-  expect({ answer, sent: ctx.sent.length }).toStrictEqual({ answer: null, sent: 1 });
+  expect({ answer, sent: ctx.sent.length, failures: ctx.failures }).toStrictEqual({
+    answer: null,
+    sent: 1,
+    failures: [reason],
+  });
 });
 
 test('it asks nothing about a widget that the service does not know', async () => {

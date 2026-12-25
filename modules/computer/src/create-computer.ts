@@ -57,6 +57,7 @@ export function createComputer(options: ComputerOptions) {
     pageChecks: options.pageChecks,
     timeZone: options.timeZone,
     locale: options.locale ?? null,
+    sleep: (delayMs: number, signal: AbortSignal) => options.clock.sleep(delayMs, signal),
   };
 
   const sandbox =

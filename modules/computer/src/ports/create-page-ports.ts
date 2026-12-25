@@ -1,6 +1,7 @@
 import type { GuestReply } from '@heynixie/computer-wire';
 import type { FillReport, OpenedFill } from '@heynixie/secrets';
 import { ignoreRejection } from '@zgeoff/std';
+import { startAct } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
 import { openView } from './open-view.ts';
 import type { BrowserView, Landing } from './types.ts';
@@ -29,49 +30,62 @@ const BANK_LIMIT_MS = 5 * 60_000;
 // opening, and touches only its tab.
 export function createPagePorts(plan: DesktopPlan): PagePorts {
   return {
-    fillPage: (fill, view) => runFill(plan, fill, view),
-    readLanding: async (view, asked) => {
-      const opened = await openView(plan, view);
+    fillPage: (fill, view) => runCounted(plan, () => runFill(plan, fill, view)),
+    readLanding: (view, asked) =>
+      runCounted(plan, async () => {
+        const opened = await openView(plan, view);
 
-      await using desktop = opened.desktop;
+        await using desktop = opened.desktop;
 
-      const reply = await desktop.guest.ask(
-        {
-          kind: 'read-landing',
-          ...opened.on,
-          bankOrigins: [...asked.bankOrigins],
-          timeLimitMs: BANK_LIMIT_MS,
-        },
-        { signal: asked.signal },
-      );
+        const reply = await desktop.guest.ask(
+          {
+            kind: 'read-landing',
+            ...opened.on,
+            bankOrigins: [...asked.bankOrigins],
+            timeLimitMs: BANK_LIMIT_MS,
+          },
+          { signal: asked.signal },
+        );
 
-      if (reply.kind !== 'landing') {
-        throw buildSurprise('read-landing', reply);
-      }
+        if (reply.kind !== 'landing') {
+          throw buildSurprise('read-landing', reply);
+        }
 
-      return {
-        origin: reply.origin,
-        address: toBareAddress(reply.address),
-        hasMoved: reply.hasMoved,
-        hasPasswordField: reply.hasPasswordField,
-        hasCardField: reply.hasCardField,
-        bankCheck: reply.bankCheck,
-      };
-    },
-    readPageCopy: async (view, signal) => {
-      const opened = await openView(plan, view);
+        return {
+          origin: reply.origin,
+          address: toBareAddress(reply.address),
+          hasMoved: reply.hasMoved,
+          hasPasswordField: reply.hasPasswordField,
+          hasCardField: reply.hasCardField,
+          bankCheck: reply.bankCheck,
+        };
+      }),
+    readPageCopy: (view, signal) =>
+      runCounted(plan, async () => {
+        const opened = await openView(plan, view);
 
-      await using desktop = opened.desktop;
+        await using desktop = opened.desktop;
 
-      const reply = await desktop.guest.ask({ kind: 'save-page', ...opened.on }, { signal });
+        const reply = await desktop.guest.ask({ kind: 'save-page', ...opened.on }, { signal });
 
-      if (reply.kind !== 'file') {
-        throw buildSurprise('save-page', reply);
-      }
+        if (reply.kind !== 'file') {
+          throw buildSurprise('save-page', reply);
+        }
 
-      return Uint8Array.fromBase64(reply.base64);
-    },
+        return Uint8Array.fromBase64(reply.base64);
+      }),
   };
+}
+
+// The assistant uses the desktop while one of these runs, as it does during an act of its own.
+async function runCounted<T>(plan: DesktopPlan, run: () => Promise<T>): Promise<T> {
+  const end = startAct(plan);
+
+  try {
+    return await run();
+  } finally {
+    end();
+  }
 }
 
 interface FillState {

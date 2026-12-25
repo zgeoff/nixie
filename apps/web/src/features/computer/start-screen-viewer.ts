@@ -49,12 +49,14 @@ export function startScreenViewer(canvas: HTMLCanvasElement, events: ViewerEvent
     setInput: input.setOn,
     paste: (text) => {
       // The Control of the paste itself is still down, and would turn each character into a shortcut.
-      input.releaseKeys();
+      const pressAgain = input.liftKeys();
 
       for (const keysym of buildPasteKeys(text)) {
         events.send(buildKeyMessage(keysym, true));
         events.send(buildKeyMessage(keysym, false));
       }
+
+      pressAgain();
     },
     stop: input.stop,
   };

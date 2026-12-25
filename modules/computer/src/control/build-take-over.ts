@@ -86,6 +86,7 @@ export function buildTakeOver(
       return tx.send({ connectionID: asked.connectionID, desktopID: desktop.id });
     },
     send: {
+      // The caller also waits out the act under way, which goes first.
       ...buildDeskSend(GUEST_LIMIT_MS, TAKE_OVER_WAIT_MS + GUEST_LIMIT_MS + PAST_LIMIT_MS),
       intent: intentSchema,
       startBeforeMs: (_intent, times) => times.queuedAtMs + TAKE_OVER_WAIT_MS,
@@ -111,6 +112,10 @@ export function buildTakeOver(
         const isHere = live.watches.has(intent.connectionID);
 
         if (outcome.kind === 'done' && isHere && !readIsHeld(live, control)) {
+          // An earlier take-over that ended meanwhile, or another that failed, lifted the one hold
+          // that a desktop has.
+          await tx.hold({ type: DESKTOP_SUBJECT_TYPE, id: intent.desktopID }, TAKEN_OVER);
+
           await writeTakenOver(tx, plan, intent);
 
           return done({ takenOverAtMs: tx.nowMs });

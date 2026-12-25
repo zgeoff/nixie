@@ -98,8 +98,9 @@ const NO_ASK = {
   ask_lapses_at_ms: null,
 };
 
-async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<void> {
-  await db
+// Whether the desktop had no row yet.
+async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<boolean> {
+  const added = await db
     .insertInto('computer_control')
     .values({
       desktop_id: event.subject.id,
@@ -114,11 +115,18 @@ async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<void
       ask_seq: 0,
     })
     .onConflict((conflict) => conflict.doNothing())
-    .execute();
+    .executeTakeFirst();
+
+  return (added.numInsertedOrUpdatedRows ?? 0n) > 0n;
 }
 
 async function writeFilesChanged(db: ComputerDb, event: EventEnvelope): Promise<void> {
-  await addControlRow(db, event);
+  const isNew = await addControlRow(db, event);
+
+  // A desktop that the event names for the first time holds no files yet.
+  if (isNew) {
+    return;
+  }
 
   await db
     .updateTable('computer_control')

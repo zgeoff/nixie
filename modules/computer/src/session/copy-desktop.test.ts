@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Guest } from '@heynixie/sandbox';
+import { systemClock } from '@zgeoff/std';
 import { createFakeDesktop } from '../test-utils/create-fake-desktop.ts';
 import { copyDesktop } from './copy-desktop.ts';
 
@@ -35,6 +36,7 @@ async function setupTest() {
       findTabRefusal: () => null,
       findPictureRefusal: () => null,
     },
+    sleep: systemClock.sleep,
     timeZone: () => 'Europe/Lisbon',
     locale: null,
   };

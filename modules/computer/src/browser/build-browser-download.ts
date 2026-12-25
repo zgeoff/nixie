@@ -23,6 +23,7 @@ export function buildBrowserDownload(plan: ActPlan) {
     pins: { viewID: 'any' },
     opens: 'own',
     whileHeld: 'refused',
+    changesFiles: true,
     check: (asked, tx) => checkPageTarget(tx, asked),
     reach: async (asked, tx) => {
       const target = await requirePageTarget(tx, asked);

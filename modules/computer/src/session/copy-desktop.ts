@@ -3,8 +3,9 @@ import { copyFolder } from '@heynixie/sandbox';
 import type { Guest } from '@heynixie/sandbox';
 import { connectGuest } from './connect-guest.ts';
 import type { DesktopPlan } from './open-desktop.ts';
+import { startTimeLimit } from './start-time-limit.ts';
 
-type GuestPlan = Pick<DesktopPlan, 'locale' | 'pageChecks' | 'timeZone'>;
+type GuestPlan = Pick<DesktopPlan, 'locale' | 'pageChecks' | 'sleep' | 'timeZone'>;
 
 // What Chromium builds again by itself, from the profile's root.
 const PROFILE_CACHES = [
@@ -34,7 +35,9 @@ const END_LIMIT_MS = 30_000;
 const MOVER = 'move';
 
 async function endGuest(plan: GuestPlan, from: Pick<Guest, 'spawn'>): Promise<void> {
-  const signal = AbortSignal.timeout(END_LIMIT_MS);
+  using limit = startTimeLimit(plan.sleep, END_LIMIT_MS);
+
+  const signal = limit.signal;
 
   const guest = await connectGuest(from, {
     hello: { nixie: MOVER, timeZone: plan.timeZone(), locale: plan.locale, firstTab: 1 },

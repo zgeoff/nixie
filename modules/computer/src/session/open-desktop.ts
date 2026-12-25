@@ -1,5 +1,5 @@
 import { SendRefusedError } from '@heynixie/kernel';
-import type { ActionID, AttemptContext } from '@heynixie/kernel';
+import type { ActionID, AttemptContext, Clock } from '@heynixie/kernel';
 import type { OpenSandbox, PersistentSandboxes } from '@heynixie/sandboxes';
 import { CLEARING_SUBJECT_TYPE, DESKTOP_KEY } from '../constants.ts';
 import { readOpenings } from '../state/read-openings.ts';
@@ -21,6 +21,7 @@ export interface DesktopPlan {
   // The acts that have the desktop open, and when the last one let go.
   readonly acts: { open: number; lastEndedAtMs: number };
   readonly now: () => number;
+  readonly sleep: Clock['sleep'];
 }
 
 export interface Desktop extends AsyncDisposable {
@@ -37,14 +38,7 @@ export async function openDesktop(
   context: OpeningContext,
   by: 'last' | 'own',
 ): Promise<Desktop> {
-  const acts = plan.acts;
-
-  const end = (): void => {
-    acts.open -= 1;
-    acts.lastEndedAtMs = plan.now();
-  };
-
-  acts.open += 1;
+  const end = startAct(plan);
 
   try {
     const sandbox = await (by === 'own' ? openOwn(plan, context) : openLast(plan, context));
@@ -62,6 +56,18 @@ export async function openDesktop(
     end();
     throw error;
   }
+}
+
+// Counts an act on the desktop until the caller ends it.
+export function startAct(plan: Pick<DesktopPlan, 'acts' | 'now'>): () => void {
+  const acts = plan.acts;
+
+  acts.open += 1;
+
+  return () => {
+    acts.open -= 1;
+    acts.lastEndedAtMs = plan.now();
+  };
 }
 
 // Reads what the connection needs, and forgets each site once it is clear.

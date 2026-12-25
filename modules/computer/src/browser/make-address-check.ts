@@ -18,8 +18,10 @@ export function makeAddressCheck(checks: AddressChecks) {
       return invalid('url', 'write a whole http or https address, with no user name in it');
     }
 
-    const isTyped = await checks.wasTyped(tx.wired, tx.action, text);
+    // With a space in it, the text holds more of the message than one address.
+    const wasTyped = await checks.wasTyped(tx.wired, tx.action, text);
 
+    const isTyped = wasTyped && !/\s/u.test(text);
     const match = checks.scanText(address, { shapes: !isTyped, isAddress: true });
 
     return match === null

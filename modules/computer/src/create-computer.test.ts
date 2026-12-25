@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { forgetAndReadTraces, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { askAbout } from './test-utils/ask-about.ts';
 import { askToChange } from './test-utils/ask-to-change.ts';
 import { buildControl } from './test-utils/build-control.ts';
 import { denyHost } from './test-utils/deny-host.ts';
@@ -461,4 +462,92 @@ test('it closes a tab', async () => {
 
   expect(closed.kind).toBe('done');
   expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'tab-closed' } });
+});
+
+test('it asks about the site of the frame that holds the control, beside the page', async () => {
+  const ctx = await setupTest({ policy: denyHost('ads.example') });
+
+  ctx.desktop.web.set(ctx.shop, {
+    controls: [buildControl({ control: 'E1', name: 'Win', frame: 'https://ads.example/banner' })],
+  });
+
+  const view = await ctx.open();
+
+  const pressed = await ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E1',
+  });
+
+  expect(pressed.kind).toBe('denied');
+});
+
+test('it acts on a control only as the view showed it, with its frame and its page', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control: 'E7' });
+
+  expect(ctx.desktop.asked.at(-1)).toMatchObject({
+    kind: 'click',
+    expect: {
+      role: 'link',
+      name: 'Lamp',
+      address: ctx.lamp,
+      isPlainLink: true,
+      frame: 'https://tide.example/',
+      pageAddress: ctx.shop,
+    },
+  });
+});
+
+test('it checks an address for keys when it came with more of a typed message', async () => {
+  const scanned: boolean[] = [];
+
+  const ctx = await setupTest({
+    computer: {
+      wasTyped: () => Promise.resolve(true),
+      scanText: (_text, options) => {
+        scanned.push(options.shapes);
+
+        return null;
+      },
+    },
+  });
+
+  await ctx.assistant.act('computer.browser-open', {
+    url: 'https://tide.example/shop then a made-up key',
+  });
+
+  expect(scanned[0]).toBeTrue();
+});
+
+test('it says that a control is gone from the newest view, and pictures no other part', async () => {
+  const ctx = await setupTest({ policy: askAbout('computer.browser-screenshot') });
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-screenshot', { tabID: view.tabID, control: 'E9' });
+  await ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control: 'E7' });
+  await ctx.approve();
+
+  await waitForQuiet();
+
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'click']);
+});
+
+test('it contacts no site for an act that names none', async () => {
+  const contacts: unknown[] = [];
+
+  const ctx = await setupTest({
+    policy: (_wired, input) => {
+      contacts.push(input.impact.contacts);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  const view = await ctx.open();
+
+  await ctx.assistant.act('computer.browser-close', { tabID: view.tabID });
+
+  expect(contacts.at(-1)).toStrictEqual([]);
 });

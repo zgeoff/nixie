@@ -7,6 +7,9 @@ export interface CapsolverOptions {
   // Reads the service's key, at each challenge, so a new one in its file counts at once.
   readonly readKey: () => Promise<string>;
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
+
+  // Hears why the service gave no answer, so the operator can put it right.
+  readonly onFailure: (reason: string) => void;
 }
 
 interface SolverContext {
@@ -45,9 +48,13 @@ export function createCapsolver(options: CapsolverOptions): Capsolver {
 
       try {
         return await runTask(options, { ...challenge, family: challenge.family }, context);
-      } catch {
+      } catch (error) {
         // The caller ends the act itself when its own time is up.
         context.signal.throwIfAborted();
+
+        const reason = error instanceof Error ? error.message : String(error);
+
+        options.onFailure(reason);
 
         return null;
       }
@@ -59,11 +66,16 @@ interface Task extends Widget {
   readonly family: (typeof FAMILIES)[number];
 }
 
-const createdSchema = z.object({ errorId: z.number(), taskId: z.string().optional() });
+const createdSchema = z.object({
+  errorId: z.number(),
+  errorCode: z.string().optional(),
+  taskId: z.string().optional(),
+});
 
 const resultSchema = z.object({
   errorId: z.number(),
-  status: z.enum(['processing', 'ready']).optional(),
+  errorCode: z.string().optional(),
+  status: z.enum(['idle', 'processing', 'ready']).optional(),
   solution: z
     .object({ gRecaptchaResponse: z.string().optional(), token: z.string().optional() })
     .optional(),
@@ -83,7 +95,7 @@ async function runTask(
   options: CapsolverOptions,
   task: Task,
   context: SolverContext,
-): Promise<string | null> {
+): Promise<string> {
   const deadlineMs = options.clock.now() + ANSWER_LIMIT_MS;
 
   const clientKey = await options.readKey();
@@ -96,7 +108,7 @@ async function runTask(
   const created = createdSchema.parse(reply);
 
   if (created.errorId !== 0 || created.taskId === undefined) {
-    return null;
+    throw new Error(created.errorCode ?? 'the service made no task');
   }
 
   while (options.clock.now() < deadlineMs) {
@@ -108,7 +120,7 @@ async function runTask(
     const result = resultSchema.parse(answered);
 
     if (result.errorId !== 0) {
-      return null;
+      throw new Error(result.errorCode ?? 'the service gave up on the task');
     }
 
     const token =
@@ -122,15 +134,18 @@ async function runTask(
     await options.clock.sleep(POLL_GAP_MS, context.signal);
   }
 
-  return null;
+  throw new Error('the service had no answer in time');
 }
+
+// A request that hangs is no answer either.
+const REQUEST_LIMIT_MS = 10_000;
 
 async function sendJSON(context: SolverContext, call: string, body: unknown): Promise<unknown> {
   const response = await context.network.fetch(`https://${CAPSOLVER_HOST}/${call}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: context.signal,
+    signal: AbortSignal.any([context.signal, AbortSignal.timeout(REQUEST_LIMIT_MS)]),
   });
 
   return response.json();

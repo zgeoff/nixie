@@ -5,8 +5,8 @@ type SendBytes = (bytes: Uint8Array<ArrayBuffer>) => void;
 export interface ScreenInput {
   readonly setOn: (isOn: boolean) => void;
 
-  // Lifts every key that is still down.
-  readonly releaseKeys: () => void;
+  // Lifts every key that is still down, and gives what presses them again.
+  readonly liftKeys: () => () => void;
   readonly stop: () => void;
 }
 
@@ -36,7 +36,8 @@ export function startScreenInput(canvas: HTMLCanvasElement, send: SendBytes): Sc
   };
 
   const hearKeyDown = (event: KeyboardEvent): void => {
-    const keysym = pickKeysym(event.key);
+    // A key that repeats stays the one that was pressed.
+    const keysym = pressed.get(event.code) ?? pickKeysym(event.key);
 
     // The paste event brings the text of this chord.
     if (!state.isOn || keysym === null || isPasteChord(event)) {
@@ -117,7 +118,19 @@ export function startScreenInput(canvas: HTMLCanvasElement, send: SendBytes): Sc
       state.isOn = isOn;
       state.buttons = 0;
     },
-    releaseKeys,
+    liftKeys: () => {
+      const lifted = [...pressed];
+
+      releaseKeys();
+
+      return () => {
+        for (const [code, keysym] of lifted) {
+          pressed.set(code, keysym);
+
+          send(buildKeyMessage(keysym, true));
+        }
+      };
+    },
     stop: () => {
       listening.abort();
     },

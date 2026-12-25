@@ -103,7 +103,11 @@ export function startLiveDesktop(
       onBroken: handleBroken,
     });
 
-    show({ status: 'waking', holder: 'nobody', connectionID });
+    show({
+      status: state.isAwaitingMove ? 'moving' : 'waking',
+      holder: 'nobody',
+      connectionID,
+    });
   };
 
   const handleEnd = (end: ConnectionEnd<'computer.watch'>): void => {

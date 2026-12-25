@@ -234,3 +234,28 @@ test('it says that the assistant uses the desktop while an act runs, and a momen
 
   expect([after, ctx.computer.readIsActing()]).toStrictEqual([true, false]);
 });
+
+test('it says that the assistant uses the desktop while a fill waits for its landing', async () => {
+  const ctx = await setupTest();
+
+  const landing = Promise.withResolvers<null>();
+
+  ctx.clock.advance(5000);
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'read-landing' ? landing.promise : null);
+
+  const before = ctx.computer.readIsActing();
+
+  const reading = ctx.computer.readLanding(ctx.view, {
+    bankOrigins: [],
+    signal: new AbortController().signal,
+  });
+
+  const during = ctx.computer.readIsActing();
+
+  landing.resolve(null);
+
+  await Promise.allSettled([reading]);
+
+  expect([before, during]).toStrictEqual([false, true]);
+});

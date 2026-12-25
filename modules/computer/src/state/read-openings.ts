@@ -2,6 +2,7 @@ import type { ActionID, ReadTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import type { ComputerScope } from '../types.ts';
 
+// Past these, the assistant opens a page again.
 const MOST = 20;
 
 // The newest actions that opened the desktop by their own right, the newest first. Forgetting what an

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
@@ -180,4 +180,56 @@ test('it opens a new connection when you press Watch again', () => {
     line: 'The connection to the computer ended.',
     opened: 2,
   });
+});
+
+test('it puts copied text on your clipboard only right after you pressed copy', async () => {
+  const ctx = setupTest();
+  const written = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  const copy = (text: string) => {
+    act(() => {
+      ctx.viewers.started.at(-1)?.events.onCopy(text);
+    });
+  };
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  copy('text of a page');
+
+  await rendered.findByRole('button', { name: 'Copy it' });
+
+  const unasked = written.mock.calls.length;
+
+  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
+
+  copy('text you copied');
+  copy('text of a page again');
+
+  await rendered.findByRole('button', { name: 'Copy it' });
+
+  expect({ unasked, written: written.mock.calls }).toStrictEqual({
+    unasked: 0,
+    written: [['text you copied']],
+  });
+});
+
+test('it says that a paste left characters out', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  fireEvent.paste(rendered.getByRole('application'), {
+    clipboardData: { getData: () => 'café' },
+  });
+
+  expect(rendered.getByRole('alert').textContent).toContain('Some characters did not reach');
 });

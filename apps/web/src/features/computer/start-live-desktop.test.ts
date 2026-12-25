@@ -89,10 +89,13 @@ test('it asks again every 2 seconds while the desktop moves, past a try that fai
 
   ctx.timer.advance(MOVING_RETRY_MS);
 
-  expect({ before, opened: ctx.sockets.opened.length }).toStrictEqual({
-    before: 'moving',
-    opened: 3,
-  });
+  expect({
+    before,
+    opened: ctx.sockets.opened.length,
+
+    // The line keeps still while the page tries again.
+    wakings: ctx.shown.filter((shown) => shown.status === 'waking').length,
+  }).toStrictEqual({ before: 'moving', opened: 3, wakings: 1 });
 });
 
 test('it stops asking for a desktop that moves once the browser locks', () => {

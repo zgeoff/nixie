@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
-import type { ClipboardEvent, ReactNode } from 'react';
+import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
 import { use, useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -40,6 +40,16 @@ const screen = css({
 
 // A paste is typed key by key, so a long one would flood the connection to the desktop.
 const MAX_PASTE_CHARACTERS = 2000;
+const TOO_LONG = `That text is too long to paste. Paste up to ${String(MAX_PASTE_CHARACTERS)} characters at a time.`;
+
+// Chromium on the desktop drops a typed character outside ASCII.
+const UNTYPED = /[^\t\n\r -~]/u;
+
+const LEFT_OUT =
+  'Some characters did not reach the computer, such as accented letters. It takes plain ones only.';
+
+// How long the desktop has to answer the keys of a copy with its text.
+const COPY_ANSWER_MS = 2000;
 
 // The assistant's desktop, live. You watch it, and take it over with a press.
 export function ComputerPage(props: ComputerPageProps): ReactNode {
@@ -50,9 +60,12 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const isHoldingNow = useRef(false);
   const [desktop, setDesktop] = useState<LiveDesktop>(STARTING);
   const [attempt, setAttempt] = useState(0);
-  const [isPasteTooLong, setPasteTooLong] = useState(false);
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
 
-  // the text the desktop copied that the browser would not put on the clipboard, for the button
+  // when you last pressed the keys of a copy, until the text of that copy came
+  const copyPressedAt = useRef<number | null>(null);
+
+  // the text the desktop copied that is not on your clipboard, for the button
   const [uncopied, setUncopied] = useState<string | null>(null);
   const takeOverPress = usePress('computer.take-over', desktop.connectionID);
   const handBackPress = usePress('computer.hand-back', desktop.connectionID);
@@ -86,12 +99,23 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
         // Neither the copied text nor the notice outlives the hold.
         if (next.holder !== 'here') {
           setUncopied(null);
-          setPasteTooLong(false);
+          setPasteNotice(null);
         }
       },
       onCopy: (text) => {
-        if (isHoldingNow.current) {
+        if (!isHoldingNow.current) {
+          return;
+        }
+
+        const pressedAt = copyPressedAt.current;
+
+        copyPressedAt.current = null;
+
+        // A page or a program there can copy by itself, which never touches your clipboard.
+        if (pressedAt !== null && performance.now() - pressedAt < COPY_ANSWER_MS) {
           ignoreRejection(copyText(text, setUncopied), 'the text shows with a button');
+        } else {
+          setUncopied(text);
         }
       },
     });
@@ -140,8 +164,10 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
     event.preventDefault();
 
     const isTooLong = buildPasteKeys(text).length > MAX_PASTE_CHARACTERS;
+    const leftOut = UNTYPED.test(text) ? LEFT_OUT : null;
+    const notice = isTooLong ? TOO_LONG : leftOut;
 
-    setPasteTooLong(isTooLong);
+    setPasteNotice(notice);
 
     if (!isTooLong) {
       run.current?.paste(text);
@@ -211,14 +237,10 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
       {desktop.hasLostHold && !isHandingBack ? (
         <p role="status">Your hold on the computer ended.</p>
       ) : null}
-      {isPasteTooLong ? (
-        <p role="alert">
-          That text is too long to paste. Paste up to {MAX_PASTE_CHARACTERS} characters at a time.
-        </p>
-      ) : null}
+      {pasteNotice === null ? null : <p role="alert">{pasteNotice}</p>}
       {uncopied === null ? null : (
         <p role="alert">
-          Your browser would not copy the text that the computer copied.{' '}
+          The computer copied text that is not on your clipboard.{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -233,6 +255,11 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
       <canvas
         aria-label="The computer's desktop"
         className={screen}
+        onKeyDown={(event) => {
+          if (isHolding && isCopyChord(event)) {
+            copyPressedAt.current = performance.now();
+          }
+        }}
         onPaste={handlePaste}
         ref={canvas}
         role="application"
@@ -296,4 +323,10 @@ function describeDesktop(desktop: LiveDesktop): string {
   }
 
   return desktop.status === 'refused' ? (desktop.refusal ?? '') : SENTENCES[desktop.status];
+}
+
+function isCopyChord(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
+
+  return (event.ctrlKey || event.metaKey) && (key === 'c' || key === 'x' || key === 'insert');
 }

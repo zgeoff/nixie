@@ -3,7 +3,7 @@ import type { Description, InvalidInput, Pin } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { ActRefusal } from '../act/act-refusal.ts';
 import { buildActOperation } from '../act/build-act-operation.ts';
-import { toActRefused } from '../act/to-act-refused.ts';
+import { buildRefused } from '../act/refuse-act.ts';
 import { checkScreenTarget, readScreenTarget, requireScreenTarget } from './read-screen-target.ts';
 import type { ScreenTarget } from './read-screen-target.ts';
 import { runScreenAsk } from './run-screen-ask.ts';
@@ -63,7 +63,7 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
       const target = await context.read((tx) => readScreenTarget(tx, input.viewID));
 
       return target === null
-        ? toActRefused({ reason: 'moved', mayHaveActed: false })
+        ? buildRefused('screen-changed', 'That view is gone. Take a new screenshot.')
         : runScreenAsk(plan, context, {
             view: target.view,
             buildAsk: (expect) => act.buildAsk(input, expect),

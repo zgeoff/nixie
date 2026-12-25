@@ -1104,3 +1104,23 @@ test('it allows creating a task for a v1 rule that allowed both starting and sch
     { input: { body: { ruling: 'allow', effects: ['tasks.create'] } } },
   ]);
 });
+
+test('it never allows an act on a window that shows no site, which v1 always asked about', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'allow-screen', outcome: 'allow', tools: ['computer.screen_click'] },
+    { id: 'deny-screen', outcome: 'deny', tools: ['computer.screen_click'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([['computer.screen-click', ['computer.screen-act', 'computer.window-act']]]),
+  });
+
+  expect(
+    convertV1Rules(source, context).changes.map((change) =>
+      change.input.kind === 'write' ? [change.input.body.ruling, change.input.body.effects] : [],
+    ),
+  ).toIncludeSameMembers([
+    ['allow', ['computer.screen-act']],
+    ['deny', ['computer.screen-act', 'computer.window-act']],
+  ]);
+});

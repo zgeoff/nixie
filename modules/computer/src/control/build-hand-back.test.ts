@@ -118,3 +118,16 @@ test('it reads a tab that you opened while you held the computer', async () => {
 
   expect(read).toMatchObject({ kind: 'done', value: { tabID: 't2' } });
 });
+
+test('it leaves out what the terminal shows, which holds what you typed', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.front = { kind: 'terminal' };
+
+  await ctx.user.act('computer.hand-back', { connectionID: ctx.page.connectionID });
+
+  const heard = await ctx.readHeard();
+
+  expect(heard.at(-1)).toMatchObject({ value: { front: 'the terminal' } });
+  expect(JSON.stringify(heard.at(-1))).not.toContain('what the window says');
+});

@@ -8,7 +8,7 @@ export interface DesktopRef {
   readonly id: string;
 }
 
-// The desktop's subject, named now when nothing opened the desktop yet.
+// The desktop's subject, named now when nothing named it yet.
 export async function requireDesktop(tx: WriteTx<ComputerScope>): Promise<DesktopRef> {
   const control = await readControl(tx);
 

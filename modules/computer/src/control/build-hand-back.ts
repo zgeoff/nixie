@@ -73,8 +73,8 @@ interface Ending<Input> {
 const output = z.object({ heldForMs: z.number() });
 
 const intentSchema = z.object({
-  desktopID: z.string().nullable(),
-  connectionID: z.string().nullable(),
+  desktopID: z.string(),
+  connectionID: z.string(),
   heldSinceMs: z.number(),
 });
 
@@ -130,13 +130,18 @@ function buildEnding<Input>(
 
       const control = await readControl(tx);
 
+      if (control === null || control.held_by === null) {
+        return refuse(NOT_HELD);
+      }
+
       return tx.send({
-        desktopID: control?.desktop_id ?? null,
-        connectionID: control?.held_by ?? null,
-        heldSinceMs: control?.held_since_ms ?? tx.nowMs,
+        desktopID: control.desktop_id,
+        connectionID: control.held_by,
+        heldSinceMs: control.held_since_ms ?? tx.nowMs,
       });
     },
     send: {
+      // The caller also waits out an act that still runs, which goes first.
       ...buildDeskSend(GUEST_LIMIT_MS, ACT_LIMIT_MS + GUEST_LIMIT_MS + PAST_LIMIT_MS),
       intent: intentSchema,
       runsWhileHeld: true,
@@ -144,7 +149,11 @@ function buildEnding<Input>(
       record: async (tx, intent, outcome) => {
         const read = outcome.kind === 'done' ? outcome.sent : null;
 
-        const hasEnded = await writeHandBack(tx, plan, { how: ending.how, read });
+        const hasEnded = await writeHandBack(tx, plan, {
+          how: ending.how,
+          read,
+          heldBy: intent.connectionID,
+        });
 
         return match(outcome.kind)
           .with('done', () =>
@@ -163,9 +172,9 @@ async function readHandBack(
   context: AttemptContext<ComputerScope>,
 ): Promise<HandBackRead> {
   const live = plan.live;
-  const watch = live.watches.get(intent.connectionID ?? '');
+  const watch = live.watches.get(intent.connectionID);
 
-  if (live.holder !== null) {
+  if (live.holder?.connectionID === intent.connectionID) {
     live.holder.hasInput = false;
   }
 

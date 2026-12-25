@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { askAbout } from '../test-utils/ask-about.ts';
+import { buildControl } from '../test-utils/build-control.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
 test('it runs a command in the shell and gives its output', async () => {
@@ -70,6 +72,31 @@ test('it counts files as changed by a command that failed with no answer', async
   const answered = await ctx.approve();
 
   expect(ran).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
+
+  expect(answered).toMatchObject({
+    value: { result: { kind: 'refused', refusal: { kind: 'files-changed' } } },
+  });
+});
+
+test('it refuses a command that you approved for files that a download changed since', async () => {
+  const ctx = await startComputerHost({ policy: askAbout('computer.run') });
+
+  ctx.desktop.web.set('https://tide.example/', {
+    controls: [buildControl({ control: 'E1', role: 'link', name: 'Tides', isPlainLink: true })],
+  });
+
+  const opened = await ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  invariant(opened.kind === 'done', 'the page opens');
+
+  await ctx.assistant.act('computer.run', { command: 'bash downloads/tides.csv' });
+
+  await ctx.assistant.act('computer.browser-download', {
+    viewID: opened.value.viewID,
+    control: 'E1',
+  });
+
+  const answered = await ctx.approve();
 
   expect(answered).toMatchObject({
     value: { result: { kind: 'refused', refusal: { kind: 'files-changed' } } },

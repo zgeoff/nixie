@@ -1,6 +1,7 @@
 import { invalid } from '@heynixie/kernel';
 import { z } from 'zod';
 import { findHeld } from '../act/find-held.ts';
+import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import { toPageName } from '../act/to-page-name.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
@@ -8,6 +9,7 @@ import type { ActPlan } from '../page/build-page-operation.ts';
 import { readTab } from '../state/read-tab.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import { checkTab, readTabHosts } from './read-tab-ask.ts';
+import { toExpected } from './require-page-target.ts';
 
 const input = z.strictObject({
   tabID: browserInput.tabID,
@@ -69,6 +71,13 @@ export function buildBrowserScreenshot(plan: ActPlan) {
       const ask = { kind: 'read', tab: asked.tabID, withPicture: true } as const;
       const control = view?.controls.find((candidate) => candidate.control === asked.control);
 
+      if (asked.control !== undefined && control === undefined) {
+        return buildRefused(
+          'no-control',
+          `The newest view of the tab has no control ${asked.control} any more. Read the page again.`,
+        );
+      }
+
       return view === null || control === undefined
         ? { ask, view: null }
         : {
@@ -79,7 +88,7 @@ export function buildBrowserScreenshot(plan: ActPlan) {
               tab: view.tab,
               page: view.page,
               control: control.control,
-              expect: { role: control.role, name: control.name, address: control.address },
+              expect: toExpected(view, control),
             },
           };
     },

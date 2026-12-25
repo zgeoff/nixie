@@ -38,8 +38,9 @@ function pickFrontWords(read: HandBackRead): { readonly front: string; readonly 
     return { front: `browser tab ${front.tab}`, text: read.text };
   }
 
+  // The terminal's lines hold what was typed there.
   return front.kind === 'terminal'
-    ? { front: 'the terminal', text: read.text }
+    ? { front: 'the terminal', text: '' }
     : { front: 'another window', text: front.title };
 }
 

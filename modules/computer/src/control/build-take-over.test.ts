@@ -1,14 +1,16 @@
 import { expect, test } from 'bun:test';
+import type { GuestReply } from '@heynixie/computer-wire';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildControl } from '../test-utils/build-control.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
 async function setupTest(options: ComputerHostOptions = {}) {
   const host = await startComputerHost(options);
 
-  host.desktop.web.set('https://tide.example/', { title: 'Tides' });
+  host.desktop.web.set('https://tide.example/', { title: 'Tides', controls: [buildControl()] });
 
   const open = async () => {
     const opened = await host.assistant.act('computer.browser-open', {
@@ -166,4 +168,76 @@ test('it takes over while nixie is paused', async () => {
   const taken = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
 
   expect(taken.kind).toBe('done');
+});
+
+test('it holds the desktop although the take-over before it ended while the page asked', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+  const first = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: first.connectionID });
+
+  first.close();
+  ctx.clock.advance(60_000);
+
+  const second = await ctx.openPage();
+
+  const guest = Promise.withResolvers<null>();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'take-over' ? guest.promise : null);
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.filter((ask) => ask.kind === 'take-over')).toHaveLength(2);
+  });
+
+  await ctx.runWorker('computer.stay-awake');
+
+  guest.resolve(null);
+
+  const taken = await taking;
+
+  void ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control: 'E1' });
+
+  await waitForQuiet();
+
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).not.toContain('click');
+});
+
+test('it holds the desktop although another page that asked at once failed', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+  const first = await ctx.openPage();
+  const second = await ctx.openPage();
+
+  const guest = Promise.withResolvers<GuestReply>();
+  const replies = [guest.promise];
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'take-over' ? (replies.shift() ?? null) : null);
+
+  const failing = ctx.user.act('computer.take-over', { connectionID: first.connectionID });
+  const taking = ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+
+  await waitForQuiet();
+
+  guest.resolve({
+    kind: 'stopped',
+    reason: 'failed',
+    mayHaveActed: false,
+    page: null,
+    front: null,
+  });
+
+  await failing;
+
+  const taken = await taking;
+
+  void ctx.assistant.act('computer.browser-click', { viewID: view.viewID, control: 'E1' });
+
+  await waitForQuiet();
+
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).not.toContain('click');
 });

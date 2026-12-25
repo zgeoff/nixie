@@ -17,10 +17,13 @@ export interface HandBack {
   // lost: nixie restarted.
   readonly how: 'closed' | 'handed-back' | 'idle' | 'lost' | 'taken-back';
   readonly read: HandBackRead | null;
+
+  // The page whose take-over ends. One that another page began since goes on.
+  readonly heldBy: string;
 }
 
 // Ends the take-over, whatever the guest could say of it, and tells the thread what is open now.
-// False when nobody held the desktop.
+// False when that page no longer held the desktop.
 export async function writeHandBack(
   tx: WriteTx<ComputerScope>,
   plan: ControlPlan,
@@ -28,7 +31,7 @@ export async function writeHandBack(
 ): Promise<boolean> {
   const control = await readControl(tx);
 
-  if (control === null || control.held_by === null) {
+  if (control === null || control.held_by !== handBack.heldBy) {
     return false;
   }
 

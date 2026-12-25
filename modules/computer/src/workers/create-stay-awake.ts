@@ -13,6 +13,7 @@ import { writeHandBack } from '../control/write-hand-back.ts';
 import type { HandBackRead } from '../control/write-hand-back.ts';
 import { connectWith, openWithLast } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
+import { startTimeLimit } from '../session/start-time-limit.ts';
 import { readControl } from '../state/read-control.ts';
 import { readLastUse } from '../state/read-last-use.ts';
 import type { LastUse } from '../state/read-last-use.ts';
@@ -29,6 +30,9 @@ interface Kept {
 
   // Where the last use stood when the guest ended, so nixie starts no new one for nobody.
   endedSeq: number;
+
+  // When a round last found somebody holding the desktop, which counts as use of it.
+  heldAtMs: number;
 }
 
 const ROUND_MS = 60_000;
@@ -36,7 +40,7 @@ const ROUND_MS = 60_000;
 // Keeps the desktop awake while somebody uses it, and ends its guest in order once nobody does. The
 // host puts a sandbox to sleep a minute after the last connection, whatever runs in it.
 export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
-  const kept: Kept = { desktop: null, endedSeq: 0 };
+  const kept: Kept = { desktop: null, endedSeq: 0, heldAtMs: 0 };
 
   return {
     name: 'stay-awake',
@@ -57,9 +61,9 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
 
       const facts = await context.read(readFacts);
 
-      const untilMs = findAwakeUntilMs(plan, facts, context.atMs);
+      const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
-      await (untilMs === null ? endDesktop(kept) : keepDesktop(plan, kept, facts, context));
+      await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, facts, context));
 
       return { nextAtMs: pickNextAtMs(plan, facts, untilMs) };
     },
@@ -79,10 +83,12 @@ async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerConte
     return;
   }
 
+  kept.heldAtMs = context.atMs;
+
   const holder = plan.live.holder;
 
   if (holder?.connectionID !== heldBy) {
-    await context.write((tx) => writeHandBack(tx, plan, { how: 'lost', read: null }));
+    await context.write((tx) => writeHandBack(tx, plan, { how: 'lost', read: null, heldBy }));
 
     return;
   }
@@ -100,9 +106,9 @@ async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerConte
   await watch?.releaseInput();
 
   const guest = watch?.guest ?? kept.desktop?.guest ?? null;
-  const read = guest === null ? null : await readIdle(guest);
+  const read = guest === null ? null : await readIdle(plan, guest);
 
-  await context.write((tx) => writeHandBack(tx, plan, { how, read }));
+  await context.write((tx) => writeHandBack(tx, plan, { how, read, heldBy }));
 }
 
 // How long a page of the user has to take over again, once the page that held the desktop closed.
@@ -118,11 +124,22 @@ const GUEST_LIMIT_MS = 10_000;
 
 // Leaves the words of the window out, because no rule judged its site here. The assistant reads the
 // page for them.
-async function readIdle(guest: Desktop['guest']): Promise<HandBackRead | null> {
-  try {
-    const read = await askHandBack(guest, AbortSignal.timeout(GUEST_LIMIT_MS));
+async function readIdle(
+  plan: StayAwakePlan,
+  guest: Desktop['guest'],
+): Promise<HandBackRead | null> {
+  using limit = startTimeLimit(plan.desktop.sleep, GUEST_LIMIT_MS);
 
-    return { ...read, text: '' };
+  try {
+    const read = await askHandBack(guest, limit.signal);
+
+    const front = read.front;
+
+    return {
+      ...read,
+      front: front.kind === 'terminal' ? front : { ...front, title: '' },
+      text: '',
+    };
   } catch {
     // The computer comes back whatever its guest says.
     return null;
@@ -218,7 +235,12 @@ async function readFacts(tx: ReadTx<ComputerScope>): Promise<Facts> {
 
 // How long the desktop has to stay awake, Infinity while something open needs it, or null when
 // nobody does.
-function findAwakeUntilMs(plan: StayAwakePlan, facts: Facts, nowMs: number): number | null {
+function findAwakeUntilMs(
+  plan: StayAwakePlan,
+  kept: Kept,
+  facts: Facts,
+  nowMs: number,
+): number | null {
   const isNeeded =
     facts.hasCard ||
     plan.live.watches.size > 0 ||
@@ -229,12 +251,12 @@ function findAwakeUntilMs(plan: StayAwakePlan, facts: Facts, nowMs: number): num
     return Infinity;
   }
 
-  const untilMs = facts.lastUse === null ? 0 : facts.lastUse.atMs + AWAKE_AFTER_USE_MS;
+  const untilMs = Math.max(facts.lastUse?.atMs ?? 0, kept.heldAtMs) + AWAKE_AFTER_USE_MS;
 
   return untilMs > nowMs ? untilMs : null;
 }
 
-async function endDesktop(kept: Kept): Promise<void> {
+async function endDesktop(plan: StayAwakePlan, kept: Kept): Promise<void> {
   const desktop = kept.desktop;
 
   if (desktop === null) {
@@ -243,9 +265,11 @@ async function endDesktop(kept: Kept): Promise<void> {
 
   kept.desktop = null;
 
+  using limit = startTimeLimit(plan.desktop.sleep, GUEST_LIMIT_MS);
+
   try {
     // Closes the browser in order, so it keeps the sign-ins.
-    await desktop.guest.ask({ kind: 'end' }, { signal: AbortSignal.timeout(GUEST_LIMIT_MS) });
+    await desktop.guest.ask({ kind: 'end' }, { signal: limit.signal });
   } catch {
     // The connection ends as the guest does.
   } finally {

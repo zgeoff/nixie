@@ -88,3 +88,28 @@ test('it keeps a drag that leaves the picture at the edge', () => {
 
   expect(ctx.sent).toStrictEqual([[5, 0, 4, 255, 0, 0]]);
 });
+
+test('it repeats a held key as it was pressed', () => {
+  const ctx = setupTest();
+
+  ctx.input.setOn(true);
+  ctx.press('keydown', { key: 'a', code: 'KeyA' });
+  ctx.press('keydown', { key: 'A', code: 'KeyA' });
+
+  expect(ctx.sent.map((message) => message.at(-1))).toStrictEqual([97, 97]);
+});
+
+test('it lifts the keys for a paste, and then presses them again', () => {
+  const ctx = setupTest();
+
+  ctx.input.setOn(true);
+  ctx.press('keydown', { key: 'Control', code: 'ControlLeft' });
+
+  const pressAgain = ctx.input.liftKeys();
+
+  pressAgain();
+
+  ctx.press('keyup', { key: 'Control', code: 'ControlLeft' });
+
+  expect(ctx.sent.map((message) => message[1])).toStrictEqual([1, 0, 1, 0]);
+});

@@ -11,7 +11,10 @@ export function formatPageText(
 ): string {
   const byName = new Map(controls.map((control) => [control.control, control]));
 
-  return text.replaceAll(MARK, (_mark, name: string) => {
+  // A page can't write a mark of its own: the space tells its words from a control.
+  const words = as === 'text' ? text : text.replaceAll(/\[(?=E\d)/gu, '[ ');
+
+  return words.replaceAll(MARK, (_mark, name: string) => {
     const control = byName.get(name);
 
     return as === 'text' || control === undefined ? '' : formatControl(control);
