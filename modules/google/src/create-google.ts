@@ -149,6 +149,12 @@ export function createGoogle(options: GoogleOptions) {
   // Whoever uses a tool waits for it. A worker waits longer after a failure, by itself.
   const callForTool = makePatientCaller(callAccount, options.clock);
 
+  const services = {
+    ownerName: options.ownerName,
+    readZone: options.readZone,
+    callAccount: callForTool,
+  };
+
   const mail = buildGmailOperations({
     options,
     callAccount: callForTool,
@@ -183,12 +189,8 @@ export function createGoogle(options: GoogleOptions) {
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
       ...gmail,
-      ...buildCalendarOperations({ ownerName: options.ownerName, callAccount: callForTool }),
-      ...buildDriveOperations({
-        ownerName: options.ownerName,
-        callAccount: callForTool,
-        files: kit.uses.files,
-      }),
+      ...buildCalendarOperations(services),
+      ...buildDriveOperations({ ...services, files: kit.uses.files }),
     },
     projections: [
       kit.projection(clientProjection),

@@ -19,6 +19,7 @@ import type { EventFacts } from './event-facts.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { findTimeFault } from './find-time-fault.ts';
+import { formatCalendar } from './format-calendar.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
@@ -91,13 +92,15 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
     planSchema: changePlan,
     sentence: 'Change a calendar event',
     planChange,
-    describe: (asked, planned) => {
+    describe: (asked, planned, zone) => {
       const facts = parseEventFacts(asked.item);
+      const what = `Change "${facts.title}" on ${formatEventTime(facts.start, 'start', zone)}`;
+      const fields = listChangedFields(facts, planned.plan, asked.account.address, zone);
+      const everyone = planned.destinations.join(', ');
 
-      return {
-        sentence: `Change the event ${facts.title}`,
-        fields: listChangedFields(facts, planned.plan),
-      };
+      return everyone === ''
+        ? { sentence: what, fields, approveLabel: 'Change event' }
+        : { sentence: `${what} and email ${everyone}`, fields, approveLabel: 'Send changes' };
     },
     attempt: (plan, line): Promise<ChangedEvent> =>
       runOnLatestEvent(line, plan, async (event) => {
@@ -254,36 +257,37 @@ function isSameTime(left: string, right: string): boolean {
   return left.includes('T') === right.includes('T') && Date.parse(left) === Date.parse(right);
 }
 
-function listChangedFields(facts: EventFacts, plan: EventChangePlan): DescriptionField[] {
+// The event as it is, with the old and the new value of each field that changes.
+function listChangedFields(
+  facts: EventFacts,
+  plan: EventChangePlan,
+  address: string,
+  zone: string,
+): DescriptionField[] {
   const kept = collectReached(facts.guests, []).filter(
-    (address) => !plan.removeGuests.includes(address),
+    (guest) => !plan.removeGuests.includes(guest),
   );
 
+  const place = formatChange(facts.location, plan.location ?? facts.location);
+
   return [
-    ...(plan.title === undefined
-      ? []
-      : [{ label: 'Title', value: formatChange(facts.title, plan.title) }]),
-    ...(plan.start === undefined || plan.end === undefined
-      ? [{ label: 'Starts', value: formatEventTime(facts.start, 'start') }]
-      : [
-          {
-            label: 'Starts',
-            value: formatChange(
-              formatEventTime(facts.start, 'start'),
-              formatEventTime(plan.start, 'start'),
-            ),
-          },
-          {
-            label: 'Ends',
-            value: formatChange(
-              formatEventTime(facts.end, 'end'),
-              formatEventTime(plan.end, 'end'),
-            ),
-          },
-        ]),
-    ...(plan.location === undefined
-      ? []
-      : [{ label: 'Place', value: formatChange(facts.location, plan.location) }]),
+    { label: 'Title', value: formatChange(facts.title, plan.title ?? facts.title) },
+    {
+      label: 'Starts',
+      value: formatChange(
+        formatEventTime(facts.start, 'start', zone),
+        formatEventTime(plan.start ?? facts.start, 'start', zone),
+      ),
+    },
+    {
+      label: 'Ends',
+      value: formatChange(
+        formatEventTime(facts.end, 'end', zone),
+        formatEventTime(plan.end ?? facts.end, 'end', zone),
+      ),
+    },
+    { label: 'Calendar', value: formatCalendar(facts.calendarID, address) },
+    ...(place === '' ? [] : [{ label: 'Place', value: place }]),
     ...(plan.description === undefined
       ? []
       : [
@@ -301,6 +305,10 @@ function listChangedFields(facts: EventFacts, plan: EventChangePlan): Descriptio
 }
 
 function formatChange(before: string, after: string): string {
+  if (before === after) {
+    return after;
+  }
+
   return `${before === '' ? 'none' : before} → ${after === '' ? 'none' : after}`;
 }
 

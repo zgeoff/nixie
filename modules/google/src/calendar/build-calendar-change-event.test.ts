@@ -291,17 +291,57 @@ test('it shows each field before and after, the notes too, and whom Google email
     {
       description: {
         value: {
-          sentence: 'Change the event Prune the pears',
-          fields: expect.arrayContaining([
+          sentence:
+            'Change "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland and email sam@example.org',
+          approveLabel: 'Send changes',
+          fields: [
             { label: 'Title', value: 'Prune the pears → Prune the plums' },
             {
               label: 'Starts',
-              value: 'Tue 2 Mar 2027, 09:00 (+13:00) → Tue 2 Mar 2027, 11:00 (+13:00)',
+              value: 'Tue 2 Mar 2027, 09:00 Auckland → Tue 2 Mar 2027, 11:00 Auckland',
             },
+            {
+              label: 'Ends',
+              value: 'Tue 2 Mar 2027, 10:00 Auckland → Tue 2 Mar 2027, 12:00 Auckland',
+            },
+            { label: 'Calendar', value: 'robin@library.example' },
             { label: 'Notes before', value: 'Bring gloves.' },
             { label: 'Notes after', value: 'Bring the long ladder.' },
             { label: 'Guests', value: 'sam@example.org' },
-          ]),
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
+        },
+      },
+    },
+  ]);
+});
+
+test('it shows the fields that stay with the one value they have', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ location: 'The near row' });
+
+  ctx.asks.add('google.calendar-change-event');
+
+  await ctx.change({ eventID, title: 'Prune the plums' });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Change "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland',
+          approveLabel: 'Change event',
+          fields: [
+            { label: 'Title', value: 'Prune the pears → Prune the plums' },
+            { label: 'Starts', value: 'Tue 2 Mar 2027, 09:00 Auckland' },
+            { label: 'Ends', value: 'Tue 2 Mar 2027, 10:00 Auckland' },
+            { label: 'Calendar', value: 'robin@library.example' },
+            { label: 'Place', value: 'The near row' },
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
         },
       },
     },

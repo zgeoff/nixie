@@ -92,7 +92,13 @@ interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
   readonly pickItemID?: (input: Input) => string;
   readonly planChange: (asked: AskedChange<Input>) => ChangePlan<Plan>;
   readonly planSchema: z.ZodType<Plan>;
-  readonly describe: (asked: AskedChange<Input>, planned: PlannedChange<Plan>) => Description;
+
+  // zone is the one whose clock the card's times are on.
+  readonly describe: (
+    asked: AskedChange<Input>,
+    planned: PlannedChange<Plan>,
+    zone: string,
+  ) => Description;
 
   // The words of a card that can't be drawn, because the item or the account went.
   readonly sentence: string;
@@ -224,7 +230,9 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         return { sentence: spec.sentence, fields: [] };
       }
 
-      const description = spec.describe(shown.asked, shown.planned);
+      const zone = await deps.readZone(tx.wired);
+
+      const description = spec.describe(shown.asked, shown.planned, zone);
       const version = shown.asked.item?.version;
 
       return {

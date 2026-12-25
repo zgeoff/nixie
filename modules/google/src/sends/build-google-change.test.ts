@@ -119,7 +119,7 @@ test('it shows the whole change on the card of work that is held to one of two a
     {
       description: {
         value: {
-          sentence: 'Invite sam@example.org to Fair',
+          sentence: 'Invite sam@example.org to "Fair" on Thu 4 Mar 2027 (all day)',
           fields: expect.arrayContaining([
             { label: 'Guests', value: 'sam@example.org' },
             { label: 'Account', value: 'the one Google account that this work may use' },

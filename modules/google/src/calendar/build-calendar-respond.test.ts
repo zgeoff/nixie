@@ -50,6 +50,40 @@ test('it sets the answer of the account, keeps the other entries, and emails the
   });
 });
 
+test('it says on the card whom it tells which answer, and which event it is about', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ ...ctx.invitation, location: 'The long table' });
+
+  ctx.asks.add('google.calendar-respond');
+
+  await ctx.respond(eventID, 'tentative');
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence:
+            'Tell boss@example.org you tentatively accepted "Harvest supper" on Tue 2 Mar 2027, 09:00 Auckland',
+          approveLabel: 'Send response',
+          fields: [
+            { label: 'Title', value: 'Harvest supper' },
+            { label: 'Starts', value: 'Tue 2 Mar 2027, 09:00 Auckland' },
+            { label: 'Ends', value: 'Tue 2 Mar 2027, 10:00 Auckland' },
+            { label: 'Calendar', value: 'robin@library.example' },
+            { label: 'Place', value: 'The long table' },
+            { label: 'Guests', value: 'boss@example.org, sam@example.org' },
+            { label: 'Organizer', value: 'boss@example.org' },
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
+        },
+      },
+    },
+  ]);
+});
+
 test('it keeps the guests that Google left out of the event', async () => {
   const ctx = await setupTest();
 

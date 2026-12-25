@@ -10,6 +10,7 @@ import { EVENT_GONE, INVITE_EFFECT, PRIMARY } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { isSamePeople } from './is-same-people.ts';
+import { listEventFields } from './list-event-fields.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
 import { readEvent } from './read-event.ts';
@@ -29,9 +30,9 @@ const respondInput = z.strictObject({
 const respondPlan = z.object({ calendarID: z.string(), eventID: z.string(), answer });
 
 const ANSWER_WORDS = {
-  accepted: 'Accept',
-  declined: 'Decline',
-  tentative: 'Say maybe to',
+  accepted: 'accepted',
+  declined: 'declined',
+  tentative: 'tentatively accepted',
 } as const;
 
 export function buildCalendarRespond(deps: ServiceDeps) {
@@ -77,17 +78,21 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             undoable: false,
           };
     },
-    describe: (asked, planned) => {
+    describe: (asked, planned, zone) => {
       const facts = parseEventFacts(asked.item);
+      const organizer = planned.destinations.join(', ');
+      const start = formatEventTime(facts.start, 'start', zone);
 
       return {
-        sentence: `${ANSWER_WORDS[planned.plan.answer]} the invitation to ${facts.title}`,
+        sentence: `Tell ${organizer} you ${ANSWER_WORDS[planned.plan.answer]} "${facts.title}" on ${start}`,
         fields: [
-          { label: 'Organizer', value: planned.destinations.join(', ') },
-          { label: 'Starts', value: formatEventTime(facts.start, 'start') },
-          { label: 'Ends', value: formatEventTime(facts.end, 'end') },
+          ...listEventFields(facts, { address: asked.account.address, zone }),
+          ...(facts.guests.length === 0
+            ? []
+            : [{ label: 'Guests', value: facts.guests.join(', ') }]),
+          { label: 'Organizer', value: organizer },
         ],
-        approveLabel: 'Send the answer',
+        approveLabel: 'Send response',
       };
     },
     attempt: (plan, line): Promise<ChangedEvent> =>
