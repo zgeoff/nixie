@@ -17,6 +17,6 @@ export const tappedMessage = threads.messages.type({
     name: field.outsideText(),
     data: field.outsideText().nullable(),
   }),
-  formatWords: (tap) => formatTap({ ...tap, instanceID: String(tap.instanceID) }, 'assistant'),
-  formatUserWords: (tap) => formatTap({ ...tap, instanceID: String(tap.instanceID) }, 'user'),
+  formatWords: (tap) => formatTap(tap, 'assistant'),
+  formatUserWords: (tap) => formatTap(tap, 'user'),
 });
