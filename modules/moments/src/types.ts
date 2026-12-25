@@ -15,7 +15,7 @@ interface LinkedItem {
   readonly words: string;
 }
 
-export interface LinkedItems {
+interface LinkedItems {
   // The item's words, or null when they can't be read or the user isn't the one that asks.
   readonly describe: (
     wired: WiredRead,
