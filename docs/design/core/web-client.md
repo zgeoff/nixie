@@ -152,7 +152,7 @@ type PressEnd<Name extends OperationName> =
   | { kind: 'tap-cancelled' }
   | { kind: 'tap-refused'; why: string } // the tap failed the check
   | { kind: 'no-passkey' } // you left the page that adds one
-  | { kind: 'lock-closed' } // the browser locked meanwhile
+  | { kind: 'lock-closed'; sentence: string } // this passkey can't open what the press needs
   | { kind: 'no-answer' }; // nixie may have done it. The next press sends the same ID
 ```
 

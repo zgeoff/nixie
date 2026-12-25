@@ -51,9 +51,9 @@ Append inside the transaction that makes the change. A feature calls the kernel'
 the kernel calls `log.append(tx, draft)` for it. The log gives the event the highest `seq` plus one.
 The event, its key, its references, its attachments and every projection's rows commit together, or
 not at all. `append` throws on a malformed draft, on an `events.` kind, on a subject type outside
-the kind's owner, on a short ID another subject holds, and on a kind that no projection lists.
-`append` runs in its own savepoint, so a throw undoes that append alone. The rest of the caller's
-transaction rolls back only when the caller lets the error propagate.
+the kind's owner, on a short ID another subject holds, and on a kind that no projection lists. A
+failed append takes the caller's whole write with it, also when the caller catches the error,
+because an append is part of the change it records.
 
 ## Erasing
 
@@ -96,9 +96,9 @@ start that can replay every event rebuilds it whole. An in-memory projection who
 is emptied with its `clear`, and gets no event until the next start. A forget still fails when one
 of the kernel's own projections throws, unless the event's `clear` part is lost.
 
-`kernel.forget` refuses a subject that no event is about or copies and that no action worked for. It
-refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses a
-subject whose feature declares it `neverForgotten`, such as a session, and names the feature that
+`kernel.forget` refuses a subject that no event is about, copies or quotes and that no action worked
+for. It refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses
+a subject whose feature declares it `neverForgotten`, such as a session, and names the feature that
 ends it. A start that leaves that feature out has no such declaration, so the user can then forget
 the subject. The feature that owns the subject can also say, in `forgetWidens`, that the forget lets
 nixie do more. The forget then counts as widening access. The rules feature says so of a rule whose
@@ -178,9 +178,10 @@ structural fields, such as the subject, then page with `afterSeq` and `limit`, a
 payloads that page needs. Open several with one `log.readPayloads(tx, eventIDs)`. Each SQLite
 statement is a round trip to the store's worker thread, so a batch takes a few statements in all,
 and one `readPayload` per event takes a few for each event. Both calls give each event as `present`,
-`erased`, `missing` or `damaged`. A damaged record is one that no write could have left, such as a
-payload that fails to open. Report it, and never treat it as erased. `readEnvelope`, `readEnvelopes`
-and `read` throw on a damaged record.
+`erased`, `missing` or `damaged`. A feature reads through `tx.readPayload`, which throws on an ID
+the log doesn't hold and never answers `missing`. A damaged record is one that no write could have
+left, such as a payload that fails to open. Report it, and never treat it as erased. `readEnvelope`,
+`readEnvelopes` and `read` throw on a damaged record.
 
 The envelope stays unsealed and survives erasure, so keep user text out of it too, as
 [What an event holds](#what-an-event-holds) says.
@@ -220,11 +221,12 @@ forgotten, takes it out of the projections, and drops each key no event uses, so
 after the copy stays forgotten. With no live store to take newer keys from, the restore uses the
 copy's own keys, and that content comes back.
 
-To store a digest of user text, such as a key for deduplication, call
-`keyRing.fingerprint(purpose, value)`. It returns 32 bytes of HMAC-SHA-256 under a key derived from
-the root key for that purpose, so nobody without the root key can test a guess against the stored
-digest. Give each feature its own purpose. Encode a string without loss before the call, such as
-with UTF-16LE.
+To store a digest of user text, such as a key for deduplication, a feature calls
+`tx.fingerprint(value)`. It returns HMAC-SHA-256 as hex, under a key derived from the root key for
+that feature, so nobody without the root key can test a guess against the stored digest. Code that
+holds the key ring calls `keyRing.fingerprint(purpose, value)`, which returns the 32 bytes, and
+gives each purpose its own name. Encode a string without loss before that call, such as with
+UTF-16LE.
 
 ## Exporting the log
 
@@ -257,10 +259,10 @@ row holds only the fields nixie could still read.
 
 Secret values are event payloads too, so the export leaves them out:
 
-- The secrets package says which events can hold a secret, and their rows read `withheld`. It also
-  says so for each event kind of its own that it doesn't know to be harmless, so a new kind of
-  secret is withheld until someone lists it.
-- The row of a saved file leaves out the key that opens the file.
+- The secrets package and the vault say which events can hold a secret, and their rows read
+  `withheld`. The secrets package also says so for each event kind of its own that it doesn't know
+  to be harmless, so a new kind of secret is withheld until someone lists it.
+- The row of a saved file, or of a kept copy of a model request, leaves out the key that opens it.
 - Each other text loses the secret values that nixie holds now, wherever the text quotes them. A
   value shorter than 8 characters, or one the user has since removed, can stay.
 

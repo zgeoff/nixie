@@ -108,7 +108,7 @@ interface PasskeyHooks {
 interface PasskeyAddition {
   passkeyID: string;
   allowedBy: string | null; // the passkey whose tap allowed it, or null for a code
-  keyCopy?: { keyID: string; body: string }; // the copy that the browser made for the new passkey
+  keyCopy?: { publicKeyDigest: string; copy: string }; // the copy that the browser made for the new passkey
 }
 
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
