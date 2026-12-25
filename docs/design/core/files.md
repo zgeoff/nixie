@@ -66,6 +66,7 @@ const picture = await files.readThreadFile.readPicture(threadID, fileID, {
 ```ts
 // The agent module declares this port, and the files service fits it.
 interface ThreadFiles {
+  subjectType: string; // of a file's subject, by which its short ID is found
   readInfo: (
     threadID: string,
     fileID: string,
@@ -230,6 +231,8 @@ interface FilesOptions {
 
 interface FilesWeb {
   // …existing members
+  operations: { upload: string; open: string }; // by name, for the route that runs them
+
   // A WebP of at most 512 pixels, for a file that files.open already opened.
   // no-thumbnail: not a picture, or one that doesn't decode. The route answers 404 for it.
   readThumbnail: (fileID: string) => Promise<FileRead | { kind: 'no-thumbnail' }>;
@@ -302,7 +305,8 @@ holds the photo, so it uploads again and sends the same message.
 
 - The distribution offers `files.list` to you alone.
 - No table holds a file name. The list opens the sealed records of one page, in one read.
-- A damaged record lists its file with no name, and the rest of the page still loads.
+- A list leaves out a file whose record is damaged, and the rest of the page still loads. A read
+  that names a `file` or `madeWith` gives it with no name.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
 - The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
@@ -337,15 +341,15 @@ No part of this service calls an outside service.
 
 ## Contracts shared with other pieces
 
-| Contract                                              | Owner                                                      | Who uses it                                                                            |
-| ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ThreadFiles`                                         | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
-| `isShown`, and the walk of a value beside its schema  | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
-| `writeUpload`, `readOpened`, `readThumbnail`          | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
-| `describeFile`, and `describeForget` for a `madeWith` | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
-| `listKept`                                            | files                                                      | [backup](./backup-and-health.md)                                                       |
-| `scrubBytes`, for a staged file                       | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
-| `copies`, and what a forget follows                   | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
+| Contract                                                   | Owner                                                      | Who uses it                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ThreadFiles`                                              | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
+| `isShown`, and the walk of a value beside its schema       | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
+| `writeUpload`, `readOpened`, `readThumbnail`, `operations` | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
+| `describeFile`, and `describeForget` for a `madeWith`      | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
+| `listKept`                                                 | files                                                      | [backup](./backup-and-health.md)                                                       |
+| `scrubBytes`, for a staged file                            | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
+| `copies`, and what a forget follows                        | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
 
 ## Decisions
 
@@ -394,7 +398,7 @@ No part of this service calls an outside service.
   you.
 - After a forget of the message, the next request has no picture, the list has no row, and the
   storage has no bytes.
-- A file whose record is damaged is listed with no name, and a conversation that mentions it answers
-  its next message.
+- A file whose record is damaged is left out of the list, and a conversation that mentions it
+  answers its next message.
 - A cut of a 25-million-pixel picture blocks the event loop for less than 50 ms.
 - A search of the log finds the name of an upload in no action, card or activity row.

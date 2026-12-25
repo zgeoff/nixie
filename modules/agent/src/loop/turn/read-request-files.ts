@@ -1,5 +1,4 @@
 import type { ThreadFileInfo, ThreadFiles } from '../../types.ts';
-import { FILE_SUBJECT_TYPE } from '../../words/constants.ts';
 import { LOOP_KINDS, PICTURE_TYPES } from '../constants.ts';
 import { toPicturePlace } from '../render/to-picture-place.ts';
 import type { FileFact, ReadPicture, RequestFiles } from '../render/types.ts';
@@ -124,7 +123,7 @@ function readFileFacts(
       const info = await readFileInfo(run, files, fileID, tx.wired);
 
       const shortID = await run.runtime.readShortID(
-        { type: FILE_SUBJECT_TYPE, id: fileID },
+        { type: files.subjectType, id: fileID },
         tx.wired,
       );
 

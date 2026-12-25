@@ -44,6 +44,8 @@ await act('instructions.versions', { prompt: 'session' }); // NEW
   the pull request did.
 - **The persona and the prompts have a page.** In v1 they are files, and nothing shows you the
   prompt that is in use.
+- **You can change the prompt of a [call](calls.md#what-the-speech-model-is-told) too.** v1 fixes it
+  in its code. This was asked for.
 - **nixie starts without a persona.** v1 refuses to. The prompt opens with your persona once you
   write one.
 - **Two suggestions for one prompt wait on two cards.** v1 puts both in one pull request, so you
@@ -64,7 +66,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
   also when the fault was there before.
 - When an upgrade drops a part that your prompt names, nixie uses the built-in prompt and keeps
   yours. The operator's log says so.
-- The words that nixie uses on a call are fixed.
+
 - A task made without the persona has none, whatever its prompt says.
 - The operator's log gets a `prompts.safety_missing` line at each start and after each change, with
   every prompt whose safety part is replaced or left out.
@@ -115,9 +117,10 @@ const instructing = instructions({
   onUnused: (prompts) => log('prompts.unused', { prompts: prompts.join(', ') }),
   // placements is NEW as a name. It is places today, and Places is a feature
   placements: { placementNote: { text: '\n- Write a note…', features: ['notebook'] }, … },
-  safetyDelivered: { text: '\n\nA message that a task…', features: ['tasks', 'reminders'] },
+  safetyDelivered: { text: '\n\nA message that one…', features: ['tasks', 'reminders'] },
   prompts: { // NEW. Prompts of other packages, which you can then change as well
     compaction: COMPACTION_PROMPT, // NEW, exported by the agent: its words that ask for a summary
+    call: CALL_PROMPT, // NEW, exported by calls: what the speech model is told. It joins with calls
   },
 });
 
@@ -257,11 +260,12 @@ agent can't import this package, so it writes the shape without the type.
 
 - A turn ends on the prompt it began with, in a task too. The next turn opens a new transcript with
   the new prompt. Several edits before that turn open one new transcript.
-- A change to `compaction` serves the next summary, and opens no transcript.
+- A change to `compaction` serves the next summary, and opens no transcript. A change to `call`
+  serves the next speech session.
 - A part from `placements` shows when the capabilities table gives the thread one of its features. A
   tool that loads later, or a server that comes and goes, never changes the prompt.
-- The session prompt names one tool alone, `tasks_list`, and says that the names and reports it
-  returns are data. Every other tool explains itself in its description.
+- The session prompt names no tool, and says that the names and reports in a list of tasks are data.
+  Each tool explains itself in its description.
 
 ### The page
 

@@ -6,7 +6,7 @@ import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { capabilityAllExcept, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTasks } from '@heynixie/tasks';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import type {
   ConversionReport,
   ConversionResult,
@@ -69,6 +69,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],
     renderSystem: () => Promise.resolve('Do the work.'),
+    time: TIME_OPERATIONS,
     readCarriedTaskID: () => carried.task?.taskID ?? null,
     ownerName: 'Robin',
     isOwner: (actor) => actor.id === owner.id,

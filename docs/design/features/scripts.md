@@ -208,7 +208,14 @@ const codeRunOutput = z.object({
     .nullable(),
   filesLeftOut: z.int(), // files under out/ whose names are in a broken encoding
   seconds: z.number(), // from the program's start to its end, to a tenth
-  files: z.array(z.object({ fileID: field.file(), path: field.outsideText() })),
+  files: z.array(
+    z.object({
+      fileID: field.file(),
+      path: field.outsideText(),
+      bytes: z.int(),
+      mediaType: z.string(), // from the file's bytes for a picture, or else from its ending
+    }),
+  ),
   pictures: z.array(field.file({ isShown: true })).max(4),
 });
 ```
@@ -218,6 +225,7 @@ const codeRunOutput = z.object({
 - `pictures` holds the first 4 files, in the order of their paths, that are a PNG, JPEG, GIF or WebP
   by their bytes. It is a field of its own because the agent shows the first 4 files of a field
   marked `isShown`, whatever their type, so 4 tables would hide a chart.
+- `code.send-file` returns `fileID`, `name` as outside text, `bytes` and `mediaType`.
 - Inside a script the result is data. The script calls `nixie.scripts.show` to put a picture in
   front of the assistant.
 
@@ -349,12 +357,15 @@ feature handles scripts by itself.
 ## How it's built
 
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
-the import of v1's code runs. Scripts are built too. This page asks nothing of the core:
+the import of v1's code runs. Scripts are built too. This page asks one thing of the core: the files
+service takes `isListed: false` for an imported file. The steps left:
 
-1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
-   record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
-   above, let threads send files without a code image, and return `isCodeFile` beside the feature.
-   This waits for nothing, and images waits for `isCodeFile`.
+1. **The result and the sending.** Give both results the fields above. Stop sealing `stdout` and
+   `stderr` in `code.ran`. Make a kept stream a copy of each input too, and of the earlier code run
+   that wrote an input. Refuse to send a kept stream, record each sent file, add `code.read-sent`,
+   save files from last to first, fix the two faults above, let threads send files without a code
+   image, and return `isCodeFile` beside the feature. This waits for nothing, and images waits for
+   `isCodeFile`. The import's kept streams wait for `isListed` on an imported file.
 2. **Notes and skills.** Add `notes`, `readSkill` and the card's lines, once the notebook has
    `readText` and skills has `readFolder`.
 3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
