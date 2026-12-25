@@ -14,7 +14,12 @@ export const computerModule: WebModule<'computer'> = {
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/computer', component: Computer }),
   ],
-  watches: [{ eventKindPrefix: 'computer.', operations: ['computer.read'] }],
+  watches: [
+    { eventKindPrefix: 'computer.', operations: ['computer.read'] },
+
+    // a forget takes the words of an ask to take over with no event of its own
+    { eventKindPrefix: 'events.erased', operations: ['computer.read'] },
+  ],
   Provider: ComputerProvider,
   Notice: HandOverNotice,
 };

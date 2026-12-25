@@ -1,3 +1,4 @@
+import { findSecretRule } from './find-secret-rule.ts';
 import type { AskedAddress, FetchContext, FetchDeps, FetchFault, Hop } from './types.ts';
 
 // Why nixie doesn't go to an address on the way to a page, or null when it may. A secret in the
@@ -10,9 +11,9 @@ export async function readHopRefusal(
 ): Promise<FetchFault | null> {
   const address = hop.address;
   const from = hop.sentBy === null ? null : pickSafeHost(deps, hop.sentBy);
-  const found = deps.scanText(address.href, { shapes: true, isAddress: true });
+  const rule = findSecretRule(deps, hop.given, address);
 
-  if (found !== null) {
+  if (rule !== null) {
     const mayBeExempt = hop.number === 0 || deps.settings.typedAddressCovers === 'redirects';
 
     const isTyped = await context.read((tx) =>
@@ -22,7 +23,7 @@ export async function readHopRefusal(
     );
 
     if (!mayBeExempt || !isTyped) {
-      return { kind: 'refused', reason: formatSecretReason(from, found.rule) };
+      return { kind: 'refused', reason: formatSecretReason(from, rule) };
     }
   }
 

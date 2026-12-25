@@ -38,6 +38,9 @@ export type AskedAddress = Pick<FetchIntent, 'asked' | 'wasTypedWithLogin'>;
 export interface Hop {
   readonly address: PageAddress;
 
+  // the URL that the address was read from, with any login that a redirect gave it
+  readonly given: string;
+
   // 0 for the address that the fetch starts at
   readonly number: number;
 
