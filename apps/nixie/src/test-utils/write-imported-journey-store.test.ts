@@ -232,6 +232,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-host-memory',
     'allow-host-passkey-removal',
     'allow-host-places',
+    'allow-host-tasks',
     'allow-log-export',
     'allow-reads',
     'allow-reminder-cancel',

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { HOST_ACTIONS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 
-// Memory and places name a refusal's reason kind, and the other features name it code.
+// Some features name a refusal's reason kind, such as memory, and the others name it code.
 const refusalSchema = z.union([
   z.object({ code: z.string() }).transform((refusal) => refusal.code),
   z.object({ kind: z.string() }).transform((refusal) => refusal.kind),

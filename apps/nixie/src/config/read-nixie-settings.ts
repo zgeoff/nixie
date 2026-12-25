@@ -3,8 +3,7 @@ import type { SettingsRead } from '@heynixie/environment';
 import type { NixieEnv, NixieEnvSettings } from '../types.ts';
 import { nixieEnvSchema } from './nixie-env-schema.ts';
 
-// The settings of every nixie command, from the environment. A name nixie doesn't know refuses, so
-// a misspelt one never leaves its setting at the default unnoticed.
+// The settings of every nixie command, from the environment.
 export function readNixieSettings(env: NixieEnv): SettingsRead<NixieEnvSettings> {
   return readSettings({
     env,

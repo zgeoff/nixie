@@ -363,6 +363,11 @@ test.each([
     source: 'export const isSame = Bun.deepEquals([], []);\n',
   },
   {
+    place: "Bun's YAML parser, which reads text alone",
+    file: 'apps/nixie/src/alpha/alpha.ts',
+    source: "export const beds = Bun.YAML.parse('beds: 3');\n",
+  },
+  {
     place: 'a shared helper that opens nothing',
     file: 'apps/nixie/src/alpha/alpha.ts',
     source:
