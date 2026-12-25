@@ -6,6 +6,9 @@ export type RuleBody = z.output<typeof ruleBodySchema>;
 
 export type MatchFields = z.output<typeof matchFieldsSchema>;
 
+// The places a rule lists, or none for an action that reaches no place outside nixie.
+export type PlaceReach = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
+
 export type RuleCheck = NonNullable<MatchFields['checks']>[number];
 
 export type RulingKind = RuleBody['ruling'];

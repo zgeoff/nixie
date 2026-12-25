@@ -236,7 +236,7 @@ test('it retires the one note, and forgets the other at the version it read', ()
   ]);
 });
 
-test('it offers the rules of the task it created, once the task has its ID', () => {
+test('it gives the task it creates the only tools it may use, and keeps it open', () => {
   const replies = buildScriptedReplies(
     {
       text: 'The offer waits for you.',
@@ -246,15 +246,12 @@ test('it offers the rules of the task it created, once the task has its ID', () 
         reply: 'Tidied.',
         ongoing: true,
         actions: ['notebook_forget'],
-        grant: true,
       },
     },
     { nowMs: () => 0 },
   );
 
-  const body = buildScriptedBody([
-    { name: 'tasks_create', input: { name: 'Tidy notes' }, result: '{"taskID":"tsk_a1"}' },
-  ]);
+  const body = buildScriptedBody([]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
     { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
@@ -267,8 +264,6 @@ test('it offers the rules of the task it created, once the task has its ID', () 
         actions: ['notebook_forget'],
       },
     },
-    { name: 'tool_search', input: { query: 'rules_grant_task', limit: 1 } },
-    { name: 'rules_grant_task', input: { taskID: 'tsk_a1' } },
     'The offer waits for you.',
     'Tidied.',
   ]);

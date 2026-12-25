@@ -578,7 +578,7 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
-test('it asks you before the assistant writes a task the rules it needs, under your rule that allows it', async () => {
+test('it asks you once by itself for the rules that a task needs, under your rule that allows it', async () => {
   const ctx = await setupTest();
 
   const rule = await ctx.writeRule({
@@ -596,16 +596,24 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     actions: ['notebook_forget'],
   });
 
-  const granted = await ctx.actAsAssistant('rules.grant-task', { taskID: created.taskID });
-  const questions = await ctx.readQuestions('open');
+  const questions = await waitFor(async () => {
+    const open = await ctx.readQuestions('open');
 
-  expect({ rules: created.rules, granted: granted.kind, questions }).toStrictEqual({
-    rules: { changes: [expect.stringContaining('notebook.forget')], mayStillAsk: [], refused: [] },
-    granted: 'asked',
-    questions: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ operation: 'rules.grant-task' })],
-    }),
+    invariant(open.kind === 'done' && open.value.length > 0, 'no card is open yet');
+
+    return open.value;
+  });
+
+  expect({ rules: created.rules, questions }).toStrictEqual({
+    rules: {
+      changes: [expect.stringContaining('notebook.forget')],
+      mayStillAsk: [],
+      refused: [],
+      elsewhere: expect.stringContaining('a place outside nixie'),
+    },
+    questions: [
+      expect.objectContaining({ operation: 'rules.grant-task', actorID: 'system/rules' }),
+    ],
   });
 });
 
