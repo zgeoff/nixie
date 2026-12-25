@@ -148,12 +148,52 @@ test('it says what needs a passkey in place of the button once nixie refuses to 
   const remove = await rendered.findByRole('button', { name: 'Remove Phone' });
 
   await user.click(remove);
+
+  // the list isn't read again while the test looks
+  stub.hold('devices.list-passkeys');
+
   await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
 
-  const alert = await rendered.findByRole('alert');
+  await rendered.findByText(
+    'Only this passkey opens 2 locked secrets, so you can’t remove it yet.',
+  );
 
-  expect(alert).toHaveTextContent('Only this passkey opens 2 locked secrets');
   expect(rendered.queryByRole('button', { name: /Remove/u })).toBeNull();
+});
+
+test('it offers a refused removal again once a later read says nothing needs the passkey', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    { 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] },
+    {
+      'devices.revoke-passkey': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'needed', neededFor: ['2 locked secrets'] },
+        sentence:
+          'Only this passkey opens 2 locked secrets, so give another passkey a copy of the key first.',
+      },
+    },
+  );
+
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  const remove = await rendered.findByRole('button', { name: 'Remove Phone' });
+
+  await user.click(remove);
+
+  const gate = stub.hold('devices.list-passkeys');
+
+  await user.click(rendered.getByRole('button', { name: 'Remove the passkey' }));
+
+  await rendered.findByText(
+    'Only this passkey opens 2 locked secrets, so you can’t remove it yet.',
+  );
+
+  gate.resolve();
+
+  await expect(rendered.findByRole('button', { name: 'Remove Phone' })).resolves.toBeEnabled();
 });
 
 test('it shows the form that adds a passkey only once the list is there, so its button stays put', async () => {

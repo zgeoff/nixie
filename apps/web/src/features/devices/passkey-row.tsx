@@ -3,13 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatList } from './format-list.ts';
 
 export interface PasskeyRowProps {
@@ -20,6 +22,7 @@ export interface PasskeyRowProps {
 export function PasskeyRow(props: PasskeyRowProps): ReactNode {
   const passkey = props.passkey;
   const name = passkey.label ?? 'Passkey with no name';
+  const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const press = usePress('devices.revoke-passkey', passkey.passkeyID);
   const [isOpen, setOpen] = useState(false);
@@ -28,6 +31,21 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
     mutationFn: () => runOperation(press, { passkeyID: passkey.passkeyID }),
     onSuccess: () => {
       setOpen(false);
+    },
+    onError: (error) => {
+      const needs = pickNeeds(error);
+
+      if (needs !== null) {
+        setOpen(false);
+
+        queryClient.setQueryData(
+          buildOperationQuery(nixie, 'devices.list-passkeys', {}).queryKey,
+          (listed) =>
+            listed?.map((one) =>
+              one.passkeyID === passkey.passkeyID ? { ...one, neededFor: needs } : one,
+            ),
+        );
+      }
     },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list-passkeys') }),
@@ -62,7 +80,7 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
     );
   }
 
-  const canRemove = neededFor.length === 0 && !isRefusal(remove.error);
+  const canRemove = neededFor.length === 0;
 
   return (
     <li aria-label={name} className={pageStyles.row}>
@@ -125,7 +143,14 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
   );
 }
 
-// nixie answers this when something was locked since the page read the list.
-function isRefusal(error: Error | null): boolean {
-  return error instanceof ActionFailureError && error.result.kind === 'refused';
+// What needs the passkey, when nixie refuses because something was locked since the page read the
+// list. Null for any other failure.
+function pickNeeds(error: Error): string[] | null {
+  if (!(error instanceof ActionFailureError) || error.result.kind !== 'refused') {
+    return null;
+  }
+
+  const needs = pickField(error.result.refusal, 'neededFor');
+
+  return Array.isArray(needs) ? needs.filter((need) => typeof need === 'string') : null;
 }
