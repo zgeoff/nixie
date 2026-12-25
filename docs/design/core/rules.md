@@ -36,7 +36,7 @@ its own titles, except the two named under [Not built yet](#not-built-yet).
 | A condition that fails skips an allow, and asks for an ask or a deny                                                        | kept      | `it asks at stage 9 and lists the error when the condition of an allow rule errors`, `it asks with the cause condition_error at stage 6 when the condition of a deny rule errors`                                                                             |
 | Reads and fetches go anywhere that no deny blocks, and never ask                                                            | changed   | The starter rule `allow-reads` covers them. An ask rule that you add catches a read too, and approving its card runs the read. A read with a secret in its input can't wait on a card, so it fails. Reading the memory a turn opens with never asks, as in v1 |
 | A deny or an ask on a site also catches its subdomains, and never a lookalike                                               | kept      | `it names a typed domain with its subdomains`, `#isPlaceCovered covers every subdomain with subdomains and never a lookalike`                                                                                                                                 |
-| `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept      | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`. Built in part: `placeLists` is ready, and nothing fills it                                                                                                            |
+| `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept      | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`                                                                                                                                                                        |
 | `@task` stands for the places that a job's definition lists                                                                 | changed   | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                            |
 | Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks, and no feature adds a site to a saved password yet. nixie has no budget to raise                                                                          |
 | Approving one of those takes a tap, and a tap in the last 10 minutes will do                                                | kept      | `tapLevels` can ask for a new one                                                                                                                                                                                                                             |
@@ -470,12 +470,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 ## Not built yet
 
-- **The starter rules of features that the standard distribution doesn't have:**
-  [mail](../features/mail.md), [the wallet](../features/wallet.md) and
-  [coding](../features/coding.md).
-- **The list `@assistant`.** No feature fills it, so no rule can use it. [Mail](../features/mail.md)
-  brings it. [Places](../features/places.md) fills `@known`, `@blocked` and `@owner` in
-  `placeLists`, and `cardOffers` with the offer to mark a place known.
+- **The starter rule of [the wallet](../features/wallet.md),** a feature that the standard
+  distribution doesn't have.
 - **The effects that need a tap for a locked secret.** No feature has one yet.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
