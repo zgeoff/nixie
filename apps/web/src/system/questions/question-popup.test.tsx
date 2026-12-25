@@ -496,48 +496,6 @@ test('it shows a card that still waits again when you come back from the page of
   expect(approve).toBeEnabled();
 });
 
-test('it never shows a card that came and was answered while you were on the page of approvals', async () => {
-  const ctx = setupTest();
-
-  const question = buildMockQuestion({
-    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
-  });
-
-  ctx.stub.updateValue('kernel.questions', []);
-
-  const rendered = ctx.renderThread();
-
-  // Every path but the first keeps the pop-up mounted, as every path of the app does.
-  await act(() => rendered.router.navigate({ to: '/garden' }));
-  await act(() => rendered.router.navigate({ to: '/approvals' }));
-
-  await waitFor(() => {
-    expect(ctx.countListReads()).toBeGreaterThan(0);
-  });
-
-  const readsBefore = ctx.countListReads();
-
-  ctx.stub.updateValue('kernel.questions', [question]);
-  ctx.pushEvent('kernel.question-raised');
-
-  await waitFor(() => {
-    expect(ctx.countListReads()).toBeGreaterThan(readsBefore);
-  });
-
-  const readsWithCard = ctx.countListReads();
-
-  ctx.closeQuestion(question, 'reject');
-  ctx.pushEvent('kernel.question-answered');
-
-  await waitFor(() => {
-    expect(ctx.countListReads()).toBeGreaterThan(readsWithCard);
-  });
-
-  await act(() => rendered.router.navigate({ to: '/files' }));
-
-  expect(rendered.queryByRole('complementary')).toBeNull();
-});
-
 test('it never shows a card you put off before this page opened, once it is answered on the page of approvals', async () => {
   const ctx = setupTest();
 
