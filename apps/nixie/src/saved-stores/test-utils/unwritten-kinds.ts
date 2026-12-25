@@ -12,6 +12,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'computer.site-noted':
+    'only a feature that signs in for the user notes a site, and the standard distribution has none yet',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

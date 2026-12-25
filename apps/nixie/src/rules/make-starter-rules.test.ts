@@ -204,7 +204,7 @@ test('it refuses to install a nixie that ships a rule that lifts a question', as
 
 test('it ships no rule that lifts a question', async () => {
   const ctx = setupTest();
-  const shipped = buildNixieStarterRules(buildMockActors());
+  const shipped = buildNixieStarterRules(buildMockActors(), 'solver.example');
 
   const wrote = await ctx.writeRules(shipped, ALWAYS_ASK);
 
@@ -219,7 +219,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   const actors = buildMockActors();
 
   const named = new Set(
-    buildNixieStarterRules(actors).flatMap((rule) =>
+    buildNixieStarterRules(actors, 'solver.example').flatMap((rule) =>
       rule.ruling === 'allow' ? (rule.effects ?? []) : [],
     ),
   );
@@ -280,6 +280,14 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'computer.browser-open': { url: 'https://garden.example' },
+    'computer.run': { command: 'ls' },
+    'computer.write-file': { path: 'beds.txt', text: 'Beans.' },
+    'computer.export-file': { path: 'beds.txt' },
+    'computer.browser-close': { tabID: 't1' },
+    'computer.hand-over': { reason: 'The seed shop wants a code.' },
+    'computer.cancel-hand-over': {},
+    'computer.take-back': {},
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
@@ -300,12 +308,19 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   expect({
     // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does.
+    // what its card's action does. The three of the computer are effects that several operations share.
+    // Opening a page has the first. A click has the others, and its impact needs a page that is open.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
   }).toStrictEqual({
-    unread: ['kernel.answer', 'kernel.questions'],
+    unread: [
+      'computer.fetch',
+      'computer.screen-act',
+      'computer.send',
+      'kernel.answer',
+      'kernel.questions',
+    ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],
   });

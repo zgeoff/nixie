@@ -16,8 +16,14 @@ function setupTest() {
   const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean, hasScripts = false, hasRenderer = true) =>
-      buildNixieCapabilities({ hasCode, hasScripts, hasRenderer, features: listed.plan.features }),
+    build: (hasCode: boolean, hasScripts = false, hasRenderer = true, hasComputer = false) =>
+      buildNixieCapabilities({
+        hasCode,
+        hasComputer,
+        hasScripts,
+        hasRenderer,
+        features: listed.plan.features,
+      }),
     readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
@@ -496,7 +502,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test('it lets a task be granted its tools in the table order, the code ones included, and leaves out those its own thread adds', () => {
+test('it lets a task be granted its tools in the table order, the code and computer ones included, and leaves out those its own thread adds', () => {
   const ctx = setupTest();
 
   expect(ctx.readTaskToolNames()).toStrictEqual([
@@ -572,6 +578,24 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'coding_stop',
     'coding_read',
     'coding_list',
+    'computer_browser_open',
+    'computer_browser_navigate',
+    'computer_browser_reload',
+    'computer_browser_read',
+    'computer_browser_screenshot',
+    'computer_browser_scroll',
+    'computer_browser_click',
+    'computer_browser_fill',
+    'computer_browser_download',
+    'computer_browser_close',
+    'computer_screenshot',
+    'computer_screen_click',
+    'computer_screen_type',
+    'computer_screen_scroll',
+    'computer_run',
+    'computer_read_file',
+    'computer_write_file',
+    'computer_export_file',
     'execute',
     'tasks_create',
     'tasks_list',
@@ -904,7 +928,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, using the computer, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -933,6 +957,27 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'coding.steer',
     'coding.watch',
     'coding.find-sessions',
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+    'computer.hand-over',
+    'computer.cancel-hand-over',
+    'computer.take-back',
     'scripts.run',
     'models.list-for-tasks',
     'tasks.message',
@@ -1063,6 +1108,47 @@ test('it gives the conversation and a task scripts only when scripts have a plac
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
     on: [reached, reached, yours],
+    off: [[], [], yours],
+  });
+});
+
+test('it gives the computer to the conversation and a task only when there is one, and leaves its page to you', () => {
+  const ctx = setupTest();
+
+  const listComputer = (hasComputer: boolean) =>
+    ['conversation', 'tasks', 'you'].map((kind) =>
+      ctx
+        .build(false, false, true, hasComputer)
+        .forKind(kind)
+        .filter((name) => name.startsWith('computer.')),
+    );
+
+  const shared = [
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+  ];
+
+  const alone = ['computer.hand-over', 'computer.cancel-hand-over', 'computer.take-back'];
+  const yours = ['computer.watch', 'computer.take-over', 'computer.hand-back', 'computer.read'];
+
+  expect({ on: listComputer(true), off: listComputer(false) }).toStrictEqual({
+    on: [[...shared, ...alone], shared, yours],
     off: [[], [], yours],
   });
 });

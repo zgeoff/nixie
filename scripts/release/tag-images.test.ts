@@ -35,6 +35,7 @@ function setupTest() {
 
   const digests = {
     code: `sha256:${'c'.repeat(64)}`,
+    computer: `sha256:${'f'.repeat(64)}`,
     draw: `sha256:${'e'.repeat(64)}`,
     backup: `sha256:${'b'.repeat(64)}`,
     nixie: `sha256:${'a'.repeat(64)}`,
@@ -55,6 +56,7 @@ function setupTest() {
           CALLS: callsPath,
           VERSION: '1.2.3',
           CODE: `r/nixie-code@${digests.code}`,
+          COMPUTER: `r/nixie-computer@${digests.computer}`,
           DRAW: `r/nixie-draw@${digests.draw}`,
           BACKUP: `r/nixie-backup@${digests.backup}`,
           NIXIE: `r/nixie@${digests.nixie}`,
@@ -71,7 +73,13 @@ test('it tags the sandbox images, then the backup image, and nixie last', async 
 
   expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
     exitCode: 0,
-    tagged: ['r/nixie-code:1.2.3', 'r/nixie-draw:1.2.3', 'r/nixie-backup:1.2.3', 'r/nixie:1.2.3'],
+    tagged: [
+      'r/nixie-code:1.2.3',
+      'r/nixie-computer:1.2.3',
+      'r/nixie-draw:1.2.3',
+      'r/nixie-backup:1.2.3',
+      'r/nixie:1.2.3',
+    ],
   });
 });
 
@@ -117,7 +125,7 @@ test.each([
   });
 });
 
-test.each(['VERSION', 'CODE', 'DRAW', 'BACKUP', 'NIXIE'])(
+test.each(['VERSION', 'CODE', 'COMPUTER', 'DRAW', 'BACKUP', 'NIXIE'])(
   'it tags nothing when the step leaves out %s',
   async (name) => {
     const ctx = setupTest();

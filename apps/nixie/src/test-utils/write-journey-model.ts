@@ -121,7 +121,13 @@ export async function writeJourneyModel(
     ports: {
       openRuntime: (_settings, images) => {
         const runtime =
-          code === undefined ? processes : buildSplitRuntime({ processes, code, images });
+          code === undefined
+            ? processes
+            : buildSplitRuntime({
+                processes,
+                code: { runtime: code, ref: TEST_IMAGE },
+                images,
+              });
 
         return Promise.resolve(runtime);
       },

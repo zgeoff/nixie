@@ -87,6 +87,12 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const computerStepSchema = z.strictObject({
+  use: z.string().min(1),
+  input: toolInputSchema.optional(),
+  control: z.string().min(1).optional(),
+});
+
 const drawSteps = {
   edit: z.string().min(1).optional(),
   pinAs: z.string().min(1).optional(),
@@ -295,6 +301,10 @@ export const controlRoutes = {
           caption: z.string().min(1).optional(),
         })
         .optional(),
+
+      // the computer tools the model uses one after another before its reply, such as browser_open. A
+      // step on a page names the control, and the harness adds the IDs that the computer last showed.
+      computer: z.array(computerStepSchema).min(1).optional(),
 
       // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
       // pins it as asked, with the default profile unless the script names one

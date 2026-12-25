@@ -36,6 +36,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    openLiveView: () => Promise.resolve('connection-1'),
     followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {

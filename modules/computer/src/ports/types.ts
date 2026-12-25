@@ -1,0 +1,50 @@
+import type { SubjectRef } from '@heynixie/kernel';
+import type { DesktopFacts } from '../session/types.ts';
+import type { SavedPage } from '../state/read-view.ts';
+
+// What may open the desktop for work on a page, as it stands when the view is read.
+interface DesktopOpening {
+  readonly actionIDs: readonly string[];
+  readonly facts: DesktopFacts;
+}
+
+// A page as the assistant saw it, for a feature that types into it.
+export interface BrowserView {
+  // the tab and the page it showed, such as t2.7
+  readonly tab: string;
+  readonly guest: string;
+
+  // Null when nothing may open the desktop, or nixie restarted since.
+  readonly opening: DesktopOpening | null;
+
+  // such as https://tide.example
+  readonly origin: string;
+  readonly host: string;
+  readonly desktop: SubjectRef;
+  readonly picture: SubjectRef | null;
+
+  // Each field a password or a card could go in, picked by the guest. The assistant picks none.
+  readonly fields: SavedPage['fields'];
+  readonly total: SavedPage['total'];
+}
+
+export interface Landing {
+  readonly origin: string;
+
+  // Without what follows a ? or a #, where a form can put a password.
+  readonly address: string;
+  readonly hasMoved: boolean;
+  readonly hasPasswordField: boolean;
+  readonly hasCardField: boolean;
+  readonly bankCheck: 'none' | 'passed' | 'timeout';
+}
+
+// What a client shows as waiting for the user, in the shape that notifications read.
+export interface WaitingAsks {
+  readonly items: readonly {
+    readonly subject: SubjectRef;
+    readonly sinceMs: number;
+    readonly level: 'alert';
+  }[];
+  readonly nextAtMs: number | null;
+}
