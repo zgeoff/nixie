@@ -14,7 +14,9 @@ const listChargesInput = z.strictObject({ tool: TOOL_FIELD, period: PERIOD_FIELD
 
 const listedCharge = z.strictObject({
   key: z.string(),
-  dollars: z.number(),
+
+  // null for an unknown price.
+  dollars: z.number().nullable(),
   atMs: field.time(),
   isCredited: z.boolean(),
 });
@@ -65,7 +67,7 @@ export function buildListCharges(
         .toReversed()
         .map((row) => ({
           key: row.key,
-          dollars: toDollars(row.micros),
+          dollars: row.micros === null ? null : toDollars(row.micros),
           atMs: row.at_ms,
           isCredited: row.is_credited === 1,
         }));

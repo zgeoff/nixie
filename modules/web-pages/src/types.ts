@@ -22,8 +22,6 @@ export type ReadTranscript = WiredReadPort<
 // Whether the user typed the whole text in the thread that the action works for.
 type WasTyped = WiredReadPort<[action: Pick<ActionOrigin, 'cause'>, text: string], boolean>;
 
-export type ReadZone = WiredReadPort<[], string>;
-
 interface ScanFor {
   // the public shapes of keys too, and not the kept secrets alone
   readonly shapes: boolean;
@@ -33,28 +31,19 @@ interface ScanFor {
 // Finds a secret in a text, and names the rule that found it.
 type ScanText = (text: string, options: ScanFor) => { readonly rule: string } | null;
 
-export type Room =
-  | { readonly kind: 'room' }
-  | {
-      readonly kind: 'no-room';
-      readonly period: 'day' | 'week' | 'month';
-
-      // the date it works again, or null when it waits for the user
-      readonly resetsOn: string | null;
-    };
-
-interface SearchCharge {
+interface Charge {
   // the search's action, which is charged once
   readonly key: string;
-  readonly dollars: number;
+
+  // null for an unknown price
+  readonly dollars: number | null;
 }
 
-// The allowance that each search is paid from.
-export interface SearchAllowance {
-  readonly readRoom: WiredReadPort<[dollars: number], Room>;
-  readonly charge: WiredPort<[charge: SearchCharge], Room>;
+// Records what each search costs, and refuses none.
+export interface PaidPort {
+  readonly charge: WiredPort<[charge: Charge], void>;
 
-  // false gives the money back
+  // false takes the cost back out of the figures
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 
@@ -143,7 +132,6 @@ export interface WebSettings {
 
   // What a URL that the user typed may hold a secret in: itself alone, or where it redirects too.
   readonly typedAddressCovers: 'address' | 'redirects';
-  readonly searchesADay: number;
 }
 
 export interface WebOptions {
@@ -152,12 +140,9 @@ export interface WebOptions {
   // Null when nixie has no sandbox to read a page in. Every fetch then refuses and says why.
   readonly reader: PageReader | null;
   readonly search: SearchProvider;
-  readonly paid: SearchAllowance;
+  readonly paid: PaidPort;
   readonly wasTyped: WasTyped;
   readonly readTranscript: ReadTranscript;
-
-  // The user's zone, whose midnight starts a day of searches.
-  readonly readZone: ReadZone;
   readonly scanText: ScanText;
   readonly scrubText: (text: string) => string;
 
@@ -208,11 +193,10 @@ export interface WebTables {
 
   // one row, with the highest number that any link had
   web_last_link: { id: number; number: number };
-  web_search_days: { date: string; count: number };
 }
 
 export interface WebScope {
   readonly name: 'web';
   readonly tables: WebTables;
-  readonly subjects: 'web.page' | 'web.links' | 'web.search';
+  readonly subjects: 'web.page' | 'web.links';
 }
