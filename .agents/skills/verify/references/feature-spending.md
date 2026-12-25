@@ -9,8 +9,9 @@ tool or a model because of its cost.
   charge of the day, the week or the month. A search that the service didn't bill shows as given
   back.
 - an unknown price: a charge that nixie knows no price for shows as an unknown price, and the total
-  reads "at least". To see one, start a call with no price of a minute saved, as the
-  [calls map](feature-calls.md) says.
+  reads "at least". To see one, empty the price of a square picture under "Drawing settings" and
+  draw a picture, as the [images map](feature-images.md) says. Or start a call with no price of a
+  minute saved, as the [calls map](feature-calls.md) says.
 - models: what each model cost today and this month, by provider. A total reads "at least" when
   nixie can't tell what one of its requests cost.
 - a second currency: each figure also shows about how much it is in the currency set in

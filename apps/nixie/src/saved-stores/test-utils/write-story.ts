@@ -127,6 +127,7 @@ export async function writeStory(
         queueAnswers: (...answers) => {
           nixie.queueAnswers(...answers);
         },
+        readLastSeen: () => nixie.readLastSeen(),
         restart: async () => {
           await finishRunning();
 

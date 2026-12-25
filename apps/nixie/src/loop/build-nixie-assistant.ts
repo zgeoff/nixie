@@ -25,6 +25,7 @@ import type {
   Feature,
   KernelPorts,
   Log,
+  ShortIDs,
   SubjectRef,
   WiredRead,
   WiredTx,
@@ -128,6 +129,7 @@ export interface NixieAssistantNeeds {
 interface StartedHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
   readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
+  readonly shortIDs: Pick<ShortIDs, 'readShortID'>;
 }
 
 // The conversation, the tasks and what both work with, and the services that run every thread on a
@@ -447,9 +449,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   return {
+    isOwner,
+    isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,
+    readShortID: hostReads.readShortID,
 
     // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
@@ -463,7 +468,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // Gives the assistant the reads of the host that started, and opens the conversation's thread when
     // nothing has yet. No tool that a skill covers runs before this.
     openConversation: async (host: StartedHost) => {
-      hostReads.bind(host.readPorts);
+      hostReads.bind(host);
 
       await host.writePorts((wired) => chatting.open(wired));
     },

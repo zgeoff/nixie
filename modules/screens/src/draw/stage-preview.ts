@@ -1,12 +1,15 @@
 import type { StagedFile } from '@heynixie/files';
 import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
-import type { ScreensParts, ScreensScope } from '../types.ts';
+import type { PictureLibrary, ScreensParts, ScreensScope, StagedLibraryPicture } from '../types.ts';
 import type { DrawnError } from './constants.ts';
 import { drawScene } from './draw-scene.ts';
 import type { DrawSize, SceneToDraw } from './types.ts';
 
 export interface StagedPreview {
   readonly staged: StagedFile | null;
+
+  // The picture for the images library, in place of a file of its own.
+  readonly saved: StagedLibraryPicture | null;
   readonly reason: string | null;
   readonly size: Pick<DrawSize, 'width' | 'height' | 'pixelRatio'> | null;
   readonly errors: readonly DrawnError[];
@@ -21,6 +24,9 @@ interface PreviewToStage extends SceneToDraw {
 
   // what is known of its pages before it is drawn
   readonly errors: readonly DrawnError[];
+
+  // The images library when the picture goes there, or null for a file of its own.
+  readonly library: PictureLibrary | null;
 }
 
 // Draws a preview and stages its picture, which the action then saves.
@@ -34,13 +40,8 @@ export async function stagePreview(
   const known = { size: preview.size, copies: preview.copies };
 
   if (drawn.kind === 'none') {
-    return { ...known, staged: null, reason: drawn.reason, errors: preview.errors };
+    return { ...known, staged: null, saved: null, reason: drawn.reason, errors: preview.errors };
   }
-
-  const staged = await parts.files.stage(
-    { name: `${preview.name}.png`, mediaType: 'image/png', bytes: drawn.png },
-    context,
-  );
 
   const regions = preview.scene.layout?.regions ?? [];
 
@@ -49,5 +50,26 @@ export async function stagePreview(
     message: error.message,
   }));
 
-  return { ...known, staged, reason: null, errors: [...preview.errors, ...reported] };
+  const errors = [...preview.errors, ...reported];
+
+  if (preview.library !== null) {
+    const saved = await preview.library.stage(drawn.png, context);
+
+    return saved.kind === 'staged'
+      ? { ...known, staged: null, saved, reason: null, errors }
+      : {
+          ...known,
+          staged: null,
+          saved: null,
+          reason: `The images library can't take the picture, because ${saved.reason}.`,
+          errors,
+        };
+  }
+
+  const staged = await parts.files.stage(
+    { name: `${preview.name}.png`, mediaType: 'image/png', bytes: drawn.png },
+    context,
+  );
+
+  return { ...known, staged, saved: null, reason: null, errors };
 }

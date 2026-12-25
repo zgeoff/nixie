@@ -1,6 +1,6 @@
 import type { V1Source } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
-import { V1_MANIFEST_PATH } from './constants.ts';
+import { V1_MANIFEST_PATH } from '../constants.ts';
 import type {
   OpenedFile,
   OpenedInstance,
@@ -9,7 +9,7 @@ import type {
   V1Revision,
   V1ScreensSource,
   V1Widget,
-} from './types.ts';
+} from '../types.ts';
 
 // v1 sealed every part of a widget under the widget's own key, bound to the part's ID and to one of
 // these numbers for its kind.

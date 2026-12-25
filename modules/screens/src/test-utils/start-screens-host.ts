@@ -21,6 +21,7 @@ import { createScreens } from '../create-screens.ts';
 import type { DrawingOptions } from '../draw/types.ts';
 import { viewOutput } from '../operations/constants.ts';
 import type { ScreensLimits, ScreensRead, SessionEnd } from '../types.ts';
+import { createFakeLibrary } from './create-fake-library.ts';
 import { createFakeRenderer } from './create-fake-renderer.ts';
 
 const painted = z.object({ picture: z.string() });
@@ -71,6 +72,9 @@ export interface ScreensHostOptions {
   readonly limits?: ScreensLimits;
   readonly startMs?: number;
 
+  // false for a nixie without the images feature
+  readonly hasImages?: boolean;
+
   // false for a nixie with no image that draws
   readonly hasRenderer?: boolean;
 
@@ -119,6 +123,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   ]);
 
   const renderer = createFakeRenderer();
+  const library = createFakeLibrary();
   const clocks: { host: Clock | null } = { host: null };
 
   const readClock = (): Clock => {
@@ -162,7 +167,8 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       readDeviceName: (_wired, id) => Promise.resolve(sessions.get(id)?.name ?? null),
       readLastWriter: () => Promise.resolve(last.writer),
       readCallSession: () => Promise.resolve(last.caller),
-      library: { isPhoto: () => Promise.resolve(true) },
+      library: options.hasImages === false ? null : library,
+      readShortID: (wired, subject) => running.host.host.shortIDs.readShortID(subject, wired),
       drawing:
         options.hasRenderer === false
           ? null
@@ -326,6 +332,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     // the program that draws previews and unpacks packages
     renderer,
+
+    // the images library that a preview is saved in
+    library,
     openTab,
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);

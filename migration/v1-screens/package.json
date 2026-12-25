@@ -11,6 +11,7 @@
   "dependencies": {
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
+    "@heynixie/images": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/screen-page": "workspace:*",
     "@heynixie/screens": "workspace:*",
