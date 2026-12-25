@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { HOUR_MS } from './test-utils/constants.ts';
 import {
   NIXIE_ORIGIN,
+  OTHER_PUSH_ORIGIN,
   PUSH_ORIGIN,
   startNotificationsHost,
 } from './test-utils/start-notifications-host.ts';
@@ -378,6 +379,65 @@ test('it drops a held alert once nothing waits, so a silent item afterwards make
   ]);
 });
 
+test('it says at once that nothing waits when a held alert drops and a count was told', async () => {
+  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T21:58:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(150);
+  await ctx.addBed({ id: 'beans' });
+  await ctx.removeBed('roses');
+  await ctx.removeBed('beans');
+  await ctx.pass(60);
+
+  const link = `${NIXIE_ORIGIN}/approvals`;
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'nixie has 1 thing for you.', link, isLoud: true },
+    { text: 'Nothing waits for you now.', link, isLoud: false },
+  ]);
+});
+
+test('it holds an alert that went late for quiet hours once its urgent item was answered', async () => {
+  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T23:00:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'frost', level: 'urgent' });
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+  await ctx.removeBed('frost');
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(120);
+
+  const during = ctx.posted.length;
+
+  await ctx.skip(8 * HOUR_MS);
+  await ctx.pass(60);
+
+  expect([during, ctx.listReceived(phone).at(-1)]).toStrictEqual([
+    1,
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+  ]);
+});
+
 test('it sends an urgent item through quiet hours, and once only', async () => {
   const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
@@ -543,6 +603,114 @@ test('it tries again after the wait that a busy push service names, and counts a
   ]);
 });
 
+test('it tells every browser the same count once a busy push service took an older one late', async () => {
+  const ctx = await startNotificationsHost();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+
+  ctx.answers.set(
+    OTHER_PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(89);
+  await ctx.removeBed('roses');
+
+  ctx.answers.delete(OTHER_PUSH_ORIGIN);
+
+  await ctx.pass(60);
+
+  const one = {
+    text: 'nixie has 1 thing for you.',
+    link: `${NIXIE_ORIGIN}/approvals`,
+    isLoud: false,
+  };
+
+  expect([ctx.listReceived(phone), ctx.listReceived(desk).at(-1)]).toStrictEqual([
+    [{ ...one, text: 'nixie has 2 things for you.', isLoud: true }, one],
+    one,
+  ]);
+});
+
+test('it never repeats a push that may have arrived when a page holds the push of another browser', async () => {
+  const ctx = await startNotificationsHost();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 500 }));
+  ctx.answers.set(OTHER_PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.clear();
+
+  ctx.world.shownAtMs = ctx.now();
+
+  await ctx.pass(240);
+
+  expect(ctx.listReceived(phone).length).toBe(1);
+});
+
+test('it says nothing of an empty count that no browser was told, when its first push went late', async () => {
+  const ctx = await startNotificationsHost();
+
+  await ctx.turnOn('phone', ctx.createBrowser());
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'moss', level: 'silent' });
+  await ctx.pass(30);
+  await ctx.removeBed('moss');
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(120);
+
+  expect(ctx.posted.length).toBe(1);
+});
+
+test('it still alerts for a card once a source that failed during a late push answers again', async () => {
+  const ctx = await startNotificationsHost();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  ctx.world.isSourceBroken = true;
+
+  await ctx.pass(60);
+
+  const during = ctx.posted.length;
+
+  ctx.world.isSourceBroken = false;
+
+  await ctx.touchBeds();
+  await ctx.pass(60);
+
+  expect([during, ctx.listReceived(phone).at(-1)]).toStrictEqual([
+    1,
+    { text: 'nixie has 1 thing for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+  ]);
+});
+
 test('it still alerts for a card whose alert waits for a busy push service when another card goes', async () => {
   const ctx = await startNotificationsHost();
 
@@ -580,21 +748,7 @@ test('it sends a push at the next start when nixie stops between the notice and 
   await ctx.turnOn('phone', phone);
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(29);
-
-  const stopping: Promise<void>[] = [];
-  const asked = { count: 0 };
-
-  // The round asks once to look and once more in the write that decides.
-  ctx.world.onShownRead = () => {
-    asked.count += 1;
-
-    if (asked.count === 2) {
-      stopping.push(ctx.stop());
-    }
-  };
-
-  await ctx.pass(1);
-  await Promise.all(stopping);
+  await ctx.stopWhenDecided();
 
   const posted = ctx.posted.length;
 

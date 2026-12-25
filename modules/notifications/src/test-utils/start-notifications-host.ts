@@ -7,6 +7,7 @@ import type { CallPorts, Ring, WaitingItem } from '../types.ts';
 import { createTestBrowser } from './create-test-browser.ts';
 
 export const PUSH_ORIGIN = 'https://push.example.test';
+export const OTHER_PUSH_ORIGIN = 'https://other-push.example.test';
 export const NIXIE_ORIGIN = 'https://nixie.example.org';
 const START_MS = Date.parse('2031-03-05T12:00:00Z');
 
@@ -26,6 +27,7 @@ interface World {
   beds: WaitingItem[];
   paths: WaitingItem[];
   nextAtMs: number | null;
+  isSourceBroken: boolean;
   shownAtMs: number | null;
   readonly endedSessions: Set<string>;
   readonly lockedSessions: Set<string>;
@@ -59,6 +61,7 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
     beds: [],
     paths: [],
     nextAtMs: null,
+    isSourceBroken: false,
     shownAtMs: null,
     endedSessions: new Set(),
     lockedSessions: new Set(),
@@ -81,7 +84,10 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
 
   const buildSource = (name: 'beds' | 'paths') => ({
     wakesOn: ['garden.bed'],
-    read: () => Promise.resolve({ items: world[name], nextAtMs: world.nextAtMs }),
+    read: () =>
+      world.isSourceBroken
+        ? Promise.reject(new Error('the garden gate is stuck'))
+        : Promise.resolve({ items: world[name], nextAtMs: world.nextAtMs }),
   });
 
   const createParts = () => ({
@@ -189,12 +195,30 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
     crash: () => startNext('crash'),
     restart: () => startNext('restart'),
 
-    // Ends the host as a stop with no time to spare does, until the test calls restart.
-    stop: async () => {
-      await running.host.host.stop({ graceMs: 0 });
+    // Passes the second in which a round decides on a notice, and stops nixie before its pushes go. A
+    // round asks once to look, and once more in the write that decides.
+    stopWhenDecided: async () => {
+      const stopping: Promise<unknown>[] = [];
+      const asked = { count: 0 };
+
+      world.onShownRead = () => {
+        asked.count += 1;
+
+        if (asked.count === 2) {
+          stopping.push(running.host.host.stop({ graceMs: 0 }));
+        }
+      };
+
+      running.host.clock.advance(1000);
+
+      await waitForQuiet();
+
+      await Promise.all(stopping);
+
+      world.onShownRead = () => {};
     },
     actAs,
-    createBrowser: () => createTestBrowser(PUSH_ORIGIN),
+    createBrowser: (pushOrigin = PUSH_ORIGIN) => createTestBrowser(pushOrigin),
     turnOn: (sessionID: string, browser: TestBrowser) =>
       actAs(sessionID, 'notifications.turn-on', browser.registration),
     read: async (sessionID: string | null) => {

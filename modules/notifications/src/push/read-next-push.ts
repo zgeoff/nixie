@@ -1,8 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
+import { parseCovers } from '../state/parse-notification-event.ts';
 import { readBrowser } from '../state/read-browser.ts';
 import { readKeys } from '../state/read-keys.ts';
 import { readNotice } from '../state/read-notice.ts';
@@ -14,6 +16,7 @@ import type {
   NotificationsOptions,
   NotificationsScope,
   PushPayload,
+  WaitingItem,
 } from '../types.ts';
 import { buildCountPayload } from './build-count-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
@@ -150,24 +153,31 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     return { kind: 'nothing' };
   }
 
-  const read = await readSources(tx.wired, parts.options.sources);
+  const items = await readItems(tx, parts.options);
 
-  const count = read.items.length;
+  // The worker reads the same sources, says that one throws, and tells you once it answers.
+  if (items === null) {
+    return { kind: 'held' };
+  }
+
+  const count = items.length;
   const isLoud = parts.notice.level === 'alert';
 
-  if (isLoud && count === 0) {
+  // Counted without this notice, which another browser may have got already.
+  const before = await readToldCount(tx, parts.notice.seq);
+
+  const isCountTold = before.toldCount > 0;
+
+  if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
     return { kind: 'nothing' };
   }
 
   const hold = await readHoldFacts(tx, parts.options);
 
-  // Counted without this notice, which another browser may have got already.
-  const toldCount = await readToldCount(tx, parts.notice.seq);
-
   const holdUntilMs = pickHoldUntilMs(hold, {
     level: parts.notice.level,
-    isUrgent: parts.notice.is_urgent === 1,
-    isCountTold: toldCount > 0,
+    isUrgent: hasUrgentBrought(items, parseCovers(parts.notice.covers)),
+    isCountTold,
   });
 
   if (holdUntilMs !== null) {
@@ -185,4 +195,17 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     toldCount: count,
     timeToLiveSeconds: KEPT_FOR_SECONDS,
   };
+}
+
+async function readItems(
+  tx: ReadTx<NotificationsScope>,
+  options: NotificationsOptions,
+): Promise<readonly WaitingItem[] | null> {
+  try {
+    const read = await readSources(tx.wired, options.sources);
+
+    return read.items;
+  } catch {
+    return null;
+  }
 }

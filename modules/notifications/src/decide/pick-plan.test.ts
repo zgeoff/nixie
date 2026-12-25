@@ -35,6 +35,11 @@ test.each([
     level: 'silent',
   },
   {
+    title: 'silently replaces a count that one browser may show otherwise, though it is the same',
+    facts: { covered: [COVERED_BED, COVERED_PATH], toldCount: 1, isToldSure: false },
+    level: 'silent',
+  },
+  {
     title: 'silently replaces the count while a page is on screen',
     facts: { covered: [COVERED_BED, COVERED_PATH], toldCount: 2, shownAtMs: 99_000 },
     level: 'silent',

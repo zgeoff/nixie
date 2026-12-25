@@ -49,10 +49,7 @@ export function createNotifier(kit: NotificationsKit, options: NotificationsOpti
       }
 
       return {
-        nextAtMs: pickEarliest([
-          decided.nextAtMs,
-          decided.plan.kind === 'wait' ? decided.plan.untilMs : null,
-        ]),
+        nextAtMs: pickEarliest([decided.nextAtMs, pickPlanTime(decided)]),
       };
     },
   };
@@ -148,6 +145,7 @@ function isUnderWay(result: ActionResult): boolean {
 interface PlanRead {
   readonly plan: Plan;
   readonly state: TellState;
+  readonly nowMs: number;
 
   // When a source's answer changes with no event, or null.
   readonly nextAtMs: number | null;
@@ -161,7 +159,7 @@ async function readPlan(
   const state = await readTellState(tx);
 
   if (state.browserIDs.length === 0) {
-    return { plan: { kind: 'nothing-due' }, state, nextAtMs: null };
+    return { plan: { kind: 'nothing-due' }, state, nowMs: tx.nowMs, nextAtMs: null };
   }
 
   const read = await readSources(tx.wired, options.sources);
@@ -176,6 +174,7 @@ async function readPlan(
       batchMs: options.batchSeconds * 1000,
     }),
     state,
+    nowMs: tx.nowMs,
     nextAtMs: read.nextAtMs,
   };
 }
@@ -231,4 +230,13 @@ function pickEarliest(times: readonly (number | null)[]): number | null {
   const known = times.filter((time) => time !== null);
 
   return known.length === 0 ? null : Math.min(...known);
+}
+
+// A round that drops a held alert looks again at once, because your browsers may still show a count.
+function pickPlanTime(read: PlanRead): number | null {
+  return match(read.plan)
+    .with({ kind: 'nothing-due' }, { kind: 'notify' }, () => null)
+    .with({ kind: 'drop-held' }, () => read.nowMs)
+    .with({ kind: 'wait' }, (wait) => wait.untilMs)
+    .exhaustive();
 }

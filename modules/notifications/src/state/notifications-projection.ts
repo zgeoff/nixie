@@ -1,4 +1,5 @@
 import type { Projection } from '@heynixie/kernel';
+import { sql } from 'kysely';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { BROWSER_SUBJECT_TYPE } from '../constants.ts';
@@ -75,6 +76,7 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
 
           // Before the first browser is on, no browser shows a count.
           told_count: decided.clear.browserIDs.length === 0 ? 0 : null,
+          is_told_sure: 1,
           is_alert_held: null,
           covers: JSON.stringify(decided.clear.covers),
           link: null,
@@ -104,6 +106,7 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           is_urgent: 1,
           count: 0,
           told_count: null,
+          is_told_sure: 1,
           is_alert_held: null,
           covers: '[]',
           link: ring.clear.link,
@@ -123,10 +126,17 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .where('browser_id', '=', pushed.clear.browserID)
         .execute();
 
-      if (pushed.clear.toldCount !== null) {
+      const count = pushed.clear.toldCount;
+
+      if (count !== null) {
+        const mayBeOther = pushed.clear.outcome === 'failed' ? 1 : 0;
+
         await db
           .updateTable('notifications_notices')
-          .set({ told_count: pushed.clear.toldCount })
+          .set({
+            told_count: sql`max(coalesce(told_count, ${count}), ${count})`,
+            is_told_sure: sql`case when ${mayBeOther} = 1 or coalesce(told_count, ${count}) <> ${count} then 0 else is_told_sure end`,
+          })
           .where('notice_id', '=', subjectID)
           .execute();
       }

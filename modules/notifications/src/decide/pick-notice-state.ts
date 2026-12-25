@@ -5,6 +5,9 @@ export interface ToldNotice {
   readonly covers: readonly CoveredItem[];
   readonly pushes: readonly PushState[];
 
+  // A browser got its count, or may have.
+  readonly isTold: boolean;
+
   // Whether a round said since that an alert is held, or that none is any more. null: neither.
   readonly isAlertHeld: boolean | null;
 }
@@ -41,11 +44,8 @@ export function pickNoticeState(notice: ToldNotice | null): NoticeState {
   }
 
   const isAlert = notice.level === 'alert';
-  const isPending = notice.pushes.includes('asked') && !notice.pushes.includes('sent');
-
-  const isMissed =
-    notice.pushes.includes('held') &&
-    !notice.pushes.some((state) => state === 'sent' || state === 'asked');
+  const isPending = !notice.isTold && notice.pushes.includes('asked');
+  const isMissed = !notice.isTold && !isPending && notice.pushes.includes('held');
 
   return {
     covered: isMissed ? notice.covers.filter((item) => !item.isNew) : notice.covers,
