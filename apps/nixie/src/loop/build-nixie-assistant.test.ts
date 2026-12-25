@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
@@ -19,9 +19,9 @@ import { NIXIE_VERSION } from '../nixie-version.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
@@ -332,7 +332,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     restart: async (model: NixieModelDeps = testHost.model) => {
       await nixie.stop({ graceMs: 0 });
 
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         {
           dataPath: join(testHost.folder, 'nixie.db'),
           rootKeyPath: join(testHost.folder, 'root.key'),
@@ -348,7 +348,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      testHost.replaceHost(started.nixie);
 
       nixie = started.nixie;
     },
