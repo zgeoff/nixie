@@ -110,4 +110,5 @@ Read the short ID of each file with
   why in the `scripted-model.refused` record.
 - With `browser click`, you can check that the download started with no error on the page.
   `bun verify` can't open the downloaded file, so say so in `--not-reached`.
-- The web client has no way to attach a file to a message, so use `action send-upload`.
+- Press "Photos" in the conversation to attach an invented picture. Press "Recording" to attach an
+  invented recording, as the [recordings map](feature-recordings.md) says.

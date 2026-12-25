@@ -123,6 +123,9 @@ test.skipIf(isResticMissing)(
     // The set that the start stages, so that the forget replaces it.
     await ctx.waitForSet('000000000001');
 
+    // nixie takes a recording only while it can listen to one.
+    await client.act('recordings.connect', { key: 'pear-pear-pear-pear' });
+
     const rain = buildWAVBytes(1);
 
     const uploaded = await client.uploadFile(new File([rain], 'rain.wav', { type: 'audio/wav' }));

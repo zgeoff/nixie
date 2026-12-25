@@ -8,6 +8,7 @@ import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildRecordingReplies } from './build-recording-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
@@ -76,6 +77,7 @@ export function buildScriptedReplies(
       ...backup,
       ...codeRun,
       ...buildWebReplies(reply),
+      ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
       ...calls,
       ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
       ...serverTool,
@@ -120,7 +122,7 @@ function pickMatch(
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -134,6 +136,9 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {
   return [
     ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
+    ...(task.askRecording === undefined
+      ? []
+      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
     { text: task.reply, when: isTaskTurn },
   ];
 }

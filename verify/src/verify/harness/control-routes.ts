@@ -13,6 +13,13 @@ const listedTaskSchema = z.strictObject({
   records: z.array(z.string()),
 });
 
+const recordingQuestionSchema = z.strictObject({
+  question: z.string().min(1),
+  fileID: z.string().min(1).optional(),
+  from: z.string().min(1).optional(),
+  to: z.string().min(1).optional(),
+});
+
 const startedTaskSchema = z.strictObject({
   name: z.string().min(1),
   brief: z.string().min(1),
@@ -20,6 +27,9 @@ const startedTaskSchema = z.strictObject({
 
   // a memory the task saves in its first turn, before its reply
   memory: z.string().min(1).optional(),
+
+  // a question the task asks about a recording in its first turn, before its reply
+  askRecording: recordingQuestionSchema.optional(),
 
   // 'none' leaves the user's persona out of what the task reads
   persona: z.enum(['default', 'none']).optional(),
@@ -72,6 +82,15 @@ const storedBackupSchema = z.strictObject({
 // 100 years, which keeps the due time a date that JavaScript can write
 const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
+
+const heardQuestionSchema = z.strictObject({
+  model: z.string(),
+  prompt: z.string(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  bytes: z.int().nonnegative(),
+});
+
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
 const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
@@ -265,6 +284,10 @@ export const controlRoutes = {
       // the pages the model then fetches, in order; lastPage names the page of the fetch before
       webFetches: z.array(webFetchSchema).min(1).optional(),
 
+      // a question the model asks about a recording before its reply; absent, the ID is that of the
+      // last file the model was shown
+      askRecording: recordingQuestionSchema.optional(),
+
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
@@ -369,6 +392,20 @@ export const controlRoutes = {
     // absent, the state stays as it is
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
     output: z.strictObject({ url: z.string(), key: z.string(), state: toolServerStateSchema }),
+  },
+  answerRecording: {
+    path: '/control/answer-recording',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ text: z.string() }),
+  },
+  listenerReceived: {
+    path: '/control/listener-received',
+    input: z.strictObject({}),
+
+    // each question that reached the stand-in for the listener, oldest first
+    output: z.strictObject({
+      questions: z.array(heardQuestionSchema),
+    }),
   },
   modelReceived: {
     path: '/control/model-received',

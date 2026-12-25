@@ -54,6 +54,14 @@ export function serveControl(
       [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
       [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),
       [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
+      [routes.answerRecording.path]: makeRouteHandler(
+        routes.answerRecording,
+        handlers.answerRecording,
+      ),
+      [routes.listenerReceived.path]: makeRouteHandler(
+        routes.listenerReceived,
+        handlers.listenerReceived,
+      ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

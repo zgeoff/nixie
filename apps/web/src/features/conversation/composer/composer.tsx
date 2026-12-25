@@ -11,6 +11,7 @@ import { readPicture as readInBrowser } from './read-picture.ts';
 import { toComposedMessage } from './to-composed-message.ts';
 import type { ComposedMessage, Draft } from './types.ts';
 import { usePendingInput } from './use-pending-input.ts';
+import { VoiceTypingControl } from './voice-typing-control.tsx';
 
 export interface ComposerProps {
   readonly draft: Draft;
@@ -29,6 +30,15 @@ export interface ComposerProps {
 
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 const inputRow = css({ alignItems: 'flex-end', display: 'flex', gap: '2' });
+
+const belowRow = css({
+  alignItems: 'center',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+  justifyContent: 'space-between',
+});
+
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
 
 const messageBox = css({
@@ -154,7 +164,10 @@ export function Composer(props: ComposerProps): ReactNode {
           Send
         </button>
       </div>
-      <FilePickers canListen={props.canListen} onPick={startAttach} />
+      <div className={belowRow}>
+        <FilePickers canListen={props.canListen} onPick={startAttach} />
+        <VoiceTypingControl />
+      </div>
     </form>
   );
 }

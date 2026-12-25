@@ -5871,6 +5871,100 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. isCutOff is true when the answer stops before its end.
+    // effects: recordings.ask
+    readonly 'recordings.ask': {
+      readonly input: {
+        // field: file
+        readonly fileID: string;
+        readonly question: string;
+        readonly from?: string;
+        readonly to?: string;
+      };
+      readonly output: {
+        // field: outside-text
+        readonly answer: string;
+        readonly isCutOff: boolean;
+        readonly durationMs: number;
+        readonly mediaType: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-connected';
+          }
+        | {
+            readonly kind: 'no-file';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'too-long';
+          }
+        | {
+            readonly kind: 'outside-file';
+            readonly durationMs: number;
+          }
+        | {
+            readonly kind: 'to-before-from';
+          }
+        | {
+            readonly kind: 'no-room';
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string | null;
+            readonly today: string;
+          };
+    };
+
+    // Changes the model that listens to recordings, or what it costs.
+    // effects: recordings.change
+    readonly 'recordings.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly dollarsPerSecond?: number;
+        readonly dollarsPerQuestion?: number;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'price-too-low';
+        readonly least: number;
+      };
+    };
+
+    // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.
+    // effects: recordings.connect
+    readonly 'recordings.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Erases your key for Gemini. nixie then takes no more recordings.
+    // effects: recordings.disconnect
+    readonly 'recordings.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Tells whether nixie can listen to recordings, with which model, and at what price.
+    // effects: recordings.read
+    readonly 'recordings.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly listener: string;
+        readonly origin: string;
+        readonly model: string;
+        readonly dollarsPerSecond: number;
+        readonly dollarsPerQuestion: number;
+        readonly leastDollarsPerQuestion: number;
+      };
+      readonly refusal: never;
+    };
+
     // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {

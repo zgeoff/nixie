@@ -668,3 +668,26 @@ test('it reflects on the moment at the version it read', () => {
     'Added.',
   ]);
 });
+
+test('it searches for the listening tool, then asks about the last file that the request names', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = {
+    messages: [
+      { role: 'user', content: 'the picture fle_a1b2' },
+      { role: 'user', content: [{ type: 'text', text: 'the recording fle_c3d4, 0:12 long' }] },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'recordings_ask', limit: 1 } },
+    {
+      name: 'recordings_ask',
+      input: { fileID: 'fle_c3d4', question: 'What drips?', from: '0:05', to: '0:12' },
+    },
+    'A tap drips.',
+  ]);
+});

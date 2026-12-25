@@ -1,5 +1,5 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
-export { conversationModule } from '../features/conversation/conversation-module.tsx';
+export { buildConversationModule } from '../features/conversation/build-conversation-module.tsx';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
 export { healthModule } from '../features/health/health-module.ts';
@@ -11,6 +11,8 @@ export { momentsModule } from '../features/moments/moments-module.tsx';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
 export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { placesModule } from '../features/places/places-module.ts';
+export { recordingsModule } from '../features/recordings/recordings-module.ts';
+export { useTakesRecordings } from '../features/recordings/use-takes-recordings.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { skillsModule } from '../features/skills/skills-module.tsx';

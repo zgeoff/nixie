@@ -462,6 +462,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_propose',
     'web_fetch',
     'web_search',
+    'recordings_ask',
     'files_look',
   ]);
 });
@@ -589,6 +590,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'mcp.list-servers',
       'web.fetch',
       'web.search',
+      'recordings.ask',
       'conversation.forget',
       'instructions.list',
       'instructions.read',
@@ -661,6 +663,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'agent.read-results',
       'web.fetch',
       'web.search',
+      'recordings.ask',
       'files.look',
       'what mcp brings',
     ],

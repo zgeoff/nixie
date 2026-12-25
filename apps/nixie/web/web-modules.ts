@@ -1,7 +1,7 @@
 import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
-  conversationModule,
+  buildConversationModule,
   devicesModule,
   filesModule,
   healthModule,
@@ -13,18 +13,20 @@ import {
   notebookModule,
   notificationsModule,
   placesModule,
+  recordingsModule,
   remindersModule,
   rulesModule,
   skillsModule,
   spendingModule,
   tasksModule,
+  useTakesRecordings,
   vaultModule,
   webSearchModule,
 } from '@heynixie/web/modules';
 
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule[] = [
-  conversationModule,
+  buildConversationModule({ useTakesRecordings }),
   devicesModule,
   filesModule,
   notebookModule,
@@ -41,6 +43,7 @@ export const webModules: readonly WebModule[] = [
   spendingModule,
   notificationsModule,
   webSearchModule,
+  recordingsModule,
   vaultModule,
   backupsModule,
   healthModule,

@@ -1676,7 +1676,7 @@ test('#convertV1Rules lists a deny on send as matching nothing, since no install
   });
 });
 
-test('#convertV1Rules turns a deny on fetch into one on the page fetch and the web search', () => {
+test('#convertV1Rules turns a deny on fetch into one on the page fetch, the web search and questions about a recording', () => {
   const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
 
   const conversion = convertV1Rules(source, {
@@ -1697,7 +1697,7 @@ test('#convertV1Rules turns a deny on fetch into one on the page fetch and the w
         name: 'no-web',
         ruling: 'deny',
         actors: ['assistant'],
-        effects: ['web.fetch', 'web.search'],
+        effects: ['web.fetch', 'web.search', 'recordings.ask'],
       },
     },
   ]);
@@ -1717,7 +1717,7 @@ test('it knows the v1 effects of every v1 tool whose work an installed operation
   expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
 });
 
-test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
+test("it maps v1's note history and listening tools, by their v1 names and their SDK names, to the task tools of this release", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
     buildListedNixie().built.assistant.listTaskTools(),
@@ -1726,7 +1726,12 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   expect({
     v1Name: renames['notebook.read_history'],
     sdkName: renames['notebook_read_history'],
-  }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
+    listening: [renames['audio.listen'], renames['audio_listen']],
+  }).toStrictEqual({
+    v1Name: 'notebook_versions',
+    sdkName: 'notebook_versions',
+    listening: ['recordings_ask', 'recordings_ask'],
+  });
 });
 
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
@@ -1855,6 +1860,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'places.lift-block',
     'places.mark',
     'places.rename',
+    'recordings.change',
+    'recordings.connect',
+    'recordings.disconnect',
+    'recordings.read',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',

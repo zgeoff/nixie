@@ -40,6 +40,17 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/listener-gemini": {
+      "name": "@heynixie/listener-gemini",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/local-server": {
       "name": "@heynixie/local-server",
       "version": "0.0.0",
@@ -219,6 +230,7 @@
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/listener-gemini": "workspace:*",
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -232,6 +244,7 @@
         "@heynixie/page-reader": "workspace:*",
         "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
+        "@heynixie/recordings": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -1044,6 +1057,23 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/recordings": {
+      "name": "@heynixie/recordings",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/reminders": {
       "name": "@heynixie/reminders",
       "version": "0.0.0",
@@ -1363,6 +1393,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/listener-gemini": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
@@ -1651,6 +1682,8 @@
 
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
 
+    "@heynixie/listener-gemini": ["@heynixie/listener-gemini@workspace:adapters/listener-gemini"],
+
     "@heynixie/local-server": ["@heynixie/local-server@workspace:adapters/local-server"],
 
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
@@ -1682,6 +1715,8 @@
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
 
     "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@workspace:deploy/pulumi-k8s"],
+
+    "@heynixie/recordings": ["@heynixie/recordings@workspace:modules/recordings"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 

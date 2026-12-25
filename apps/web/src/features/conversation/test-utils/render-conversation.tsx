@@ -5,7 +5,7 @@ import type { StubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
 import type { LiveEvent, WireEvent } from '../../../system/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
-import { conversationModule } from '../conversation-module.tsx';
+import { buildConversationModule } from '../build-conversation-module.tsx';
 import { Conversation } from '../conversation.tsx';
 import { OutboxProvider } from '../outbox-provider.tsx';
 
@@ -27,7 +27,10 @@ export function renderConversation(stub: StubNixie, options: RenderConversationO
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule, ...(options.modules ?? [])],
+      modules: [
+        buildConversationModule({ useTakesRecordings: () => false }),
+        ...(options.modules ?? []),
+      ],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );
