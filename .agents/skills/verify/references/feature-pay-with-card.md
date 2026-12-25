@@ -63,19 +63,46 @@ a rate for the euro alone. A card waits, though "Reef card" is unlocked and a st
 payments. Read `https://tide-shop.example/charges` before and after you reject it, and check that
 the count is the same.
 
+For a page that shows no total, use `https://tide-shop.example/checkout?way=no-total`. A card waits,
+and says "no total found".
+
 For a locked card, set up locks and lock "Reef card" as the
 [locked-secrets map](feature-locked-secrets.md) says. Queue the payment, and a reply for the turn
 after your answer. Then approve the card, whose button is "Pay", with the passkey.
 
-Drive the unconfirmed payment last. Queue the same reply with the address
+For a total that changes after you approved, pay with the locked card at
+`https://tide-shop.example/checkout?way=changing`. Press "Pay" once the page has been open for 30
+seconds, when its total turns to 9.00 EUR. The model hears that nothing was charged.
+
+To cancel, queue the payment with `"repeats":"yearly"` in its input, and read the purchase's short
+ID in what the model received. Then queue
+`--tool-calls '{"calls":[{"name":"wallet_cancel","input":{"purchaseID":"<purchase>"}}]}'`, and check
+`cancelled_at_ms` in `wallet_purchases`.
+
+To forget, stay on the conversation after a payment, open "wallet_pay" in its group of tools, and
+press "Forget", then "Forget for good". "Wallet" then lists the purchase as "Something you forgot",
+with its amounts.
+
+For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
+money and asks for a card again, so the payment ends as unconfirmed.
+
+Drive the payment that nixie's end cuts off last. Queue the same reply with the address
 `https://tide-shop.example/checkout?way=silent`, where the shop takes the payment and never answers.
-The payment ends as unconfirmed. To see that nixie doesn't try it again, have the assistant open
-`https://tide-shop.example/charges`, where the shop says how often it was paid. Then queue the first
-payment again: a card waits, because an equal payment is unconfirmed. Reject it, and read the page
-of the shop once more. Open "Wallet", and press "Never charged".
+Once the log holds `wallet.payment-started`, wait 5 seconds and end nixie with `kill -9`, as the
+[sign-in map](feature-sign-in.md) says. The harness starts it again, and the payment is unconfirmed.
+Without the kill, nixie waits for 6 minutes before it calls the payment unconfirmed.
+
+To see that nixie doesn't try it again, have the assistant open `https://tide-shop.example/charges`,
+where the shop says how often it was paid. Then queue the first payment again: a card waits, because
+an equal payment is unconfirmed. Reject it, and read the page of the shop once more. Open "Wallet",
+and press "Never charged".
 
 ## Gotchas
 
+- "Pay" on a card that waits takes a passkey tap, or one from the last 10 minutes. With no passkey
+  yet, press "Add a passkey" in the sheet that opens.
+- The computer holds 5 tabs, and `browser_open` takes a new one each time. Close some with
+  `browser_close` and their `tabID`, such as `t1`, before a sixth payment.
 - After an unconfirmed payment of 8.00 EUR, nixie asks before each later one, until you mark the
   unconfirmed one as never charged.
 - The receipt shows a locked card's number to the model, because nixie can't open the value to cut
