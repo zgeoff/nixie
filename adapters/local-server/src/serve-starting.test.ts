@@ -43,6 +43,7 @@ function setupTest() {
   writeFileSync(join(webDir, 'assets', 'app-4f2a.js'), 'console.log("client")');
   writeFileSync(join(webDir, 'icons', 'icon-192.png'), 'png');
   writeFileSync(join(webDir, 'manifest.webmanifest'), '{"name":"nixie"}');
+  writeFileSync(join(webDir, 'service-worker.js'), 'console.log("worker")');
   writeFileSync(join(webDir, 'notes.txt'), 'not part of the client');
   writeFileSync(join(folder, 'secret.txt'), 'outside the web folder');
 
@@ -315,6 +316,11 @@ test.each([
     'the web app manifest, which a browser keeps for an hour',
     '/manifest.webmanifest',
     { body: '{"name":"nixie"}', cache: 'public, max-age=3600', policy: null, frame: null },
+  ],
+  [
+    'the service worker, which a browser asks for each time',
+    '/service-worker.js',
+    { body: 'console.log("worker")', cache: 'no-cache', policy: null, frame: null },
   ],
   [
     'an app icon, which a browser keeps for an hour',

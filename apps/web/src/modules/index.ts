@@ -7,6 +7,7 @@ export { instructionsModule } from '../features/instructions/instructions-module
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';
+export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { placesModule } from '../features/places/places-module.ts';
 export { recordingsModule } from '../features/recordings/recordings-module.ts';
 export { useCanListen } from '../features/recordings/use-can-listen.ts';
