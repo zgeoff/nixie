@@ -167,7 +167,7 @@ connecting is your own act.
   words.
 - `no-file` is for a file that goes after that, while the question waits for a card.
 - `unreadable` is for a sound file whose length nixie can't read, such as one that a feature saved.
-  nixie can't tell whether it is over 20 minutes.
+  Without the length, nixie can't hold the limit of 20 minutes, or check `from` and `to`.
 - A card appears only when one of your rules asks. `check` runs again after you approve, so a file
   forgotten meanwhile still refuses.
 - nixie never refuses a question because of what it costs. `apply` records the cost with
@@ -291,9 +291,10 @@ model listens, that it has no memory of earlier questions, and that its times ar
 
 ### What comes across from v1
 
-Your rules about the listening tool come across. A budget for it stays behind, and the import's
-report says that it was dropped. So do the key, the model and the prices, so you paste the key
-again.
+The recordings in your old messages come across with the length that v1 kept, so the assistant can
+ask about them. Your rules about the listening tool come across too. A budget for it stays behind,
+and the import's report says that it was dropped. So do the key, the model and the prices, so you
+paste the key again.
 
 ### When something arrives in the middle
 
