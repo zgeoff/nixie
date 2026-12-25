@@ -64,7 +64,14 @@ export function buildTestRules(
 
       const names = deps.readNames(tx.wired);
       const issues = collectRuleIssues(input.draft.body, names);
-      const draft = { rule: input.draft.rule ?? null, body: input.draft.body };
+
+      // a draft reads as the rule that you would save
+      const draft = {
+        rule: input.draft.rule ?? null,
+        body: input.draft.body,
+        writerID: consent.you,
+      };
+
       const drafted = collectDraftRules(stored, draft, tx.nowMs);
 
       if (drafted === null) {
@@ -101,17 +108,17 @@ export function buildTestRules(
 
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
-      const always =
-        action.actorID === consent.you
-          ? null
-          : pickAlwaysAsk(consent, { ...action, widensAccess: tested.widensAccess });
-
       const decide = (inForce: readonly StoredRule[]): RulesRuling => {
         const ruled = pickUnaskedRuling(
           consent,
           action,
           pickRuling(inForce, action, () => ({ condition })),
         );
+
+        const always =
+          action.actorID === consent.you
+            ? null
+            : pickAlwaysAsk(consent, { ...action, widensAccess: tested.widensAccess }, ruled);
 
         return always === null || ruled.kind === 'deny'
           ? ruled

@@ -1,24 +1,24 @@
 import { useState } from 'react';
-import { parseDismissedKeys } from './parse-dismissed-keys.ts';
+import { parseDismissedIDs } from './parse-dismissed-ids.ts';
 
 const STORAGE_KEY = 'nixie.dismissed-cards';
 
 export interface DismissedCards {
-  readonly keys: ReadonlySet<string>;
-  readonly dismiss: (key: string) => void;
+  readonly ids: ReadonlySet<string>;
+  readonly dismiss: (questionID: string) => void;
 }
 
 // The cards you dismissed in this tab. A reload keeps them, and nixie never hears of them, because each
 // still waits in Approvals.
 export function useDismissedCards(): DismissedCards {
-  const [keys, setKeys] = useState<ReadonlySet<string>>(readKeys);
+  const [ids, setIDs] = useState<ReadonlySet<string>>(readIDs);
 
   return {
-    keys,
-    dismiss: (key) => {
-      const next = new Set([...keys, key]);
+    ids,
+    dismiss: (questionID) => {
+      const next = new Set([...ids, questionID]);
 
-      setKeys(next);
+      setIDs(next);
 
       try {
         globalThis.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
@@ -29,9 +29,9 @@ export function useDismissedCards(): DismissedCards {
   };
 }
 
-function readKeys(): ReadonlySet<string> {
+function readIDs(): ReadonlySet<string> {
   try {
-    return parseDismissedKeys(globalThis.sessionStorage.getItem(STORAGE_KEY));
+    return parseDismissedIDs(globalThis.sessionStorage.getItem(STORAGE_KEY));
   } catch {
     return new Set();
   }

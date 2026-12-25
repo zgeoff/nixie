@@ -26,9 +26,6 @@ const listedRuleSchema = z.object({
   // null when the rule can't be read
   words: ruleWordsSchema.nullable(),
 
-  // null when it never decided an action
-  lastDecidedAtMs: z.int().nullable(),
-
   // the short ID of the mandate that holds the rule, or null
   mandateID: z.string().nullable(),
 });
@@ -44,6 +41,17 @@ const ruleVersionSchema = z.object({
 
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
+
+export const laterTimesSchema = z.object({
+  afterMinutes: z.int().min(1),
+
+  // on a 24-hour clock, such as 18:00
+  eveningAt: z.string(),
+  morningAt: z.string(),
+});
+
+export type LaterTimes = Readonly<z.output<typeof laterTimesSchema>>;
+
 const baseSchema = z.int().describe('The version of the rule that you read.');
 
 // A change as the code reads it, which holds exactly the fields that its kind takes.

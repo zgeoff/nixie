@@ -6,6 +6,8 @@ export {
   type BackupAnswer,
   type ExportAnswer,
   type HealthAnswer,
+  type HostAction,
+  type HostActionAnswer,
   type OperatorCode,
   type StageBackupAnswer,
 } from './host-contract.ts';

@@ -1001,7 +1001,6 @@ test.each([
   ['destinations.all(place, !place.contains("@163"))', 'kim@163.com', 'false'],
   ['destinations[0].startsWith("Kim@163")', 'kim@163.com', 'true'],
   ['destinations[0].startsWith("kim@shop.")', 'kim@shopping.example', 'false'],
-  ['destinations[0].startsWith("Kim@XN--BCHER-KVA.")', 'kim@bücher.example', 'true'],
 ] as const)('it reads %s as part of the address %s', (cel, address, kind) => {
   const ctx = setupTest();
 

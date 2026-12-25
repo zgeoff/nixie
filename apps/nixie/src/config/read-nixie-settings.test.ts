@@ -65,6 +65,53 @@ test('it reads every setting, typed, and leaves other variables out', () => {
   });
 });
 
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '5', 5],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '20', 20],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', '40', 40],
+  ['NIXIE_MANDATES_MAX_HOURS', '48', 48],
+  ['NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES', '90', 90],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '19:30', '19:30'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '07:15', '07:15'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '4', 4],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
+])('it reads the rules and approvals setting %s', (name, written, value) => {
+  expect(readNixieSettings({ [name]: written })).toStrictEqual({
+    kind: 'read',
+    settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
+  [
+    'NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES',
+    '43201',
+    'must be a whole number of minutes from 1 to 43200',
+  ],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '24:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '8:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '1.5', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '-1', 'must be a whole number of days from 1 to 36500'],
+  [
+    'NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE',
+    '36501',
+    'must be a whole number of days from 1 to 36500',
+  ],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', 'never', 'must be a whole number of days from 1 to 36500'],
+])('it refuses the rules and approvals setting %s set to %p', (name, value, message) => {
+  expect(readNixieSettings({ [name]: value })).toStrictEqual({
+    kind: 'refused',
+    lines: [`refused bad-setting: ${name} ${message}`],
+    settings: { NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
 test('it reads every section, with the default of each setting the deployment leaves out', () => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db' })).toStrictEqual({
     kind: 'read',

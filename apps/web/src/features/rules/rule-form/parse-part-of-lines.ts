@@ -2,22 +2,31 @@ import { parseLines } from './parse-lines.ts';
 import { splitFirstWord } from './split-first-word.ts';
 import type { RuleBody } from './types.ts';
 
-// What the action is part of: anything of a type, such as tasks.run, or one thing by its type and its
-// ID. null when a line holds an ID alone, because its type belongs to another feature.
-export function parsePartOfLines(text: string): Pick<RuleBody, 'cause' | 'subjects'> | null {
-  const lines = parseLines(text).map((line) => splitFirstWord(line));
+// What the action is part of: anything of a type, such as tasks.run, or one thing by its ID, with its
+// type before it unless it is the bare type. null for a line that says no type, when none is implied.
+export function parsePartOfLines(
+  text: string,
+  bareType: string | null,
+): Pick<RuleBody, 'cause' | 'subjects'> | null {
+  const cause: string[] = [];
+  const subjects: NonNullable<RuleBody['subjects']>[number][] = [];
 
-  if (lines.some((line) => !line.first.includes('.'))) {
-    return null;
+  for (const line of parseLines(text).map((written) => splitFirstWord(written))) {
+    const hasType = line.first.includes('.');
+
+    if (hasType && line.rest === '') {
+      cause.push(line.first);
+    } else if (hasType) {
+      subjects.push({ type: line.first, id: line.rest });
+    } else if (bareType !== null && line.rest === '') {
+      subjects.push({ type: bareType, id: line.first });
+    } else {
+      return null;
+    }
   }
 
-  const types = lines.filter((line) => line.rest === '');
-  const things = lines.filter((line) => line.rest !== '');
-
   return {
-    ...(types.length === 0 ? {} : { cause: types.map((line) => line.first) }),
-    ...(things.length === 0
-      ? {}
-      : { subjects: things.map((line) => ({ type: line.first, id: line.rest })) }),
+    ...(cause.length === 0 ? {} : { cause }),
+    ...(subjects.length === 0 ? {} : { subjects }),
   };
 }

@@ -15,6 +15,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
+import type { LaterTimes, SuggestOptions } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
@@ -147,7 +148,24 @@ export interface NixieHostDeps {
   readonly readerTokenDigests?: readonly string[];
 }
 
+// How nixie suggests rules, and how long mandates and cards last.
+export interface RuleSettings {
+  readonly suggest: SuggestOptions;
+
+  // the latest end of a mandate
+  readonly maxMandateHours: number;
+
+  // the times a card offers when you put it off
+  readonly laterTimes: LaterTimes;
+
+  // how many days a card waits for your answer, by what it asks about
+  readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
+}
+
 export interface NixiePlanOptions {
+  // Left out, each setting is at its default.
+  readonly ruleSettings?: RuleSettings;
+
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.
   readonly homeZone: string;

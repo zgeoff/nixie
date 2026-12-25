@@ -75,6 +75,27 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const count = buildSetting('must be a whole number from 1 to 1000', (value) =>
+  parseWholeNumber(value, 1, 1000),
+);
+
+const days = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
+  parseWholeNumber(value, 1, 36_500),
+);
+
+const hours = buildSetting('must be a whole number of hours from 1 to 8760', (value) =>
+  parseWholeNumber(value, 1, 8760),
+);
+
+// A card can be put off by 30 days at most.
+const laterMinutes = buildSetting('must be a whole number of minutes from 1 to 43200', (value) =>
+  parseWholeNumber(value, 1, 43_200),
+);
+
+const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00', (value) =>
+  /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(value) ? value : null,
+);
+
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
@@ -114,6 +135,17 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_PROPOSED_RULES_APPROVALS: count,
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: days,
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: days,
+  NIXIE_MANDATES_MAX_HOURS: hours,
+  NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
+  NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
+  NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: days,
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

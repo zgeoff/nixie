@@ -120,6 +120,9 @@ encoder and the quiet time after which the conversation wakes:
 | `NIXIE_LOG_LEVEL`            | the lowest level that is written                                                        | `info`                                                                                    |
 | `NIXIE_REQUEST_COPIES_DIR`   | the folder for copies of model requests, outside the files folder and the backup folder | nixie offers to keep none                                                                 |
 
+The [rules sketch](../features/rules.md#settings) lists the settings of suggested rules, mandates
+and cards.
+
 ## Constraints
 
 ### Settings

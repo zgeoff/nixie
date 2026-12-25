@@ -44,6 +44,9 @@ export interface StoredRule {
 
   // the log's place of the rule's last change of any kind, a restore included, for the latest-word check
   readonly changedSeq: number;
+
+  // the actor that last wrote, edited or restored it
+  readonly writerID: string;
   readonly body: RuleBody | null;
 }
 
