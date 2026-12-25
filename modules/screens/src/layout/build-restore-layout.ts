@@ -38,7 +38,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       return refuse({ kind: 'missing' });
     }
 
-    const sources = restored.manifests.flatMap((manifest) => manifest.sources ?? []);
+    const sources = restored.contents.flatMap((content) => content.manifest.sources ?? []);
     const secret = findSecretSource({ sources }, parts.options.scanText);
 
     return secret === null
@@ -48,7 +48,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      'Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.',
+      'Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.',
     input,
     output,
     refusal: restoreRefusal,
@@ -63,7 +63,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
       return {
         ...CHANGE_IMPACT,
-        contacts: listContacts(restored?.manifests ?? []),
+        contacts: listContacts((restored?.contents ?? []).map((content) => content.manifest)),
         uses: [
           { type: SCREEN_TYPE, id: given.screenID },
           { type: LAYOUT_TYPE, id: given.layoutID },
@@ -72,6 +72,9 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
     },
     describe: async (given, tx) => {
       const restored = await readRestoredLayout(tx, parts, given);
+
+      const contents = restored?.contents ?? [];
+
       const row = await readScreenRow(tx, { screenID: given.screenID });
 
       const screen =
@@ -81,11 +84,8 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
         sentence: `Put a saved layout on ${screen}`,
         fields: [
           { label: 'Layout', value: restored?.layout.name ?? '' },
-          ...[...(restored?.instances.values() ?? [])].map((instance) => ({
-            label: 'Shows',
-            value: instance.name,
-          })),
-          ...describeSources(restored?.manifests ?? []),
+          ...contents.map((content) => ({ label: 'Shows', value: content.instance.name })),
+          ...describeSources(contents.map((content) => content.manifest)),
         ],
       };
     },
@@ -99,12 +99,18 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       const restored = step.restored;
 
       const regions = restored.layout.grid.regions.map((region) => {
-        const instance = restored.instances.get(region.regionID);
+        const content = restored.regions.get(region.regionID);
 
         return {
           regionID: region.regionID,
-          instanceID: instance?.instanceID ?? null,
-          shownID: instance === undefined ? null : tx.newID(),
+          instanceID: content?.instance.instanceID ?? null,
+          shownID: content === undefined ? null : tx.newID(),
+          endsAtMs: content?.endsAtMs ?? null,
+          covered: (content?.covered ?? []).map((covered) => ({
+            instanceID: covered.instance.instanceID,
+            shownID: tx.newID(),
+            endsAtMs: covered.endsAtMs,
+          })),
         };
       });
 
@@ -118,7 +124,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
       const blank = new Set(
         restored.layout.instances
-          .filter((entry) => entry.instanceID !== null && !restored.instances.has(entry.regionID))
+          .filter((entry) => entry.instanceID !== null && !restored.regions.has(entry.regionID))
           .map((entry) => entry.regionID),
       );
 

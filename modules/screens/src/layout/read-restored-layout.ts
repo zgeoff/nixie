@@ -1,3 +1,4 @@
+import type { SavedRegion } from '../events/constants.ts';
 import { readInstances } from '../state/read-instances.ts';
 import type { Instance } from '../state/read-instances.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
@@ -6,12 +7,25 @@ import { readRevision } from '../widgets/read-revision.ts';
 import { readSavedLayouts } from './read-saved-layouts.ts';
 import type { SavedLayout } from './read-saved-layouts.ts';
 
+interface RestoredContent {
+  readonly instance: Instance;
+  readonly manifest: WidgetManifest;
+  readonly endsAtMs: number | null;
+}
+
+export interface RestoredRegion extends RestoredContent {
+  // what shows again once that has ended, the next one first
+  readonly covered: readonly RestoredContent[];
+}
+
 export interface RestoredLayout {
   readonly layout: SavedLayout;
 
-  // the instances that can still show, by the region they go in
-  readonly instances: ReadonlyMap<string, Instance>;
-  readonly manifests: readonly WidgetManifest[];
+  // what can still show, by the region it goes in
+  readonly regions: ReadonlyMap<string, RestoredRegion>;
+
+  // every page that can still show, the covered ones too
+  readonly contents: readonly RestoredContent[];
 }
 
 interface WantedLayout {
@@ -33,16 +47,40 @@ export async function readRestoredLayout(
     return null;
   }
 
-  const found = await readInstances(tx, {
-    instanceIDs: layout.instances.flatMap((entry) => entry.instanceID ?? []),
+  const regions = new Map<string, RestoredRegion>();
+
+  const contents: RestoredContent[] = [];
+
+  for (const saved of layout.instances) {
+    const [top] = await readContents(tx, parts, [saved]);
+
+    if (top !== undefined) {
+      const covered = await readContents(tx, parts, saved.covered);
+
+      regions.set(saved.regionID, { ...top, covered });
+      contents.push(top, ...covered);
+    }
+  }
+
+  return { layout, regions, contents };
+}
+
+// Leaves out what has ended, and what was retired or forgotten.
+async function readContents(
+  tx: ScreensRead,
+  parts: Pick<ScreensParts, 'versions'>,
+  saved: readonly Pick<SavedRegion, 'instanceID' | 'endsAtMs'>[],
+): Promise<readonly RestoredContent[]> {
+  const running = saved.filter((one) => one.endsAtMs === null || one.endsAtMs > tx.nowMs);
+
+  const instances = await readInstances(tx, {
+    instanceIDs: running.flatMap((one) => one.instanceID ?? []),
   });
 
-  const instances = new Map<string, Instance>();
+  const contents: RestoredContent[] = [];
 
-  const manifests: WidgetManifest[] = [];
-
-  for (const entry of layout.instances) {
-    const instance = found.find((one) => one.instanceID === entry.instanceID);
+  for (const one of running) {
+    const instance = instances.find((entry) => entry.instanceID === one.instanceID);
 
     const revision =
       instance === undefined || instance.isRetired
@@ -50,10 +88,9 @@ export async function readRestoredLayout(
         : await readRevision(tx, parts.versions, instance.widgetID, instance.revision);
 
     if (instance !== undefined && revision !== null && !revision.isRetired) {
-      instances.set(entry.regionID, instance);
-      manifests.push(revision.body.manifest);
+      contents.push({ instance, manifest: revision.body.manifest, endsAtMs: one.endsAtMs });
     }
   }
 
-  return { layout, instances, manifests };
+  return contents;
 }

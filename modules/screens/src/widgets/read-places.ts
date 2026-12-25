@@ -43,7 +43,11 @@ export async function readPlaces(
   for (const layout of layouts) {
     const screenID = layout.screenID;
     const words = `in the saved layout ${layout.name} of ${await readName(screenID)}`;
-    const ids = layout.instances.flatMap((entry) => entry.instanceID ?? []);
+
+    // One whose minutes ran out never comes back, so nothing waits for it.
+    const ids = layout.instances
+      .filter((entry) => entry.endsAtMs === null || entry.endsAtMs > tx.nowMs)
+      .flatMap((entry) => entry.instanceID ?? []);
 
     places.push(
       ...ids.map((instanceID) => ({ kind: 'layout' as const, instanceID, screenID, words })),

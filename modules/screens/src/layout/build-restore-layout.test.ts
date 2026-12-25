@@ -111,6 +111,74 @@ test('it replaces a layout that was saved under the same name', async () => {
   ]);
 });
 
+test('it leaves a region blank, and names it, when the minutes of what was saved there ran out', async () => {
+  const ctx = await setupTest();
+  const tides = await ctx.addWidget();
+
+  const screenID = ctx.deskTab.screenID;
+
+  await ctx.fillScreen(screenID, tides.instanceID);
+
+  await ctx.conversation.run('screens.place', {
+    screenID,
+    region: 'main',
+    instanceID: tides.instanceID,
+    minutes: 5,
+  });
+
+  const layoutID = await ctx.writeLayout('Morning');
+
+  await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
+  await ctx.deskTab.waitForScene((scene) => scene.layout === null);
+
+  ctx.advance(5 * 60_000);
+
+  const restored = await ctx.restore(layoutID);
+  const scene = await ctx.deskTab.waitForScene((one) => one.layout !== null);
+
+  expect([restored, scene.layout?.regions[0]?.page]).toStrictEqual([{ emptied: ['main'] }, null]);
+});
+
+test('it brings back a timed page for the rest of its minutes, then what the page covered', async () => {
+  const ctx = await setupTest();
+  const tides = await ctx.addWidget({ name: 'Tides' });
+  const moon = await ctx.addWidget({ name: 'Moon' });
+
+  const screenID = ctx.deskTab.screenID;
+
+  await ctx.fillScreen(screenID, tides.instanceID);
+
+  await ctx.conversation.run('screens.place', {
+    screenID,
+    region: 'main',
+    instanceID: moon.instanceID,
+    minutes: 5,
+    atEnd: 'previous',
+  });
+
+  const layoutID = await ctx.writeLayout('Morning');
+
+  await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
+  await ctx.deskTab.waitForScene((scene) => scene.layout === null);
+
+  ctx.advance(3 * 60_000);
+
+  await ctx.restore(layoutID);
+
+  const during = await ctx.deskTab.waitForScene((one) => one.layout !== null);
+
+  ctx.advance(2 * 60_000);
+
+  const after = await ctx.deskTab.waitForScene(
+    (one) => one.layout?.regions[0]?.page?.name !== 'Moon one',
+  );
+
+  expect([during, after].map((scene) => scene.layout?.regions[0]?.page?.name)).toStrictEqual([
+    'Moon one',
+    'Tides one',
+  ]);
+});
+
 test('it saves what shows once a timed page is over, and not that page', async () => {
   const ctx = await setupTest();
   const tides = await ctx.addWidget({ name: 'Tides' });
