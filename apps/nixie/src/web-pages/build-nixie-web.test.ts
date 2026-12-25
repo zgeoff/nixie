@@ -1,0 +1,356 @@
+import { expect, test } from 'bun:test';
+import { pickWebSettings } from '../start/pick-web-settings.ts';
+import { startWebJourney } from './test-utils/start-web-journey.ts';
+
+test('it searches, reads a page that it found, and follows a link of that page', async () => {
+  const ctx = await startWebJourney([
+    { toolUses: [{ name: 'web_search', input: { query: 'spring tides' } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L2' } }] },
+    { text: 'Low water is at noon.' },
+  ]);
+
+  ctx.found.hits = [
+    { title: 'Spring <strong>tides</strong>', url: ctx.toURL('tides.test/spring') },
+  ];
+
+  ctx.writePage(
+    'tides.test/spring',
+    `<title>Spring</title><article><p>High water at 6. <a href="${ctx.toURL('quay.test/neap')}">Neap tides</a></p></article>`,
+  );
+
+  ctx.writePage('quay.test/neap', '<article><p>Low water at noon&mdash;mostly.</p></article>');
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('When is low water?');
+
+  const hits = await ctx.waitForResult(2);
+  const first = await ctx.waitForResult(3);
+  const second = await ctx.waitForResult(4);
+
+  expect({ hits, first, second, requests: ctx.requests }).toStrictEqual({
+    hits: expect.stringContaining('Spring tides'),
+    first: expect.stringMatching(/High water at 6\. Neap tides \[L2 · quay\.test/u),
+    second: expect.stringContaining('Low water at noon—mostly.'),
+    requests: ['127.0.0.1/api/v1/search', 'tides.test/spring', 'quay.test/neap'],
+  });
+});
+
+test('it goes by the limits and the search address of the settings', async () => {
+  const ctx = await startWebJourney(
+    [
+      { toolUses: [{ name: 'web_search', input: { query: 'spring tides' } }] },
+      { toolUses: [{ name: 'web_search', input: { query: 'neap tides' } }] },
+      { text: 'I may search again tomorrow.' },
+    ],
+    pickWebSettings({
+      NIXIE_SEARCH_DAILY_CALL_CAP: 1,
+      NIXIE_SEARCH_API_URL: 'https://kagi.com/api/v2',
+    }),
+  );
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('When are the tides?');
+
+  const refused = await ctx.waitForResult(3);
+
+  expect({ refused, requests: ctx.requests }).toStrictEqual({
+    refused: expect.stringContaining('as many searches as it may today'),
+    requests: ['127.0.0.1/api/v2/search'],
+  });
+});
+
+test('it resolves the links of a page against the address where a redirect ended', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }] },
+    { text: 'Low water is at noon.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('quay.test/tables/spring'));
+  ctx.writePage('quay.test/tables/spring', '<article><p><a href="neap">Neap</a></p></article>');
+  ctx.writePage('quay.test/tables/neap', '<article><p>Low water at noon.</p></article>');
+
+  await ctx.ask('When is low water?');
+  await ctx.waitForResult(3);
+
+  expect(ctx.requests).toStrictEqual([
+    'tides.test/spring',
+    'quay.test/tables/spring',
+    'quay.test/tables/neap',
+  ]);
+});
+
+test('it never reaches a site that a rule denies, asked for or redirected to', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('quay.test/in') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I may not go there.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('QUAY.test/in'));
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'never the quay',
+      ruling: 'deny',
+      impact: { destinations: [{ kind: 'host', in: ['quay.test'] }] },
+    },
+  });
+
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+
+  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('never the quay'),
+    redirected: expect.stringContaining('tides.test redirected to quay.test'),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test.each([
+  ['the site itself', 'quay.test', 'quay.test'],
+  ['the site in capitals', 'quay.test', 'QUAY.test'],
+  ['the site with www', 'quay.test', 'www.quay.test'],
+  ['a subdomain of the site', 'https://www.quay.test/in', 'cdn.quay.test'],
+  ['the xn-- form of the site', 'bücher.test', 'xn--bcher-kva.test'],
+  ['the site in its own letters', 'xn--bcher-kva.test', 'bücher.test'],
+])(
+  'it never reaches a place you blocked, asked for or redirected to, written as %s',
+  async (_title, blocked, host) => {
+    const ctx = await startWebJourney();
+
+    ctx.script(
+      { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL(`${host}/in`) } }] },
+      { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+      { text: 'You blocked that place.' },
+    );
+
+    ctx.writeRedirect('tides.test/spring', ctx.toURL(`${host}/in`));
+
+    await ctx.act('places.block', { place: blocked });
+    await ctx.ask('Read the page of the quay.');
+
+    const asked = await ctx.waitForResult(2);
+    const redirected = await ctx.waitForResult(3);
+
+    expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+      asked: expect.stringContaining('deny-blocked'),
+      redirected: expect.stringMatching(/tides\.test redirected to .*deny-blocked/u),
+      requests: ['tides.test/spring'],
+    });
+  },
+);
+
+test.each([
+  [['127.0.0.1']],
+  [['::ffff:127.0.0.1']],
+  [['10.0.0.7']],
+  [['169.254.169.254']],
+  [['93.184.215.14', '192.168.1.4']],
+])('it never follows a redirect to a name that leads to %p', async (addresses) => {
+  const ctx = await startWebJourney();
+
+  ctx.names.set('router.test', addresses);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I may not go there.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('router.test/admin'));
+
+  await ctx.ask('Read the page of the tides.');
+
+  const result = await ctx.waitForResult(2);
+
+  expect({ result, requests: ctx.requests }).toStrictEqual({
+    result: expect.stringContaining('nixie did not contact http://router.test'),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test('it opens no link that a page showed before the conversation started afresh', async () => {
+  const ctx = await startWebJourney();
+
+  const gate = Promise.withResolvers<Response>();
+  const asked = Promise.withResolvers<void>();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Open the link'),
+      toolUses: [{ name: 'web_fetch', input: { linkID: 'L1' } }],
+    },
+    { text: 'That is all.' },
+    { text: 'That is all.' },
+  );
+
+  ctx.writeSite('tides.test/spring', () => {
+    asked.resolve();
+
+    return gate.promise;
+  });
+
+  await ctx.ask('Read the page of the tides.');
+
+  await asked.promise;
+
+  await ctx.act('conversation.start-fresh', {});
+
+  gate.resolve(
+    new Response('<p><a href="/neap">Neap</a></p>', { headers: { 'content-type': 'text/html' } }),
+  );
+
+  await ctx.ask('Open the link of that page.');
+  await ctx.waitForResultWith('L1 is no link of this conversation');
+
+  expect(ctx.requests).toStrictEqual(['tides.test/spring']);
+});
+
+test('it gives a code run the text of a page that the conversation fetched', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'The program printed the time of high water.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const ran = await ctx.waitForResult(4);
+
+  expect(ran).toMatch(/"kind":"ran"[^]*High water at 6\./u);
+});
+
+test('it gives a code run no page that you forgot', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.forget(pageID);
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'That page is gone.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const refused = await ctx.waitForResult(4);
+
+  expect(refused).toBe(
+    'No page stored for you has the ID given for tides.txt. Fetch the page again.',
+  );
+});
+
+test('it gives a code run no page that the conversation fetched before it started afresh', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.act('conversation.start-fresh', {});
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'cat tides.txt',
+            files: [{ path: 'tides.txt', pageID }],
+          },
+        },
+      ],
+    },
+    { text: 'That page is gone.' },
+  );
+
+  await ctx.ask('Run a program on that page.');
+
+  const refused = await ctx.waitForResult(4);
+
+  expect(refused).toBe(
+    'No page stored for you has the ID given for tides.txt. Fetch the page again.',
+  );
+});
+
+test('it offers web search to the assistant only while it has a key', async () => {
+  const ctx = await startWebJourney([{ text: 'Hello.' }]);
+
+  await ctx.ask('Hello?');
+
+  const before = await ctx.waitForTools(1);
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+
+  ctx.script({ text: 'Hello again.' });
+
+  await ctx.act('conversation.start-fresh', {});
+  await ctx.ask('And now?');
+
+  const after = await ctx.waitForTools(2);
+
+  expect(
+    [before, after].map((tools) => tools.filter((name) => name.startsWith('web_'))),
+  ).toStrictEqual([['web_fetch'], ['web_fetch', 'web_search']]);
+});

@@ -24,7 +24,8 @@ each file that the model sends, as the [files map](feature-files.md) says.
   refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
   off.
 - note: a program reads a note that the call names, as a file of its current text.
-- page: a program reads a fetched page. Can't be driven: the app can't give a program one.
+- page: a program reads a fetched page. nixie refuses a page that isn't stored any more, such as one
+  that the user's "Start fresh" removed.
 - script: the model runs the same program from a script. Can't be driven: `action script-reply`
   can't queue a script.
 
@@ -62,6 +63,19 @@ bun verify browser goto /activity
 bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
 bun verify browser snapshot --until-text 'was forgotten'
 ```
+
+To check a fetched page as an input, fetch one as the [web map](feature-web.md) says, and take the
+page's ID from `model input`. Queue a program that reads the page, and send a message:
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"code_run","input":{"language":"bash","program":"head -n 3 page.txt","files":[{"path":"page.txt","pageID":"<page_id>"}]}}]}' --text 'I read the page in a program.'
+bun verify browser snapshot --until-text 'I read the page in a program.'
+bun verify model input
+```
+
+Then press "Start fresh" in the conversation, queue the same program with other words in `--text`,
+and send another message. Expect `No page stored for you has the ID given for page.txt.` in the
+result that `model input` prints.
 
 To check a skill, save `kites` as the [skills map](feature-skills.md) says. Queue a program that
 reads it, and send a message:

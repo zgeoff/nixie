@@ -5,6 +5,7 @@ import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { isJsonObject } from '../history/build-history-imports.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
+import { buildFeatureFingerprint } from './build-feature-fingerprint.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
 import { removeQuietly } from './remove-quietly.ts';
@@ -65,7 +66,10 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
         keyRing.keyRing,
         actors,
         async (staged) => {
-          const written = await writeImport(staged, run.importers, checked, actors);
+          const written = await writeImport(staged, run.importers, checked, {
+            actors,
+            fingerprint: buildFeatureFingerprint(keyRing.keyRing),
+          });
 
           if (written.kind === 'refused') {
             throw new ImportRefusedError(written);

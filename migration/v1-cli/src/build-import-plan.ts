@@ -13,6 +13,7 @@ import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
+import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
 import { v1Screens } from '@heynixie/v1-screens';
@@ -119,6 +120,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
             state.carriedTask = afterMs === null ? null : { afterMs, taskID: null };
           },
         }),
+        v1Places(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Spending(),
         v1Tasks({
