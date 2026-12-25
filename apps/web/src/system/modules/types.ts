@@ -144,6 +144,9 @@ export interface WebModule<Feature extends string> {
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
 
+  // The name of each model provider, by its ID. One module at most. With none, a page shows the IDs.
+  readonly readProviderNames?: (read: ReadAct) => Promise<ReadonlyMap<string, string>>;
+
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
   readonly erasingOperations?: readonly OperationOf<Feature>[];

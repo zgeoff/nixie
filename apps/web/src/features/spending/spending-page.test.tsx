@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { SpendingPage } from './spending-page.tsx';
 import type { SpendingRead } from './types.ts';
 
-function setupTest(read: Partial<SpendingRead> = {}) {
+function setupTest(read: Partial<SpendingRead> = {}, modules: readonly WebModule<string>[] = []) {
   const spending: SpendingRead = {
     day: '2026-11-04',
     tools: [
@@ -36,7 +37,7 @@ function setupTest(read: Partial<SpendingRead> = {}) {
     stub,
     spending,
     user: userEvent.setup(),
-    page: renderWithRouter(<SpendingPage />, { nixie: stub.nixie }),
+    page: renderWithRouter(<SpendingPage />, { nixie: stub.nixie, modules }),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -228,6 +229,18 @@ test('it shows each model under its provider, and says how much of a cost it kno
     'orchardModelTodayThis monthfern-4cost not knownat least $3.20',
     'shedModelTodayThis monthmoss$0.50$2.00',
   ]);
+});
+
+test('it names each provider as the module that knows them does', async () => {
+  const cost = { model: 'moss', today: 0, thisMonth: 2, unpricedToday: 0, unpricedThisMonth: 0 };
+
+  const ctx = setupTest({ models: [{ ...cost, provider: 'shed' }] }, [
+    { name: 'garden', readProviderNames: () => Promise.resolve(new Map([['shed', 'The shed']])) },
+  ]);
+
+  const table = await ctx.page.findByRole('table', { name: 'The shed' });
+
+  expect(table).toBeVisible();
 });
 
 test('it leaves the second currency out in an app that keeps no rates', async () => {
