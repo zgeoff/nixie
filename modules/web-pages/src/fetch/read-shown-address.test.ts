@@ -30,3 +30,13 @@ test('it says so for a page that nixie never had', async () => {
 
   expect(address).toBe('a page that nixie no longer has');
 });
+
+test('it shows an address with no user name and no password', async () => {
+  const ctx = await startWebHost();
+
+  const address = await ctx.read(ctx.web.feature, (tx) =>
+    readShownAddress(tx, { url: 'https://quay.test:marrow@tides.test/spring' }),
+  );
+
+  expect(address).toBe('https://tides.test/spring');
+});

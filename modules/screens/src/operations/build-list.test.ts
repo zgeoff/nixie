@@ -41,3 +41,18 @@ test('it gives the picture that was shown, and not the copy that the screen draw
 
   expect(screens).toMatchObject([{ showing: { kind: 'show', fileID } }]);
 });
+
+test('it marks only the browser that carries the live call', async () => {
+  const ctx = await setupTest();
+  const desk = await ctx.openTab('ses-desk');
+  const hall = await ctx.openTab('ses-hall');
+
+  ctx.last.caller = 'ses-desk';
+
+  const screens = await ctx.conversation.run('screens.list');
+
+  expect(screens).toIncludeSameMembers([
+    expect.objectContaining({ screenID: desk.screenID, isOnCall: true }),
+    expect.objectContaining({ screenID: hall.screenID, isOnCall: false }),
+  ]);
+});

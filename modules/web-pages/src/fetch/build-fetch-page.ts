@@ -1,5 +1,6 @@
 import { refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
 import { NOTHING_REACHED, WEB_KINDS } from '../constants.ts';
 import type { WebScope } from '../types.ts';
 import { buildFetchImpact } from './build-fetch-impact.ts';
@@ -55,7 +56,7 @@ export function buildFetchPage(
       }
 
       if (target.kind === 'page') {
-        return pickPageView(target.page, target.view, true);
+        return pickPageView(target.page, target.view, false);
       }
 
       if (target.recent !== null) {
@@ -70,8 +71,16 @@ export function buildFetchPage(
         });
       }
 
+      const asked = toLoginFreeText(target.asked);
+
+      const typed =
+        asked === target.asked
+          ? {}
+          : { wasTypedWithLogin: await deps.wasTyped(tx.wired, tx.action, target.asked) };
+
       return tx.send({
-        asked: target.asked,
+        asked,
+        ...typed,
         addresses: [target.rewritten, target.given].flatMap((address) =>
           address === null ? [] : [{ ...address, origins: [...address.origins] }],
         ),

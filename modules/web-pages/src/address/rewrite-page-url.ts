@@ -1,4 +1,5 @@
 import { hasExplicitPort } from './has-explicit-port.ts';
+import { parseWebURL } from './parse-web-url.ts';
 
 // A rule sees a URL that passed the shared gates: http or https, no explicit port, and no query
 // string except a lone `?plain=1`. It returns the clean URL, or null when the path does not fit.
@@ -42,13 +43,9 @@ export function rewritePageURL(url: string): string | null {
 }
 
 function parseRewritableURL(text: string): URL | null {
-  const parsed = URL.parse(text);
+  const parsed = parseWebURL(text);
 
-  if (parsed === null || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
-    return null;
-  }
-
-  if (hasExplicitPort(text)) {
+  if (parsed === null || hasExplicitPort(text)) {
     return null;
   }
 

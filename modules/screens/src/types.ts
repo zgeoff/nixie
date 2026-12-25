@@ -204,6 +204,9 @@ export interface ScreensOptions {
   // The session that sent your last message, or null.
   readonly readLastWriter: (wired: WiredRead) => Promise<string | null>;
 
+  // The session whose browser carries your live call, or null.
+  readonly readCallSession: (wired: WiredRead) => Promise<string | null>;
+
   // Null in a nixie without images, where no picture counts as a photo and no preview can be saved there.
   readonly library: PictureLibrary | null;
 

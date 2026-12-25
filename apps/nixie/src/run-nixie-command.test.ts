@@ -78,7 +78,9 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'stopRequested'>> = {},
+    io: Partial<
+      Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'readVolume' | 'stopRequested'>
+    > = {},
   ) =>
     runNixieCommand({
       argv,
@@ -97,7 +99,7 @@ function setupTest() {
   // runs nixie start in this process until the test stops it or ends
   const startUntilStopped = (
     extraEnv: Readonly<Record<string, string>>,
-    io: Partial<Pick<CommandIO, 'openRuntime'>> = {},
+    io: Partial<Pick<CommandIO, 'openRuntime' | 'readVolume'>> = {},
   ) => {
     const stop = Promise.withResolvers<void>();
     const exit = run(['start'], extraEnv, { ...io, stopRequested: stop.promise });
@@ -3061,6 +3063,26 @@ test('it answers health with each part once a start has checked it', async () =>
       ],
     },
   });
+});
+
+test('it says in its health how full the disk is, by the volume it is given to read', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  ctx.startUntilStopped({}, { readVolume: () => Promise.resolve({ blocks: 100, bavail: 7 }) });
+
+  const line = await waitFor(() => {
+    const found = ctx
+      .readLog()
+      .find((entry) => entry.event === 'health.part_unready' && entry['part'] === 'disk');
+
+    invariant(found, 'the disk is not unready yet');
+
+    return found;
+  });
+
+  expect(line).toMatchObject({ reason: 'the volume that holds nixie.db is 93% full' });
 });
 
 test('it names the sandboxes in its health when their host is away as nixie starts', async () => {

@@ -115,7 +115,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const rules: { ruling: 'allow' | 'ask' } = { ruling: 'allow' };
   const outside = createTestPassNetwork();
   const judged: { operation: string; contacts: unknown }[] = [];
-  const last: { writer: string | null } = { writer: null };
+  const last: { writer: string | null; caller: string | null } = { writer: null, caller: null };
 
   // The origins that are no site on the internet, such as a machine at home.
   const privateSites = new Set<string>();
@@ -169,6 +169,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       isSessionLive: (_wired, id) => Promise.resolve(sessions.get(id)?.isLive ?? false),
       readDeviceName: (_wired, id) => Promise.resolve(sessions.get(id)?.name ?? null),
       readLastWriter: () => Promise.resolve(last.writer),
+      readCallSession: () => Promise.resolve(last.caller),
       library: options.hasImages === false ? null : library,
       readShortID: (wired, subject) => running.host.host.shortIDs.readShortID(subject, wired),
       drawing:
