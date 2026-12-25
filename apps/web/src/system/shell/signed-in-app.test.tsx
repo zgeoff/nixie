@@ -35,6 +35,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -72,6 +73,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -107,6 +109,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -139,6 +142,7 @@ test('it shows a page at once when the first read of the status fails, while tha
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -169,6 +173,7 @@ test('it keeps the page you are on while it reads the status again after a faile
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -231,6 +236,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -285,6 +291,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -327,6 +334,7 @@ test('it clears the page once when nixie refuses the session on several calls', 
       now={() => 600_000}
       onSignedOut={onSignedOut}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -404,6 +412,7 @@ test.each([
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -436,6 +445,7 @@ test('it says at the address of a page the session cannot use that it has no suc
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -484,6 +494,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -525,6 +536,7 @@ test('it keeps every other page working when the provider of a module throws', a
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -572,6 +584,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
       now={() => 600_000}
       onSignedOut={onSignedOut}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -630,6 +643,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -673,6 +687,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -735,6 +750,7 @@ test.each([
         now={() => 600_000}
         onSignedOut={onSignedOut}
         sessionID="session-1"
+        subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
         you={{ id: 'actor-you', label: 'You' }}
       />,
     );
@@ -795,6 +811,7 @@ test('it runs a lasting timer after a lock took the page down, and no other time
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -834,6 +851,7 @@ test('it shows the line of a module above every page', async () => {
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -880,6 +898,7 @@ test('it shows the line of a module again on the next page after it threw', asyn
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -915,6 +934,7 @@ test('it shows the line of a module under the pause and above what keeps failing
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      subscribeToSessionEnd={stub.nixie.subscribeToSessionEnd}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );

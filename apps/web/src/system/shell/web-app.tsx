@@ -54,6 +54,7 @@ export function WebApp(props: WebAppProps): ReactNode {
     page: browserPageView,
     startTimer: startPlatformTimer,
     startLastingTimer: startPlatformTimer,
+    subscribeToSessionEnd: session.subscribeToEnd,
     openSocket: openBrowserSocket,
 
     // a locked browser adds no passkey
@@ -111,6 +112,7 @@ export function WebApp(props: WebAppProps): ReactNode {
         now={now}
         onSignedOut={endSession}
         sessionID={signedIn.sessionID}
+        subscribeToSessionEnd={session.subscribeToEnd}
         you={signedIn.you}
       />
     ))

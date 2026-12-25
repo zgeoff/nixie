@@ -15,7 +15,7 @@ function setupTest() {
     view,
     opened,
     renderThumbnail: (answer: () => Promise<OpenedFile>) =>
-      render(<Thumbnail alt="beds.png" file="fle_bean" />, {
+      render(<Thumbnail alt="beds.png" fileID="fle_bean" />, {
         nixie: {
           ...nixie,
           client: {

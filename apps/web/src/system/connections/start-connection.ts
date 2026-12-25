@@ -49,7 +49,7 @@ export const steadyAfterMs = 30_000;
 // again, until it ends or the caller closes it. It stays open while the page is off screen, because a
 // call and a wall screen do. It opens again behind a lock too, where nixie says whether it may stay.
 export function startConnection<Name extends OperationName>(
-  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer'>,
+  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer' | 'subscribeToSessionEnd'>,
   options: ConnectionOptions<Name>,
 ): Connection {
   const state: ConnectionState = {
@@ -74,6 +74,7 @@ export function startConnection<Name extends OperationName>(
     state.isOver = true;
 
     stopWake();
+    leaveSession();
     leaveSocket();
   };
 
@@ -165,6 +166,11 @@ export function startConnection<Name extends OperationName>(
     if (wasOpen) {
       options.onChange({ kind: 'waiting' });
     }
+  });
+
+  // A connection that waits would otherwise open again as whoever signs in next.
+  const leaveSession = nixie.subscribeToSessionEnd(() => {
+    end({ kind: 'signed-out' });
   });
 
   open();

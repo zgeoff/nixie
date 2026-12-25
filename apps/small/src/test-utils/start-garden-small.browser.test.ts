@@ -112,7 +112,11 @@ import { startConnection } from '${system}/connections/start-connection.ts';
 import { startPlatformTimer } from '${system}/utils/start-platform-timer.ts';
 
 const heard = [];
-const connection = startConnection({ openSocket: openBrowserSocket, startLastingTimer: startPlatformTimer }, {
+const connection = startConnection({
+  openSocket: openBrowserSocket,
+  startLastingTimer: startPlatformTimer,
+  subscribeToSessionEnd: () => () => {},
+}, {
   operation: 'garden.watch',
   input: { bed: 'north' },
   onChange: (change) => { heard.push(change); },
