@@ -204,7 +204,7 @@ async function insertTask(
       ended_at_ms: null,
       wait_break: null,
       reply_event_id: null,
-      covered: toCoveredText(created.covered),
+      covered: null,
       started_by: created.startedBy,
     })
     .execute();
@@ -215,10 +215,6 @@ async function insertTask(
     definitionEventID: event.eventID,
     before: null,
   });
-}
-
-function toCoveredText(covered: ClearOf<typeof TASK_KINDS.changed>['covered']): string | null {
-  return covered === null ? null : JSON.stringify(covered);
 }
 
 interface Change {
@@ -263,7 +259,7 @@ async function applyChanged(
   await setTask(db, event.subject.id, {
     definition_event_id: event.eventID,
     definition: JSON.stringify(definition),
-    covered: toCoveredText(changed.covered),
+    covered: changed.covered === null ? null : JSON.stringify(changed.covered),
   });
 
   await insertChange(db, event, {

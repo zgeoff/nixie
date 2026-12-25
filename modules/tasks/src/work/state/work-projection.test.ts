@@ -44,7 +44,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
   const created = await ctx.appendTask(
     TASK_KINDS.created,
     'task-1',
-    { isOngoing: true, definition: { ...buildMockDefinition() }, covered: null, startedBy: null },
+    { isOngoing: true, definition: { ...buildMockDefinition() }, startedBy: null },
     1000,
   );
 
@@ -158,7 +158,6 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   const task = {
     isOngoing: false,
     definition: { ...buildMockDefinition() },
-    covered: null,
     startedBy: 'task-9',
   };
 
@@ -218,7 +217,7 @@ test('it keeps the changes of a task, and brings a stopped one back on a new thr
   const created = await ctx.appendTask(
     TASK_KINDS.created,
     'task-1',
-    { isOngoing: true, definition: { ...weekly }, covered: null, startedBy: null },
+    { isOngoing: true, definition: { ...weekly }, startedBy: null },
     1000,
   );
 
@@ -294,7 +293,7 @@ test('it keeps what the rules of a task cover until the task comes back from a s
   const ctx = await setupTest();
 
   const definition = { ...buildMockDefinition() };
-  const created = { isOngoing: false, definition, covered: null, startedBy: null };
+  const created = { isOngoing: false, definition, startedBy: null };
   const changed = { fields: ['turns'], definition, covered: definition };
 
   await ctx.appendTask(TASK_KINDS.created, 'task-1', created, 1000);

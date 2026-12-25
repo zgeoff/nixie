@@ -1550,6 +1550,78 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   });
 });
 
+test('it shows a tool and a place that a task lost and got back as added again, beside what is new', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant', 'shed_paint'],
+    places: ['address sam@shop.example', 'address ann@shop.example'],
+  });
+
+  await ctx.answer('approve');
+
+  await ctx.act('tasks.change', {
+    taskID,
+    actions: ['yard_plant', 'shed_order'],
+    places: ['address sam@shop.example', 'address bob@shop.example'],
+  });
+
+  await ctx.answer('reject');
+
+  await ctx.act('tasks.change', {
+    taskID,
+    actions: ['yard_plant', 'shed_paint', 'shed_order'],
+    places: ['address sam@shop.example', 'address ann@shop.example', 'address bob@shop.example'],
+  });
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: {
+      sentence: 'Let the task "Sow" do more without asking',
+      fields: expect.toIncludeAllMembers([
+        { label: 'Added tools', value: 'shed.order, shed.paint' },
+        {
+          label: 'Added places',
+          value: 'address ann@shop.example, address bob@shop.example',
+        },
+      ]),
+    },
+  });
+});
+
+test('it asks for all that an imported task may do on the card of the first change that gives it more', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  ctx.carried.taskID = 'task-from-before';
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const imported = await ctx.readQuestions();
+
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint'] });
+
+  const [card] = await ctx.readQuestions();
+
+  expect({ imported, description: card?.description }).toMatchObject({
+    imported: [],
+    description: {
+      value: {
+        sentence: 'Let the task "Sow" run without asking',
+        fields: expect.toIncludeAllMembers([{ label: 'Tools', value: 'yard.plant, shed.paint' }]),
+      },
+    },
+  });
+});
+
 test('it quotes the name of a task on its card, so no name can close the quotes and add words of its own', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 

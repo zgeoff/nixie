@@ -11,7 +11,6 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
     clear: {
       isOngoing: true,
       definition: buildMockDefinition(),
-      covered: null,
       startedBy: 'task-2',
     },
   },
@@ -114,7 +113,8 @@ test.each([
     { isOngoing: false, definition: { ...buildMockDefinition(), onlyUses: undefined } },
     'definition.onlyUses',
   ],
-  ['tasks.created', { isOngoing: false, definition: buildMockDefinition() }, 'covered'],
+  ['tasks.created', { isOngoing: false, definition: buildMockDefinition() }, 'startedBy'],
+  ['tasks.changed', { fields: [], definition: buildMockDefinition() }, 'covered'],
   [
     'tasks.changed',
     { fields: [], definition: { ...buildMockDefinition(), limits: { turns: 5 } } },

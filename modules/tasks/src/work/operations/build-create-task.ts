@@ -213,7 +213,8 @@ async function writePlanned(
 
   await writeFirstThread(tx, parts, task);
 
-  // An import brings the rules of a task over with it, so nixie asks for none.
+  // What the user's rules don't cover of an imported task asks, as it did before. The first change that
+  // gives it more asks for all of it.
   const rules = carriedID === null ? await writeOffer(tx, parts, task, cause) : null;
 
   return { kind: 'written', task, rules };
@@ -236,7 +237,6 @@ async function writeCreated(
     clear: {
       isOngoing: input.ongoing === true,
       definition: { ...plan.definition },
-      covered: carriedID === null ? null : { ...plan.definition },
       startedBy: plan.starter?.task_id ?? null,
     },
     copies: [],
