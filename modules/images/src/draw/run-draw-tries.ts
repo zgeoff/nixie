@@ -80,6 +80,12 @@ async function readReply(draw: () => Promise<DrawReply>): Promise<FinalReply | F
       };
     }
 
+    // The kernel takes a refusal of the network's own, after a try that left, for a draw that may have
+    // cost money. Every try before this one cost nothing, so the refusal is thrown as the draw's own.
+    if (error instanceof SendRefusedError && error.changed === 'nothing') {
+      throw new SendRefusedError(error.message, { changed: 'nothing' });
+    }
+
     throw error;
   }
 }

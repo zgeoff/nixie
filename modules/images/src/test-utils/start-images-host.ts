@@ -1,7 +1,11 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage, encodeTestPicture } from '@heynixie/files/test-utils';
 import type { ActionResult, Actor, Clock, Policy } from '@heynixie/kernel';
-import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
+import {
+  buildSubjectsService,
+  createTestPassNetwork,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -67,6 +71,7 @@ export async function startImagesHost(
 
   // Runs at each request, before the provider answers, so a test can fail one or act in between.
   const network = { at: (): Promise<void> => Promise.resolve() };
+  const passNetwork = createTestPassNetwork().network;
 
   const clock: Clock = {
     now: () => running.host.clock.now(),
@@ -123,12 +128,13 @@ export async function startImagesHost(
       network: withSecrets(
         {
           localOrigins: new Set<string>(),
-          fetch: async (_pass, _url, init) => {
+          fetch: async (pass, url, init) => {
             keysSent.push(new Headers(init?.headers).get('authorization'));
 
             await network.at();
 
-            return new Response('ok');
+            // It counts the request, so the kernel knows that one left.
+            return passNetwork.fetch(pass, url, init);
           },
           connect: () => Promise.reject(new Error('the test opens no socket')),
         },

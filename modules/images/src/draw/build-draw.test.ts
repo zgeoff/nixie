@@ -241,6 +241,30 @@ test('it tries again when no connection opened', async () => {
   expect([ctx.main.requests.length, ctx.spending.listCharges()]).toStrictEqual([1, [0.04]]);
 });
 
+test('it gives the money back when a rate limit is followed by a disconnect', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({ kind: 'rate-limited', retryAfterMs: 5000, message: 'slow down' }));
+
+  const drawing = ctx.assistant('images.draw', { prompt: 'a cove' });
+
+  await waitFor(() => {
+    expect(ctx.main.requests).toHaveLength(1);
+  });
+
+  await waitForQuiet();
+
+  await ctx.you('images.disconnect', { provider: 'main' });
+
+  ctx.host.clock.advance(5000);
+
+  const failed = await drawing;
+
+  expect(failed).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
+  expect(failed).not.toHaveProperty('outcome.mayHaveGone');
+  expect([ctx.main.requests.length, ctx.spending.listCharges()]).toStrictEqual([1, []]);
+});
+
 test('it keeps the charge and never tries again when the connection breaks after the request left', async () => {
   const ctx = await setupTest();
 
