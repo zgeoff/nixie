@@ -30,6 +30,7 @@ export function collectStoodInFor(
             files: Object.fromEntries(checked.skill.files),
             writtenAtMs: front.writtenAtMs,
             retiredAtMs: null,
+            isUndone: false,
             sourceSequences: [],
           },
         ];

@@ -10,6 +10,7 @@ test('#collectSkillMismatches finds a skill with the wrong version or state, a m
         files: {},
         writtenAtMs: 1,
         retiredAtMs: null,
+        isUndone: false,
         sourceSequences: [],
       },
       {
@@ -18,6 +19,7 @@ test('#collectSkillMismatches finds a skill with the wrong version or state, a m
         files: {},
         writtenAtMs: 1,
         retiredAtMs: 2,
+        isUndone: false,
         sourceSequences: [],
       },
       {
@@ -26,6 +28,7 @@ test('#collectSkillMismatches finds a skill with the wrong version or state, a m
         files: {},
         writtenAtMs: 1,
         retiredAtMs: null,
+        isUndone: false,
         sourceSequences: [],
       },
       {
@@ -34,6 +37,7 @@ test('#collectSkillMismatches finds a skill with the wrong version or state, a m
         files: {},
         writtenAtMs: 1,
         retiredAtMs: null,
+        isUndone: false,
         sourceSequences: [],
       },
     ],

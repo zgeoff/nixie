@@ -7,6 +7,7 @@ import type { ImportedSkill } from '../types.ts';
 export interface RecordIdentity {
   // who wrote the skill, the assistant or the owner
   readonly writerID: string;
+  readonly ownerID: string;
 
   // the imported history event that holds a v1 record
   readonly eventIDOf: (sequence: number) => string;
@@ -22,9 +23,9 @@ const IMPORTED_CLEAR = {
   isNew: false,
 } as const;
 
-// A written skill becomes a skill in the layer of who wrote it, written at v1's approval time and
-// retired after it when v1 retired it, so the assistant can restore it. It names each v1 record of the
-// skill as copied from, so forgetting the skill erases them too.
+// A written skill becomes a skill in the layer of who wrote it, retired by whoever retired it in v1, so
+// the assistant can restore none that the owner undid. It names each v1 record of the skill as copied
+// from, so forgetting the skill erases them too.
 export function buildSkillRecords(
   skill: ImportedSkill,
   identity: RecordIdentity,
@@ -50,7 +51,11 @@ export function buildSkillRecords(
     retired:
       skill.retiredAtMs === null
         ? null
-        : { eventID: identity.newID(), atMs: skill.retiredAtMs, actorID: identity.writerID },
+        : {
+            eventID: identity.newID(),
+            atMs: skill.retiredAtMs,
+            actorID: skill.isUndone ? identity.ownerID : identity.writerID,
+          },
   });
 
   invariant(built.kind === 'records', `the planned skill ${skill.name} builds its records`);

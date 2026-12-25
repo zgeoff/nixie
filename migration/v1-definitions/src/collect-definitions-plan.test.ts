@@ -32,6 +32,7 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
         },
       ],
       recordSequences: new Map([['approval-1', [4, 5]]]),
+      retiredByAssistant: new Set(['approval-2']),
       promptApprovals: [],
       lastSeed: null,
       tableRowCounts: new Map([['written_skills', 2]]),
@@ -41,6 +42,7 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
 
   expect(plan).toStrictEqual({
     stoodInFor: [],
+    uncovered: [],
     skills: [
       {
         name: 'compost',
@@ -50,6 +52,7 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
         },
         writtenAtMs: 1000,
         retiredAtMs: null,
+        isUndone: false,
         sourceSequences: [4, 5],
       },
       {
@@ -61,6 +64,7 @@ test('#collectDefinitionsPlan imports a skill in force, and a retired one with n
         },
         writtenAtMs: 2000,
         retiredAtMs: 3000,
+        isUndone: false,
         sourceSequences: [],
       },
     ],
@@ -120,6 +124,7 @@ test('#collectDefinitionsPlan leaves out superseded, adopted and older retired v
         },
       ],
       recordSequences: new Map(),
+      retiredByAssistant: new Set(),
       promptApprovals: [],
       lastSeed: { sourceKind: 'path', revision: 'rev-3', contentHash: 'hash-3' },
       tableRowCounts: new Map([
@@ -132,6 +137,7 @@ test('#collectDefinitionsPlan leaves out superseded, adopted and older retired v
 
   expect(plan).toStrictEqual({
     stoodInFor: [],
+    uncovered: [],
     skills: [
       expect.objectContaining({
         name: 'compost',
@@ -203,6 +209,7 @@ test.each([
         },
       ],
       recordSequences: new Map(),
+      retiredByAssistant: new Set(),
       promptApprovals: [],
       lastSeed: null,
       tableRowCounts: new Map([['written_skills', 1]]),
@@ -252,6 +259,7 @@ test.each([
       {
         writtenSkills: [],
         recordSequences: new Map(),
+        retiredByAssistant: new Set(),
         promptApprovals: [],
         lastSeed,
         tableRowCounts: new Map(),
@@ -268,6 +276,7 @@ test('#collectDefinitionsPlan tells how to put back a folder that differs from t
     {
       writtenSkills: [],
       recordSequences: new Map(),
+      retiredByAssistant: new Set(),
       promptApprovals: [],
       lastSeed: { sourceKind: 'git', revision: 'rev-2', contentHash: 'hash-2' },
       tableRowCounts: new Map(),
@@ -289,6 +298,7 @@ test('#collectDefinitionsPlan reports each approved override by what became of i
     {
       writtenSkills: [],
       recordSequences: new Map(),
+      retiredByAssistant: new Set(),
       promptApprovals: [
         { promptID: 'persona', state: 'superseded', exportState: 'closed' },
         { promptID: 'session', state: 'current', exportState: 'none' },
@@ -335,6 +345,54 @@ test('#collectDefinitionsPlan reports each approved override by what became of i
   ]);
 });
 
+test("#collectDefinitionsPlan gives a written skill's covered tools their names of this release, and names each one that is gone", () => {
+  const plan = collectDefinitionsPlan(
+    {
+      writtenSkills: [
+        {
+          approval_id: 'approval-1',
+          proposal_id: 'proposal-1',
+          name: 'ledger',
+          skill_hash: '853e638e9ac5b785a8e3ae7f1b9d5210c1222561edd8787f492596e0f50d5e9d',
+          state: 'in_force',
+          approved_at: 1000,
+          updated_at: 1000,
+          files: JSON.stringify({
+            'SKILL.md':
+              '---\nname: ledger\ndescription: Keeps the ledger.\ncovered-tools: [notebook.write, wallet.pay]\n---\nAdd it up.\n',
+          }),
+        },
+      ],
+      recordSequences: new Map(),
+      retiredByAssistant: new Set(),
+      promptApprovals: [],
+      lastSeed: null,
+      tableRowCounts: new Map([['written_skills', 1]]),
+    },
+    { kind: 'absent' },
+  );
+
+  expect({
+    refusals: plan.refusals,
+    files: plan.skills.map((skill) => skill.files),
+    uncovered: plan.uncovered,
+  }).toStrictEqual({
+    refusals: [],
+    files: [
+      {
+        'SKILL.md':
+          '---\nname: ledger\ndescription: Keeps the ledger.\ncovered-tools: [notebook_write]\n---\nAdd it up.\n',
+      },
+    ],
+    uncovered: [
+      {
+        what: 'skill ledger covered tool wallet.pay',
+        detail: 'this release has no tool for it, so the skill shows before no call of it',
+      },
+    ],
+  });
+});
+
 test('#collectDefinitionsPlan refuses a source whose written skill has no files row', () => {
   const plan = collectDefinitionsPlan(
     {
@@ -351,6 +409,7 @@ test('#collectDefinitionsPlan refuses a source whose written skill has no files 
         },
       ],
       recordSequences: new Map(),
+      retiredByAssistant: new Set(),
       promptApprovals: [],
       lastSeed: null,
       tableRowCounts: new Map([['written_skills', 1]]),

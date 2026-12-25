@@ -1,7 +1,11 @@
 import { checkWrittenSkill } from '@heynixie/skills';
+import type { ConversionItem } from '@heynixie/v1-import/extension';
+import invariant from 'tiny-invariant';
 import { collectDefinitionsAccounts } from './collect-definitions-accounts.ts';
+import { buildUncoveredItems } from './convert/build-uncovered-items.ts';
 import { collectConversionPlan } from './convert/collect-conversion-plan.ts';
 import { collectStoodInFor } from './convert/collect-stood-in-for.ts';
+import { rewriteCoveredTools } from './convert/rewrite-covered-tools.ts';
 import type {
   DefinitionsFolder,
   DefinitionsPlan,
@@ -46,21 +50,20 @@ export function collectDefinitionsPlan(
   ];
 
   const skills: ImportedSkill[] = [];
+  const uncovered: ConversionItem[] = [];
 
   for (const row of rows) {
     if (row.files === null) {
       continue;
     }
 
-    const imported = toImportedSkill(
-      { ...row, files: row.files },
-      source.recordSequences.get(row.approval_id) ?? [],
-    );
+    const imported = toImportedSkill({ ...row, files: row.files }, source);
 
     if (imported.kind === 'refused') {
       refusals.push(imported.refusal);
     } else {
       skills.push(imported.skill);
+      uncovered.push(...imported.uncovered);
     }
   }
 
@@ -86,6 +89,7 @@ export function collectDefinitionsPlan(
   return {
     skills,
     stoodInFor: collectStoodInFor(acts, skills),
+    uncovered,
     refusals,
     excluded,
     accounted: collectDefinitionsAccounts(source.tableRowCounts, skills.length),
@@ -161,12 +165,16 @@ function collectMissingFilesRefusals(rows: readonly V1WrittenSkillRow[]): readon
 }
 
 type ImportedOrRefused =
-  | { readonly kind: 'imported'; readonly skill: ImportedSkill }
+  | {
+      readonly kind: 'imported';
+      readonly skill: ImportedSkill;
+      readonly uncovered: readonly ConversionItem[];
+    }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
 function toImportedSkill(
   row: V1WrittenSkillRow & { readonly files: string },
-  sourceSequences: readonly number[],
+  source: Pick<V1DefinitionsSource, 'recordSequences' | 'retiredByAssistant'>,
 ): ImportedOrRefused {
   const files = parseFiles(row.files);
 
@@ -198,16 +206,31 @@ function toImportedSkill(
     };
   }
 
+  // The hash above covers v1's own text, so the tools take this release's names only after it.
+  const rewritten = rewriteCoveredTools(checked.skill.files.get('SKILL.md') ?? '');
+
+  const converted = checkWrittenSkill(
+    row.name,
+    [...checked.skill.files].map(([path, text]) => ({
+      path,
+      text: path === 'SKILL.md' ? rewritten.text : text,
+    })),
+  );
+
+  invariant(converted.kind === 'checked', `the skill ${row.name} fails once its tools are renamed`);
+
   return {
     kind: 'imported',
     skill: {
       name: row.name,
-      version: row.skill_hash,
-      files: Object.fromEntries(checked.skill.files),
+      version: converted.skill.version,
+      files: Object.fromEntries(converted.skill.files),
       writtenAtMs: row.approved_at,
       retiredAtMs: row.state === 'retired' ? row.updated_at : null,
-      sourceSequences,
+      isUndone: row.state === 'retired' && !source.retiredByAssistant.has(row.approval_id),
+      sourceSequences: source.recordSequences.get(row.approval_id) ?? [],
     },
+    uncovered: buildUncoveredItems(row.name, rewritten.dropped),
   };
 }
 
