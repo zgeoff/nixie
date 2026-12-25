@@ -272,6 +272,62 @@ test("it returns the provider's own words of a refusal", async () => {
   });
 });
 
+test.each([
+  ['at the time that the provider names', 60_000, 61_000],
+  ['a day later at most', 90_000_000_000_000_000, 86_401_000],
+])('it says to search again %s after a rate limit', async (_, retryAfterMs, untilMs) => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+  await ctx.advance(1000);
+
+  ctx.state.replies.push({ kind: 'rate-limited', retryAfterMs, detail: 'Slow down' });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect(found).toHaveProperty('refusal', {
+    kind: 'rate-limited',
+    detail: 'Slow down',
+    retryAfterMs: untilMs,
+  });
+});
+
+test('it names no time to search again when the provider named none', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push(
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+  );
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await ctx.advance(14_000, 500);
+
+  const found = await searching;
+
+  expect(found).toHaveProperty('refusal', { kind: 'rate-limited', detail: null });
+});
+
+test.each(['https://gate:marrow@index.test/search', 'https://index.test./search'])(
+  'it starts with no search provider at %s, which it could not send to',
+  async (address) => {
+    const starting = startWebHost({
+      search: {
+        name: 'Index',
+        address,
+        dollars: 0.012,
+        readHits: () => Promise.resolve({ kind: 'hits', hits: [] }),
+      },
+    });
+
+    await expect(starting).rejects.toThrowWithMessage(Error, /search provider can't be used/u);
+  },
+);
+
 test('it never waits for a provider that asks for a long pause', async () => {
   const ctx = await startWebHost();
 

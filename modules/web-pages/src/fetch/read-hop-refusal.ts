@@ -1,10 +1,10 @@
-import type { FetchContext, FetchDeps, FetchFault, Hop } from './types.ts';
+import type { AskedAddress, FetchContext, FetchDeps, FetchFault, Hop } from './types.ts';
 
 // Why nixie doesn't go to an address on the way to a page, or null when it may. A secret in the
 // address comes first, so nothing that names the address is recorded for one that holds a secret.
 export async function readHopRefusal(
   deps: Pick<FetchDeps, 'scanText' | 'settings' | 'wasTyped'>,
-  typedText: string,
+  start: AskedAddress,
   hop: Hop,
   context: FetchContext,
 ): Promise<FetchFault | null> {
@@ -15,7 +15,11 @@ export async function readHopRefusal(
   if (found !== null) {
     const mayBeExempt = hop.number === 0 || deps.settings.typedAddressCovers === 'redirects';
 
-    const isTyped = await context.read((tx) => deps.wasTyped(tx.wired, context.action, typedText));
+    const isTyped = await context.read((tx) =>
+      start.wasTypedWithLogin === true
+        ? Promise.resolve(true)
+        : deps.wasTyped(tx.wired, context.action, start.asked),
+    );
 
     if (!mayBeExempt || !isTyped) {
       return { kind: 'refused', reason: formatSecretReason(from, found.rule) };

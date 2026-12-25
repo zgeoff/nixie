@@ -9,8 +9,11 @@ import type { StoredPage } from './types.ts';
 export type PageRead =
   | { readonly kind: 'page'; readonly page: StoredPage }
 
-  // no such page, or one from another transcript
+  // no such page, or one that was forgotten
   | { readonly kind: 'unknown' }
+
+  // from another transcript
+  | { readonly kind: 'elsewhere' }
 
   // its words went to make room for newer pages
   | { readonly kind: 'dropped' };
@@ -26,8 +29,12 @@ export async function readPage(
     .where('page_id', '=', pageID)
     .executeTakeFirst();
 
-  if (row === undefined || row.transcript_id !== transcriptID) {
+  if (row === undefined) {
     return { kind: 'unknown' };
+  }
+
+  if (row.transcript_id !== transcriptID) {
+    return { kind: 'elsewhere' };
   }
 
   if (row.is_dropped === 1) {

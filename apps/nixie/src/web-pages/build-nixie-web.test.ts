@@ -83,6 +83,85 @@ test('it resolves the links of a page against the address where a redirect ended
   ]);
 });
 
+test('it follows a redirect to a host with a user name and a dot at its end, and shows neither', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'High water is at 6.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', ctx.toURL('gate:marrow@quay.test./in'));
+  ctx.writePage('quay.test/in', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('When is high water?');
+
+  const result = await ctx.waitForResult(2);
+
+  expect({ result, requests: ctx.requests }).toStrictEqual({
+    result: expect.stringMatching(/^(?![^]*marrow)[^]*High water at 6\./u),
+    requests: ['tides.test/spring', 'quay.test/in'],
+  });
+});
+
+test('it tells the assistant when to search again after a rate limit', async () => {
+  const ctx = await startWebJourney([
+    { toolUses: [{ name: 'web_search', input: { query: 'spring tides' } }] },
+    { text: 'I can search again in a minute.' },
+  ]);
+
+  ctx.found.limit = { retryAfterSeconds: 60 };
+
+  await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
+  await ctx.ask('When are the tides?');
+
+  const result = await ctx.waitForResult(2);
+
+  expect(result).toMatch(/"retryAfter":"2027-01-04T00:01:0\d/u);
+});
+
+test('it tells the assistant why the ID of a page opens nothing', async () => {
+  const ctx = await startWebJourney();
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'I read it.' },
+  );
+
+  ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+  await ctx.ask('Read the page of the tides.');
+
+  const pageID = await ctx.waitForPageID();
+
+  await ctx.act('conversation.start-fresh', {});
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
+    { text: 'It is from before.' },
+  );
+
+  await ctx.ask('Read that page again.');
+
+  const before = await ctx.waitForResult(4);
+
+  await ctx.forget(pageID);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
+    { text: 'It is gone.' },
+  );
+
+  await ctx.ask('And now?');
+
+  const forgotten = await ctx.waitForResultWith('it was forgotten or the ID is wrong');
+
+  expect({ before, forgotten }).toStrictEqual({
+    before: expect.stringContaining('from before a fresh start'),
+    forgotten: expect.stringContaining('nixie has no page with that ID'),
+  });
+});
+
 test('it never reaches a site that a rule denies, asked for or redirected to', async () => {
   const ctx = await startWebJourney();
 
@@ -122,6 +201,8 @@ test.each([
   ['a subdomain of the site', 'https://www.quay.test/in', 'cdn.quay.test'],
   ['the xn-- form of the site', 'bücher.test', 'xn--bcher-kva.test'],
   ['the site in its own letters', 'xn--bcher-kva.test', 'bücher.test'],
+  ['the site with a dot at its end', 'quay.test', 'quay.test.'],
+  ['the site after another as a user name', 'quay.test', 'tides.test@quay.test'],
 ])(
   'it never reaches a place you blocked, asked for or redirected to, written as %s',
   async (_title, blocked, host) => {
