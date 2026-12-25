@@ -119,8 +119,9 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 }
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
-// leaves these out, because the user's own rules decide.
-export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
+// leaves these out, because the user's own rules decide. The solver's host is the site that answers a
+// page's challenge. An installation without a solver has its rule too, so one set up later may be asked.
+export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
@@ -174,6 +175,37 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['google.mail-send', 'google.calendar-invite'],
       impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
       note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-acting-on-known-sites',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send', 'computer.screen-act'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'Clicking and typing on a site you know never asks.',
+    },
+    {
+      name: 'allow-commands',
+      ruling: 'allow',
+      effects: ['computer.run', 'computer.write-file', 'computer.export-file'],
+      note: 'Commands and files on the computer never ask, because it is a machine apart from nixie.',
+    },
+    {
+      name: 'allow-computer-care',
+      ruling: 'allow',
+      effects: [
+        'computer.browser-close',
+        'computer.hand-over',
+        'computer.cancel-hand-over',
+        'computer.take-back',
+      ],
+      note: 'Closing a tab, and asking you to take over the computer, never ask.',
+    },
+    {
+      name: 'allow-solving',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send'],
+      impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
+      note: "Sending a page's challenge to the solver that you set never asks.",
     },
     {
       name: 'allow-calls',

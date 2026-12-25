@@ -83,7 +83,7 @@ export interface NixieReach {
   readonly forKind: (kind: string) => readonly string[];
   readonly isKindNamed: (kind: string) => boolean;
 
-  // The tasks column with a code runner and scripts: every tool a task may be given, so an imported
+  // The tasks column with a code runner, a computer and scripts: every tool a task may be given, so an imported
   // task keeps its choice whether or not they are set.
   readonly listGrantable: () => readonly string[];
 
