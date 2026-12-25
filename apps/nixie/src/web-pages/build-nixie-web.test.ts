@@ -36,26 +36,26 @@ test('it searches, reads a page that it found, and follows a link of that page',
   });
 });
 
-test('it goes by the limits and the search address of the settings', async () => {
+test('it goes by the search address and the price of the settings', async () => {
   const ctx = await startWebJourney(
     [
       { toolUses: [{ name: 'web_search', input: { query: 'spring tides' } }] },
-      { toolUses: [{ name: 'web_search', input: { query: 'neap tides' } }] },
-      { text: 'I may search again tomorrow.' },
+      { text: 'High water is at 6.' },
     ],
     pickWebSettings({
-      NIXIE_SEARCH_DAILY_CALL_CAP: 1,
+      NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://kagi.com/api/v2',
     }),
   );
 
   await ctx.act('web.connect', { key: 'pear-pear-pear-pear' });
   await ctx.ask('When are the tides?');
+  await ctx.waitForResult(2);
 
-  const refused = await ctx.waitForResult(3);
+  const charges = await ctx.act('spending.list-charges', { period: 'day', tool: 'web.search' });
 
-  expect({ refused, requests: ctx.requests }).toStrictEqual({
-    refused: expect.stringContaining('as many searches as it may today'),
+  expect({ charges, requests: ctx.requests }).toMatchObject({
+    charges: { charges: [{ dollars: 0.015 }] },
     requests: ['127.0.0.1/api/v2/search'],
   });
 });

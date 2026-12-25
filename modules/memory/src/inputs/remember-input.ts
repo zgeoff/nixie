@@ -4,14 +4,14 @@ import { contentFields } from './content-fields.ts';
 export const rememberInput = z.strictObject({
   text: contentFields.text,
   subject: contentFields.subject,
-  sourceIDs: contentFields.sourceIDs.optional(),
+  sourceIDs: contentFields.sourceIDs,
   until: contentFields.until
     .optional()
     .describe(
       'When the fact stops being true, which must be later than now. After it, the item no longer comes to mind or shows in a search. Leave it out for a fact with no end.',
     ),
-  gist: contentFields.gist.optional(),
-  topic: contentFields.topic.optional(),
+  gist: contentFields.gist,
+  topic: contentFields.topic,
   triggers: contentFields.triggers.optional(),
   isPinned: z
     .boolean()

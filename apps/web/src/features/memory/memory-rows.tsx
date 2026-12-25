@@ -1,0 +1,87 @@
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { css } from '../../styled-system/css';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MemoryBulkActions } from './memory-bulk-actions.tsx';
+import type { MemoryRow, MemorySearch } from './types.ts';
+
+export interface MemoryRowsProps {
+  readonly label: string;
+  readonly rows: readonly MemoryRow[];
+
+  // what the page shows now, which stays as an item opens
+  readonly search: MemorySearch;
+
+  // the words for a list with nothing in it
+  readonly empty: string;
+}
+
+const line = css({ alignItems: 'flex-start', display: 'flex', gap: '3' });
+const words = css({ display: 'grid', gap: '1', minWidth: '0' });
+
+// A list of items. Each opens on its own, and you tick several to change them at once.
+export function MemoryRows(props: MemoryRowsProps): ReactNode {
+  const [tickedIDs, setTickedIDs] = useState<ReadonlySet<string>>(new Set());
+  const [didForget, setForgot] = useState(false);
+  const ticked = props.rows.filter((row) => row.held !== null && tickedIDs.has(row.itemID));
+
+  return (
+    <>
+      {props.rows.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
+      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it. */}
+      {ticked.length === 0 ? null : (
+        <MemoryBulkActions
+          key={[...tickedIDs].join(' ')}
+          onDone={(change) => {
+            setTickedIDs(new Set());
+            setForgot(change === 'forget');
+          }}
+          rows={ticked}
+        />
+      )}
+      {didForget && ticked.length === 0 ? <AfterForgetLines /> : null}
+      <ul aria-label={props.label} className={pageStyles.list}>
+        {props.rows.map((row) => (
+          <li aria-label={row.shortID} className={pageStyles.row} key={row.itemID}>
+            <div className={line}>
+              {row.held === null ? null : (
+                <input
+                  aria-label={`Pick ${row.shortID}`}
+                  checked={tickedIDs.has(row.itemID)}
+                  onChange={(event) => {
+                    const next = new Set(tickedIDs);
+
+                    if (event.target.checked) {
+                      next.add(row.itemID);
+                    } else {
+                      next.delete(row.itemID);
+                    }
+
+                    setTickedIDs(next);
+                  }}
+                  type="checkbox"
+                />
+              )}
+              <div className={words}>
+                {row.subject === null ? (
+                  <span>{row.title}</span>
+                ) : (
+                  <Link
+                    className={pageStyles.link}
+                    search={{ ...props.search, item: row.itemID }}
+                    to="/memory"
+                  >
+                    {row.title}
+                  </Link>
+                )}
+                <span className={pageStyles.muted}>{row.meta}</span>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

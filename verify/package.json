@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
+    "@heynixie/google": "workspace:*",
     "@heynixie/mail-text": "workspace:*",
     "@heynixie/mailhost-fastmail": "workspace:*",
     "@heynixie/model-provider": "workspace:*",

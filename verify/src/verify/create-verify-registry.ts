@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
@@ -10,9 +10,9 @@ import { checkNixie } from './check-nixie.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
+import { standInAccounts } from './harness/constants.ts';
 import { controlRoutes } from './harness/control-routes.ts';
 import { modelInputCommand } from './model-input-command.ts';
-import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
@@ -25,13 +25,18 @@ import { readProdHealth } from './prod/read-prod-health.ts';
 import { readProdVersion } from './prod/read-prod-version.ts';
 import { refuseOffProd } from './prod/refuse-off-prod.ts';
 import type { Env } from './prod/types.ts';
+import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
+import { runGoogleConnect } from './run-google-connect.ts';
 import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
+import { addGoogleStandIn } from './tabs/add-google-stand-in.ts';
+import { addPasskeyHolder } from './tabs/add-passkey-holder.ts';
+import { addTabSetups } from './tabs/add-tab-setups.ts';
 import { taskCommand } from './task-command.ts';
 import { verifyFeatures } from './verify-features.ts';
 
@@ -44,6 +49,10 @@ const prodHealthSchema = z.strictObject({
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
 
+const googleAccountSchema = z
+  .enum(standInAccounts.map((account) => account.address))
+  .default(standInAccounts[0].address);
+
 // every control route takes a POST, and the doctor's check, which may only read, sends this one
 const healthGrant = { allow: [{ method: 'POST' as const, path: controlRoutes.health.path }] };
 const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
@@ -51,8 +60,10 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
 export function createVerifyRegistry(env: Env): Wringer {
+  const withTabSetups = addTabSetups(browser({}), [addPasskeyHolder, addGoogleStandIn]);
+
   return createWringer({ name: 'nixie-verify' })
-    .use(addSoftwarePasskeys(browser({})))
+    .use(addStandInPush(withTabSetups))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))
@@ -134,11 +145,33 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account\'s mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account\'s calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
+    })
+    .action({
+      name: 'send-upload',
+      summary:
+        "Send the conversation a message with --text and the file at --path, as a user's client does, because the web client can't attach a file. Queue a reply first",
+      effect: 'write',
+      input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
+      data: controlRoutes.sendUpload.output,
+      run: async (input, ctx) => {
+        const file = Bun.file(input.path);
+
+        const bytes = await file.bytes();
+
+        const upload = {
+          name: basename(input.path),
+          mediaType: file.type,
+          bytes: bytes.toBase64(),
+          text: input.text,
+        };
+
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+      },
     })
     .action({
       name: 'post-message',
@@ -253,6 +286,56 @@ export function createVerifyRegistry(env: Env): Wringer {
       args: z.strictObject({}),
       data: controlRoutes.mailService.output,
       run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
+    })
+    .action({
+      name: 'connect-google',
+      summary:
+        'Connect the account --account of the stand-in for Google on the page of nixie, as the user does: set a client when none is set, add a passkey when the page asks for one, and allow the account. Run `sign-in` first',
+      effect: 'write',
+      targets: ['local'],
+      timeoutMs: 60_000,
+      input: z.strictObject({ account: googleAccountSchema }),
+      data: z.strictObject({ account: z.string() }),
+      run: (input, ctx) => runGoogleConnect(ctx.drivers.browser, input.account),
+    })
+    .action({
+      name: 'deliver-gmail',
+      summary:
+        'Deliver a mail to the inbox of --account on the stand-in for Google, from --from with the subject --subject and the text --text. nixie reads it at its next look for new mail',
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.deliverGmail.input,
+      data: controlRoutes.deliverGmail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverGmail, input),
+    })
+    .command({
+      path: ['gmail', 'sent'],
+      summary: 'List each mail that nixie sent from an account of the stand-in for Google',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.gmailSent.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.gmailSent, {}),
+    })
+    .command({
+      path: ['calendar', 'written'],
+      summary:
+        'List each event that nixie wrote in a calendar of the stand-in for Google, with its guests and the mails that Google sent them',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.calendarWritten.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.calendarWritten, {}),
+    })
+    .command({
+      path: ['drive', 'files'],
+      summary:
+        'List each file that nixie made in a Drive of the stand-in for Google, with its text',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.driveFiles.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.driveFiles, {}),
     })
     .command({
       path: ['conversation', 'turn'],

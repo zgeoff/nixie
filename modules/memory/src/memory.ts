@@ -1,28 +1,48 @@
 import { defineFeature } from '@heynixie/kernel';
+import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
-import { DEFAULT_PINNED_CORE_TOKENS } from './constants.ts';
+import type { QueryVector } from '@heynixie/search';
+import {
+  DEFAULT_INDEX_SETTINGS,
+  DEFAULT_PINNED_CORE_TOKENS,
+  DEFAULT_TRIGGER_SETTINGS,
+} from './constants.ts';
 import { buildMemoryItems } from './items/build-memory-items.ts';
 import { buildNotices } from './operations/notices/build-notices.ts';
 import { buildUndo } from './operations/notices/build-undo.ts';
 import { buildContext } from './operations/reads/build-context.ts';
+import { buildListCiting } from './operations/reads/build-list-citing.ts';
+import { buildListUnused } from './operations/reads/build-list-unused.ts';
+import { buildList } from './operations/reads/build-list.ts';
+import { buildReadVersions } from './operations/reads/build-read-versions.ts';
 import { buildRecall } from './operations/reads/build-recall.ts';
 import type { MemoryParts } from './operations/types.ts';
 import { buildChangeState } from './operations/writes/build-change-state.ts';
 import { buildEdit } from './operations/writes/build-edit.ts';
 import { buildForget } from './operations/writes/build-forget.ts';
+import { buildMoveTopic } from './operations/writes/build-move-topic.ts';
 import { buildPin } from './operations/writes/build-pin.ts';
 import { buildRemember } from './operations/writes/build-remember.ts';
+import { readFoundItems } from './ports/read-found-items.ts';
+import { readIsItemRetired } from './ports/read-is-item-retired.ts';
+import { readItemGist } from './ports/read-item-gist.ts';
+import { readItemText } from './ports/read-item-text.ts';
 import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
 import { MEMORY_PHRASES } from './search/memory-phrases.ts';
 import { MEMORY_TEXTS } from './search/memory-texts.ts';
+import { createMemoryLabels } from './state/create-memory-labels.ts';
 import { memoryFactsProjection } from './state/memory-facts-projection.ts';
+import { memoryHeldProjection } from './state/memory-held-projection.ts';
+import { memoryScoresProjection } from './state/memory-scores-projection.ts';
+import { memoryUsageProjection } from './state/memory-usage-projection.ts';
 import type { MemoryOptions, MemoryTables } from './types.ts';
 import { buildLapseWorker } from './workers/build-lapse-worker.ts';
 
-// Text and labels never reach a table: they stay in each version's sealed body. Each call builds
-// its own kit, so every host installs a fresh memory feature.
+// Text and labels never reach a table: they stay in each version's sealed body, and the gists and
+// topics in memory too. Each call builds its own kit, so every host installs a fresh memory feature.
 export function memory(options: MemoryOptions) {
   const items = buildMemoryItems();
+  const labels = createMemoryLabels();
 
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',
@@ -32,15 +52,17 @@ export function memory(options: MemoryOptions) {
   });
 
   const parts: MemoryParts = {
+    ...options,
     items,
+    labels,
     search: kit.uses.search,
     phrases: kit.uses.phrases,
-    isOwner: options.isOwner,
-    ownerName: options.ownerName,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
+    index: { ...DEFAULT_INDEX_SETTINGS, ...options.index },
+    triggers: { ...DEFAULT_TRIGGER_SETTINGS, ...options.triggers },
   };
 
-  return kit.feature({
+  const feature = kit.feature({
     about: 'store, change and retire the facts you keep in memory.',
     operations: {
       'memory.remember': kit.operation(buildRemember(parts)),
@@ -48,13 +70,51 @@ export function memory(options: MemoryOptions) {
       'memory.retire': kit.operation(buildChangeState('retire', parts)),
       'memory.restore': kit.operation(buildChangeState('restore', parts)),
       'memory.pin': kit.operation(buildPin(parts)),
-      'memory.forget': kit.operation(buildForget(parts)),
+      'memory.forget': kit.operation(buildForget()),
       'memory.notices': kit.operation(buildNotices(parts)),
       'memory.undo': kit.operation(buildUndo(parts)),
       'memory.recall': kit.operation(buildRecall(parts)),
       'memory.context': kit.operation(buildContext(parts)),
+      'memory.move-topic': kit.operation(buildMoveTopic(parts)),
+      'memory.list-unused': kit.operation(buildListUnused(parts)),
+      'memory.list': kit.operation(buildList(parts)),
+      'memory.list-citing': kit.operation(buildListCiting(parts)),
+      'memory.read-versions': kit.operation(buildReadVersions(parts)),
     },
-    projections: [kit.projection(items.projection), kit.projection(memoryFactsProjection)],
+    projections: [
+      kit.projection(items.projection),
+      kit.projection(memoryFactsProjection),
+      kit.projection(memoryUsageProjection),
+      kit.projection(memoryHeldProjection),
+      kit.projection(memoryScoresProjection),
+    ],
+    inMemory: [labels.projection],
     workers: [kit.worker(buildLapseWorker(items))],
   });
+
+  return {
+    feature,
+
+    // An item's whole text, for a feature that shows its own link to it to the owner.
+    describeItem: kit.readPort((tx, action: Pick<ActionOrigin, 'actor'>, item: SubjectRef) =>
+      readItemText(tx, parts, action, item),
+    ),
+
+    // The search that a feature offers the owner to pick an item. Encode the query before the
+    // transaction, as an operation's prepare does.
+    itemSearch: {
+      encode: (query: string) => parts.search.encodeQuery(query.trim()),
+      read: kit.readPort((tx, query: string, encoded: QueryVector) =>
+        readFoundItems(tx, parts, query, encoded),
+      ),
+    },
+
+    // The one line that stands for an item, for a feature that names it.
+    readGist: kit.readPort((tx, action: Pick<ActionOrigin, 'mayUse'> | null, item: SubjectRef) =>
+      readItemGist(tx, parts, action, item),
+    ),
+    readIsRetired: kit.readPort((tx, action: Pick<ActionOrigin, 'mayUse'>, item: SubjectRef) =>
+      readIsItemRetired(tx, parts, action, item),
+    ),
+  };
 }

@@ -1,4 +1,5 @@
 import type { AppClient } from './app-client.ts';
+import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import type { BackupJob } from './create-backup-job.ts';
@@ -9,6 +10,7 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { GoogleAPI } from './start-google-api.ts';
 import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
@@ -30,6 +32,9 @@ export interface ControlParts {
 
   // The stand-in for the mail service, or null where the real one answers.
   readonly mail: MailAPI | null;
+
+  // The stand-in for Google, or null where nixie reaches the real one.
+  readonly google: GoogleAPI | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -76,6 +81,13 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       model.addReplies(...replies);
 
       return { replies: replies.length };
+    },
+    sendUpload: async (upload) => {
+      const file = new File([Uint8Array.fromBase64(upload.bytes)], upload.name, {
+        type: upload.mediaType,
+      });
+
+      return { file: await parts.readSession().app.sendUpload(file, upload.text) };
     },
     postMessage: async (message) => ({
       messageID: await parts.readSession().app.writeMessage(message.text),
@@ -170,6 +182,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { devices: names.map((name) => ({ name })) };
     },
+    ...buildGoogleHandlers(parts.google),
   };
 }
 

@@ -54,6 +54,10 @@ const minutes = buildSetting('must be a whole number of minutes, 1 or more', (va
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
@@ -121,6 +125,31 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const wholeAboveZero = buildSetting('must be a whole number above 0, such as 200', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// A smaller index has no room for its own headings.
+const LEAST_INDEX_TOKENS = 3000;
+
+const indexTokens = buildSetting(
+  `must be ${LEAST_INDEX_TOKENS} or more, or 0 to leave the memory index out`,
+  (value) =>
+    value === '0' ? 0 : parseWholeNumber(value, LEAST_INDEX_TOKENS, Number.MAX_SAFE_INTEGER),
+);
+
+const triggerItems = buildSetting('must be a whole number from 0 to 20', (value) =>
+  parseWholeNumber(value, 0, 20),
+);
+
+const minScore = buildSetting('must be a number that is 0 or more, such as 6.4', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
+);
+
+const minSimilarity = buildSetting('must be a number from -1 to 1, such as 0.57', (value) =>
+  parseDecimal(value, (parsed) => parsed >= -1 && parsed <= 1),
+);
+
 const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
   parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
 );
@@ -140,17 +169,6 @@ const mailSessionURL = buildSetting(
   (value) => (URL.parse(value)?.origin === 'https://api.fastmail.com' ? value : null),
 );
 
-const MINUTE_MS = 60_000;
-const MOST_WAKE_MS = 3650 * 24 * 60 * MINUTE_MS;
-
-const wakeDuration = buildSetting('must be a duration from 1m to 3650d, such as 15m', (value) => {
-  const durationMs = parseDuration(value);
-
-  return durationMs !== null && durationMs >= MINUTE_MS && durationMs <= MOST_WAKE_MS
-    ? durationMs
-    : null;
-});
-
 const registry = buildSetting(
   'must be the https address of an npm registry, such as https://registry.npmjs.org',
   parseRegistry,
@@ -166,7 +184,7 @@ const ratesURL = buildSetting(
   (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
-const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const upToThousand = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
@@ -194,6 +212,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_TASKS_RUNNERS: upToThousand,
   NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
@@ -237,6 +256,13 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: wholeAboveZero,
+  NIXIE_MEMORY_TRIGGER_ITEMS: triggerItems,
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: minScore,
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: minSimilarity,
   NIXIE_WEB_FETCH_BODY_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
@@ -250,14 +276,15 @@ export const nixieEnvSchema = z.object({
   NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
   NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
   NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
-  NIXIE_SEARCH_DAILY_CALL_CAP: count,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
   NIXIE_MAIL_HOST_POLL_INTERVAL: duration,
   NIXIE_MAIL_SESSION_URL: mailSessionURL,
-  NIXIE_WAKE_RULES_WINDOW: wakeDuration,
-  NIXIE_WAKE_RULES_REPLY_EXPIRY: wakeDuration,
-  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
+  NIXIE_GOOGLE_BREAK_NOTICE: duration,
+  NIXIE_WAKE_RULES_WINDOW: duration,
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
+  NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,
@@ -269,6 +296,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_NOTICE_PRESENCE_SECONDS: seconds,
+  NIXIE_NOTICE_BATCH_SECONDS: seconds,
   NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
   NIXIE_PROJECTS_PROJECT_BYTES: bytes,
   NIXIE_PROJECTS_TOTAL_BYTES: bytes,
@@ -304,7 +333,7 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
 
 // Digits with at most one point, because Number() reads hex and exponents too.
 function parseDecimal(value: string, isInRange: (parsed: number) => boolean): number | null {
-  const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
+  const parsed = /^-?\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
 
   return isInRange(parsed) ? parsed : null;
 }

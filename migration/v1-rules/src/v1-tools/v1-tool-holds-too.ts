@@ -9,6 +9,13 @@ export interface HeldToo {
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
+    'memory.edit',
+    {
+      operations: ['memory.move-topic'],
+      reason: 'v1 judged a move to another topic by a rule on memory.edit too',
+    },
+  ],
+  [
     'threads.read',
     {
       operations: ['agent.read-results'],
@@ -26,6 +33,17 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
     'skills.retire',
     { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
+  ],
+  [
+    'tasks.create',
+    { operations: ['tasks.change'], reason: "v1's task.define changed a task's definition too" },
+  ],
+  [
+    'tasks.list',
+    {
+      operations: ['tasks.read', 'tasks.runs'],
+      reason: 'v1 listed the definitions and the runs of tasks with tools of their own',
+    },
   ],
   [
     'screens.retire',

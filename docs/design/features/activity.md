@@ -142,12 +142,6 @@ No rule or grant names the working line, because nobody calls it.
   `code.forget` as the action to run. Each module reads the result by itself, through
   `describeForget(subject, read)`, which is built. No module owns the actions, so the page takes the
   `forget` that the code module gives for one.
-- While the result of a code run is private and closed, the forget takes the action alone. The
-  confirmation says "The result of this run is private, so nixie forgets only its record of the run.
-  Any file the run wrote stays, and so does the full copy of a long output. To take those too,
-  choose Keep, press Show private, and then forget it." Once you open the result, the forget takes
-  the whole code run. When a module reads that result, the page gives the module the words you
-  opened, so nixie notes one opening.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a

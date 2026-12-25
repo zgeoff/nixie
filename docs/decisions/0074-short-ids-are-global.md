@@ -1,7 +1,7 @@
 # 0074: Short IDs are global, minted by the kernel
 
 - Date: 2026-12-17
-- Updated: 2026-12-20
+- Updated: 2026-12-26
 - Decided by: the user
 - Status: decided
 
@@ -15,9 +15,10 @@ actions and `qst` for questions. [Features and operations](../architecture/featu
 lists the naming rules as Start enforces them.
 
 You and the model share short IDs. The regular tools and the typed client translate full IDs to
-short IDs and back, so a feature never sees a short ID. An erased subject's short ID resolves to
-"not found". Lookup takes the whole string, so a short ID imported from v1, which has no underscore,
-still resolves, and a new ID never takes its shape.
+short IDs and back, so a feature doesn't handle short IDs. A feature may look one up itself when the
+model wrote it inside text that nixie stores as written, such as a script. An erased subject's short
+ID resolves to "not found". Lookup takes the whole string, so a short ID imported from v1, which has
+no underscore, still resolves, and a new ID never takes its shape.
 
 ## Why
 

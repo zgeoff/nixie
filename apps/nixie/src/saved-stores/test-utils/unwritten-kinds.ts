@@ -1,12 +1,15 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+const ENDED_SIGN_IN =
+  'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.ask-ended': 'no feature of the story asks a model a question yet',
   'agent.ask-started': 'no feature of the story asks a model a question yet',
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
+  'agent.limited':
+    'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
@@ -35,15 +38,20 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
+  'notifications.ring-asked':
+    'only a call rings your browsers, and the standard distribution has no calls',
+  'notifications.turned-off':
+    'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
-  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
-  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-asked': ENDED_SIGN_IN,
+  'secrets.sign-in-ended': ENDED_SIGN_IN,
+  'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
+  'tasks.model-taken':
+    'only a run whose model has gone writes it, and the story takes no model away',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':

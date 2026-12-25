@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { standInAccounts } from './constants.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -36,7 +37,7 @@ const startedTaskSchema = z.strictObject({
 
   // a task that stays open after its report, and the only tools it may use
   ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).min(1).optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);
@@ -84,7 +85,7 @@ const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
 const mailAnswerSchema = z.enum(['taken', 'taken-in-silence', 'lost-in-silence']);
 
-const sentMailSchema = z.strictObject({
+const handedMailSchema = z.strictObject({
   messageID: z.string(),
   to: z.array(z.string()),
   subject: z.string(),
@@ -97,6 +98,15 @@ const sentMailSchema = z.strictObject({
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
 
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
@@ -112,6 +122,46 @@ const promptAppendSchema = z.strictObject({
   part: z.string().min(1).optional(),
   text: z.string().min(1),
   reason: z.string().min(1),
+});
+
+const createdEventSchema = z.strictObject({
+  title: z.string().min(1),
+
+  // each a time with its offset, or a date for a whole day
+  start: z.string().min(1),
+  end: z.string().min(1),
+  guests: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const sentMailSchema = z.strictObject({
+  account: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  hasHTML: z.boolean(),
+  isReply: z.boolean(),
+});
+
+const eventEmailSchema = z.strictObject({ to: z.string(), about: z.string() });
+
+const writtenEventSchema = z.strictObject({
+  account: z.string(),
+  title: z.string(),
+  start: z.string(),
+  end: z.string(),
+  status: z.string(),
+  guests: z.array(z.string()),
+
+  // the mails that Google sent about the event
+  emails: z.array(eventEmailSchema),
+});
+
+const driveFileSchema = z.strictObject({
+  account: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  text: z.string(),
+  isInTrash: z.boolean(),
 });
 
 const reminderTimeSchema = z.strictObject({
@@ -163,6 +213,9 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
 
       // how long the reply waits in real time, which keeps its turn open
       holdSeconds: z.int().min(1).max(300).optional(),
@@ -271,6 +324,10 @@ export const controlRoutes = {
         })
         .optional(),
 
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -280,17 +337,55 @@ export const controlRoutes = {
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
-      // the tools the model calls in order, each with its whole input, before its reply
+      // the tools the model calls in order, each with its whole input, before its reply. The text
+      // $message in a list of an input stands for the ID of the user's newest message.
       toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
 
+      // the sender that the model waits for in the connected Google account's mail, as an address or
+      // `@domain`
+      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+
+      // the model searches that account's mail, and answers the newest mail it finds with this text
+      gmailReply: z
+        .strictObject({
+          query: z.string().min(1),
+          text: z.string().min(1),
+
+          // the same words as HTML
+          html: z.string().min(1).optional(),
+        })
+        .optional(),
+
+      // an event the model puts in that account's calendar, and a file it makes in its Drive
+      calendarCreate: createdEventSchema.optional(),
+      driveCreate: z
+        .strictObject({
+          name: z.string().min(1),
+          text: z.string().min(1),
+          as: z.enum(['google_doc', 'text']).default('text'),
+        })
+        .optional(),
+
       // words that the model proposes to add to the end of one part of a prompt before its reply
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
   },
   postMessage: {
     path: '/control/post-message',
@@ -370,8 +465,33 @@ export const controlRoutes = {
     output: z.strictObject({
       address: z.string(),
       token: z.string(),
-      sent: z.array(sentMailSchema),
+      sent: z.array(handedMailSchema),
     }),
+  },
+  deliverGmail: {
+    path: '/control/deliver-gmail',
+    input: z.strictObject({
+      from: z.string().min(1),
+      subject: z.string().min(1),
+      text: z.string().min(1).default('The note says no more than its subject.'),
+      account: z.string().min(1).default(standInAccounts[0].address),
+    }),
+    output: z.strictObject({ account: z.string() }),
+  },
+  gmailSent: {
+    path: '/control/gmail-sent',
+    input: z.strictObject({}),
+    output: z.strictObject({ sent: z.array(sentMailSchema) }),
+  },
+  calendarWritten: {
+    path: '/control/calendar-written',
+    input: z.strictObject({}),
+    output: z.strictObject({ events: z.array(writtenEventSchema) }),
+  },
+  driveFiles: {
+    path: '/control/drive-files',
+    input: z.strictObject({}),
+    output: z.strictObject({ files: z.array(driveFileSchema) }),
   },
   modelReceived: {
     path: '/control/model-received',

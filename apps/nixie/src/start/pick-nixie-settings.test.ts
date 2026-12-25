@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
-import { RULE_SETTINGS, WAKE_SETTINGS } from './constants.ts';
+import { RULE_SETTINGS } from './constants.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
 
 test.each(['install', 'start'] as const)(
@@ -75,7 +75,6 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -110,7 +109,6 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -141,7 +139,6 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -241,7 +238,6 @@ test('it starts with the files folder set, so the files keep their bytes there',
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -278,7 +274,6 @@ test("it reads what a start's network may reach", () => {
       },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -332,8 +327,7 @@ test('it refuses to start with a window that outlasts the time of a reply', () =
 
   expect(picked).toStrictEqual({
     kind: 'usage',
-    issue:
-      'NIXIE_WAKE_RULES_WINDOW must be no longer than NIXIE_WAKE_RULES_REPLY_EXPIRY. Left out, they are 15m and 7d',
+    issue: 'NIXIE_WAKE_RULES_WINDOW must be at most NIXIE_WAKE_RULES_REPLY_EXPIRY',
   });
 });
 
@@ -362,7 +356,6 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
@@ -406,6 +399,23 @@ test.each([
     expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
   },
 );
+
+test('it picks both waits of notices for a start', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTICE_PRESENCE_SECONDS: '45',
+      NIXIE_NOTICE_BATCH_SECONDS: '1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { noticePresenceSeconds: 45, noticeBatchSeconds: 1 },
+  });
+});
 
 test('it picks the package registry and the limits of projects for a start', () => {
   const picked = pickNixieSettings(
@@ -454,6 +464,19 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
   });
 });
 
+test('it passes on how many tasks work at once', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_TASKS_RUNNERS: '5',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { taskRunners: 5 } });
+});
+
 test('it answers usage for a start that sets an idle wake with no model to wake', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -497,7 +520,6 @@ test('it installs with an owner name and an idle wake but no model, since instal
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -581,7 +603,6 @@ test('it installs with model and serve settings set, since install runs and serv
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -646,7 +667,6 @@ test.each([
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -693,7 +713,6 @@ test('it installs with a code image and no model, since install reads neither', 
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       web: { limits: {}, search: {} },
       mail: {},
-      wakes: WAKE_SETTINGS,
       ruleSettings: RULE_SETTINGS,
     },
   });
@@ -822,6 +841,39 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
       loop: { maxRequestsPerTurn: 40 },
       keyWarnDays: 10,
     },
+  });
+});
+
+test('it hands on how often to look for mail, and how long waits for it last', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: '5m',
+      NIXIE_WAKE_RULES_REPLY_EXPIRY: '24h',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { google: { gmailPollIntervalMs: 300_000 }, wakes: { replyExpiryMs: 86_400_000 } },
+  });
+});
+
+test('it refuses a wait for mail under a minute', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WAKE_RULES_WINDOW: '30s',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'usage',
+    issue: 'NIXIE_WAKE_RULES_WINDOW must be a duration from 1m to 3650d',
   });
 });
 

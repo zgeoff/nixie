@@ -9,6 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
@@ -21,6 +22,7 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
+import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
@@ -29,12 +31,14 @@ import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieImages } from './build-nixie-images.ts';
 import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
+  NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
   READER_KIND,
@@ -69,7 +73,10 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-    onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+    ],
     ...(parts.passkeyWindowMinutes === undefined
       ? {}
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
@@ -115,7 +122,12 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+
+  const google = buildNixieGoogle(parts, (wired, action, read) =>
+    web.tagLinks(wired, action, read),
+  );
+
+  const places = buildNixiePlaces(actors, [google.readOwnPlaces]);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
@@ -154,7 +166,7 @@ export function buildNixieFeatures(
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
-    allowances: PAID_TOOLS,
+    tools: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
     show:
@@ -179,6 +191,7 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
+    googleStatus: google.statusContext,
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
@@ -190,6 +203,13 @@ export function buildNixieFeatures(
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
     listSurfaces,
+  });
+
+  const imaging = buildNixieImages({
+    isOwner: assistant.isOwner,
+    isCodeFile: assistant.isCodeFile,
+    paid: spending.paidFor('images.draw'),
+    clock: parts.clock,
   });
 
   const web = buildNixieWeb(parts, {
@@ -217,7 +237,8 @@ export function buildNixieFeatures(
       readRecord: assistant.threads.readRecord,
       readActionWork: ports.readActionWork,
     }),
-    library: null,
+    library: imaging.library,
+    readShortID: assistant.readShortID,
     drawing:
       parts.render === undefined
         ? null
@@ -243,6 +264,18 @@ export function buildNixieFeatures(
     readZone,
   });
 
+  const notifications = createNotifications({
+    sources: [ruling.waiting],
+    origin,
+    readZone,
+    batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
+    presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
+  });
+
   const health = createHealth({
     checks: [
       ...(parts.checks ?? []),
@@ -250,6 +283,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      google.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -257,7 +291,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
@@ -283,12 +320,15 @@ export function buildNixieFeatures(
       places.feature,
       modelChoice.feature,
       spending.feature,
+      imaging.feature,
       web.feature,
       mail.feature,
+      google.feature,
       logExport,
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       ...assistant.features,
       screens.feature,
     ] as const,

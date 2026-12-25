@@ -3,6 +3,7 @@ import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
 import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
+import type { FinishSignIn } from '@heynixie/secrets';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -70,6 +71,9 @@ export interface StoryNixie {
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
+  readonly finishSignIn: FinishSignIn;
+
   // Holds the screen of a signed-in session open, as its page does.
   readonly followScreen: (sessionID: string, screenID: string) => StoryScreen;
 
@@ -88,6 +92,10 @@ export interface StoryNixie {
   // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
+
+  // What the model read last, such as the result of its tool, for a part that needs the ID there. A
+  // model has a short ID for each thing, which no other read gives.
+  readonly readLastSeen: () => string;
 
   // Stops nixie, which cuts a model request still open, and starts it again on the same store.
   readonly restart: () => Promise<void>;

@@ -89,6 +89,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
+      name: 'allow-host-memory',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['memory.forget'],
+      note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
+    },
+    {
       name: 'allow-host-tasks',
       ruling: 'allow',
       actors: [actors.host.id],
@@ -101,6 +108,12 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors.host.id],
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
     },
   ];
 }
@@ -115,6 +128,7 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',
@@ -126,11 +140,40 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
     },
     {
+      name: 'allow-images',
+      ruling: 'allow',
+      effects: ['images.draw', 'images.forget'],
+      note: 'Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does.',
+    },
+    {
       name: 'allow-skills',
       ruling: 'allow',
       effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
+    },
+    {
+      name: 'allow-google-changes',
+      ruling: 'allow',
+
+      // An event with guests has another effect, google.calendar-invite, so it asks.
+      effects: [
+        'google.mail-label',
+        'google.mail-draft',
+        'google.calendar-create-event',
+        'google.calendar-change-event',
+        'google.calendar-cancel-event',
+        'google.drive-create',
+        'google.drive-change',
+      ],
+      note: 'A change inside your own Google account that reaches nobody else never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['google.mail-send', 'google.calendar-invite'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
     },
     {
       name: 'allow-screens',

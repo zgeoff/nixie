@@ -34,7 +34,7 @@ export interface OfferedModel {
   // The usual one first.
   readonly efforts: readonly string[];
 
-  // null: no price is known, so no dollar limit can hold on it.
+  // null: no price is known, so what it costs shows as unknown.
   readonly prices: Prices | null;
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.

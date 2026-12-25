@@ -80,6 +80,16 @@ const exceptions = [
       'the web server takes uploads and serves bytes at /rpc/files/, round the two operations that decide on them',
   },
   {
+    where: 'modules/http-surface/src',
+    names: ['images'],
+    reason: "a page's policy lists the sites that its pictures load from",
+  },
+  {
+    where: 'modules/sandboxes/src',
+    names: ['images'],
+    reason: 'a sandbox starts from a container image',
+  },
+  {
     where: 'modules/devices/src',
     names: ['code'],
     reason: 'a code is what you type to sign a device in',
@@ -128,7 +138,7 @@ const exceptions = [
   },
   {
     where: 'modules/secrets/src/scan/public-rules.generated.ts',
-    names: ['agent', 'code', 'mail', 'memory', 'notebook', 'search', 'time', 'vault'],
+    names: ['agent', 'code', 'google', 'mail', 'memory', 'notebook', 'search', 'time', 'vault'],
     reason: "they are keywords and values in another project's patterns of public keys",
   },
   {

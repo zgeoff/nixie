@@ -21,6 +21,7 @@ function setupTest() {
     addReply: () => {
       throw new Error('the real model answers nixie');
     },
+    sendUpload: () => note('sendUpload', { file: 'file-1' }),
     postMessage: () => note('postMessage', { messageID: 'message-1' }),
     advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
@@ -37,6 +38,10 @@ function setupTest() {
     tasks: () => note('tasks', { tasks: [] }),
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
+    deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    gmailSent: () => note('gmailSent', { sent: [] }),
+    calendarWritten: () => note('calendarWritten', { events: [] }),
+    driveFiles: () => note('driveFiles', { files: [] }),
   };
 
   const server = serveControl(handlers, { port: 0, routes: {} });

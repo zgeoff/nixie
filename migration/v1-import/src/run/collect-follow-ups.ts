@@ -16,7 +16,10 @@ export type FollowUp =
       readonly table: string;
       readonly rows: number;
       readonly detail: string;
-    };
+    }
+
+  // What an importer leaves for the owner to do.
+  | { readonly kind: 'by-hand'; readonly importer: string; readonly detail: string };
 
 // v1 read these from its environment and kept no copy in nixie.db, so no import can carry them.
 const BOOTSTRAP_NAMES = ['NIXIE_OWNER_NAME', 'NIXIE_OWNER_ZONE', 'NIXIE_WAKE_AFTER'];
@@ -50,7 +53,7 @@ export function collectFollowUps(tables: readonly TableEntry[]): FollowUp[] {
       kind: 'pair-again',
       tables: signIns.map((entry) => entry.table),
       detail:
-        'v2 takes no v1 sign-ins or push subscriptions. Pair each device again with an operator code.',
+        'v2 takes no v1 sign-ins or push subscriptions. Pair each device again with an operator code, then turn on notices in it.',
     });
   }
 

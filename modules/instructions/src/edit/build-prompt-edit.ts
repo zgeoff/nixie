@@ -244,11 +244,15 @@ function pickSafetyChange(
   const wordsBefore = collectSafetyWords(shape, before);
   const wordsAfter = collectSafetyWords(shape, after);
 
-  const hasNewWords = [...wordsAfter].some(
-    ([part, words]) => words !== null && wordsBefore.get(part) !== words,
+  const newWords = [...wordsAfter].flatMap(([part, words]) =>
+    words !== null && wordsBefore.get(part) !== words ? [words] : [],
   );
 
-  if (hasNewWords) {
+  if (newWords.some((words) => words.trim() === '')) {
+    return 'left-out';
+  }
+
+  if (newWords.length > 0) {
     return 'replaced';
   }
 

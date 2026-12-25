@@ -2,16 +2,15 @@ import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
-import { WAKE_SETTINGS } from './constants.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickMailSettings } from './pick-mail-settings.ts';
 import type { NixieMailSettings } from './pick-mail-settings.ts';
+import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
 import { pickWakeSettings } from './pick-wake-settings.ts';
-import type { NixieWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -53,14 +52,20 @@ type PlanSettings = Pick<
   | 'wakeAfterMs'
   | 'loop'
   | 'keyWarnDays'
+  | 'taskRunners'
+  | 'memory'
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'noticePresenceSeconds'
+  | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
+  | 'google'
+  | 'wakes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -104,9 +109,8 @@ export interface NixieSettings extends PlanSettings {
   // What web search and fetch run with. Install reads none of it.
   readonly web: NixieWebSettings;
 
-  // What the mailbox runs with, and how waits wake a thread. Install reads neither.
+  // What the mailbox runs with. Install never reads it.
   readonly mail: NixieMailSettings;
-  readonly wakes: NixieWakeSettings;
 }
 
 export type PickedSettings =
@@ -146,7 +150,6 @@ export function pickNixieSettings(
         network: pickNetworkSettings({}),
         web: pickWebSettings({}),
         mail: pickMailSettings({}),
-        wakes: WAKE_SETTINGS,
         ruleSettings: pickRuleSettings(settings),
       },
     };
@@ -183,22 +186,29 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: loop.issue };
   }
 
-  const waking = pickWakeSettings(settings);
+  const wakes = pickWakeSettings(settings);
 
-  if (waking.kind === 'invalid') {
-    return { kind: 'usage', issue: waking.issue };
+  if (wakes.kind === 'invalid') {
+    return { kind: 'usage', issue: wakes.issue };
   }
+
+  const google = toExactOptional({
+    gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
+    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
+  });
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const taskRunners = settings.NIXIE_TASKS_RUNNERS;
   const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
   const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
+  const memory = pickMemorySettings(settings);
 
   return {
     kind: 'picked',
@@ -217,19 +227,24 @@ export function pickNixieSettings(
       ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
       web: pickWebSettings(settings),
       mail: pickMailSettings(settings),
-      wakes: waking.wakes,
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
+      ...(Object.keys(google).length === 0 ? {} : { google }),
+      ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(taskRunners === undefined ? {} : { taskRunners }),
+      ...(memory === null ? {} : { memory }),
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({
+        noticePresenceSeconds: settings.NIXIE_NOTICE_PRESENCE_SECONDS,
+        noticeBatchSeconds: settings.NIXIE_NOTICE_BATCH_SECONDS,
         screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
         projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
         projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,

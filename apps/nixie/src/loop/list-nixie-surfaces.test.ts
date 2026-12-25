@@ -186,7 +186,8 @@ test('it gives a task that may run scripts all three tools of execute', async ()
 
   await journey.waitForRequest(2);
 
-  const [ran, read, stopped, found] = journey.readResults();
+  // The conversation asks once it hears the task's report, so a later request may be here by now.
+  const [ran, read, stopped, found] = journey.readResults(2);
 
   expect({ ran, read, stopped, found }).toStrictEqual({
     ran: expect.stringContaining('"state":"returned"'),
@@ -290,7 +291,9 @@ test('it shows the assistant when a new task starts as a date, in the list of wh
         },
       ],
     },
-    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 1 } }] },
+
+    // Newer than the task are the question of what it may do, and memory's look for facts that bear on it.
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 3 } }] },
     { text: 'It is planned.' },
   ]);
 

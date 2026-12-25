@@ -29,9 +29,9 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SCREEN_KIND } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -303,7 +303,7 @@ async function setupTest() {
 
     // Starts nixie on the test's installed store, as a start does once every service is ready.
     startHost: async () => {
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         { ...installed, homeZone: 'UTC' },
         {
           clock,
@@ -973,33 +973,6 @@ test('it approves a card with a tap, and opens no window for a card that had cha
       untapped: { kind: 'needs-tap', level: 'recent' },
       tapped: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
     },
-  });
-});
-
-test('it takes a tap before you forget the task limits, because no task then has one', async () => {
-  const ctx = await setupTest();
-  const nixie = await ctx.startHost();
-
-  ctx.attach(nixie);
-
-  const laptop = await ctx.signIn(nixie, 'laptop');
-
-  await ctx.addPasskey(laptop.client);
-
-  const set = await laptop.client.act('tasks.set-limits', { max: { dollars: 5 } });
-  const read = await nixie.you.act('tasks.limits', {});
-
-  invariant(read.kind === 'done', `the limits read ended ${read.kind}`);
-
-  const subject = read.sources?.find((source) => source.type === 'tasks.settings');
-
-  invariant(subject !== undefined, 'the read names the settings it opened');
-
-  const forgotten = await laptop.client.act('kernel.forget', { subject });
-
-  expect({ set: set.kind, forgotten }).toMatchObject({
-    set: 'done',
-    forgotten: { kind: 'needs-tap', level: 'recent' },
   });
 });
 

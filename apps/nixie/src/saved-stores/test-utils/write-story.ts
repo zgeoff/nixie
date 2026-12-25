@@ -113,6 +113,7 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         devices: () => nixie.devices(),
+        finishSignIn: (input) => nixie.finishSignIn(input),
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),
@@ -123,6 +124,7 @@ export async function writeStory(
         queueAnswers: (...answers) => {
           nixie.queueAnswers(...answers);
         },
+        readLastSeen: () => nixie.readLastSeen(),
         restart: async () => {
           await finishRunning();
 

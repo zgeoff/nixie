@@ -160,6 +160,36 @@ export const CONFIG_SETTINGS = {
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
   },
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: {
+    shape: 'integer',
+    about: 'The most tokens that the pinned facts take. 2000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOKENS: {
+    shape: 'integer',
+    about:
+      'The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: {
+    shape: 'integer',
+    about: 'How many facts a topic may hold before it opens folded. 25 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: {
+    shape: 'integer',
+    about: 'How many gists one page of a topic holds. 200 by default.',
+  },
+  NIXIE_MEMORY_TRIGGER_ITEMS: {
+    shape: 'integer',
+    about: "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: {
+    shape: 'number',
+    about: "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: {
+    shape: 'number',
+    about:
+      "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+  },
   NIXIE_WEB_FETCH_BODY_BYTES: {
     shape: 'integer',
     about: 'The most bytes that nixie reads of a page. 2097152 by default.',
@@ -216,10 +246,6 @@ export const CONFIG_SETTINGS = {
     about:
       'What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.',
   },
-  NIXIE_SEARCH_DAILY_CALL_CAP: {
-    shape: 'integer',
-    about: 'How many web searches nixie makes in one day. 200 by default.',
-  },
   NIXIE_SEARCH_PRICE_MICROS: {
     shape: 'integer',
     about: 'What one web search costs, in millionths of a dollar. 12000 by default.',
@@ -236,13 +262,23 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The https address where the mail service starts. Fastmail's by default.",
   },
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',
+  },
+  NIXIE_GOOGLE_BREAK_NOTICE: {
+    shape: 'text',
+    about:
+      'How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.',
+  },
   NIXIE_WAKE_RULES_WINDOW: {
     shape: 'text',
-    about: 'The shortest time between two wakes of one wait for mail, such as 1h. 15m by default.',
+    about:
+      'How long the news that follows a first wake gathers before it wakes the assistant again, such as 5m. 15m by default.',
   },
   NIXIE_WAKE_RULES_REPLY_EXPIRY: {
     shape: 'text',
-    about: 'How long the reply to a mail wakes the assistant, such as 3d. 7d by default.',
+    about: 'How long nixie waits for an answer to a message it sent, such as 24h. 7d by default.',
   },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',
@@ -288,6 +324,10 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
+  NIXIE_TASKS_RUNNERS: {
+    shape: 'integer',
+    about: 'How many tasks work at once, up to 1000. 3 by default.',
+  },
   NIXIE_OUTAGE_NOTICE_MINUTES: {
     shape: 'integer',
     about:
@@ -317,6 +357,14 @@ export const CONFIG_SETTINGS = {
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
+  },
+  NIXIE_NOTICE_PRESENCE_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds after a page was last on screen an alert waits. 120 by default.',
+  },
+  NIXIE_NOTICE_BATCH_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds nixie waits for more before it tells your browsers. 30 by default.',
   },
 } as const satisfies Readonly<
   Record<Exclude<keyof NixieEnvSettings, 'NIXIE_CONFIG_PATH'>, ConfigSetting>

@@ -13,6 +13,7 @@ import type {
   Log,
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
@@ -28,7 +29,6 @@ import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NixieMailSettings } from './pick-mail-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
-import type { NixieWakeSettings } from './pick-wake-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
@@ -145,6 +145,9 @@ export interface NixieHostDeps {
   // working line. Left out, nobody watches.
   readonly live?: Pick<LiveFeeds, 'watchers' | 'previewsFor' | 'writeTurnPreview'>;
 
+  // When a page of the web client was last on screen, or null. Left out, none ever is.
+  readonly readLastShownAtMs?: LiveFeeds['readLastShownAtMs'];
+
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
@@ -185,9 +188,28 @@ export interface RuleSettings {
   readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
 }
 
+export interface GoogleSettings {
+  // how often nixie looks for new mail in each account
+  readonly gmailPollIntervalMs: number;
+
+  // how long an account stays broken before the assistant hears of it again
+  readonly breakNoticeMs: number;
+}
+
+// How the waits for news from outside behave, whichever feature the news comes from.
+export interface WakeSettings {
+  // the longest that a wait collects news before it wakes
+  readonly windowMs: number;
+
+  // how long an answer still wakes whoever sent the mail
+  readonly replyExpiryMs: number;
+}
+
 export interface NixiePlanOptions {
   // Left out, each setting is at its default.
   readonly ruleSettings?: RuleSettings;
+  readonly google?: Partial<GoogleSettings>;
+  readonly wakes?: Partial<WakeSettings>;
 
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.
@@ -205,9 +227,6 @@ export interface NixiePlanOptions {
   // What the mailbox runs with. Left out, each setting keeps its usual value.
   readonly mail?: NixieMailSettings;
 
-  // How waits wake a thread. Left out, the window is 15 minutes, and an answer wakes for 7 days.
-  readonly wakes?: NixieWakeSettings;
-
   // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
   readonly passkeyWindowMinutes?: number;
 
@@ -224,6 +243,12 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
+  // How many tasks work at once. Left out, the tasks feature's own number.
+  readonly taskRunners?: number;
+
+  // How much of memory each turn gets. Each one left out takes memory's own default.
+  readonly memory?: NixieMemorySettings;
+
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
   readonly maxNotes?: number;
 
@@ -232,6 +257,12 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
+  readonly noticePresenceSeconds?: number;
+
+  // How long nixie waits for more before it tells your browsers. Left out, it is 30 seconds.
+  readonly noticeBatchSeconds?: number;
 
   // The npm registry that the packages of widgets come from. Left out, it is the public one.
   readonly screensPackageRegistry?: string;
@@ -242,6 +273,8 @@ export interface NixiePlanOptions {
   // The same of all widgets together. Left out, it is 4 GiB.
   readonly projectsTotalBytes?: number;
 }
+
+export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to

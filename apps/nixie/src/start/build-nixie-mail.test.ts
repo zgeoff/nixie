@@ -125,6 +125,33 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     readCard,
     listMail,
 
+    // Starts the one-off task called Ask Sam at once.
+    createTask: async (actions: string[]) => {
+      const created = await nixie.you.act('tasks.create', {
+        name: 'Ask Sam',
+        brief: 'Do what I ask.',
+        actions,
+      });
+
+      invariant(created.kind === 'done', () => `no task: ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+
+    // Waits until the task is in the state, with its run settled.
+    readTaskOnce: (taskID: string, state: string) =>
+      waitFor(async () => {
+        const listed = await nixie.you.act('tasks.list', { include: 'all' });
+
+        invariant(listed.kind === 'done', 'the tasks list');
+
+        const task = listed.value.tasks.find((one) => one.taskID === taskID);
+
+        invariant(task?.state === state, () => `the task is ${task?.state}`);
+
+        return task;
+      }),
+
     // the mail operations that nixie shows your browser now
     listOffered: async () => {
       const listed = await nixie.listOffered({
@@ -483,6 +510,88 @@ test('it wakes an ongoing task with the answer to a mail that it sent, though it
   expect(JSON.stringify(ctx.modelRequests.findLast(ctx.isTask)?.messages.at(-1))).toInclude(
     'Re: Saturday',
   );
+});
+
+test('it keeps a one-off task open for the answer to a mail that it sent, and wakes the same run with it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'mail_send',
+          input: { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
+        },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I asked Sam.', when: ctx.isTask },
+    { text: 'Sam says yes.', when: ctx.isTask },
+  );
+
+  const taskID = await ctx.createTask(['mail_send']);
+
+  // With no wait, the task would be done after these words.
+  const waiting = await ctx.readTaskOnce(taskID, 'waiting');
+
+  const inReplyTo = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(ctx.service.mails[0]?.raw ?? '')
+    ?.groups?.['id'];
+
+  invariant(inReplyTo !== undefined, 'the mail went out');
+  invariant(waiting.run !== null, 'its run is open');
+
+  await ctx.deliver({ inReplyTo, subject: 'Re: Saturday' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(3);
+  });
+
+  // Another answer can still come, so the task waits on in the run that sent the mail.
+  const after = await ctx.readTaskOnce(taskID, 'waiting');
+
+  expect({
+    waitsFor: waiting.waitsFor.map((one) => one.kind),
+    heard: JSON.stringify(ctx.modelRequests.findLast(ctx.isTask)?.messages.at(-1)),
+    run: after.run?.runID,
+  }).toStrictEqual({
+    waitsFor: ['trigger'],
+    heard: expect.stringContaining('Re: Saturday'),
+    run: waiting.run.runID,
+  });
+});
+
+test('it lets a one-off task whose list names mail wait for one partway', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'mail.arrived', match: { subject: 'order' } } },
+        },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I wait for the order.', when: ctx.isTask },
+    { text: 'The order is in.', when: ctx.isTask },
+  );
+
+  const taskID = await ctx.createTask(['triggers_set', 'mail.arrived']);
+  const waiting = await ctx.readTaskOnce(taskID, 'waiting');
+
+  await ctx.deliver({ subject: 'Your order' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(3);
+  });
+
+  expect({
+    waitsFor: waiting.waitsFor.map((one) => one.kind),
+    heard: JSON.stringify(ctx.modelRequests.findLast(ctx.isTask)?.messages.at(-1)),
+  }).toStrictEqual({ waitsFor: ['trigger'], heard: expect.stringContaining('Your order') });
 });
 
 test('it asks for new mail as often as the settings say', async () => {

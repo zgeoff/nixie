@@ -5,6 +5,9 @@ import { CODE_STORY } from './code-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
+import { GOOGLE_STORY } from './google-story.ts';
+import { IMAGES_LIBRARY_STORY } from './images-library-story.ts';
+import { IMAGES_STORY } from './images-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
 import { KERNEL_STORY } from './kernel-story.ts';
@@ -14,6 +17,7 @@ import { MAIL_STORY } from './mail-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
+import { NOTIFICATIONS_STORY } from './notifications-story.ts';
 import { PLACES_STORY } from './places-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
@@ -23,7 +27,9 @@ import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { SPENDING_STORY } from './spending-story.ts';
+import { TASK_CARDS_STORY } from './task-cards-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
+import { TASK_WORK_STORY } from './task-work-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
@@ -37,6 +43,9 @@ export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
   SPENDING_STORY,
+  IMAGES_STORY,
+  IMAGES_LIBRARY_STORY,
+  NOTIFICATIONS_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
@@ -55,7 +64,9 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TIME_STORY,
   CONVERSATION_STORY,
   TASKS_STORY,
+  TASK_CARDS_STORY,
   TASK_TIMES_STORY,
+  TASK_WORK_STORY,
   CODE_STORY,
   SCREENS_STORY,
   SCRIPTS_STORY,
@@ -66,4 +77,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   WEB_STORY,
   MAIL_STORY,
   MAIL_SENDS_STORY,
+  GOOGLE_STORY,
 ];

@@ -7,6 +7,8 @@ import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
+import { V1_GOOGLE_TOOL_NAMES, v1Google } from '@heynixie/v1-google';
+import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -44,9 +46,9 @@ interface PlanState {
   taskIDs: ReadonlyMap<string, string>;
 }
 
-// The standard distribution's import: its kernel target, the starter rules first in the conversion
-// window, then the importer of each v1 area whose feature the distribution wires. The tasks
-// conversion runs before the rules conversion, so a v1 rule on a task schedule names its task.
+// The standard distribution's import. In the conversion window the starter rules come first. The models and
+// the definitions come before the tasks, so a task gets its v1 model and skills, and the tasks before the
+// rules, so a v1 rule on a task schedule names its task.
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
@@ -123,12 +125,14 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         }),
         v1Places(),
         v1Mail(),
+        v1Google(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
+        v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Spending(),
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,
-          toolRenames: collectToolRenames(V1_TOOL_NAMES, taskTools),
+          toolRenames: collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools),
           onTasks: (taskIDs) => {
             state.taskIDs = taskIDs;
           },
@@ -151,8 +155,10 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
             return actors.host.id;
           },
         }),
-        v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),
+
+        // after the code runs, whose files some images came from
+        v1Images(),
         v1Screens({ sourceDir: settings.sourceDir }),
       ];
     },

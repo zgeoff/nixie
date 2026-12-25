@@ -204,6 +204,34 @@
         "type": "string"
       }
     },
+    "memory_pinned_core_tokens": {
+      "description": "The most tokens that the pinned facts take. 2000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_tokens": {
+      "description": "The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_open_topic_items": {
+      "description": "How many facts a topic may hold before it opens folded. 25 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_topic_page": {
+      "description": "How many gists one page of a topic holds. 200 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_items": {
+      "description": "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_min_score": {
+      "description": "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+      "type": ["number", "null"]
+    },
+    "memory_trigger_min_similarity": {
+      "description": "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+      "type": ["number", "null"]
+    },
     "web_fetch_body_bytes": {
       "description": "The most bytes that nixie reads of a page. 2097152 by default.",
       "type": ["integer", "null"]
@@ -256,10 +284,6 @@
       "description": "What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.",
       "type": ["string", "null"]
     },
-    "search_daily_call_cap": {
-      "description": "How many web searches nixie makes in one day. 200 by default.",
-      "type": ["integer", "null"]
-    },
     "search_price_micros": {
       "description": "What one web search costs, in millionths of a dollar. 12000 by default.",
       "type": ["integer", "null"]
@@ -276,12 +300,20 @@
       "description": "The https address where the mail service starts. Fastmail's by default.",
       "type": ["string", "null"]
     },
+    "google_gmail_poll_interval": {
+      "description": "How often nixie looks for new mail in each Google account, such as 5m. 2m by default.",
+      "type": ["string", "null"]
+    },
+    "google_break_notice": {
+      "description": "How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.",
+      "type": ["string", "null"]
+    },
     "wake_rules_window": {
-      "description": "The shortest time between two wakes of one wait for mail, such as 1h. 15m by default.",
+      "description": "How long the news that follows a first wake gathers before it wakes the assistant again, such as 5m. 15m by default.",
       "type": ["string", "null"]
     },
     "wake_rules_reply_expiry": {
-      "description": "How long the reply to a mail wakes the assistant, such as 3d. 7d by default.",
+      "description": "How long nixie waits for an answer to a message it sent, such as 24h. 7d by default.",
       "type": ["string", "null"]
     },
     "proposed_rules_approvals": {
@@ -328,6 +360,10 @@
       "description": "How many days a card for a change of the prompt waits for you before it lapses.",
       "type": ["integer", "null"]
     },
+    "tasks_runners": {
+      "description": "How many tasks work at once, up to 1000. 3 by default.",
+      "type": ["integer", "null"]
+    },
     "outage_notice_minutes": {
       "description": "How many minutes nixie must have been off before it tells the assistant, when something came due meanwhile. 10 by default.",
       "type": ["integer", "null"]
@@ -354,6 +390,14 @@
     },
     "reminders_min_gap_minutes": {
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_presence_seconds": {
+      "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_batch_seconds": {
+      "description": "How many seconds nixie waits for more before it tells your browsers. 30 by default.",
       "type": ["integer", "null"]
     }
   }

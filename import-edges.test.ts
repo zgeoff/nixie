@@ -151,6 +151,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google/test-utils', names: ['verify'] },
+  {
+    from: 'verify/src/verify/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: [],
+  },
+  {
+    from: 'modules/google/src/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: ['test-utils'],
+  },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/contract', names: [] },
   {
     from: 'verify/src/verify/a.ts',
@@ -214,6 +226,8 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/secrets/src/key-holder/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/secrets/src/made/a.ts', specifier: 'node:crypto', names: [] },
   { from: 'modules/secrets/src/service/a.ts', specifier: 'node:crypto', names: ['cipher'] },
+  { from: 'modules/notifications/src/push/cipher/a.ts', specifier: 'node:crypto', names: [] },
+  { from: 'modules/notifications/src/push/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/devices/src/webauthn/a.ts', specifier: '@simplewebauthn/server', names: [] },
   {
     from: 'modules/http-surface/src/a.ts',

@@ -11,7 +11,7 @@
 
 - [chat](feature-chat.md): Send a message, and read the reply
 - [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
-- [memory](feature-memory.md): Read what memory cites, and browse memory
+- [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
@@ -27,15 +27,20 @@
 
 ## Work
 
-- [tasks](feature-tasks.md): Create a task, read its report, and stop it
+- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
+  report
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
-- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
+- [spending](feature-spending.md): Read what paid tools and models cost
+- [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
+  while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
+- [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
+- [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

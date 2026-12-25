@@ -47,6 +47,8 @@ export function pickMandateEnd(clock: MandateClock): MandateEnd {
       kind: 'refused',
       refusal: {
         code: 'expires_beyond_max',
+        maxHours: clock.maxHours,
+        latestAtMs,
         message: `A mandate lasts at most ${clock.maxHours} hours. Propose it again with until at or before ${latest}.`,
       },
     };
@@ -60,6 +62,7 @@ function buildPastRefusal(nowMs: number, zone: string): MandateRefusal {
 
   return {
     code: 'expires_past',
+    nowMs,
     message: `That end has passed: it is ${now} now. Propose the mandate again with a later until, or leave until out for the next midnight.`,
   };
 }

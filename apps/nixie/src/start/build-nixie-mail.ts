@@ -13,7 +13,7 @@ export function buildNixieMail(
   parts: Pick<NixieParts, 'clock' | 'pages' | 'mail' | 'wakes'>,
   needs: Pick<MailOptions, 'isYours' | 'tagLinks'>,
 ) {
-  const wakes = parts.wakes ?? WAKE_SETTINGS;
+  const wakes = { ...WAKE_SETTINGS, ...parts.wakes };
 
   return createMail({
     host: createFastmailHost(

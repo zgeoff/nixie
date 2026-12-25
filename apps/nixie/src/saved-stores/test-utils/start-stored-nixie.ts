@@ -20,7 +20,7 @@ import type {
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import type { Store } from '@heynixie/storage';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
@@ -69,10 +69,12 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly devices: StoryNixie['devices'];
+      readonly finishSignIn: StoryNixie['finishSignIn'];
       readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
+      readonly readLastSeen: StoryNixie['readLastSeen'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
@@ -94,13 +96,8 @@ const uploadRoom = z.object({ file: z.string() });
 // only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
 // secrets and saves files, and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
-  const opened = await openSqliteStore(plan.dataPath, {
-    log: plan.log,
-  });
+  const store = await openInlineStore(plan.dataPath, { log: plan.log });
 
-  invariant(opened.kind === 'opened', () => `the store did not open: ${opened.kind}`);
-
-  const store = opened.store;
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
   if (plan.purpose === 'check') {
@@ -268,6 +265,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     devices: () => nixie.built.devices,
+    finishSignIn: nixie.built.secretsService.finishSignIn,
     followScreen: (sessionID, screenID) =>
       followStoryScreen(
         nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
@@ -291,6 +289,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
       scripted.push(...answers);
     },
+    readLastSeen: () => JSON.stringify(scripted.requests.at(-1)?.messages.at(-1) ?? null),
     findAnswersIssue: () =>
       scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null

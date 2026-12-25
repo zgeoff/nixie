@@ -2,7 +2,8 @@ import { HOUR_MS, IDLE_WAKE_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTask } from './write-story-task.ts';
 
-// The assistant wakes on its own, fills its transcript and sums it up, starts fresh and reaches a limit.
+// The assistant wakes on its own, fills its transcript and sums it up, and starts fresh. A task writes
+// a transcript too.
 export const AGENT_TRANSCRIPT_STORY: StoryPart = {
   feature: 'agent',
   name: 'agent-transcript',
@@ -11,7 +12,7 @@ export const AGENT_TRANSCRIPT_STORY: StoryPart = {
     await writeLong(nixie);
     await writeFresh(nixie);
     await writeLoaded(nixie);
-    await writeLimited(nixie);
+    await writeTask(nixie);
   },
   reads: [{ operation: 'agent.transcript', input: { threadID: 'conversation' } }],
 };
@@ -24,6 +25,9 @@ async function writeIdle(nixie: StoryNixie): Promise<void> {
   await nixie.act('memory.remember', {
     text: 'The beans like the south bed.',
     subject: 'shared',
+    gist: 'where the beans go',
+    topic: 'Garden/Beans',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
     isPinned: true,
   });
 
@@ -99,15 +103,13 @@ async function writeLoaded(nixie: StoryNixie): Promise<void> {
 
 const TASKS = 'threads.tasks-1';
 
-// One request is all that the task may send, so its tool use never runs.
-async function writeLimited(nixie: StoryNixie): Promise<void> {
-  await writeStoryTask(nixie, {
-    name: 'Count the slugs',
-    brief: 'Count them all.',
-    limits: { turns: 1 },
-  });
+async function writeTask(nixie: StoryNixie): Promise<void> {
+  await writeStoryTask(nixie, { name: 'Count the slugs', brief: 'Count them all.' });
 
-  nixie.queueAnswers({ toolUses: [{ name: 'time_now', input: {} }] });
+  nixie.queueAnswers(
+    { toolUses: [{ name: 'time_now', input: {} }] },
+    { text: 'There are nine slugs.' },
+  );
 
   await nixie.runWorker(TASKS);
 }

@@ -9,12 +9,17 @@ function setupTest() {
     subjects: { types: ['tasks.task'], name: () => Promise.resolve('the task') },
   };
 
-  return { modules: [tasks] };
+  const conversation: WebModule<string> = {
+    name: 'conversation',
+    subjects: { types: ['threads.thread'], name: () => Promise.resolve(null) },
+  };
+
+  return { modules: [conversation, tasks] };
 }
 
 test.each([
   {
-    name: 'the subject that a page names',
+    name: 'the subject that a page names, before the thread that works for it',
     cause: [
       { type: 'threads.thread', id: 'thread-1' },
       { type: 'tasks.task', id: 'shed' },
@@ -22,9 +27,17 @@ test.each([
     expected: 'tasks.task shed',
   },
   {
-    name: 'the first subject when no page names one',
-    cause: [{ type: 'threads.thread', id: 'thread-1' }],
+    name: 'its thread when a page names nothing else',
+    cause: [
+      { type: 'files.file', id: 'map' },
+      { type: 'threads.thread', id: 'thread-1' },
+    ],
     expected: 'threads.thread thread-1',
+  },
+  {
+    name: 'the first subject when no page names one',
+    cause: [{ type: 'files.file', id: 'map' }],
+    expected: 'files.file map',
   },
   { name: 'nothing for a question with no cause', cause: [], expected: '' },
 ])('it groups a question by $name', (row) => {

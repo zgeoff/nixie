@@ -96,13 +96,27 @@ export interface ListedFile {
   readonly madeWith: SubjectRef | null;
 }
 
-// Where a file came from, such as: From the task “Seed order”
-export interface FileOrigin {
+// Where a file or a message came from, such as: From the task “Seed order”
+export interface Origin {
   readonly label: string;
   readonly to?: string;
 
+  // The place on the page that to opens.
+  readonly hash?: string;
+}
+
+// Where a file came from, as the page that lists files shows it.
+export interface FileOrigin extends Origin {
   // What a forget of the file takes with it, which the page shows before you press anything.
   readonly forgetNote?: string;
+}
+
+// A thread as a message from it shows it.
+export interface SourceThread {
+  readonly threadID: string;
+
+  // When the message came, so the page can open there, or null for no such place.
+  readonly atMs: number | null;
 }
 
 interface ModuleProviderProps {
@@ -161,6 +175,31 @@ export interface RuleCardParts<Feature extends string> {
   readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
+interface FollowedLine<Feature extends string> {
+  // the operation whose card has the line
+  readonly operation: OperationOf<Feature>;
+  readonly label: string;
+
+  // What the line says of the action's input with the edits in it, or null when the card needs no
+  // such line. The card takes no approval of an edit until this answers.
+  readonly readLine: (input: unknown, read: ReadAct) => Promise<string | null>;
+}
+
+// How an offer on a card stands now, which can change while the card waits.
+export interface OfferStanding {
+  // whether the card still offers it
+  readonly isOffered: boolean;
+
+  // what the card says above its buttons, such as that the place is blocked now. null for nothing
+  readonly warning: string | null;
+}
+
+interface CardOfferCheck<Feature extends string> {
+  // the operation that a card offers to run before it approves
+  readonly operation: OperationOf<Feature>;
+  readonly readStanding: (input: unknown, read: ReadAct) => Promise<OfferStanding>;
+}
+
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
 // writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
 // operations as its own. A list of modules is of WebModule<string>.
@@ -194,6 +233,10 @@ export interface WebModule<Feature extends string> {
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
 
+  // The page of a thread that this module's feature runs, which a message from it links to. null for
+  // any other thread, and for one whose subject was forgotten.
+  readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
+
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.
   readonly markFiles?: (
@@ -215,6 +258,13 @@ export interface WebModule<Feature extends string> {
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
+
+  // The line of a card that says what the words of its action do, which the user can change there.
+  readonly followedLine?: FollowedLine<Feature>;
+
+  // How an offer of this module's operation on a card stands now. The card reads it again when the
+  // module's watch fires.
+  readonly cardOfferCheck?: CardOfferCheck<Feature>;
 
   // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
   readonly ruleCardParts?: RuleCardParts<Feature>;

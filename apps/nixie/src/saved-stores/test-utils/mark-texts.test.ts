@@ -35,6 +35,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    finishSignIn: () => Promise.resolve({ kind: 'finished', to: '/garden' }),
     followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
@@ -52,6 +53,7 @@ function setupTest() {
     queueAnswers: (...queued) => {
       answers.push(...queued);
     },
+    readLastSeen: () => '',
   });
 
   return { nixie, acted, answers, uploads, failures };
