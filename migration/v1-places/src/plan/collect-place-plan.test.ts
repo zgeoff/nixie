@@ -21,7 +21,8 @@ test('it brings in a known site with its IDs, name, time and records', () => {
         sequences: [6, 8],
       },
     ],
-    ruleChanges: new Map(),
+    historyPayloads: new Map(),
+    hasOldBlocks: false,
     refusals: [],
     excluded: [],
   });
@@ -134,9 +135,11 @@ test.each([
     buildMockV1PlaceSource([buildMockV1PlaceRow(entry.row)], [], words),
   );
 
-  expect(plan).toStrictEqual({
+  expect({
+    ...plan,
+    excluded: plan.excluded.filter((one) => one.table === 'places'),
+  }).toMatchObject({
     places: [],
-    ruleChanges: new Map(),
     refusals: [],
     excluded: [{ table: 'places', rows: 1, reason: expect.stringContaining(entry.reason) }],
   });
@@ -229,7 +232,8 @@ test.each([
         sequences: [6, 7, 8],
       },
     ],
-    ruleChanges: new Map(),
+    historyPayloads: new Map(),
+    hasOldBlocks: true,
     refusals: [],
     excluded: [{ table: 'places', rows: 1, reason: 'another entry of a place that comes in once' }],
   });
@@ -329,11 +333,55 @@ test('it counts each change to a block rule that loses its list, and each that l
     ],
   });
 
-  expect({ changed: [...plan.ruleChanges.keys()], excluded: plan.excluded }).toStrictEqual({
+  expect({ changed: [...plan.historyPayloads.keys()], excluded: plan.excluded }).toStrictEqual({
     changed: [11, 12, 13],
     excluded: [
       { table: 'records', rows: 2, reason: expect.stringContaining('the list') },
       { table: 'records', rows: 1, reason: expect.stringContaining('the reason') },
+    ],
+  });
+});
+
+test('it keeps the words of a record only when its place comes in', () => {
+  const plan = collectPlacePlan({
+    ...buildMockV1PlaceSource(
+      [
+        buildMockV1PlaceRow({ isRemoved: true }),
+        buildMockV1PlaceRow({
+          placeID: 'p-2',
+          shortID: 'bb2',
+          kind: 'address',
+          domain: null,
+          addedSequence: 7,
+        }),
+      ],
+      [],
+      { 7: { key: { kind: 'address', address: 'sam@shop.example' }, name: 'Sam' } },
+    ),
+    records: [
+      {
+        sequence: 6,
+        atMs: 6000,
+        placeID: 'p-1',
+        payload: { placeID: 'p-1', domain: 'shop.example', name: 'The shop' },
+        fields: null,
+      },
+      {
+        sequence: 7,
+        atMs: 7000,
+        placeID: 'p-2',
+        payload: { placeID: 'p-2' },
+        fields: { key: { kind: 'address', address: 'sam@shop.example' }, name: 'Sam' },
+      },
+      { sequence: 8, atMs: 8000, placeID: 'p-1', payload: { placeID: 'p-1' }, fields: null },
+    ],
+  });
+
+  expect({ kept: plan.historyPayloads, excluded: plan.excluded }).toMatchObject({
+    kept: new Map([[6, { placeID: 'p-1', isTextLeftOut: true }]]),
+    excluded: [
+      { table: 'places', rows: 1 },
+      { table: 'records', rows: 1, reason: expect.stringContaining('words') },
     ],
   });
 });

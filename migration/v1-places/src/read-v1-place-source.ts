@@ -105,7 +105,7 @@ async function readRecords(source: V1Source): Promise<readonly V1PlaceRecord[]> 
   for (const row of rows) {
     const fields = await readFields(source, row.key_id, row.sealed);
 
-    const payload = parseRecord(row.payload);
+    const payload = parseRecord(row.payload) ?? {};
 
     records.push({
       sequence: row.sequence,
@@ -116,6 +116,7 @@ async function readRecords(source: V1Source): Promise<readonly V1PlaceRecord[]> 
         pickText(payload, 'placeID') ??
         pickText(payload, 'contactID') ??
         pickText(fields, 'placeID'),
+      payload,
       fields,
     });
   }

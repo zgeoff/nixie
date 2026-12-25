@@ -103,14 +103,18 @@ function setupTest() {
 
       const rules = buildMockV1RuleSource(blockRules);
 
-      const sealedAt = new Set(sealed.map((one) => one.record.sequence));
+      const recordedAt = new Set(
+        [...sealed.map((one) => one.record), ...(contents.records ?? [])].map(
+          (record) => record.sequence,
+        ),
+      );
 
       const files = await createV1Source(folder, {
         deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
         withErasure: true,
         extraRecords: [
           ...contents.places
-            .filter((place) => !sealedAt.has(place.addedSequence))
+            .filter((place) => !recordedAt.has(place.addedSequence))
             .map((place) =>
               buildV1Record({
                 sequence: place.addedSequence,
@@ -204,6 +208,22 @@ function setupTest() {
             for (const event of events.filter((one) =>
               one.kind.endsWith('rules.runtime_changed'),
             )) {
+              const payload = await log.readPayload(tx, event.eventID);
+
+              found.push({ ...event, payload });
+            }
+
+            return found;
+          }),
+
+        // Every event of the store, whole.
+        readEvents: () =>
+          store.withReadTransaction(async (tx) => {
+            const events = await log.read(tx, { limit: 100 });
+
+            const found = [];
+
+            for (const event of events) {
               const payload = await log.readPayload(tx, event.eventID);
 
               found.push({ ...event, payload });
@@ -389,6 +409,112 @@ test('it erases the v1 records of a place, its removal included, once you forget
   });
 });
 
+test('it leaves no words of a removed place or a chat handle in the history, and ties the records of a place that comes in to it', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importV1({
+    places: [
+      { placeID: 'p-shop', shortID: 'aa1', addedSequence: 6, domain: 'shop.example' },
+      {
+        placeID: 'p-old',
+        shortID: 'cc3',
+        addedSequence: 7,
+        domain: 'old.example',
+        removedSequence: 9,
+      },
+      { placeID: 'p-kim', shortID: 'dd4', addedSequence: 20, kind: 'address', removedSequence: 21 },
+      { placeID: 'p-chat', shortID: 'gg7', addedSequence: 22, kind: 'handle' },
+    ],
+    removals: ['p-kim'],
+    records: [
+      buildV1Record({
+        sequence: 6,
+        kind: 'places.added',
+        thread: null,
+        payload: '{"placeID":"p-shop","kind":"site","domain":"shop.example","name":"The shop"}',
+      }),
+      buildV1Record({
+        sequence: 7,
+        kind: 'places.added',
+        thread: null,
+        payload: '{"placeID":"p-old","kind":"site","domain":"old.example","name":"Old barn"}',
+      }),
+      buildV1Record({
+        sequence: 8,
+        kind: 'places.changed',
+        thread: null,
+        payload: '{"placeID":"p-old","name":"Older barn"}',
+      }),
+      buildV1Record({
+        sequence: 9,
+        kind: 'places.removed',
+        thread: null,
+        payload: '{"placeID":"p-old"}',
+      }),
+    ],
+    sealed: [
+      {
+        record: buildV1Record({
+          sequence: 20,
+          kind: 'places.added',
+          thread: null,
+          payload: '{"placeID":"p-kim","shortID":"dd4","kind":"address"}',
+        }),
+        keyID: 'a1a10000-0000-4000-8000-000000000001',
+        content: '{"key":{"kind":"address","address":"kim@barn.example"},"name":"Kim Barn"}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 21,
+          kind: 'places.removed',
+          thread: null,
+          payload: '{}',
+        }),
+        keyID: 'a1a10000-0000-4000-8000-000000000002',
+        content: '{"placeID":"p-kim"}',
+      },
+      {
+        record: buildV1Record({
+          sequence: 22,
+          kind: 'places.added',
+          thread: null,
+          payload: '{"placeID":"p-chat","shortID":"gg7","kind":"handle"}',
+        }),
+        keyID: 'a1a10000-0000-4000-8000-000000000003',
+        content: '{"key":{"kind":"handle","channel":"chat","id":"robin-77"},"name":"Robin"}',
+      },
+    ],
+  });
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  const started = await ctx.startImported();
+  const events = await started.readEvents();
+
+  const history = events.filter((event) => event.seq >= 6 && event.seq <= 22);
+
+  expect(history).toMatchObject([
+    {
+      seq: 6,
+      references: [{ role: 'copies', target: { type: 'places.place', id: 'p-shop' } }],
+      payload: { payload: { payload: { domain: 'shop.example', name: 'The shop' } } },
+    },
+    {
+      seq: 7,
+      atMs: 7000,
+      payload: { payload: { payload: { placeID: 'p-old', kind: 'site', isTextLeftOut: true } } },
+    },
+    { seq: 8, payload: { payload: { payload: { placeID: 'p-old', isTextLeftOut: true } } } },
+    { seq: 9, payload: { payload: { payload: { placeID: 'p-old' } } } },
+    { seq: 20, payload: { payload: { payload: { shortID: 'dd4', isTextLeftOut: true } } } },
+    { seq: 21, payload: { payload: { payload: { isTextLeftOut: true } } } },
+    { seq: 22, payload: { payload: { payload: { shortID: 'gg7', isTextLeftOut: true } } } },
+  ]);
+
+  expect(JSON.stringify([events, outcome.manifest])).not.toMatch(/old\.example|barn|robin/iu);
+  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([{ table: 'records', rows: 5 }]);
+});
+
 test('it brings in every change to the block rules without the lists, in force or not, and says how many lost theirs', async () => {
   const ctx = setupTest();
 
@@ -468,6 +594,14 @@ test('it brings in every change to the block rules without the lists, in force o
   expect(outcome.manifest.excluded).toIncludeAllPartialMembers([
     { table: 'records', rows: 4 },
     { table: 'records', rows: 1 },
+  ]);
+
+  expect(outcome.manifest.unseen).toStrictEqual([
+    {
+      importer: 'places',
+      what: 'blocked places in old conversations',
+      detail: expect.stringContaining('Forgetting the conversation'),
+    },
   ]);
 });
 

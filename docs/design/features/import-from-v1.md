@@ -75,8 +75,11 @@ await session.act('owner', 'models.choose', { conversation, taskModels });
 - Each blocked place comes over as an entry in [places](places.md), which alone keeps the list, so a
   forget of the entry reaches it. In the history, each change to the two block rules keeps who
   changed the rule, when, and whether a place was added or removed, without the list. The report
-  counts them. The history then no longer says which place you once unblocked. Any other rule keeps
-  its sentence, so a place that it names stays in the history when you forget the entry.
+  counts them. The history then no longer says which place you once unblocked. The old records of a
+  place that has no entry here come over without their words. A place can still stand in the answer
+  to a call that a rule of blocked places stopped, until you forget that conversation. The report
+  says so. Any other rule keeps its sentence, so a place that it names stays in the history when you
+  forget the entry.
 - Every row of every v1 table is imported, skipped with a reason, or listed as waiting for its
   feature. A row that is none of these refuses the import.
 - The import refuses a v1 that is running, paused, held by a restore, or part-way through a forget.

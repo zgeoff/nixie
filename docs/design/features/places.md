@@ -306,7 +306,12 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
   when the directory has no entry for it. The import of the rules leaves these two out, because
   `deny-blocked` does their work. The history keeps their changes
-  [without the lists](import-from-v1.md), so they hold no place that you later forget.
+  [without the lists](import-from-v1.md), so those records hold no place that you later forget. The
+  old records of an entry that doesn't come over, such as one you removed, keep no words either,
+  because nothing could forget them.
+- When one of the two rules stopped a call, the answer to it can name the places on the list, and it
+  stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
+  conversation does. The report says so.
 - Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
   seed file comes in as one of yours.
 - The import leaves out an entry you removed, an entry with neither a mark nor a block, a chat
