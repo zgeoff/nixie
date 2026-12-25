@@ -3,90 +3,46 @@ import { collectScreensPlan } from './collect-screens-plan.ts';
 import { buildMockOpenedRevision } from './test-utils/build-mock-opened-revision.ts';
 import { buildMockPlanInputs } from './test-utils/build-mock-plan-inputs.ts';
 
-test('it puts the instance that a screen showed in the layout, named after the screen', () => {
-  const plan = collectScreensPlan(buildMockPlanInputs({}));
-
-  expect({ screens: plan.data.screens, leftOut: plan.leftOut }).toStrictEqual({
-    screens: [
-      {
-        screenID: 'hall',
-        atMs: 5000,
-        layouts: [
-          {
-            layoutID: 'hall',
-            name: 'Hallway tablet',
-            savedAtMs: 3000,
-            grid: {
-              columns: ['1fr'],
-              rows: ['1fr'],
-              regions: [
-                {
-                  regionID: 'hall/0',
-                  region: 'main',
-                  column: 1,
-                  row: 1,
-                  columnSpan: 1,
-                  rowSpan: 1,
-                  background: null,
-                },
-              ],
-            },
-            regions: [{ regionID: 'hall/0', instanceID: 'jetty' }],
-          },
-        ],
+test('it leaves out each screen and each saved layout, and names them', () => {
+  const plan = collectScreensPlan(
+    buildMockPlanInputs({
+      source: {
+        screenNames: ['Hallway tablet'],
+        savedLayouts: [{ name: 'Evening', deviceName: 'Hallway tablet' }],
       },
-    ],
-    leftOut: [],
-  });
+    }),
+  );
+
+  expect(plan.leftOut).toStrictEqual([
+    { what: 'the screen Hallway tablet', detail: expect.stringContaining('Sign it in again') },
+    {
+      what: 'the layout Evening of Hallway tablet',
+      detail: expect.stringContaining('only on the screen that it was saved on'),
+    },
+  ]);
 });
 
 test.each([
-  ['words in place of a widget', { contentKind: 'markdown', until: null }],
-  ['a widget for a time', { instance: 'jetty', until: 9000 }],
-  ['a widget that is gone', { instance: 'unknown', until: null }],
-])('it leaves a region empty that showed %s, and says so', (_what, shown) => {
-  const plan = collectScreensPlan(buildMockPlanInputs({ shown }));
-
-  expect({
-    regions: plan.data.screens[0]?.layouts[0]?.regions,
-    leftOut: plan.leftOut,
-  }).toStrictEqual({
-    regions: [{ regionID: 'hall/0', instanceID: null }],
-    leftOut: [
-      {
-        what: 'the layout Hallway tablet',
-        detail: expect.stringContaining('empty regions: main.'),
-      },
-    ],
-  });
-});
-
-test('it says nothing of a region that was blank', () => {
-  const plan = collectScreensPlan(buildMockPlanInputs({ layout: { regions: [] } }));
-
-  expect(plan.leftOut).toStrictEqual([]);
-});
-
-test('it leaves out a widget whose newest revision does not open', () => {
+  ['does not open', null, "its newest revision doesn't open"],
+  [
+    'has settings of another shape',
+    { manifest: { name: 'Tide board', inputs: 7 }, manifestBlobID: 'settings-2', files: [] },
+    'settings that nixie can',
+  ],
+])('it leaves out a widget whose newest revision %s', (_what, body, reason) => {
   const plan = collectScreensPlan(
     buildMockPlanInputs({
-      widget: { revisions: [buildMockOpenedRevision(), buildMockOpenedRevision({ body: null })] },
-      layout: { regions: [] },
+      widget: { revisions: [buildMockOpenedRevision(), buildMockOpenedRevision({ body })] },
     }),
   );
 
   expect({ widgets: plan.data.widgets, leftOut: plan.leftOut }).toStrictEqual({
     widgets: [],
-    leftOut: [
-      {
-        what: 'the widget tide',
-        detail: "its newest revision doesn't open, so none of it came in",
-      },
-    ],
+    leftOut: [{ what: 'the widget tide', detail: expect.stringContaining(reason) }],
   });
 });
 
-test('it keeps the place of an older revision that does not open, and publishes the one after it by its number', () => {
+test('it keeps the place of an older revision that does not open, says so, and publishes the one after it by its number', () => {
   const plan = collectScreensPlan(
     buildMockPlanInputs({
       widget: {
@@ -102,15 +58,51 @@ test('it keeps the place of an older revision that does not open, and publishes 
   expect({
     bodies: plan.data.widgets[0]?.revisions.map((revision) => revision.body?.name),
     publishes: plan.publishes,
+    leftOut: plan.leftOut,
   }).toStrictEqual({
     bodies: [undefined, 'Tide board'],
-    publishes: [{ widgetID: 'tide', name: 'Tide board', revision: 2, isRetired: false }],
+    publishes: [{ widgetID: 'tide', revision: 2, isRetired: false }],
+    leftOut: [
+      {
+        what: 'the widget tide',
+        detail: expect.stringContaining('1 of its older revisions came in empty'),
+      },
+    ],
   });
+});
+
+test('it counts the bytes of a revision that came in empty as left out', () => {
+  const damaged = buildMockOpenedRevision({
+    body: {
+      manifest: { name: 'Tide board', inputs: 7 },
+      manifestBlobID: 'settings-0',
+      files: [{ path: 'index.html', mediaType: 'text/html', blobID: 'blob-0' }],
+    },
+  });
+
+  const contents = new Map([
+    ['blob-0', new Uint8Array([0])],
+    ['settings-0', new Uint8Array([0])],
+    ['blob-1', new Uint8Array([1])],
+    ['settings-1', new Uint8Array([1])],
+  ]);
+
+  const inputs = buildMockPlanInputs({
+    widget: { revisions: [damaged, buildMockOpenedRevision()], contents },
+  });
+
+  const plan = collectScreensPlan(inputs);
+
+  expect({
+    contents: [...(plan.data.widgets[0]?.contents.keys() ?? [])],
+    blobs: plan.imported.get('project_blobs'),
+  }).toStrictEqual({ contents: ['blob-1'], blobs: 2 });
 });
 
 test('it takes the pictures out of a widget and says how many it drew', () => {
   const body = {
     manifest: { name: 'Tide board', images: ['pic-1', 'pic-2'] },
+    manifestBlobID: 'settings-1',
     files: [],
   };
 
@@ -123,15 +115,14 @@ test('it takes the pictures out of a widget and says how many it drew', () => {
     leftOut: plan.leftOut,
   }).toStrictEqual({
     manifest: {},
-    leftOut: [
-      { what: 'the widget Tide board', detail: expect.stringContaining("2 of v1's pictures") },
-    ],
+    leftOut: [{ what: 'the widget tide', detail: expect.stringContaining("2 of v1's pictures") }],
   });
 });
 
 test("it keeps a source's address in the form that a later check and request use", () => {
   const body = {
     manifest: { name: 'Tide board', sources: [{ url: 'https://TIDES.example:443/a/../north' }] },
+    manifestBlobID: 'settings-1',
     files: [],
   };
 
@@ -144,10 +135,41 @@ test("it keeps a source's address in the form that a later check and request use
   });
 });
 
-test('it names each package to add again', () => {
-  const plan = collectScreensPlan(buildMockPlanInputs({ packages: ['leaflet@1.9.4'] }));
+test('it brings in a package whose files are there, and names each other one to add again', () => {
+  const recorded = { integrity: 'sha512-x', publisher: 'someone', bytes: 1, paths: ['a.js'] };
+  const files = [{ path: 'a.js', bytes: new Uint8Array([1]) }];
 
-  expect(plan.leftOut).toStrictEqual([
-    { what: 'the package leaflet@1.9.4', detail: expect.stringContaining('add it again') },
-  ]);
+  const plan = collectScreensPlan(
+    buildMockPlanInputs({
+      packages: [
+        { ...recorded, spec: 'leaflet@1.9.4', atMs: 2000, kind: 'read', files },
+        { ...recorded, spec: 'ink@1.0.0', atMs: 2000, kind: 'missing' },
+        { ...recorded, spec: 'reef@2.0.0', atMs: 2000, kind: 'differs' },
+      ],
+    }),
+  );
+
+  expect({
+    packages: plan.data.packages,
+    count: plan.imported.get('device_packages'),
+    leftOut: plan.leftOut,
+  }).toStrictEqual({
+    packages: [
+      {
+        packageID: 'id of leaflet@1.9.4',
+        fileID: 'file of leaflet@1.9.4',
+        name: 'leaflet',
+        version: '1.9.4',
+        publisher: 'someone',
+        integrity: 'sha512-x',
+        atMs: 2000,
+        files,
+      },
+    ],
+    count: 1,
+    leftOut: [
+      { what: 'the package ink@1.0.0', detail: expect.stringContaining('lacks a file') },
+      { what: 'the package reef@2.0.0', detail: expect.stringContaining('its size') },
+    ],
+  });
 });

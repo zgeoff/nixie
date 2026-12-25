@@ -10,9 +10,9 @@ import type { BundledFile, UnpackRefusal } from '@heynixie/screen-page';
 import { match } from 'ts-pattern';
 import { runGuest } from '../draw/run-guest.ts';
 import type { DrawingParts } from '../draw/types.ts';
-import { isValidPath } from '../project/is-valid-path.ts';
 import type { ScreensScope } from '../types.ts';
 import { buildRegistryURLs } from './build-registry-urls.ts';
+import { isWithinPackageLimits } from './is-within-package-limits.ts';
 import { parsePackageDocument } from './parse-package-document.ts';
 import type { PackageSpec } from './parse-package-spec.ts';
 import { readCappedBytes } from './read-capped-bytes.ts';
@@ -139,7 +139,15 @@ async function runUnpack(
 
   const files = run.output === null ? null : parsePackageBundle(run.output);
 
-  return files !== null && isWithinLimits(files)
+  // The sandbox read what a stranger wrote, so nixie checks what comes back.
+  const isKept =
+    files !== null &&
+    isWithinPackageLimits(
+      files.map((file) => file.path),
+      sumBytes(files),
+    );
+
+  return isKept
     ? { kind: 'unpacked', files }
     : { kind: 'bad-package', reason: 'the sandbox gave back no files that nixie takes' };
 }
@@ -158,18 +166,6 @@ function toRefused(refusal: UnpackRefusal): Refused {
     .exhaustive();
 
   return { kind: 'bad-package', reason };
-}
-
-// The sandbox read what a stranger wrote, so nixie checks what comes back.
-function isWithinLimits(files: readonly BundledFile[]): boolean {
-  const paths = new Set(files.map((file) => file.path));
-
-  return (
-    paths.size === files.length &&
-    files.length <= PACKAGE_LIMITS.files &&
-    files.every((file) => file.path.length <= PACKAGE_LIMITS.pathChars && isValidPath(file.path)) &&
-    sumBytes(files) <= PACKAGE_LIMITS.bytes
-  );
 }
 
 function sumBytes(files: readonly BundledFile[]): number {

@@ -19,7 +19,7 @@ import {
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
-import { createV1ScreensContents } from '@heynixie/v1-screens/test-utils';
+import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
 import {
   buildMockV1TaskRow,
@@ -57,7 +57,7 @@ interface CombinedV1Fixture {
     readonly text: string;
     readonly sentTo: string | null;
   }[];
-  readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device'>;
+  readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -252,6 +252,8 @@ async function writeCombinedImport(
     ],
   });
 
+  writeV1Package(files.sourceDir, fixture.screens.added);
+
   const v1ConfigFile = join(folder, 'config.yaml');
   const limits = `{ turns: ${fixture.limits.turns}, dollars: ${fixture.limits.dollars} }`;
 
@@ -277,7 +279,12 @@ async function writeCombinedImport(
 
   const outcome = await runImport(
     { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
-    plan.buildImporters({ ownerZone: fixture.ownerZone, definitionsDir, v1ConfigFile }),
+    plan.buildImporters({
+      sourceDir: files.sourceDir,
+      ownerZone: fixture.ownerZone,
+      definitionsDir,
+      v1ConfigFile,
+    }),
     plan.target,
   );
 
@@ -366,7 +373,11 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
           },
           {
             revision: 'tiderev002',
-            manifest: { name: 'Tide board', description: 'The next high tide.' },
+            manifest: {
+              name: 'Tide board',
+              description: 'The next high tide.',
+              packages: ['leaflet@1.9.4'],
+            },
             files: { 'index.html': '<p>High tide</p>' },
           },
         ],
@@ -374,6 +385,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       },
       instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: { level: 2 } },
       device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
+      added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
     },
   };
 }

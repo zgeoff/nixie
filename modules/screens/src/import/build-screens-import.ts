@@ -1,33 +1,33 @@
 import type { ImportRecord } from '@heynixie/events/import';
 import { buildFileImport } from '@heynixie/files/import';
+import { buildPackageBundle } from '@heynixie/screen-page';
 import { buildImportRecords } from '@heynixie/versions/import';
 import type { ImportedVersion } from '@heynixie/versions/import';
 import invariant from 'tiny-invariant';
 import {
   INSTANCE_KINDS,
   INSTANCE_TYPE,
-  LAYOUT_KINDS,
-  LAYOUT_TYPE,
-  SCREEN_KINDS,
-  SCREEN_TYPE,
+  PACKAGE_KIND,
+  PACKAGE_TYPE,
   WIDGET_TYPE,
 } from '../constants.ts';
 import type { AddedFile } from '../events/constants.ts';
+import { buildPackageDigest } from '../packages/build-package-digest.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
 import { createWidgetVersions } from '../widgets/create-widget-versions.ts';
 import type {
   ImportedContent,
   ImportedInstance,
+  ImportedPackage,
   ImportedRevision,
-  ImportedScreen,
   ImportedWidget,
   ScreensImport,
   ScreensImportEvents,
   ScreensImportIDs,
 } from './types.ts';
 
-// The events that hold the widgets, their files and instances, and each screen's saved layouts. No
-// widget comes in published, so a page reaches nothing until a publish passes the rules.
+// The events that hold the packages, and the widgets with their files and instances. No widget comes in
+// published, so a page reaches nothing until a publish passes the rules.
 export function buildScreensImport(
   plan: ScreensImport,
   ids: ScreensImportIDs,
@@ -35,15 +35,67 @@ export function buildScreensImport(
   const contents: ImportedContent[] = [];
   const records: ImportRecord[] = [];
 
+  for (const added of plan.packages) {
+    records.push(...buildPackageRecords(plan.actorID, added, ids, contents));
+  }
+
   for (const widget of plan.widgets) {
     records.push(...buildWidgetRecords(plan, widget, ids, contents));
   }
 
-  for (const screen of plan.screens) {
-    records.push(...buildScreenRecords(plan, screen, ids));
-  }
-
   return { records, contents };
+}
+
+function buildPackageRecords(
+  actorID: string,
+  added: ImportedPackage,
+  ids: ScreensImportIDs,
+  contents: ImportedContent[],
+): ImportRecord[] {
+  const spec = `${added.name}@${added.version}`;
+  const subject = { type: PACKAGE_TYPE, id: added.packageID } as const;
+  const bundle = buildPackageBundle(added.files);
+
+  const file = buildFileImport(
+    {
+      fileID: added.fileID,
+      shortID: ids.newShortID('file'),
+      name: spec,
+      mediaType: 'application/octet-stream',
+      content: bundle,
+      feature: 'screens',
+      threadIDs: [],
+      isListed: false,
+      atMs: added.atMs,
+      actorID,
+      references: [{ role: 'copies', target: subject }],
+    },
+    ids.newID,
+  );
+
+  contents.push({ fileID: added.fileID, bytes: bundle, sealed: file.sealed });
+
+  const kept: ImportRecord = {
+    eventID: ids.newID(),
+    atMs: added.atMs,
+    actorID,
+    kind: PACKAGE_KIND,
+    subject,
+    shortID: ids.newShortID('package'),
+    clear: {
+      fileID: added.fileID,
+      digest: buildPackageDigest(spec),
+      bytes: added.files.reduce((sum, one) => sum + one.bytes.byteLength, 0),
+      sha512: added.integrity,
+      paths: added.files.map((one) => one.path).toSorted(),
+    },
+    content: {
+      kind: 'present',
+      payload: { name: added.name, version: added.version, publisher: added.publisher },
+    },
+  };
+
+  return [...file.records, kept];
 }
 
 const versions = createWidgetVersions();
@@ -95,6 +147,7 @@ function buildWidgetRecords(
             content,
             feature: 'screens',
             threadIDs: [],
+            isListed: false,
             atMs: revision.atMs,
             actorID: plan.actorID,
             references: [{ role: 'copies', target: { type: WIDGET_TYPE, id: widget.widgetID } }],
@@ -104,8 +157,8 @@ function buildWidgetRecords(
 
         held.add(file.fileID);
         added.push({ fileID: file.fileID, digest: file.fileID, bytes, isPhoto: false });
-        contents.push({ fileID: file.fileID, sealed: saved.sealed });
-        files.push(...toUnlisted(saved.records));
+        contents.push({ fileID: file.fileID, bytes: content, sealed: saved.sealed });
+        files.push(...saved.records);
       }
     }
 
@@ -146,19 +199,6 @@ function buildWidgetRecords(
   ];
 }
 
-// No list of files names a widget's own.
-function toUnlisted(records: readonly ImportRecord[]): ImportRecord[] {
-  const unlisted: ImportRecord[] = [];
-
-  for (const record of records) {
-    const clear = record.shortID === undefined ? {} : { isListed: false };
-
-    unlisted.push({ ...record, clear: { ...record.clear, ...clear } });
-  }
-
-  return unlisted;
-}
-
 function buildInstanceRecords(
   stamp: Pick<ImportRecord, 'atMs' | 'actorID'>,
   widget: ImportedWidget,
@@ -189,57 +229,4 @@ function buildInstanceRecords(
   };
 
   return instance.isRetired ? [changed, retired] : [changed];
-}
-
-// The screen has no session to sign in with, so nixie lists it as signed out, with its layouts.
-function buildScreenRecords(
-  plan: ScreensImport,
-  screen: ImportedScreen,
-  ids: ScreensImportIDs,
-): ImportRecord[] {
-  const subject = { type: SCREEN_TYPE, id: screen.screenID } as const;
-  const actorID = plan.actorID;
-
-  const connected: ImportRecord = {
-    eventID: ids.newID(),
-    atMs: screen.atMs,
-    actorID,
-    kind: SCREEN_KINDS.connected,
-    subject,
-    shortID: ids.newShortID('screen'),
-    clear: { sessionID: screen.screenID, isWall: true },
-    content: { kind: 'present', payload: {} },
-  };
-
-  const disconnected: ImportRecord = {
-    eventID: ids.newID(),
-    atMs: screen.atMs,
-    actorID,
-    kind: SCREEN_KINDS.disconnected,
-    subject,
-    content: { kind: 'present', payload: {} },
-  };
-
-  const layouts = screen.layouts.map((layout): ImportRecord => ({
-    eventID: ids.newID(),
-    atMs: layout.savedAtMs,
-    actorID,
-    kind: LAYOUT_KINDS.saved,
-    subject: { type: LAYOUT_TYPE, id: layout.layoutID },
-    shortID: ids.newShortID('layout'),
-    clear: { screenID: screen.screenID, regions: layout.regions.map((region) => ({ ...region })) },
-    content: {
-      kind: 'present',
-      payload: {
-        name: layout.name,
-        grid: {
-          columns: [...layout.grid.columns],
-          rows: [...layout.grid.rows],
-          regions: layout.grid.regions.map((region) => ({ ...region })),
-        },
-      },
-    },
-  }));
-
-  return [connected, disconnected, ...layouts];
 }

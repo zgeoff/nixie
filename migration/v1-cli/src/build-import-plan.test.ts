@@ -1936,13 +1936,13 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   });
 });
 
-test("it brings in v1's widget under its own ID with both revisions and its instance, published as it was", async () => {
+test("it brings in v1's widget under its own ID with both revisions and its instance, published with the package that its page loads", async () => {
   const ctx = await setupTest();
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
   expect(ctx.outcome.manifest.conversions['screens']).toStrictEqual({
-    applied: [{ what: 'the widget Tide board', detail: 'published, as it was in v1' }],
+    applied: [{ what: 'the widget tidewidget', detail: 'published, as it was in v1' }],
     pending: [],
     unrepresentable: [],
   });
@@ -1963,7 +1963,7 @@ test("it brings in v1's widget under its own ID with both revisions and its inst
           name: 'Jetty',
           inputs: { level: 2 },
           isRetired: false,
-          screenIDs: ['halldevice'],
+          screenIDs: [],
         },
       ],
     },
@@ -1987,26 +1987,31 @@ test('it reads an older revision of a v1 widget, with the text of its page', asy
   });
 });
 
-test("it lists v1's screen as signed out, with the layout that it showed and the one it saved", async () => {
+test("it leaves v1's screen and its saved layout out, and reports both", async () => {
   const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
   const listed = await ctx.actOnScreens('screens.list', {});
 
-  expect(listed).toStrictEqual([
-    {
-      screenID: 'halldevice',
-      name: 'A screen with no name',
-      kind: 'screen',
-      isSignedIn: false,
-      sessionID: null,
-      isOn: false,
-      isOnline: false,
-      offlineSince: 204_000,
-      sentLastMessage: false,
-      size: null,
-      showing: null,
-      layout: null,
-    },
-  ]);
+  expect({
+    listed,
+    unseen: ctx.outcome.manifest.unseen.filter((entry) => entry.importer === 'screens'),
+  }).toStrictEqual({
+    listed: [],
+    unseen: [
+      {
+        importer: 'screens',
+        what: 'the screen Hallway tablet',
+        detail: expect.stringContaining('Sign it in again'),
+      },
+      {
+        importer: 'screens',
+        what: 'the layout Evening of Hallway tablet',
+        detail: expect.stringContaining('Ask the assistant to make it again'),
+      },
+    ],
+  });
 });
 
 test("it edits a v1 widget on from its newest revision, with v1's files in place", async () => {
@@ -2031,10 +2036,9 @@ test("it edits a v1 widget on from its newest revision, with v1's files in place
   });
 });
 
-test('it forgets a v1 widget once its old screen is removed and nothing else shows it', async () => {
+test('it forgets a v1 widget once it is retired', async () => {
   const ctx = await setupTest();
 
-  await ctx.actOnScreens('screens.remove', { screenID: 'halldevice' });
   await ctx.actOnScreens('screens.retire', { instanceID: 'tidejetty1' });
   await ctx.actOnScreens('screens.retire', { widgetID: 'tidewidget' });
 

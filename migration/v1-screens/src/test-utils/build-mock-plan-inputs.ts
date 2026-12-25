@@ -1,49 +1,22 @@
 import type { PlanInputs } from '../collect-screens-plan.ts';
-import type { OpenedWidget, V1Layout } from '../types.ts';
+import type { OpenedWidget } from '../types.ts';
 import { buildMockOpenedRevision } from './build-mock-opened-revision.ts';
 
 export interface MockPlanInputs {
+  readonly source?: Partial<PlanInputs['source']>;
   readonly widget?: Partial<OpenedWidget>;
-  readonly layout?: Partial<V1Layout>;
-
-  // what the record of the shown region says
-  readonly shown?: Readonly<Record<string, unknown>>;
-  readonly packages?: readonly string[];
+  readonly packages?: PlanInputs['packages'];
 }
 
-// One widget with one instance, and one screen whose region main shows it.
+// One widget with one instance, and a v1 with no screen and no package.
 export function buildMockPlanInputs(given: MockPlanInputs = {}): PlanInputs {
   return {
     source: {
-      deviceNames: new Map([['hall', 'Hallway tablet']]),
-      layouts: [
-        {
-          deviceID: 'hall',
-          saved: null,
-          atMs: 3000,
-          sequence: 8,
-          regions: [{ region: 'main', sequence: 9 }],
-          ...given.layout,
-        },
-      ],
-      records: new Map([
-        [
-          8,
-          {
-            payload: {
-              layout: {
-                columns: ['1fr'],
-                rows: ['1fr'],
-                regions: [{ name: 'main', column: 1, row: 1, columnSpan: 1, rowSpan: 1 }],
-              },
-            },
-          },
-        ],
-        [9, { payload: given.shown ?? { instance: 'jetty', until: null } }],
-      ]),
-      packages: given.packages ?? [],
+      screenNames: [],
+      savedLayouts: [],
       erasingProjects: 0,
       rowCounts: new Map(),
+      ...given.source,
     },
     widgets: [
       {
@@ -58,6 +31,8 @@ export function buildMockPlanInputs(given: MockPlanInputs = {}): PlanInputs {
         ...given.widget,
       },
     ],
+    packages: given.packages ?? [],
+    pickPackageIDs: (spec) => ({ packageID: `id of ${spec}`, fileID: `file of ${spec}` }),
     endedAtMs: 5000,
     actorID: 'assistant',
   };

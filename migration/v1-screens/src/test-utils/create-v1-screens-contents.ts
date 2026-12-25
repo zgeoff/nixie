@@ -1,5 +1,6 @@
 import { buildV1Record, createV1Key } from '@heynixie/v1-import/test-utils';
 import { V1_SCREENS_TABLES } from './constants.ts';
+import type { FixturePackage } from './write-v1-package.ts';
 
 interface FixtureRevision {
   readonly revision: string;
@@ -23,6 +24,7 @@ export interface V1ScreensFixture {
 
   // a screen whose one region shows the instance, with a layout saved under a name
   readonly device: { readonly deviceID: string; readonly name: string; readonly savedAs: string };
+  readonly added: FixturePackage;
   readonly deploymentKeyText: string;
 
   // the first free sequence for its records
@@ -93,6 +95,14 @@ export async function createV1ScreensContents(fixture: V1ScreensFixture) {
   const layoutSequence = fixture.fromSequence + widget.revisions.length;
   const shownSequence = layoutSequence + 1;
   const callSequence = layoutSequence + 2;
+  const addedSequence = layoutSequence + 3;
+  const added = fixture.added;
+  const [packageName, packageVersion] = added.spec.split('@');
+
+  const packageBytes = Object.values(added.files).reduce(
+    (sum, text) => sum + new TextEncoder().encode(text).byteLength,
+    0,
+  );
 
   const name = await seal('name#2', JSON.stringify(newest?.manifest['name']));
 
@@ -111,7 +121,7 @@ export async function createV1ScreensContents(fixture: V1ScreensFixture) {
     `insert into device_layouts values ('${device.deviceID}', ${String(layoutSequence)}, 1000)`,
     `insert into device_regions values ('${device.deviceID}', 'main', ${String(shownSequence)})`,
     `insert into device_saved_layouts values ('${crypto.randomUUID()}', '${device.deviceID}', '${device.savedAs}', ${String(layoutSequence)}, '${JSON.stringify([{ region: 'main', shownSequence }])}', 1000)`,
-    "insert into device_packages values ('leaflet@1.9.4', 'leaflet', '1.9.4', 'sha512-x', 10, 'someone', '[]', 1)",
+    `insert into device_packages values ('${added.spec}', '${packageName ?? ''}', '${packageVersion ?? ''}', 'sha512-x', ${String(packageBytes)}, 'someone', '${JSON.stringify(Object.keys(added.files))}', ${String(addedSequence)})`,
   );
 
   return {
@@ -159,6 +169,18 @@ export async function createV1ScreensContents(fixture: V1ScreensFixture) {
         }),
       }),
       buildV1Record({ sequence: callSequence, kind: 'tool_result', thread: 'conversation' }),
+      buildV1Record({
+        sequence: addedSequence,
+        kind: 'device.package_added',
+        thread: null,
+        payload: JSON.stringify({
+          name: packageName,
+          version: packageVersion,
+          integrity: 'sha512-x',
+          size: packageBytes,
+          publisher: 'someone',
+        }),
+      }),
     ],
   };
 }

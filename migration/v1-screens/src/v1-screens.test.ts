@@ -1,4 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { tmpdir } from 'node:os';
+import type { ConversionResult } from '@heynixie/v1-import/extension';
 import { createTestOpener, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 import { createV1ScreensContents } from './test-utils/create-v1-screens-contents.ts';
@@ -14,7 +16,7 @@ async function setupTest(extraSQL: readonly string[] = []) {
       revisions: [
         {
           revision: 'tiderev001',
-          manifest: { name: 'Tide board' },
+          manifest: { name: 'SEALED-NAME' },
           files: { 'index.html': '<p>Low tide</p>' },
         },
       ],
@@ -22,6 +24,7 @@ async function setupTest(extraSQL: readonly string[] = []) {
     },
     instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: {} },
     device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
+    added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}' } },
     deploymentKeyText,
     fromSequence: 20,
   });
@@ -48,7 +51,7 @@ async function setupTest(extraSQL: readonly string[] = []) {
     },
   };
 
-  const importer = v1Screens();
+  const importer = v1Screens({ sourceDir: tmpdir() });
   const acts: { role: string; operation: string; input: unknown }[] = [];
 
   return {
@@ -59,14 +62,14 @@ async function setupTest(extraSQL: readonly string[] = []) {
 
       return importer.historyReferences(source);
     },
-    convert: () => {
+    convert: (answer: ConversionResult) => {
       invariant(importer.convert !== undefined, 'the importer publishes');
 
       return importer.convert(source, {
         act: (role, operation, input) => {
           acts.push({ role, operation, input });
 
-          return Promise.resolve({ kind: 'asked', questionShortID: 'qst-1' });
+          return Promise.resolve(answer);
         },
       });
     },
@@ -115,13 +118,13 @@ test('it ties the call that quoted a widget, and what a screen showed of it, to 
 
 test('it publishes a widget as the assistant, and says that it waits when the rules ask you', async () => {
   const ctx = await setupTest();
-  const report = await ctx.convert();
+  const report = await ctx.convert({ kind: 'asked', questionShortID: 'qst-1' });
 
   expect({ report, acts: ctx.acts }).toStrictEqual({
     report: {
       applied: [],
       pending: [
-        { what: 'the widget Tide board', detail: 'waits for your answer to question qst-1' },
+        { what: 'the widget tidewidget', detail: 'waits for your answer to question qst-1' },
       ],
       unrepresentable: [],
     },
@@ -135,12 +138,28 @@ test('it publishes a widget as the assistant, and says that it waits when the ru
   });
 });
 
+test.each([
+  { kind: 'refused', detail: 'SEALED-NAME reads https://tides.example/?key=SEALED-KEY' },
+  { kind: 'denied', detail: '{"rule":"SEALED-NAME"}' },
+  { kind: 'invalid', detail: '[{"message":"SEALED-NAME"}]' },
+] as const)('it reports a publish that was $kind with no word that v1 sealed', async (answer) => {
+  const ctx = await setupTest();
+  const report = await ctx.convert(answer);
+
+  expect(report.unrepresentable).toStrictEqual([
+    {
+      what: 'the widget tidewidget',
+      detail: `it came in as a draft, because its publish was ${answer.kind}. Ask the assistant to publish it, and it says why.`,
+    },
+  ]);
+});
+
 test('it leaves a retired widget as a draft', async () => {
   const ctx = await setupTest(['update device_widgets set retired = 1']);
-  const report = await ctx.convert();
+  const report = await ctx.convert({ kind: 'done', value: null });
 
   expect({ listed: report.unrepresentable, acts: ctx.acts }).toStrictEqual({
-    listed: [{ what: 'the widget Tide board', detail: expect.stringContaining('it is retired') }],
+    listed: [{ what: 'the widget tidewidget', detail: expect.stringContaining('it is retired') }],
     acts: [],
   });
 });

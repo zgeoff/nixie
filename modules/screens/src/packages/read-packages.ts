@@ -22,7 +22,7 @@ export async function readPackages(
     const row = await tx.db
       .selectFrom('screens_packages')
       .select(['file_id', 'paths'])
-      .where('digest', '=', buildPackageDigest(tx, spec))
+      .where('digest', '=', buildPackageDigest(spec))
       .executeTakeFirst();
 
     if (row !== undefined) {

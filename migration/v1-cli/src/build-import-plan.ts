@@ -145,7 +145,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),
-        v1Screens(),
+        v1Screens({ sourceDir: settings.sourceDir }),
       ];
     },
   };

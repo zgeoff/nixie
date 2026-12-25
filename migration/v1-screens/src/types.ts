@@ -1,4 +1,5 @@
-import type { ScreensImport } from '@heynixie/screens/import';
+import type { PackageFile } from '@heynixie/screen-page';
+import type { ImportedPackage, ScreensImport } from '@heynixie/screens/import';
 import type { Refusal } from '@heynixie/v1-import/extension';
 
 export interface V1Revision {
@@ -26,39 +27,31 @@ interface V1Instance {
   readonly isRetired: boolean;
 }
 
-export interface V1Region {
-  readonly region: string;
-
-  // the record of what it showed
-  readonly sequence: number;
+interface V1SavedLayout {
+  readonly name: string;
+  readonly deviceName: string;
 }
 
-export interface V1Layout {
-  readonly deviceID: string;
+// What v1 recorded of a package. Its files are in a folder beside the database.
+export interface V1Package {
+  // name@version
+  readonly spec: string;
+  readonly integrity: string;
+  readonly publisher: string;
 
-  // null for the layout that the screen showed when v1 stopped
-  readonly saved: { readonly savedID: string; readonly name: string } | null;
+  // the bytes of all its files
+  readonly bytes: number;
+  readonly paths: readonly string[];
   readonly atMs: number;
-
-  // the record of its grid
-  readonly sequence: number;
-  readonly regions: readonly V1Region[];
-}
-
-export interface V1Record {
-  readonly payload: unknown;
 }
 
 export interface V1ScreensSource {
   readonly widgets: readonly V1Widget[];
-  readonly deviceNames: ReadonlyMap<string, string>;
-  readonly layouts: readonly V1Layout[];
 
-  // each record that a layout names, by its sequence
-  readonly records: ReadonlyMap<number, V1Record>;
-
-  // name@version of each package
-  readonly packages: readonly string[];
+  // each device that signed in as a screen, and none of the browsers
+  readonly screenNames: readonly string[];
+  readonly savedLayouts: readonly V1SavedLayout[];
+  readonly packages: readonly V1Package[];
   readonly erasingProjects: number;
   readonly blobs: ReadonlyMap<string, Uint8Array>;
   readonly rowCounts: ReadonlyMap<string, number>;
@@ -75,7 +68,11 @@ export interface OpenedRevision {
   readonly atMs: number;
 
   // null when v1's key or a file of it is gone
-  readonly body: { readonly manifest: unknown; readonly files: readonly OpenedFile[] } | null;
+  readonly body: {
+    readonly manifest: unknown;
+    readonly manifestBlobID: string;
+    readonly files: readonly OpenedFile[];
+  } | null;
 }
 
 export interface OpenedInstance {
@@ -95,6 +92,20 @@ export interface OpenedWidget {
   readonly contents: ReadonlyMap<string, Uint8Array>;
 }
 
+export type OpenedPackage = V1Package & PackageRead;
+
+export type PackageRead =
+  | { readonly kind: 'read'; readonly files: readonly PackageFile[] }
+
+  // a file of it is gone
+  | { readonly kind: 'missing' }
+
+  // v1's record has an odd path or size, or the folder holds something else than the record says
+  | { readonly kind: 'differs' };
+
+// The IDs that a package takes in nixie, the same each time that the import asks.
+export type PickPackageIDs = (spec: string) => Pick<ImportedPackage, 'packageID' | 'fileID'>;
+
 export interface LeftOut {
   readonly what: string;
   readonly detail: string;
@@ -103,7 +114,6 @@ export interface LeftOut {
 // A widget that v1 had published, for the conversion to publish again under v2's rules.
 export interface PlannedPublish {
   readonly widgetID: string;
-  readonly name: string;
 
   // null when v2 holds no such revision
   readonly revision: number | null;

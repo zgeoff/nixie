@@ -6,8 +6,8 @@ out. Each browser the user is signed in to is a screen too.
 
 ## Sub-features
 
-- screens-page: `/screens` lists each screen with what it shows. The user's own says "This browser",
-  and each other one has "Remove".
+- screens-page: `/screens` lists each screen by its name. The user's own says "This browser", and
+  each other one has "Remove".
 - add: "Get a code" shows a code that signs a wall screen in, once.
 - wall: `/screen` in a browser signed in with that code fills the window. It starts off, with
   "Switch on screen". Every other address shows the same page there.
@@ -23,7 +23,7 @@ out. Each browser the user is signed in to is a screen too.
 
 - Open "Screens" in the main navigation, press "Get a code", and type the code at nixie's address in
   the browser on the wall.
-- Open "Screen" in the main navigation, or press "Fill the window" on the Screens page.
+- Open "Screen" in the main navigation, or go to `/screen` to fill the window.
 
 ## How to drive it
 
@@ -48,11 +48,14 @@ bun verify browser snapshot --until-text 'Tea is ready'
 bun verify action advance-clock --minutes 6
 ```
 
-To remove the wall screen, run `sign-in --reset`, open `/screens`, press "Remove", then "Remove it".
+To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
+`Remove Kitchen wall`, then "Remove it".
 
 ## Gotchas
 
 - nixie answers its live connections at `localhost` alone, so another name for the test build shows
   "Connecting to nixie…" for good.
 - A show on a screen that is off is refused, and only a press on the screen itself switches it on.
+- The buttons of `/screen` go after 4 seconds, so hover over the page just before you press one. To
+  hover over a page that holds a widget, use the ref of something inside the widget.
 - A screen counts as online for 60 seconds after its last tab closes.

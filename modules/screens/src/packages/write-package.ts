@@ -62,7 +62,7 @@ export async function writePackage(
     copies: [],
     clear: {
       fileID: file.id,
-      digest: buildPackageDigest(tx, text),
+      digest: buildPackageDigest(text),
       bytes: got.bytes,
       sha512: got.integrity,
       paths: [...got.paths],

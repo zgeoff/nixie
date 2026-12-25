@@ -25,29 +25,67 @@ import { V1_SCREEN_TABLES } from './constants.ts';
 import { pickPublishOutcome } from './pick-publish-outcome.ts';
 import type { PublishOutcome } from './pick-publish-outcome.ts';
 import { readOpenedWidgets } from './read-opened-widgets.ts';
+import { readV1Packages } from './read-v1-packages.ts';
 import { readV1ScreensSource } from './read-v1-screens-source.ts';
-import type { PlannedPublish, ScreensPlan, V1ScreensSource } from './types.ts';
+import type { PickPackageIDs, PlannedPublish, ScreensPlan, V1ScreensSource } from './types.ts';
 
-// Imports v1's widgets, with every revision, file and instance, and the layouts of its screens. Each
-// widget keeps its ID. It comes in as a draft, and the conversion publishes it again under v2's rules.
-// Each screen signs in again, and takes a layout of the old one.
-export function v1Screens(): FeatureImporter {
+export interface V1ScreensOptions {
+  // the stopped v1's data folder, which holds the files of its packages
+  readonly sourceDir: string;
+}
+
+// Imports v1's packages, and its widgets with every revision, file and instance. Each widget keeps its
+// ID. It comes in as a draft, and the conversion publishes it again under v2's rules. The report lists
+// each screen and each saved layout, which stay out.
+export function v1Screens(options: V1ScreensOptions): FeatureImporter {
+  const importer = { sourceDir: options.sourceDir, pickPackageIDs: createPackageIDs() };
+
   return {
     name: 'screens',
     tables: Object.keys(V1_SCREEN_TABLES),
-    check: (source) => Promise.resolve(readRefusals(source)),
-    historyReferences: (source) => readHistoryReferences(source),
-    run: (source, target) => runScreensImport(source, target),
-    convert: (source, session) => runPublishes(source, session),
-    verify: (source, target) => readMismatches(source, target),
+    check: (source) => Promise.resolve(readRefusals(importer, source)),
+    historyReferences: (source) => readHistoryReferences(importer, source),
+    run: (source, target) => runScreensImport(importer, source, target),
+    convert: (source, session) => runPublishes(importer, source, session),
+    verify: (source, target) => readMismatches(importer, source, target),
   };
 }
 
-function readRefusals(source: V1Source): readonly Refusal[] {
+// v1 gave a package no ID, and the check after the import looks each one up by the ID it took.
+function createPackageIDs(): PickPackageIDs {
+  const picked = new Map<string, ReturnType<PickPackageIDs>>();
+
+  return (spec) => {
+    const ids = picked.get(spec) ?? {
+      packageID: crypto.randomUUID(),
+      fileID: crypto.randomUUID(),
+    };
+
+    picked.set(spec, ids);
+
+    return ids;
+  };
+}
+
+interface ScreensImporter {
+  readonly sourceDir: string;
+  readonly pickPackageIDs: PickPackageIDs;
+}
+
+function readRefusals(importer: ScreensImporter, source: V1Source): readonly Refusal[] {
   try {
     const data = readV1ScreensSource(source);
 
-    return collectScreensPlan({ source: data, widgets: [], endedAtMs: 0, actorID: '' }).refusals;
+    const plan = collectScreensPlan({
+      source: data,
+      widgets: [],
+      packages: [],
+      pickPackageIDs: importer.pickPackageIDs,
+      endedAtMs: 0,
+      actorID: '',
+    });
+
+    return plan.refusals;
   } catch (error) {
     return [
       {
@@ -63,9 +101,10 @@ const copyRow = z.object({ widget_id: z.string(), sequence: z.int() });
 // Each record that quotes a widget: the calls that wrote and read it, what a screen showed of it, and
 // the taps on it. Forgetting the widget erases them, as it did in v1.
 async function readHistoryReferences(
+  importer: ScreensImporter,
   source: V1Source,
 ): ReturnType<NonNullable<FeatureImporter['historyReferences']>> {
-  const read = await readPlan(source, '');
+  const read = await readPlan(importer, source, '');
 
   const widgetIDs = new Set(read.plan.data.widgets.map((widget) => widget.widgetID));
 
@@ -94,14 +133,21 @@ interface ReadPlan {
   readonly plan: ScreensPlan;
 }
 
-async function readPlan(source: V1Source, actorID: string): Promise<ReadPlan> {
+async function readPlan(
+  importer: ScreensImporter,
+  source: V1Source,
+  actorID: string,
+): Promise<ReadPlan> {
   const data = readV1ScreensSource(source);
 
   const widgets = await readOpenedWidgets(data, source.openSealed);
+  const packages = await readV1Packages(importer.sourceDir, data.packages);
 
   const plan = collectScreensPlan({
     source: data,
     widgets,
+    packages,
+    pickPackageIDs: importer.pickPackageIDs,
     endedAtMs: source.head.recordedAtMs,
     actorID,
   });
@@ -109,8 +155,12 @@ async function readPlan(source: V1Source, actorID: string): Promise<ReadPlan> {
   return { data, plan };
 }
 
-async function runScreensImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
-  const read = await readPlan(source, target.actors.assistantID);
+async function runScreensImport(
+  importer: ScreensImporter,
+  source: V1Source,
+  target: StagedStore,
+): Promise<ImportReport> {
+  const read = await readPlan(importer, source, target.actors.assistantID);
 
   const plan = read.plan;
 
@@ -148,14 +198,14 @@ async function runScreensImport(source: V1Source, target: StagedStore): Promise<
         (sum, widget) => sum + widget.instances.length,
         0,
       ),
-      'screens.layouts': plan.data.screens.reduce((sum, screen) => sum + screen.layouts.length, 0),
+      'screens.packages': plan.data.packages.length,
     },
     ...collectScreensAccounts(read.data.rowCounts, plan.imported),
     unseen: plan.leftOut,
   };
 }
 
-const SHORT_ID_PREFIXES = { screen: 'scn', layout: 'lay', file: 'fle' } as const;
+const SHORT_ID_PREFIXES = { package: 'pkg', file: 'fle' } as const;
 
 // Fresh short IDs, as many as the drafted events ask for by kind.
 async function readShortIDs(tx: ReadTransaction, log: EventLog, drafted: readonly ImportRecord[]) {
@@ -166,16 +216,17 @@ async function readShortIDs(tx: ReadTransaction, log: EventLog, drafted: readonl
       ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
     });
 
-  return { screen: await mint('screen'), layout: await mint('layout'), file: await mint('file') };
+  return { package: await mint('package'), file: await mint('file') };
 }
 
 // Publishes each widget that v1 had published, as the assistant did it there. The operation checks the
 // page and what it reads, and the rules decide.
 async function runPublishes(
+  importer: ScreensImporter,
   source: V1Source,
   session: ConversionSession,
 ): Promise<ConversionReport> {
-  const read = await readPlan(source, '');
+  const read = await readPlan(importer, source, '');
 
   const outcomes: PublishOutcome[] = [];
 
@@ -199,17 +250,24 @@ async function writePublish(
   session: ConversionSession,
   publish: PlannedPublish,
 ): Promise<PublishOutcome> {
-  const detail = pickPublishIssue(publish);
+  const issue = pickPublishIssue(publish);
 
-  const result: ConversionResult =
-    detail === null
-      ? await session.act('assistant', 'screens.publish-widget', {
-          widgetID: publish.widgetID,
-          revision: publish.revision,
-        })
-      : { kind: 'refused', detail };
+  if (issue !== null) {
+    return {
+      list: 'unrepresentable',
+      item: {
+        what: `the widget ${publish.widgetID}`,
+        detail: `it came in as a draft, not published: ${issue}`,
+      },
+    };
+  }
 
-  return pickPublishOutcome(publish, result);
+  const result: ConversionResult = await session.act('assistant', 'screens.publish-widget', {
+    widgetID: publish.widgetID,
+    revision: publish.revision,
+  });
+
+  return pickPublishOutcome(publish.widgetID, result);
 }
 
 function pickPublishIssue(publish: PlannedPublish): string | null {
@@ -217,15 +275,17 @@ function pickPublishIssue(publish: PlannedPublish): string | null {
     return 'it is retired, so publish it once you bring it back';
   }
 
-  return publish.revision === null ? "the revision that v1 published doesn't open" : null;
+  return publish.revision === null ? "the revision that v1 published didn't come in" : null;
 }
 
-async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
-  const read = await readPlan(source, target.actors.assistantID);
+async function readMismatches(
+  importer: ScreensImporter,
+  source: V1Source,
+  target: StagedStore,
+): Promise<readonly Mismatch[]> {
+  const read = await readPlan(importer, source, target.actors.assistantID);
 
-  const plan = read.plan;
-
-  const expected = buildScreensImport(plan.data, {
+  const expected = buildScreensImport(read.plan.data, {
     newID: () => 'verify',
     newShortID: (kind) => kind,
   });
@@ -244,22 +304,12 @@ async function readMismatches(source: V1Source, target: StagedStore): Promise<re
       }
     }
 
-    const contents = new Map<string, Uint8Array>();
-
-    for (const widget of plan.data.widgets) {
-      for (const [fileID, content] of widget.contents) {
-        contents.set(fileID, content);
-      }
-    }
-
     for (const file of expected.contents) {
-      const fileID = file.fileID;
+      const held = await readImportedFile(tx, log, file.fileID);
 
-      const held = await readImportedFile(tx, log, fileID);
-
-      if (!Bun.deepEquals(held?.bytes, contents.get(fileID))) {
+      if (!Bun.deepEquals(held?.bytes, file.bytes)) {
         mismatches.push({
-          what: `the widget file ${fileID}`,
+          what: `the file ${file.fileID} of a widget or a package`,
           detail: 'its copy differs from the bytes that v1 held',
         });
       }

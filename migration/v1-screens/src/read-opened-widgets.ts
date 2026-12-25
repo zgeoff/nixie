@@ -100,6 +100,7 @@ async function readRevision(
 
   const files: OpenedFile[] = [];
   let manifest: unknown = null;
+  let manifestBlobID = '';
 
   for (const file of listed.data.files) {
     let content = read.contents.get(file.blob) ?? null;
@@ -114,12 +115,13 @@ async function readRevision(
 
     if (file.path === V1_MANIFEST_PATH) {
       manifest = parseText(content);
+      manifestBlobID = file.blob;
     } else {
       files.push({ path: file.path, mediaType: file.mediaType, blobID: file.blob });
     }
   }
 
-  return manifest === null ? lost : { revision, atMs, body: { manifest, files } };
+  return manifest === null ? lost : { revision, atMs, body: { manifest, manifestBlobID, files } };
 }
 
 function parseText(bytes: Uint8Array): unknown {

@@ -7,6 +7,7 @@ export function buildMockOpenedRevision(overrides: Partial<OpenedRevision> = {})
     atMs: 1000,
     body: {
       manifest: { name: 'Tide board' },
+      manifestBlobID: 'settings-1',
       files: [{ path: 'index.html', mediaType: 'text/html', blobID: 'blob-1' }],
     },
     ...overrides,
