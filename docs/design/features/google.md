@@ -139,11 +139,12 @@ interface GoogleOptions {
   news: { threadID: string }; // who hears that an account broke, as the rules feature takes it
   runType: SubjectType; // the type of one stretch of background work, for the news to count
   returnURL: string | null; // buildSignInReturnURL(origin), for the page to show
-  // The web feature's port: each link in a mail's text becomes a link ID
+  // The web feature's port: each link in a mail's text becomes a link ID. Null in an app without it,
+  // where each link's address stands beside its words
   tagLinks: WiredPort<
     [action: ActionOrigin, read: { text: string; links: readonly string[] }],
     string | null
-  >;
+  > | null;
   htmlImage: string;
   pollEveryMs: number; // 2 minutes
   replyWakeMs: number; // 7 days

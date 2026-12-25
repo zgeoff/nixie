@@ -396,7 +396,8 @@ or late send, it gets the result as for every other send.
 ```ts
 const mail = createMail({
   host: fastmailHost, // adapters/mailhost-fastmail, or a host in memory for tests
-  // NEW, in the web feature: each link in a text becomes a link ID
+  // NEW, in the web feature: each link in a text becomes a link ID. Null in an app without the web
+  // feature: each link's address then stands beside its words
   // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
   tagLinks: web.tagLinks,
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
@@ -415,6 +416,7 @@ createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant':
 'mail.send': threads,
 'mail.reply': threads,
 'mail.arrived': threads, // the trigger, which joins NIXIE_TRIGGERS too
+'mail.forget': ['you'],
 'mail.connect': ['you'],
 'mail.disconnect': ['you'],
 'mail.read-mailbox': ['you'],
