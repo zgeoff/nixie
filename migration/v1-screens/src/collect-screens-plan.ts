@@ -1,3 +1,4 @@
+import { isPublicHost } from '@heynixie/network';
 import { parseImportedManifest, parsePackageSpec } from '@heynixie/screens/import';
 import type {
   ImportedInstance,
@@ -190,7 +191,10 @@ function pickRevision(
   }
 
   const name = settings.name;
-  const imported = parseImportedManifest(settings.others);
+
+  const imported = parseImportedManifest(settings.others, (origin) =>
+    isPublicHost(new URL(origin).hostname),
+  );
 
   const images = settings.pictureIDs.flatMap((pictureID) => {
     const held = inputs.pictures.get(pictureID);

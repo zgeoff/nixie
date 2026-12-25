@@ -9,7 +9,7 @@ import { readWidgetNames } from '../widgets/read-widget-names.ts';
 import type { EditRefusal, StagedCopy, StagedEdit } from './types.ts';
 
 export interface EditWriteParts {
-  readonly files: Pick<Files, 'save'>;
+  readonly files: Pick<Files, 'save' | 'readMadeWith'>;
   readonly versions: WidgetVersions;
   readonly library: PictureLibrary | null;
   readonly limits: ScreensLimits;
@@ -167,7 +167,7 @@ async function writeFiles(
 ): Promise<void> {
   for (const copy of added) {
     const originals =
-      copy.originalID === null ? [] : await readOriginals(tx, parts.library, copy.originalID);
+      copy.originalID === null ? [] : await readOriginals(tx, parts, copy.originalID);
 
     await parts.files.save(
       tx.wired,

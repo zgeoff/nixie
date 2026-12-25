@@ -1,6 +1,9 @@
 import { WIDGET_LIMITS } from '../constants.ts';
+import type { PageNeeds } from './constants.ts';
+import { PACKAGES } from './constants.ts';
+import { formatMissing } from './format-missing.ts';
 
-export interface PageFile {
+interface PageFile {
   readonly path: string;
 
   // null for a file that holds no script and no style
@@ -9,35 +12,50 @@ export interface PageFile {
 
 export interface PageSource {
   readonly entry: string;
-  readonly html: string;
-  readonly files: readonly PageFile[];
 
-  // the paths in each declared package, by its name and version
-  readonly packages: ReadonlyMap<string, ReadonlySet<string>>;
+  // null for a page that doesn't open
+  readonly html: string | null;
+  readonly files: readonly PageFile[];
 }
 
-// Why the page of a widget would not work on a screen: a tag that it may not have, or a file that it
-// names and nixie doesn't hold.
-export function listPageProblems(source: PageSource): readonly string[] {
+// What the page of a widget needs to work on a screen: what is wrong with it already, such as a tag that
+// it may not have or a file that the widget lacks, and each file that it loads from a package.
+export function collectPageNeeds(source: PageSource): PageNeeds {
   const read = [
-    collectMarkup(source.entry, source.html),
+    ...(source.html === null ? [] : [collectMarkup(source.entry, source.html)]),
     ...source.files.map((file) => collectText(file)),
   ];
 
-  const missing = read
-    .flatMap((part) => part.references)
-    .filter((reference) => !isHeld(reference, source))
-    .map((reference) => `${reference.from}: the widget has no file ${reference.path}`);
+  const paths = new Set(source.files.map((file) => file.path));
 
-  const isTooLong = source.html.length > WIDGET_LIMITS.htmlChars;
+  const missing: string[] = [];
 
-  return [
-    ...new Set([
-      ...(isTooLong ? [`${source.entry}: the page is longer than 200,000 characters`] : []),
-      ...read.flatMap((part) => part.problems),
-      ...missing,
-    ]),
-  ];
+  const packageFiles = new Map<string, PageNeeds['packageFiles'][number]>();
+
+  for (const reference of read.flatMap((part) => part.references)) {
+    const from = reference.from;
+    const path = reference.path;
+    const opened = pickOpened(reference);
+
+    if (opened?.startsWith(PACKAGES) === true && !paths.has(opened)) {
+      packageFiles.set(JSON.stringify([from, path]), { from, path, opened });
+    } else if (opened === null || !paths.has(opened)) {
+      missing.push(formatMissing(from, path));
+    }
+  }
+
+  const isTooLong = (source.html ?? '').length > WIDGET_LIMITS.htmlChars;
+
+  return {
+    problems: [
+      ...new Set([
+        ...(isTooLong ? [`${source.entry}: the page is longer than 200,000 characters`] : []),
+        ...read.flatMap((part) => part.problems),
+        ...missing,
+      ]),
+    ],
+    packageFiles: [...packageFiles.values()],
+  };
 }
 
 interface Reference {
@@ -111,7 +129,10 @@ function collectMarkup(from: string, html: string): Collected {
 }
 
 function toReferences(from: string, paths: readonly string[], isImport: boolean): Collected {
-  return { references: paths.map((path) => ({ from, path, isImport })), problems: [] };
+  // Data inside the page, and a part of it, open no file.
+  const opening = paths.filter((path) => isImport || !/^(?:data:|#)/iu.test(path));
+
+  return { references: opening.map((path) => ({ from, path, isImport })), problems: [] };
 }
 
 function collectImports(from: string, script: string): Collected {
@@ -153,17 +174,13 @@ function collectText(file: PageFile): Collected {
 
 const ROOT = 'https://widget.invalid/files/';
 
-// Reads the address as the browser will, from the folder of the file that names it, so a coded path
-// is judged by the file that it opens.
-function isHeld(reference: Reference, source: PageSource): boolean {
+// The path inside the widget that a browser opens for the address, read from the folder of the file that
+// names it, so a coded path is judged by the file that it opens. Null for one outside the widget.
+function pickOpened(reference: Reference): string | null {
   const path = reference.path;
 
-  if (!reference.isImport && /^(?:data:|#)/iu.test(path)) {
-    return true;
-  }
-
   if (reference.isImport && !/^\.{0,2}\//u.test(path)) {
-    return false;
+    return null;
   }
 
   const base =
@@ -174,22 +191,12 @@ function isHeld(reference: Reference, source: PageSource): boolean {
       .join('/');
 
   if (!URL.canParse(path, base)) {
-    return false;
+    return null;
   }
 
   const url = new URL(path, base);
 
-  const opened = url.href.startsWith(ROOT) ? parsePath(url.pathname) : null;
-
-  return (
-    opened !== null &&
-    (source.files.some((file) => file.path === opened) ||
-      [...source.packages].some(
-        ([spec, paths]) =>
-          opened.startsWith(`packages/${spec}/`) &&
-          paths.has(opened.slice(`packages/${spec}/`.length)),
-      ))
-  );
+  return url.href.startsWith(ROOT) ? parsePath(url.pathname) : null;
 }
 
 function parsePath(pathname: string): string | null {
