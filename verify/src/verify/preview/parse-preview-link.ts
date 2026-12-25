@@ -7,7 +7,7 @@ const previewBot = 'zgeoff-stickybeak[bot]';
 const marker = '<!-- preview -->';
 const endedText = '**Preview:** ended.';
 
-export type PreviewLink = { kind: 'open'; url: URL } | { kind: 'ended' } | { kind: 'missing' };
+type PreviewLink = { kind: 'open'; url: URL } | { kind: 'ended' } | { kind: 'missing' };
 
 export function parsePreviewLink(comments: readonly PullRequestComment[]): PreviewLink {
   const comment = comments.findLast(

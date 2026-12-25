@@ -11,7 +11,7 @@ test.each([
   },
   { status: 410, reason: 'has ended', advice: '--target local' },
   { status: 404, reason: 'is not ready: its link answered 404', advice: 'again in a minute' },
-])('it says a preview whose link answers $status $reason', (row) => {
+])('it says a preview whose link answers $status $reason and advises $advice', (row) => {
   expect(pickLinkRefusal(row.status)).toStrictEqual({
     reason: row.reason,
     hint: expect.stringContaining(row.advice),
