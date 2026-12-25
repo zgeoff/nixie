@@ -11,7 +11,9 @@ import type { Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts
 // What the thread's model was told the last time it was told anything.
 export interface ToldNews {
   readonly version: string;
-  readonly persona: string;
+
+  // The fingerprint of the persona then, or null when none was kept.
+  readonly persona: string | null;
   readonly outageToMs: number | null;
   readonly restoredCopyID: string | null;
 }
@@ -19,7 +21,9 @@ export interface ToldNews {
 export interface NewsFacts extends Pick<ThreadStep, 'isLasting'> {
   readonly told: ToldNews | null;
   readonly start: ProcessStart;
-  readonly persona: string;
+
+  // The fingerprint of the persona now, or null for a thread that names none.
+  readonly persona: string | null;
 
   // The names of the tools the thread is offered now, whether or not they are loaded.
   readonly tools: readonly string[];
@@ -108,7 +112,8 @@ function collectRestart(facts: NewsFacts): readonly NewsItem[] {
     previousVersion: told.version,
     previousTools: facts.toldTools ?? facts.tools,
     tools: facts.tools,
-    isPersonaUpdated: told.persona !== facts.persona,
+    isPersonaUpdated:
+      told.persona !== null && facts.persona !== null && told.persona !== facts.persona,
   });
 
   return [{ atMs: facts.start.atMs, text, isLiveOnly: false }];

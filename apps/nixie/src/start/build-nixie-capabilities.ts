@@ -265,6 +265,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.notices': ['you'],
     'memory.undo': ['you'],
     'instructions.list': ['you', 'conversation'],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', 'conversation'],
     'instructions.versions': ['you'],
 

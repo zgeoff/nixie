@@ -288,7 +288,10 @@ export type LoopRecord = RecordBase &
         readonly kind: 'news';
         readonly turnID: string;
         readonly version: string;
-        readonly persona: string;
+
+        // Null for a thread that names no persona, and on a record from before the persona had a
+        // fingerprint of its own.
+        readonly personaFingerprint: string | null;
 
         // When the newest outage told of ended, or null before any was.
         readonly outageToMs: number | null;

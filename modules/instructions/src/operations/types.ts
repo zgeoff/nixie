@@ -1,4 +1,5 @@
 import type { Actor } from '@heynixie/kernel';
+import type { ZodString } from 'zod';
 import type { InstructionsTables, createPromptVersions } from '../state/create-prompt-versions.ts';
 import type { HeldPrompt, PromptRegistry, PromptWithoutSafety } from '../types.ts';
 
@@ -12,6 +13,9 @@ export interface InstructionsScope {
 export interface InstructionsParts {
   readonly registry: PromptRegistry;
   readonly versions: ReturnType<typeof createPromptVersions>;
+
+  // Names a prompt in an operation's input, and says what each one is for.
+  readonly promptField: ZodString;
 
   // The persona and each override as of the last commit, without one that would not open.
   readonly listHeld: () => readonly HeldPrompt[];
