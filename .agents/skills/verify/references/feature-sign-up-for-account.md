@@ -1,7 +1,7 @@
 # sign-up-for-account
 
 The assistant opens an account of its own on a site. nixie makes the password, keeps it in the vault
-and types it, so the assistant never reads it.
+and types it into the page without showing it to the assistant.
 
 ## Sub-features
 
@@ -19,12 +19,17 @@ and types it, so the assistant never reads it.
 ## How to drive it
 
 Start the test build with the computer's image, as the [computer map](feature-computer.md) says.
-Queue 2 replies, because your answer to the card starts a turn. Send a message, as the
-[chat map](feature-chat.md) says, and wait for the first reply. Then approve the card:
+Queue 2 replies, because your answer to the card starts a turn:
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"https://tide-shop.example/join"}},{"use":"vault_sign_up","control":"Join","input":{"label":"Fern at the tide shop","username":"fern"}}]' --text 'I asked for an account.'
 bun verify action script-reply --computer '[{"use":"browser_read"}]' --text 'I have an account.'
+```
+
+Send a message, as the [chat map](feature-chat.md) says, and wait for the first reply. Then approve
+the card:
+
+```wringer
 bun verify browser goto /approvals
 bun verify browser click --role button --name 'Sign up on tide-shop.example'
 bun verify browser click --role button --name Approve
