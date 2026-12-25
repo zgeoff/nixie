@@ -155,7 +155,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       invariant(opened.kind === 'done', `the result read ended ${opened.kind}`);
 
-      return { input: opened.value.input, text: JSON.stringify([record, opened.value]) };
+      return JSON.stringify([record, opened.value]);
     },
     readTranscriptText: async () => {
       const read = await nixie.you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
@@ -166,45 +166,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     },
   };
 }
-
-test("it hides a private note's words from the user's transcript and shows a public note's", async () => {
-  const ctx = await setupTest([
-    {
-      toolUses: [{ name: 'notebook_write', input: { title: 'Shop', body: 'Buy oats and honey.' } }],
-      stop: 'tool_uses',
-    },
-    { text: 'Noted.' },
-    {
-      toolUses: [
-        {
-          name: 'notebook_write',
-          input: { title: 'Diary', body: 'The spare key is under the boot.', isPrivate: true },
-        },
-      ],
-      stop: 'tool_uses',
-    },
-    { text: 'Kept.' },
-  ]);
-
-  await ctx.post('Note the shopping.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
-
-  await ctx.post('Keep where my spare is to yourself.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(4);
-  });
-
-  const text = await ctx.readTranscriptText();
-
-  expect({
-    isPrivateShown: text.includes('under the boot'),
-    isPublicShown: text.includes('Buy oats and honey.'),
-  }).toStrictEqual({ isPrivateShown: false, isPublicShown: true });
-});
 
 test('it takes a broken link away by the ID that the list of broken links shows the model', async () => {
   const ctx = await setupTest();
@@ -301,9 +262,14 @@ test.each([
     /You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags/u,
   ],
   [
+    'notebook_write',
+    'where a private note still shows',
+    /can still see its words in activity and in a tool's details\. Leave it out for false/u,
+  ],
+  [
     'notebook_edit',
-    'what isPrivate says of an edit',
-    /isPrivate in the result is true when the note was private before the edit or is after it, so an edit that makes a note public still returns true/u,
+    'where a private note still shows',
+    /can still see its words in activity and in a tool's details\. false lifts it/u,
   ],
 ])('it tells the model in %s %s', async (name, _what, words) => {
   const ctx = await setupTest([{ text: 'Hello.' }]);
@@ -316,7 +282,7 @@ test.each([
 
   const tool = ctx.requests[0]?.tools.find((listed) => listed.name === name);
 
-  expect(tool?.description).toMatch(words);
+  expect(JSON.stringify(tool)).toMatch(words);
 });
 
 test("it lets the conversation's model read an older version of a note", async () => {
@@ -350,42 +316,56 @@ test("it lets the conversation's model read an older version of a note", async (
   expect(text.includes('Sow the peas in March.')).toBeTrue();
 });
 
-test("it erases a note's words from the user's transcript once the user forgets the note the model read", async () => {
-  const ctx = await setupTest();
-  const written = await ctx.writeAsAssistant({ title: 'Locker', body: 'Combination quokka.' });
+test.each([
+  { name: 'an ordinary note', isPrivate: false },
+  { name: 'a private note', isPrivate: true },
+])(
+  "it erases the words of $name from the user's transcript once the user forgets the note the model read",
+  async (row) => {
+    const ctx = await setupTest();
 
-  ctx.reply(
-    { toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }], stop: 'tool_uses' },
-    { text: 'Your locker note has the combination.' },
-  );
+    const written = await ctx.writeAsAssistant({
+      title: 'Locker',
+      body: 'Combination quokka.',
+      isPrivate: row.isPrivate,
+    });
 
-  await ctx.post('What notes do I have?');
+    ctx.reply(
+      {
+        toolUses: [{ name: 'notebook_read', input: { noteID: written.noteID } }],
+        stop: 'tool_uses',
+      },
+      { text: 'Your locker note has the combination.' },
+    );
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
+    await ctx.post('What notes do I have?');
 
-  const before = await ctx.readTranscriptText();
+    await waitFor(() => {
+      expect(ctx.requests).toHaveLength(2);
+    });
 
-  invariant(
-    before.includes('Locker') && before.includes('quokka'),
-    "the model's read result shows the note's title and body in the transcript",
-  );
+    const before = await ctx.readTranscriptText();
 
-  const forgot = await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 });
+    invariant(
+      before.includes('Locker') && before.includes('quokka'),
+      "the model's read result shows the note's title and body in the transcript",
+    );
 
-  invariant(forgot.kind === 'done', `your forget ended ${forgot.kind}`);
+    const forgot = await ctx.you.act('notebook.forget', { noteID: written.noteID, version: 1 });
 
-  const after = await ctx.readTranscriptText();
+    invariant(forgot.kind === 'done', `your forget ended ${forgot.kind}`);
 
-  expect({
-    isTitleShown: after.includes('Locker'),
-    isBodyShown: after.includes('quokka'),
-  }).toStrictEqual({
-    isTitleShown: false,
-    isBodyShown: false,
-  });
-});
+    const after = await ctx.readTranscriptText();
+
+    expect({
+      isTitleShown: after.includes('Locker'),
+      isBodyShown: after.includes('quokka'),
+    }).toStrictEqual({
+      isTitleShown: false,
+      isBodyShown: false,
+    });
+  },
+);
 
 test("it erases a message's words from a walk that showed them, once the user forgets the message", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
@@ -617,7 +597,7 @@ test('it says why nixie refused an edit of a private note whose card you changed
   });
 });
 
-test("it keeps the words of the assistant's private note out of its activity row, while the note waits and once it is written", async () => {
+test("it shows the words of the assistant's private note in its activity row, while the note waits and once it is written", async () => {
   const ctx = await setupTest();
 
   await ctx.askBeforeNotes();
@@ -635,12 +615,7 @@ test("it keeps the words of the assistant's private note out of its activity row
   const written = await ctx.readNoteRow();
 
   expect({
-    waiting: waiting.input,
-    written: written.input,
-    hasWords: /Diary|spare key/u.test(waiting.text + written.text),
-  }).toStrictEqual({
-    waiting: { kind: 'private' },
-    written: { kind: 'private' },
-    hasWords: false,
-  });
+    isWaitingShown: waiting.includes('spare key'),
+    isWrittenShown: written.includes('spare key'),
+  }).toStrictEqual({ isWaitingShown: true, isWrittenShown: true });
 });

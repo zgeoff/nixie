@@ -35,11 +35,11 @@ test('it makes one version of a batch, gives the numbers it added, and hides che
   const allRead = all.kind === 'note' ? { body: all.body } : null;
 
   expect({
-    changed: { version: changed.version, added: changed.added, isPrivate: changed.isPrivate },
+    changed,
     open: openRead,
     all: allRead,
   }).toStrictEqual({
-    changed: { version: 2, added: [3], isPrivate: false },
+    changed: { version: 2, added: [3] },
     open: { body: '- [ ] 2. Weed\n- [ ] 3. Prune', checkedCount: 1, isChecklist: true },
     all: { body: '- [x] 1. Sow\n- [ ] 2. Weed\n- [ ] 3. Prune' },
   });
