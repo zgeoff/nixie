@@ -21,6 +21,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/events": "workspace:*"
+    "@heynixie/events": "workspace:*",
+    "@zgeoff/testing": "catalog:"
   }
 }
