@@ -51,6 +51,7 @@ import { buildLinkedMemory } from '../moments/build-linked-memory.ts';
 import { buildNixieMoments } from '../moments/build-nixie-moments.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeReadShortID } from '../notebook/make-read-short-id.ts';
 import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
@@ -246,6 +247,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner,
     ownerName,
     describeRecord,
+    readIsRetired: (wired, action, subject): Promise<boolean> =>
+      remembering.readIsRetired(wired, action, subject),
+    readShortID: makeReadShortID(words),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,

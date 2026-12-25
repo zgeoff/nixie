@@ -5,7 +5,13 @@ import { DEFAULT_MAX_NOTES, DEFAULT_NOTE_CHARS } from './constants.ts';
 
 export interface NixieNotebookNeeds extends Pick<
   NotebookOptions,
-  'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readZone'
+  | 'isOwner'
+  | 'ownerName'
+  | 'describeRecord'
+  | 'readIsRetired'
+  | 'readShortID'
+  | 'readThreadModel'
+  | 'readZone'
 > {
   readonly maxNotes: number | undefined;
   readonly noteChars: number | undefined;
