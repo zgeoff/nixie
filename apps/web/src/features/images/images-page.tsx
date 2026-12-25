@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -90,7 +90,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
       {listed.isPending ? <p className={pageStyles.muted}>Loading the images…</p> : null}
       {isListFailed ? (
         <p role="alert">
-          The images did not load. {describeCallError(listed.error)}{' '}
+          The images did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

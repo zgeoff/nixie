@@ -3,7 +3,7 @@ import { P, match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { isUnanswered } from '../act/is-unanswered.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { FORGOTTEN_REASON, LOST_REASONS } from './constants.ts';
 
 export type SendOutcome =
@@ -24,13 +24,13 @@ export function pickSendOutcome(error: unknown): SendOutcome {
   }
 
   if (isMaybePosted(error)) {
-    return { status: 'unknown', reason: describeCallError(error) };
+    return { status: 'unknown', reason: describeRequestError(error) };
   }
 
   if (error instanceof ActionFailureError) {
     return {
       status: 'refused',
-      reason: describeCallError(error),
+      reason: describeRequestError(error),
       isHeld: error.result.kind === 'asked',
     };
   }
@@ -47,7 +47,7 @@ export function pickSendOutcome(error: unknown): SendOutcome {
     return { status: 'unanswered' };
   }
 
-  return { status: 'refused', reason: describeCallError(error), isHeld: false };
+  return { status: 'refused', reason: describeRequestError(error), isHeld: false };
 }
 
 function isFailedAs(error: unknown, reasons: readonly string[]): boolean {

@@ -147,7 +147,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
       const surface = options.openSurfaces(
         {
-          findOperation: context.findOperation,
+          findListing: context.findListing,
           shortIDs: context.shortIDs,
           clock: context.clock,
           words,
@@ -198,7 +198,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       ) => {
         const worded = await surface.wordMessage(wired, message, {
           ...to,
-          findOperation: context.findOperation,
+          findListing: context.findListing,
           triesOnce: true,
         });
 
@@ -239,7 +239,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
         const guests = createGuestHolder(guest);
         const zone = started.zone;
-        const reader: MessageReader = { threadID, findOperation: context.findOperation, zone };
+        const reader: MessageReader = { threadID, findListing: context.findListing, zone };
 
         const built = buildStepThread(step, running.options, {
           forStep: surface.forStep,

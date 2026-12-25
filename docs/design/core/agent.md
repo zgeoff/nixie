@@ -141,8 +141,8 @@ interface ToolUse {
 }
 ```
 
-`ToolSurface.findOperation` gives the operation behind a tool's name, so a turn that a restart cut
-can read what became of each use. The agent calls `readTools` as each turn begins and as a
+`ToolSurface.findOperationName` gives the operation behind a tool's name, so a turn that a restart
+cut can read what became of each use. The agent calls `readTools` as each turn begins and as a
 transcript opens:
 
 ```ts

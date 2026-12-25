@@ -11,7 +11,7 @@ export type TransportImplementer = ReturnType<typeof createTransportImplementer>
 // Where every procedure starts. Each entry checks who asks before the input is read, and hands the
 // handler what it found, so no handler runs for somebody that nobody checked. The contract's bare
 // implementer stays in here, because a procedure built from it would skip the check.
-export function createTransportImplementer(signedIn: SessionPort) {
+export function createTransportImplementer(signIn: SessionPort) {
   const everything = implement(contract).$context<RequestContext>();
   const { enrol: _enrol, ...session } = contract.session;
   const bare = implement({ ...contract, session }).$context<RequestContext>();
@@ -33,7 +33,7 @@ export function createTransportImplementer(signedIn: SessionPort) {
         // Whoever asks, once it may run the operation as its lock stands. Null is for what no locked
         // browser may ask.
         openFor: (operation: string | null) =>
-          requireOpenFor({ asking, operation, signedIn }, errors),
+          requireOpenFor({ asking, operation, signIn }, errors),
       },
     });
   });

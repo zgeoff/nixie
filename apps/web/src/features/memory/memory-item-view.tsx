@@ -5,7 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -53,7 +53,7 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
         <p className={pageStyles.muted}>Loading the item…</p>
       ) : null}
       {!isForgotten && read.isError ? (
-        <p role="alert">The item did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The item did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {!isForgotten && read.isSuccess && item === undefined ? (
         <p role="alert">This item is gone. It may be forgotten.</p>

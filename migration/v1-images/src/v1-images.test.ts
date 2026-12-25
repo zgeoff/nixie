@@ -343,7 +343,7 @@ async function setupTest(contents: V1Contents) {
         capabilities: buildTestCapabilities(features, services),
         policy: allowAll,
         policyTimeoutMs: 5000,
-        you: owner.id,
+        yourActorID: owner.id,
         whenUnknown: { read: 'fail', change: 'ask' },
         scrubText: (text) => text,
         scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,

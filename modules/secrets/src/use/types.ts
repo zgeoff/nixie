@@ -1,8 +1,8 @@
 import type {
-  AskedNetwork,
   CheckedAttempt,
   NetworkSocket,
   NetworkSocketRequest,
+  WorkNetwork,
 } from '@heynixie/kernel';
 import type { SecretRef } from '../stored/types.ts';
 import type { HttpSend, SecretSource, Sites } from '../types.ts';
@@ -212,7 +212,7 @@ export interface ClientSource {
 
 // A provider's token site, as a request to it needs.
 export interface GrantSite {
-  readonly openNetwork: (asked: GrantAsked) => Promise<AskedNetwork>;
+  readonly openNetwork: (asked: GrantAsked) => Promise<WorkNetwork>;
   readonly tokenURL: string;
 
   // Where the user signs in, which the token is never sent to.

@@ -183,8 +183,8 @@ const threads = ['conversation', 'tasks'];
 // has a starter rule of its own, allow-host-memory. consent.neverAsk holds memory.context, so only a deny keeps it from a turn.
 ```
 
-For `probeOwnTurn`, the app reads two things that are built. `readCalls` gives the place in the log
-where the open turn began, as `turn.startedSeq`. The thread's record gives each message with its
+For `probeOwnTurn`, the app reads two things that are built. `readToolUses` gives the place in the
+log where the open turn began, as `turn.startedSeq`. The thread's record gives each message with its
 place and its speaker. The app reads the record from the assistant's last own message before
 `turn.startedSeq` up to now. When every message in that stretch is yours, the answer is yes. A
 message of somebody else's that arrived while the turn before was still working, and that waited for

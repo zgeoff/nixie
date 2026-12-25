@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -77,7 +77,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
         <p role="alert">
-          The files did not load. {describeCallError(listed.error)}{' '}
+          The files did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

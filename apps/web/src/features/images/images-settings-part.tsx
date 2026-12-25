@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ProfileForm } from './profile-form.tsx';
@@ -20,7 +20,7 @@ export function ImagesSettingsPart(): ReactNode {
     <>
       {read.isError ? (
         <p role="alert">
-          The drawing settings did not load. {describeCallError(read.error)}{' '}
+          The drawing settings did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

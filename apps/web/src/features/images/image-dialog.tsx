@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildImageQuery } from './build-image-query.ts';
@@ -72,7 +72,7 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
         {read.isPending ? <p className={pageStyles.muted}>Loading the image…</p> : null}
         {read.isError ? (
           <p role="alert">
-            The image did not load. {describeCallError(read.error)}{' '}
+            The image did not load. {describeRequestError(read.error)}{' '}
             <button
               className={pageStyles.button}
               onClick={() => {

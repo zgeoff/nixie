@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useIsSeen } from '../../system/utils/use-is-seen.ts';
 
@@ -30,7 +30,7 @@ export function OlderImages(props: OlderImagesProps): ReactNode {
   return (
     <div className={pageStyles.stack} ref={ref}>
       {props.error === null ? null : (
-        <p role="alert">The older images did not load. {describeCallError(props.error)}</p>
+        <p role="alert">The older images did not load. {describeRequestError(props.error)}</p>
       )}
       <button
         className={pageStyles.button}

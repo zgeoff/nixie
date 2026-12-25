@@ -1,6 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import { P, isMatching, match } from 'ts-pattern';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 
 type ReadAction = OutputOf<'kernel.result'>;
