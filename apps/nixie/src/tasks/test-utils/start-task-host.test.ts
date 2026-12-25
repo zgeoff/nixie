@@ -4179,6 +4179,46 @@ test('it ends a one-off that has done its work when an undo takes away the times
   });
 });
 
+test('it lists no report for a task run that said something while it waited, then failed or was stopped', async () => {
+  const ctx = await startTaskHost();
+
+  const wait = { name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } };
+
+  ctx.script(
+    { toolUses: [wait], when: ctx.isFor('Peas') },
+    { text: 'I wait for the post.', when: ctx.isFor('Peas') },
+    { toolUses: [wait], when: ctx.isFor('Beans') },
+    { text: 'I wait as well.', when: ctx.isFor('Beans') },
+    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Peas') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const actions = ['triggers_set', 'post.arrived'];
+
+  const peas = await ctx.createTask({ name: 'Peas', brief: 'Count peas.', actions });
+  const beans = await ctx.createTask({ name: 'Beans', brief: 'Count beans.', actions });
+
+  await ctx.act('tasks.stop', { taskID: beans });
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.settle();
+
+  const listed = await ctx.readRuns();
+
+  const failed = listed.runs.find((run) => run['taskID'] === peas);
+
+  const whole = await ctx.readRuns({ runID: failed?.runID });
+  const task = await ctx.readTask(peas);
+
+  expect({ runs: listed.runs, whole: whole.runs, report: task.report }).toStrictEqual({
+    runs: expect.toIncludeSameMembers([
+      expect.objectContaining({ taskID: beans, outcome: 'stopped', report: null }),
+      expect.objectContaining({ taskID: peas, outcome: 'failed', report: null }),
+    ]),
+    whole: [expect.objectContaining({ taskID: peas, outcome: 'failed', report: null })],
+    report: null,
+  });
+});
+
 test('it brings back an ongoing task that the assistant stopped, on a new thread, at its next time', async () => {
   const ctx = await startTaskHost();
 

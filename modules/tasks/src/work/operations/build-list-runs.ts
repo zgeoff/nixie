@@ -142,8 +142,9 @@ async function readRunViews(
   return rows.map((row) => {
     invariant(row.state !== 'open', 'only runs that ended are listed');
 
+    // The last words of any other run were no report, because it had not finished.
     const reply =
-      row.reply_event_id === null
+      row.reply_event_id === null || row.state !== 'done'
         ? null
         : pickEventWords(payloads.get(row.reply_event_id), parseRepliedPayload);
 
