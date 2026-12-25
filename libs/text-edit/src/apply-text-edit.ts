@@ -18,17 +18,21 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
 
   for (const [change, wanted] of changes.entries()) {
     const parts = splitAtMatches(edited, wanted.find);
-    const count = parts.length - 1;
+    const replaced = parts.length - 1;
 
-    if (count === 0) {
+    if (replaced === 0) {
       return refuse({ kind: 'no-match', change });
     }
 
-    if (count > 1 && wanted.all !== true) {
-      return refuse({ kind: 'many-matches', change, count });
+    if (wanted.all !== true) {
+      const count = countMatches(edited, wanted.find);
+
+      if (count > 1) {
+        return refuse({ kind: 'many-matches', change, count });
+      }
     }
 
-    if (countCharacters(edited) + count * countAdded(wanted) > maxLength) {
+    if (countCharacters(edited) + replaced * countAdded(wanted) > maxLength) {
       return refuse({ kind: 'too-long' });
     }
 
@@ -49,6 +53,17 @@ function refuse(refusal: TextEditRefusal): TextEditResult {
 // cut the emoji.
 function splitAtMatches(text: string, find: string): readonly string[] {
   return find === '' || !find.isWellFormed() ? [text] : text.split(find);
+}
+
+// Counts matches that overlap too, which a split passes over.
+function countMatches(text: string, find: string): number {
+  let count = 0;
+
+  for (let at = text.indexOf(find); at !== -1; at = text.indexOf(find, at + 1)) {
+    count += 1;
+  }
+
+  return count;
 }
 
 // An emoji takes two places in a string, and counts as one character.
