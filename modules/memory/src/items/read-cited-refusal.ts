@@ -23,7 +23,7 @@ export async function readCitedRefusal(
   return goneCount === 0
     ? null
     : {
-        code: 'UNKNOWN_SOURCE',
+        kind: 'unknown-source',
         message: `sourceIDs names ${named} unknown or forgotten. Set sourceIDs only to IDs the conversation or a tool result shows.`,
       };
 }

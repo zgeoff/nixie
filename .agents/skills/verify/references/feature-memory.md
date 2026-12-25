@@ -1,85 +1,99 @@
 # memory
 
-The model saves a memory item, a fact about the user that nixie keeps, and cites the messages it
-came from. A starter rule allows the write, because it can be undone, and the conversation shows the
-user a notice with an undo. The memory page finds each item by its words.
+The model saves facts. Each fact has its words, one short line that stands for it in lists, a topic
+and the records it came from. A starter rule allows the write, because it can be undone, and the
+conversation shows the user a notice. The memory page lists every fact, and the user corrects,
+moves, pins, retires, restores, forgets and exports facts there.
 
 ## Sub-features
 
-- memory-page: `/memory` shows the textbox "Words" and the button "Search". It lists nothing until
-  the user searches.
-- item: an opened item shows its text, its ID, how many events it cites, its topic, the buttons
-  "Pin", "Retire" and "Forget", and a "History" group.
-- notice: the turn that saved an item shows "Remembered 1 thing". "View" opens it, with the item's
-  text, "Undo", "Retire" and "Open in memory".
-- forget: "Forget" asks you to confirm with "Forget for good" or "Keep it as it is". A forgotten
-  item leaves the search.
+- notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
+  "Undo". A move of many facts is one line with no undo.
+- in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
+  to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
+  score is "–" when no search by words brought the fact.
+- memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
+  open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
+- item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
+  "History" group with the words that changed.
+- several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
+  A tick or an untick closes a confirmation that is open.
+- forget-everything: asks once more before it forgets all the facts.
+- export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
+  file, and no command reads the download.
+- host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore`, `memory-forget`,
+  `memory-pin` and `memory-unpin` do what an opened fact's buttons do, and
+  `nixie reset --only memories` forgets every fact. Can't be driven with `bun verify`, which has no
+  command that runs the nixie CLI.
 
 ## How a user reaches it
 
-- The model saves the item during a turn of the conversation, as the [chat map](feature-chat.md)
-  says.
-- Open "Memory" in the main navigation.
+- The model saves a fact during a turn of the conversation, as the [chat map](feature-chat.md) says.
+- Open "Memory" in the main navigation. Open `/memory?query=` for a search, or `/memory?view=` for a
+  list.
 
 ## How to drive it
 
-Queue a reply that saves an item, then send a message. The scripted reply reads the log first and
-cites the message you send:
+Queue a reply that saves a fact, then send a message. The fact cites the message you send, and its
+line reads "a scripted note":
 
 ```wringer
 bun verify action script-reply --memory 'The user keeps bees on the allotment.' --text 'I will remember that.'
 bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'I took the bees some sugar water today.'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'Remembered 1 thing'
-bun verify browser click --role button --name View
+bun verify browser snapshot --until-text 'Remembered 1 fact'
 ```
 
-Find the item on the memory page, and open it:
+To script a fact with a pin, an end, a topic or a trigger, or any other call of memory's tools, pass
+the calls yourself. `$message` in a list stands for the message you send next:
 
 ```wringer
-bun verify browser goto /memory
-bun verify browser type --role textbox --name Words --value bees
-bun verify browser click --role button --name Search
+bun verify action script-reply --tool-calls '{"calls":[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"],"isPinned":true}}]}' --text 'Kept.'
+```
+
+Correct the fact on its page:
+
+```wringer
+bun verify browser goto '/memory?query=bees'
 bun verify browser click --role link --name 'a scripted note'
-bun verify browser snapshot --until-text 'The user keeps bees on the allotment.'
+bun verify browser type --role textbox --name 'What nixie remembers' --value 'The user keeps bees behind the shed.'
+bun verify browser click --role button --name Save
 ```
 
-Read the item's short ID, such as `mem_4k2p`, and its events in the log, with the query for a forget
-in [Drive this app](../SKILL.md#drive-this-app). Forget the item with the buttons, search again, and
-read its events once more:
+To check that the model hears of the correction, queue a reply with `--text` alone and send a
+message, as above. Then count the requests that hold `Changed in memory by`:
 
 ```wringer
-bun verify browser click --role button --name Forget
-bun verify browser snapshot --until-text 'Forget for good'
-bun verify browser click --role button --name 'Forget for good'
+bun verify model received '--text=Changed in memory by'
 ```
 
-To undo a save, save another item, open its notice with "View", and press "Undo". The notice then
-says "Undone". "Retire" sits beside it, and an item's page has "Pin" and "Retire".
-
-To check that the model is told when a pin changes, first finish a turn of the conversation, such as
-the one above that saves an item. When you pin an item before the first turn, the model reads the
-item at the start of its transcript, and is told of no change. Open the item's page, and pin the
-item:
-
-```wringer
-bun verify browser click --role button --name Pin
-bun verify browser click --role button --name 'Pin this item'
-bun verify browser snapshot --until-text 'Unpin'
-```
-
-Queue a reply and send a message, then count the requests that told the model of the pin:
-
-```wringer
-bun verify model received '--text=- Pinned [mem_'
-```
-
-Press "Unpin", then "Unpin this item". Send another message the same way, and count the requests
-that hold `- Unpinned [mem_`.
+- To see a pin run out, save a pinned fact with `until` a day ahead, and send a message so that the
+  model hears of the pin. Move the clock on with `action advance-clock --minutes 1440`, send another
+  message, and count the requests that hold `Unpinned [mem_` and those that hold
+  `Lapsed from memory [mem_`.
+- To see a related fact, queue `script-reply` with `--reminder`, as the
+  [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
+  doesn't hold yet, such as one saved before a forget, which opens a new transcript. The request
+  after the reminder's result holds the fact.
+- To see the notes that link to a fact, script `memory_remember`, `notebook_write`, `notebook_link`
+  and `memory_recall` in one reply. Give `notebook_link` the IDs of the first two results, with
+  `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and
+  `"to":{"from":"memory_remember","field":"itemID"}`. Then count the requests that hold
+  `"linkedNotes":{"notes":[{"note":`.
+- To have the model move a whole topic, script `memory_move_topic` with
+  `{"from":{"topic":"Garden","subject":"owner"},"to":{"topic":"Yard","subject":"owner"}}`.
+- To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose
+  whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
+  `browser press`. "Move them" stays off until you do.
+- To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
+  in [Drive this app](../SKILL.md#drive-this-app).
 
 ## Gotchas
 
-- Each scripted item has the gist "a scripted note", which the search lists in place of its text.
-  When the test build holds several, find yours by its ID.
-- The memory page has no list of every item, so search for a word of your item.
+- Every fact from `--memory` has the same line, so tell them apart by their short IDs.
+- The model hears of a change once, at the next turn, and never of a change to a topic or a line
+  alone, because the fact's words stay the same. A fact it recalled or saved in the same transcript
+  doesn't come up again by itself.
+- Save about 20 facts before you look for a related or triggered one. With a handful in the test
+  build, a match by words can score too low to show.

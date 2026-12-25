@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseLogLines } from '@heynixie/logger';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import { HostSilentError } from '@heynixie/sandbox';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -531,13 +532,20 @@ test('it brings a pinned memory into the model request after a restart, and leav
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
-    () => ({
+    (body) => ({
       blocks: [
         {
           type: 'tool_use',
           id: 'toolu_remember',
           name: 'memory_remember',
-          input: { text: 'You keep bees at HIVE-MARK-91.', subject: 'owner', isPinned: true },
+          input: {
+            text: 'You keep bees at HIVE-MARK-91.',
+            subject: 'owner',
+            gist: 'where the bees are',
+            topic: 'Garden/Bees',
+            sourceIDs: [/owner-message id=\\"(?<message>\w+)\\"/u.exec(body)?.groups?.['message']],
+            isPinned: true,
+          },
         },
       ],
       stopReason: 'tool_use',
@@ -585,11 +593,14 @@ test('it brings a pinned memory into the model request after a restart, and leav
 
   const recalled = await you.act('memory.recall', {});
 
-  const [item] = recalled.kind === 'done' ? recalled.value.items : [];
+  const [item] = readRecalled(recalled).items;
 
   invariant(item !== undefined, 'the pinned memory did not survive the restart');
 
-  await you.act('memory.forget', { itemID: item.itemID, version: item.version });
+  await you.act('memory.forget', {
+    items: [{ itemID: item.itemID, version: item.version, state: 'active' }],
+  });
+
   await you.act('conversation.post', { text: 'And now, where are my bees?' });
 
   await waitFor(() => {
@@ -602,14 +613,14 @@ test('it brings a pinned memory into the model request after a restart, and leav
     expect(last).toBe('I hold nothing about your bees.');
   });
 
-  const pinnedLine = /\] You keep bees at HIVE-MARK-91\./u;
+  const pinnedLine = /<memory-text [^>]+>\\nYou keep bees at HIVE-MARK-91\./u;
 
   const after = await you.act('memory.recall', {});
 
   expect({
     pinnedAfterRestart: pinnedLine.test(model.requests[2] ?? ''),
     pinnedAfterForget: pinnedLine.test(model.requests[3] ?? ''),
-    recalled: after.kind === 'done' ? after.value.items : after.kind,
+    recalled: readRecalled(after).items,
     requests: model.requests.length,
   }).toStrictEqual({
     pinnedAfterRestart: true,

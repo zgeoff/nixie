@@ -62,6 +62,14 @@ export interface ShownItem {
   readonly version: number;
 }
 
+export interface ShownItemsProps {
+  readonly items: readonly ShownItem[];
+  readonly threadID: string;
+
+  // when the turn ended, or null while it still works
+  readonly untilMs: number | null;
+}
+
 // How a module shows what a turn showed the model of its own.
 export interface ShownItemsView {
   // what the module's items start with in a turn's shownItems, such as memory
@@ -69,7 +77,7 @@ export interface ShownItemsView {
 
   // such as: 2 memories
   readonly formatCount: (count: number) => string;
-  readonly View: ComponentType<{ readonly items: readonly ShownItem[] }>;
+  readonly View: ComponentType<ShownItemsProps>;
 }
 
 export interface ModelRequestProps {

@@ -84,7 +84,7 @@ test('it refuses a stop of no task in the words of the operation', async () => {
 
   expect(refused).toStrictEqual({
     kind: 'refused',
-    reason: 'refused',
+    reason: 'not-found',
     detail: 'There is no task with that ID.',
   });
 });

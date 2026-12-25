@@ -1,24 +1,14 @@
-import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
-import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { actThroughHost as act, refuseCommand as refuse } from '../host/act-through-host.ts';
+import type { HostActionCommand, HostOutcome as Outcome } from '../host/act-through-host.ts';
 import { escapeControls } from '../host/escape-controls.ts';
-import type { HOST_ACTIONS } from '../start/constants.ts';
 import type { RulesArgs, RulesCommandName } from './parse-rules-args.ts';
 import { toRulesListing } from './to-rules-listing.ts';
 
-export interface RulesCommand {
+export interface RulesCommand extends HostActionCommand {
   readonly args: Exclude<RulesArgs, { kind: 'usage' }>;
-  readonly socketPath: string;
-  readonly print: (line: string) => void;
-
-  // Asks the nixie that runs beside the socket to act as the host.
-  readonly requestAction: (action: HostAction) => Promise<LongHostAnswer<HostActionAnswer>>;
 }
-
-type Outcome =
-  | { readonly kind: 'done'; readonly value: unknown }
-  | { readonly kind: 'refused'; readonly line: string };
 
 // Reads the rules, the cards that wait or the mandates of the running nixie, answers a card or ends a
 // mandate, and prints what came of it as JSON. Returns the exit code.
@@ -65,47 +55,6 @@ async function resolveListing(command: RulesCommand, of: RulesCommandName): Prom
   const value = of === 'mandates' ? standingSchema.parse(listed.value).mandates : listed.value;
 
   return { kind: 'done', value: toRulesListing(value) };
-}
-
-type HostOperation = (typeof HOST_ACTIONS)[number];
-
-async function act(
-  command: RulesCommand,
-  operation: HostOperation,
-  input: HostAction['input'],
-): Promise<Outcome> {
-  const requested = await command.requestAction({ operation, input });
-
-  return match(requested)
-    .returnType<Outcome>()
-    .with({ kind: 'answered', answer: { kind: 'done' } }, (answered) => ({
-      kind: 'done',
-      value: answered.answer.value,
-    }))
-    .with({ kind: 'answered', answer: { kind: 'asked' } }, () =>
-      refuse('asked', 'your rules ask before this, so answer the card in the browser'),
-    )
-    .with({ kind: 'answered', answer: { kind: 'refused' } }, (answered) =>
-      refuse(answered.answer.reason, answered.answer.detail),
-    )
-    .with({ kind: 'answered', answer: { kind: 'unfinished' } }, (answered) =>
-      refuse('unfinished', answered.answer.detail),
-    )
-    .with({ kind: 'not-running' }, () =>
-      refuse('not-running', `no nixie answers at ${command.socketPath}; run nixie start first`),
-    )
-    .with({ kind: 'failed' }, (failed) => refuse('failed', `nixie answered ${failed.detail}`))
-    .with({ kind: 'cut-off' }, (cut) =>
-      refuse('cut-off', `nixie stopped answering, and may have acted already: ${cut.detail}`),
-    )
-    .with({ kind: 'unfinished' }, () =>
-      refuse('unfinished', 'nixie took this on, and still works on it'),
-    )
-    .exhaustive();
-}
-
-function refuse(reason: string, detail: string): Outcome {
-  return { kind: 'refused', line: `refused ${reason}: ${detail}` };
 }
 
 const drawnSchema = z.object({ kind: z.literal('drawn'), version: z.string() });

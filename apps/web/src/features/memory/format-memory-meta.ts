@@ -9,13 +9,12 @@ export function formatMemoryMeta(item: Omit<MemoryItem, 'history'>): string {
     .with('self', () => "nixie's self-note")
     .exhaustive();
 
-  const provenance = item.provenance === 'owner' ? 'you wrote it' : 'nixie wrote it';
   const forgotten = item.sources.filter((source) => source.isForgotten).length;
 
   const sources =
     item.sources.length === 0
       ? null
-      : `cites ${String(item.sources.length)} event${item.sources.length === 1 ? '' : 's'}${
+      : `${String(item.sources.length)} source${item.sources.length === 1 ? '' : 's'}${
           forgotten === 0 ? '' : `, ${String(forgotten)} forgotten`
         }`;
 
@@ -24,10 +23,20 @@ export function formatMemoryMeta(item: Omit<MemoryItem, 'history'>): string {
     item.state === 'retired' ? 'Retired' : null,
     item.isPinned ? 'Pinned' : null,
     subject,
-    provenance,
+    formatOrigin(item),
     sources,
+    item.usage,
     `version ${String(item.version)}`,
   ]
     .filter((part) => part !== null)
     .join(' · ');
+}
+
+// Who the words came from. A fact is from your own words when each source is a message of yours.
+function formatOrigin(item: Pick<MemoryItem, 'provenance' | 'writtenBy'>): string {
+  if (item.writtenBy === 'owner') {
+    return 'you wrote it';
+  }
+
+  return item.provenance === 'owner' ? 'from your own words' : 'nixie wrote it';
 }
