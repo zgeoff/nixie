@@ -9,6 +9,7 @@ import type { SqliteStore } from '../open-reported-store.ts';
 import { openTestStore } from '../test-utils/open-test-store.ts';
 import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { createStoreCheck } from './create-store-check.ts';
+import { readStoreDamage } from './read-store-damage.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'store-check-'));
@@ -24,8 +25,8 @@ function setupTest() {
   return {
     dataPath,
     openStore: () => openTestStore(dataPath, { owners: [demoOwner], onCommitHookError: () => {} }),
-    createCheck: (store: SqliteStore, path: string) => {
-      const created = createStoreCheck(store, path);
+    createCheck: (store: SqliteStore) => {
+      const created = createStoreCheck(store);
       const check = () => created.check(signal);
 
       return {
@@ -50,7 +51,7 @@ test('it is ready once it has read the whole store', async () => {
 
   const store = await ctx.openStore();
 
-  const part = ctx.createCheck(store, ctx.dataPath);
+  const part = ctx.createCheck(store);
 
   await part.checkWhole();
 
@@ -64,7 +65,7 @@ test('it answers while it still reads the whole store, and says that it has not 
 
   const store = await ctx.openStore();
 
-  const part = ctx.createCheck(store, ctx.dataPath);
+  const part = ctx.createCheck(store);
 
   const report = await part.check();
 
@@ -96,7 +97,7 @@ test.each([
 
   const store = await ctx.openStore();
 
-  const part = ctx.createCheck(store, ctx.dataPath);
+  const part = ctx.createCheck(store);
 
   await part.checkWhole();
 
@@ -111,7 +112,7 @@ test('it throws after it could not read the whole store, until a later read can'
   const store = await ctx.openStore();
 
   const awayPath = `${ctx.dataPath}-away`;
-  const part = ctx.createCheck(store, awayPath);
+  const part = ctx.createCheck({ ...store, readDamage: () => readStoreDamage(awayPath) });
 
   await part.checkWhole();
 
@@ -136,7 +137,7 @@ test('it throws when the store is closed', async () => {
 
   await store.close();
 
-  const rejection = await readRejection(ctx.createCheck(store, ctx.dataPath).check());
+  const rejection = await readRejection(ctx.createCheck(store).check());
 
   expect(rejection).toBeInstanceOf(Error);
 });

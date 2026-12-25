@@ -63,7 +63,7 @@ Everything else stays as in v1. A builder could overlook these:
 const health = createHealth({
   clock,
   checks: [
-    createStoreCheck(store, dataPath),
+    createStoreCheck(store),
     createDiskCheck({ paths, fullPercent: 90 }),
     createFilesCheck(keptFolder), // files that are gone from their folder
     boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps

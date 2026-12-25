@@ -1,7 +1,6 @@
 import type { HealthCheck, PartReport } from '@heynixie/kernel';
-import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
-import { readStoreDamage } from './read-store-damage.ts';
+import type { SqliteStore } from '../open-reported-store.ts';
 
 export interface StoreCheck extends HealthCheck {
   // Whether the read of the whole store has ended.
@@ -10,7 +9,9 @@ export interface StoreCheck extends HealthCheck {
 
 // Reads the store at each check. The first check starts a read of the whole store and waits for none
 // of it. What that read finds stands until nixie starts again, and one that failed is tried again.
-export function createStoreCheck(store: Pick<Store, 'readLineID'>, dataPath: string): StoreCheck {
+export function createStoreCheck(
+  store: Pick<SqliteStore, 'readLineID' | 'readDamage'>,
+): StoreCheck {
   const whole: { read: PromiseSettledResult<PartReport> | null; isReading: boolean } = {
     read: null,
     isReading: false,
@@ -19,7 +20,7 @@ export function createStoreCheck(store: Pick<Store, 'readLineID'>, dataPath: str
   const readWhole = async (): Promise<void> => {
     whole.isReading = true;
 
-    whole.read = await toSettledResult(readStoreDamage(dataPath));
+    whole.read = await toSettledResult(store.readDamage());
 
     whole.isReading = false;
   };
