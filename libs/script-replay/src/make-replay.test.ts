@@ -8,7 +8,11 @@ async function setupTest() {
   const run = (code: string, heard: readonly Heard[] = [], over: Partial<Script> = {}) =>
     replay(
       {
-        functions: ['beds.read', 'letters.send', 'seed-trays.move-out'],
+        functions: [
+          { operation: 'beds.read', area: 'beds', name: 'read' },
+          { operation: 'letters.send', area: 'letters', name: 'send' },
+          { operation: 'seed-trays.move-out', area: 'trays', name: 'clear' },
+        ],
         startedAtMs: 1_766_000_000_000,
         zone: 'Australia/Sydney',
         seed: 'marrow',
@@ -44,7 +48,7 @@ test('it wants everything that the script asks for at once, each by its operatio
   const next = await ctx.run(`
     return Promise.all([
       nixie.letters.send({ to: 'robin' }), nixie.beds.read(), nixie.letters.send({ to: 'wren' }),
-      nixie.seedTrays.moveOut({ tray: 2 }),
+      nixie.trays.clear({ tray: 2 }),
     ]);
   `);
 
@@ -179,7 +183,7 @@ test('it gives the script plain JavaScript, its zone, a console that prints nowh
   `);
 
   expect(next).toStrictEqual(
-    ctx.buildReturned([[], '2025-12-17T19:33:20.000Z', 6, ['beds', 'letters', 'seedTrays']]),
+    ctx.buildReturned([[], '2025-12-17T19:33:20.000Z', 6, ['beds', 'letters', 'trays']]),
   );
 });
 
