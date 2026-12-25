@@ -569,6 +569,7 @@ skills.skill-restored clear{versions:{change:string,version:number}} payload{} r
 skills.skill-retired clear{versions:{change:string,version:number}} payload{} references[] attachments[]
 skills.skill-written clear{versions:{change:string,version:number}} payload{body:{files:{*:string},name:string}} references[] attachments[]
 spending.charged clear{date:string,key:string,micros:number,tool:string} payload{} references[] attachments[]
+spending.credited clear{key:string,tool:string} payload{} references[] attachments[]
 spending.requested clear{date:string,micros:null,model:string,provider:string} payload{} references[] attachments[]
 spending.requested clear{date:string,micros:number,model:string,provider:string} payload{} references[] attachments[]
 spending.settings-changed clear{settings:{keys:[string],version:number}} payload{values:{allowances:{*:{day:number,month:null}|{day:number}}}} references[] attachments[]

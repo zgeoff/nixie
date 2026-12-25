@@ -29,7 +29,13 @@ const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
     () =>
       Promise.resolve(
         Response.json(
-          { error: { code: 'moderation_blocked', message: `${STORY_MARK} no storms` } },
+          {
+            error: {
+              code: 'moderation_blocked',
+              message: `${STORY_MARK} no storms`,
+              moderation_details: { moderation_stage: 'input' },
+            },
+          },
           { status: 400 },
         ),
       ),
