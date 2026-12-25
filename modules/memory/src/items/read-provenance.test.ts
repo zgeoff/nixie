@@ -59,7 +59,7 @@ test.each([
 
   const provenance = await host.read(letters, (tx) =>
     readProvenance(
-      { wired: tx.wired, action: { cause: [] } },
+      { wired: tx.wired, action: { cause: [], startedSeq: 1 } },
       {
         probeOwnMessage: () => Promise.resolve(row.isOwnMessage),
         probeOwnTurn: () => Promise.resolve(row.isOwnTurn),

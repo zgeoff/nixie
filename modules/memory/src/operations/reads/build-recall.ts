@@ -212,8 +212,21 @@ async function readTopicsPage(
 ): Promise<RecallOutput> {
   const rows = await readRows(tx, parts, input.subjects);
 
-  const counts = collectTopicCounts(rows.filter((row) => row.state === 'active'));
+  const active = rows.filter((row) => row.state === 'active');
+  const counts = collectTopicCounts(active);
   const page = cutPage(counts, input.after, parts.index.topicPage);
+
+  const isNamed = (row: LabelRow) =>
+    page.entries.some(
+      (count) =>
+        count.subject === row.subject && count.topic.toLowerCase() === row.topic.toLowerCase(),
+    );
+
+  // A topic's name is the words of the items under it, so a forget of one finds this answer.
+  await parts.items.readMany(
+    tx,
+    active.filter((row) => isNamed(row)).map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.itemID })),
+  );
 
   return {
     kind: 'topics',

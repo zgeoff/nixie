@@ -41,6 +41,7 @@ export function useMemoryPages(source: MemoryListSource) {
     error: pages.error,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
     sinceMs: pages.data?.pages[0]?.sinceMs ?? null,
+    core: pages.data?.pages[0]?.core ?? null,
     hasMore: pages.hasNextPage,
     isLoadingMore: pages.isFetchingNextPage,
     loadMore: () => {
@@ -55,6 +56,9 @@ interface RowPage {
 
   // when the counts of the unused list start
   readonly sinceMs?: number | null;
+
+  // how full the space for the pinned items is
+  readonly core?: OutputOf<'memory.list'>['core'];
 }
 
 function readRowPage(
@@ -68,7 +72,11 @@ function readRowPage(
     .with({ kind: 'state' }, async (from) => {
       const page = await runRead(nixie, 'memory.list', { state: from.state, ...after });
 
-      return { rows: page.items.map((listed) => toMemoryRow(listed)), after: page.after };
+      return {
+        rows: page.items.map((listed) => toMemoryRow(listed)),
+        after: page.after,
+        ...(from.state === 'pinned' ? { core: page.core } : {}),
+      };
     })
     .with({ kind: 'unused' }, async () => {
       const page = await runRead(nixie, 'memory.list-unused', { days: UNUSED_DAYS, ...after });

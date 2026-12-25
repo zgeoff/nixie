@@ -29,7 +29,7 @@ async function setupTest(said: readonly Said[]) {
 
   return {
     turn: { turnID: 'turn-1', startedAtMs: 1, startedSeq: 1000 },
-    asking: { cause: [{ type: 'threads.thread', id: 'thread-1' }] },
+    asking: { cause: [{ type: 'threads.thread', id: 'thread-1' }], startedSeq: 1010 },
     probe: (turn: OpenTurn | null, action: Parameters<typeof probeOwnTurn>[2]) =>
       testHost.host.writePorts((wired) =>
         probeOwnTurn(
@@ -106,6 +106,14 @@ test.each<{ title: string; said: readonly Said[]; expected: boolean }>([
   },
   { title: 'no message', said: [[10, 'own']], expected: false },
   {
+    title: "something that the record leaves out, before the user's message came in while it ran",
+    said: [
+      [10, 'own'],
+      [1005, 'user'],
+    ],
+    expected: false,
+  },
+  {
     title: "a feature's message far back, past pages of the user's",
     said: [
       [5, 'feature'],
@@ -131,7 +139,14 @@ test.each<{ title: string; said: readonly Said[]; expected: boolean }>([
 test('it says no for an action that no open turn of a thread asked for', async () => {
   const ctx = await setupTest([[990, 'user']]);
   const withoutTurn = await ctx.probe(null, ctx.asking);
-  const withoutThread = await ctx.probe(ctx.turn, { cause: [] });
+  const withoutThread = await ctx.probe(ctx.turn, { ...ctx.asking, cause: [] });
 
   expect([withoutTurn, withoutThread]).toStrictEqual([false, false]);
+});
+
+test('it says no for an action that an earlier turn asked for and the user approved in this one', async () => {
+  const ctx = await setupTest([[990, 'user']]);
+  const isOwn = await ctx.probe(ctx.turn, { ...ctx.asking, startedSeq: 900 });
+
+  expect(isOwn).toBe(false);
 });

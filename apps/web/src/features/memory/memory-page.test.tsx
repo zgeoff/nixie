@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { MemoryPage } from './memory-page.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 
@@ -29,13 +30,50 @@ test('it opens with the pinned items, how full their space is, and the topics', 
   });
 
   const topic = await rendered.findByRole('link', { name: 'Garden' });
-  const pinned = await rendered.findByRole('list', { name: 'Pinned items' });
+  const pinned = await rendered.findByRole('list', { name: 'Pinned' });
 
   expect({
     topic: topic.closest('li')?.textContent,
     pinned: within(pinned).getByRole('link').textContent,
     space: rendered.getByRole('meter').closest('p')?.textContent.trim(),
   }).toStrictEqual({ topic: 'Garden 4', pinned: 'fern watering', space: '12 of 2000 tokens used' });
+});
+
+test('it shows more pinned items than one page holds', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const core = { items: 2, tokens: 12, budgetTokens: 2000 };
+
+  stub.updateValueByInput('memory.list', (input) => {
+    if (pickField(input, 'state') !== 'pinned') {
+      return { items: [], total: 0, after: null, core };
+    }
+
+    const isFirst = pickField(input, 'after') === undefined;
+    const gist = isFirst ? 'fern watering' : 'kettle line';
+    const item = buildMockMemoryItem({ itemID: gist, gist, isPinned: true });
+
+    return { items: [{ kind: 'item', item }], total: 2, after: isFirst ? 'page-2' : null, core };
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const more = await rendered.findByRole('button', { name: 'Show more' });
+
+  await user.click(more);
+
+  const second = await rendered.findByRole('link', { name: 'kettle line' });
+
+  const pinned = rendered.getByRole('list', { name: 'Pinned' });
+
+  expect(pinned.contains(second)).toBe(true);
+  expect(within(pinned).getAllByRole('link')).toHaveLength(2);
 });
 
 test('it moves the items you tick in one action', async () => {

@@ -15,7 +15,6 @@ import { MemoryItemView } from './memory-item-view.tsx';
 import { MemoryList } from './memory-list.tsx';
 import { MemoryRows } from './memory-rows.tsx';
 import { MemoryTopics } from './memory-topics.tsx';
-import { PinnedMemory } from './pinned-memory.tsx';
 import { toItemRow } from './to-memory-row.ts';
 import type { MemorySearch, MemoryView } from './types.ts';
 
@@ -146,7 +145,12 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
 
   return (
     <>
-      <PinnedMemory search={shown} />
+      <MemoryList
+        empty="Nothing is pinned."
+        search={shown}
+        source={{ kind: 'state', state: 'pinned' }}
+        title="Pinned"
+      />
       <MemoryList
         empty="Nothing is new in the last 7 days."
         search={shown}

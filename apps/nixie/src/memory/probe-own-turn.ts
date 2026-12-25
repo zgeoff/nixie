@@ -1,5 +1,6 @@
 import type { AgentService } from '@heynixie/agent';
-import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
+import type { WiredRead } from '@heynixie/kernel';
+import type { AskingAction } from '@heynixie/memory';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { isFromUser } from './is-from-user.ts';
@@ -15,13 +16,13 @@ export interface OwnTurnReads {
 
 const PAGE = 50;
 
-// Whether only the user's messages came in as the asking turn began. It reads the thread's record
-// back to what the thread itself last said before the turn. One gap stays: somebody else's message
-// that arrived while the turn before still worked lies further back, so it's missed.
+// Whether a message of the user's began the asking turn, and nobody else's came in with it. An action
+// that an earlier turn asked for gets no. Two gaps stay: the read stops before a message that waited
+// while the turn before still worked, and the record leaves out a late result.
 export async function probeOwnTurn(
   reads: OwnTurnReads,
   wired: WiredRead,
-  action: Pick<ActionOrigin, 'cause'>,
+  action: AskingAction,
 ): Promise<boolean> {
   const threadID = findAskingThread(action.cause);
 
@@ -31,7 +32,7 @@ export async function probeOwnTurn(
 
   const uses = await reads.readToolUses(wired, { threadID, turn: 'open', limit: 0 });
 
-  if (uses.turn === null) {
+  if (uses.turn === null || action.startedSeq < uses.turn.startedSeq) {
     return false;
   }
 
@@ -39,21 +40,22 @@ export async function probeOwnTurn(
 
   let page = await reads.readRecord(wired, threadID, { isNewest: true, limit: PAGE });
 
-  let hasOwnMessage = false;
+  let isBegunByUser = false;
 
   while (page.length > 0) {
     for (const message of page.toReversed()) {
       const isThreadsOwn = message.from.kind === 'thread' && message.from.threadID === threadID;
+      const isBefore = message.seq < startedSeq;
 
-      if (isThreadsOwn && message.seq < startedSeq) {
-        return hasOwnMessage;
+      if (isThreadsOwn && isBefore) {
+        return isBegunByUser;
       }
 
       if (!isThreadsOwn && !isFromUser(message)) {
         return false;
       }
 
-      hasOwnMessage ||= !isThreadsOwn;
+      isBegunByUser ||= isBefore;
     }
 
     const [oldest] = page;
@@ -64,5 +66,5 @@ export async function probeOwnTurn(
         : await reads.readRecord(wired, threadID, { before: oldest.id, limit: PAGE });
   }
 
-  return hasOwnMessage;
+  return isBegunByUser;
 }

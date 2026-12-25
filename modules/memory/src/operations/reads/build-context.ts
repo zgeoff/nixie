@@ -13,6 +13,7 @@ import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput, ToldPin } from '../../inputs/context-input.ts';
 import { countTokens } from '../../items/count-tokens.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
+import type { LabelRow } from '../../items/read-label-rows.ts';
 import { newsOutput } from '../../news/news-output.ts';
 import { readNewsSeq } from '../../news/read-news-seq.ts';
 import { readNews } from '../../news/read-news.ts';
@@ -20,6 +21,8 @@ import { buildIndex } from '../../topics/build-index.ts';
 import type { MemoryIndex } from '../../topics/build-index.ts';
 import { indexLeftOutOutput } from '../../topics/index-left-out-output.ts';
 import { indexTopicOutput } from '../../topics/index-topic-output.ts';
+import type { IndexTopic } from '../../topics/index-topic-output.ts';
+import { isUnderTopic } from '../../topics/is-under-topic.ts';
 import type { MemoryScope } from '../../types.ts';
 import { writeSurfaced } from '../../usage/write-surfaced.ts';
 import {
@@ -146,26 +149,36 @@ async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<M
     return { topics: [], leftOut: { topics: 0, items: 0 } };
   }
 
-  const rows = await readLabelRows(tx, parts.labels);
+  const labels = await readLabelRows(tx, parts.labels);
 
-  const index = buildIndex(
-    rows.filter((row) => row.state === 'active' && !row.isPinned),
-    {
-      tokens: parts.index.tokens,
-      openTopicItems: parts.index.openTopicItems,
-      ownerName: parts.ownerName,
-    },
-  );
+  const rows = labels.filter((row) => row.state === 'active' && !row.isPinned);
+
+  const index = buildIndex(rows, {
+    tokens: parts.index.tokens,
+    openTopicItems: parts.index.openTopicItems,
+    ownerName: parts.ownerName,
+  });
 
   // Opens the items whose words it shows, so a forget of one finds each copy of the index.
   await parts.items.readMany(
     tx,
-    index.topics.flatMap((topic) =>
-      topic.gists.map((held) => ({ type: MEMORY_ITEM_TYPE, id: held.itemID })),
-    ),
+    collectShownIDs(index.topics, rows).map((itemID) => ({ type: MEMORY_ITEM_TYPE, id: itemID })),
   );
 
   return index;
+}
+
+// The items whose gists the index shows, and every one under a topic that names its sub-topics.
+function collectShownIDs(topics: readonly IndexTopic[], rows: readonly LabelRow[]): string[] {
+  const shown = topics.flatMap((topic) =>
+    topic.subTopics === undefined
+      ? topic.gists.map((held): string => held.itemID)
+      : rows
+          .filter((row) => row.subject === topic.subject && isUnderTopic(row.topic, topic.topic))
+          .map((row) => row.itemID),
+  );
+
+  return [...new Set(shown)];
 }
 
 type MatchedItems = Pick<ContextOutput, 'triggered' | 'related' | 'searchMode' | 'fallback'>;
@@ -192,13 +205,13 @@ async function readMatchedItems(
   const visible = await readVisibleItems(tx, { nowMs: tx.nowMs });
 
   const isNew = (itemID: string): boolean => {
-    const item = visible.get(itemID);
+    const wordsVersion = visible.get(itemID);
 
     return (
-      item !== undefined &&
+      wordsVersion !== undefined &&
       !shownIDs.has(itemID) &&
-      held.get(itemID) !== item.wordsVersion &&
-      !given.has(toShownMemory(itemID, item.wordsVersion))
+      held.get(itemID) !== wordsVersion &&
+      !given.has(toShownMemory(itemID, wordsVersion))
     );
   };
 

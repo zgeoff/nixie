@@ -1,12 +1,12 @@
-import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
+import type { WiredRead } from '@heynixie/kernel';
 import { MESSAGE_SOURCE_TYPE } from '../constants.ts';
 import type { MemoryParts } from '../operations/types.ts';
-import type { Provenance, VersionWriter } from '../types.ts';
+import type { AskingAction, Provenance, VersionWriter } from '../types.ts';
 import type { StoredBody } from './build-memory-items.ts';
 
 export interface ProvenanceTx {
   readonly wired: WiredRead;
-  readonly action: Pick<ActionOrigin, 'cause'>;
+  readonly action: AskingAction;
 }
 
 // The owner's words: they wrote the version, or every source is a message of theirs and nothing that

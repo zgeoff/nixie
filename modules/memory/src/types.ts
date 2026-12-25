@@ -172,13 +172,15 @@ export interface MemoryOptions {
   ) => Promise<boolean>;
 
   // Whether only the owner's messages came in as the asking turn began.
-  readonly probeOwnTurn: (
-    wired: WiredRead,
-    action: Pick<ActionOrigin, 'cause'>,
-  ) => Promise<boolean>;
+  readonly probeOwnTurn: (wired: WiredRead, action: AskingAction) => Promise<boolean>;
 
   // Whether a thread may write the assistant's notes about itself. Left out: no thread may.
   readonly readOwnNotesGrant?: (wired: WiredRead, threadID: string) => Promise<boolean>;
+}
+
+export interface AskingAction extends Pick<ActionOrigin, 'cause'> {
+  // Its place in the log as it began, before any card, so a port can tell which turn asked.
+  readonly startedSeq: number;
 }
 
 export type RefusalKind =

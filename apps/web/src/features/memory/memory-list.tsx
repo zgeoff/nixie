@@ -25,6 +25,16 @@ export function MemoryList(props: MemoryListProps): ReactNode {
           nixie counts what comes up since <ShownTime atMs={pages.sinceMs} />.
         </p>
       )}
+      {pages.core === null ? null : (
+        <p className={pageStyles.muted}>
+          <meter
+            aria-label="Pinned space used"
+            max={pages.core.budgetTokens}
+            value={pages.core.tokens}
+          />{' '}
+          {pages.core.tokens} of {pages.core.budgetTokens} tokens used
+        </p>
+      )}
       {pages.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {pages.error === null ? null : (
         <p role="alert">The list did not load. {describeRequestError(pages.error)}</p>

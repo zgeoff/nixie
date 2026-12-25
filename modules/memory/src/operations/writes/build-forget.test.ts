@@ -11,9 +11,10 @@ import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../../test-utils/start-memory-host.ts';
+import type { MemoryHostOptions } from '../../test-utils/start-memory-host.ts';
 
-async function setupTest() {
-  const memoryHost = await startMemoryHost({ startMs: 1_000_000 });
+async function setupTest(options: MemoryHostOptions = {}) {
+  const memoryHost = await startMemoryHost({ startMs: 1_000_000, ...options });
 
   return {
     ...memoryHost,
@@ -293,6 +294,73 @@ test('it forgets everything in memory, and leaves no words of it anywhere', asyn
   const traces = await forgetAndReadTraces(ctx, {
     words: 'marmalade',
     forget: () => ctx.owner.act('memory.forget', { all: true }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
+});
+
+test('it leaves no topic of a forgotten item in a list of topics or in a refused move', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Sees the vet in June',
+      subject: 'owner',
+      topic: 'Pets/The marmalade cat at the vet',
+    }),
+  );
+
+  await ctx.assistant.act('memory.recall', { topics: true });
+
+  await ctx.assistant.act('memory.move-topic', {
+    from: { topic: 'Pets', subject: 'owner' },
+    to: { topic: 'Animals of the house', subject: 'owner' },
+  });
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'marmalade',
+    forget: () =>
+      ctx.owner.act('memory.forget', {
+        items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+      }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
+});
+
+test('it leaves no sub-topic of a forgotten item in an index that folded its topic', async () => {
+  const ctx = await setupTest({ index: { tokens: 3000, openTopicItems: 1, topicPage: 200 } });
+
+  const remember = (text: string, topic: string) =>
+    readDoneValue(
+      ctx.assistant.act('memory.remember', { ...ctx.labels, text, subject: 'owner', topic }),
+    );
+
+  const first = await remember('Sees the vet in June', 'Pets/Marmalade');
+  const second = await remember('Sleeps on the stove', 'Pets/Marmalade');
+
+  await remember('Eats twice a day', 'Pets/Fish');
+  await remember('Hides in the reeds', 'Pets/Fish');
+  await remember('Likes warm water', 'Pets/Fish');
+
+  await ctx.assistant.act('memory.context', {
+    threadID: 'thread-1',
+    opens: true,
+    text: 'hello',
+    given: [],
+  });
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'Marmalade',
+    forget: () =>
+      ctx.owner.act('memory.forget', {
+        items: [first, second].map((item) => ({
+          itemID: item.itemID,
+          version: 1,
+          state: 'active' as const,
+        })),
+      }),
   });
 
   expect(traces.after).toStrictEqual([]);

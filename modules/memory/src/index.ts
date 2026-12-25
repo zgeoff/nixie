@@ -8,6 +8,7 @@ export type { MemoryImportItem, MemoryImportVersion } from './import/build-memor
 export { memory } from './memory.ts';
 
 export type {
+  AskingAction,
   MemoryChange,
   MemoryOptions,
   MemorySearch,
