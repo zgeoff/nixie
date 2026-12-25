@@ -69,8 +69,8 @@ export function buildReadBackups(
       const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
       const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
 
-      const firstUnanswered = await readSet(tx, {
-        states: ['staged', 'withdrawn'],
+      const firstWaiting = await readSet(tx, {
+        states: ['staged'],
         order: 'oldest',
         above: answered?.set ?? 0,
       });
@@ -92,7 +92,7 @@ export function buildReadBackups(
           nowMs: tx.nowMs,
           everyMs: deps.everyMs,
           answered,
-          firstUnanswered: isRestored ? null : firstUnanswered,
+          firstWaiting: isRestored ? null : firstWaiting,
         }),
       } as const);
     },

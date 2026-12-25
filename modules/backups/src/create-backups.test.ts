@@ -697,6 +697,48 @@ test('it calls no backup late while a restored nixie waits for the resume', asyn
   expect([held, resumed]).toMatchObject([{ notice: null }, { notice: { cause: 'late' } }]);
 });
 
+test('it calls no withdrawn backup late once a restored nixie is resumed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.writeRestored('older-copy');
+
+  // The restore clears the folder, so the worker withdraws the set that the copy has on record.
+  ctx.staging.sets.clear();
+  ctx.advanceHours(1);
+
+  await ctx.round();
+  await ctx.resume();
+
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({ waiting: null, notice: null });
+});
+
+test('it counts how late a backup is from the set that waits, not from one that a forget replaced', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.advanceHours(0.5);
+
+  await ctx.forgetNote();
+  await ctx.round();
+
+  ctx.advanceHours(0.5);
+
+  const early = await ctx.read();
+
+  ctx.advanceHours(0.5);
+
+  const late = await ctx.read();
+
+  expect([early, late]).toMatchObject([
+    { waiting: { set: 2 }, notice: null },
+    { waiting: { set: 2 }, notice: { cause: 'late', sinceMs: ctx.startMs + 1.5 * 3_600_000 } },
+  ]);
+});
+
 test('it gives a notice of a failed backup, also while the next one waits', async () => {
   const ctx = await setupTest();
 
