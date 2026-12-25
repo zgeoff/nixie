@@ -31,8 +31,8 @@ The commands of the maps work on a preview as they do on `local`, with these dif
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.
 - On the real model, wait for a turn to end with
-  `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
-  your message yet, run the command again. Judge the reply by reading it.
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Interrupt"'`. When no reply stands
+  under your message yet, run the command again. Judge the reply by reading it.
 - Use `local` to check an edit you have not pushed, the enrol form, how nixie recovers from a kill,
   and a program that the model runs.
 - Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
