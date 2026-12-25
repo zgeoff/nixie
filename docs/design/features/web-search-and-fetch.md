@@ -51,8 +51,6 @@ await act('web.disconnect', {});
   words before it runs. Open the result to see where it ended.
 - **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
   conversation has its own, and in v2 a script acts for its thread.
-- **A call keeps its links and pages until it ends.** In v1 they belong to one session with the
-  speech service, so a call that comes back after a drop can't open what it found before.
 
 Everything else stays as in v1. A builder could overlook these behaviours:
 
@@ -383,7 +381,8 @@ gets it. The [code feature](scripts.md) passes the text to a program.
   URL.
 - **A call ends.** The same happens to the call's pages and links, in the commit that ends it. A
   search or a fetch that you approve later works with the conversation's transcript, because the
-  conversation gets the answer.
+  conversation gets the answer. So a fetch by the call's link ID or page ID is refused then, and one
+  by URL works.
 - **You forget a message while a fetch is out.** The new transcript opens before the next request. A
   page that arrives earlier is stored, and goes when that transcript opens.
 - **A transcript passes 20 MiB of pages.** `record` calls `tx.dropWords` on the oldest, and never on

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import invariant from 'tiny-invariant';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
 
@@ -51,12 +52,42 @@ test('it searches on a call, opens a hit by its link ID, and reads another part 
 
   const second = await ctx.waitForCallResult(3);
 
-  expect({ hits, first, second, requests: ctx.requests }).toStrictEqual({
+  expect({
+    hits,
+    isInFirst: first.includes('Low water at noon.'),
+    second,
+    requests: ctx.requests,
+  }).toStrictEqual({
     hits: expect.stringContaining('Spring tides'),
-    first: expect.not.stringContaining('Low water at noon.'),
+    isInFirst: false,
     second: expect.stringContaining('Low water at noon.'),
     requests: ['127.0.0.1/api/v1/search', 'tides.test/spring'],
   });
+});
+
+test('it tells a call that it can show no picture that it fetched', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  ctx.writeSite(
+    'tides.test/chart.png',
+    () => new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }),
+  );
+
+  ctx.speech.script(
+    { use: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/chart.png') } }] },
+    { say: 'I found a chart, and I can not see it here.' },
+  );
+
+  await ctx.phone.startCall();
+
+  ctx.speech.hear('What does the chart show?');
+
+  const result = await ctx.waitForCallResult(1);
+
+  expect(result).toEndWith(
+    "You can't see pictures on a call, so never say what one shows. A task that you create can look at it.",
+  );
 });
 
 test('it marks what a call finds and reads on the web as text from outside', async () => {
@@ -152,7 +183,7 @@ test('it opens no link and no page of an earlier call on the next one', async ()
   });
 });
 
-test('it drops the pages and links of a call as you hang up, and keeps its report and its record whole', async () => {
+test('it drops the pages and links of a call as you hang up, and keeps its report, its record and its results whole', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' });
@@ -178,13 +209,58 @@ test('it drops the pages and links of a call as you hang up, and keeps its repor
 
   const report = await ctx.waitForWords('High water is at six.');
   const record = await ctx.act('threads.read', { threadID: call.threadID });
+  const result = await ctx.readFirstResult('web.fetch');
 
-  expect({ during, after, report, record: JSON.stringify(record) }).toStrictEqual({
+  expect({ during, after, report, record: JSON.stringify(record), result }).toStrictEqual({
     during: { pages: [call.callID], links: [call.callID, call.callID] },
     after: { pages: [], links: [] },
     report: expect.stringContaining('High water is at six.'),
     record: expect.stringContaining('When is high water?'),
+    result: expect.stringContaining('High water at 6.'),
   });
+});
+
+test.each([
+  {
+    outcome: 'refuses a fetch by a link ID of the call',
+    input: () => ({ linkID: 'L1' }),
+    told: 'L1 is no link of this conversation',
+    requests: ['127.0.0.1/api/v1/search'],
+  },
+  {
+    outcome: 'gives the conversation the page of a fetch by URL',
+    input: (toURL: (address: string) => string) => ({ url: toURL('tides.test/spring') }),
+    told: 'High water at 6.',
+    requests: ['127.0.0.1/api/v1/search', 'tides.test/spring'],
+  },
+])('it $outcome that you approve after the call', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about pages', ruling: 'ask', effects: ['web.fetch'] },
+  });
+
+  ctx.script({ text: 'Noted.' }, { text: 'Heard.' });
+  ctx.scriptSummary('You asked about the tides.');
+
+  ctx.speech.script(
+    { use: [{ name: 'web_search', input: { query: 'spring tides' } }] },
+    { use: [{ name: 'web_fetch', input: row.input(ctx.toURL) }] },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.phone.startCall();
+
+  ctx.speech.hear('Open the spring tides.');
+
+  await ctx.waitForCallResult(2);
+  await ctx.act('calls.hang-up', { callID: call.callID });
+  await ctx.waitForWords('You asked about the tides.');
+  await ctx.approve();
+  await ctx.waitForWords(row.told);
+
+  expect(ctx.requests).toStrictEqual([...row.requests]);
 });
 
 test('it drops the pages and links of a call that ends because its browser never came back', async () => {

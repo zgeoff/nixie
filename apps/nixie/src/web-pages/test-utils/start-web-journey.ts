@@ -264,6 +264,17 @@ export async function startWebJourney(
         invariant(isRefused, `no ${operation} was refused yet`);
       }),
 
+    // What the client shows of the result of the operation's first action, as JSON.
+    readFirstResult: async (operation: string) => {
+      const action = readTableRows(store.dataPath, 'kernel_actions').find(
+        (row) => row['operation'] === operation,
+      );
+
+      const result = await act('kernel.result', { actionID: action?.['action_id'] });
+
+      return JSON.stringify(result);
+    },
+
     // The transcript of each page that nixie still holds, and of each link.
     readKept: () => ({
       pages: readTableRows(store.dataPath, 'web_pages')

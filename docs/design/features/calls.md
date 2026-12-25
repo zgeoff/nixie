@@ -264,10 +264,16 @@ conversation, those that read a thread or a calendar, the one that starts a task
 - `calls.ring`.
 
 A call searches the web and reads pages while you wait on the line. The links and pages that it
-finds are kept under the call's ID, so they still open after a dropped connection. Neither the
-conversation nor another call can open them. When you approve a search after the call, the hits go
-to the conversation, with links that it can open. A search that is still out as the call ends keeps
-nothing, and nobody is told of it.
+finds are kept under the call's ID, and neither the conversation nor another call can open them.
+After a dropped connection the assistant no longer knows their IDs, so it searches again or opens a
+URL that was said.
+
+When you approve a search after the call, the hits go to the conversation, with links that it can
+open. A page that you approve then opens only when the call asked for it by its URL. A search that
+is still out as the call ends keeps nothing, and nobody is told of it.
+
+The speech service takes no pictures. When a result comes with one, nixie tells the assistant that
+it can't see it on a call, and that a task can.
 
 A call opens none of the files that you uploaded, and it can't ask about a recording. v1's list
 leaves out the tool that listens to one, because that tool doesn't start loaded. A task that a call
@@ -286,8 +292,8 @@ starts reports to the conversation, as every task does.
   brief waits there and starts no step. Starting or answering wakes the thread.
 - **The end** is one commit, whoever makes it. It writes `calls.ended`, charges the minutes that are
   owed, drops the links and pages that the call found on the web, interrupts the step, delivers
-  `closing` to the call's thread, and tells the conversation. What the call read of those pages
-  stays in its record. For a ring that nobody answered it finishes the thread.
+  `closing` to the call's thread, and tells the conversation. You can still open the result of each
+  search and fetch. For a ring that nobody answered it finishes the thread.
 - **The minutes** count from the first time the call was live, a dropped connection included. Each
   started minute is charged once, under the call and the minute. The first is charged in the commit
   that makes the call live. A charge refuses nothing. It records the price that the call began with,
