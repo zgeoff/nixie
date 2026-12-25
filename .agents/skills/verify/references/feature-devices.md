@@ -7,19 +7,21 @@ own, the user sees every passkey, adds one and removes one.
 
 - browsers: each browser with its name, its kind and whether it is the one in use. The user signs
   out any other one, and the page first names every browser that ends with it.
-- signed-out-page: a browser that another one signs out goes to the enrolment form. Can't be driven:
-  the harness has one browser, and a second sign-in replaces the first one's session.
+- signed-out-page: after the user signs a browser out from another one, the signed-out browser shows
+  the enrolment form. Can't be driven: the harness has one browser, which holds one session at a
+  time.
 - passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
-- replace-the-others: with ten passkeys, or once nixie's address changed, a dialog warns that adding
-  one removes every other one. It keeps the name and the code from the page. Can't be driven: a
-  tab's virtual authenticator refuses to make a second passkey for nixie.
+- replace-the-others: with ten passkeys, or once nixie's address changed, the user is warned in a
+  dialog that adding one removes every other one. The dialog keeps the name and the code that the
+  user typed on the page. Can't be driven: a tab's virtual authenticator refuses to make a second
+  passkey for nixie.
 - automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
   passkey, and the [lock map](feature-lock.md) drives it.
-- host-commands: `nixie sessions`, `nixie session-label` and `nixie passkeys` list and change the
-  same things with nobody signed in. Only the host names a browser again. `nixie enrol-code screen`
-  prints a code that signs in a wall screen.
+- host-commands: with nobody signed in, the user lists and changes the same things with
+  `nixie sessions`, `nixie session-label` and `nixie passkeys`. The user can rename a browser only
+  on the host. `nixie enrol-code screen` prints a code that signs in a wall screen.
 
 ## How a user reaches it
 
