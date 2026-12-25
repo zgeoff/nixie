@@ -10,7 +10,7 @@ export interface SignInErrors {
   readonly SESSION_LOCKED: () => Error;
 }
 
-type SignedIn = Extract<SignIn, { readonly kind: 'signed-in' | 'reader' }>;
+export type SignedIn = Extract<SignIn, { readonly kind: 'signed-in' | 'reader' }>;
 
 // Whoever sent the request, with a session or a reader's token. Only a signed-out request answers
 // UNAUTHORIZED, so a client signs the owner out only when the session is really gone; a failed check

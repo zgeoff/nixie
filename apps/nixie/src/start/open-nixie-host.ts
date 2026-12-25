@@ -30,7 +30,6 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { HOST_ACTIONS } from '../host/constants.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -42,6 +41,7 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -84,7 +84,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -106,7 +106,8 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, and act on nixie when no browser can.
+  // export the log, ask for a backup, read and answer what the rules hold, and pause nixie or steer a
+  // task.
   readonly hostCommands: Capability<
     Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
   >;
@@ -163,7 +164,7 @@ export function openNixieHost(
 ): Promise<OpenedHost> {
   return openWiredHost(
     store,
-    { opening, openNetwork: openPublicNetwork, buildNixie },
+    { opening, openNetwork: deps.openNetwork ?? openPublicNetwork, buildNixie },
     options,
     deps,
   );
@@ -283,7 +284,7 @@ async function startNixie(
 
   try {
     // A feature can send to the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,
@@ -346,7 +347,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>

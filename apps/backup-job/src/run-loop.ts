@@ -1,23 +1,37 @@
+import { toErrorFields } from '@heynixie/logger';
+import type { Log } from '@heynixie/logger';
 import type { Clock } from '@zgeoff/std';
 
-interface LoopOptions {
-  readonly runPass: () => Promise<unknown>;
-  readonly onError: (error: unknown) => void;
-  readonly sleep: Clock['sleep'];
-  readonly pollMs: number;
-  readonly signal: AbortSignal;
+export interface LoopOptions {
+  // How long after one pass the next one starts.
+  readonly everyMs: number;
+  readonly clock: Pick<Clock, 'sleep'>;
+
+  // Ends the loop between two passes, and never cuts one short.
+  readonly stop: AbortSignal;
+  readonly log: Log;
 }
 
-// Makes a pass, waits, and makes the next, until the signal aborts. A pass under way always ends
-// first, and one that fails leaves the next to try again.
-export async function runLoop(options: LoopOptions): Promise<void> {
-  while (!options.signal.aborted) {
+// Makes one pass after another until it is told to stop. A pass that fails leaves the next one to try.
+export async function runLoop(
+  runPass: () => Promise<unknown>,
+  options: LoopOptions,
+): Promise<void> {
+  options.log('backup.loop_started', { everyMs: options.everyMs });
+
+  while (!options.stop.aborted) {
     try {
-      await options.runPass();
+      await runPass();
     } catch (error) {
-      options.onError(error);
+      if (options.stop.aborted) {
+        options.log('backup.stopped', { ...toErrorFields(error) });
+
+        return;
+      }
+
+      options.log('backup.failed', { ...toErrorFields(error) }, 'error');
     }
 
-    await options.sleep(options.pollMs, options.signal);
+    await options.clock.sleep(options.everyMs, options.stop);
   }
 }

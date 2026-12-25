@@ -1,10 +1,10 @@
-import type { ActAnswer } from '@heynixie/contract/host';
+import type { HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
-import { match } from 'ts-pattern';
+import { pickActionOutcome } from './pick-action-outcome.ts';
 
 export interface ActionCommand {
   readonly socketPath: string;
-  readonly requestAction: () => Promise<LongHostAnswer<ActAnswer>>;
+  readonly requestAction: () => Promise<LongHostAnswer<HostActionAnswer>>;
   readonly print: (line: string) => void;
 }
 
@@ -13,39 +13,15 @@ export interface ActionCommand {
 export async function runActionCommand(command: ActionCommand): Promise<number> {
   const requested = await command.requestAction();
 
-  command.print(formatOutcome(requested, command.socketPath));
+  const outcome = pickActionOutcome(requested, command.socketPath);
 
-  return requested.kind === 'answered' && requested.answer.kind === 'done' ? 0 : 1;
-}
+  if (outcome.kind === 'refused') {
+    command.print(outcome.line);
 
-function formatOutcome(requested: LongHostAnswer<ActAnswer>, socketPath: string): string {
-  return match(requested)
-    .returnType<string>()
-    .with({ kind: 'answered' }, (answered) => formatAnswer(answered.answer))
-    .with(
-      { kind: 'not-running' },
-      () => `refused not-running: no nixie answers at ${socketPath}; run nixie start first`,
-    )
-    .with({ kind: 'failed' }, (failed) => `refused failed: nixie answered ${failed.detail}`)
-    .with(
-      { kind: 'cut-off' },
-      (cut) => `refused cut-off: nixie stopped answering, and may have done it: ${cut.detail}`,
-    )
-    .with(
-      { kind: 'unfinished' },
-      () => 'refused unfinished: nixie took the command, and has not answered it yet',
-    )
-    .exhaustive();
-}
+    return 1;
+  }
 
-function formatAnswer(answer: ActAnswer): string {
-  return match(answer)
-    .returnType<string>()
-    .with({ kind: 'done' }, (done) => JSON.stringify(done.value ?? { kind: 'done' }))
-    .with(
-      { kind: 'asked' },
-      () => 'refused asked: your rules ask before this, so nixie asks you in the web app',
-    )
-    .with({ kind: 'refused' }, (refused) => `refused: ${refused.detail}`)
-    .exhaustive();
+  command.print(JSON.stringify(outcome.value ?? { kind: 'done' }));
+
+  return 0;
 }

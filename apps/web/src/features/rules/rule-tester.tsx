@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { TestForm } from './build-test-input.ts';
 import { buildTestInput } from './build-test-input.ts';
 import { formatTested } from './format-tested.ts';
-import type { ParsedDraft } from './parse-rule-draft.ts';
+import type { BuiltRule } from './rule-form/build-rule-body.ts';
 import type { TestInput } from './types.ts';
 
 interface TestRun {
@@ -19,8 +19,9 @@ interface TestRun {
 }
 
 export interface RuleTesterProps {
-  readonly rule: string;
-  readonly draft: ParsedDraft;
+  // the rule that the draft replaces, or null for a new one
+  readonly rule: string | null;
+  readonly draft: BuiltRule;
   readonly names: ReadonlyMap<string, string>;
 }
 
@@ -195,7 +196,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
       </button>
       {problem === null ? null : <p role="alert">{problem}</p>}
       {test.isError ? (
-        <p role="alert">The test did not run. {describeCallError(test.error)}</p>
+        <p role="alert">The test did not run. {describeRequestError(test.error)}</p>
       ) : null}
       {isOutdated ? (
         <p className={pageStyles.muted} role="status">

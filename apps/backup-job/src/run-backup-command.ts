@@ -1,6 +1,8 @@
 import { createLog, toErrorFields } from '@heynixie/logger';
 import type { Log } from '@heynixie/logger';
 import type { Clock } from '@zgeoff/std';
+import { match } from 'ts-pattern';
+import { readSnapshotLines } from './fetch/read-snapshot-lines.ts';
 import { runFetch } from './fetch/run-fetch.ts';
 import { parseBackupArgs } from './parse-backup-args.ts';
 import type { BackupArgs } from './parse-backup-args.ts';
@@ -16,16 +18,16 @@ export interface BackupCommandIO {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
+
+  // Listens for whoever stops the job from then on. Only the loop calls it, so a stop ends every other
+  // command at once.
+  readonly openStop: () => AbortSignal;
   readonly print: (line: string) => void;
   readonly startRestic: StartRestic;
-
-  // Aborts when a loop is asked to stop. Only a loop calls it, so a signal ends any other command at
-  // once.
-  readonly watchStop: () => AbortSignal;
 }
 
 const usage =
-  "usage: nixie-backup run | nixie-backup loop | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run and loop also need NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; loop looks again every NIXIE_BACKUP_POLL_SECONDS, 60 by default; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; the storage's own variables go to restic";
+  "usage: nixie-backup run | nixie-backup loop | nixie-backup snapshots | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run and loop also need NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; NIXIE_BACKUP_POLL_SECONDS is how long the loop waits; the storage's own variables go to restic";
 
 // Returns the process exit code: 0 done, 1 refused or failed, 2 a usage mistake.
 export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
@@ -55,50 +57,30 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
     level: 'info',
   });
 
-  const settings = read.settings;
-  const repositories = openRepositories(settings, io.startRestic, args.command);
+  for (const unknown of read.unknownKeys) {
+    log('config.unknown_key', { ...unknown }, 'warn');
+  }
+
+  const open = () => openRepositories(read.settings, io.startRestic, args.command);
 
   try {
-    if (args.command === 'fetch') {
-      return await runLoggedFetch(
-        repositories,
-        {
-          to: args.to,
-          dataSnapshotID: args.dataSnapshotID,
-          backupDir: settings.backupDir,
-          filesDir: settings.filesDir,
-        },
-        log,
-      );
-    }
-
-    if (settings.backupDir === null) {
-      log('backup.refused', { reason: 'no-setting', detail: 'set NIXIE_BACKUP_DIR' }, 'error');
-
-      return 1;
-    }
-
-    const publish = { ...settings, backupDir: settings.backupDir };
-
-    if (args.command === 'run') {
-      return await runLoggedPublish(repositories, publish, log);
-    }
-
-    log('backup.loop_started', { pollMs: settings.pollMs });
-
-    await runLoop({
-      runPass: () => runLoggedPublish(repositories, publish, log),
-      onError: (error) => {
-        log('backup.failed', { ...toErrorFields(error) }, 'error');
-      },
-      sleep: io.clock.sleep,
-      pollMs: settings.pollMs,
-      signal: io.watchStop(),
-    });
-
-    log('backup.loop_stopped');
-
-    return 0;
+    return await match(args)
+      .with({ command: 'run' }, () => runLoggedPublish(open(), read.settings, log))
+      .with({ command: 'loop' }, () => runPublishLoop(read.settings, io, log))
+      .with({ command: 'snapshots' }, () => writeSnapshotLines(open(), io))
+      .with({ command: 'fetch' }, (fetch) =>
+        runLoggedFetch(
+          open(),
+          {
+            to: fetch.to,
+            dataSnapshotID: fetch.dataSnapshotID,
+            backupDir: read.settings.backupDir,
+            filesDir: read.settings.filesDir,
+          },
+          log,
+        ),
+      )
+      .exhaustive();
   } catch (error) {
     log('backup.failed', { ...toErrorFields(error) }, 'error');
 
@@ -111,6 +93,11 @@ function openRepositories(
   startRestic: StartRestic,
   command: BackupArgs['command'],
 ): Repositories {
+  const access = match(command)
+    .with('run', 'loop', () => 'writes' as const)
+    .with('snapshots', 'fetch', () => 'reads' as const)
+    .exhaustive();
+
   const open = (label: 'data' | 'keys') =>
     openResticRepository({
       label,
@@ -118,37 +105,27 @@ function openRepositories(
       resticPath: settings.resticPath,
       storageEnv: settings.storageEnv,
       startRestic,
-      access: command === 'fetch' ? 'reads' : 'writes',
+      access,
     });
 
   return { data: open('data'), keys: open('keys') };
 }
 
-async function runLoggedFetch(
+async function runLoggedPublish(
   repositories: Repositories,
-  command: Parameters<typeof runFetch>[1],
+  settings: JobSettings,
   log: Log,
 ): Promise<number> {
-  const ended = await runFetch(repositories, command);
+  const backupDir = settings.backupDir;
 
-  if (ended.kind === 'refused') {
-    log('backup.refused', { reason: ended.reason, detail: ended.detail }, 'error');
+  if (backupDir === null) {
+    log('backup.refused', { reason: 'no-setting', detail: 'set NIXIE_BACKUP_DIR' }, 'error');
 
     return 1;
   }
 
-  log('backup.fetched', { folder: ended.folder, dataSnapshotID: ended.dataSnapshotID });
-
-  return 0;
-}
-
-async function runLoggedPublish(
-  repositories: Repositories,
-  settings: JobSettings & { readonly backupDir: string },
-  log: Log,
-): Promise<number> {
   const ended = await runPublish(repositories, {
-    backupDir: settings.backupDir,
+    backupDir,
     filesDir: settings.filesDir,
     retention: settings.retention,
   });
@@ -185,4 +162,73 @@ async function runLoggedPublish(
     ended.receipts.some((receipt) => receipt.outcome === 'failed')
     ? 1
     : 0;
+}
+
+async function runPublishLoop(
+  settings: JobSettings,
+  io: Pick<BackupCommandIO, 'clock' | 'openStop' | 'startRestic'>,
+  log: Log,
+): Promise<number> {
+  // No later pass can find the setting, so the loop never starts.
+  if (settings.backupDir === null) {
+    log('backup.refused', { reason: 'no-setting', detail: 'set NIXIE_BACKUP_DIR' }, 'error');
+
+    return 1;
+  }
+
+  const stop = io.openStop();
+
+  // A terminal or a service manager can stop restic along with the job. Storage refused nothing then,
+  // so the set gets no receipt and waits for the next start.
+  const startStoppable: StartRestic = async (call) => {
+    const ended = await io.startRestic(call);
+
+    if (stop.aborted && ended.exitCode !== 0) {
+      throw new Error('the job was told to stop while restic ran');
+    }
+
+    return ended;
+  };
+
+  const repositories = openRepositories(settings, startStoppable, 'loop');
+
+  await runLoop(() => runLoggedPublish(repositories, settings, log), {
+    everyMs: settings.pollMs,
+    clock: io.clock,
+    stop,
+    log,
+  });
+
+  return 0;
+}
+
+async function writeSnapshotLines(
+  repositories: Repositories,
+  io: Pick<BackupCommandIO, 'print'>,
+): Promise<number> {
+  const lines = await readSnapshotLines(repositories);
+
+  for (const line of lines) {
+    io.print(line);
+  }
+
+  return 0;
+}
+
+async function runLoggedFetch(
+  repositories: Repositories,
+  command: Parameters<typeof runFetch>[1],
+  log: Log,
+): Promise<number> {
+  const ended = await runFetch(repositories, command);
+
+  if (ended.kind === 'refused') {
+    log('backup.refused', { reason: ended.reason, detail: ended.detail }, 'error');
+
+    return 1;
+  }
+
+  log('backup.fetched', { folder: ended.folder, dataSnapshotID: ended.dataSnapshotID });
+
+  return 0;
 }

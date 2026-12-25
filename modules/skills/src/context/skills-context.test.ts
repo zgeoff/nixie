@@ -14,7 +14,7 @@ function setupTest() {
 
   return {
     skills,
-    catalog: skillsContext({ conversationThreadID: 'conversation', list: () => skills }),
+    catalog: skillsContext({ list: () => skills }),
   };
 }
 
@@ -22,7 +22,7 @@ test('it gives the conversation the catalog with each skill as a source and one 
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenItems: [] },
+    { listed: 'all', contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -45,7 +45,7 @@ test('it gives nothing while the model holds the current catalog beside an older
 
   const blocks = await ctx.catalog(
     {
-      threadID: 'conversation',
+      listed: 'all',
       contextWindow: 50_000,
       givenItems: [older, buildShownCatalog(ctx.skills)],
     },
@@ -60,18 +60,18 @@ test('it gives the catalog again when the model holds only an older one', async 
   const older = buildShownCatalog([buildMockListedSkill({ name: 'garden', number: 1 })]);
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenItems: [older] },
+    { listed: 'all', contextWindow: 50_000, givenItems: [older] },
     new AbortController().signal,
   );
 
   expect(blocks.map((block) => block.title)).toStrictEqual(['Skills']);
 });
 
-test("it gives a task's thread no catalog", async () => {
+test('it gives a thread with no skills no catalog', async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'task-7', contextWindow: 50_000, givenItems: [] },
+    { listed: null, contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -82,7 +82,7 @@ test("it cuts the catalog at 2% of the model's context window", async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 4500, givenItems: [] },
+    { listed: 'all', contextWindow: 4500, givenItems: [] },
     new AbortController().signal,
   );
 
@@ -95,16 +95,56 @@ test("it fits the catalog to each query's window, so a model change takes effect
   const ctx = setupTest();
 
   await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 50_000, givenItems: [] },
+    { listed: 'all', contextWindow: 50_000, givenItems: [] },
     new AbortController().signal,
   );
 
   const blocks = await ctx.catalog(
-    { threadID: 'conversation', contextWindow: 4500, givenItems: [] },
+    { listed: 'all', contextWindow: 4500, givenItems: [] },
     new AbortController().signal,
   );
 
   expect(blocks.map((block) => block.text.split('\n').slice(2, -1))).toStrictEqual([
     ['- garden: Plans a vegetable bed.', '- More skills, without descriptions: orchard'],
   ]);
+});
+
+test('it gives a thread with a list only the skills it names, and says which are gone', async () => {
+  const ctx = setupTest();
+
+  const blocks = await ctx.catalog(
+    { listed: ['orchard', 'cellar', 'attic', 'cellar'], contextWindow: 50_000, givenItems: [] },
+    new AbortController().signal,
+  );
+
+  expect(blocks).toStrictEqual([
+    {
+      title: 'Skills',
+      text: expect.toSatisfy(
+        (text: string) =>
+          text.includes('- orchard: ') &&
+          !text.includes('- garden: ') &&
+          text.includes("so you can't read them: attic, cellar. Say so in your report."),
+      ),
+      sources: [{ type: 'skills.skill', id: 'orchard' }],
+      shownItems: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
+    },
+  ]);
+});
+
+test('it leaves a skill that is off out of the catalog of every thread but one that names it', async () => {
+  const garden = buildMockListedSkill({ name: 'garden', isOn: false });
+  const catalog = skillsContext({ list: () => [garden] });
+
+  const signal = new AbortController().signal;
+
+  const query = { contextWindow: 50_000, givenItems: [] };
+
+  const all = await catalog({ ...query, listed: 'all' }, signal);
+  const named = await catalog({ ...query, listed: ['garden'] }, signal);
+
+  expect({ all, named: named.map((block) => block.sources) }).toStrictEqual({
+    all: [],
+    named: [[{ type: 'skills.skill', id: 'garden' }]],
+  });
 });

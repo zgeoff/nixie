@@ -35,8 +35,9 @@ export interface ScriptWatch {
   readonly getPhase: (scriptID: string) => ScriptPhase | null;
   readonly setPhase: (scriptID: string, phase: ScriptPhase | null) => void;
 
-  // A turn that waited for the script was interrupted.
-  readonly addStop: (scriptID: string) => void;
+  // A turn that waited for the script was interrupted. Resolves once the script's end is stored, or
+  // once the signal aborts.
+  readonly addStop: (scriptID: string, signal: AbortSignal) => Promise<void>;
 
   // Aborts as that happens, so that a step under way starts nothing more.
   readonly openStopping: (scriptID: string) => ScriptStopping;
@@ -55,7 +56,7 @@ export function createScriptWatch(): ScriptWatch {
   const starting = new Set<{ readonly threadID: string; readonly sinceMs: number }>();
   const waits = new Map<string, Waiting>();
   const phases = new Map<string, ScriptPhase>();
-  const stops = new Set<string>();
+  const stops = new Map<string, PromiseWithResolvers<void>>();
   const stoppings = new Map<string, AbortController>();
 
   return {
@@ -114,9 +115,13 @@ export function createScriptWatch(): ScriptWatch {
         phases.set(scriptID, phase);
       }
     },
-    addStop: (scriptID) => {
-      stops.add(scriptID);
+    addStop: async (scriptID, signal) => {
+      const stop = stops.get(scriptID) ?? Promise.withResolvers<void>();
+
+      stops.set(scriptID, stop);
       stoppings.get(scriptID)?.abort();
+
+      await Promise.race([stop.promise, waitForAbort(signal)]);
     },
     openStopping: (scriptID) => {
       const stopping = new AbortController();
@@ -134,8 +139,9 @@ export function createScriptWatch(): ScriptWatch {
         },
       };
     },
-    listStops: () => [...stops],
+    listStops: () => [...stops.keys()],
     removeStop: (scriptID) => {
+      stops.get(scriptID)?.resolve();
       stops.delete(scriptID);
     },
   };

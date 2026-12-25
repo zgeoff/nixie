@@ -1,5 +1,5 @@
 import type { ReadTx, ServiceContext, WriteTx } from '@heynixie/kernel';
-import { PASSKEY_SUBJECT_TYPE } from '../constants.ts';
+import { PASSKEY_SUBJECT_TYPE, SESSION_SUBJECT_TYPE } from '../constants.ts';
 import type { InputTimes } from '../lock/create-input-times.ts';
 import { digestAction } from '../secrets/digest-action.ts';
 import { digestCode } from '../secrets/digest-code.ts';
@@ -270,6 +270,8 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
   const ended = await readPasskeyLabels(tx, replaced);
   const deviceName = await readDeviceName(tx, added.setUp.sessionID);
 
+  const label = pickLabel(added.label, deviceName);
+
   await writePasskeyEnds(tx, added.endParts, {
     passkeys: replaced,
     how: 'replaced',
@@ -279,12 +281,13 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
   await tx.append({
     kind: 'devices.passkey-added',
     subject,
+    copies: label.isDeviceName ? [{ type: SESSION_SUBJECT_TYPE, id: added.setUp.sessionID }] : [],
     payload: {
       credentialID: added.credential.credentialID,
       publicKey: added.credential.publicKey,
       counter: added.credential.counter,
       origin: added.setUp.origin,
-      label: pickLabel(added.label, deviceName),
+      label: label.text,
       isSynced: added.credential.isSynced,
       actionDigest: digestAction(tx, added.press),
       allowedBy: check.allowedBy,
@@ -302,8 +305,10 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
 
 const MAX_LABEL_LENGTH = 64;
 
-function pickLabel(given: string | null, deviceName: string | null): string {
-  const label = given?.trim() ?? '';
+function pickLabel(given: string | null, deviceName: string | null) {
+  const own = given?.trim() ?? '';
+  const isDeviceName = own === '' && deviceName !== null;
+  const text = isDeviceName ? deviceName : own || 'Passkey';
 
-  return (label === '' ? (deviceName ?? 'Passkey') : label).slice(0, MAX_LABEL_LENGTH);
+  return { text: text.slice(0, MAX_LABEL_LENGTH), isDeviceName };
 }

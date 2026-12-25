@@ -1,4 +1,4 @@
-import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
+import type { Harness, LoopOptions, Outage, WriteUpdate } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
 import type {
@@ -13,8 +13,9 @@ import type {
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelsOptions } from '@heynixie/models';
+import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
+import type { LaterTimes, SuggestOptions } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
@@ -64,12 +65,12 @@ export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> 
   readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
-// What a one-time import carries over into the task it creates next.
+// What a one-time import carries over into the task or the repeating reminder it sets next.
 interface CarriedTask {
   // The time its wait counts from, so a time the import was running through still comes once.
   readonly afterMs: number;
 
-  // The ID it takes, or null to make one.
+  // The ID the task takes, or null to make one.
   readonly taskID: string | null;
 }
 
@@ -96,7 +97,7 @@ export interface NixieHostDeps {
   // The deployment's model binding. Left out, each turn waits for one, as install and import need.
   readonly model?: NixieModelDeps;
 
-  // What a one-time import carries over into each task it creates. A running start leaves it out.
+  // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
   // The time nixie was off before this start. Left out, it was not off for long.
@@ -120,12 +121,15 @@ export interface NixieHostDeps {
   // listed needs.
   readonly fileStorage?: FileStorage;
 
-  // Where the sealed copies of model requests go, in a folder that no backup reads. Left out, nixie
-  // offers to keep none.
-  readonly requestCopyStorage?: FileStorage;
+  // The copies of model requests, whose sealed bytes go in a folder that no backup reads. Left out,
+  // nixie offers to keep none.
+  readonly requestCopies?: Omit<RequestCopiesOptions, 'scrubText'>;
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
+
+  // Makes that network. Left out, it is the one that finds each address as the machine does.
+  readonly openNetwork?: (settings: NetworkSettings) => Network;
 
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
@@ -139,7 +143,24 @@ export interface NixieHostDeps {
   readonly readerTokenDigests?: readonly string[];
 }
 
+// How nixie suggests rules, and how long mandates and cards last.
+export interface RuleSettings {
+  readonly suggest: SuggestOptions;
+
+  // the latest end of a mandate
+  readonly maxMandateHours: number;
+
+  // the times a card offers when you put it off
+  readonly laterTimes: LaterTimes;
+
+  // how many days a card waits for your answer, by what it asks about
+  readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
+}
+
 export interface NixiePlanOptions {
+  // Left out, each setting is at its default.
+  readonly ruleSettings?: RuleSettings;
+
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.
   readonly homeZone: string;
@@ -149,6 +170,15 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // What the settings change of how the agent's turns work.
+  readonly loop?: LoopOptions;
+
+  // How many days before a key's last one the assistant hears of it. 3 when left out.
+  readonly keyWarnDays?: number;
+
+  // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
+  readonly remindersMinGapMinutes?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

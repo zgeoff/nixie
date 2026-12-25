@@ -8,7 +8,9 @@ import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { createRequestCopies } from './create-request-copies.ts';
 
-async function setupTest(options: { bytes?: number; known?: readonly string[] } = {}) {
+async function setupTest(
+  options: { bytes?: number; known?: readonly string[]; startsOn?: boolean } = {},
+) {
   const outside = createOutsideStorage();
 
   const createParts = () => {
@@ -20,6 +22,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
       providers: [buildTestProvider({ id: 'orchard' })],
       copies: createRequestCopies({
         storage: outside.storage,
+        startsOn: options.startsOn ?? false,
         days: 7,
         bytes: options.bytes ?? 1_000_000,
         scrubText: secretsService.scrubText,
@@ -28,7 +31,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
 
     const kit = defineFeature()({
       name: 'garden',
-      subjects: { note: { shortIDPrefix: 'nte' } },
+      subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
       migrations: [],
     });
 
@@ -84,6 +87,7 @@ async function setupTest(options: { bytes?: number; known?: readonly string[] } 
         await tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id },
+          copies: [],
           payload: { text: 'The gate code is 4417.' },
         });
       }),
@@ -442,6 +446,56 @@ test("it refuses a storage in nixie's own store", () => {
   const inStore = { ...createOutsideStorage().storage, isInStore: true };
 
   expect(() =>
-    createRequestCopies({ storage: inStore, days: 7, bytes: 10, scrubText: (text) => text }),
+    createRequestCopies({
+      storage: inStore,
+      startsOn: false,
+      days: 7,
+      bytes: 10,
+      scrubText: (text) => text,
+    }),
   ).toThrow();
+});
+
+test('it says on the page whether copies are kept, and until when', async () => {
+  const ctx = await setupTest();
+
+  const readShown = async () => {
+    const read = await ctx.act('models.read', {});
+
+    return /"copies":(?<shown>\{[^}]*\})/u.exec(JSON.stringify(read))?.groups?.['shown'];
+  };
+
+  const before = await readShown();
+
+  await ctx.keep(24);
+
+  const during = await readShown();
+
+  ctx.clock.advance(24 * 3_600_000);
+
+  const after = await readShown();
+
+  await ctx.keep('always');
+
+  expect([before, during, after, await readShown()]).toStrictEqual([
+    '{"isOn":false,"untilMs":null}',
+    '{"isOn":true,"untilMs":87400000}',
+    '{"isOn":false,"untilMs":null}',
+    '{"isOn":true,"untilMs":null}',
+  ]);
+});
+
+test('it keeps copies from the first request when the deployment turned them on, until you stop them', async () => {
+  const ctx = await setupTest({ startsOn: true });
+
+  await ctx.write('gate');
+  await ctx.send('first', 'one');
+  await ctx.keep(null);
+  await ctx.send('second', 'two');
+  await ctx.restart();
+  await ctx.send('third', 'three');
+
+  const answered = await ctx.list();
+
+  expect(answered).toStrictEqual([{ requestID: 'first', atMs: 1_000_000, bytes: 3 }]);
 });

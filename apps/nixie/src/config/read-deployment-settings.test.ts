@@ -21,6 +21,7 @@ test('it reads the variables alone when no setting names a file', async () => {
   expect(read).toStrictEqual({
     kind: 'read',
     settings: { NIXIE_OWNER_NAME: 'Robin Ashgrove', NIXIE_OWNER_ZONE: 'UTC' },
+    unknownKeys: [],
   });
 });
 
@@ -44,6 +45,7 @@ test('it takes a setting from the file over its variable, and keeps the other va
       NIXIE_OWNER_ZONE: 'UTC',
       NIXIE_PORT: 8080,
     },
+    unknownKeys: [],
   });
 });
 
@@ -63,21 +65,38 @@ test('it refuses a file it cannot read, and goes on with the variables', async (
       NIXIE_OWNER_ZONE: 'UTC',
       NIXIE_PORT: 8080,
     },
+    unknownKeys: [],
   });
 });
 
-test('it names every refused setting at once, with no value', async () => {
+test('it lists each unknown key of the file, then each unknown variable, and refuses neither', async () => {
   const ctx = setupTest();
   const env = { NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml', NIXIE_SPADE: 'marker-larkspur' };
 
-  const read = await ctx.read(env, 'trowel: marker-larkspur\nowner_zone: marker-larkspur\n');
+  const read = await ctx.read(env, 'trowel: marker-larkspur\nport: 8080\n');
+
+  expect(read).toStrictEqual({
+    kind: 'read',
+    settings: {
+      NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml',
+      NIXIE_OWNER_ZONE: 'UTC',
+      NIXIE_PORT: 8080,
+    },
+    unknownKeys: [{ key: 'trowel' }, { key: 'NIXIE_SPADE' }],
+  });
+});
+
+test('it refuses a value of the file by its key, without the value', async () => {
+  const ctx = setupTest();
+  const env = { NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml', NIXIE_PORT: 'marker-larkspur' };
+
+  const read = await ctx.read(env, 'owner_zone: marker-larkspur\n');
 
   expect(read).toMatchObject({
     kind: 'refused',
     lines: [
-      'refused unknown-setting: nixie reads no setting named trowel from the settings file',
-      'refused unknown-setting: nixie reads no setting named NIXIE_SPADE',
       'refused bad-setting: owner_zone in the settings file must be an IANA time zone, such as Australia/Sydney',
+      'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
     ],
   });
 });

@@ -13,7 +13,7 @@ import { buildStubLock } from './build-stub-lock.ts';
 
 export interface RenderOptions {
   readonly nixie: NixieClient;
-  readonly modules?: readonly WebModule[];
+  readonly modules?: readonly WebModule<string>[];
 
   // an open one, when left out
   readonly lock?: BrowserLock;

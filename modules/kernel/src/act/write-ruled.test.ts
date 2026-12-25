@@ -10,7 +10,7 @@ import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'harbour',
-    subjects: { pier: { shortIDPrefix: 'pir' } },
+    subjects: { pier: { shortIDPrefix: 'pir', forget: 'plain' } },
     migrations: [],
   });
 
@@ -26,6 +26,7 @@ async function setupTest() {
       const built = await tx.append({
         kind: 'harbour.built',
         subject,
+        copies: [],
         payload: { site: input.site },
       });
 
@@ -68,6 +69,8 @@ async function setupTest() {
         destinations: [],
         widensAccess: false,
         contacts: read.kind === 'present' ? [z.string().parse(read.payload['site'])] : [],
+        uses: [],
+        price: 0,
       };
     },
     describe: () => ({ sentence: 'Visit it.', fields: [] }),
@@ -76,7 +79,10 @@ async function setupTest() {
       intent: z.object({ eventID: z.string() }),
       retry: { kind: 'never' },
       waitMs: 0,
-      attempt: () => Promise.reject(new SendRefusedError('the pier is shut', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the pier is shut', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });

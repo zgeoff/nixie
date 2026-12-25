@@ -1,9 +1,10 @@
 import type { NixieClient } from '@heynixie/contract';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { BrowserLock } from '../lock/types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
+import { createSessionEnd } from './create-session-end.ts';
 import { pickRetryDelay } from './pick-retry-delay.ts';
 import { pickSessionFailure } from './pick-session-failure.ts';
 
@@ -32,6 +33,9 @@ export interface Session {
   readonly state: SessionState;
   readonly checkAgain: () => void;
   readonly markSignedOut: (notice: string | null) => void;
+
+  // aborts when the session of this render ends, and a new one follows for the next session
+  readonly signal: AbortSignal;
 }
 
 // The tab never sees the session token: the HttpOnly cookie holds it. So the tab learns whether it
@@ -43,6 +47,8 @@ export function useSession(
   now: () => number,
   startTimer: StartTimer,
 ): Session {
+  const [sessionEnd] = useState(createSessionEnd);
+  const [signal, setSignal] = useState(sessionEnd.readSignal);
   const [state, setState] = useState<SessionState>({ kind: 'checking' });
   const generation = useRef(0);
   const [check, setCheck] = useState(0);
@@ -65,6 +71,10 @@ export function useSession(
           return;
         }
 
+        sessionEnd.begin(current.sessionID);
+
+        setSignal(sessionEnd.readSignal());
+
         lock.begin(current.sessionID, current.lock, askedAtMs);
 
         if (lock.readState().kind === 'locked') {
@@ -82,6 +92,12 @@ export function useSession(
         // it locked since, so ask nixie how the lock stands
         if (isCurrent && pickSessionFailure(error) === 'locked') {
           lock.check();
+        }
+
+        if (isCurrent && pickSessionFailure(error) === 'signed-out') {
+          sessionEnd.end();
+
+          setSignal(sessionEnd.readSignal());
         }
 
         if (isCurrent) {
@@ -107,7 +123,7 @@ export function useSession(
     return () => {
       isCurrent = false;
     };
-  }, [client, check, isLocked, lock, now]);
+  }, [client, check, isLocked, lock, now, sessionEnd]);
 
   const attempt = state.kind === 'waiting' ? state.attempt : null;
 
@@ -137,8 +153,12 @@ export function useSession(
     markSignedOut: (notice) => {
       isSignedOut.current = true;
 
+      sessionEnd.end();
+
+      setSignal(sessionEnd.readSignal());
       setState({ kind: 'signed-out', notice });
     },
+    signal,
   };
 }
 
@@ -147,7 +167,7 @@ function pickStateAfterFailure(current: SessionState, error: unknown): SessionSt
     .with('signed-out', (): SessionState => ({ kind: 'signed-out', notice: null }))
     .otherwise((): SessionState => ({
       kind: 'waiting',
-      text: describeCallError(error),
+      text: describeRequestError(error),
       attempt: current.kind === 'waiting' ? current.attempt + 1 : 0,
     }));
 }

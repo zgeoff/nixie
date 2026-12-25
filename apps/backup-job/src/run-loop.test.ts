@@ -2,67 +2,72 @@ import { expect, test } from 'bun:test';
 import { runLoop } from './run-loop.ts';
 
 function setupTest() {
-  const seen: string[] = [];
+  const stopping = new AbortController();
 
-  const stop = new AbortController();
+  const waits: number[] = [];
+  const logged: string[] = [];
 
   return {
-    seen,
-    stop,
-    loop: (runPass: (pass: number) => void) => {
-      let passes = 0;
-
-      return runLoop({
-        runPass: () => {
-          passes += 1;
-
-          seen.push(`pass ${String(passes)}`);
-
-          runPass(passes);
+    stopping,
+    waits,
+    logged,
+    options: {
+      everyMs: 60_000,
+      stop: stopping.signal,
+      clock: {
+        sleep: (delayMs: number) => {
+          waits.push(delayMs);
 
           return Promise.resolve();
         },
-        onError: (error) => {
-          seen.push(String(error));
-        },
-        sleep: (delayMs) => {
-          seen.push(`waits ${String(delayMs)}`);
-
-          return Promise.resolve();
-        },
-        pollMs: 5000,
-        signal: stop.signal,
-      });
+      },
+      log: (event: string) => {
+        logged.push(event);
+      },
     },
   };
 }
 
-test('it waits between two passes, and goes on after one that fails', async () => {
+test('it makes another pass after one that failed, until it is told to stop', async () => {
   const ctx = setupTest();
+  const passes = { count: 0 };
 
-  await ctx.loop((pass) => {
-    if (pass === 1) {
-      throw new Error('the shed is locked');
+  await runLoop(() => {
+    passes.count += 1;
+
+    if (passes.count === 1) {
+      throw new Error('storage is down');
     }
 
-    ctx.stop.abort();
-  });
+    if (passes.count === 3) {
+      ctx.stopping.abort();
+    }
 
-  expect(ctx.seen).toStrictEqual([
-    'pass 1',
-    'Error: the shed is locked',
-    'waits 5000',
-    'pass 2',
-    'waits 5000',
-  ]);
+    return Promise.resolve();
+  }, ctx.options);
+
+  expect({ passes: passes.count, waits: ctx.waits, logged: ctx.logged }).toStrictEqual({
+    passes: 3,
+    waits: [60_000, 60_000, 60_000],
+    logged: ['backup.loop_started', 'backup.failed'],
+  });
 });
 
-test('it makes no pass once it was told to stop', async () => {
+test('it ends the pass under way before it stops', async () => {
   const ctx = setupTest();
+  const gate = Promise.withResolvers<void>();
+  const seen = { hasEnded: false };
 
-  ctx.stop.abort();
+  const looping = runLoop(async () => {
+    await gate.promise;
 
-  await ctx.loop(() => {});
+    seen.hasEnded = true;
+  }, ctx.options);
 
-  expect(ctx.seen).toStrictEqual([]);
+  ctx.stopping.abort();
+  gate.resolve();
+
+  await looping;
+
+  expect(seen.hasEnded).toBeTrue();
 });

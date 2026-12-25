@@ -60,7 +60,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
       log: small.log,
       operations: small.capabilities.rows,
       stop: () => small.host.stop({ graceMs: 0 }),
-      checkToken: (token: string) => small.signedIn.sessions.check(token, { for: 'call' }),
+      checkToken: (token: string) => small.devices.sessions.check(token, { for: 'call' }),
       signIn: async () => {
         const host = small.host.capability(small.actors.host, small.capabilities.for('host'));
 

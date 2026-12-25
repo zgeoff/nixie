@@ -5,7 +5,6 @@ test.each([
   ['pause', [], { operation: 'kernel.pause', input: {} }],
   ['resume', [], { operation: 'kernel.resume', input: {} }],
   ['recovery', [], { operation: 'threads.read-restored', input: {} }],
-  ['task-list', [], { operation: 'tasks.list', input: {} }],
   [
     'task-pause',
     ['bean-task'],
@@ -34,7 +33,6 @@ test.each([
 test.each([
   ['pause', ['bean-task']],
   ['resume', ['--all']],
-  ['task-list', ['all']],
   ['task-pause', []],
   ['task-resume', ['']],
   ['task-stop', []],

@@ -179,7 +179,7 @@ const NOTE = z.object({ note: z.string() });
 function buildBarnFeature(plan: BarnPlan) {
   const kit = defineFeature<object>()({
     name: 'barn',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: Array.from({ length: plan.sheds ?? 0 }, (_, index): Migration => ({
       name: `create-shed-${String(index)}`,
       up: (db) =>
@@ -209,7 +209,12 @@ function buildBarnFeature(plan: BarnPlan) {
     description: 'Posts a letter.',
     input: LETTER,
     output: z.string(),
-    impact: () => ({ ...inside, destinations: [{ kind: 'host', id: 'post.test' }] }),
+    impact: () => ({
+      ...inside,
+      destinations: [{ kind: 'host', id: 'post.test' }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Post ${input.letter}.`, fields: [] }),
     apply: (tx, input) => tx.send({ letter: input.letter }),
     send: {
@@ -239,7 +244,7 @@ function buildBarnFeature(plan: BarnPlan) {
     apply: async (tx, input) => {
       const subject = tx.newSubject('barn.note');
 
-      await tx.append({ kind: 'barn.noted', subject, payload: { note: input.note } });
+      await tx.append({ kind: 'barn.noted', subject, copies: [], payload: { note: input.note } });
 
       return done(subject.id);
     },

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
@@ -107,6 +108,39 @@ test('it stops a host on a store in memory with nothing left undone', async () =
   expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
+test('it carries on in memory from the data file of a host that stopped', async () => {
+  const first = await startAssistantTestHost();
+  const written = await first.nixie.you.act('notebook.write', { title: 'Peas', body: 'Sow them.' });
+
+  await first.nixie.stop({ graceMs: 0 });
+
+  const second = await startAssistantTestHost([], {
+    storeBytes: await readFile(join(first.folder, 'nixie.db')),
+  });
+
+  invariant(written.kind === 'done', 'the write did not finish');
+
+  const read = await second.nixie.you.act('notebook.read', { noteID: written.value.noteID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { note: { body: 'Sow them.' } } });
+});
+
+test('it hands its cleanups to a caller that asks for them', async () => {
+  const cleanups: (() => void | Promise<void>)[] = [];
+
+  const testHost = await startAssistantTestHost([], {
+    addCleanup: (cleanup) => {
+      cleanups.push(cleanup);
+    },
+  });
+
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  expect(existsSync(testHost.folder)).toBeFalse();
+});
+
 test('it shows the model the same short IDs on each run with the same ID source', async () => {
   const startAtMs = Date.parse('2027-05-08T07:00:00Z');
 
@@ -167,7 +201,7 @@ test('it offers the conversation and a task the code tools when it is given a co
   });
 });
 
-test('it offers no code tools with no code runner, even to a task you gave code_run', async () => {
+test('it offers no code_run with no code runner, even to a task you gave it, and still lets the conversation send a file', async () => {
   const testHost = await startAssistantTestHost(
     [
       { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -202,7 +236,11 @@ test('it offers no code tools with no code runner, even to a task you gave code_
     created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ created: 'done', conversation: [], task: [] });
+  }).toStrictEqual({
+    created: 'done',
+    conversation: ['files_send'],
+    task: [],
+  });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {

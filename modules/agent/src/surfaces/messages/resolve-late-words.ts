@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { formatMessageTime } from '../../loop/time/format-message-time.ts';
 import { renderOutsideText } from '../../words/render/render-outside-text.ts';
 import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
+import { resolveUserEdits } from '../../words/translate/resolve-user-edits.ts';
 import { GIVEN_UP_TEXT, UNKNOWN_SEND_TEXT } from '../constants.ts';
 import { renderUserEdits } from '../render/render-user-edits.ts';
 import { resolveToolOutcome } from '../results/resolve-tool-outcome.ts';
@@ -38,7 +39,14 @@ export async function resolveLateWords(
 ): Promise<MessageWords> {
   const words = await resolveSettledWords(parts, late, reader);
 
-  const edits = renderUserEdits(late.result, parts.options.ownerName);
+  const changed = await resolveUserEdits(
+    parts.host.words,
+    reader.listing?.input ?? {},
+    late.result,
+    { threadID: null, zone: reader.zone, wired: reader.wired },
+  );
+
+  const edits = renderUserEdits(changed, parts.options.ownerName);
 
   return words.text === null || edits === null
     ? words

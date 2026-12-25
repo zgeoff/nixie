@@ -6,12 +6,24 @@ import type {
   V1ReminderSource,
 } from '../types.ts';
 
+interface ReminderFacts {
+  readonly rows: ReadonlyMap<string, V1ReminderRow>;
+
+  // the fire key of each imported one-time reminder that is spent
+  readonly spentKeys: ReadonlySet<string>;
+
+  // the imported reminders that repeat
+  readonly repeatingIDs: ReadonlySet<string>;
+
+  // the imported one-time reminders that repeated before
+  readonly madeOnceIDs: ReadonlySet<string>;
+}
+
 // Decides the reminder importer's share of v1's trigger tables. The tasks importer accounts for
 // every task trigger and every fire key that names one, so each row is counted once.
 export function collectTriggerExclusions(
   source: V1ReminderSource,
-  rows: ReadonlyMap<string, V1ReminderRow>,
-  spentKeys: ReadonlySet<string>,
+  reminders: ReminderFacts,
 ): { readonly refusals: readonly Refusal[]; readonly excluded: readonly Excluded[] } {
   const refusals: Refusal[] = [];
   const excluded: Excluded[] = [];
@@ -23,7 +35,7 @@ export function collectTriggerExclusions(
   );
 
   for (const definition of source.definitions) {
-    refusals.push(...collectDefinitionRefusals(definition, rows));
+    refusals.push(...collectDefinitionRefusals(definition, reminders.rows));
 
     const reason = pickDefinitionReason(definition);
 
@@ -36,7 +48,7 @@ export function collectTriggerExclusions(
     if (!taskDefinitionIDs.has(pickKeyDefinitionID(key.source_key))) {
       excluded.push({
         table: 'trigger_keys',
-        reason: pickKeyReason(key.source_key, spentKeys),
+        reason: pickKeyReason(key.source_key, reminders),
         rows: 1,
       });
     }
@@ -103,12 +115,25 @@ function pickKeyDefinitionID(key: string): string {
   return key.slice(key.indexOf('\n') + 1, key.lastIndexOf('|'));
 }
 
-function pickKeyReason(key: string, spentKeys: ReadonlySet<string>): string {
-  if (spentKeys.has(key)) {
+function pickKeyReason(key: string, reminders: ReminderFacts): string {
+  if (reminders.spentKeys.has(key)) {
     return 'the fire key of an imported spent reminder; the reminder imports as delivered or cancelled';
   }
 
   const dedupeKey = key.slice(key.indexOf('\n') + 1);
+  const definitionID = pickKeyDefinitionID(key);
+
+  const reminderID = definitionID.startsWith(reminderPrefix)
+    ? definitionID.slice(reminderPrefix.length)
+    : '';
+
+  if (reminders.repeatingIDs.has(reminderID)) {
+    return 'the fire key of an imported repeating reminder, which goes on from the last time v1 handled';
+  }
+
+  if (reminders.madeOnceIDs.has(reminderID)) {
+    return 'the fire key of an imported one-time reminder from when it still repeated; its records stay in imported history';
+  }
 
   return dedupeKey.startsWith(reminderPrefix)
     ? 'the fire key of a left-out reminder; its records stay in imported history'

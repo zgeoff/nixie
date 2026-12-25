@@ -1,61 +1,79 @@
-import type { ActAnswer, HostAction } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import { isOneOf } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
+import { z } from 'zod';
+import { HOST_ACTIONS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
-import { HOST_ACTIONS } from './constants.ts';
 
-// Runs one of the operations behind a host command as the host's own actor, so the rules judge it. A
-// name behind none of them gives null, though the host's capability may reach it.
+// A refusal names itself in its code or its kind.
+const refusalSchema = z.union([
+  z.object({ code: z.string() }).transform((refusal) => refusal.code),
+  z.object({ kind: z.string() }).transform((refusal) => refusal.kind),
+]);
+
+// what each refusal of these operations means, by its name, where the operation has no sentence
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  missing: 'nothing has that ID',
+  'not-found': 'nothing has that ID',
+  ended: 'it has already ended',
+};
+
+// Runs one of the actions that a command may name, as the host commands' own actor, so the rules
+// judge it, and says what came of it in the host contract's words.
 export async function runHostAction(
   hostCommands: Pick<NixieHost['hostCommands'], 'actByName'>,
   action: HostAction,
-): Promise<ActAnswer | null> {
-  const operation = action.operation;
-
-  if (!isOneOf(operation, HOST_ACTIONS)) {
-    return null;
+): Promise<HostActionAnswer> {
+  if (!isOneOf(action.operation, HOST_ACTIONS)) {
+    return {
+      kind: 'refused',
+      reason: 'unknown-action',
+      detail: `no command runs ${action.operation}`,
+    };
   }
 
-  const result = await hostCommands.actByName(operation, action.input);
+  const result = await hostCommands.actByName(action.operation, action.input);
 
-  return (
-    match(result)
-      .returnType<ActAnswer>()
-      .with({ kind: 'done' }, (done) => ({ kind: 'done', value: done.value }))
-      .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
-      .with({ kind: 'refused' }, (refused) => ({
-        kind: 'refused',
-        detail: refused.sentence ?? JSON.stringify(refused.refusal),
-      }))
-      .with({ kind: 'denied' }, (denied) => ({ kind: 'refused', detail: denied.reason.text }))
-      .with({ kind: 'failed' }, (failed) => ({ kind: 'refused', detail: failed.reason }))
-      .with({ kind: 'invalid' }, (invalid) => ({
-        kind: 'refused',
-        detail: invalid.issues.map((issue) => issue.message).join('; '),
-      }))
-      .with({ kind: 'stopped' }, () => ({
-        kind: 'refused',
-        detail: 'nixie stopped before it ran; run the command again once nixie serves',
-      }))
+  return match(result)
+    .returnType<HostActionAnswer>()
+    .with({ kind: 'done' }, (done) => {
+      // A field that holds undefined goes, because JSON can't carry one.
+      const text = JSON.stringify(done.value);
 
-      // none of these operations sends, waits for an answer or takes a caller's key
-      .with(
-        {
-          kind: P.union(
-            'rejected',
-            'withdrawn',
-            'expired',
-            'sending',
-            'sent',
-            'unreachable',
-            'revoked',
-            'diverged',
-          ),
-        },
-        (other) => {
-          throw new Error(`${operation} answered ${other.kind}`);
-        },
-      )
-      .exhaustive()
-  );
+      return { kind: 'done', value: z.json().parse(JSON.parse(text)) };
+    })
+    .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
+    .with({ kind: 'refused' }, (refused) => {
+      const name = refusalSchema.parse(refused.refusal);
+
+      return {
+        kind: 'refused',
+        reason: name,
+        detail: refused.sentence ?? REFUSAL_WORDS[name] ?? name,
+      };
+    })
+    .with({ kind: 'denied' }, (denied) => ({
+      kind: 'refused',
+      reason: 'denied',
+      detail: denied.reason.text,
+    }))
+    .with({ kind: 'failed' }, (failed) => ({
+      kind: 'refused',
+      reason: 'failed',
+      detail: failed.reason,
+    }))
+    .with({ kind: 'invalid' }, (invalid) => ({
+      kind: 'refused',
+      reason: 'invalid',
+      detail: invalid.issues.map((issue) => issue.message).join('; '),
+    }))
+    .with({ kind: 'stopped' }, () => ({
+      kind: 'refused',
+      reason: 'failed',
+      detail: 'nixie stopped before this ended. Check what it did before you retry',
+    }))
+    .with(P._, (other) => {
+      throw new Error(`${action.operation} answered ${other.kind}`);
+    })
+    .exhaustive();
 }

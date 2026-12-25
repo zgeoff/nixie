@@ -59,18 +59,12 @@ test('it holds one task alone', async () => {
   expect(holds).toStrictEqual([only]);
 });
 
-test('it lists the open tasks, and stops one unasked', async () => {
+test('it stops one task unasked', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.createTask();
-  const listed = await ctx.act('tasks.list');
   const stopped = await ctx.act('tasks.stop', { taskID });
-  const left = await ctx.act('tasks.list');
 
-  expect({ listed, stopped, left }).toMatchObject({
-    listed: { kind: 'done', value: { tasks: [{ taskID, name: 'Water the beans' }] } },
-    stopped: { kind: 'done', value: { kind: 'stopped' } },
-    left: { kind: 'done', value: { tasks: [] } },
-  });
+  expect(stopped).toMatchObject({ kind: 'done', value: { kind: 'stopped' } });
 });
 
 test('it reads what the last restore cut, which is nothing for a store never restored', async () => {
@@ -81,24 +75,32 @@ test('it reads what the last restore cut, which is nothing for a store never res
 });
 
 test.each([
-  ['a stop of no task', 'tasks.stop', { taskID: 'pea-task' }, 'There is no task with that ID.'],
+  [
+    'a stop of no task',
+    'tasks.stop',
+    { taskID: 'pea-task' },
+    { reason: 'not-found', detail: 'There is no task with that ID.' },
+  ],
   [
     'a pause of no task',
     'kernel.pause',
     { only: { type: 'tasks.task', id: 'pea-task' } },
-    "nixie knows no tasks.task pea-task, so it can't pause or resume it.",
+    {
+      reason: 'unknown-subject',
+      detail: "nixie knows no tasks.task pea-task, so it can't pause or resume it.",
+    },
   ],
   [
     'a raise of no task',
     'tasks.raise-limits',
     { taskID: 'pea-task', turns: 4 },
-    '{"kind":"not-found"}',
+    { reason: 'not-found', detail: 'nothing has that ID' },
   ],
-])('it refuses %s in the words of the operation', async (_name, operation, input, detail) => {
+])('it refuses %s in the words of the operation', async (_name, operation, input, refusal) => {
   const ctx = await setupTest();
   const refused = await ctx.act(operation, input);
 
-  expect(refused).toStrictEqual({ kind: 'refused', detail });
+  expect(refused).toStrictEqual({ kind: 'refused', ...refusal });
 });
 
 test.each([
@@ -111,5 +113,9 @@ test.each([
   const ctx = await setupTest();
   const ran = await ctx.act(operation);
 
-  expect(ran).toBeNull();
+  expect(ran).toStrictEqual({
+    kind: 'refused',
+    reason: 'unknown-action',
+    detail: `no command runs ${operation}`,
+  });
 });

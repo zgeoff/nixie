@@ -109,6 +109,46 @@ test('it says a message that quotes a forgotten one may stay when a record of it
   );
 });
 
+test("it shows each module's line once a message is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.forget': { kind: 'forgotten', sources: [] },
+  });
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        conversationModule,
+        { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+      ],
+    },
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {
   const stub = buildStubNixie({});
   const atMs = 1_800_000_000_000;

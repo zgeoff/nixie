@@ -7,19 +7,21 @@ process.exitCode = await runBackupCommand({
   argv: process.argv.slice(2),
   env: process.env,
   clock: systemClock,
+  openStop,
   print: (line) => {
     console.log(line);
   },
   startRestic,
-  watchStop: () => {
-    const stop = new AbortController();
-
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => {
-        stop.abort();
-      });
-    }
-
-    return stop.signal;
-  },
 });
+
+function openStop(): AbortSignal {
+  const stopping = new AbortController();
+
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () => {
+      stopping.abort();
+    });
+  }
+
+  return stopping.signal;
+}

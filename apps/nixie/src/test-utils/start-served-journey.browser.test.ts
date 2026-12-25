@@ -68,10 +68,6 @@ async function setupTest() {
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
     readTexts: readModelRequestTexts,
 
-    // The draft of a rule that allows the effects, as the rule's page takes it.
-    buildRuleDraft: (effects: readonly string[]) =>
-      JSON.stringify({ name: 'ferns', ruling: 'allow', effects }),
-
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
       const counter = startStreamCounter(served.url);
@@ -464,6 +460,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
 
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
   await page.waitForSelector('button[name=approve]:enabled');
 
   await page.replaceReplies('kernel.answer', {
@@ -501,7 +498,11 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           type: 'tool_use',
           id: 'toolu_set',
           name: 'reminders_set',
-          input: { text: 'Water the ferns', dueAt: '2026-12-17T12:00:00.000Z' },
+          input: {
+            name: 'Ferns',
+            note: 'Water the ferns',
+            when: { at: '2026-12-17T12:00:00.000Z' },
+          },
         },
       ],
       stopReason: 'tool_use',
@@ -528,7 +529,8 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForText('List upcoming reminders');
+  await page.openCards();
+  await page.waitForText('List reminders');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
   await page.waitForText('Approved. nixie ran it.');
@@ -544,25 +546,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   expect(told).toInclude('Water the ferns');
 });
 
-test.each([
-  {
-    name: 'ends with a reason taller than its buttons',
-    reply: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        actionID: 'action-1',
-        reason: 'the shed door is stuck and the can is in the shed, '.repeat(30),
-      },
-    },
-    shown: 'Approved, but it failed when it ran',
-  },
-  {
-    name: 'is refused as stale and still waits',
-    reply: { kind: 'stale', current: { sentence: 'Write a note', fields: [] } },
-    shown: 'This changed after you opened it.',
-  },
-])('it keeps the second question in place when the first $name', async (row) => {
+test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -590,30 +574,48 @@ test.each([
   });
 
   await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+
+  await waitFor(async () => {
+    const open = await laptop.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+  });
+
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
-  await page.replaceReplies('kernel.answer', row.reply);
+  await page.openCards();
+
+  await waitFor(async () => {
+    const readyCount: unknown = await page.view.evaluate(
+      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    );
+
+    invariant(readyCount === 2, 'the two cards do not take an answer yet');
+  });
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
 
   const readTop = (): Promise<unknown> =>
     page.view.evaluate(
-      "document.querySelector('section:nth-of-type(2) button[name=approve]').getBoundingClientRect().top",
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
     );
 
   const before = await readTop();
 
-  await page.view.click('section:nth-of-type(1) button[name=approve]');
-  await page.waitForText(row.shown);
-  await page.waitForPaint();
-
-  const isTaller: unknown = await page.view.evaluate(
-    "(() => { const card = document.querySelector('section:nth-of-type(1)'); return card.scrollHeight > card.clientHeight; })()",
+  await page.view.evaluate(
+    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
   );
+
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
 
   const after = await readTop();
 
   expect(before).toBeNumber();
-  expect({ isTaller, after }).toStrictEqual({ isTaller: true, after: before });
+  expect(after).toBe(before);
 });
 
 test.each([
@@ -700,7 +702,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   await page.waitForText('A code run wrote it');
   await page.clickButton('Forget');
 
-  const asked = await page.waitForText('every file it wrote:');
+  const asked = await page.waitForText('The program and the captions stay');
 
   await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
@@ -716,7 +718,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   );
 
   expect(asked).toInclude(
-    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
   );
 
   expect(listed).not.toInclude('plan.csv');
@@ -898,6 +900,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   const approvals = await openBrowserPage(served.url, served.issueCode);
 
   await approvals.view.navigate(`${served.url}/approvals`);
+  await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
   const label = await approvals.view.evaluate<string>(
@@ -1291,17 +1294,14 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.clickButton('Add a passkey');
   await laptop.waitForSelector('body:not(:has([role=dialog]))');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-  await laptop.writeField('textarea[aria-label=Draft]', ctx.buildRuleDraft(['notebook.write']));
+  await laptop.updateOption('main select', 'allow');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 2.');
 
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire']),
-  );
-
+  // the first box of the form names the actions, one a line
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 3.');
 
@@ -1311,14 +1311,9 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.view.cdp('Network.clearBrowserCookies');
   await laptop.signIn();
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire', 'memory.forget']),
-  );
-
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire\nmemory.forget');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 4.');
 

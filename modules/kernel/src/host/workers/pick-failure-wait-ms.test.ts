@@ -20,7 +20,7 @@ test.each([
 ])('it waits %s', (_name, failures, retryAfterMs, waitMs) => {
   const backOff = { first: 60_000, longest: 3_600_000 };
 
-  const busy = new SendRefusedError('busy', { canClear: true, retryAfterMs });
+  const busy = new SendRefusedError('busy', { changed: 'nothing', canClear: true, retryAfterMs });
 
   expect(pickFailureWaitMs(backOff, failures, busy)).toBe(waitMs);
 });

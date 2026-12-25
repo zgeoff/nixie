@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileRow } from './file-row.tsx';
+import { useFileMarks } from './use-file-marks.ts';
 
 const pageSize = 30;
 const firstPage: number | null = null;
@@ -15,7 +17,9 @@ const firstPage: number | null = null;
 // Every file nixie keeps, the last saved first.
 export function FilesPage(): ReactNode {
   const nixie = useNixieClient();
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
+
+  // the last forget on this page, whose file has left the list
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages'],
@@ -28,16 +32,21 @@ export function FilesPage(): ReactNode {
     getNextPageParam: (page) => page.next,
   });
 
-  const files = listed.data?.pages.flatMap((page) => page.files) ?? [];
+  const pages = listed.data?.pages.map((page) => page.files) ?? [];
+  const files = pages.flat();
+  const marks = useFileMarks(pages);
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Files</h1>
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
+      {forgotten?.mayLeaveQuotes === true ? (
+        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
+      ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {listed.isError ? (
         <p role="alert">
-          The files did not load. {describeCallError(listed.error)}{' '}
+          The files did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -54,7 +63,14 @@ export function FilesPage(): ReactNode {
       ) : null}
       <ul aria-label="Files" className={pageStyles.list}>
         {files.map((file) => (
-          <FileRow file={file} key={file.file} onForgotten={setMayLeaveQuotes} />
+          <FileRow
+            file={file}
+            key={file.file}
+            mark={marks.get(file.file) ?? null}
+            onForgotten={(mayLeaveQuotes) => {
+              setForgotten({ mayLeaveQuotes });
+            }}
+          />
         ))}
       </ul>
       {listed.hasNextPage ? (

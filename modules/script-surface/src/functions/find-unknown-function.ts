@@ -23,7 +23,7 @@ export function findUnknownFunction(
   const where = `uses nixie.${path} on line ${String(unknown.line)}`;
 
   if (clash !== undefined) {
-    return `${where}, which stands for ${clash.operations.join(' and ')}, so a script has neither. Use their own tools`;
+    return `${where}, which stands for ${clash.operations.join(' and ')}, so a script has neither. If you have their own tools, use those`;
   }
 
   const closest = pickClosest(path, known);

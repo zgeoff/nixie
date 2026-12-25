@@ -17,8 +17,11 @@ export async function readDeploymentSettings(
   const read = readNixieSettings({ ...env, ...file.given });
   const refused = read.kind === 'refused' ? read.lines : [];
   const lines = [...file.refusals, ...refused.map((line) => nameConfigKey(line, file.given))];
+  const unknownKeys = [...file.unknownKeys, ...read.unknownKeys];
 
-  return lines.length === 0 ? read : { kind: 'refused', lines, settings: read.settings };
+  return lines.length === 0
+    ? { kind: 'read', settings: read.settings, unknownKeys }
+    : { kind: 'refused', lines, settings: read.settings, unknownKeys };
 }
 
 async function readConfigFile(
@@ -26,7 +29,7 @@ async function readConfigFile(
   readText: MountedFiles['readText'],
 ): Promise<ConfigFile> {
   if (path === '') {
-    return { given: {}, refusals: [] };
+    return { given: {}, refusals: [], unknownKeys: [] };
   }
 
   let text: string;
@@ -39,6 +42,7 @@ async function readConfigFile(
       refusals: [
         `refused bad-config: nixie can't read ${path}, which NIXIE_CONFIG_PATH names; put the settings file there, and let nixie's user read it`,
       ],
+      unknownKeys: [],
     };
   }
 

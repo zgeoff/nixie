@@ -6,10 +6,9 @@
   [the browser lock](browser-lock.md), which owns the cover
 
 nixie's web client has two halves. The system half draws what every feature shares: questions,
-activity, limits, the lock and sign-in. Each feature's module draws the rest, such as the notebook.
-Today one file inside the client fixes which modules there are, a reload loses a message you haven't
-sent, and a forget can't say what it leaves behind. In this design each distribution lists its own
-pages, a module can add its lines to a forget, and an unsent message is still there after a reload.
+activity, the lock and sign-in. Each feature's module draws the rest, such as the notebook. Each
+distribution lists its own pages, a module can add its lines to a forget, and an unsent message is
+still there after a reload.
 
 ## Shape
 
@@ -25,21 +24,24 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                                    | v2                  | v1 test to carry across, or the reason for a change                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keeps an unsent message over a reload, with its pictures and when you wrote it                                  | kept                | `it keeps the images of an unsent message across a reload, and sends them with it`, `it keeps when you wrote an unsent message across a reload`                            |
-| Holds a message over 2 minutes old until you press Send                                                         | kept                | `it holds a message that passed 2 minutes old while its send waited, instead of retrying it`                                                                               |
-| Tries again by itself after no answer, with growing pauses, and at once when the page or the network comes back | kept, built in part | `it retries a send the API did not answer after growing pauses, and sends it once the API answers`, `it retries a waiting send at once when the browser comes back online` |
-| Leaves a refused message for you                                                                                | kept, built         | `it leaves a send the API refused for you to retry`                                                                                                                        |
-| Sends waiting messages one after another, in order                                                              | kept                | `it sends a stored message with images before one you send while its images load`                                                                                          |
-| Never sends a message that another tab discarded                                                                | kept                | `it never sends a message that another tab discarded while its send waited in the queue`, `it keeps the 500 newest discards, dropping the oldest first`                    |
-| Drops a message that was forgotten from its own storage                                                         | kept                | `it drops a forgotten message from memory and device storage`                                                                                                              |
-| Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept                | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
-| Lists what quotes a message before you forget it                                                                | kept                | The builder writes one for each module's lines                                                                                                                             |
-| Names the task or the message that a file came from                                                             | kept                | None found                                                                                                                                                                 |
-| Shows no recovery code unless the stored copy is the one it sent                                                | kept                | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
-| Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept                | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
-| Fixes its pages in one app                                                                                      | changed             | A second distribution would have to copy the client                                                                                                                        |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                                                    | v2            | v1 test, or the reason for a change                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keeps an unsent message over a reload, with its pictures and when you wrote it                                  | kept          | `it keeps the images of an unsent message across a reload, and sends them with it`, `it keeps when you wrote an unsent message across a reload`                            |
+| Holds a message over 2 minutes old until you press Send                                                         | kept          | `it holds a message that passed 2 minutes old while its send waited, instead of retrying it`                                                                               |
+| Tries again by itself after no answer, with growing pauses, and at once when the page or the network comes back | kept          | `it retries a send the API did not answer after growing pauses, and sends it once the API answers`, `it retries a waiting send at once when the browser comes back online` |
+| Leaves a refused message for you                                                                                | kept          | `it leaves a send the API refused for you to retry`                                                                                                                        |
+| Sends waiting messages one after another, in order                                                              | kept          | `it sends a stored message with images before one you send while its images load`                                                                                          |
+| Never sends a message that another tab discarded                                                                | kept          | `it never sends a message that another tab discarded while its send waited in the queue`, `it keeps the 500 newest discards, dropping the oldest first`                    |
+| Drops a message that was forgotten from its own storage                                                         | kept          | `it drops a forgotten message from memory and device storage`                                                                                                              |
+| Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept          | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
+| Lists what quotes a message before you forget it                                                                | built in part | v2 has a test for each module's lines. Files and the notebook give theirs, and no other module does                                                                        |
+| Names the task or the message that a file came from                                                             | kept          | None found                                                                                                                                                                 |
+| Shows no recovery code unless the stored copy is the one it sent                                                | kept          | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
+| Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept          | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
+| Fixes its pages in one app                                                                                      | changed       | A second distribution would have to copy the client                                                                                                                        |
 
 ## Contracts
 
@@ -53,7 +55,11 @@ startWeb({
 ```
 
 ```ts
-interface WebModule {
+// A module writes its feature's name, as in WebModule<'files'>. The type then refuses another
+// feature's name in the fields named here. erasingOperations, programOperations and each forget take
+// only its own names. needs, watches and subjects.types take core's too. A list of modules is of
+// WebModule<string>.
+interface WebModule<Feature extends string> {
   // …existing fields
 
   // Left out of the bar and the routes when the session holds none of them.
@@ -64,10 +70,13 @@ interface WebModule {
 
   // This module's own forget, for the subjects that its subjects.types names. Left out, the page
   // runs kernel.forget.
-  forgets?: (subject: SubjectRef) => ForgetCall;
+  forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
 
   // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>;
+  describeForget?: (
+    subject: SubjectRef,
+    read: ReadAct,
+  ) => Promise<ForgetDescription<Feature> | null>;
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
@@ -75,10 +84,32 @@ interface WebModule {
     file: ListedFile,
     read: ReadAct,
   ) => Promise<{ label: string; to?: string } | null>;
+
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  markFiles?: (files: readonly ListedFile[], read: ReadAct) => Promise<ReadonlyMap<string, string>>;
+
+  // The zone nixie is set to. One module at most. With none, a page uses the browser's.
+  readZone?: (read: ReadAct) => Promise<string>;
+
+  // The times that a card offers when you put it off. One module at most: rules, in the standard app.
+  // Until it answers, or with none, a card offers an hour, 18:00 and 08:00.
+  readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 }
 
-// Two more fields of a module, for the browser lock.
-interface WebModule {
+// Two more fields of a module, for what it adds to pages it doesn't own.
+interface WebModule<Feature extends string> {
+  // One line above every page, such as a backup that is late. It draws nothing when it has nothing to
+  // say.
+  Notice?: ComponentType;
+
+  // The notes to draw in the timeline of the thread on show, the conversation's or a task's. A module
+  // whose notes belong to one thread gives none for the others.
+  useTimelineNotes?: (threadID: string) => TimelineNotes;
+}
+
+// Two more, for the browser lock.
+interface WebModule<Feature extends string> {
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   describeLock?: (read: ReadAct) => Promise<string | null>;
@@ -89,7 +120,7 @@ interface WebModule {
 
 // Two more, for a module that keeps something only a passkey opens. In the standard app that is the
 // vault, which also brings the page "Locked secrets".
-interface WebModule {
+interface WebModule<Feature extends string> {
   // Which passkeys a press may offer, and the key to send beside its tap. One module at most.
   tapOpener?: TapOpener;
 
@@ -97,26 +128,49 @@ interface WebModule {
   readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 }
 
-interface ForgetDescription {
-  lines: readonly { sentence: string; items: readonly string[] }[]; // "1 memory quotes it, and stays:"
+interface ForgetDescription<Feature extends string> {
+  lines: readonly { sentence: string; items: readonly string[] }[]; // "2 notes quote it, and stay:"
 
   // The action to run in place of a plain forget, when what you forget was made together with more: the
-  // code run, for a file it sent. Only the module that owns the subject gives it.
-  forget?: ForgetCall;
+  // code run, for a file it sent. The page takes it from the module that owns the subject, or else from
+  // the one that owns madeWith. For an action, which no module owns, it takes it from any module.
+  forget?: ForgetCall<Feature>;
+
+  // What the subject was made with, from the module that owns the subject.
+  madeWith?: SubjectRef;
 }
 
 // One operation with its own input, so a wrong pair fails the type check.
-type ForgetCall = {
-  [Name in OperationName]: { operation: Name; input: InputOf<Name> };
-}[OperationName];
+type ForgetCall<Feature extends string> = {
+  [Name in OperationOf<Feature>]: { operation: Name; input: InputOf<Name> };
+}[OperationOf<Feature>];
 ```
 
 ### What a page shows
 
 ```ts
-// In the component that shows the thread. nixie counts you as watching it for as long as the component
-// is on the page and the page is on screen. A page without it shows no thread.
+// Inside the client, in the component that shows the thread. nixie counts you as watching it for as
+// long as the component is on the page and the page is on screen. A page without it shows no thread.
 useShownThread('conversation');
+```
+
+### Thumbnails
+
+```tsx
+// Loads once it is seen, and draws nothing for a file with no thumbnail. The files and images pages
+// use it.
+<Thumbnail fileID="fle_8d1c" alt="chart.png" />;
+
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // the bytes of the server's thumbnail
+```
+
+### The microphone
+
+```ts
+// Whether this browser lets the page listen. It follows what you change in the site's settings.
+const { access, request } = useMicrophoneAccess();
+// access: 'checking' | 'not-asked' | 'asking' | 'on' | 'blocked' | 'failed' | 'unavailable'
+request(); // on your press: the browser asks you, and the page lets go of the microphone at once
 ```
 
 ### Calls and their types
@@ -130,7 +184,7 @@ declare module '@heynixie/contract' {
   }
 }
 
-// One button. bed is the value that a query answered.
+// Inside the client. One button. bed is the value that a query answered.
 // When it changes, the next press is a new one.
 const press = usePress('garden.water', bed);
 const end = await press.run({ bed: bed.id });
@@ -150,6 +204,7 @@ type PressEnd<Name extends OperationName> =
   | { kind: 'tap-cancelled' }
   | { kind: 'tap-refused'; why: string } // the tap failed the check
   | { kind: 'no-passkey' } // you left the page that adds one
+  | { kind: 'lock-closed'; sentence: string } // this passkey can't open what the press needs
   | { kind: 'no-answer' }; // nixie may have done it. The next press sends the same ID
 ```
 
@@ -175,7 +230,7 @@ interface UnsentMessage {
   about: SubjectRef | null; // whose page you wrote it on, such as a task. null for the conversation
   sessionID: string; // the ID protects only the session that made it
   text: string;
-  spans: readonly PastedSpan[]; // comes with the composer that tells a paste from typing
+
   zone: string;
   writtenAtMs: number;
   files: readonly { name: string; mediaType: string; uploadedAs: string | null }[];
@@ -183,6 +238,7 @@ interface UnsentMessage {
 
 type UnsentState =
   | 'sending'
+  | 'sent' // nixie has it, and the page hasn't read it yet
   | 'waiting'
   | 'held'
   | 'refused'
@@ -195,15 +251,22 @@ type UnsentState =
 
 ### Pages
 
+- A module also says which events make its page read again, in `watches`. It names its operations
+  that erase your text for good, in `erasingOperations`, so a card about one says that older backups
+  keep the text. It names those that run a program, in `programOperations`, so a card shows the
+  program in a closed part.
+- A module can draw notes in a thread's timeline, with `useTimelineNotes`. Memory does, in the
+  conversation alone.
+
 - The system half imports no module, and a module imports no other module. A check reads the
   imports.
 - The web client is a package, and a distribution's web entry may import it. The contract package
   names no operation of any feature: its `Operations` interface is empty until a distribution, or
   the verify tool, fills it.
-- The questions, activity, limits, devices and lock pages belong to the system half, so a new
-  feature shows up in them with no page of its own.
+- The questions, activity and lock pages belong to the system half, so a new feature shows up in
+  them with no page of its own.
 - A module's page that the session can't use never shows, and its address says so.
-- A new open card shows above whatever page you are on, and closes when another device answers it.
+- An open card closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.
 - A page opens a feed when it comes on screen and closes it when hidden. While on screen it calls
   `live.show` once each feed has opened, on each change of thread and every 60 seconds.
@@ -221,13 +284,19 @@ type UnsentState =
   feature, and still offers the forget.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
-  owner. The page runs one action: the `forget` that its owner describes, or else the owner's
-  `forgets`, or else `kernel.forget`.
+  owner. The page runs one action: the `forget` that its owner describes, or else the one described
+  by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`. No module owns
+  an action, so for one the page takes the `forget` that any module describes, such as the code
+  module's for a code run. When two modules describe one, the page forgets nothing and says why.
 - The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
-- The files module owns every file, so it answers for a file that a code run wrote. It names the
-  code run's other files, and gives `code.forget` as the action.
-- A message that sent a file of a code run is forgotten alone. The confirmation says that the file
-  stays, and where to forget it with its code run.
+- The files module owns every file and names no feature. For a file that a code run wrote, it gives
+  the code run as `madeWith`. The code module then lists the code run's other files, and gives
+  `code.forget` as the action.
+- A message that sent a file of a code run is forgotten alone. The conversation's module says that
+  the file stays, and that you can forget it on the Files page.
+- When another feature's events change what a feature shows, the distribution's web entry adds a
+  module that holds only that watch. The list of tasks is read again on the events of `time` this
+  way.
 
 ### A press
 
@@ -346,39 +415,50 @@ The vault's module does all of this. The system half of the client knows nothing
 - **A press whose answer never came is lost on a reload.** The page shows what nixie holds, and you
   press again. Only messages are kept over a reload.
 
-## Build order
-
-1. Make the client a package, with `startWeb` and the generated `Operations`. Rename `runAct` to
-   `runOperation` and `buildActQuery` to `buildOperationQuery` as the client moves. `act` stays
-   where somebody is acting, as in `you.act` and `step.act`.
-2. Add `usePress` with taps, once the server takes a `clientActionID`.
-3. Add stored unsent messages, then one sender for all tabs.
-4. Add `describeForget`, `forgets` and `describeFile` with files as the first user.
-5. Add the vault's module, once the vault has locks.
-
-**Write these tests first:**
-
-- A post whose answer was lost, then a reload, posts once.
-- Two tabs open on one unsent message post it once.
-- A press refused for a tap is sent again under its first ID.
-
-## Done when
-
-- [ ] A second distribution shows its own three pages with no change to the client.
-- [ ] The same press sent twice at once acts once.
-- [ ] A post whose answer was lost, then a reload and a restart of nixie, posts once.
-- [ ] Two tabs open on one unsent message post it once, and a discard in one stops the other.
-- [ ] A message written with no network is there after a reload. After 2 minutes it waits for a
-      press.
-- [ ] Forgetting a file that a code run sent forgets the code run, after the page says so.
-- [ ] A card answered on one device closes on every other.
-- [ ] A message typed on a task's page, then a reload, goes to that task.
-- [ ] No recovery code shows when the stored copy differs from the one sent.
-- [ ] Each v1 test named above passes in its v2 form.
-
 ## Builder decides
 
 - The names of the browser's storage keys, and the layout of an unsent message.
+
+## Not built yet
+
+- **`AfterForget`.** It is to be an optional part of a module: one line under a forget that is done.
+  [Backups](../features/backups.md) needs it.
+- **A feature that uses `Notice`, `Thumbnail` or the microphone.** [Backups](../features/backups.md)
+  needs the first, [files](../features/files.md) and [images](../features/images.md) the second, and
+  [calls](../features/calls.md), [voice](../features/voice.md) and
+  [wall screens](../features/wall-screens.md) the third.
+- **The `forget` of an action.** The page takes a described `forget` only from the owner of the
+  subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
+- **`markFiles`.** [Files](../features/files.md) and [images](../features/images.md) need it.
+- **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
+  wait until you resume.
+- **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.
+  [Moments](../features/moments.md) and [tasks](../features/tasks.md) need it on a task's page.
+- **`describeThread`**, an optional field of a module. It gives the label and the link of a thread
+  that the module's feature owns. The [conversation](../features/conversation.md) and
+  [tasks](../features/tasks.md) need it.
+
+  ```ts
+  // { label: 'the task "Seed order"', to: '/tasks/6f1c' }, or null for a thread of another feature.
+  // atMs: the moment in the thread that the link opens at
+  describeThread?: (
+    asked: { threadID: string; atMs: number },
+    read: ReadAct,
+  ) => Promise<{ label: string; to: string } | null>;
+  ```
+
+- **A card above every page.** You find a new open card on the questions page, and the conversation
+  links to it with a count. Nothing brings it above the page you are on.
+- **A page for limits** in the system half. [Devices](../features/devices.md) is to add its own
+  pages.
+- **A module's lines about a forget,** for every feature but the conversation, files, code runs and
+  the notebook, such as memory and tasks.
+- **The spans of an unsent message.** The composer can't tell a paste from typing, so a message that
+  waits keeps no spans.
+- No feature makes phone calls, so nothing gives `describeLock` or `OnCover`.
+- **A box to write to a task on its page.** The page shows the task and takes no message.
+- No test answers a card on one device while another shows it on screen. One test covers a page that
+  was hidden meanwhile.
 
 ## Out of scope
 

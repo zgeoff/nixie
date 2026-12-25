@@ -9,14 +9,43 @@
             "type": "string"
           },
           "input": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {}
+            "$ref": "#/$defs/__schema0"
           }
         },
-        "required": ["operation", "input"]
+        "required": ["operation", "input"],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
       }
     ],
     "output": [
@@ -30,7 +59,9 @@
                 "type": "string",
                 "const": "done"
               },
-              "value": {}
+              "value": {
+                "$ref": "#/$defs/__schema0"
+              }
             },
             "required": ["kind", "value"],
             "additionalProperties": false
@@ -53,14 +84,50 @@
                 "type": "string",
                 "const": "refused"
               },
+              "reason": {
+                "type": "string"
+              },
               "detail": {
                 "type": "string"
               }
             },
-            "required": ["kind", "detail"],
+            "required": ["kind", "reason", "detail"],
             "additionalProperties": false
           }
-        ]
+        ],
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
       }
     ],
     "errors": {

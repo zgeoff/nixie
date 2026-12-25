@@ -1,4 +1,6 @@
+import type { UnknownKey } from '@heynixie/environment';
 import { isRecord } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import type { NixieEnv } from '../types.ts';
 import { CONFIG_SETTINGS } from './config-settings.ts';
 import type { ConfigSetting } from './config-settings.ts';
@@ -10,6 +12,9 @@ export interface ConfigFile {
 
   // One line for each refusal, with no value in it.
   readonly refusals: readonly string[];
+
+  // Each key that is no setting, sorted.
+  readonly unknownKeys: readonly UnknownKey[];
 }
 
 const SETTINGS: ReadonlyMap<string, ConfigSetting & { readonly name: string }> = new Map(
@@ -21,8 +26,10 @@ const SETTINGS: ReadonlyMap<string, ConfigSetting & { readonly name: string }> =
 
 const EXPECTED: Readonly<Record<ConfigSetting['shape'], string>> = {
   text: 'must be text, so put quotes around it',
+  integer: 'must be a number',
   number: 'must be a number',
   list: 'must be a list of texts',
+  mappings: 'must be a list of mappings',
 };
 
 // Reads the settings file into the variables that its keys stand for, so one schema checks a setting
@@ -34,32 +41,27 @@ export function parseConfigFile(text: string): ConfigFile {
     parsed = Bun.YAML.parse(text);
   } catch {
     // the parser's message can quote the file
-    return { given: {}, refusals: ['refused bad-config: the settings file is not valid YAML'] };
+    return buildRefusedFile('the settings file is not valid YAML');
   }
 
   // a file of comments alone
   if (parsed === null || parsed === undefined) {
-    return { given: {}, refusals: [] };
+    return { given: {}, refusals: [], unknownKeys: [] };
   }
 
   if (!isRecord(parsed)) {
-    return {
-      given: {},
-      refusals: ['refused bad-config: the settings file must hold keys, such as owner_zone: UTC'],
-    };
+    return buildRefusedFile('the settings file must hold keys, such as owner_zone: UTC');
   }
 
   const given: Record<string, string> = {};
   const refusals: string[] = [];
+  const unknownKeys: string[] = [];
 
   for (const [key, value] of Object.entries(parsed)) {
     const setting = SETTINGS.get(key);
 
     if (setting === undefined) {
-      refusals.push(
-        `refused unknown-setting: nixie reads no ${formatKey(key)} from the settings file`,
-      );
-
+      unknownKeys.push(key);
       continue;
     }
 
@@ -78,24 +80,24 @@ export function parseConfigFile(text: string): ConfigFile {
     given[setting.name] = written;
   }
 
-  return { given, refusals };
+  return { given, refusals, unknownKeys: unknownKeys.toSorted().map((key) => ({ key })) };
 }
 
-// A key can be anything that YAML takes, a pasted secret included, so only a plain one is printed.
-function formatKey(key: string): string {
-  return /^[a-z][a-z_]{0,40}$/iu.test(key) ? `setting named ${key}` : 'such setting';
+function buildRefusedFile(detail: string): ConfigFile {
+  return { given: {}, refusals: [`refused bad-config: ${detail}`], unknownKeys: [] };
 }
 
 function formatValue(value: unknown, shape: ConfigSetting['shape']): string | null {
-  if (shape === 'number') {
-    return typeof value === 'number' ? String(value) : null;
-  }
-
-  if (shape === 'text') {
-    return typeof value === 'string' ? value : null;
-  }
-
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-    ? value.join(',')
-    : null;
+  return match(shape)
+    .with('integer', 'number', () => (typeof value === 'number' ? String(value) : null))
+    .with('text', () => (typeof value === 'string' ? value : null))
+    .with('list', () =>
+      Array.isArray(value) && value.every((item) => typeof item === 'string')
+        ? value.join(',')
+        : null,
+    )
+    .with('mappings', () =>
+      Array.isArray(value) && value.every((item) => isRecord(item)) ? JSON.stringify(value) : null,
+    )
+    .exhaustive();
 }

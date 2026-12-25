@@ -5,7 +5,6 @@ export const ACTION_COMMANDS = [
   'pause',
   'resume',
   'recovery',
-  'task-list',
   'task-pause',
   'task-resume',
   'task-stop',
@@ -19,7 +18,6 @@ const OPERATIONS = {
   pause: 'kernel.pause',
   resume: 'kernel.resume',
   recovery: 'threads.read-restored',
-  'task-list': 'tasks.list',
   'task-pause': 'kernel.pause',
   'task-resume': 'kernel.resume',
   'task-stop': 'tasks.stop',
@@ -42,7 +40,7 @@ export function parseActionCommand(
 
   const [id, ...rest] = args;
 
-  if (!command.startsWith('task-') || command === 'task-list') {
+  if (!command.startsWith('task-')) {
     return args.length === 0 ? { operation, input: {} } : null;
   }
 

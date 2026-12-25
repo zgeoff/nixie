@@ -9,7 +9,13 @@ test('it reads the functions of a script, and replays it', async () => {
   const used = await process.readFunctions(code);
 
   const next = await process.replay(
-    { code, functions: ['garden.water'], startedAtMs: 0, zone: 'UTC', seed: 'peas' },
+    {
+      code,
+      functions: [{ operation: 'garden.water', area: 'garden', name: 'water' }],
+      startedAtMs: 0,
+      zone: 'UTC',
+      seed: 'peas',
+    },
     [],
     new AbortController().signal,
   );

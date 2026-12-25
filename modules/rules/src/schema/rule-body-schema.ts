@@ -1,8 +1,8 @@
-import { parseContact } from '@heynixie/kernel';
+import { field, parseContact } from '@heynixie/kernel';
 import type { Contact } from '@heynixie/kernel';
 import { z } from 'zod';
+import { NAME_MAX_CHARS } from '../constants.ts';
 
-const NAME_MAX_CHARS = 120;
 const NOTE_MAX_CHARS = 1000;
 
 const effectPatternSchema = z
@@ -70,9 +70,9 @@ const destinationSchema = z
       .string()
       .min(1)
       .refine((kind) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind), {
-        error: 'a kind of place is lowercase letters, digits and hyphens, such as email',
+        error: 'a kind of place is lowercase letters, digits and hyphens, such as address',
       })
-      .describe('The kind of place, such as email.'),
+      .describe('The kind of place, such as address for an email address, or host for a site.'),
     in: z
       .array(z.string().min(1))
       .min(1)
@@ -182,7 +182,7 @@ export const ruleBodySchema = z
     ruling: z.enum(['allow', 'ask', 'deny']),
     ...matchFields,
     except: listOf(exceptBlockSchema),
-    expiresAtMs: z.int().nonnegative().optional(),
+    expiresAtMs: field.time().optional().describe('When the rule ends. Leave it out for never.'),
     ...conditionFields,
   })
   .refine(noteRule.check, noteRule.params);

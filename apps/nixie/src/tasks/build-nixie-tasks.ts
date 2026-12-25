@@ -20,7 +20,8 @@ const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'skills.retire': 'skill',
   'skills.restore': 'skill',
   'rules.change': 'rule_change',
-  'rules.grant-task': 'rule_change',
+  'rules.grant': 'rule_change',
+  'rules.propose-mandate': 'rule_change',
 };
 
 // The tasks feature as the standard distribution wires it, on the model chosen for tasks.

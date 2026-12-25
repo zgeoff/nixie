@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
-import { changeInputSchema, createRules } from '@heynixie/rules';
+import { createRules, ruleChangeSchema } from '@heynixie/rules';
 import { z } from 'zod';
 import { applyV1RuleConversion } from './apply-v1-rule-conversion.ts';
 import type { RuleConversionSession } from './apply-v1-rule-conversion.ts';
@@ -30,6 +30,7 @@ async function setupTest() {
 
   const ruling = createRules({
     maxMandateHours: 24,
+    grants: null,
     readZone: () => Promise.resolve('UTC'),
     consent: {
       you: 'owner',
@@ -38,7 +39,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,
@@ -70,7 +71,7 @@ async function setupTest() {
 
   const session: RuleConversionSession = {
     act: async (role, _operation, input) => {
-      const change = changeInputSchema.parse(input);
+      const change = ruleChangeSchema.parse(input);
 
       const result =
         role === 'owner'

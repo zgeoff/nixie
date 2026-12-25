@@ -7,6 +7,14 @@ After a release, one read-only command tells you whether the nixie you run is we
 
 ## The whole feature in code
 
+```yaml
+# config.yaml, NEW: what nixie needs to know about this machine. An editor checks it as you type
+origin: https://nixie.example.com # the address your browser opens
+owner_zone: Europe/Lisbon
+impd_url: https://sandboxes.example.com # the sandbox host
+impd_token_path: /run/secrets/impd-token # a secret stays in a file of its own
+```
+
 ```sh
 # with deploy/compose/compose.yaml, which is NEW
 docker compose run --rm nixie install      # once: makes the store
@@ -41,8 +49,14 @@ and the assistant can do none of it.
 
 - **nixie serves the web client itself.** Compose publishes nixie's port, on the host's loopback
   unless you set `NIXIE_BIND`, and there is one server to start.
+- **The settings file is a flat list.** v1 groups its settings in `config.yaml`. In v2 each key is
+  the name of one setting, so every setting also works as a variable, which is how the image sets
+  its own defaults.
 - **Secrets are mounted files.** The files are the root key, the sandbox host's token, a first model
-  key and the tokens that may only read. You paste every other key in the app, and nixie seals it.
+  key, the tokens that may only read, and the key of the captcha solver, at
+  `captcha_solver_key_path`, which the [computer](computer.md#challenges) uses. Both recipes mount
+  each one that you give. You paste every other key in the app, and nixie seals it. With five files
+  left, nixie decrypts no SOPS file. With Compose, you decrypt yours before the start.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
   comes up as an empty nixie that looks well.
 - **The image names its own sandbox images.** v1 carried a list in the image and checked the
@@ -50,15 +64,25 @@ and the assistant can do none of it.
   defaults inside the image, so the images match the release and there is nothing to check.
 - **The model gateway and the Git sync of definitions go.** nixie holds each provider's key, and
   keeps rules, skills and prompts itself.
-- **An older release refuses a store that a newer one upgraded.** The copy from before the upgrade
-  is the way back, so no release has to read the next one's data. The cost is that you lose what was
-  written since the upgrade, where v1 could often go back and keep it.
+- **nixie reads its address from `origin` alone.** v1 takes it from the headers of the proxy that it
+  ships. v2 has one server and ships no proxy.
+- **Fewer commands run on the host.** The commands for rules, cards and mandates stay, all but the
+  two about conflicts between files. Every command runs as an action, so the rules judge it.
+- **An older release refuses a store that a newer one upgraded.** The store records the version of
+  each stored shape, and a release opens only the shapes that it knows. The copy from before the
+  upgrade is the way back, so no release has to read the next one's data. The cost is that you lose
+  what was written since the upgrade, where v1 could often go back and keep it.
 - **The plain Kubernetes files and the upgrade guide go.** The component covers Kubernetes, and the
   release notes say what an upgrade does.
-- **`nixie reset` goes.** "Start fresh" in the [conversation](conversation.md) covers a clean start.
-  To erase everything, delete the data folder and install again.
+- **`nixie reset` goes, all but `nixie reset --only memories`,** which
+  [memory](memory.md#the-commands-on-the-host) has. "Start fresh" in the
+  [conversation](conversation.md) covers a clean start. To erase everything, delete the data folder
+  and install again.
 
-Everything else stays as in v1. A builder could overlook these seven:
+Everything else stays as in v1. A builder could overlook these eight:
+
+- A setting that nixie doesn't know never stops the start. nixie logs a warning with its name and
+  starts without it. A value that it can't read stops the start.
 
 - A tag never moves to another digest, and the sandbox images get their tags before nixie's, so a
   release never names an image that is missing.
@@ -78,67 +102,79 @@ Everything else stays as in v1. A builder could overlook these seven:
 - **The component's aliases for a stack that declared nixie by hand.** v2 starts with a new store,
   so no resource has to keep its old name.
 
-## Choices only you can make
-
-- **Do the settings of a deployment live in one file, or in about 30 variables?** v1 has one file,
-  `config.yaml`, with a schema that an editor can check. v2 as built reads variables. My pick is one
-  small file with a schema, for only what describes the machine, because it keeps the settings
-  together with your comments, and you can check it before you deploy.
-  - The file needs a loader in nixie and a mount in both recipes. This page shows it: `config.yaml`
-    in the Compose folder, and one that the Pulumi component writes from its `settings`.
-  - Variables need nothing more, and nixie still reads each one. They cost you one long flat list.
-    To choose them, put `nixie.env` back in place of the file.
-  - Either way, you connect a mailbox or a tool server only in the app.
-- **Which host commands come back?** v1 has a command on the host for nearly everything. My pick is
-  `pause`, `resume`, `recovery` and the `task-` commands, because you may need them when no browser
-  can sign in. They join the ones for sessions, passkeys, places and spending, which the pages of
-  those features keep. The commands for rules, cards and mandates stay out, and the app does that
-  work.
-- **Should nixie decrypt a SOPS file itself?** v1 does. My pick is no, because four files are left,
-  and Pulumi and SOPS each write them without nixie's help. The cost is a decrypt step of your own
-  with Compose.
-
 ## The detail
 
 ### Where a setting lives
 
 One rule holds for every feature:
 
-| What it is                                  | Where it lives                                  | Example                            |
-| ------------------------------------------- | ----------------------------------------------- | ---------------------------------- |
-| something you would change while nixie runs | on a page in the app                            | a task's budget                    |
-| something that describes the machine        | in the deployment's settings                    | the address of the sandbox host    |
-| a number that tunes how a feature works     | in the app's code, as an option with v1's value | the shortest gap between reminders |
+| What it is                                  | Where it lives                                  | Example                               |
+| ------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| something you would change while nixie runs | on a page in the app                            | a task's budget                       |
+| something that describes the machine        | in the deployment's settings                    | the address of the sandbox host       |
+| a number that v1's `config.yaml` sets       | in the deployment's settings, with v1's default | the shortest gap between reminders    |
+| any other number that tunes a feature       | in the feature's code                           | how often nixie tries a request again |
 
 ### Images and settings
 
-| Image          | Holds                                           | Built today |
-| -------------- | ----------------------------------------------- | ----------- |
-| `nixie`        | the server, the web client and the search model | yes         |
-| `nixie-code`   | the sandbox that the model's code runs in       | yes         |
-| `nixie-backup` | the backup job and restic, at a pinned checksum | no          |
+| Image            | Holds                                           | Built today |
+| ---------------- | ----------------------------------------------- | ----------- |
+| `nixie`          | the server, the web client and the search model | yes         |
+| `nixie-code`     | the sandbox that the model's code runs in       | yes         |
+| `nixie-computer` | the one lasting desktop, with its browser       | no          |
+| `nixie-backup`   | the backup job and restic, at a pinned checksum | no          |
 
 - `NIXIE_MODEL_IMAGE` defaults to the Bun image that nixie's own image is built on, by digest,
   because the model's guest needs only Bun. `NIXIE_CODE_IMAGE` defaults to the release's
   `nixie-code`.
 - Today nixie refuses `NIXIE_CODE_IMAGE` when the sandbox host's settings are unset. That refusal
-  goes, because the image always sets it. With no `NIXIE_IMPD_URL`, nixie runs with no model.
+  goes, because the image always sets it. With no `NIXIE_IMPD_URL`, nixie runs with no model,
+  because the model works only inside a sandbox.
 - `NIXIE_CONFIG_PATH` names the settings file, a YAML mapping, and both recipes set it. Each key is
-  a setting's name in lower case without `NIXIE_`, so `owner_zone` is `NIXIE_OWNER_ZONE`. A key wins
-  over the variable, because the image and the recipes set their defaults as variables. A setting
+  a setting's name in lower case without `NIXIE_`, so `owner_zone` is `NIXIE_OWNER_ZONE`. A setting
   that takes several values takes a list.
-- nixie refuses a settings file that is missing, that isn't a mapping, or that holds a key it
-  doesn't know or a value it can't read. It names the setting, and never prints the value.
+- Every setting also works as a variable, which the image and the recipes use for their defaults. A
+  key in the file wins over the variable. You write only the file.
+- nixie refuses a settings file that is missing, that isn't a mapping, or that holds a value it
+  can't read. It names the setting, and never prints the value.
 - `config.schema.json` describes the file for your editor. A release attaches it, and compares it
   with the last release's to list each setting that came or went.
-- nixie refuses to start on a `NIXIE_` name that it doesn't know, and names it.
+- nixie logs a warning for each key of the file and each `NIXIE_` name that it doesn't know, and
+  starts without it.
 - The backup image sets `NIXIE_BACKUP_DIR=/backup` and `NIXIE_FILES_DIR=/files`, where both recipes
-  mount the two folders. The job refuses a `NIXIE_` name that it doesn't know, too.
+  mount the two folders. The job warns of a `NIXIE_` name that it doesn't know, too.
 - A setting you give wins over the default, so the sandbox images can come from your own registry.
-- Each feature that needs another sandbox image, such as the computer, adds its default the same
-  way.
+- Each feature that needs another sandbox image adds its default the same way. The computer has
+  `NIXIE_COMPUTER_IMAGE`, for the `nixie-computer` image.
+- A setting that holds several named values, such as `mcp_tool_overrides`, takes a mapping.
 - Each service but `setup` runs as user 10001 on a read-only root, with no capabilities and no new
   privileges. Besides its mounts, it writes only to a small tmpfs at `/tmp`.
+
+These settings belong to the features, with v1's defaults. The page of each one says what it means:
+
+| Page                                            | Settings, with their defaults                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Tasks](tasks.md)                               | `tasks_messaging_hop_limit` (20), `tasks_runners` (3)                                                                                                               |
+| [Reminders](reminders.md)                       | `reminders_min_gap_minutes` (15)                                                                                                                                    |
+| [Spending](spending.md)                         | `display_currency` (none), `rates_url`                                                                                                                              |
+| [Wallet](wallet.md)                             | `wallet_conversion_margin` (0.03)                                                                                                                                   |
+| [Devices](devices.md)                           | `passkey_window_minutes` (10)                                                                                                                                       |
+| [Rules](rules.md#settings)                      | the 11 of `proposed_rules_`, `mandates_` and `approvals_`, listed there                                                                                             |
+| [Models](models.md#the-settings-file)           | the 4 of `compaction_`, the 4 of `request_copies` and `home_models`, listed there, and `model_calls_per_turn` (100), `unanswered_requests` (3), `key_warn_days` (3) |
+| [Notifications](notifications.md)               | `notice_presence_seconds` (120), `notice_batch_seconds` (30)                                                                                                        |
+| [Computer](computer.md)                         | `computer_locale` (none), `computer_idle_hand_back_minutes` (30), `computer_handover_expiry_minutes` (60), and the 2 of the captcha solver                          |
+| [Mail](mail.md)                                 | `mail_host_poll_interval` (30s), `mail_session_url`, `wake_rules_window` (15m), `wake_rules_reply_expiry` (7d)                                                      |
+| [Texts](texts.md)                               | `texts_poll_interval` (20s), `texts_provider_url`                                                                                                                   |
+| [Google](google.md)                             | `google_gmail_poll_interval` (2m), `google_break_notice` (2d)                                                                                                       |
+| [MCP servers](mcp.md)                           | `mcp_listing_timeout_seconds` (10), `mcp_result_text_chars` (100000), `mcp_tool_overrides` (none)                                                                   |
+| [Web search and fetch](web-search-and-fetch.md) | the 13 of `web_fetch_` and the 3 of `search_`, listed there                                                                                                         |
+| [Coding](coding.md)                             | `coding_tool_wait_ms` (5000), `coding_wake_started`, `coding_wake_joined`                                                                                           |
+| [Memory](memory.md)                             | the 7 of `memory_`, listed there                                                                                                                                    |
+| [Wall screens](wall-screens.md)                 | `screens_package_registry` (`https://registry.npmjs.org`)                                                                                                           |
+| [Vault](vault.md)                               | `vault_pending_notice_after` (7d), `vault_dumps_kept` (50)                                                                                                          |
+| [Projects](projects.md)                         | `projects_project_bytes` (268435456), `projects_total_bytes` (4294967296)                                                                                           |
+| [Outages](#when-something-goes-wrong)           | `outage_notice_minutes` (10)                                                                                                                                        |
+| [Notebook](notebook.md)                         | `notebook_max_notes` (250), `notebook_note_chars` (50000)                                                                                                           |
 
 ### Compose
 
@@ -158,6 +194,7 @@ services:
       NIXIE_LISTEN: 0.0.0.0 # inside the container; refused without an origin
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
+      NIXIE_REQUEST_COPIES_DIR: /data/request-copies # no backup takes it
     ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
     volumes:
       - data:/data
@@ -174,11 +211,10 @@ services:
     volumes:
       - { type: volume, source: data, target: /backup, volume: { subpath: backup } }
       - { type: volume, source: data, target: /files, read_only: true, volume: { subpath: files } }
-      - restore:/restore # nixie mounts it too, so it can restore what the job fetches here
 ```
 
-- The folder holds `compose.yaml`, `.env`, `config.yaml`, `backup.env` and `secrets/`. You never
-  edit `compose.yaml`, so an upgrade replaces it whole.
+- The folder holds `compose.yaml`, `.env`, `config.yaml`, `backup.env` and `secrets/`. You copy the
+  folder from the repository, as in v1, and set the images to a release's digests.
 - `config.yaml` holds nixie's own settings, and comes with `origin: http://localhost:8080`. After
   you change it or a secret, run `docker compose up --detach --force-recreate --wait`, because
   Compose doesn't see a change inside either. `.env` holds the two that only Compose reads:
@@ -189,15 +225,12 @@ services:
   host.
 - The backup job mounts two folders inside the data volume, and Docker refuses to mount one that is
   missing. So `setup` makes both, side by side, because nixie refuses one inside the other.
-- A backup that you fetch lands in a volume of its own, `restore`, because the fetch refuses a
-  folder inside either of the two it ships. Run
-  `docker compose run --rm backup fetch --to /restore/newest`, stop both services, then run
-  `docker compose run --rm nixie restore --from /restore/newest --yes`. Once nixie runs on the
-  restored store, delete the fetched copy with
-  `docker compose run --rm --no-deps --entrypoint rm nixie -r /restore/newest`. It holds its keys
-  beside its data, so something you forget later could still be read from it. The folder's name is
-  always `newest`, so no command here can lose its name and delete the whole volume, and the next
-  fetch refuses until the last copy is gone.
+- You restore as in v1. Stop both services and make a volume for the copy, owned by user 10001.
+  Fetch into `/restore/pair` with `docker run` on the backup image, given `backup.env` and that
+  volume alone. Then run
+  `docker compose run --rm --no-deps -v <restore_volume>:/restore nixie restore --from /restore/pair --yes`.
+  Once nixie runs on the restored store, remove the volume, because it holds the keys beside the
+  data.
 - `setup` runs beside a nixie that is up, such as when you change a secret. So it changes a folder
   only when nixie's user doesn't own it yet, and replaces each secret in one rename.
 - `nixie install` refuses when a store is already there, and changes nothing.
@@ -209,20 +242,35 @@ services:
 
 ### The host commands
 
-| Command                                               | What it does                                                    |
-| ----------------------------------------------------- | --------------------------------------------------------------- |
-| `nixie pause`, `nixie resume`                         | Holds everything nixie would start, and lets it go on           |
-| `nixie recovery`                                      | Prints what the last restore cut                                |
-| `nixie task-list`                                     | Prints each open task with its ID, which the next commands take |
-| `nixie task-pause <id>`, `nixie task-resume <id>`     | Holds one task, and lets it go on                               |
-| `nixie task-stop <id>`                                | Ends one task for good                                          |
-| `nixie task-raise <id> [--turns <n>] [--dollars <n>]` | Lets a task that is held at a limit go on, up to the new one    |
+| Command                                                                     | What it does                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `nixie pause`, `nixie resume`                                               | Holds everything nixie would start, and lets it go on        |
+| `nixie recovery`                                                            | Prints what the last restore cut                             |
+| `nixie task-pause <id>`, `nixie task-resume <id>`                           | Holds one task, and lets it go on                            |
+| `nixie task-interrupt <id>`                                                 | Ends the turn that the task works on now                     |
+| `nixie task-stop <id>`                                                      | Ends one task for good                                       |
+| `nixie task-raise <id> [--turns <n>] [--dollars <n>]`                       | Lets a task that is held at a limit go on, up to the new one |
+| `nixie rules list`, `nixie mandates list`, `nixie mandates end`             | Lists the rules, lists the mandates, and ends one            |
+| `nixie proposals list`, `nixie proposals approve`, `nixie proposals reject` | Lists the waiting cards, and answers one                     |
+
+These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devices.md),
+[memory](memory.md#the-commands-on-the-host) and [spending](spending.md).
 
 - Each runs the operation that the app's button runs, as the host's own actor, so the rules judge it
-  and the activity shows it. One generic rule allows a stop and a raise from the host.
-- The host socket takes the operation's name, and refuses any that isn't behind one of these.
-- v1's `task-restart`, `task-close` and `task-interrupt` stay out, because v2 has no operation for
-  them.
+  and the activity shows it. One starter rule, `allow-host-tasks`, allows an interrupt, a stop and a
+  raise from the host.
+- `nixie task-interrupt` reads the task with `tasks.read` for the thread that works now, and ends
+  the turn there. Each task run of a one-off has a thread of its own, so the task's ID alone doesn't
+  name it.
+- The capabilities table and `HOST_ACTIONS` (NEW) name what the host may call for these commands:
+  `kernel.pause`, `kernel.resume`, `threads.read-restored`, `agent.interrupt`, `tasks.read`,
+  `tasks.stop` and `tasks.raise-limits`. All seven are NEW for the host.
+  [Rules](rules.md#the-hosts-commands) lists the operations of its own commands.
+- The host socket takes the operation's name, and refuses any that `HOST_ACTIONS` doesn't hold. A
+  command of another feature, such as [spending](spending.md), uses the same call, so the socket
+  needs no new one.
+- v1's `task-restart` and `task-close` stay out, because v2 has no operation for them.
+  [Tasks](tasks.md) says why.
 
 ### The Pulumi component
 
@@ -237,15 +285,13 @@ services:
 - When you stop an update that waits for a release that can't start, put the old image back with
   `pulumi up --refresh`. Pulumi otherwise finds nothing to change, because it never recorded what
   the stopped update did.
-- The component refuses a root key that isn't 32 bytes, and a setting that it sets itself, before it
-  makes anything.
-- The pod sets `enableServiceLinks: false`. Kubernetes otherwise adds variables such as
-  `NIXIE_SERVICE_HOST`, and nixie refuses names it doesn't know. The pod mounts no service account
-  token.
+- The pod sets `enableServiceLinks: false`. Kubernetes otherwise adds a `NIXIE_PORT` of its own,
+  which nixie can't read. The pod mounts no service account token.
 - The startup and liveness probes ask `/health/live`, and the readiness probe `/health/ready`. A
   long upgrade is live and not ready, so nothing restarts nixie in the middle of one.
 - The pod gets 60 seconds to stop. nixie waits 30 for the steps under way to commit. A rollout may
   take 30 minutes, because the first start waits for the sandbox host to pull its images.
+- The pod sets the same folders as Compose does, `NIXIE_REQUEST_COPIES_DIR` too.
 - Each secret and the settings get a generated name, so a change restarts the pod.
 - `backup` also takes `image`, `pullSecret`, `schedule`, `timeZone` and `script`, as in v1. A
   `script` runs on the whole data volume, in place of the image's job. `createNixie` also takes
@@ -257,18 +303,16 @@ services:
 
 1. release-please keeps one release pull request open. The release job merges it by itself once its
    checks pass, and that starts the release.
-2. The images job builds all three images from that commit, by digest, puts the sandbox images'
-   digests into nixie's, and attests each one.
+2. The images job builds every image from that commit, by digest, puts the sandbox images' digests
+   into nixie's, and attests each one.
 3. The recipe job starts the Compose recipe on those digests. It installs, signs a browser in with a
    code, ships a backup to a folder, and restarts. It also checks that nixie's container holds none
    of the backup's passwords.
-4. The release job tags the code image, then the backup image, then nixie's. It refuses a tag that
-   already names another digest, and checks that each image can be pulled with no sign-in.
+4. The release job tags the sandbox images, then the backup image, then nixie's. It refuses a tag
+   that already names another digest, and checks that each image can be pulled with no sign-in.
 5. The same job publishes the Pulumi component and the API contract to npm, then writes the release
    notes. They list each image with its digest, each new migration, and each setting that came or
-   went. It uploads `config.schema.json`, the Compose folder on the release's images, its
-   `compose.yaml` alone for an upgrade, and `release.json` last, which gives a script the same
-   facts.
+   went. It uploads `config.schema.json`, then `release.json`, which gives a script the same facts.
 
 A step that fails can start again, because each one finds what it already did. No release waits for
 you. CI has no real sandbox host, so a change to the sandboxes has its
@@ -276,15 +320,15 @@ you. CI has no real sandbox host, so a change to the sandboxes has its
 
 ### The prod target
 
-| Command             | What it reads                                                         | When it passes                                    |
-| ------------------- | --------------------------------------------------------------------- | ------------------------------------------------- |
-| `doctor`, version   | the pod's image, and the image that the StatefulSet asks for          | They match, and match `NIXIE_PROD_VERSION` if set |
-| `doctor`, health    | `/health/ready`, and the log's lines about each part                  | The word is `ready`                               |
-| `doctor`, errors    | the log's lines at `error`, from the last hour or since a later start | There are none                                    |
-| `prod health`       | the same word, and each part that is down with its reason             | The word is `ready`                               |
-| `prod conversation` | `conversation.read`                                                   | nixie answers. It prints a count and no text      |
-| `prod mail`         | the mailbox's read, once the mail feature lands                       | nixie answers. It prints no mail                  |
-| `prod tasks`        | `tasks.list`                                                          | nixie answers. It prints a count and no text      |
+| Command             | What it reads                                                                                      | When it passes                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `doctor`, version   | the pod's image, and the image that the StatefulSet asks for                                       | They match, and match `NIXIE_PROD_VERSION` if set          |
+| `doctor`, health    | `/health/ready`, and the log's lines about each part                                               | The word is `ready`                                        |
+| `doctor`, errors    | the log's lines at `error`, from the last hour or since a later start                              | There are none                                             |
+| `prod health`       | the same word, and each part that is down with its reason                                          | The word is `ready`                                        |
+| `prod conversation` | `conversation.read`                                                                                | nixie answers. It prints a count and no text               |
+| `prod mail`         | the mailbox's lines in the log since the check mail went, as in v1. It comes with the mail feature | The mailbox is read, and no read failed. It prints no mail |
+| `prod tasks`        | `tasks.list`                                                                                       | nixie answers. It prints a count and no text               |
 
 - The check takes each part from its last `health.part_unready` or `health.part_ready` line since
   nixie started.
@@ -305,9 +349,10 @@ you. CI has no real sandbox host, so a change to the sandboxes has its
 - **A release starts well, and turns out bad.** The copy from before the upgrade is still there, in
   `/data/nixie.db.schema-<n>`, and loses its own keys at the first good start. Stop nixie, restore
   that copy beside the store that is in place, which lends its keys, then start the old release. You
-  lose everything since the upgrade. nixie starts paused, and you sign in again.
-- **The host restarts.** nixie starts by itself. When it was off for more than 10 minutes and
-  something came due meanwhile, it tells the assistant.
+  lose everything since the upgrade. nixie starts paused.
+- **The host restarts.** nixie starts by itself. When it was off for longer than
+  `outage_notice_minutes`, 10 unless you change it, and something came due meanwhile, it tells the
+  assistant.
 - **You upgrade while nixie is paused.** It stays paused.
 
 ## How it's built
@@ -321,11 +366,17 @@ built. These steps are left:
    place of `NIXIE_BACKUP_STAGING_DIR`. Add the job's `loop` and `NIXIE_BACKUP_POLL_SECONDS` with
    it, as the [backups](backups.md) feature describes them, because the Compose recipe runs the
    loop.
-3. Add `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
+3. Add the settings file: `NIXIE_CONFIG_PATH`, its loader and `config.schema.json`. Have nixie and
+   the backup job log a setting that they don't know, where today `readSettings` refuses it and the
+   start ends. Read `outage_notice_minutes` in place of the fixed 10 minutes. Then add
+   `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
 4. Add `deploy/pulumi-k8s`, tested on Pulumi's mocks as in v1.
 5. Add the release jobs, with v1's `scripts/release/` and its `attest-image` action, and the setup
    guides for Compose and Kubernetes.
 6. Add the `prod` target to `bun verify`, with its reference page.
+7. Replace the fixed commands of the host socket, in `adapters/local-server`, with one call that
+   takes an operation's name. Then add the host's grants, `HOST_ACTIONS`, `allow-host-tasks` and the
+   commands for the pause and for tasks. The commands of another feature join with that feature.
 
 Port these v1 tests:
 

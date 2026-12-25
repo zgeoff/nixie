@@ -1,9 +1,9 @@
 import type {
-  ActAnswer,
   BackupAnswer,
   ExportAnswer,
   HealthAnswer,
   HostAction,
+  HostActionAnswer,
   OperatorCode,
   StageBackupAnswer,
 } from '@heynixie/contract/host';
@@ -43,9 +43,7 @@ export interface HostCommands {
   readonly backup?: (folder: string) => Promise<BackupAnswer>;
   readonly stageBackup?: () => Promise<StageBackupAnswer>;
   readonly exportLog?: (path: string) => Promise<ExportAnswer>;
-
-  // Null for an operation that no host command runs, which answers UNSUPPORTED too.
-  readonly act?: (action: HostAction) => Promise<ActAnswer | null>;
+  readonly act?: (action: HostAction) => Promise<HostActionAnswer>;
 }
 
 // The parts of a host that runs.

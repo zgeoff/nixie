@@ -1,4 +1,5 @@
 import { readSettings } from '@heynixie/environment';
+import type { UnknownKey } from '@heynixie/environment';
 import type { Retention } from '../types.ts';
 import { jobEnvSchema } from './job-env-schema.ts';
 
@@ -14,20 +15,24 @@ export interface JobSettings {
 
   // The folder of nixie's files, or null when they live in the store.
   readonly filesDir: string | null;
-
-  // How long a loop waits between two looks.
-  readonly pollMs: number;
   readonly resticPath: string;
   readonly data: RepositorySettings;
   readonly keys: RepositorySettings;
   readonly retention: Retention;
+
+  // How long the loop waits between two passes.
+  readonly pollMs: number;
 
   // The environment that the storage's own client reads, such as its credentials.
   readonly storageEnv: Readonly<Record<string, string>>;
 }
 
 export type JobSettingsRead =
-  | { readonly kind: 'read'; readonly settings: JobSettings }
+  | {
+      readonly kind: 'read';
+      readonly settings: JobSettings;
+      readonly unknownKeys: readonly UnknownKey[];
+    }
 
   // One line for each setting refused, ready to print. No line holds a value.
   | { readonly kind: 'refused'; readonly lines: readonly string[] };
@@ -75,7 +80,6 @@ export function readJobSettings(
     settings: {
       backupDir: given.NIXIE_BACKUP_DIR ?? null,
       filesDir: given.NIXIE_FILES_DIR ?? null,
-      pollMs: given.NIXIE_BACKUP_POLL_SECONDS * 1000,
       resticPath: given.NIXIE_BACKUP_RESTIC,
       data,
       keys,
@@ -85,8 +89,10 @@ export function readJobSettings(
         weekly: given.NIXIE_BACKUP_KEEP_WEEKLY,
         monthly: given.NIXIE_BACKUP_KEEP_MONTHLY,
       },
+      pollMs: given.NIXIE_BACKUP_POLL_SECONDS,
       storageEnv: pickStorageEnv(env),
     },
+    unknownKeys: read.unknownKeys,
   };
 }
 
