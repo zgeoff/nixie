@@ -115,6 +115,8 @@ export const TOOL_WORDING = {
       'notebook.find': 'For your own longer thinking, use notebook_find.',
       'notebook.read':
         'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
+      'moments.read':
+        'An item shows up to 25 moments that link to it in linkedMoments. When the reason behind a fact matters, open one with moments_read.',
     },
   },
   'moments.keep': {

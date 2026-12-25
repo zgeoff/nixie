@@ -17,6 +17,9 @@ export const MAX_QUERY_LENGTH = 500;
 export const DEFAULT_FIND_LIMIT = 10;
 export const MAX_FIND_LIMIT = 50;
 
+// The most moments that an item shows as linked to it.
+export const LINKS_SHOWN = 25;
+
 // The most bytes a page of a moment holds as JSON.
 export const MOMENT_PAGE_BYTES = 20_000;
 

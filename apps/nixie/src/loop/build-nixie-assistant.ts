@@ -32,6 +32,7 @@ import type {
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
+import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
@@ -276,6 +277,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     describeRecord,
     readLinksTo: keeping.readLinksTo,
+    readMomentsOf: (wired, action, items): ReturnType<ReadMomentsOf> =>
+      momentKeeping.readLinksTo(wired, action, items),
     settings: parts.memory ?? {},
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),

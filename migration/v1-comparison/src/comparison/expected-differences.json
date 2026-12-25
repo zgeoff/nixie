@@ -571,7 +571,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_recall",
-          "digest": "bf578f1238d3",
+          "digest": "3f8a4074a3d0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1658,7 +1658,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_recall",
-          "digest": "bf578f1238d3",
+          "digest": "3f8a4074a3d0",
           "steps": [6]
         },
         {

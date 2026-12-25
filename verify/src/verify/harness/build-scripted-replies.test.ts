@@ -613,7 +613,7 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
         limit: 3,
       },
     },
-    { name: 'tool_search', input: { query: 'moments_keep', limit: 1 } },
+    { name: 'tool_search', input: { query: 'moments_keep' } },
     { name: 'moments_keep', input: { first: 'msg_a1', last: 'msg_c3', title: 'The first frost' } },
     'Kept.',
   ]);

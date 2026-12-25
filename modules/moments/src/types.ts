@@ -1,5 +1,12 @@
 import type { AgentReads, ThreadToolUse } from '@heynixie/agent';
-import type { ActionOrigin, FeatureKit, SubjectID, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  FeatureKit,
+  SubjectID,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
 import type { Message, ReadRecord, Threads } from '@heynixie/threads';
 import type { VersionsTables } from '@heynixie/versions';
@@ -62,11 +69,18 @@ interface LinkedItems {
   };
 }
 
-// An active moment that links to an item. title is null when the moment can't be read.
-export interface LinkingMoment {
-  readonly momentID: MomentID;
-  readonly title: string | null;
+export interface LinkingMoments {
+  // The first of them. title is null when the moment can't be read.
+  readonly moments: readonly { readonly momentID: MomentID; readonly title: string | null }[];
+
+  // How many active moments link to the item.
+  readonly total: number;
 }
+
+export type ReadLinksTo = WiredReadPort<
+  [action: ActionOrigin, items: readonly SubjectRef[]],
+  ReadonlyMap<string, LinkingMoments>
+>;
 
 export interface MomentOptions {
   readonly conversationThreadID: string;

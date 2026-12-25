@@ -2,6 +2,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { MemoryOptions } from '@heynixie/memory';
+import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import type { ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
@@ -19,6 +20,7 @@ export interface NixieMemoryNeeds
     OwnTurnReads {
   readonly readRecord: ThreadsService['readRecord'];
   readonly readLinksTo: ReadLinksTo;
+  readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
 
   // Whether the task on a thread was given notes about the assistant itself.
@@ -47,6 +49,22 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
               note: { type: 'notebook.note', id: link.noteID },
               item: link.item,
               type: link.type,
+            })),
+          },
+        ]),
+      );
+    },
+    readMomentsOf: async (wired, action, items) => {
+      const linking = await needs.readMomentsOf(wired, action, items);
+
+      return new Map(
+        [...linking].map(([itemID, linked]) => [
+          itemID,
+          {
+            ...linked,
+            moments: linked.moments.map((link) => ({
+              moment: { type: 'moments.moment', id: link.momentID },
+              title: link.title,
             })),
           },
         ]),

@@ -96,8 +96,12 @@ export function createMoments(options: MomentOptions) {
     // "Moments kept this week: 3 (2 by you, 1 by another of your tasks). 1 is waiting for a reflection."
     readWeekLine: kit.readPort((tx) => readWeekLine(tx)),
 
-    // The active moments linked to each item, for a feature that shows them.
-    readLinksTo: kit.readPort((tx, items: readonly SubjectRef[]) => readLinksTo(tx, items)),
+    // The active moments linked to each item, for a feature that shows them. For each item with any:
+    // { moments: { momentID, title }[], total }. It is empty for an action that may not use
+    // moments.read.
+    readLinksTo: kit.readPort((tx, action: ActionOrigin, items: readonly SubjectRef[]) =>
+      readLinksTo(tx, action, items),
+    ),
   };
 }
 ```
@@ -291,6 +295,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - A copied `memory_recall` keeps the IDs and versions of what it returned, as v1's does, and none of
   the words. When you open the page or export the moment, each memory that is still there gets its
   text of now, as `textNow`. The assistant gets the IDs, which it can pass to `memory_recall`.
+- `memory.recall` takes `readLinksTo`, so a recalled fact shows up to 25 moments that link to it,
+  the oldest first, and how many there are. A forget of the moment takes its title out of each
+  answer that showed it.
 - `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
@@ -333,9 +340,10 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   still keep, with "Back to the moments".
 - The module's `describeForget` adds to the forget of a message or an action, from
   `moments.list-holding`: "It is part of 2 moments. Each keeps its place and shows a gap there."
-  When any moment keeps a tool use, the forget of a message, an action or a memory also says: "A
+  When any moment keeps a tool use, the forget of a message, an action or one memory also says: "A
   tool use that a moment keeps can still hold these words, such as a read of the log. Forget that
-  tool use, or the moment. An imported tool use goes only with its moment."
+  tool use, or the moment. An imported tool use goes only with its moment." When you forget several
+  memories at once, the confirmation leaves this out.
 
 ### What the assistant is told
 

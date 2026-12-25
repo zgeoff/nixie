@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { SubjectRef } from '@heynixie/kernel';
+import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { threads } from '@heynixie/threads';
 import { TOOL_USE_SHORT_ID_PREFIX } from './constants.ts';
@@ -81,8 +81,8 @@ export function createMoments(options: MomentOptions) {
     }),
 
     // The active moments linked to each item, for a feature that shows them.
-    readLinksTo: kit.readPort((tx, linked: readonly SubjectRef[]) =>
-      readLinksTo(tx, parts, linked),
+    readLinksTo: kit.readPort((tx, action: ActionOrigin, linked: readonly SubjectRef[]) =>
+      readLinksTo(tx, parts, action, linked),
     ),
   };
 }

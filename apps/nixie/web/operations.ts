@@ -2784,6 +2784,17 @@ declare module '@heynixie/contract' {
             readonly disputes: number;
             readonly supersedes: number;
           };
+          readonly linkedMoments?: {
+            readonly moments: readonly {
+              // field: subject
+              readonly moment: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly title: string | null;
+            }[];
+            readonly total: number;
+          };
 
           // field: outside-text
           readonly quote?: string;
@@ -2932,6 +2943,17 @@ declare module '@heynixie/contract' {
             readonly disputes: number;
             readonly supersedes: number;
           };
+          readonly linkedMoments?: {
+            readonly moments: readonly {
+              // field: subject
+              readonly moment: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly title: string | null;
+            }[];
+            readonly total: number;
+          };
 
           // field: outside-text
           readonly quote?: string;
@@ -3028,6 +3050,17 @@ declare module '@heynixie/contract' {
             readonly total: number;
             readonly disputes: number;
             readonly supersedes: number;
+          };
+          readonly linkedMoments?: {
+            readonly moments: readonly {
+              // field: subject
+              readonly moment: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly title: string | null;
+            }[];
+            readonly total: number;
           };
 
           // field: outside-text
@@ -3239,6 +3272,17 @@ declare module '@heynixie/contract' {
                   readonly total: number;
                   readonly disputes: number;
                   readonly supersedes: number;
+                };
+                readonly linkedMoments?: {
+                  readonly moments: readonly {
+                    // field: subject
+                    readonly moment: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly title: string | null;
+                  }[];
+                  readonly total: number;
                 };
 
                 // field: outside-text
@@ -3618,6 +3662,17 @@ declare module '@heynixie/contract' {
                 readonly total: number;
                 readonly disputes: number;
                 readonly supersedes: number;
+              };
+              readonly linkedMoments?: {
+                readonly moments: readonly {
+                  // field: subject
+                  readonly moment: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly title: string | null;
+                }[];
+                readonly total: number;
               };
 
               // field: outside-text

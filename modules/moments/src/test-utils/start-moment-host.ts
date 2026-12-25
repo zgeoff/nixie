@@ -444,9 +444,20 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       current.host.read(current.parts.bench.feature, (tx) =>
         current.parts.moments.readWeekLine(tx.wired),
       ),
-    readLinksTo: (items: readonly SubjectRef[]) =>
+
+    // The moments linked to each item, as an action that may use only these operations reads them.
+    readLinksTo: (items: readonly SubjectRef[], mayUse: readonly string[] = ['moments.read']) =>
       current.host.read(current.parts.bench.feature, (tx) =>
-        current.parts.moments.readLinksTo(tx.wired, items),
+        current.parts.moments.readLinksTo(
+          tx.wired,
+          {
+            actor: ASSISTANT,
+            cause: [],
+            onlyUses: [],
+            mayUse: (operation) => mayUse.includes(operation),
+          },
+          items,
+        ),
       ),
 
     // Damages the words of a moment as the log keeps them, so they no longer open.
