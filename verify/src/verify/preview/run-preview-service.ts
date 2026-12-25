@@ -40,7 +40,13 @@ export async function runPreviewService(
   ]);
 
   if (exitCode !== 0) {
-    throw new WringerError('environment', pickServiceRefusal(parseFailure(stderr), serviceURL));
+    // a command that the signal stopped printed no report of its own
+    const failure =
+      signal?.aborted === true
+        ? { kind: 'unavailable', message: 'it gave no answer in time' }
+        : parseFailure(stderr);
+
+    throw new WringerError('environment', pickServiceRefusal(failure, serviceURL));
   }
 
   const output: unknown = JSON.parse(stdout);

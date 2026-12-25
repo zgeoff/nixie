@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { startStubPreviewService } from '../../test-utils/start-stub-preview-service';
 import { runPreviewService } from './run-preview-service';
 
@@ -42,6 +42,28 @@ test('it says that the service did not answer, and names no address, when nothin
   const listed = runPreviewService({ STICKYBEAK_URL: url, STICKYBEAK_TOKEN: 'invented-token' }, [
     'list',
   ]);
+
+  await expect(listed).rejects.toMatchObject({
+    code: 'environment',
+    message: 'the preview service did not answer',
+  });
+});
+
+test('it says that the service did not answer when the signal stops a waiting command', async () => {
+  const silent = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Promise<Response>(() => {}),
+  });
+
+  onTestFinished(() => silent.stop(true));
+
+  const env = {
+    STICKYBEAK_URL: `http://127.0.0.1:${String(silent.port)}`,
+    STICKYBEAK_TOKEN: 'invented-token',
+  };
+
+  const listed = runPreviewService(env, ['list'], AbortSignal.timeout(1500));
 
   await expect(listed).rejects.toMatchObject({
     code: 'environment',
