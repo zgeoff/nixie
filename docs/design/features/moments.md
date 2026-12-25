@@ -110,7 +110,7 @@ const moments = createMoments({
   ownerName,
 
   readRecord: threading.readRecord,
-  readCalls: running.readCalls,
+  readToolUses: running.readToolUses,
   readThreadModel: running.readThreadModel, // => { provider, model }
   readTaskName: tasked.readTaskName,
 
@@ -176,7 +176,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - `first` and `last` are `field.subject(['threads.message', 'kernel.action'])`, so the model gives a
   short ID. It sees the ID of each message sent to it, and never the ID of its own reply or of a
   tool use. The tool's description points it at `log_read` for a message and at `actions_list` for a
-  tool use. A tool use's place comes from `readCalls({ threadID, limit: 1, actionID })`.
+  tool use. A tool use's place comes from `readToolUses({ threadID, limit: 1, actionID })`.
 - `itemID`, and each of `items` in a read, is a `field.subject`, because `linksTo` can name more
   than one type.
 - Memory's `damaged` refusal is here too, for a moment whose words no longer open. It can still be
@@ -276,7 +276,7 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 
 - The action stands in `copies` and never as a `quotes` reference, because expiry erases what quotes
   a result and leaves what copies it.
-- `readCalls` gives up to 200 tool uses that overlap the places you ask for. Ask again from the
+- `readToolUses` gives up to 200 tool uses that overlap the places you ask for. Ask again from the
   place after the last one, and keep only those whose own `seq` is inside the stretch and past the
   last one you copied.
 - `recordCount` is counted when a moment is kept and when an edge moves.

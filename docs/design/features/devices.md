@@ -89,7 +89,7 @@ export const devicesModule: WebModule<'devices'> = {
 
 ```ts
 // The distribution
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the first is what a plain code signs in
     { name: 'reader', actor: actors.reader }, // only with fixed tokens

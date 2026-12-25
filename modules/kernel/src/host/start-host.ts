@@ -311,7 +311,7 @@ async function runStart<
     ),
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
-    you: plan.you,
+    yourActorID: plan.yourActorID,
     whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
@@ -401,7 +401,7 @@ async function runStart<
           : readRuledContacts(ktx, opened.context.log, asked.actionID);
       }),
     shortIDs,
-    findOperation: (name) => {
+    findListing: (name) => {
       const entry = opened.context.operations.get(name);
 
       return entry === undefined ? null : buildListing(entry);

@@ -7,7 +7,7 @@ import { pickSessionToken } from './pick-session-token.ts';
 // request is no use of the session.
 export async function readSignIn(
   request: Request,
-  ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'log' | 'signIn'>,
   use: 'call' | 'open' = 'call',
 ): Promise<SignIn> {
   const presented = pickSessionToken(request.headers);
@@ -16,7 +16,7 @@ export async function readSignIn(
     return { kind: 'signed-out' };
   }
 
-  const checked = await ports.signedIn.sessions.check(presented.token, { for: use });
+  const checked = await ports.signIn.sessions.check(presented.token, { for: use });
 
   if (checked.kind === 'refused') {
     await writeRefusal(ports, checked.sessionID);
@@ -46,11 +46,11 @@ export async function readSignIn(
 
 // The token is refused whether or not nixie can note it.
 async function writeRefusal(
-  ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'log' | 'signIn'>,
   sessionID: string | null,
 ): Promise<void> {
   try {
-    await ports.signedIn.recordRefusedToken(sessionID);
+    await ports.signIn.recordRefusedToken(sessionID);
   } catch (error) {
     ports.log('web.refusal_not_recorded', { ...toErrorFields(error) }, 'warn');
   }

@@ -1,6 +1,6 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import type { TapOptions } from '../passkeys/types.ts';
 import type { NixieClient } from '../types.ts';
 import type { BrowserLock } from './types.ts';
