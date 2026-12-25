@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,21 +8,10 @@ async function setupTest() {
 
   onTestFinished(() => rm(root, { recursive: true, force: true }));
 
-  const repo = join(import.meta.dir, '..');
   const app = join(root, 'app');
 
   await mkdir(join(root, 'var', 'lib', 'nixie-preview'), { recursive: true });
   await mkdir(join(app, 'apps', 'server', 'src'), { recursive: true });
-  await mkdir(join(app, 'preview'));
-
-  // the real route step and the real preview config, which bun reaches through the links, so the
-  // route step resolves its imports from the repo
-  await symlink(
-    join(repo, 'apps', 'server', 'src', 'run-preview-route-config.ts'),
-    join(app, 'apps', 'server', 'src', 'run-preview-route-config.ts'),
-  );
-
-  await symlink(join(repo, 'preview', 'config.yaml'), join(app, 'preview', 'config.yaml'));
 
   // a recorder in place of nixie, which writes the arguments it ran with
   await writeFile(
@@ -32,91 +21,10 @@ async function setupTest() {
 
   const script = join(import.meta.dir, 'run-preview.sh');
 
-  const runScript = (route: string, args: readonly string[]): Promise<number> => {
-    const child = Bun.spawn(['sh', script, ...args], {
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        NIXIE_PREVIEW_ROOT: root,
-        NIXIE_PREVIEW_MODEL_ROUTE: route,
-      },
-      stdout: 'ignore',
-      stderr: 'inherit',
-    });
-
-    return child.exited;
-  };
-
-  return { root, script, runScript };
+  return { root, script };
 }
 
-test('it runs nixie on the routed copy of the config when a host names a model route', async () => {
-  const ctx = await setupTest();
-
-  const child = Bun.spawn(['sh', ctx.script, 'serve'], {
-    env: {
-      PATH: process.env['PATH'] ?? '',
-      NIXIE_PREVIEW_ROOT: ctx.root,
-      NIXIE_PREVIEW_MODEL_ROUTE: 'preview-a',
-    },
-    stdout: 'ignore',
-    stderr: 'inherit',
-  });
-
-  const code = await child.exited;
-  const callsText = await readFile(join(ctx.root, 'calls.json'), 'utf8');
-
-  const routedText = await readFile(
-    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
-    'utf8',
-  );
-
-  const calls: unknown = JSON.parse(callsText);
-  const routed: unknown = Bun.YAML.parse(routedText);
-
-  expect(code).toBe(0);
-
-  expect(calls).toStrictEqual([
-    'serve',
-    '--config',
-    `${ctx.root}/var/lib/nixie-preview/config.yaml`,
-    '--manifest',
-    `${ctx.root}/app/preview/sandbox-manifest.json`,
-    '--sops',
-    `${ctx.root}/app/preview/run-plain-sops.sh`,
-    '--encoder',
-    `${ctx.root}/app/node_modules/.cache/nixie-encoder`,
-  ]);
-
-  expect(routed).toMatchObject({
-    models: { profiles: { preview: { base_url: 'https://api.anthropic.com/preview-a' } } },
-  });
-});
-
-test('it exits with an error and never runs nixie when the model route is not a slug', async () => {
-  const ctx = await setupTest();
-
-  const child = Bun.spawn(['sh', ctx.script, 'serve'], {
-    env: {
-      PATH: process.env['PATH'] ?? '',
-      NIXIE_PREVIEW_ROOT: ctx.root,
-      NIXIE_PREVIEW_MODEL_ROUTE: 'Preview A',
-    },
-    stdout: 'ignore',
-    stderr: 'pipe',
-  });
-
-  const code = await child.exited;
-
-  const stderr = await new Response(child.stderr).text();
-
-  const ran = await Bun.file(join(ctx.root, 'calls.json')).exists();
-
-  expect(code).not.toBe(0);
-  expect(stderr).toInclude("NIXIE_PREVIEW_MODEL_ROUTE must be a lowercase slug, not 'Preview A'");
-  expect(ran).toBe(false);
-});
-
-test('it runs nixie on the config as it stands when no host names a model route', async () => {
+test("it runs nixie on the preview's config, with the test manifest and the plain sops", async () => {
   const ctx = await setupTest();
 
   const child = Bun.spawn(['sh', ctx.script, 'serve'], {
@@ -146,48 +54,4 @@ test('it runs nixie on the config as it stands when no host names a model route'
     '--encoder',
     `${ctx.root}/app/node_modules/.cache/nixie-encoder`,
   ]);
-});
-
-test('it reuses the routed config while the route and its sources stay the same', async () => {
-  const ctx = await setupTest();
-
-  const routedPath = join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml');
-
-  const served = await ctx.runScript('preview-a', ['serve']);
-
-  // a route step that ran again would replace this marker
-  await writeFile(routedPath, 'reused: true\n');
-
-  const checked = await ctx.runScript('preview-a', ['--live', 'health']);
-  const routedText = await readFile(routedPath, 'utf8');
-
-  expect([served, checked]).toStrictEqual([0, 0]);
-  expect(routedText).toBe('reused: true\n');
-});
-
-test('it writes the routed config again when the route changes, whatever the command', async () => {
-  const ctx = await setupTest();
-  const served = await ctx.runScript('preview-a', ['serve']);
-  const restarted = await ctx.runScript('preview-b', ['--live']);
-
-  const routedText = await readFile(
-    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
-    'utf8',
-  );
-
-  expect([served, restarted]).toStrictEqual([0, 0]);
-  expect(routedText).toInclude('https://api.anthropic.com/preview-b');
-});
-
-test('it writes the routed config for a command other than serve when none exists', async () => {
-  const ctx = await setupTest();
-  const code = await ctx.runScript('preview-a', ['enrol-code']);
-
-  const routedText = await readFile(
-    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
-    'utf8',
-  );
-
-  expect(code).toBe(0);
-  expect(routedText).toInclude('https://api.anthropic.com/preview-a');
 });

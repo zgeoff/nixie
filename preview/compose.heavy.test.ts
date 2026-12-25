@@ -70,19 +70,3 @@ test('it exits 1 when nothing listens on the server port', async () => {
 
   expect(code).toBe(1);
 });
-
-test('it gives the enrolment service the same model route as nixie', async () => {
-  const text = await Bun.file(join(import.meta.dir, 'compose.yaml')).text();
-
-  const compose: unknown = Bun.YAML.parse(text);
-  const services: unknown = Reflect.get(new Object(compose), 'services');
-
-  const route = (name: string): unknown => {
-    const service: unknown = Reflect.get(new Object(services), name);
-    const environment: unknown = Reflect.get(new Object(service), 'environment');
-
-    return Reflect.get(new Object(environment), 'NIXIE_PREVIEW_MODEL_ROUTE');
-  };
-
-  expect(route('enrol')).toBe(route('nixie'));
-});

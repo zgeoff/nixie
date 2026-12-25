@@ -6,8 +6,10 @@
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
 WORKDIR /app
 COPY . .
-# bun run models downloads the memory encoder's pinned model files and checks each one
-RUN bun install --frozen-lockfile --ignore-scripts \
+# bun run models downloads the memory encoder's pinned model files and checks each one. The cache
+# mount keeps the downloaded packages on the builder, so a later build downloads none of them again
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+  bun install --frozen-lockfile --ignore-scripts \
   && (cd apps/web && bun src/start-device-preview-build.ts /app/apps/server/src/part) \
   && bun run models \
   && groupadd --gid 10001 nixie \
