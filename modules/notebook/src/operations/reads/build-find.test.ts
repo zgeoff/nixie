@@ -136,6 +136,8 @@ test('it shows each note once over the pages of a search by words and meaning', 
     });
   }
 
+  // A round encodes 16 notes, so one call leaves some out.
+  await ctx.indexAll();
   await ctx.indexAll();
 
   const search = { query: 'sow beans early', by: 'both' } as const;
