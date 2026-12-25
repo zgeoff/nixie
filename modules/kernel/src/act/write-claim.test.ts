@@ -19,7 +19,7 @@ async function setupTest() {
   };
 
   // What the tide rule says of each new dredge or tow. It allows an answer and an attempt.
-  const rule: { says: Ruling['kind'] } = { says: 'allow' };
+  const rule: { says: Ruling['kind']; onAsked: () => void } = { says: 'allow', onAsked: () => {} };
 
   const beginPrepare = (signal: AbortSignal): Promise<void> => {
     outside.prepares += 1;
@@ -77,6 +77,11 @@ async function setupTest() {
         sentence: 'Dredge the harbour.',
         fields: [
           { label: 'Depth', value: input.depth, edit: { path: ['depth'], kind: 'text' as const } },
+          {
+            label: 'Pier',
+            value: input.eventID,
+            edit: { path: ['eventID'], kind: 'text' as const },
+          },
         ],
       }),
       prepare: (_input, context) => beginPrepare(context.signal),
@@ -127,8 +132,12 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [harbour],
-    policy: (_wired, input) =>
-      Promise.resolve({
+    policy: (_wired, input) => {
+      if (input.operation === 'harbour.dredge') {
+        rule.onAsked();
+      }
+
+      return Promise.resolve({
         kind:
           input.check.kind === 'new' && ['harbour.dredge', 'harbour.tow'].includes(input.operation)
             ? rule.says
@@ -137,7 +146,8 @@ async function setupTest() {
           text: 'the tide rule',
           credits: [{ item: { type: 'harbour.pier', id: 'tide-rule' }, version: 1 }],
         },
-      }),
+      });
+    },
   });
 
   const you = testHost.capability();
@@ -151,6 +161,22 @@ async function setupTest() {
     you,
     begun: begun.promise,
     crash: () => testHost.crash([buildHarbour()]),
+
+    // Forgets the pier in a write that begins once the rules are next asked, so it commits before the
+    // write that records their ruling.
+    forgetOnceAsked: async (id: string) => {
+      const asked = Promise.withResolvers<undefined>();
+
+      rule.onAsked = () => {
+        rule.onAsked = () => {};
+
+        asked.resolve(undefined);
+      };
+
+      await asked.promise;
+
+      return testHost.write(harbour, (tx) => tx.forget({ type: 'harbour.pier', id }));
+    },
     stopWork: (id: string) =>
       testHost.write(harbour, (tx) => tx.stopCause({ type: 'harbour.pier', id })),
     writePier: async (site: string) => {
@@ -495,7 +521,7 @@ test('it erases the places that the first ruling copied when a forget comes duri
   });
 });
 
-test('it keeps no ruling of an action with no key when a forget during its prepare erased the places it copied', async () => {
+test('it keeps the ruling of an action with no key, and none of its words, when a forget during its prepare erased the places it copied', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
 
@@ -516,7 +542,10 @@ test('it keeps no ruling of an action with no key when a forget during its prepa
 
   expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
     hasSite: false,
-    record: { log: ['started', 'settled failed'], row: [] },
+    record: {
+      log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
+      row: ['new allow: The reason for this ruling was forgotten.'],
+    },
   });
 });
 
@@ -542,5 +571,68 @@ test('it keeps the rule that allowed an action with no key when a forget of its 
   expect(record).toStrictEqual({
     log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
     row: ['new allow: the tide rule'],
+  });
+});
+
+test('it writes no place back that a forget erased between the ruling and the start of an action under a key', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+
+  const forgotten = ctx.forgetOnceAsked(pier.subject.id);
+
+  ctx.outside.prepare = () => Promise.reject(new Error('the dredger sank'));
+
+  await ctx.you.act(
+    'harbour.dredge',
+    { eventID: pier.eventID, depth: '4 m' },
+    { once: 'thread-1/call-1' },
+  );
+
+  await forgotten;
+
+  const texts = await ctx.readRulingTexts();
+  const record = await ctx.readRecord('harbour.dredge');
+
+  expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
+    hasSite: false,
+    record: {
+      log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
+      row: ['new allow: The reason for this ruling was forgotten.'],
+    },
+  });
+});
+
+test('it writes no place back that a forget erased between the ruling on an edited card and its claim', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+  const second = await ctx.writePier('https://quay.example');
+
+  ctx.rule.says = 'ask';
+  ctx.outside.prepare = () => Promise.reject(new Error('the dredger sank'));
+
+  await ctx.you.act('harbour.dredge', { eventID: pier.eventID, depth: '4 m' });
+
+  const forgotten = ctx.forgetOnceAsked(second.subject.id);
+
+  await ctx.approve([{ path: ['eventID'], value: second.eventID }]);
+
+  await forgotten;
+
+  const texts = await ctx.readRulingTexts();
+  const record = await ctx.readRecord('harbour.dredge');
+
+  expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
+    hasSite: false,
+    record: {
+      log: [
+        'started',
+        'ruled 0 new before-prepare ask',
+        'settled asked',
+        'edited',
+        'ruled 1 answer before-prepare allow',
+        'settled failed',
+      ],
+      row: ['new ask: the tide rule', 'answer allow: The reason for this ruling was forgotten.'],
+    },
   });
 });

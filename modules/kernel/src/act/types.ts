@@ -17,6 +17,7 @@ import type {
   Issue,
   JudgedImpact,
   Presence,
+  Ruling,
 } from '../types.ts';
 
 // What a card says of where an action's requests go. A change in the contacts makes an open card
@@ -27,6 +28,12 @@ export interface CardContacts {
 
   // The subjects the contacts were read from, so a forget of one erases what copied them.
   readonly reads: readonly SubjectRef[];
+}
+
+// What the rules said of an action before its prepare, which the log holds before the prepare begins.
+export interface FirstRuling {
+  readonly ruling: Ruling;
+  readonly cardContacts: CardContacts;
 }
 
 // The newest actions of one of a feature's own operations first, at most limit of them, each with

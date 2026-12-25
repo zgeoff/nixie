@@ -7,16 +7,15 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
-import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
-import type { Judgement } from './judge-action.ts';
+import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readImpact } from './read-impact.ts';
 import type { ReadImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
 import { runCheck } from './run-check.ts';
 import type { Checked } from './run-check.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, ActRequest, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, ActRequest, CardContacts, FirstRuling, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeFailed } from './write-failed.ts';
 import type { FailedAction } from './write-failed.ts';
@@ -31,8 +30,6 @@ export interface ClaimedStart {
   readonly actionID: ActionID;
   readonly startedSeq: number;
 }
-
-export type FirstRuling = Pick<Extract<Judgement, { kind: 'ruled' }>, 'ruling' | 'cardContacts'>;
 
 export interface NewAction {
   readonly request: ActRequest;
@@ -90,7 +87,7 @@ export function writeNewAction(
 
     const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
-    const started = await writeStarted(ktx, actionID, action, pickRulingToKeep(action));
+    const started = await writeStarted(ktx, actionID, action);
 
     return writeAfterStart(deps, ktx, { actionID, startedSeq: started.seq, marks }, action);
   });
@@ -134,7 +131,6 @@ export async function writeStarted(
   ktx: KernelWriteTx,
   actionID: ActionID,
   action: Omit<NewAction, 'before'>,
-  ruled: FirstRuling | null,
 ): Promise<EventEnvelope> {
   const once = action.request.once;
   const input = buildStoredInput(action.installed, action.plain);
@@ -168,7 +164,9 @@ export async function writeStarted(
     },
   });
 
-  if (ruled !== null) {
+  if (action.ruled !== null) {
+    const ruled = pickUnforgottenRuling(action.ruled, action.run.erased);
+
     await writeRuled(ktx, {
       actionID,
       position: 0,
@@ -467,16 +465,6 @@ function pickCommitRuling(
   return picked.kind === 'deny' && installed.operation.prepare !== undefined
     ? { kind: 'deny', reason: picked.reason }
     : picked;
-}
-
-// A forget may have erased what the ruling copied while the action ran. An action that ended there
-// leaves that ruling out, so it writes nothing forgotten back.
-function pickRulingToKeep(action: NewAction): FirstRuling | null {
-  const isCopyErased =
-    action.before.kind !== 'ruled' &&
-    hasForgottenRead(action.ruled?.cardContacts.reads ?? [], action.run.erased);
-
-  return isCopyErased ? null : action.ruled;
 }
 
 // Thrown inside the commit transaction when the host stops during the policy's second look, so

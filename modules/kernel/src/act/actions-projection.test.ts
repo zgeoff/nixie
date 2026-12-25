@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { sql } from 'kysely';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createProjectionStore } from '../test-utils/create-projection-store.ts';
 import { ACTIONS_PROJECTION } from './actions-projection.ts';
@@ -19,11 +20,10 @@ async function setupTest() {
         .select(['action_id', 'once_key', 'routine', 'holds_result'])
         .select((eb) => [
           eb('reach_event_id', 'is not', null).as('has_reach'),
-          eb
-            .selectFrom('kernel_rulings')
-            .select((count) => count.fn.countAll<number>().as('count'))
-            .whereRef('kernel_rulings.action_id', '=', 'kernel_actions.action_id')
-            .as('rulings'),
+          sql`(select group_concat(position || ' ' || phase, ', ' order by position)
+            from kernel_rulings where kernel_rulings.action_id = kernel_actions.action_id)`.as(
+            'rulings',
+          ),
         ])
         .orderBy('action_id')
         .execute(),
@@ -83,7 +83,7 @@ test('it holds the same keys after a rebuild, and none for an action refused for
       routine: 1,
       holds_result: 1,
       has_reach: 0,
-      rulings: 0,
+      rulings: null,
     },
     {
       action_id: 'action-2',
@@ -91,7 +91,7 @@ test('it holds the same keys after a rebuild, and none for an action refused for
       routine: 0,
       holds_result: 1,
       has_reach: 0,
-      rulings: 0,
+      rulings: null,
     },
   ] as const;
 
@@ -116,7 +116,7 @@ test('it keeps the key of a deny that no better evidence lifts', async () => {
       routine: 0,
       holds_result: 1,
       has_reach: 0,
-      rulings: 0,
+      rulings: null,
     },
   ] as const;
 
@@ -145,7 +145,7 @@ test('it holds the same reach after a rebuild', async () => {
       routine: 0,
       holds_result: 1,
       has_reach: 1,
-      rulings: 0,
+      rulings: null,
     },
   ] as const;
 
@@ -166,9 +166,16 @@ test('it holds each ruling of an older record, whose rulings came after its prep
 
   const read = await ctx.readLiveAndRebuilt();
 
+  const common = { routine: 0, holds_result: 1, has_reach: 0 } as const;
+
   const rows = [
-    expect.objectContaining({ action_id: 'action-1', rulings: 2 }),
-    expect.objectContaining({ action_id: 'action-2', rulings: 0 }),
+    {
+      ...common,
+      action_id: 'action-1',
+      once_key: 'press-1',
+      rulings: '0 before-prepare, 1 commit',
+    },
+    { ...common, action_id: 'action-2', once_key: 'press-2', rulings: null },
   ];
 
   expect(read).toStrictEqual({ live: rows, rebuilt: rows });

@@ -19,19 +19,19 @@ import { isPrivateEnd } from './is-private-end.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
+import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readHeldPrivacy } from './read-action-privacy.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
-import type { ActDeps, CardContacts, WaitMarks } from './types.ts';
+import type { ActDeps, CardContacts, FirstRuling, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeEditedInput } from './write-edited-input.ts';
 import { writeFailed } from './write-failed.ts';
 import { ActionStoppedError } from './write-new-action.ts';
-import type { FirstRuling } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
 import { writeTurnedPrivate } from './write-turned-private.ts';
@@ -97,6 +97,7 @@ interface ApprovedInput {
 
   // What they said of it, which the claim records.
   readonly ruled: FirstRuling;
+  readonly run: CauseRun;
 }
 
 async function runApproval(
@@ -165,6 +166,7 @@ async function runApproval(
       atMs: judged.atMs,
     }),
     ruled: judged,
+    run: approval.run,
   };
 
   const isClaimed = installed.operation.prepare !== undefined;
@@ -351,14 +353,16 @@ async function writeClaim(
     given: { choice: 'approve', asked: isEdited ? null : approved.facts },
   });
 
+  const ruled = pickUnforgottenRuling(approved.ruled, approved.run.erased);
+
   await writeRuled(ktx, {
     actionID: request.actionID,
     position: await readRulingCount(ktx, request.actionID),
     check: request.check.kind,
     phase: 'before-prepare',
-    ruling: approved.ruled.ruling,
-    contacts: approved.ruled.cardContacts.contacts,
-    copies: approved.ruled.cardContacts.reads,
+    ruling: ruled.ruling,
+    contacts: ruled.cardContacts.contacts,
+    copies: ruled.cardContacts.reads,
     routine: false,
   });
 

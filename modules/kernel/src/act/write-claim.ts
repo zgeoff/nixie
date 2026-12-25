@@ -19,7 +19,7 @@ export function writeClaim(
 
     const actionID = action.actionID ?? toTagged<ActionID>(ktx.newID());
 
-    const started = await writeStarted(ktx, actionID, action, action.ruled);
+    const started = await writeStarted(ktx, actionID, action);
 
     return { kind: 'claimed', actionID, startedSeq: started.seq };
   });
