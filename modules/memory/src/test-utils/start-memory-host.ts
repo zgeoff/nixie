@@ -126,12 +126,16 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     },
 
     // A card asks with no action, and an action may or may not recall memory.
-    readGist: (reader: 'card' | 'may-recall' | 'may-not-recall', itemID: string) => {
+    readGist: (
+      reader: 'card' | 'may-recall' | 'may-not-recall',
+      itemID: string,
+      type: SubjectRef['type'] = 'memory.item',
+    ) => {
       const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
       const action = reader === 'card' ? null : { mayUse };
 
       return host.host.readPorts((wired) =>
-        built.ports.readGist(wired, action, { type: 'memory.item', id: itemID }),
+        built.ports.readGist(wired, action, { type, id: itemID }),
       );
     },
     readChangeIDs: async () => {

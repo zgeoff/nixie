@@ -82,6 +82,9 @@ export const ENDING_ITEM_DAYS = 30;
 export const DAY_MS = 86_400_000;
 export const DEFAULT_NOTICE_LIMIT = 50;
 export const MAX_NOTICE_LIMIT = 200;
+
+// How far back the notices look for the topics of an old move.
+export const MAX_MOVES_READ = 10_000;
 export const LAPSE_EVERY_MS = 60_000;
 
 // A search the assistant or the user asks for takes this floor, below per-turn retrieval's,

@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { MAX_MOVES_READ } from '../../constants.ts';
 import { moveTopicInput } from '../../inputs/move-topic-input.ts';
 import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import type { MemoryLabels } from '../../state/create-memory-labels.ts';
@@ -44,7 +45,7 @@ export async function readMoveTopics(
 type MoveActions = Awaited<ReturnType<ReadTx<MemoryScope>['readOwnActions']>>;
 
 // The kernel reads the newest moves of every thread, so this reads further back until it holds each
-// one asked for, or no older one is left.
+// one asked for, no older one is left, or it reached the bound. A move past the bound names no topic.
 async function readMoveActions(
   tx: ReadTx<MemoryScope>,
   moveIDs: readonly string[],
@@ -60,5 +61,7 @@ async function readMoveActions(
 
   const isWhole = actions.length < limit || moveIDs.every((moveID) => read.has(moveID));
 
-  return isWhole ? actions : readMoveActions(tx, moveIDs, limit * 2);
+  return isWhole || limit >= MAX_MOVES_READ
+    ? actions
+    : readMoveActions(tx, moveIDs, Math.min(limit * 2, MAX_MOVES_READ));
 }

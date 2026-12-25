@@ -28,6 +28,13 @@ test.each([
   expect(gist).toBe(expected);
 });
 
+test("it gives no gist for another record's reference that holds the ID of an item", async () => {
+  const ctx = await setupTest();
+  const gist = await ctx.readGist('may-recall', ctx.item.itemID, 'notebook.note');
+
+  expect(gist).toBeNull();
+});
+
 test('it gives the gist of the newest version', async () => {
   const ctx = await setupTest();
 

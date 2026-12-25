@@ -1,4 +1,5 @@
 import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
+import { MEMORY_ITEM_TYPE } from '../constants.ts';
 import { readMemoryItem } from '../items/read-memory-item.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { MemoryScope } from '../types.ts';
@@ -11,7 +12,9 @@ export async function readItemGist(
   action: Pick<ActionOrigin, 'mayUse'> | null,
   item: SubjectRef,
 ): Promise<string | null> {
-  if (action !== null && !action.mayUse('memory.recall', [item])) {
+  const mayRead = action === null || action.mayUse('memory.recall', [item]);
+
+  if (item.type !== MEMORY_ITEM_TYPE || !mayRead) {
     return null;
   }
 
