@@ -189,7 +189,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  await nixie.built.assistant.openConversation(host);
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {

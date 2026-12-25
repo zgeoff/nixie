@@ -15,6 +15,9 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'reminders_skip',
   'reminders_snooze',
   'rules_propose_mandate',
+  'skills_edit',
+  'skills_retire',
+  'skills_write',
   'tasks_create',
 ]);
 

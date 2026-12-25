@@ -166,9 +166,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
-  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

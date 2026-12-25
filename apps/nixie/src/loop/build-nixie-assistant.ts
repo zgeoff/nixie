@@ -8,7 +8,7 @@ import {
   toSentenceStart,
 } from '@heynixie/agent';
 import type { AgentService, AgentSurface, PricedRequest, SummaryTarget } from '@heynixie/agent';
-import { CALL_PROMPT, SUMMARY_ROLE } from '@heynixie/calls';
+import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -33,6 +33,7 @@ import type { SandboxHost } from '@heynixie/sandboxes';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
+import type { ThreadSkills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
@@ -49,6 +50,7 @@ import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { ABILITIES } from './abilities.ts';
+import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
@@ -101,6 +103,11 @@ export interface NixieAssistantNeeds {
   readonly reach: NixieReach;
 }
 
+interface StartedHost {
+  readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
+}
+
 // The conversation, the tasks and what both work with, and the services that run every thread on a
 // model with what the capabilities table gives its kind.
 export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: NixieAssistantNeeds) {
@@ -109,7 +116,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
   const newFence = makeFenceSource(() => parts.ids.uuid());
-  const isOwner = (actor: Actor) => actor.id === actors.owner.id;
+  const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
   const readCarriedTask = parts.readCarriedTask;
 
@@ -161,10 +168,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     );
 
   const skilling = skills({
-    assistantActorID: actors.assistant.id,
+    isOwner,
+    readListed: readThreadSkills,
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
-    conversationThreadID: CONVERSATION_THREAD_ID,
   });
+
+  const hostReads = buildHostReads();
 
   const chatting = createConversation({
     renderSystem: () => {
@@ -302,7 +311,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
       ownerName,
-      skillCatalog: skilling.catalog,
+
+      // The read that listed the sources has ended by the time the agent asks one.
+      readSkills: (query, signal) =>
+        hostReads.read((wired) => skilling.catalog(wired, query, signal)),
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,
@@ -312,7 +324,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
-    gate: skilling.gate,
+    gate: skilling.makeGate(hostReads.read),
     readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
@@ -336,8 +348,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readUnusedPrompts: instructing.readUnusedPrompts,
     },
 
-    // Opens the conversation's thread when nothing has yet.
-    openConversation: chatting.open,
+    // Gives the assistant the reads of the host that started, and opens the conversation's thread when
+    // nothing has yet. No tool that a skill covers runs before this.
+    openConversation: async (host: StartedHost) => {
+      hostReads.bind(host.readPorts);
+
+      await host.writePorts((wired) => chatting.open(wired));
+    },
 
     // The tools a task may hold, each with the operation it runs, which an import checks each
     // carried task against.
@@ -357,6 +374,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       workingLine.feature,
     ] as const,
   };
+}
+
+// The conversation and a call have every skill that is on. A task names no skills, so it has none.
+function readThreadSkills(_wired: WiredRead, threadID: string): Promise<ThreadSkills> {
+  const listed = threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID) ? 'all' : null;
+
+  return Promise.resolve(listed);
 }
 
 // The device the owner writes from: the one their session signed in on.

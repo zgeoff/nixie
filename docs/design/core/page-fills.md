@@ -108,6 +108,10 @@ destinations: [
 - A card field sits in the top page, or in an `https` frame directly under it whose origin the
   action names. When a frame has changed since, the fill stops with `changed`, and nixie asks you
   again before it pays.
+- The driver reads where the field's form sends, and where its submit button sends when the button
+  names its own address. A password may go to the origin of the tab's page alone. A card may go to
+  the shop or to the payment frame that holds its field. The driver checks this before it types, and
+  again before it presses.
 - Everything is checked before the first key, and nothing is opened when a check fails.
 - A fill of a sealed secret asks the [key holder](secrets.md#a-value-that-only-its-key-opens) for
   the key. With none, it throws `NeedsUserError` before it types.

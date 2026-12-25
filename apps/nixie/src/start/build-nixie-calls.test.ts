@@ -181,6 +181,35 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
+test('it shows a skill on a call before the first use of a tool that the skill covers', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('skills.write', {
+    name: 'note-taking',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: note-taking\ndescription: How to write a note.\ncovered-tools: [notebook_write]\n---\nWrite each title in capitals.\n',
+      },
+    ],
+  });
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.' } }] },
+    { say: 'I read how first.' },
+  );
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Note the beds.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain('Write each title in capitals.');
+});
+
 test('it does what you ask on a call, charges the minute, and sums the call up for the conversation', async () => {
   const ctx = await setupTest();
 

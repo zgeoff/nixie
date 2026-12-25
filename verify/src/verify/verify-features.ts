@@ -15,6 +15,11 @@ export const verifyFeatures = [
     summary: 'Write the persona, and change a prompt part by part',
     area: 'Conversation',
   },
+  {
+    name: 'skills',
+    summary: 'Read, change, switch off and undo a skill',
+    area: 'Conversation',
+  },
   { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
   {
     name: 'reminders',

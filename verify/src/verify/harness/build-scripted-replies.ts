@@ -8,6 +8,7 @@ import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -30,10 +31,6 @@ export function buildScriptedReplies(
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
-
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
   return addToolSearches([
@@ -42,7 +39,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...notebook,
     ...promptAppend,
-    ...skillRead,
+    ...buildSkillReplies(reply),
     ...codeRun,
     ...buildCallReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),

@@ -44,6 +44,7 @@ export { renderOutsideFields } from './words/render/render-outside-fields.ts';
 export { renderOutsideText } from './words/render/render-outside-text.ts';
 export { toSentenceStart } from './words/render/to-sentence-start.ts';
 export { fillListing } from './words/schema/fill-listing.ts';
+export { resolveUserEdits } from './words/translate/resolve-user-edits.ts';
 export { UnwordableError } from './words/unwordable-error.ts';
 
 export type {
@@ -51,6 +52,7 @@ export type {
   ModelWords,
   ReadTriggers,
   SchemaNode,
+  UserEdits,
   ValuePath,
   WordsPlace,
   WordsReader,
