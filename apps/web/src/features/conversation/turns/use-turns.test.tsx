@@ -525,6 +525,34 @@ test('it keeps no words of the tools once you leave the page', async () => {
   expect(line).toBeVisible();
 });
 
+test('it keeps no words of the tools when you leave while their records read again', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'kernel.activity').length;
+
+  const before = countReads();
+
+  ctx.stub.hold('kernel.activity');
+  page.open();
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  const away = page.rendered.getByRole('button', { name: 'Another page' });
+
+  await ctx.user.click(away);
+  await ctx.user.click(away);
+
+  const line = await page.rendered.findByText('garden soil · 3.0s');
+
+  expect(line).toBeVisible();
+});
+
 test('it drops the words of a tool that you forget in the conversation, with no live updates', async () => {
   const ctx = setupTest();
 

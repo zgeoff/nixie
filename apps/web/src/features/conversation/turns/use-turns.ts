@@ -60,7 +60,17 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
 
       return {
         queryKey: [...key, window, range],
-        queryFn: () => (range === null ? [] : readThreadActions(nixie, range)),
+
+        // Taking the signal before the read starts lets a page that closes cancel it, so the words it
+        // holds don't wait for the read to end.
+        queryFn: async (context) => {
+          const signal = context.signal;
+          const records = range === null ? [] : await readThreadActions(nixie, range);
+
+          signal.throwIfAborted();
+
+          return records;
+        },
         enabled: range !== null,
         refetchOnWindowFocus: false,
         staleTime: Number.POSITIVE_INFINITY,
