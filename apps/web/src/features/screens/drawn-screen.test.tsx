@@ -1,4 +1,5 @@
 import { expect, jest, onTestFinished, spyOn, test } from 'bun:test';
+import { SCREEN_FILES_PATH } from '@heynixie/screen-page';
 import type { Scene } from '@heynixie/screen-page';
 import { act, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
@@ -238,6 +239,28 @@ test('it keeps the pages of a layout loaded while a show covers it', () => {
     isSame: shown.getFrame() === first,
     heading: shown.rendered.getByRole('heading').textContent,
   }).toStrictEqual({ isSame: true, heading: 'Fire drill' });
+});
+
+test('it draws the words and the pictures of the idle scene in their order', () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    buildMockScene({
+      idle: [
+        { kind: 'markdown', text: '# Saturday' },
+        { kind: 'picture', path: 'ticket-moss', fit: 'whole' },
+        { kind: 'markdown', text: '## Low tide at six' },
+      ],
+    }),
+  );
+
+  const parts = [...shown.rendered.container.querySelectorAll('h1, h2, h3, img')];
+
+  expect(parts.map((part) => part.getAttribute('src') ?? part.textContent)).toStrictEqual([
+    'Saturday',
+    `${SCREEN_FILES_PATH}ticket-moss`,
+    'Low tide at six',
+  ]);
 });
 
 test('it gives a page its inputs once it is ready, and again when they change', async () => {
