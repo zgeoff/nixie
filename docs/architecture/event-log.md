@@ -103,8 +103,7 @@ a subject whose feature declares it with `forget: 'never'`, such as a session, a
 that ends it. A start that leaves that feature out has no such declaration, so the user can then
 forget the subject. A feature declares a subject with `forget: 'widens'` when forgetting it lets
 nixie do more, and the forget then counts as widening access. The rules feature declares each rule
-so, because a rule may be a deny, which a forget takes out of force. The tasks feature declares its
-limits so, because a forget leaves each task with no limit.
+so, because a rule may be a deny, which a forget takes out of force.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a

@@ -11,6 +11,7 @@ import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
+import { MessageSource } from './message-source.tsx';
 import type { Message } from './types.ts';
 
 export interface MessageItemProps {
@@ -39,6 +40,9 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   return (
     <li>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
+      {message.author.kind === 'sender' && message.author.threadID !== undefined ? (
+        <MessageSource atMs={message.atMs} threadID={message.author.threadID} />
+      ) : null}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
         .with({ state: 'damaged' }, () => (

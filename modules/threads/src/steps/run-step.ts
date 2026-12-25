@@ -14,6 +14,7 @@ import type {
 import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
+import type { WakeLimit } from '../messages/write-delivery.ts';
 import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
 import { collectLimitedRuns, collectRunLimits } from '../runs/collect-run-limits.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
@@ -51,7 +52,7 @@ export interface StepDeps {
   readonly types: ReadonlyMap<string, AnyMessageType>;
 
   // How many wakes in a row threads may give each other.
-  readonly wakeLimit: number;
+  readonly wakeLimit: WakeLimit;
   readonly makeCapability: MakeCapability;
   readonly openNetwork: ServiceContext['openNetwork'];
 

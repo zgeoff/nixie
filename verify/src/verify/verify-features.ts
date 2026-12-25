@@ -65,7 +65,11 @@ export const verifyFeatures = [
     summary: 'Mark a place known, block one, and answer a proposal',
     area: 'Approvals',
   },
-  { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
+  {
+    name: 'tasks',
+    summary: 'Create a task, answer its card, and see it ask, start another and report',
+    area: 'Work',
+  },
   {
     name: 'triggers',
     summary: 'Start a task at a time, on a schedule or when it is quiet',

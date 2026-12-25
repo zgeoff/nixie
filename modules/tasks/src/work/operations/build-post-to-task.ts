@@ -39,6 +39,7 @@ export function buildPostToTask(
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
+        asks: false,
         ...(input.zone === undefined ? {} : { zone: input.zone }),
       });
 
