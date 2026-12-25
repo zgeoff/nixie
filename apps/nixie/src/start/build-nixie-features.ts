@@ -4,6 +4,7 @@ import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import { buildSignInReturnURL } from '@heynixie/http-surface';
+import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
@@ -29,6 +30,8 @@ import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
+import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
+import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
@@ -71,13 +74,18 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-    onSessionEnd: [
-      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
-      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
-    ],
     ...(parts.passkeyWindowMinutes === undefined
       ? {}
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
+
+    // You can still end the call that a browser carries once that browser has locked itself.
+    whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+      (wired, sessionID) => calls.handleSessionEnd(wired, sessionID),
+    ],
+    onLockByHand: [(wired, sessionID) => calls.handleLock(wired, sessionID)],
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -206,7 +214,10 @@ export function buildNixieFeatures(
     secretsService,
     paid: spending.paidFor('web.search'),
     threads: assistant.threads,
-    agent: assistant.agent,
+    readTranscript: makeTranscriptRead({
+      agent: assistant.agent,
+      readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
+    }),
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -221,6 +232,7 @@ export function buildNixieFeatures(
       readRecord: assistant.threads.readRecord,
       readActionWork: ports.readActionWork,
     }),
+    readCallSession: (wired) => calls.readCallSession(wired),
     library: imaging.library,
     readShortID: assistant.readShortID,
     drawing:
@@ -248,6 +260,21 @@ export function buildNixieFeatures(
     readZone,
   });
 
+  const calls = buildNixieCalls({
+    clock: parts.clock,
+    log,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    openTools: assistant.agent.openTools,
+    wordLateResult: assistant.agent.wordForUser,
+    renderInstructions: assistant.renderCallPrompt,
+    isSessionOpen: devices.isSessionOpen,
+    countRingable: (wired) => notifications.countRingable(wired),
+    ring: (wired, ring) => notifications.ring(wired, ring),
+    readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
+    onCallEnd: web.endTranscript,
+    paid: spending.paidFor('calls.minute'),
+  });
+
   const notifications = createNotifications({
     sources: [ruling.waiting],
     origin,
@@ -258,6 +285,7 @@ export function buildNixieFeatures(
     isSessionLive: devices.isSessionLive,
     hasLock: devices.hasLock,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
+    calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
   });
 
   const health = createHealth({
@@ -294,6 +322,7 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     spending,
+    calls,
     assistant,
     screens,
     health,
@@ -310,6 +339,7 @@ export function buildNixieFeatures(
       backups.feature,
       vault.feature,
       notifications.feature,
+      calls.feature,
       ...assistant.features,
       screens.feature,
     ] as const,

@@ -39,7 +39,13 @@ export { openNewStore } from './opening/open-new-store.ts';
 export { openRootKeyRing } from './opening/open-root-key-ring.ts';
 export { openSqliteStore, type SqliteStoreOptions } from './open-sqlite-store.ts';
 export type { OpenStore, SqliteStore } from './open-reported-store.ts';
-export { createDiskCheck, type DiskCheckOptions } from './checks/create-disk-check.ts';
+
+export {
+  createDiskCheck,
+  type DiskCheckOptions,
+  type ReadVolume,
+} from './checks/create-disk-check.ts';
+
 export { createFilesCheck } from './checks/create-files-check.ts';
 export { countMissingInFolder, type KeptFolder } from './files-folder/count-missing-in-folder.ts';
 export { createStoreCheck } from './checks/create-store-check.ts';

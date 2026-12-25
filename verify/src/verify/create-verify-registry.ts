@@ -11,6 +11,7 @@ import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
 import { controlRoutes } from './harness/control-routes.ts';
+import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
 import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
@@ -53,9 +54,10 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 // program itself.
 export function createVerifyRegistry(env: Env): Wringer {
   const withPasskeys = addSoftwarePasskeys(browser({}));
+  const withMicrophone = addStandInMicrophone(withPasskeys);
 
   return createWringer({ name: 'nixie-verify' })
-    .use(addStandInPush(withPasskeys))
+    .use(addStandInPush(withMicrophone))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))
@@ -137,7 +139,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --forget it first asks to forget the message or the tool call that the JSON names, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --as only the turns of the task with that name take the reply, with --say-first the model writes those words before its first call, with --hold-seconds the reply shows its words, then stays open for that long, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --forget it first asks to forget the message or the tool call that the JSON names, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --say-first the model writes those words before its first call, with --hold-seconds the reply shows its words, then stays open for that long, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -196,11 +198,20 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'sandbox-host',
       summary:
-        "Make nixie's check of its sandbox host fail with --state off, so the failures page has something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
+        "Make nixie's check of its sandbox host fail with --state off, so the failures page and the health page have something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
       effect: 'write',
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
     })
     .action({
       name: 'stage-backup',
@@ -251,6 +262,33 @@ export function createVerifyRegistry(env: Env): Wringer {
       input: controlRoutes.updatePlanSignIn.input,
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action({
+      name: 'speak',
+      summary:
+        'Say --text on the call that is open, as your voice does, and answer it with --reply. With --tool, JSON with a name and an input, the speech model first uses that tool. The stand-in for the speech service takes the key a-stand-in-speech-key. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.speak.input,
+      data: controlRoutes.speak.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.speak, input),
+    })
+    .action({
+      name: 'speech-service',
+      summary:
+        'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updateSpeechService.input,
+      data: controlRoutes.updateSpeechService.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
+    })
+    .command({
+      path: ['speech', 'sessions'],
+      summary:
+        'List what the speech service was told in each session since `up`: the voice, the tools, the background, such as a brief, and what each tool returned',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.speechSessions.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.speechSessions, {}),
     })
     .command({
       path: ['conversation', 'turn'],
