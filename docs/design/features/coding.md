@@ -13,7 +13,7 @@ session, and any agent that the service offers will do.
 ## The whole feature in code
 
 ```ts
-// You, once, in the settings.
+// You, once, on the Coding page.
 await you.act('coding.connect', {
   url: 'https://coding.example',
   key: '…',
@@ -65,8 +65,10 @@ nixie follows, never ask you. Joining a session, and a start from any other host
 Everything else stays as in v1. A builder could overlook these:
 
 - One read of the service's event trail stays open for all sessions, with one saved place.
-- A session and the assistant stop waking each other after 20 wakes in a row, and later messages
-  wait for the next turn. A turn that you, a time or another event started begins the count again.
+- A session and the assistant stop waking each other after 20 rounds, and later messages wait for
+  the next turn. A round is a wake after the assistant wrote to the session, so a session that
+  nobody writes to never reaches the limit. A turn that you, a time or another event started begins
+  the count again.
 - `coding.read` with `notes` reads saved notes from nixie's store, also when the service is silent
   or the session has ended.
 - A list of sessions leaves out a machine that doesn't answer, and fails when none does.
@@ -99,8 +101,9 @@ Everything else stays as in v1. A builder could overlook these:
 const kit = defineFeature<CodingTables>()({
   name: 'coding',
   subjects: {
-    session: { shortIDPrefix: 'cse' }, // one outside session: started, joined or only found
-    service: { shortIDPrefix: 'csv', neverForgotten: true }, // coding.disconnect ends it
+    // one outside session: started, joined or only found. Only coding.forget erases it
+    session: { shortIDPrefix: 'cse', forget: 'never' },
+    service: { shortIDPrefix: 'csv', forget: 'never' }, // coding.disconnect ends it
   },
   migrations,
   uses: {
@@ -139,7 +142,8 @@ const coding = createCoding({
 
 createTasks({
   // …existing options
-  otherWork: [coding.readWork], // NEW, tasks' own: rows that tasks.list shows beside its tasks
+  // NEW, tasks' own: rows that tasks.list shows beside its tasks
+  otherWork: [{ label: 'Coding sessions', read: coding.readWork }],
 });
 
 createPlaces({
@@ -188,7 +192,7 @@ A task that starts later names `repository-host code.example` among its `places`
 them by the name `@task`.
 
 The settings of v1 stay yours, in the settings file that [deployment](deployment.md) describes. The
-20 wakes are `tasks_messaging_hop_limit`, the setting that two tasks share.
+20 rounds are `tasks_messaging_hop_limit`, the setting that two tasks share.
 
 ```yaml
 coding_tool_wait_ms: 5000 # how long a steer or a message waits for its outcome
@@ -215,6 +219,8 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 | `coding.list`          | `ended?`                                                                                                                                                       | each followed session, with name, state, last event, and started or joined                                                                                                                                                                                                                                       |                                                                                                                                                         |
 | `coding.watch`         | `codingID`, `events`                                                                                                                                           | `{ codingID, events }`                                                                                                                                                                                                                                                                                           | it isn't followed                                                                                                                                       |
 
+- `coding.connect` takes `key` as secret input, with `secret: { input: ['key'] }`, so no log keeps
+  it.
 - `coding.connect` on the same origin replaces the key, the targets or the agent. It keeps the
   sessions.
 - `coding.read` gives the last 2,000 characters of the reply and of the prompt, and at most 8,000
@@ -325,8 +331,10 @@ follow: {
   answer to the card for joining meets the attempt's own look at the session.
 - Before a wake, `tellThreads` reads the newest message that woke the thread and that no session
   sent: yours, a timer's or another event's. When its ID isn't the one the session's row holds, or
-  you wrote to the session since, the count starts at 0. Past `tasks_messaging_hop_limit` a message
-  arrives with `wake: false`, and the thread reads it at its next turn.
+  you wrote to the session since, the count starts at 0. A wake raises the count only when the
+  assistant has steered or messaged the session since the wake before it. Past
+  `tasks_messaging_hop_limit` a message arrives with `wake: false`, and the thread reads it at its
+  next turn.
 
 | What happened                                   | Who hears it                                             | Wakes             |
 | ----------------------------------------------- | -------------------------------------------------------- | ----------------- |
@@ -358,12 +366,12 @@ follow: {
 | `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked                                                 |                              |
 | `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost`, `coding.closed` | the reason                                                                                              |                              |
 
-| Table              | Holds                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `coding_service`   | the one service, its key's reference, its place in the trail, and why its key was last refused                                                                            |
-| `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted, wakes in a row and the ID of the message they count from |
-| `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                                                                                 |
-| `coding_questions` | each message that waits for an answer, with its thread                                                                                                                    |
+| Table              | Holds                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coding_service`   | the one service, its key's reference, its place in the trail, and why its key was last refused                                                                                                                                  |
+| `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted, the count of rounds, the ID of the message it starts from, and whether the assistant wrote since the last wake |
+| `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                                                                                                                                       |
+| `coding_questions` | each message that waits for an answer, with its thread                                                                                                                                                                          |
 
 A round that finds nothing and moves no cursor writes nothing.
 
@@ -387,12 +395,13 @@ started session with a stop wanted and an ID, it calls
 
 ### The page
 
-The tasks page has a region called "Coding sessions", the ones that wait for you first. Each row
-says that the session runs outside nixie, whether nixie started or joined it, and the time of its
-last event. For a session that nixie started, it also gives the state: Starting, Running, Waiting
-for you, Idle, Ended or Out of reach. The state changes on the open page. A session that ended or
-was let go keeps its last state there until you close it, as in v1. Closing takes it off the page
-and keeps its history.
+The tasks page has a region called "Coding sessions", the ones that wait for you first.
+[Tasks](tasks.md#the-pages) draws it from the rows that `coding.readWork` gives. Each row says that
+the session runs outside nixie, whether nixie started or joined it, and the time of its last event.
+For a session that nixie started, it also gives the state: Starting, Running, Waiting for you, Idle,
+Ended or Out of reach. The state changes on the open page. A session that ended or was let go keeps
+its last state there until you close it, as in v1. Closing takes it off the page and keeps its
+history.
 
 A session has a page like a task's, with its brief, its history and what it waits for. What you
 write there goes to the session as a message. You can also pause, stop or close it, and forget one
@@ -400,8 +409,9 @@ that nixie no longer follows. As in v1, only the assistant starts and steers a s
 what it watches. A paused one says that the session keeps running. The question before a stop says
 that this also stops the session, or for a joined one that nixie only lets go.
 
-The form for `coding.connect` is in the settings, beside the service's state. The region and the
-form's other controls show only while a service is connected.
+The Coding page, at `/coding`, has the form for `coding.connect` beside the service's state. The
+form's other controls and the region show only while a service is connected. Without one,
+`coding.readWork` answers null, and the tasks page leaves the region out.
 
 ### What the assistant is told
 
@@ -428,7 +438,7 @@ its own step, and places brings `hostKinds`.
    brief, notes, watched events, thread and the service's ID, and whether nixie started or joined
    it. An open one is followed again once you connect the service, from its last place in v1's
    trail. The service, its key and its machines are connected by hand.
-5. Build the region on the tasks page, the session's page and the settings form.
+5. Build the Coding page with its form, and the session's page. Tasks draws the region.
 6. Add a stand-in for the coding service to the verify harness, and a coding page to the verify
    skill's references.
 
@@ -442,8 +452,9 @@ These v1 tests say what must still hold:
 - `apps/web/src/coding/*.test.ts` and `apps/web/src/task/collect-dashboard-groups.test.ts`
 
 Add tests for what is new: one card for each start, a stop that arrives while a start is out, an
-answer read before its message is recorded, a start on a blocked host, and a twenty-first wake with
-and without a timer in between.
+answer read before its message is recorded, a start on a blocked host, and a twenty-first round with
+and without a timer in between. In one more, a session that nobody writes to wakes the assistant 25
+times.
 
 In `bun verify`, drive these journeys against the stand-in:
 

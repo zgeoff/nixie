@@ -115,9 +115,8 @@ const models = createModels({
     createOpenRouter({
       adjust: { 'garden/moss-mini': { pictures: { count: 4, bytes: 8 * MiB } } },
     }),
-    createDeploymentProvider({ profile, contextWindow, within, readKey }), // a model at home
-    // id and name are NEW, in the adapter, so that you can have more than one
-    createDeploymentProvider({ id: 'attic', name: 'Attic server', profile: other, contextWindow }),
+    // The models at home, one for each entry of home_models. id and name are NEW, in the adapter
+    ...settings.homeModels.map((home) => createDeploymentProvider(home)),
   ],
   first: { choice, readKey }, // optional: a key and a model that the deployment gives
   copies: createRequestCopies({ storage, ...settings.copies, scrubText }), // left out without its setting
@@ -132,7 +131,7 @@ models.listTaskModels; // tasks, and the assistant's list: the names and what fo
 models.findPrice; // spending
 models.noteRequestEnded; // the agent: a request the provider refused for its key
 makeModelsContext(); // NEW: the agent's context: a line for the assistant when a key ends soon
-models.check; // health: a key file that is missing or empty
+models.check; // health: a key file that is missing or empty. NEW: how each connected plan stands, in words
 ```
 
 ```ts
@@ -140,7 +139,7 @@ models.check; // health: a key file that is missing or empty
 await act('models.list-for-tasks', {});
 // → { models: [{ name: 'careful', about: 'Slow and thorough. …' }] }
 
-surfaces: [createToolSurface({ startsLoaded: [] })];
+agent.create({ startsLoaded: [], surfaces: [createToolSurface()] });
 ```
 
 ```ts
@@ -178,6 +177,7 @@ These say how the agent works, and each has v1's value when you leave it out. Ev
 ```yaml
 compaction_threshold: 0.8 # the share of the window at which a turn opens with a summary
 compaction_heads_up: 0.7 # the share at which the assistant hears that one is near. Below the threshold
+# Left out beside a threshold of 0.7 or less, it is 7/8 of the threshold, as in v1
 compaction_summary_tokens: 2000 # about how long the summary is
 compaction_recent_tokens: 20000 # recent talk that stays word for word
 model_calls_per_turn: 100 # a task's turn stops after this many requests
@@ -186,12 +186,27 @@ key_warn_days: 3 # how long before a key's last day the assistant hears of it
 request_copies: always # or off. Left out, nixie keeps none, and the page has no switch
 request_copies_days: 7 # 3, 7 or 30
 request_copies_bytes: 2147483648
+request_copies_dir: /data/request-copies # both recipes set it, outside the files and the backups
+home_models: # your own servers. Left out, there is none
+  - id: attic
+    name: Attic server
+    api: anthropic-messages
+    base_url: http://attic.example:11434/v1
+    model: moss-7b
+    context_window: 128000
+    within: 192.0.2.20/32 # for a private address. With a key over http, one address alone
+    key_path: /run/secrets/attic-key # left out for a server that takes no key
+    sees_pictures: false
 ```
 
 - With `request_copies: always`, nixie copies each request of the conversation and of tasks from its
   first start. With `off`, it waits for the switch on the page. Once you use the switch, it counts
   over the file.
-- The app passes the first six to the agent, and the rest to `createModels`.
+- With no `request_copies_dir`, nixie keeps no copies, whatever `request_copies` says.
+- `home_models` lists each model at home, as v1's config does. The `NIXIE_MODEL_` settings still
+  describe the first model, and may name one of these.
+- The app passes the first six to the agent, through its new option `loop`, which stands in for the
+  agent's fixed settings. It passes the rest to `createModels`.
 
 ### Operations
 
@@ -241,7 +256,7 @@ interface Provider<Profile> {
 }
 
 // NEW, in models: the one place that joins the shipped list and your entries
-listOffered(provider, added); // → OfferedModel[]
+listOffered(provider, added); // → OfferedModel[]. An entry of yours takes canPinUpstream from the provider (NEW there)
 ```
 
 - The provider sets the address, the API and the key, so you type none of them.
@@ -298,7 +313,8 @@ are NEW:
   state, the fingerprint and the last day.
 - The tables are `models_providers`, `models_sign_ins` and `models_copies`. The choices are in the
   settings of `models`. The page needs no new table. The settings schema gains `contextWindows` and
-  the models you typed in.
+  the models you typed in. `keepCopies` gains `'off'`, which a stop stores. `null` then means that
+  you never touched the switch, so `request_copies: always` counts.
 - Each copy has a key of its own in its event, so forgetting the event makes the copy unreadable.
   Copies go after the days or the bytes in the settings file.
 
@@ -342,14 +358,19 @@ parts are built. These steps are left:
 2. Add `contextWindows` to `models.choose`, `models.read` and `readModel`, and to the page.
 3. Add the form for task models.
 4. Add the cache time and the pinned provider to each choice.
-5. Read the ten settings, and pass the first six to the agent. Let `createModels` take `warnDays`.
+5. Read the settings, and pass the first six to the agent through `loop`, which is NEW in the agent.
+   Let `createModels` take `warnDays`. Store `'off'` when copying is stopped.
 6. Add `models.set-model`, `listOffered`, `added` in the provider adapter, and the form.
-7. Let `createDeploymentProvider` take an `id` and a `name`, with `home` when left out.
+7. Let `createDeploymentProvider` take an `id` and a `name`, with `home` when left out, and make one
+   for each entry of `home_models`.
 8. Add `models.list-for-tasks`, and grant it to the assistant.
 9. Add `models.context`.
 10. Give `buildAgentModel` its three options: `readTaskModel`, `askRoles` and `onRequestPriced`.
 11. Take out `asksFirst`, because nothing uses it.
-12. Take out `readWaiting`, because nothing uses it.
+12. Take out the read of `readWaiting`, because nothing uses it. Keep its `wakesOn`, by which
+    `buildAgentModel` tells a waiting turn of a new key at once.
+13. Have `models.check` say how each connected plan stands, for the [health](health.md#the-page)
+    page.
 
 `listTaskModels`, the small role and `findPrice` are built and wait for tasks, activity and spending
 to use them.

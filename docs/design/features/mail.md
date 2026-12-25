@@ -33,8 +33,8 @@ export function createMail(options: MailOptions) {
     name: 'mail',
     subjects: {
       mail: { shortIDPrefix: 'mai' },
-      thread: { shortIDPrefix: 'mth', neverForgotten: true }, // it holds no words
-      mailbox: { shortIDPrefix: 'mbx', neverForgotten: true }, // mail.disconnect ends it
+      thread: { shortIDPrefix: 'mth', forget: 'never' }, // it holds no words
+      mailbox: { shortIDPrefix: 'mbx', forget: 'never' }, // mail.disconnect ends it
     },
     migrations: MAIL_MIGRATIONS,
     uses: {
@@ -47,7 +47,8 @@ export function createMail(options: MailOptions) {
         readRecent: readRecentMatches,
       }),
       files: files.use(),
-      html: sandboxes.disposable({ name: 'html', image, limits, slots: 1, whenFull: 'wait' }), // reaches nothing
+      // reaches nothing. The image and the limits come from options.reader. With no reader, it is left out
+      html: sandboxes.disposable({ name: 'html', image, limits, slots: 1, whenFull: 'wait' }),
     },
   });
 
@@ -163,7 +164,7 @@ Everything else stays as in v1. A builder could overlook these:
 
 | Operation                 | Impact                                    | Refuses                                                                           |
 | ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------- |
-| `mail.list`               | a read                                    |                                                                                   |
+| `mail.list`               | a read                                    | sent mail, for anyone but you                                                     |
 | `mail.read`               | a read. `recordsUse` names `mail.opened`  | unknown, forgotten, no such part, unreadable HTML with no text                    |
 | `mail.save-attachment`    | an undoable change inside nixie           | unknown, forgotten, no such number, one past the first 25 MiB                     |
 | `mail.send`, `mail.reply` | can't be undone, and goes to each address | a bad address, a file the caller can't open, too many bytes, a forgotten original |
@@ -177,6 +178,8 @@ Everything else stays as in v1. A builder could overlook these:
   needs that one alone.
 - Everything that came from a mail is `field.outsideText()`: names, addresses, the subject, the text
   and attachment names. A saved attachment is an untrusted file that the calling thread may open.
+- `mail.list` refuses anyone but you, by `isOwner`, who asks for `sent` or names a sent mail in
+  `mailID`.
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
   the words.
 - `mail.read` shows up to 50 addresses of each list and 50 attachments, each cut at 1,000
@@ -426,6 +429,9 @@ const mail = createMail({
   // feature: each link's address then stands beside its words
   // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
   tagLinks: web.tagLinks,
+  // adapters/page-reader, which web and Google get too. Null in a nixie without sandboxes
+  reader,
+  isOwner, // whether you act, as memory takes it
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
     settings, // from the settings file, as below
 
@@ -471,7 +477,7 @@ sends are built too. The steps left, after [places](places.md):
 2. `mail.list`, `mail.read` with plain text, `mail.save-attachment`, and the trigger with
    `checkWait`.
 3. `mail.send` and `mail.reply`, with their part of the shared starter rule and the reply wait.
-4. HTML and links, once the web feature has its guest image and `tagLinks`.
+4. HTML and links, once the web feature has built its page reader and `tagLinks`.
 5. The Fastmail adapter, ported from v1 onto `network.fetch` and the sealed token.
 6. The page, and the trigger's `formatMatch` once threads takes it.
 
