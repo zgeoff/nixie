@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { buildMomentsModule } from './build-moments-module.tsx';
 import { formatDay } from './format-day.ts';
@@ -14,6 +16,7 @@ import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
 
 function setupTest() {
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
@@ -54,9 +57,14 @@ function setupTest() {
         </LiveProvider>,
         {
           modules,
-          nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+          nixie: {
+            ...stub.nixie,
+            startTimer: timer.startTimer,
+            client: { ...stub.nixie.client, follow: streams.clientFollow },
+          },
         },
       ),
+    timer,
 
     // tells the page that something changed, as another device's change does
     pushEvent: async (eventKind: string) => {
@@ -564,7 +572,12 @@ test('it takes a memory out of the search once the memory is forgotten', async (
   ctx.stub.updateValue('moments.find-items', { items: [] });
 
   await ctx.pushEvent('events.erased');
-  await rendered.findByText('No other memory matches.');
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(rendered.getByText('No other memory matches.')).toBeVisible();
+  });
 
   expect(rendered.queryByText('The roses need shade')).toBeNull();
 });
