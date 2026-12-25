@@ -66,7 +66,7 @@ impact: (input, tx) => ({
   contacts: ['https://api.mail.example'], // where the request goes
   effects: ['mail.send'], // what this one action does, out of those the operation lists
   uses: [account], // things a rule can name; an operation that sends always says, and [] is none
-  price: 12.5, // in the distribution's currency; null when nobody can say, and 0 for a free send
+  price: 12.5, // in the distribution's currency; null when no rate is known, and 0 for a free send
 }),
 content: ['body'], // on the operation: free text, which no condition reads and no offered rule pins
 ```

@@ -666,7 +666,7 @@ test('it asks about an action with a price and no rate under a rule that allows 
 
   expect(ctx.pick([allow], action)).toStrictEqual({
     kind: 'ask',
-    text: 'nixie does not know what it costs',
+    text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
   });
 });

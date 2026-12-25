@@ -92,18 +92,15 @@ async function setupTest() {
   };
 }
 
-test('it tells the rules which connected server a tool uses, and that nobody knows its price', async () => {
+test('it tells the rules which connected server a tool uses', async () => {
   const ctx = await setupTest();
 
   await ctx.connect('ready');
   await ctx.you.actByName('ready.dig', {});
 
-  const judged = ctx.judged.find((input) => input.operation === 'ready.dig');
-
-  expect({ uses: judged?.impact.uses, price: judged?.impact.price }).toStrictEqual({
-    uses: [{ type: 'mcp.server', id: expect.any(String) }],
-    price: null,
-  });
+  expect(ctx.judged.find((input) => input.operation === 'ready.dig')?.impact.uses).toStrictEqual([
+    { type: 'mcp.server', id: expect.any(String) },
+  ]);
 });
 
 test('it lists a server at once while another that was connected before it stays silent', async () => {

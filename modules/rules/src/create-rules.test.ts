@@ -1981,7 +1981,7 @@ test('it asks about a payment with no rate under a rule that allows every paymen
     questionID: expect.any(String),
     shortID: expect.any(String),
     reason: {
-      text: 'nixie does not know what it costs',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
       credits: [],
       detail: { answerTakes: 'none' },
     },
@@ -2198,12 +2198,12 @@ test.each<{
     price: null,
     current: {
       kind: 'ask',
-      text: 'nixie does not know what it costs',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
       credits: [],
     },
     draft: {
       kind: 'ask',
-      text: 'nixie does not know what it costs',
+      text: 'nixie has no exchange rate today, so it does not know what it costs',
       credits: [],
     },
   },
@@ -2267,7 +2267,7 @@ test('it tests a payment with no known rate as asking, under a draft that allows
 
   expect(tested.value.draft).toStrictEqual({
     kind: 'ask',
-    text: 'nixie does not know what it costs',
+    text: 'nixie has no exchange rate today, so it does not know what it costs',
     credits: [],
   });
 });
