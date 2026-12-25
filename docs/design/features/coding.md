@@ -116,18 +116,18 @@ return kit.feature({
   projections: [service, sessions, history, questions],
   workers: [follow, letGo],
   operations: {
-    connect,
-    disconnect, // the service
-    start, // or join
-    steer,
-    message,
-    stop,
-    close,
-    forget, // one session
-    read,
-    'find-sessions': findSessions, // ask the service
-    list,
-    watch, // stay inside nixie
+    'coding.connect': connect,
+    'coding.disconnect': disconnect, // the service
+    'coding.start': start, // or join
+    'coding.steer': steer,
+    'coding.message': message,
+    'coding.stop': stop,
+    'coding.close': close,
+    'coding.forget': forget, // one session
+    'coding.read': read,
+    'coding.find-sessions': findSessions, // ask the service
+    'coding.list': list,
+    'coding.watch': watch, // stay inside nixie
   },
 });
 ```
@@ -248,12 +248,13 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 | `coding.disconnect`, `coding.forget`  | not undoable, inside nixie                                                                                  |                                                                  | How many sessions keep running                                                                  |
 | `coding.list`, `watch`, `close`       | inside nixie                                                                                                |                                                                  |                                                                                                 |
 
+- Every send here gives `price: 0` and `uses`, which is `[]` except below.
 - Steer, message and a join name the session in `uses`, so pausing one session is
   `kernel.pause({ only: { type: 'coding.session', id } })`. The feature has no pause of its own.
 - The stored state can be a minute old, so `check` refuses only what nixie's own store settles. The
-  attempt of a steer reads the live state first, and throws `SendRefusedError` when the session
-  waits. The attempt of a join does the same when the session has ended, is out of reach or runs on
-  a target that isn't listed.
+  attempt of a steer reads the live state first, and throws `SendRefusedError` with
+  `changed: 'nothing'` when the session waits. The attempt of a join does the same when the session
+  has ended, is out of reach or runs on a target that isn't listed.
 - `coding.stop` is a send only for a started session that has begun. A joined one is let go in
   `apply`. While the start is still out, `apply` marks the stop as wanted and returns `stopping`,
   and `letGo` does the rest.
@@ -266,7 +267,7 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 ```ts
 apply: async (tx, input) => {
   const session = tx.newSubject('coding.session');
-  await tx.append({ kind: 'coding.start-began', subject: session, payload: { … } });
+  await tx.append({ kind: 'coding.start-began', subject: session, copies: [], payload: { … } });
   return tx.send({ codingID: session.id, ...input }); // the action's own key is the service's key
 },
 send: {
@@ -278,7 +279,7 @@ send: {
     const kept = await context.read((tx) => readStart(tx, intent.codingID));
 
     if (kept.isStopWanted && kept.cursor === null) {
-      throw new SendRefusedError('The session was stopped before it began.');
+      throw new SendRefusedError('The session was stopped before it began.', { changed: 'nothing' });
     }
 
     if (kept.cursor === null) {

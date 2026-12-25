@@ -40,7 +40,7 @@ code.run({
 //   pictures: ['fle_9c2e'], // NEW: the assistant sees these
 // }
 
-code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
+files.send({ fileID: 'fle_9c2e', caption: 'The harvest so far' }); // the tool files_send
 
 // NEW. The Files page asks which files were sent to you, and marks them.
 await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent: ['fle_9c2e'] }
@@ -293,11 +293,11 @@ stream has no such link either. The import counts those streams in its report, a
 `streamsWithoutInputs`.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
-Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
-file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so does
-the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
-mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
-v1's own record of the send.
+Its subject is a new one, `code.send`, with `forget: 'plain'`. The new table `code_sends` holds the
+event's ID and the file's ID, and `code.read-sent` reads it. When a forget erases the event, its row
+goes, and so does the mark. The import writes the same event for each file that v1 sent, so an old
+file keeps its mark. That event copies the code run and names no record of v1, so a forget of the
+code run keeps v1's own record of the send.
 
 These need two migrations at the end of the feature's list, one for sent files and one for the new
 column, and share a new version of the projection.
