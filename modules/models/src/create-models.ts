@@ -213,6 +213,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         ? { isReady: true, ...(plans === null ? {} : { note: plans }) }
         : { isReady: false, reason: plans === null ? lost : `${lost} ${plans}` };
     },
+    hasLooked: () => plansWatch.getLine() !== null,
   } as const;
 
   // null when nixie keeps no copies.

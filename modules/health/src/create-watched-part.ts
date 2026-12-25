@@ -1,6 +1,7 @@
 import type { Clock, HealthCheck, Log, PartReport } from '@heynixie/kernel';
 import { toErrorFields } from '@heynixie/logger';
 import { DEFAULT_EVERY_MS } from './constants.ts';
+import type { PartCheck } from './types.ts';
 
 interface CheckRound {
   // Aborts when nixie begins to stop, which no part failed for.
@@ -21,6 +22,9 @@ export interface WatchedPart extends Pick<HealthCheck, 'part' | 'weight'> {
 const CHECK_TIMEOUT_MS = 2000;
 const STALE_AFTER_INTERVALS = 3;
 
+// How soon a part whose first look has not ended is checked again.
+const FIRST_LOOK_EVERY_MS = 1000;
+
 interface PartState {
   dueAtMs: number;
   answer: { readonly report: PartReport; readonly atMs: number } | null;
@@ -33,7 +37,7 @@ interface PartState {
 }
 
 // One part with its check: when it is due, its last answer, and what the log says of it.
-export function createWatchedPart(given: HealthCheck, clock: Clock): WatchedPart {
+export function createWatchedPart(given: PartCheck, clock: Clock): WatchedPart {
   const everyMs = given.everyMs ?? DEFAULT_EVERY_MS;
 
   const state: PartState = {
@@ -111,10 +115,21 @@ export function createWatchedPart(given: HealthCheck, clock: Clock): WatchedPart
         return;
       }
 
+      // Asked before the check, so a look that ends during it can't pass for what the check read.
+      const hasLooked = given.hasLooked?.() ?? true;
+
       const report = await runCheckInTime(round.closing);
 
       if (round.closing.aborted) {
         return;
+      }
+
+      if (!hasLooked) {
+        state.dueAtMs = startedAtMs + Math.min(FIRST_LOOK_EVERY_MS, everyMs);
+
+        if (report.isReady) {
+          return;
+        }
       }
 
       state.answer = { report, atMs: clock.now() };
