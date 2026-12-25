@@ -24,6 +24,8 @@ import type { NixieModelDeps, NixieScripts } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { makeStopHost } from './make-stop-host.ts';
+import type { HeldHost } from './make-stop-host.ts';
 
 export interface AssistantTestHost {
   readonly nixie: NixieHost;
@@ -95,18 +97,14 @@ export async function startAssistantTestHost(
   options: AssistantTestHostOptions = {},
 ): Promise<AssistantTestHost> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-assistant-'));
-  const held: { nixie: NixieHost | null } = { nixie: null };
+  const held: HeldHost = { nixie: null };
   const addCleanup = options.addCleanup ?? onTestFinished;
 
   // Cleanups run in the order they were registered, and the host needs its store and its folder to
-  // stop.
-  addCleanup(async () => {
-    await held.nixie?.stop({ graceMs: 0 });
-  });
-
-  addCleanup(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
+  // stop. Each is made outside this function, because Bun keeps them, and a function written here
+  // would keep the requests of the whole test.
+  addCleanup(makeStopHost(held));
+  addCleanup(makeRemoveFolder(folder));
 
   // Before the clock starts, so a slow install moves no time the test asked for.
   const isInMemory = options.isStoreInMemory === true || options.storeBytes !== undefined;
@@ -196,6 +194,12 @@ export async function startAssistantTestHost(
         }
       }
     },
+  };
+}
+
+function makeRemoveFolder(folder: string): () => void {
+  return () => {
+    rmSync(folder, { recursive: true, force: true });
   };
 }
 

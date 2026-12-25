@@ -24,6 +24,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
+import { makeStopHost } from './test-utils/make-stop-host.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface HeldCall {
@@ -348,7 +349,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+      onTestFinished(makeStopHost({ nixie: started.nixie }));
 
       nixie = started.nixie;
     },
