@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MemoryRows } from './memory-rows.tsx';
@@ -24,7 +24,7 @@ export function PinnedMemory(props: PinnedMemoryProps): ReactNode {
       <h2 className={pageStyles.subheading}>Pinned</h2>
       {pinned.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {pinned.isError ? (
-        <p role="alert">The pinned items did not load. {describeCallError(pinned.error)}</p>
+        <p role="alert">The pinned items did not load. {describeRequestError(pinned.error)}</p>
       ) : null}
       {core === undefined ? null : (
         <p className={pageStyles.muted}>

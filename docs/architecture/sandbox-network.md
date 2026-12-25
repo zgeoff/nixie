@@ -63,10 +63,10 @@ reply why any other request was refused.
 ## Encrypted requests
 
 A proxy can't read an encrypted request, so an ordinary one refuses every encrypted tunnel. A kind
-can name one account of its guest in `tunnels`, such as the account of a browser. That kind gets a
-second proxy on a port of its own. The second proxy scans the host that a tunnel names, both as the
-guest wrote it and as nixie looks it up. It checks the address of that host, then opens the tunnel
-without reading what goes through.
+can name one account of its guest in `tunnelAccount`, such as the account of a browser. That kind
+gets a second proxy on a port of its own. The second proxy scans the host that a tunnel names, both
+as the guest wrote it and as nixie looks it up. It checks the address of that host, then opens the
+tunnel without reading what goes through.
 
 Here nixie relies on a program of its own inside the guest, the driver of that account. Before the
 driver lets a request be encrypted, it asks the second proxy to scan it, and the proxy answers with
@@ -77,8 +77,9 @@ sites' own traffic matches those by chance.
 
 The service tells the two accounts apart only by the port they come in on. Every program in the
 guest can reach both ports unless the feature's image keeps the second from the others, so a kind
-that names an account in `tunnels` must do that. A sandbox stays on its old image until its files
-have moved, so a kind that starts to name one takes a new name when its older images don't do it.
+that names an account in `tunnelAccount` must do that. A sandbox stays on its old image until its
+files have moved, so a kind that starts to name one takes a new name when its older images don't do
+it.
 
 ## What this leaves open
 

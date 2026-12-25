@@ -41,6 +41,34 @@ test('it keeps the label you give, and says that a passkey is synced', async () 
   expect(result).toMatchObject([{ label: 'Key ring', isSynced: true }]);
 });
 
+test('it names the session as copied by a passkey named after the browser', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const authenticator = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop);
+  const response = await authenticator.register(options);
+
+  await ctx.finish(laptop, response);
+
+  const copies = await ctx.readLastAddedCopies();
+
+  expect(copies).toStrictEqual([{ type: 'devices.session', id: laptop }]);
+});
+
+test('it names nothing as copied by a passkey with a label of your own', async () => {
+  const ctx = await setupTest();
+  const laptop = await ctx.signIn('Laptop');
+  const authenticator = await createTestAuthenticator();
+  const options = await ctx.beginNew(laptop);
+  const response = await authenticator.register(options);
+
+  await ctx.finish(laptop, response, 'Key ring');
+
+  const copies = await ctx.readLastAddedCopies();
+
+  expect(copies).toStrictEqual([]);
+});
+
 test('it asks for a passkey that finds itself, checks the person and gives no attestation', async () => {
   const ctx = await setupTest();
   const laptop = await ctx.signIn('Laptop');

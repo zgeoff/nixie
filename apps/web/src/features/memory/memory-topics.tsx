@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
@@ -37,7 +37,7 @@ export function MemoryTopics(): ReactNode {
       <h2 className={pageStyles.subheading}>Topics</h2>
       {pages.isPending ? <p className={pageStyles.muted}>Loading the topics…</p> : null}
       {pages.isError ? (
-        <p role="alert">The topics did not load. {describeCallError(pages.error)}</p>
+        <p role="alert">The topics did not load. {describeRequestError(pages.error)}</p>
       ) : null}
       {pages.isSuccess && topics.length === 0 ? (
         <p className={pageStyles.muted}>nixie remembers nothing about you yet.</p>

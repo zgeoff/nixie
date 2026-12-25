@@ -6,7 +6,10 @@ import { defineFeature } from '../../feature-kit/define-feature.ts';
 export function buildTestDiary() {
   const kit = defineFeature<object>()({
     name: 'diary',
-    subjects: { page: { shortIDPrefix: 'pag' }, book: { shortIDPrefix: 'bok' } },
+    subjects: {
+      page: { shortIDPrefix: 'pag', forget: 'plain' },
+      book: { shortIDPrefix: 'bok', forget: 'plain' },
+    },
     migrations: [],
   });
 

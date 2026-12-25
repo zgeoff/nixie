@@ -19,8 +19,8 @@ async function setupTest() {
     kind: LoopKind,
     clear: JsonObject,
     payload: JsonObject = {},
-    references: readonly { readonly role: string; readonly target: SubjectRef }[] = [],
-  ) => garden.appendRecord({ kind, clear, payload, references });
+    copies: readonly SubjectRef[] = [],
+  ) => garden.appendRecord({ kind, clear, payload, copies });
 
   const appendInput = async (turnID: string, messageID: string, text: string) => {
     const source = { type: 'threads.message', id: messageID };
@@ -29,7 +29,7 @@ async function setupTest() {
       LOOP_KINDS.input,
       { turnID, zone: 'UTC', messageID, source, sentAtMs: 1 },
       { text, from: 'owner' },
-      [{ role: 'copies', target: source }],
+      [source],
     );
   };
 

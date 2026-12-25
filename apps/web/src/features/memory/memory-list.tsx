@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { MemoryRows } from './memory-rows.tsx';
@@ -27,7 +27,7 @@ export function MemoryList(props: MemoryListProps): ReactNode {
       )}
       {pages.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {pages.error === null ? null : (
-        <p role="alert">The list did not load. {describeCallError(pages.error)}</p>
+        <p role="alert">The list did not load. {describeRequestError(pages.error)}</p>
       )}
       {pages.isPending || pages.error !== null ? null : (
         <MemoryRows

@@ -63,7 +63,10 @@ const OFFERS = {
 export function buildPost() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { letter: { shortIDPrefix: 'pst' }, box: { shortIDPrefix: 'pbx' } },
+    subjects: {
+      letter: { shortIDPrefix: 'pst', forget: 'plain' },
+      box: { shortIDPrefix: 'pbx', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-letters',
@@ -133,7 +136,7 @@ export function buildPost() {
     await tx.append({
       kind: 'post.kept',
       subject,
-      references: [{ role: 'copies', target: toBox(letter.box) }],
+      copies: [toBox(letter.box)],
       clear: { box: letter.box, takenAtMs: letter.takenAtMs },
       payload: { sender: letter.sender, subject: letter.subject },
     });
@@ -160,7 +163,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Post a letter', fields: [] }),
         apply: async (tx, input) => {
-          const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
+          const set = await kit.uses.triggers.setWaitForAsker(tx.wired, tx.action, {
             key: input.key,
             name: 'arrived',
             match: { box: input.box, sender: input.to },
@@ -176,7 +179,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Give a letter up', fields: [] }),
         apply: async (tx, input) => {
-          await kit.uses.triggers.stopForAsker(tx.wired, input.key);
+          await kit.uses.triggers.stopWaitForAsker(tx.wired, input.key);
 
           return done(null);
         },
@@ -188,7 +191,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Mark a letter as delivered', fields: [] }),
         apply: async (tx, input) => {
-          await kit.uses.triggers.endForAsker(tx.wired, input.key, input.untilMs);
+          await kit.uses.triggers.limitWaitForAsker(tx.wired, input.key, input.untilMs);
 
           return done(null);
         },

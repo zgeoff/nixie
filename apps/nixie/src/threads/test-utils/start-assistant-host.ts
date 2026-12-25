@@ -258,7 +258,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
-      threadNames: async (wired, threadID) => {
+      readThreadNames: async (wired, threadID) => {
         const taskName = await tasks.readTaskName(wired, threadID);
 
         return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
@@ -595,7 +595,7 @@ function buildDevices() {
 
   const kit = defineFeature<object>()({
     name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' } },
+    subjects: { session: { shortIDPrefix: 'ses', forget: 'plain' } },
     migrations: [],
     uses: { messages: threads.messages.use({ nudge }) },
   });

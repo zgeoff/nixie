@@ -9,9 +9,9 @@ test.each([
     isMet: true,
   },
   {
-    title: 'a tap for fresh',
+    title: 'a tap for every-time',
     evidence: { kind: 'tap', passkeyID: 'p-1', lockNumber: 0 },
-    level: 'fresh',
+    level: 'every-time',
     isMet: true,
   },
   {
@@ -21,9 +21,9 @@ test.each([
     isMet: true,
   },
   {
-    title: 'a window for fresh',
+    title: 'a window for every-time',
     evidence: { kind: 'window', passkeyID: 'p-1', lockNumber: 0, untilMs: 9 },
-    level: 'fresh',
+    level: 'every-time',
     isMet: false,
   },
   { title: 'no tap at all', evidence: { kind: 'wave' }, level: 'recent', isMet: false },

@@ -6,8 +6,8 @@ import { match } from 'ts-pattern';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -166,7 +166,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
           <ul>
             {failed.map((one) => (
               <li key={one.row.itemID}>
-                {one.row.shortID}: {describeCallError(one.error)}
+                {one.row.shortID}: {describeRequestError(one.error)}
               </li>
             ))}
           </ul>

@@ -33,6 +33,7 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
       await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
         clear: { turnID: id, wake: true, key: wake.key, ...pickTurnScope(run.thread) },
+        copies: [],
         payload: { text: words?.text ?? '' },
       });
     }

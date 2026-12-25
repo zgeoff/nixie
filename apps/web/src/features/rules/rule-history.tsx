@@ -4,7 +4,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -25,7 +25,7 @@ export function RuleHistory(props: RuleHistoryProps): ReactNode {
     <section aria-label="History">
       <h2 className={pageStyles.subheading}>History</h2>
       {history.isError ? (
-        <p role="alert">The history did not load. {describeCallError(history.error)}</p>
+        <p role="alert">The history did not load. {describeRequestError(history.error)}</p>
       ) : null}
       <ol className={pageStyles.list}>
         {(history.data ?? []).toReversed().map((version) => (

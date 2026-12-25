@@ -91,7 +91,7 @@ export function instructions(options: InstructionsOptions) {
 
   const kit = defineFeature<InstructionsTables>()({
     name: 'instructions',
-    subjects: { prompt: { shortIDPrefix: 'prm' } },
+    subjects: { prompt: { shortIDPrefix: 'prm', forget: 'plain' } },
     migrations: [...prompts.migrations],
   });
   // …operations
@@ -126,7 +126,7 @@ const instructing = instructions({
 
 // In the options of the conversation and of tasks. The agent takes this today, and neither feature
 // passes it on yet. NEW for both.
-renderCompaction: async (_wired, { words }) =>
+renderCompaction: async (_tx, _threadID, { words }) =>
   instructing.render('compaction', { 'summary.words': String(words), ...ownerValues }),
 
 // Who may call what

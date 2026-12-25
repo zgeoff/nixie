@@ -263,9 +263,9 @@ These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devic
   the turn there. Each task run of a one-off has a thread of its own, so the task's ID alone doesn't
   name it.
 - The capabilities table and `HOST_ACTIONS` (NEW) name what the host may call for these commands:
-  `kernel.pause`, `kernel.resume`, `agent.interrupt`, `tasks.read`, `tasks.stop` and
-  `tasks.raise-limits`. All six are NEW for the host. [Rules](rules.md#the-hosts-commands) lists the
-  operations of its own commands.
+  `kernel.pause`, `kernel.resume`, `threads.read-restored`, `agent.interrupt`, `tasks.read`,
+  `tasks.stop` and `tasks.raise-limits`. All seven are NEW for the host.
+  [Rules](rules.md#the-hosts-commands) lists the operations of its own commands.
 - The host socket takes the operation's name, and refuses any that `HOST_ACTIONS` doesn't hold. A
   command of another feature, such as [spending](spending.md), uses the same call, so the socket
   needs no new one.

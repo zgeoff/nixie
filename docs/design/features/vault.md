@@ -150,20 +150,20 @@ const vault = createVault({
 ```
 
 The key holder that secrets asks, `passkeyHooks`, which devices takes as one option, and the web
-server's `locks` option are wired already. [The vault's locks](vault-locks.md) shows them. The
+server's `tapKeys` option are wired already. [The vault's locks](vault-locks.md) shows them. The
 [rules](rules.md) list everything that always asks, in every feature.
 
 ```ts
 // Consent.
 alwaysAsk: ['vault.add-site', 'vault.open-locked'],
 tapLevels: {
-  'vault.open-locked': 'fresh', // a sign-in or a password change with a locked entry
-  'vault.unlock': 'fresh',
-  'vault.end-locked': 'fresh', // you forget a locked entry, or replace its password
-  'vault.set-up-lock': 'fresh', // once, at the first lock
-  'vault.add-lock-copy': 'fresh',
-  'vault.replace-recovery-copy': 'fresh',
-  'secrets.reveal': 'fresh',
+  'vault.open-locked': 'every-time', // a sign-in or a password change with a locked entry
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time', // you forget a locked entry, or replace its password
+  'vault.set-up-lock': 'every-time', // once, at the first lock
+  'vault.add-lock-copy': 'every-time',
+  'vault.replace-recovery-copy': 'every-time',
+  'secrets.reveal': 'every-time',
   'vault.forget': 'recent',
   'vault.widen-group': 'recent',
 },
@@ -199,7 +199,7 @@ nixie picks the fields, never the assistant. A role is `username`, `password`, `
 
 ### The operations of the assistant
 
-Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false` and
+Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false`, `price: 0` and
 `uses: [entry, group, desktop]`. So a rule can name one entry or a group, and a take-over of the
 computer makes the fill wait.
 

@@ -6,11 +6,11 @@ export type SessionClose = 'signed-out' | 'locked';
 // or null for one that may still do this. A check that fails or meets a stop answers null, so nobody
 // is signed out for it.
 export async function readClose(
-  signedIn: SessionPort,
+  signIn: SessionPort,
   session: RequestSession,
   canRun: (lockedBy: Exclude<LockedBy, 'open'>) => boolean,
 ): Promise<SessionClose | null> {
-  const checked = await signedIn.sessions.check(session.token, { for: 'open' });
+  const checked = await signIn.sessions.check(session.token, { for: 'open' });
 
   if (checked.kind === 'refused') {
     return 'signed-out';

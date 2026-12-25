@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ChosenModels } from './chosen-models.tsx';
@@ -30,7 +30,7 @@ export function ModelsPage(): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading the models…</p> : null}
       {read.isError ? (
         <p role="alert">
-          The models did not load. {describeCallError(read.error)}{' '}
+          The models did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

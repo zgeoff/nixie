@@ -34,7 +34,7 @@ export function buildActionOrigin(
     actor: asker.actor,
     cause: asker.cause,
     onlyUses: asker.onlyUses,
-    holds: (operation: string, uses: readonly SubjectRef[] = []) =>
+    mayUse: (operation: string, uses: readonly SubjectRef[] = []) =>
       isReached(operation) && uses.every((used) => isUseAllowed(asker.onlyUses, used)),
   };
 }

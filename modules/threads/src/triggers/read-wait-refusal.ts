@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ThreadsScope, When } from '../types.ts';
 import { findTimingRefusal } from './find-timing-refusal.ts';
 import { findWhenRefusal } from './find-when-refusal.ts';
-import { pickTooLateAtMs } from './pick-too-late-at-ms.ts';
+import { pickExpiresAtMs } from './pick-expires-at-ms.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
 import { toOfferedName } from './to-offered-name.ts';
 import type { Refused, TriggerDeps, WaitDraft } from './types.ts';
@@ -27,7 +27,7 @@ export async function readWaitRefusal(
   // A trigger that comes once and can be missed comes at that time.
   const comesAtMs =
     offers.get(draft.when.on)?.trigger.comesOnce === true
-      ? pickTooLateAtMs({ offers }, draft.when)
+      ? pickExpiresAtMs({ offers }, draft.when)
       : null;
 
   return refused ?? findTimingRefusal(draft, { nowMs: tx.nowMs, comesAtMs });

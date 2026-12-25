@@ -5,7 +5,7 @@ import type { KernelContext } from '../kernel-parts.ts';
 import { buildFeatureNetwork } from '../network/build-feature-network.ts';
 import { createNetworkPass } from '../network/create-network-pass.ts';
 import { toRequestOrigin } from '../network/to-request-origin.ts';
-import type { AskedNetwork, FeatureNetwork, NetworkAsked, Reach } from '../network/types.ts';
+import type { FeatureNetwork, Reach, WorkNetwork, WorkNetworkOptions } from '../network/types.ts';
 import { parseContact } from '../places/parse-contact.ts';
 import type { ContactPlace } from '../places/types.ts';
 import { RULING_STANDS_MS } from './constants.ts';
@@ -70,8 +70,8 @@ interface AnswerCount {
 // after that the next request asks again.
 export async function openWorkNetwork(
   deps: WorkNetworkDeps,
-  asked: NetworkAsked,
-): Promise<AskedNetwork> {
+  asked: WorkNetworkOptions,
+): Promise<WorkNetwork> {
   const context = deps.context;
 
   // What the work would do may have been done since the copy was taken.
@@ -269,7 +269,7 @@ export async function openWorkNetwork(
 
 const RESTORED_REASON = 'nixie runs on a restored copy, and waits until you resume it';
 
-function buildRestoredNetwork(asked: NetworkAsked): AskedNetwork {
+function buildRestoredNetwork(asked: WorkNetworkOptions): WorkNetwork {
   return {
     network: { fetch: refuseRestored, connect: refuseRestored },
     refused: asked.reaches.map((reach) => ({ origin: reach.origin, reason: RESTORED_REASON })),

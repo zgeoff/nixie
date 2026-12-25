@@ -58,7 +58,7 @@ async function setupTest() {
     image: TEST_IMAGE,
     limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
     network: 'public',
-    tunnels: 'browser',
+    tunnelAccount: 'browser',
     idleMs: 60_000,
     carryOver: null,
   });

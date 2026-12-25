@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectShownTurns } from './collect-shown-turns.ts';
 import { MemoryNotice } from './memory-notice.tsx';
@@ -9,28 +10,34 @@ import { ShownMemories } from './shown-memories.tsx';
 
 const NOTICE_LIMIT = 100;
 const TURNS_BACK_MS = 7 * 86_400_000;
-const CONVERSATION_THREAD_ID = 'conversation';
 
 // What memory adds under each turn: the changes someone other than the owner made, and the memories
-// the turn was shown. Both read again on any memory event and when the stream opens again.
-export function useMemoryNotes(): TimelineNotes {
+// the turn was shown. They show in the conversation alone, because a notice says nothing of the
+// thread it came from. Both read again on any memory event and when the stream opens again.
+export function useMemoryNotes(threadID: string): TimelineNotes {
   const nixie = useNixieClient();
   const [sinceMs] = useState(() => nixie.now() - TURNS_BACK_MS);
-  const notices = useQuery(buildOperationQuery(nixie, 'memory.notices', { limit: NOTICE_LIMIT }));
+  const isShown = threadID === CONVERSATION_THREAD_ID;
 
-  const turns = useQuery(
-    buildOperationQuery(nixie, 'agent.turns', { threadID: CONVERSATION_THREAD_ID, sinceMs }),
-  );
+  const notices = useQuery({
+    ...buildOperationQuery(nixie, 'memory.notices', { limit: NOTICE_LIMIT }),
+    enabled: isShown,
+  });
 
-  const listed = notices.data?.notices ?? [];
-  const shownTurns = collectShownTurns(turns.data ?? []);
+  const turns = useQuery({
+    ...buildOperationQuery(nixie, 'agent.turns', { threadID: CONVERSATION_THREAD_ID, sinceMs }),
+    enabled: isShown,
+  });
+
+  const listed = isShown ? (notices.data?.notices ?? []) : [];
+  const shownTurns = isShown ? collectShownTurns(turns.data ?? []) : [];
 
   return {
     notes: [
       ...listed.map((notice) => ({ key: notice.noticeID, atMs: notice.atMs })),
       ...shownTurns.map((turn) => ({ key: turn.turnID, atMs: turn.atMs })),
     ],
-    isFailed: notices.isError || turns.isError,
+    isFailed: isShown && (notices.isError || turns.isError),
     retry: () => {
       void notices.refetch();
       void turns.refetch();
