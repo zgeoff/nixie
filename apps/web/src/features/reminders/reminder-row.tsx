@@ -28,7 +28,6 @@ const noteStyle = css({ overflowWrap: 'anywhere' });
 // takes one press, because you can ask for the reminder again.
 export function ReminderRow(props: ReminderRowProps): ReactNode {
   const reminder = props.reminder;
-  const name = reminder.name ?? 'A reminder whose record is damaged';
   const press = usePress('reminders.cancel', reminder.reminderID);
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('reminders.list');
@@ -41,9 +40,9 @@ export function ReminderRow(props: ReminderRowProps): ReactNode {
   });
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <span className={nameStyle}>{name}</span>
-      {reminder.note === null ? null : <span className={noteStyle}>{reminder.note}</span>}
+    <li aria-label={reminder.name} className={pageStyles.row}>
+      <span className={nameStyle}>{reminder.name}</span>
+      <span className={noteStyle}>{reminder.note}</span>
       <ReminderTimes reminder={reminder} />
       {isForgetOpen ? (
         <ForgetConfirmation
@@ -108,8 +107,8 @@ function ReminderTimes(props: ReminderTimesProps): ReactNode {
         {reminder.timing}
         {reminder.nextAtMs === null ? null : (
           <>
-            {reminder.timing === null ? null : ' · '}
-            next at <ShownTime atMs={reminder.nextAtMs} />
+            {' '}
+            · next at <ShownTime atMs={reminder.nextAtMs} />
           </>
         )}
         {cameOnceAtMs === undefined ? null : (

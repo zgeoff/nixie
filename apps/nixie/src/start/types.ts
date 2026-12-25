@@ -149,6 +149,9 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
+  readonly remindersMinGapMinutes?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

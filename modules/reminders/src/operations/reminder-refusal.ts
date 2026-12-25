@@ -22,11 +22,6 @@ export const PAST = {
   sentence: 'That time has already passed. Pick a time in the future.',
 } as const;
 
-export const UNREADABLE = {
-  kind: 'unreadable',
-  sentence: "That reminder can't be read, so it can't change. It can be cancelled or forgotten.",
-} as const;
-
 export const NO_NEXT_TIME = {
   kind: 'no-next-time',
   sentence: 'That reminder has no next time to change.',

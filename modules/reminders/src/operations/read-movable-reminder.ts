@@ -1,19 +1,13 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { readReminderContent } from '../state/read-reminder-content.ts';
-import type { ReminderContent, ReminderPorts, ReminderRow, RemindersScope } from '../types.ts';
+import type { ReminderPorts, RemindersScope } from '../types.ts';
 import { WAITING_KINDS, readWaitingReminder } from './read-waiting-reminder.ts';
-import type { Found } from './read-waiting-reminder.ts';
-import { NO_NEXT_TIME, UNREADABLE } from './reminder-refusal.ts';
+import type { Found, WaitingReminder } from './read-waiting-reminder.ts';
+import { NO_NEXT_TIME } from './reminder-refusal.ts';
 
-export const MOVABLE_KINDS = [
-  ...WAITING_KINDS,
-  'comes-once',
-  'unreadable',
-  'no-next-time',
-] as const;
+export const MOVABLE_KINDS = [...WAITING_KINDS, 'comes-once', 'no-next-time'] as const;
 
 export type MovableReminder = Found<
-  { readonly row: ReminderRow; readonly content: ReminderContent },
+  Omit<Extract<WaitingReminder, { readonly kind: 'found' }>, 'kind'>,
   (typeof MOVABLE_KINDS)[number]
 >;
 
@@ -29,9 +23,7 @@ export async function readMovableReminder(
     return found;
   }
 
-  const row = found.row;
-
-  if (row.repeats === 0) {
+  if (found.row.repeats === 0) {
     return {
       kind: 'refused',
       refusal: {
@@ -41,15 +33,7 @@ export async function readMovableReminder(
     };
   }
 
-  const content = await readReminderContent(tx, row);
+  const next = await ports.timers.readNext(tx.wired, found.row.reminder_id, 1);
 
-  if (content === null) {
-    return { kind: 'refused', refusal: UNREADABLE };
-  }
-
-  const next = await ports.timers.readNext(tx.wired, row.reminder_id, 1);
-
-  return next.length === 0
-    ? { kind: 'refused', refusal: NO_NEXT_TIME }
-    : { kind: 'found', row, content };
+  return next.length === 0 ? { kind: 'refused', refusal: NO_NEXT_TIME } : found;
 }

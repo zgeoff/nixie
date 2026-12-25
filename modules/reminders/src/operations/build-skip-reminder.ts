@@ -1,16 +1,19 @@
-import { done, field, refuse } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { ENDS_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { reminderIDInput } from '../inputs/reminder-id-input.ts';
+import { pickReminderZone } from '../state/pick-reminder-zone.ts';
 import type { ReminderPorts, RemindersScope } from '../types.ts';
 import { changedOutput } from './changed-output.ts';
+import { formatLocalTime } from './format-local-time.ts';
 import { readChanged } from './read-changed.ts';
 import { MOVABLE_KINDS, readMovableReminder } from './read-movable-reminder.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { NO_NEXT_TIME, buildRefusalSchema } from './reminder-refusal.ts';
 
-const skipOutput = changedOutput.extend({ skippedAtMs: field.time() });
+// The time it dropped, as next shows the ones to come.
+const skipOutput = changedOutput.extend({ skipped: z.string() });
 const skipRefusal = buildRefusalSchema(MOVABLE_KINDS);
 
 export function buildSkipReminder(
@@ -66,8 +69,11 @@ export function buildSkipReminder(
       await tx.withdrawQuestions({ type: REMINDER_SUBJECT_TYPE, id: input.reminderID });
 
       const changed = await readChanged(tx, ports, input.reminderID, found.content.when);
+      const userZone = await ports.readZone(tx.wired);
 
-      return done({ ...changed, skippedAtMs: skipped.skippedMs });
+      const zone = pickReminderZone(found.content.when, userZone);
+
+      return done({ ...changed, skipped: formatLocalTime(skipped.skippedMs, zone) });
     },
   };
 }

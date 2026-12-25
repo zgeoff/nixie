@@ -2295,6 +2295,49 @@ test('it keeps no result with the words of a subject that was forgotten, written
   });
 });
 
+test.each([
+  {
+    title: 'takes it once you set the least time to 5',
+    gap: { remindersMinGapMinutes: 5 },
+    expected: { kind: 'done' },
+  },
+  {
+    title: 'refuses it when you set no least time',
+    gap: {},
+    expected: {
+      kind: 'invalid',
+      issues: [
+        {
+          path: ['when', 'schedule', 'repeat'],
+          message:
+            'Times must come at least 15 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
+        },
+      ],
+    },
+  },
+])('it is asked for a reminder every 5 minutes, and $title', async (row) => {
+  const testHost = await startAssistantTestHost([], {
+    isStoreInMemory: true,
+    isClockStill: true,
+    startAtMs: Date.parse('2027-01-04T09:00:00Z'),
+    ...row.gap,
+  });
+
+  const set = await testHost.nixie.you.act('reminders.set', {
+    name: 'Kiln',
+    note: 'Look at the kiln.',
+    when: {
+      schedule: {
+        repeat: { frequency: 'minutely', interval: 5, starts: '2027-01-05' },
+        zone: 'Europe/Lisbon',
+        catchUp: 'once',
+      },
+    },
+  });
+
+  expect(set).toMatchObject(row.expected);
+});
+
 test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Nothing else is due.' }]);
   const reminderID = await ctx.setReminder('Call the plumber', ctx.readNowMs() + 60_000);

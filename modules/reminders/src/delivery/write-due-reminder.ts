@@ -3,9 +3,10 @@ import type { Threads } from '@heynixie/threads';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { pickReminderZone } from '../state/pick-reminder-zone.ts';
 import { readReminderContent } from '../state/read-reminder-content.ts';
 import { readReminderRow } from '../state/read-reminder-row.ts';
-import type { ReminderContent, ReminderOptions, RemindersScope } from '../types.ts';
+import type { ReminderOptions, RemindersScope } from '../types.ts';
 import { formatDueTime } from './format-due-time.ts';
 import { formatLateness } from './format-lateness.ts';
 import type { reminderDue } from './reminder-due.ts';
@@ -32,7 +33,7 @@ export async function writeDueReminder(
   const content = await readReminderContent(tx, row);
   const userZone = await ports.readZone(tx.wired);
 
-  const zone = findOwnZone(content) ?? userZone;
+  const zone = content === null ? userZone : pickReminderZone(content.when, userZone);
 
   const delivered = await ports.deliver(tx.wired, ports.threadID, 'due', {
     key: `${due.key}/${String(due.dueAtMs)}`,
@@ -57,15 +58,4 @@ export async function writeDueReminder(
   if (row.repeats === 0) {
     await tx.withdrawQuestions(reminder);
   }
-}
-
-// The zone that the schedule names, or null for one in the user's zone.
-function findOwnZone(content: ReminderContent | null): string | null {
-  if (content === null || 'at' in content.when) {
-    return null;
-  }
-
-  const zone = content.when.schedule.zone;
-
-  return zone === 'owner' ? null : zone;
 }

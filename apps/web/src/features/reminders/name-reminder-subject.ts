@@ -16,9 +16,5 @@ export async function nameReminderSubject(
     reminder = page.reminders.find((candidate) => candidate.reminderID === subject.id);
   }
 
-  if (reminder === undefined || reminder.name === null) {
-    return null;
-  }
-
-  return `the reminder “${reminder.name}”`;
+  return reminder === undefined ? null : `the reminder “${reminder.name}”`;
 }

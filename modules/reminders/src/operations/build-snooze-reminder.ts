@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { ENDS_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { formatDueTime } from '../delivery/format-due-time.ts';
 import { snoozeReminderInput } from '../inputs/snooze-reminder-input.ts';
+import { pickReminderZone } from '../state/pick-reminder-zone.ts';
 import type { ReminderContent, ReminderPorts, RemindersScope } from '../types.ts';
 import { changedOutput } from './changed-output.ts';
 import type { Changed } from './changed-output.ts';
@@ -68,9 +69,9 @@ export function buildSnoozeReminder(
       const moved = await ports.timers.postpone(tx.wired, input.reminderID, input.untilMs);
 
       if (moved.kind !== 'postponed') {
-        const zone = await ports.readZone(tx.wired);
+        const userZone = await ports.readZone(tx.wired);
 
-        return refuse(pickSnoozeRefusal(moved, zone, tx.nowMs));
+        return refuse(pickSnoozeRefusal(moved, pickReminderZone(found.content.when, userZone)));
       }
 
       await tx.withdrawQuestions({ type: REMINDER_SUBJECT_TYPE, id: input.reminderID });
@@ -100,7 +101,9 @@ async function readSnoozedReminder(
     return found;
   }
 
-  const zone = await ports.readZone(tx.wired);
+  const userZone = await ports.readZone(tx.wired);
 
-  return { kind: 'refused', refusal: pickSnoozeRefusal(refusal, zone, tx.nowMs) };
+  const zone = pickReminderZone(found.content.when, userZone);
+
+  return { kind: 'refused', refusal: pickSnoozeRefusal(refusal, zone) };
 }

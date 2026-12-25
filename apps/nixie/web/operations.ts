@@ -3484,10 +3484,10 @@ declare module '@heynixie/contract' {
         // field: id of reminders.reminder
         readonly reminderID: string;
         readonly timing: string;
-        readonly nextAtMs: readonly number[];
+        readonly next: readonly string[];
       };
       readonly refusal: {
-        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'unreadable' | 'past';
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'past';
         readonly sentence: string;
       };
     };
@@ -3519,9 +3519,13 @@ declare module '@heynixie/contract' {
         readonly reminders: readonly {
           // field: id of reminders.reminder
           readonly reminderID: string;
-          readonly name: string | null;
-          readonly note: string | null;
-          readonly timing: string | null;
+
+          // field: model-text
+          readonly name: string;
+
+          // field: model-text
+          readonly note: string;
+          readonly timing: string;
           readonly state: 'scheduled' | 'delivered';
           readonly nextAtMs: number | null;
           readonly cameAtMs: readonly number[];
@@ -3587,7 +3591,7 @@ declare module '@heynixie/contract' {
         // field: id of reminders.reminder
         readonly reminderID: string;
         readonly timing: string;
-        readonly nextAtMs: readonly number[];
+        readonly next: readonly string[];
       };
       readonly refusal: {
         readonly kind: 'past';
@@ -3606,19 +3610,11 @@ declare module '@heynixie/contract' {
         // field: id of reminders.reminder
         readonly reminderID: string;
         readonly timing: string;
-        readonly nextAtMs: readonly number[];
-
-        // field: time
-        readonly skippedAtMs: number;
+        readonly next: readonly string[];
+        readonly skipped: string;
       };
       readonly refusal: {
-        readonly kind:
-          | 'not-found'
-          | 'delivered'
-          | 'cancelled'
-          | 'comes-once'
-          | 'unreadable'
-          | 'no-next-time';
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'comes-once' | 'no-next-time';
         readonly sentence: string;
       };
     };
@@ -3637,7 +3633,7 @@ declare module '@heynixie/contract' {
         // field: id of reminders.reminder
         readonly reminderID: string;
         readonly timing: string;
-        readonly nextAtMs: readonly number[];
+        readonly next: readonly string[];
       };
       readonly refusal: {
         readonly kind:
@@ -3645,7 +3641,6 @@ declare module '@heynixie/contract' {
           | 'delivered'
           | 'cancelled'
           | 'comes-once'
-          | 'unreadable'
           | 'no-next-time'
           | 'past'
           | 'not-later'

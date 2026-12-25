@@ -10,7 +10,7 @@ import { createKernelPorts, defineCapabilities } from '@heynixie/kernel';
 import type { HostPlan, IDSource, Log, OperationsOf } from '@heynixie/kernel';
 import { scrubLog, toErrorFields } from '@heynixie/logger';
 import type { Network } from '@heynixie/network';
-import { createReminders } from '@heynixie/reminders';
+import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
@@ -133,7 +133,7 @@ export function buildSmall(
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    minGapMinutes: 15,
+    minGapMinutes: DEFAULT_MIN_GAP_MINUTES,
   });
 
   const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);

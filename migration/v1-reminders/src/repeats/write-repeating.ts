@@ -70,8 +70,8 @@ export async function writeRepeating(
 
 // The first of the times that an act on the reminder returns, or null when it was not done.
 function pickNextAtMs(result: ConversionResult): number | null {
-  const next = result.kind === 'done' && isRecord(result.value) ? result.value['nextAtMs'] : null;
+  const next = result.kind === 'done' && isRecord(result.value) ? result.value['next'] : null;
   const first: unknown = Array.isArray(next) ? next[0] : null;
 
-  return typeof first === 'number' ? first : null;
+  return typeof first === 'string' ? Date.parse(first) : null;
 }

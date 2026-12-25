@@ -312,11 +312,7 @@ test.each([
     value: {
       reminderID,
       timing: 'every day at 09:00 (Australia/Sydney)',
-      nextAtMs: [
-        Date.parse('2026-12-17T22:00:00Z'),
-        Date.parse('2026-12-18T22:00:00Z'),
-        Date.parse('2026-12-19T22:00:00Z'),
-      ],
+      next: ['2026-12-18T09:00+11:00', '2026-12-19T09:00+11:00', '2026-12-20T09:00+11:00'],
     },
   });
 });
@@ -351,7 +347,7 @@ test('it leaves no timer and no message of a repeat forgotten between two of its
   });
 });
 
-test('it lists the other reminders beside one whose words cannot be read', async () => {
+test('it leaves a reminder whose words cannot be read off the list, and shows the others', async () => {
   const ctx = await setupTest();
 
   const damaged = await ctx.setReminder({
@@ -379,15 +375,6 @@ test('it lists the other reminders beside one whose words cannot be read', async
         timing: 'once on Wed 16 Dec at 22:00 (Australia/Sydney)',
         state: 'scheduled',
         nextAtMs: Date.parse('2026-12-16T11:00:00Z'),
-        cameAtMs: [],
-      },
-      {
-        reminderID: damaged,
-        name: null,
-        note: null,
-        timing: null,
-        state: 'scheduled',
-        nextAtMs: Date.parse('2026-12-16T10:00:00Z'),
         cameAtMs: [],
       },
     ],
@@ -654,11 +641,31 @@ test('it returns the time in words and the next 3 times of an hourly repeat with
     value: {
       reminderID: expect.any(String),
       timing: 'every hour, on weekdays between 09:00 and 17:00 (Australia/Sydney)',
-      nextAtMs: [
-        Date.parse('2026-12-16T22:00:00Z'),
-        Date.parse('2026-12-16T23:00:00Z'),
-        Date.parse('2026-12-17T00:00:00Z'),
-      ],
+      next: ['2026-12-17T09:00+11:00', '2026-12-17T10:00+11:00', '2026-12-17T11:00+11:00'],
+    },
+  });
+});
+
+test('it returns the next times, and the one that a skip dropped, in the zone that the schedule names', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Call home',
+    note: 'Call the family',
+    when: {
+      schedule: { repeat: { frequency: 'daily', at: ['18:00'] }, zone: 'Europe/Lisbon' },
+    },
+  });
+
+  const skipped = await ctx.owner.act('reminders.skip', { reminderID });
+
+  expect(skipped).toMatchObject({
+    kind: 'done',
+    value: {
+      reminderID,
+      timing: 'every day at 18:00 (Europe/Lisbon)',
+      skipped: '2026-12-16T18:00+00:00',
+      next: ['2026-12-17T18:00+00:00', '2026-12-18T18:00+00:00', '2026-12-19T18:00+00:00'],
     },
   });
 });
@@ -863,26 +870,6 @@ test('it refuses an edit to a time that has passed, and keeps the old one', asyn
   expect(timers.map((timer) => timer.dueAtMs)).toStrictEqual([Date.parse('2026-12-16T10:00:00Z')]);
 });
 
-test('it refuses to edit a reminder whose words cannot be read, and still cancels it', async () => {
-  const ctx = await setupTest();
-
-  const reminderID = await ctx.setReminder({
-    name: 'Vet',
-    note: 'Call the vet',
-    when: { at: Date.parse('2026-12-16T10:00:00Z') },
-  });
-
-  await ctx.damageWords(reminderID);
-
-  const edited = await ctx.edit({ reminderID, note: 'Call the vet twice' });
-  const cancelled = await ctx.owner.act('reminders.cancel', { reminderID });
-
-  expect({ edited, cancelled: cancelled.kind }).toMatchObject({
-    edited: { kind: 'refused', refusal: { kind: 'unreadable' } },
-    cancelled: 'done',
-  });
-});
-
 test('it drops the next time of a repeat and brings the one after it', async () => {
   const ctx = await setupTest();
 
@@ -908,12 +895,8 @@ test('it drops the next time of a repeat and brings the one after it', async () 
       value: {
         reminderID,
         timing: 'every day at 09:00 (Australia/Sydney)',
-        skippedAtMs: Date.parse('2026-12-16T22:00:00Z'),
-        nextAtMs: [
-          Date.parse('2026-12-17T22:00:00Z'),
-          Date.parse('2026-12-18T22:00:00Z'),
-          Date.parse('2026-12-19T22:00:00Z'),
-        ],
+        skipped: '2026-12-17T09:00+11:00',
+        next: ['2026-12-18T09:00+11:00', '2026-12-19T09:00+11:00', '2026-12-20T09:00+11:00'],
       },
     },
     dropped: [],
@@ -942,11 +925,7 @@ test('it keeps a skip and a snooze through an edit of the words alone', async ()
   expect(edited).toMatchObject({
     kind: 'done',
     value: {
-      nextAtMs: [
-        Date.parse('2026-12-18T04:00:00Z'),
-        Date.parse('2026-12-18T22:00:00Z'),
-        Date.parse('2026-12-19T22:00:00Z'),
-      ],
+      next: ['2026-12-18T15:00+11:00', '2026-12-19T09:00+11:00', '2026-12-20T09:00+11:00'],
     },
   });
 });
@@ -978,11 +957,7 @@ test('it moves the next time of a repeat, keeps the ones after it, and is on tim
       kind: 'done',
       value: {
         reminderID,
-        nextAtMs: [
-          Date.parse('2026-12-17T04:00:00Z'),
-          Date.parse('2026-12-17T22:00:00Z'),
-          Date.parse('2026-12-18T22:00:00Z'),
-        ],
+        next: ['2026-12-17T15:00+11:00', '2026-12-18T09:00+11:00', '2026-12-19T09:00+11:00'],
       },
     },
     early: [],
@@ -993,22 +968,24 @@ test('it moves the next time of a repeat, keeps the ones after it, and is on tim
 test.each([
   ['2026-12-16T08:00:00Z', 'past', 'That time has already passed. Pick a time in the future.'],
   [
-    '2026-12-16T21:00:00Z',
+    '2026-12-16T17:00:00Z',
     'not-later',
-    'The next time is Thu 17 Dec, 09:00, Sydney, and a snooze holds it until a later time. Pick a time after it.',
+    'The next time is 2026-12-16T18:00+00:00, and a snooze holds it until a later time. Pick a time after it.',
   ],
   [
-    '2026-12-17T22:00:00Z',
+    '2026-12-17T18:00:00Z',
     'too-far',
-    'The time after the next is Fri 18 Dec, 09:00, Sydney, and a snooze must end before it. Pick an earlier time, or skip the next time instead.',
+    'The time after the next is 2026-12-17T18:00+00:00, and a snooze must end before it. Pick an earlier time, or skip the next time instead.',
   ],
 ])('it refuses a snooze until %s as %s, and keeps the next time', async (until, kind, sentence) => {
   const ctx = await setupTest();
 
   const reminderID = await ctx.setReminder({
-    name: 'Ferns',
-    note: 'Water the ferns',
-    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+    name: 'Call home',
+    note: 'Call the family',
+    when: {
+      schedule: { repeat: { frequency: 'daily', at: ['18:00'] }, zone: 'Europe/Lisbon' },
+    },
   });
 
   const result = await ctx.owner.act('reminders.snooze', {
@@ -1025,7 +1002,7 @@ test.each([
       refusal: { kind, sentence },
       sentence,
     },
-    nextAtMs: Date.parse('2026-12-16T22:00:00Z'),
+    nextAtMs: Date.parse('2026-12-16T18:00:00Z'),
   });
 });
 
@@ -1053,9 +1030,11 @@ test.each([
 });
 
 test.each([
+  ['reminders.edit', { note: 'Water them well' }],
   ['reminders.skip', {}],
   ['reminders.snooze', { untilMs: Date.parse('2026-12-17T04:00:00Z') }],
-])('it refuses %s of a repeat whose words cannot be read', async (operation, input) => {
+  ['reminders.cancel', {}],
+])('it finds no reminder for %s of one whose words cannot be read', async (operation, input) => {
   const ctx = await setupTest();
 
   const reminderID = await ctx.setReminder({
@@ -1068,7 +1047,7 @@ test.each([
 
   const result = await ctx.owner.actByName(operation, { reminderID, ...input });
 
-  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'unreadable' } });
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
 
 test.each([

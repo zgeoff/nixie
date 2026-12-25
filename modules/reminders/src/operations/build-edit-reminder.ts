@@ -15,12 +15,11 @@ import { readChanged } from './read-changed.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
 import { WAITING_KINDS, readWaitingReminder } from './read-waiting-reminder.ts';
 import type { Found } from './read-waiting-reminder.ts';
-import { PAST, UNREADABLE, buildRefusalSchema } from './reminder-refusal.ts';
+import { PAST, buildRefusalSchema } from './reminder-refusal.ts';
 import { toStoredContent } from './to-stored-content.ts';
 import { writeReminderTimer } from './write-reminder-timer.ts';
 
-const EDIT_KINDS = [...WAITING_KINDS, 'unreadable', 'past'] as const;
-const editRefusal = buildRefusalSchema(EDIT_KINDS);
+const editRefusal = buildRefusalSchema([...WAITING_KINDS, 'past']);
 
 type EditInput = z.infer<typeof editReminderInput>;
 
@@ -128,20 +127,14 @@ async function readEditedReminder(
 ): Promise<
   Found<
     { readonly before: ReminderContent; readonly after: ReminderContent },
-    (typeof EDIT_KINDS)[number]
+    (typeof WAITING_KINDS)[number]
   >
 > {
   const found = await readWaitingReminder(tx, input.reminderID);
 
-  if (found.kind === 'refused') {
-    return found;
-  }
-
-  const before = await readReminderContent(tx, found.row);
-
-  return before === null
-    ? { kind: 'refused', refusal: UNREADABLE }
-    : { kind: 'found', before, after: mergeEdit(before, input) };
+  return found.kind === 'refused'
+    ? found
+    : { kind: 'found', before: found.content, after: mergeEdit(found.content, input) };
 }
 
 function mergeEdit(before: ReminderContent, input: EditInput): ReminderContent {

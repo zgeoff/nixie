@@ -207,30 +207,6 @@ test('it keeps a reminder when you close the question of a forget', async () => 
   }).toStrictEqual({ changes: [], question: null });
 });
 
-test('it lists a reminder whose record is damaged, with no words, and can still forget it', async () => {
-  const ctx = setupTest([
-    {
-      reminderID: 'reminder-1',
-      name: null,
-      note: null,
-      timing: null,
-      state: 'scheduled',
-      nextAtMs: Date.parse('2027-03-12T08:00:00.000Z'),
-      cameAtMs: [],
-    },
-  ]);
-
-  const row = await ctx.rendered.findByRole('listitem', {
-    name: 'A reminder whose record is damaged',
-  });
-
-  expect(
-    within(row)
-      .getAllByRole('button')
-      .map((button) => button.textContent),
-  ).toStrictEqual(['Cancel', 'Forget']);
-});
-
 test('it loads the reminders again when you ask after a failed read', async () => {
   const ctx = setupTest([]);
 
