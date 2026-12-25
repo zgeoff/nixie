@@ -21,6 +21,7 @@ import { createScreens } from '../create-screens.ts';
 import type { DrawingOptions } from '../draw/types.ts';
 import { viewOutput } from '../operations/constants.ts';
 import type { ScreensLimits, ScreensRead, SessionEnd } from '../types.ts';
+import { createFakeLibrary } from './create-fake-library.ts';
 import { createFakeRenderer } from './create-fake-renderer.ts';
 
 const painted = z.object({ picture: z.string() });
@@ -71,6 +72,9 @@ export interface ScreensHostOptions {
   readonly limits?: ScreensLimits;
   readonly startMs?: number;
 
+  // false for a nixie without the images feature
+  readonly hasImages?: boolean;
+
   // false for a nixie with no image that draws
   readonly hasRenderer?: boolean;
 
@@ -111,7 +115,10 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const rules: { ruling: 'allow' | 'ask' } = { ruling: 'allow' };
   const outside = createTestPassNetwork();
   const judged: { operation: string; contacts: unknown }[] = [];
-  const last: { writer: string | null } = { writer: null };
+  const last: { writer: string | null; caller: string | null } = { writer: null, caller: null };
+
+  // The origins that are no site on the internet, such as a machine at home.
+  const privateSites = new Set<string>();
 
   const sessions = new Map<string, TestSession>([
     ['ses-hall', { name: 'Hallway tablet', isLive: true, isOpen: true }],
@@ -119,6 +126,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   ]);
 
   const renderer = createFakeRenderer();
+  const library = createFakeLibrary();
   const clocks: { host: Clock | null } = { host: null };
 
   const readClock = (): Clock => {
@@ -161,7 +169,9 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       isSessionLive: (_wired, id) => Promise.resolve(sessions.get(id)?.isLive ?? false),
       readDeviceName: (_wired, id) => Promise.resolve(sessions.get(id)?.name ?? null),
       readLastWriter: () => Promise.resolve(last.writer),
-      library: { isPhoto: () => Promise.resolve(true) },
+      readCallSession: () => Promise.resolve(last.caller),
+      library: options.hasImages === false ? null : library,
+      readShortID: (wired, subject) => running.host.host.shortIDs.readShortID(subject, wired),
       drawing:
         options.hasRenderer === false
           ? null
@@ -178,6 +188,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       // Stands in for the secrets service, which reads an address in its coded form too.
       scanText: (text, scan) =>
         scan.isAddress === true && decodeURIComponent(text).includes('sk-secret') ? 'found' : null,
+      isPublicSite: (origin) => !privateSites.has(origin),
     });
 
     const bench = buildBench({});
@@ -319,12 +330,16 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     // each call that the rules saw, with the sites that it says it reaches
     judged,
     rules,
+    privateSites,
 
     // the sites that the pages fetch from
     outside,
 
     // the program that draws previews and unpacks packages
     renderer,
+
+    // the images library that a preview is saved in
+    library,
     openTab,
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);

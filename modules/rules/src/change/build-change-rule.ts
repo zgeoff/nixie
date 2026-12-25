@@ -8,6 +8,7 @@ import { readWordsZone } from '../policy/read-words-zone.ts';
 import { changeInputSchema, changeOutputSchema, changeRefusalSchema } from '../schema/constants.ts';
 import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
+import { readNoteWriters } from '../tables/read-note-writers.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
@@ -15,8 +16,13 @@ import type { RuleChange } from './is-widening.ts';
 import { renderChange } from './render-change.ts';
 
 export interface ChangeRuleDeps {
-  readonly items: Pick<RuleItems, 'edit' | 'list' | 'read' | 'restore' | 'retire' | 'write'>;
-  readonly writeEmptyEnded: Mandates['writeEmptyEnded'];
+  // your actor's ID, which tells your notes from nixie's
+  readonly you: string;
+  readonly items: Pick<
+    RuleItems,
+    'edit' | 'isShippedNote' | 'list' | 'read' | 'restore' | 'retire' | 'write'
+  >;
+  readonly mandates: Pick<Mandates, 'writeEmptyEnded'>;
   readonly readZone: WiredReadPort<[], string>;
 }
 
@@ -93,7 +99,7 @@ export function buildChangeRule(
 
   return {
     description:
-      "Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more always goes on a card for {{ owner.name }}. A rule change can't be undone, so change the rule again instead.",
+      "Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule that {{ owner.name }} wrote lets you make it without asking. A rule change can't be undone, so change the rule again instead.",
     toolName: 'rules_change',
     input: changeInputSchema,
     output: changeOutputSchema,
@@ -123,14 +129,22 @@ export function buildChangeRule(
       const change = await readChange(tx, input);
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
-      return renderChange(input, change, zone);
+      const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
+      const held = change === null || change.kind === 'write' ? null : change.before;
+
+      const writers =
+        item === null ? null : await readNoteWriters(tx, [{ item, body: held }], deps);
+
+      const heldNoteBy = item === null ? undefined : writers?.get(item.id);
+
+      return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie' });
     },
     apply: async (tx, input) => {
       const result = await writeChange(tx, input);
 
       // A mandate ends with the last rule that is still as it wrote it.
       if (result.kind === 'applied' && (input.kind === 'edit' || input.kind === 'retire')) {
-        await deps.writeEmptyEnded(tx, result.item.item.id);
+        await deps.mandates.writeEmptyEnded(tx, result.item.item.id);
       }
 
       return match(result)

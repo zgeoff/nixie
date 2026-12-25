@@ -256,6 +256,7 @@ async function openHost(
   const hosted = await openCopiedHost(opened, settings, {
     ...deps,
     networkSettings: settings.network,
+    textsSettings: settings.texts,
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
@@ -263,15 +264,18 @@ async function openHost(
     readLastShownAtMs: live.readLastShownAtMs,
     checks: [
       createStoreCheck(opened.store),
-      createDiskCheck({
-        paths: [
-          settings.dataPath,
-          settings.filesDir,
-          settings.backup?.folder,
-          settings.requestCopies?.folder,
-        ].filter((path) => path !== null && path !== undefined),
-        fullPercent: DISK_FULL_PERCENT,
-      }),
+      createDiskCheck(
+        {
+          paths: [
+            settings.dataPath,
+            settings.filesDir,
+            settings.backup?.folder,
+            settings.requestCopies?.folder,
+          ].filter((path) => path !== null && path !== undefined),
+          fullPercent: DISK_FULL_PERCENT,
+        },
+        io.readVolume,
+      ),
       createFilesCheck(keptFolder),
     ],
     ...started.model,

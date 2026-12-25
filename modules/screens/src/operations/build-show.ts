@@ -13,7 +13,7 @@ import type { Block } from '../events/constants.ts';
 import { stagePicture } from '../pictures/stage-picture.ts';
 import { writePicture } from '../pictures/write-picture.ts';
 import type { ScreensParts } from '../types.ts';
-import { minutesField, refusals, screenIDField } from './constants.ts';
+import { fitField, minutesField, refusals, screenIDField } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readScreen } from './read-screen.ts';
 
@@ -29,12 +29,7 @@ const input = z.strictObject({
     .file({ types: ['image/*'] })
     .describe('A picture that you can open. Leave it out to show text.')
     .optional(),
-  fit: z
-    .enum(['whole', 'fill'])
-    .describe(
-      'whole shows all of the picture, and fill covers the screen with it. whole when left out.',
-    )
-    .optional(),
+  fit: fitField,
   minutes: minutesField,
 });
 
@@ -49,7 +44,7 @@ const refusalSchema = z.discriminatedUnion('kind', [
 export function buildShow(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then.',
+      "Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then. It refuses a screen that is off, which only somebody at the screen can switch on. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
     input,
     content: ['markdown'],
     output: outputSchema,

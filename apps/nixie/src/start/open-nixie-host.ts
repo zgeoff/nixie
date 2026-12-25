@@ -10,7 +10,6 @@ import type {
   DownloadPort,
   FinishSignIn,
   HTTPTransportOptions,
-  LiveConnection,
   OpenCapability,
   TapKeysPort,
 } from '@heynixie/http-surface';
@@ -65,6 +64,9 @@ type NotYoursOperation =
   | 'tasks.message'
   | 'tasks.send'
   | 'tasks.end'
+  | 'calls.ring'
+  | 'calls.brief'
+  | 'calls.goodbye'
   | 'rules.suggest'
   | 'notifications.push'
   | 'kernel.withdraw';
@@ -100,8 +102,9 @@ export interface NixieHost {
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
 
-  // The operations that a client opens as a live connection, beside the screens'.
-  readonly connections: readonly LiveConnection[];
+  // The live connections that a page of a feature opens, beside the screens': the sound of a call, then
+  // the picture of the computer.
+  readonly connections: HTTPTransportOptions['connections'];
 
   // The connection of each wall screen, and the pages in its frames.
   readonly screens: ServedScreens;
@@ -120,9 +123,17 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, and run the operations that a host command names.
+  // export the log, ask for a backup, read or stop a task, and run the operations that a host command
+  // names.
   readonly hostCommands: Capability<
-    Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
+    Pick<
+      NixieOperations,
+      | HostCommandOperation
+      | 'backups.stage'
+      | 'tasks.read'
+      | 'tasks.stop'
+      | (typeof HOST_ACTIONS)[number]
+    >
   >;
 
   // Records what the backup job answered since the worker's last look, ahead of an ask for a backup.
@@ -386,7 +397,7 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
-      connections: [nixie.built.computer.watch],
+      connections: [nixie.built.calls.sound, nixie.built.computer.watch],
       screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
       origin: deps.origin ?? null,
       downloads:

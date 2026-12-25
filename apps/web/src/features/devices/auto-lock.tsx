@@ -51,7 +51,7 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
   const lock = useBrowserLock();
   const queryClient = useQueryClient();
   const press = usePress('devices.set-auto-lock', props.afterMinutes);
-  const [minutes, setMinutes] = useState(String(props.afterMinutes ?? 10));
+  const [minutes, setMinutes] = useState(String(props.afterMinutes ?? 5));
 
   const save = useMutation({
     mutationFn: (afterMinutes: number | null) => runOperation(press, { afterMinutes }),

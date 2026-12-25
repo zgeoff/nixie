@@ -1,14 +1,17 @@
-import { done, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import { done, invalid, refuse } from '@heynixie/kernel';
+import type { ActionOrigin, ApplyTx, Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { sendTaskMessageInput } from '../../inputs/send-task-message-input.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import type { TasksScope } from '../../types.ts';
+import { TASK_KINDS } from '../constants.ts';
+import { buildMessageRefusal } from '../messages/build-message-refusal.ts';
 import { readMessageImpact } from '../messages/read-message-impact.ts';
 import { readMessageReceiver } from '../messages/read-message-receiver.ts';
 import { writeTaskMessage } from '../messages/write-task-message.ts';
+import { readRun } from '../state/read-run.ts';
 import { readTask } from '../state/read-task.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { messageRefusal } from './message-refusal.ts';
 import type { MessageRefusal } from './message-refusal.ts';
 import { messageSent } from './message-sent.ts';
@@ -22,7 +25,7 @@ export function buildSendTaskMessage(
 ): Operation<TasksScope, z.infer<typeof sendTaskMessageInput>, MessageSent, MessageRefusal> {
   return {
     description:
-      "Sends a message to another task or to the conversation, and returns the message's ID. Use it for what can't wait for your report, such as a question, because your final answer reaches the conversation anyway. The receiver reads it during its turn, or wakes for it. A task that starts fresh each time takes a message only while it works. When you have passed many messages with none from {{ owner.name }}, the next one arrives without waking anyone.",
+      "Sends a message to another task or to the conversation, and returns the message's ID. Use it for what can't wait for your report, because your final answer reaches the conversation anyway. When you need an answer to go on, set asks to true and end your turn: you wake when the answer comes. The receiver reads it during its turn, or wakes for it. A task that starts fresh each time reads it at its next start, unless it works now. When you have passed many messages with none from {{ owner.name }}, the next one arrives without waking anyone.",
     toolName: 'tasks_message',
     input: sendTaskMessageInput,
     content: ['text'],
@@ -36,16 +39,28 @@ export function buildSendTaskMessage(
         return sender;
       }
 
-      const receiver = await readMessageReceiver(tx, { from: sender.task, to: input.to });
+      if (input.asks === true && input.wake === false) {
+        return invalid(
+          ['wake'],
+          'leave wake out when asks is true, because a question always wakes',
+        );
+      }
+
+      const receiver = await readMessageReceiver(tx, parts, { from: sender.task, to: input.to });
+
+      if (receiver.kind === 'between-starts' && input.asks === true) {
+        return buildMessageRefusal('resting');
+      }
 
       return receiver.kind === 'refused' ? receiver : undefined;
     },
-    impact: (input, tx) => readMessageImpact(tx, input.to),
+    impact: (input, tx) => readMessageImpact(tx, parts, input.to),
     describe: async (input, tx) => ({
       sentence: input.to === CONVERSATION_ID ? 'Message the conversation' : 'Message a task',
       fields: [
         ...(input.to === CONVERSATION_ID ? [] : await readNameFields(tx, input.to)),
         { label: 'Message', value: input.text, edit: { path: ['text'], kind: 'text' } },
+        ...(input.asks === true ? [{ label: 'Waits for an answer', value: 'Yes' }] : []),
       ],
     }),
     apply: async (tx, input) => {
@@ -60,15 +75,24 @@ export function buildSendTaskMessage(
         to: input.to,
         text: input.text,
         wake: input.wake !== false,
+        asks: input.asks === true,
       });
 
-      return sent.kind === 'refused' ? refuse(sent.refusal) : done(sent);
+      if (sent.kind === 'refused') {
+        return refuse(sent.refusal);
+      }
+
+      if (input.asks === true) {
+        await writeAsked(tx, sender.task, input.to);
+      }
+
+      return done(sent);
     },
   };
 }
 
 type Sender =
-  | { readonly kind: 'found'; readonly task: TaskItemRow }
+  | { readonly kind: 'found'; readonly task: TaskItem }
   | { readonly kind: 'refused'; readonly refusal: MessageRefusal };
 
 async function readSender(
@@ -84,4 +108,25 @@ async function readSender(
         kind: 'sender-ended',
         sentence: 'Only a task that has not ended sends with this tool, so nixie sent nothing.',
       });
+}
+
+// Keeps whom the run waits for. The same one asked twice is one question, open since the first.
+async function writeAsked(
+  tx: ApplyTx<TasksScope, never>,
+  task: TaskItem,
+  asked: string,
+): Promise<void> {
+  const runID = tx.action.cause.find((subject) => subject.type === RUN_SUBJECT_TYPE)?.id;
+  const run = runID === undefined ? null : await readRun(tx, runID);
+
+  // A run that ended while a card waited hears no answer.
+  if (run?.state !== 'open') {
+    return;
+  }
+
+  await tx.append({
+    kind: TASK_KINDS.asked,
+    subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
+    clear: { taskID: task.task_id, asked, messageKey: tx.action.id },
+  });
 }

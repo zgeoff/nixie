@@ -1,6 +1,10 @@
+import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
+import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
+import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
+import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
@@ -9,6 +13,9 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { CodingAPI } from './start-coding-api.ts';
+import type { GoogleAPI } from './start-google-api.ts';
+import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -24,8 +31,23 @@ export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
 
+  // The stand-in for the provider of texts, or null where the real one answers.
+  readonly texts: StandInTwilio | null;
+
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for the coding service that the user connects.
+  readonly coding: CodingAPI;
+
+  // The stand-in for the mail service, or null where the real one answers.
+  readonly mail: MailAPI | null;
+
+  // The stand-in for Google, or null where nixie reaches the real one.
+  readonly google: GoogleAPI | null;
+
+  // The stand-in for the service that speaks on a call, or null where the real one answers.
+  readonly speech: StandInGrok | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -43,6 +65,8 @@ export interface ControlParts {
     setsStoreAside: boolean,
   ) => Promise<void>;
 }
+
+const NO_STAND_IN_SPEECH = 'this target speaks through the real service';
 
 // What each control route does. The verify CLI and this program share the routes, so one command
 // works on every target that runs this.
@@ -72,6 +96,13 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       model.addReplies(...replies);
 
       return { replies: replies.length };
+    },
+    sendUpload: async (upload) => {
+      const file = new File([Uint8Array.fromBase64(upload.bytes)], upload.name, {
+        type: upload.mediaType,
+      });
+
+      return { file: await parts.readSession().app.sendUpload(file, upload.text) };
     },
     postMessage: async (message) => ({
       messageID: await parts.readSession().app.writeMessage(message.text),
@@ -108,6 +139,30 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
+    deliverText: (text) => {
+      requireTexts(parts).deliver(text);
+
+      return text;
+    },
+    textProvider: () => {
+      const texts = requireTexts(parts);
+
+      return {
+        number: texts.number,
+        ...texts.account,
+        sent: texts.messages
+          .filter((message) => message.direction === 'outbound-api')
+          .map((message) => ({ to: message.to, body: message.body })),
+      };
+    },
+    updateDisk: async (disk) => {
+      await nixie.updateDisk(disk.state);
+
+      // nixie checks its disk twice a minute, so this makes it check now
+      nixie.advanceClock(60_000);
+
+      return disk;
+    },
     shipBackup: async (ship) => {
       const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
 
@@ -133,6 +188,58 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    updateCodingService: (change) => {
+      parts.coding.update(change);
+
+      return { url: CODING_SERVICE_ORIGIN };
+    },
+    updateCodingSession: (change) => {
+      parts.coding.updateSession(change);
+
+      return { sessions: [...parts.coding.list()] };
+    },
+    codingSessions: () => ({ sessions: [...parts.coding.list()] }),
+    deliverMail: (mail) => ({ messageID: requireMailAPI(parts).deliver(mail) }),
+    answerSends: (answer) => {
+      requireMailAPI(parts).update(answer.as);
+
+      return answer;
+    },
+    mailService: () => requireMailAPI(parts).read(),
+    speak: (spoken) => {
+      const speech = parts.speech;
+
+      if (speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      const tools: readonly StandInReply[] =
+        spoken.tool === undefined ? [] : [{ use: [spoken.tool] }];
+
+      const reply = spoken.reply === undefined ? [] : [{ say: spoken.reply }];
+
+      speech.script(...tools, ...reply);
+      speech.hear(spoken.text);
+
+      return { text: spoken.text };
+    },
+    updateSpeechService: (service) => {
+      if (parts.speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      parts.speech.setDown(service.state === 'off');
+
+      return service;
+    },
+    speechSessions: () => ({
+      sessions: (parts.speech?.sessions ?? []).map((session) => ({
+        voice: session.voice,
+        tools: [...session.tools],
+        told: [...session.told],
+        results: [...session.results],
+      })),
+    }),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -159,7 +266,16 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { devices: names.map((name) => ({ name })) };
     },
+    ...buildGoogleHandlers(parts.google),
   };
+}
+
+function requireTexts(parts: Pick<ControlParts, 'texts'>): StandInTwilio {
+  if (parts.texts === null) {
+    throw new Error('this target reaches the real provider of texts');
+  }
+
+  return parts.texts;
 }
 
 function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
@@ -168,6 +284,14 @@ function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
   }
 
   return parts.backupJob;
+}
+
+function requireMailAPI(parts: Pick<ControlParts, 'mail'>): MailAPI {
+  if (parts.mail === null) {
+    throw new Error('this target reaches the real mail service');
+  }
+
+  return parts.mail;
 }
 
 // how long a check waits for the model to receive text

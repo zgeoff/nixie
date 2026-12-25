@@ -90,6 +90,7 @@ async function writeRepeatingTask(
     name,
     brief: 'Say how it went.',
     when: { on: 'time.repeats', match: { schedule } },
+    actions: [],
   });
 
   return createdTask.parse(created).taskID;

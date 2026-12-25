@@ -20,6 +20,7 @@ const THREAD_REACH = [
   'memory.restore',
   'memory.pin',
   'memory.move-topic',
+  'memory.undo',
   'memory.recall',
   'memory.list-unused',
   'memory.context',
@@ -40,8 +41,8 @@ export interface MemoryHostOptions {
   // whether only the owner's messages came in as the asking turn began. Left out: they did
   readonly probeOwnTurn?: () => boolean;
 
-  // whether tasks may write the assistant's notes about itself. Left out: every thread may.
-  readonly allowsOwnNotes?: boolean;
+  // whether tasks may write the assistant's notes about itself, or which. Left out: every thread may.
+  readonly allowsOwnNotes?: boolean | ((threadID: string) => boolean);
 
   // memory gets no port that says which tasks may write those notes
   readonly omitsOwnNotesPort?: true;
@@ -55,8 +56,8 @@ export interface MemoryHostOptions {
   // the policy asks before every action that can't be undone, as no starter rule allows a forget
   readonly asksWhatCannotBeUndone?: true;
 
-  // hears each input that the policy judges, and allows it
-  readonly onJudged?: (operation: string, input: unknown) => void;
+  // hears each input that the policy judges, with the effects it has, and allows it
+  readonly onJudged?: (operation: string, input: unknown, effects: readonly string[]) => void;
 }
 
 // Starts memory on the real kernel over a test's own store, with search wired as the distribution
@@ -82,10 +83,11 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
 
-    // The assistant at work on a thread, which its changes and reads then name.
-    inThread: (threadID: string) =>
+    // The assistant at work on a thread, which its changes and reads then name. The threads that
+    // started that one come after it.
+    inThread: (...threadIDs: readonly string[]) =>
       host.host.capability(ASSISTANT, THREAD_REACH, {
-        cause: [{ type: 'threads.thread', id: threadID }],
+        cause: threadIDs.map((id) => ({ type: 'threads.thread', id })),
       }),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
@@ -136,6 +138,13 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
       return host.host.readPorts((wired) =>
         built.ports.readGist(wired, action, { type, id: itemID }),
+      );
+    },
+    readIsRetired: (reader: 'may-recall' | 'may-not-recall', itemID: string) => {
+      const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
+
+      return host.host.readPorts((wired) =>
+        built.ports.readIsRetired(wired, { mayUse }, { type: 'memory.item', id: itemID }),
       );
     },
     readChangeIDs: async () => {
@@ -224,7 +233,14 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
     ...(options.omitsOwnNotesPort === true
       ? {}
-      : { readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true) }),
+      : {
+          readOwnNotesGrant: (_wired, threadID) => {
+            const allows = options.allowsOwnNotes ?? true;
+            const isGranted = typeof allows === 'function' ? allows(threadID) : allows;
+
+            return Promise.resolve(isGranted);
+          },
+        }),
   });
 
   const letters = buildLetters();
@@ -260,7 +276,7 @@ function pickUndoRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {
 
 function makeHeardPolicy(onJudged: NonNullable<MemoryHostOptions['onJudged']>) {
   return (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
-    onJudged(input.operation, input.input);
+    onJudged(input.operation, input.input, input.effects);
 
     return Promise.resolve({ kind: 'allow', reason: { text: 'test policy', credits: [] } });
   };

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createRules } from '../create-rules.ts';
@@ -49,6 +50,7 @@ async function setupTest() {
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
+    'rules.change',
     'rules.propose-mandate',
     'rules.list-standing',
   ]);
@@ -105,6 +107,18 @@ async function setupTest() {
 
       await owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
+    assistant,
+    restoreRule: async (name: string) => {
+      const listed = await owner.act('rules.list', { state: 'retired' });
+
+      invariant(listed.kind === 'done', 'you can list the rules');
+
+      const rule = listed.value.find((one) => one.body?.name === name);
+
+      invariant(rule !== undefined, `no retired rule is named ${name}`);
+
+      await owner.act('rules.change', { kind: 'restore', rule: rule.rule, base: rule.version });
+    },
     forgetAction: async (actionID: string) => {
       const forgotten = await owner.act('kernel.forget', {
         subject: { type: 'kernel.action', id: actionID },
@@ -114,6 +128,21 @@ async function setupTest() {
     },
     listAsYou: async () => {
       const listed = await owner.act('rules.list-standing', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value;
+    },
+
+    // the assistant's list, in work that the subject caused
+    listStandingFor: async (cause: SubjectRef) => {
+      const caller = testHost.host.capability(
+        { id: 'assistant', label: 'the assistant' },
+        ['rules.list-standing'],
+        { cause: [cause] },
+      );
+
+      const listed = await caller.act('rules.list-standing', {});
 
       invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
 
@@ -333,6 +362,66 @@ test('it lists the standing allow and ask rules that apply to the caller, and no
       words: '**Allow** `rules.list-standing`.',
     },
   ]);
+});
+
+test('it leaves out a rule that counts only for a task or another cause than the call has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'tools of a task',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    cause: ['tasks.run'],
+    subjects: [{ type: 'tasks.task', id: 'tidy' }],
+  });
+
+  await ctx.writeRule({ name: 'ask in tasks', ruling: 'ask', cause: ['tasks.run'] });
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.rules.map((rule) => rule.name)).toStrictEqual(['reads']);
+});
+
+test('it lists a rule for the cause that the call has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'ask in turns',
+    ruling: 'ask',
+    effects: ['notebook.write'],
+    cause: ['rules.rule'],
+  });
+
+  const listed = await ctx.listStandingFor({ type: 'rules.rule', id: 'any' });
+
+  expect(listed.rules.map((rule) => rule.name)).toStrictEqual(['ask in turns', 'reads']);
+});
+
+test("it gives the assistant its own note as nixie's once you restore the rule", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.assistant.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'weekday notes',
+      ruling: 'ask',
+      effects: ['notebook.write'],
+      condition: 'now.getDayOfWeek("UTC") == 1',
+      note: 'only on Mondays',
+    },
+  });
+
+  invariant(written.kind === 'asked', `the rule write ended ${written.kind}`);
+
+  await ctx.answer('approve');
+  await ctx.retireActiveRule('weekday notes');
+  await ctx.restoreRule('weekday notes');
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.rules.find((rule) => rule.name === 'weekday notes')?.condition?.noteBy).toBe(
+    'nixie',
+  );
 });
 
 test('it shows the note, the words and the CEL of a standing rule with a condition', async () => {

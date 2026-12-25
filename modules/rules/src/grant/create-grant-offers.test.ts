@@ -270,6 +270,7 @@ test('it names only the tool that a change adds, with each limit before and afte
       },
       { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
     ],
+    approveLabel: 'Let the task run without asking',
   });
 });
 

@@ -2,6 +2,8 @@
 // An effect a v1 prepare step could add is listed too: an allow keeps the tool only when it lists
 // every one, and a hold takes it on any one, so the import never lets more through than v1 did.
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['call.hang_up', ['write']],
+  ['call.ring', ['write']],
   ['code.run', ['code_run']],
   ['contact.mark_known', ['policy_widen']],
   ['device.add_package', ['install_package']],
@@ -17,8 +19,26 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['device.set_idle', ['write']],
   ['device.show', ['write']],
   ['file.send', ['write']],
+
+  // a draw that sends a photo of the user's adds send
+  ['image.draw', ['fetch', 'send']],
+  ['image.forget', ['delete']],
+  ['image.import', ['write']],
+  ['image.list', ['read']],
+  ['image.name', ['write']],
+  ['image.pin', ['write']],
+  ['image.read', ['read']],
+  ['image.unpin', ['write']],
   ['log.read', ['read']],
   ['log.read_image', ['read']],
+  ['mail.list', ['read']],
+  ['mail.read', ['read']],
+  ['mail.reply', ['send']],
+  ['mail.save_attachment', ['read']],
+  ['mail.send', ['send']],
+  ['mail.wake_cancel', ['schedule']],
+  ['mail.wake_list', ['read']],
+  ['mail.wake_set', ['schedule']],
   ['memory.edit', ['memory_write']],
   ['memory.list_unused', ['read']],
   ['memory.pin', ['memory_write']],

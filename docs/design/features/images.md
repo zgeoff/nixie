@@ -6,8 +6,6 @@ picture. The Images page shows the pictures that the assistant pinned, or all of
 
 ## The whole feature in code
 
-`modules/images` doesn't exist yet, so every name on this page that starts with `images` is new.
-
 ```ts
 // What the assistant calls.
 await act('images.draw', { prompt: 'A heron in a pond at dawn, watercolour' });
@@ -46,6 +44,9 @@ await you.act('images.disconnect', { provider: 'openai' });
 - **A forget leaves the words of the request that drew the picture,** by the
   [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
   its prompt in the library, its name and each result that showed them.
+- **The short ID of a forgotten picture reads as "not found",** by the
+  [decision on short IDs](../../decisions/0074-short-ids-are-global.md). v1 says that the picture
+  was forgotten.
 - **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
   In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
   hasn't left fails with no charge.
@@ -106,7 +107,13 @@ export function createImages(options: ImagesOptions) {
   });
 
   // For another feature that keeps a picture in the library, such as a wall screen's preview.
-  const library = { stage: makeStage(kit), save: kit.port(writeKept), isPhoto: makeIsPhoto(kit) };
+  const library = {
+    subjectType: 'images.image',
+    stage: makeStage(kit),
+    save: kit.port(writeKept),
+    isPhoto: makeIsPhoto(kit),
+    readLineage: kit.readPort(readLineage), // the picture that holds a file, and its sources
+  };
 
   return { feature, library };
 }
@@ -120,6 +127,11 @@ interface ImagesOptions {
   // out, every imported picture counts as a photo.
   readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort; // the port that spending fills
+
+  // The ID that the assistant reads for a picture, and what such an ID names. The kernel's short IDs
+  // answer both.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
+  readonly resolveShortID: WiredReadPort<[shortID: string], SubjectRef | null>;
   readonly clock: Clock; // times the waits between the tries of one draw
 }
 
@@ -132,7 +144,7 @@ interface ImagesSettings {
 interface ImageProfile {
   readonly provider: string; // a provider's ID
   readonly model: string;
-  readonly dollars: Readonly<Record<ImageSize, number>>;
+  readonly dollars: Readonly<Record<ImageSize, number | null>>; // null is an unknown price
 }
 
 // One adapter package fills this for each provider. An adapter imports no feature, so it writes the
@@ -168,8 +180,10 @@ const images = createImages({
     },
   },
   isOwner,
-  isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
+  isCodeFile: codeRuns.isCodeFile,
   paid: spending.paidFor('images.draw'),
+  readShortID: assistant.readShortID,
+  resolveShortID: assistant.resolveShortID,
   clock: parts.clock,
 });
 
@@ -270,8 +284,10 @@ const draw = kit.operation({
 | `profile`           | A profile from `images.profiles`. Left out, the default                                    |
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
-- **Refused before any charge,** by `kind`: `no-image` and `forgotten`, each with the picture's ID;
-  and `no-profile`, `not-connected` and `takes-no-picture`, each with the profiles and their models.
+- **Refused before any charge,** by `kind`: `no-image`, with the picture's ID; and `no-profile`,
+  `not-connected` and `takes-no-picture`, each with the profiles and their models. For those three,
+  the refusal's sentence lists the profiles and their models too, because the assistant reads only
+  that sentence.
 - **Refused by the provider or its reply:** `provider-refused`, with the provider's words, and
   `failed`, for a failure that was billed and for a picture that can't be kept. Both list the
   profiles, and the assistant decides whether to try another.
@@ -281,7 +297,8 @@ const draw = kit.operation({
   server error counts as unbilled, as in v1. A draw leaves nothing at the provider but its charge,
   so a failure that cost nothing counts as one that changed nothing.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
-  allow" on it lets later draws from any photo go to that provider, at up to the same price.
+  allow" on it lets later draws from any photo go to that provider, at up to the same price. When
+  the price is unknown, it lets them go at any price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, and
   when another feature kept it and said that it shows one. An import of a file that the library
   itself holds keeps the mark of that picture. A picture from a mail or from the computer counts
@@ -294,7 +311,8 @@ const draw = kit.operation({
   passes 8 MiB, fails, and its charge stands.
 - **The price is the profile's, and is fixed before the draw.** As in v1, the adapter sends OpenAI
   no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
-  prompt and a picture that goes with it cost a little too.
+  prompt and a picture that goes with it cost a little too. You can leave a price empty. The draw
+  then goes as any other, and [spending](spending.md) shows its price as unknown.
 - **No result shows a price.**
 
 ### The charge
@@ -306,12 +324,17 @@ back, for everything else, such as a draw that never went. The port belongs to
 
 ### The other operations
 
+Naming, pinning, reading, editing or forgetting a forgotten picture is refused. By its short ID the
+refusal is `no-image`, because that ID resolves to "not found". By its full ID, which your page
+uses, the refusal is `forgotten`, and `images.read` adds the source picture's ID, if it has one, for
+the page's link.
+
 | Operation                    | Input                                                           | Result, and what it refuses                                                                                                                                                                                                                        | Impact                     |
 | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `images.import`              | `fileID`                                                        | `{ imageID, size, fileID }` with the picture shown. Refuses a file that the thread can't open, and one that isn't a picture                                                                                                                        | changes data, undoable     |
-| `images.list`                | `isPinned?`, `isForgotten?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, file ID, name, prompt, pin, source picture, origin, time and `isForgotten`. The page passes `isForgotten: false`                                                                          | read                       |
-| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. Refuses an unknown picture, and a forgotten one as `forgotten`, with its source picture's ID for the page's link                           | read                       |
-| `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown or forgotten picture                                                                                                                                                                                                            | changes data, undoable     |
+| `images.list`                | `isPinned?`, `isForgotten?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, short ID, file ID, name, prompt, pin, source picture, origin, time and `isForgotten`. The page passes `isForgotten: false`                                                                | read                       |
+| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. Refuses an unknown picture                                                                                                                 | read                       |
+| `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown picture                                                                                                                                                                                                                         | changes data, undoable     |
 | `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                                                                           | changes data, undoable     |
 | `images.forget`              | `imageID`                                                       | The same. When `isOwner` is false, it also refuses an import                                                                                                                                                                                       | changes data, not undoable |
 | `images.profiles`            | none                                                            | Each profile's name, its model, whether its provider is connected, and which is the default. No price                                                                                                                                              | read                       |
@@ -335,6 +358,11 @@ one that the thread asking can't open. An import takes its mark from the same fu
 transaction of the caller's own check or `apply`, which says who asks. A feature that copies a file
 asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
 is forgotten.
+
+`library.readLineage(tx, fileID)` gives the picture that holds a file and what that picture was
+imported from, or an empty list when no picture holds it. A feature that copies a file names them
+all in the copy's `copies` beside the file, so forgetting the picture, or the photo it came from,
+takes the copy too.
 
 `isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
 `code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
@@ -362,11 +390,14 @@ in `copies`. Every thread can then show it, and the [Files page](files.md) leave
 ### Forgetting what an import came from
 
 An import goes when you forget the photo, the message that brought it or the code run that wrote it.
-The library finds this out with what is built:
+An import of a library picture's own file goes in the same moment as that picture. The library finds
+this out with what is built:
 
 ```ts
-// Each event of the import, and its file, copies both. Forgetting the file takes them at once.
-const copies = [image, { type: 'files.file', id: input.fileID }];
+// Each event of the import, and its file, copies them all. Forgetting the file takes them at once. A
+// forget follows one step, so the file of a library picture brings that picture and its sources too.
+const file = { type: 'files.file', id: input.fileID };
+const copies = [image, file, ...(await readLineage(tx, input.fileID))];
 
 // Forgetting the message or the code run takes the file, and this takes the import after it.
 kit.worker({
@@ -394,7 +425,7 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
   v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
-  the files service lets an import set `isShared: true` and `isListed: false` too (NEW, in files).
+  the files service lets an import set `isShared: true` and `isListed: false` too.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
@@ -402,11 +433,13 @@ forgotten picture always stays.
 
 - `/images` shows a grid of the pinned pictures, 30 at a time, with more on scroll. "Show all" sets
   `?all=true`.
-- A tile shows the thumbnail, the name, and "Pinned", "Edit", "Imported file" or "Imported photo".
-  "Imported photo" means an import that counts as your photo.
-- `?image=<id>` opens the picture in full size with its name, its prompt, when it was made, and
-  "Edited from" as a link, or "Imported from a file" or "Imported from a photo". The link follows
-  the chain through a forgotten picture, which shows "Forgotten".
+- A tile shows the thumbnail and the name, or the short ID when there is no name. It also shows
+  "Pinned", "Edit", "Imported file" or "Imported photo". "Imported photo" means an import that
+  counts as your photo.
+- `?image=<id>` opens the picture in full size with its name or its short ID, its prompt, when it
+  was made, and "Edited from" as a link, or "Imported from a file" or "Imported from a photo". The
+  link follows the chain through a forgotten picture, which shows "Forgotten". You can also put the
+  short ID that the assistant reads in the address, which then changes to the full ID.
 - Forget asks once: "Forget this picture? It leaves the images page and the assistant's image tools.
   A photo or file you sent stays in the conversation." When the picture goes, the tile goes.
 - With nothing pinned: "No image is pinned. The assistant pins an image when you ask it to. Tick
@@ -443,9 +476,8 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 
 ## How it's built
 
-Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
-waits for the web client's [thumbnails](../core/web-client.md#thumbnails), for `paid` from
-[spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
+The feature is built. It uses the web client's [thumbnails](../core/web-client.md#thumbnails),
+`paid` from [spending](spending.md), and `isCodeFile` from [code runs](scripts.md). Its parts are:
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
    `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with

@@ -39,7 +39,7 @@ comes over as it was, including what you forgot, which stays forgotten.
 | Your second currency                        | You set `display_currency` in the settings file again                                                                                                           |
 | Backups                                     | v2 backs up to a new place. v1's backups stay where they are                                                                                                    |
 
-These are easy to overlook, and today's importers leave most of them out:
+These are easy to overlook, and today's importers leave some of them out:
 
 - **Your passkeys keep working**, and still open your locked passwords and cards, as long as nixie
   keeps its address. At another address, you add them again and use your recovery code once.
@@ -48,6 +48,8 @@ These are easy to overlook, and today's importers leave most of them out:
 - **A task keeps its model, its skills, its accounts and how it reports.** One that was turned off
   arrives paused.
 - **A task that you keep open stays open.** It rests, and your next message wakes it.
+- **Your limit on how many times in a row threads wake each other** comes over when it isn't
+  v1's 20. You change it on the [tasks](tasks.md) page from then on.
 - **A note keeps its links** to memories and moments, and those that start at one item of a list.
 - **Your own words for the summary and for calls** come over with your other prompts.
 - **The history comes over as it is.** Each blocked place also becomes an entry in
@@ -73,8 +75,8 @@ These are easy to overlook, and today's importers leave most of them out:
   every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
-- **The limits on a task's turns and dollars, their defaults and the most a task may have, and the
-  budgets of paid tools.** nixie
+- **The limits on a task's turns and dollars, their defaults and the most a task may have, the
+  budgets of paid tools, and the limit on searches in a day.** nixie
   [stops nothing because of a price](../../decisions/0012-spending-stop.md), so set a cap at the
   provider. The report names each limit and budget that it drops.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
@@ -182,41 +184,41 @@ doesn't know stays in the history, and the report lists it too.
 | Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says                        | bytes go in the store                              |
 | Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
 | Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
-| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | to build                                           |
-| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | to build                                           |
+| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | built                                              |
+| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built, but for the transcript                      |
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
-| Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
+| Kept keys                                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
+| Google's sign-ins                                             | `secrets.importKept`, then old events of each account under its v1 ID. An account waits for you to sign in again, and one that was off stays off                    | built                                              |
 | The vault's entries                                           | the vault's `importVault`, in one write. Each entry and group keeps its v1 ID. A locked entry stays locked, and the import never sees its value                     | built                                              |
 | The copies of the lock's key                                  | `importVault` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                           | built                                              |
 | Passkeys                                                      | old events of the devices service, with their public keys, their v1 IDs and the address each was made at. Each one works only while nixie keeps that address        | built                                              |
 | Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
-| Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
+| Images                                                        | the same, with bytes in the files folder                                                                                                                            | built                                              |
+| Moments, projects, coding sessions                            | the same                                                                                                                                                            | with their features                                |
 | The budgets of paid tools                                     | nothing. The report gives a line to each one, as [spending](spending.md#what-comes-across-from-v1) says                                                             | with spending                                      |
 | Places, and what your cards bought                            | old events of the v2 feature. A purchase keeps its v1 ID, and one that a lifted budget allowed is marked as allowed by a rule                                       | built                                              |
-| Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built, but for the pictures                        |
+| Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built                                              |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 
 The gaps in the importers that exist:
 
 - The conversation importer leaves pictures and recordings in the history, where nothing shows them.
   Save each as a file, opened to the conversation, and name it on its message.
-- The tasks importer drops a task's model, its skills, how it reports, its accounts and its own
-  notes. Each has a field in [tasks](tasks.md). It also refuses a task that caps how often it uses a
-  tool. v2 has no field for that, so drop the cap and name it in the report. Bring Google and the
-  other accounts over first, then pass `accounts` as every account that the task's tools were held
-  to, by its new ID.
+- The tasks importer brings over no accounts. Bring Google and the other accounts over first, then
+  pass `accounts` as every account that the task's tools were held to, by its new ID.
+- The transcript of a task that you keep open starts empty. Its brief, its messages and its last
+  report stay in the history.
+- v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
+  names each one.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
   let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
   report says why. When such a task has one time alone, the report gives it, because a one-off that
   is still paused then ends without running. When that time has passed, the report says to create
   the task again.
-- The tasks importer refuses a task that you keep open, and leaves out one that only a message
-  wakes. Create both with `ongoing: true` and no `when`, because such a task rests until its first
-  message, and one without `ongoing` starts at once.
-- The tasks importer makes one task of two that share a name. Give the second one a number.
+- When two tasks of v1 share a name, the second one gets a number.
 - Pass every tool that v1's task had as `actions`, and `[]` for one that named none. It then has the
   clock alone, as in v1.
 - A task that `readCarriedTask` gives opens no card. What its rules from v1 don't cover asks you, as
@@ -228,9 +230,9 @@ The gaps in the importers that exist:
 - The notebook importer drops links to memories and moments, and refuses one that starts at an item
   of a list.
 - The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
-- It runs after the tasks importer. When you bring over the skills that a task names, run it before,
-  because the design of `tasks.create` refuses a skill that it doesn't know. Write `devices:widgets`
-  in a task's list as `screens:widgets`, which comes with [wall screens](wall-screens.md).
+- It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. A
+  task's skills come over with it, and `devices:widgets` in its list becomes `screens:widgets`,
+  which comes with [wall screens](wall-screens.md).
 
 Bring the vault over in one write with `importVault`. It writes the locks first, then the values,
 which name the keys of the locks, then the entries. Bring the passkeys over before the vault,
@@ -301,6 +303,8 @@ content. Each port adds its own lines to what you do by hand:
   memory, unless a port reads them from `--v1-config`;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
+- add `https://<your nixie>/sign-in/return` to the Google client in Google's console, then sign in
+  again to each Google account;
 - add nixie's new return address, `https://<your nixie>/sign-in/return`, to the client that you
   registered on each MCP server, then press "Sign in". Without `--v1-config`, type each server's
   description again too, because v1 keeps it only there;

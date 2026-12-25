@@ -251,3 +251,73 @@ test('it hands the private words that you opened to the forget, reads them once,
 
   expect(openings).toBeArrayOfSize(1);
 });
+
+test.each([
+  {
+    name: 'waits for your approval',
+    record: 'asked' as const,
+    words: 'It waits for your approval. Answer it in Approvals.',
+  },
+  {
+    name: 'still runs after you approved it',
+    record: 'preparing' as const,
+    words: 'This has not finished.',
+  },
+])('it says "$words" of an action that $name', async (row) => {
+  const ctx = setupTest({ result: row.record });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  expect({
+    result: result.textContent,
+    records: ctx.stub.calls
+      .filter((call) => call.operation === 'kernel.activity')
+      .map((call) => call.input),
+  }).toStrictEqual({ result: `Result${row.words}`, records: [{ actionID: 'action-1' }] });
+});
+
+test('it says that an asked action has not finished when nixie cannot say whether its card still waits', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.activity', {
+    kind: 'failed',
+    actionID: 'action-2',
+    reason: 'the store is full',
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  expect(result.textContent).toBe('ResultThis has not finished.');
+});

@@ -11,16 +11,16 @@ import { describeScreensRefusal } from '../operations/describe-screens-refusal.t
 import { buildFramePath } from '../serve/build-frame-path.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead, ScreensScope } from '../types.ts';
+import { DEFAULT_ENTRY } from '../widgets/constants.ts';
 import { findTargetIssue } from '../widgets/find-target-issue.ts';
-import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import type { Revision } from '../widgets/read-revision.ts';
 import { readWidgetProblems } from '../widgets/read-widget-problems.ts';
 import { targetInput } from '../widgets/target-input.ts';
 import { toTargetSubject } from '../widgets/to-target-subject.ts';
 import { previewOutput } from './constants.ts';
-import { listWidgetCopies } from './list-widget-copies.ts';
 import { readPageFiles } from './read-page-files.ts';
+import { readWidgetCopies } from './read-widget-copies.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
 import { writePreview } from './write-preview.ts';
@@ -196,6 +196,10 @@ async function stageWidget(
     files,
     size,
     errors: problems.map((message) => ({ region: null, message })),
-    copies: listWidgetCopies(revision),
+    openRegions: new Set(),
+    copies: await context.read((tx) =>
+      readWidgetCopies(tx, { files: parts.files, library: parts.options.library }, revision),
+    ),
+    library: null,
   });
 }

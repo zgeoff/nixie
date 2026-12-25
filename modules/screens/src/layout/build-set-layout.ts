@@ -57,7 +57,7 @@ const refusalSchema = z.discriminatedUnion('kind', [
 export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.',
+      "Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
     input,
     output,
     refusal: refusalSchema,

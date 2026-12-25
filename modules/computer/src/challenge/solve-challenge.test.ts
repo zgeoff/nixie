@@ -158,6 +158,39 @@ test('it says that a check with no widget is unsupported, also with no solver', 
   });
 });
 
+test('it knows no price for an act on a page while a solver is set', async () => {
+  const prices = new Set<unknown>();
+
+  const ctx = await setupTest({
+    policy: (_wired, input) => {
+      prices.add(input.impact.price);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  await ctx.open();
+
+  expect([...prices]).toStrictEqual([null]);
+});
+
+test('it charges nothing for an act on a page with no solver', async () => {
+  const prices = new Set<unknown>();
+
+  const ctx = await setupTest({
+    computer: { solver: null },
+    policy: (_wired, input) => {
+      prices.add(input.impact.price);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  await ctx.open();
+
+  expect([...prices]).toStrictEqual([0]);
+});
+
 test('it sends nothing to a solver that a rule denies', async () => {
   const ctx = await setupTest({ policy: denyHost('solver.example') });
   const opened = await ctx.open();

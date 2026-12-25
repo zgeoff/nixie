@@ -240,3 +240,58 @@ test('it leaves a definition the policy asks about pending, with its question op
 
   expect(openShortIDs).toStrictEqual(pendingShortIDs);
 });
+
+test('it lets an importer decline the question of its own act, which then stays closed after a start', async () => {
+  const ctx = await setupTest();
+
+  const planting = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => Promise.resolve({ counts: {}, excluded: [], accounted: {} }),
+    convert: async (_source: unknown, session: ConversionSession) => {
+      await session.act('assistant', 'garden.plant', { bed: 'north' });
+
+      const listed = await session.act('owner', 'kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', 'the owner lists the questions');
+
+      const description = z.object({ version: z.string() });
+      const questions = z.array(z.object({ id: z.string(), description }));
+      const [question] = questions.parse(listed.value);
+
+      const declined = await session.act('owner', 'kernel.answer', {
+        questionID: question?.id,
+        choice: 'reject',
+        seenDescriptionVersion: question?.description.version,
+      });
+
+      return {
+        applied: [{ what: 'synthetic definition', detail: JSON.stringify(declined) }],
+        pending: [],
+        unrepresentable: [],
+      };
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [planting], ctx.target);
+  const opened = await ctx.startImported();
+
+  const owner = opened.host.actors.get('owner');
+
+  invariant(owner !== undefined, 'the import kept an owner');
+  invariant(outcome.kind === 'imported', 'the import finished');
+
+  const open = await opened.host
+    .capability(owner, ['kernel.questions'])
+    .actByName('kernel.questions', { state: 'open' });
+
+  const [item] = outcome.manifest.conversions['synthetic']?.applied ?? [];
+  const declined: unknown = JSON.parse(item?.detail ?? '{}');
+
+  expect({ open, declined }).toMatchObject({
+    open: { kind: 'done', value: [] },
+    declined: { kind: 'done', value: { kind: 'answered' } },
+  });
+});

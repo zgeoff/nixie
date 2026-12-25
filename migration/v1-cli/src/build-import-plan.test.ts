@@ -3,11 +3,13 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import type { Presence } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
-import { buildScriptedModels } from '@heynixie/nixie/test-utils';
+import { buildListedNixie, systemIDs } from '@heynixie/nixie';
+import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { V1_GOOGLE_TOOL_NAMES } from '@heynixie/v1-google';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
@@ -18,7 +20,7 @@ import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
 
-type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
+type NixieModel = NonNullable<Parameters<typeof startInlineNixie>[1]['model']>;
 
 // Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
 // start does, on the test's own clock from the import's time, with a scripted model and no prices.
@@ -43,9 +45,9 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     harness: () => scripted.provider,
   };
 
-  // Starts the imported store as nixie start does.
+  // Starts the imported store as nixie start does, with its queries on the test's own thread.
   const startNixie = async (parts: { readonly origin?: string } = {}) => {
-    const started = await startNixieHost(
+    const started = await startInlineNixie(
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
         ...parts,
@@ -184,19 +186,30 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
-    readSearchAllowances: async () => {
-      const read = await nixie.you.act('spending.read', {});
+    readCallsSettings: async () => {
+      const read = await nixie.you.act('calls.read', {});
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+      return read.value.settings;
     },
-    readLimits: () =>
-      nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
+    readWakeLimit: async () => {
+      const read = await nixie.host
+        .capability(nixie.actors.owner, ['tasks.read-wake-limit'])
+        .act('tasks.read-wake-limit', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
     listTasks: () =>
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
         .act('tasks.list', { include: 'all' }),
+    listOpenQuestions: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['kernel.questions'])
+        .act('kernel.questions', { state: 'open' }),
     issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
     exportLog: () =>
       nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
@@ -285,6 +298,37 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       invariant(rule !== undefined, () => `no rule is named ${name}`);
 
       return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+
+    // The label over a rule's note on the card that asks you to retire the rule for the assistant.
+    readNoteLabel: async (name: string) => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'kernel.questions']);
+
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find((candidate) => candidate.body?.name === name);
+
+      invariant(rule !== undefined, () => `no rule is named ${name}`);
+
+      const asked = await nixie.host
+        .capability(nixie.actors.assistant, ['rules.change'])
+        .act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+
+      invariant(asked.kind === 'asked', () => `the change ended ${asked.kind}`);
+
+      const questions = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held change has a card');
+
+      return question.description.value.fields.find(
+        (shown) => 'value' in shown && shown.value === rule.body?.note,
+      )?.label;
     },
 
     // Approves each converted allow, which waits as a question once the import ends.
@@ -410,9 +454,57 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         })
         .act('tasks.create', { name, brief: `${name}.` }),
 
+    // A picture by the ID v1 gave it.
+    readImage: async (v1ImageID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(v1ImageID);
+
+      invariant(subject !== null, `no imported picture ${v1ImageID}`);
+
+      const read = await nixie.host
+        .capability(nixie.actors.owner, ['images.read'])
+        .act('images.read', { imageID: field.id('images.image').parse(subject.id) });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
+
+    forgetImage: async (imageID: string) => {
+      const forgotten = await nixie.host
+        .capability(nixie.actors.owner, ['images.forget'])
+        .act('images.forget', { imageID: field.id('images.image').parse(imageID) });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
+    // Forgets the message of the conversation that says exactly the text.
+    forgetMessage: async (text: string) => {
+      const owner = nixie.host.capability(
+        nixie.actors.owner,
+        ['conversation.read', 'kernel.forget'],
+        { cause: [{ type: 'threads.thread', id: 'conversation' }] },
+      );
+
+      const read = await owner.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      const message = read.value.find((one) => one.state === 'present' && one.text === text);
+
+      invariant(message !== undefined, `no message says ${text}`);
+
+      const forgotten = await owner.act('kernel.forget', {
+        subject: { type: 'threads.message', id: message.messageID },
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
     // Acts on the screens as you, and gives the value, or what refused it.
     actOnScreens: async (
       operation:
+        | 'screens.publish-widget'
+        | 'screens.write-widget'
         | 'screens.list'
         | 'screens.list-widgets'
         | 'screens.read-widget'
@@ -441,7 +533,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   };
 }
 
-test('it writes the starter rules first, then converts the models, the task schedules, the v1 rules and the definitions', async () => {
+test('it writes the starter rules first, then converts the models and the definitions, the tasks that name them, and the v1 rules that name the tasks', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -456,29 +548,58 @@ test('it writes the starter rules first, then converts the models, the task sche
     'starter rules',
     'reminders',
     'models',
-    'spending',
-    'tasks',
-    'rules',
     'definitions',
+    'spending',
+    'calls',
+    'tasks',
+    'coding',
+    'rules',
     'screens',
   ]);
 });
 
-test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+test("it drops v1's budgets and its limits on searches and turns, and names each one in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
     { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
+  expect(ctx.outcome.manifest.conversions['spending']).toStrictEqual({
+    applied: [],
+    pending: [],
+    unrepresentable: [
+      'budgets.audio.listen-day',
+      'budgets.audio.listen-month',
+      'budgets.call-day',
+      'budgets.call-month',
+      'budgets.image.draw-day',
+      'budgets.image.draw-month',
+      'budgets.web.search-day',
+      'budgets.web.search-month',
+      'search.daily_call_cap',
+      'models.limits.day.turns',
+      'models.limits.month.turns',
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped.* because /u) })),
+  });
+});
+
+test("it keeps v1's do not disturb, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const settings = await ctx.readCallsSettings();
+
   expect({
-    allowances: await ctx.readSearchAllowances(),
-    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+    isOn: settings.doNotDisturb,
+    applied: ctx.outcome.manifest.conversions['calls']?.applied,
   }).toStrictEqual({
-    allowances: { day: 2.5, week: null, month: 50 },
-    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+    isOn: true,
+    applied: [{ what: 'do not disturb', detail: 'set as v1 had it' }],
   });
 });
 
@@ -514,6 +635,27 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it opens no card for a task it brings over', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.tasks).toStrictEqual([expect.objectContaining({ taskID: 'meterrun01' })]);
+
+  const listed = await ctx.listTasks();
+  const questions = await ctx.listOpenQuestions();
+
+  invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
+  invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+  // A converted allow opens a card of its own, which asks to change a rule.
+  expect({
+    tasks: listed.value.tasks,
+    asked: questions.value.map((question) => question.operation),
+  }).toStrictEqual({
+    tasks: [expect.objectContaining({ taskID: 'meterrun01', state: 'waiting' })],
+    asked: ['rules.change'],
+  });
 });
 
 test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {
@@ -879,19 +1021,19 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
 test.each([
   {
-    case: 'with its phone and image tools',
+    case: 'with its phone and letter tools',
     toolEffects: new Map([
       ['phone.forget', ['delete']],
-      ['image.forget', ['delete']],
+      ['letter.forget', ['delete']],
     ]),
     phone: 'phone.forget: v2 has no such operation',
-    image: 'image.forget: v2 has no such operation',
+    letter: 'letter.forget: v2 has no such operation',
   },
   {
-    case: 'without phone or image tools',
+    case: 'without phone or letter tools',
     toolEffects: null,
     phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
-    image: "image.forget: the import doesn't know which coarse effects v1 gave it",
+    letter: "letter.forget: the import doesn't know which coarse effects v1 gave it",
   },
 ])(
   'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
@@ -901,7 +1043,7 @@ test.each([
         {
           id: 'allow-personal-erasure',
           outcome: 'allow',
-          tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+          tools: ['notebook.forget', 'phone.forget', 'letter.forget'],
           effects: ['delete'],
         },
         {
@@ -946,7 +1088,7 @@ test.each([
           {
             what: 'v1 rule allow-personal-erasure',
             detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.letter}.`,
             ),
           },
         ],
@@ -971,6 +1113,34 @@ test('it refuses the assistant the read of earlier messages that an imported v1 
     report: { applied: [{ what: 'v1 rule no-log' }] },
     read: { kind: 'denied' },
   });
+});
+
+test.each([
+  ["a starter rule as nixie's", 'deny-blocked', 'Rule note by nixie'],
+  ["a rule that v1 shipped as nixie's", 'ask-delete', 'Rule note by nixie'],
+  ['a rule that you wrote in v1 as yours', 'keep-notes', 'Rule note by you'],
+])('it reads the note of %s after an import', async (_title, name, label) => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'ask-delete',
+        outcome: 'ask',
+        tools: ['notebook.retire'],
+        note: 'Ask before any other deletion.',
+      },
+      {
+        id: 'keep-notes',
+        outcome: 'deny',
+        tools: ['notebook.forget'],
+        note: 'My notes stay for good.',
+      },
+    ],
+    toolEffects: null,
+  });
+
+  const noteLabel = await ctx.readNoteLabel(name);
+
+  expect(noteLabel).toBe(label);
 });
 
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
@@ -1229,8 +1399,11 @@ test('it says when the converted task runs, and accounts each task, reminder and
   }).toStrictEqual({
     tasks: {
       applied: [
-        { what: 'v1 task run limit default.turns', detail: 'set to 40' },
-        { what: 'v1 task run limit default.dollars', detail: 'set to 2' },
+        {
+          what: 'v1 setting tasks.messaging.hopLimit',
+          detail:
+            'set to 8, how many times in a row the conversation and tasks may wake each other',
+        },
         {
           what: 'v1 task schedule meter',
           detail:
@@ -1240,8 +1413,9 @@ test('it says when the converted task runs, and accounts each task, reminder and
       pending: [],
       unrepresentable: [
         {
-          what: 'when a v1 task reports',
-          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
+          what: 'v1 task run limits',
+          detail:
+            "the limits that v1's config set on the turns and dollars of a task run don't come over, because a task in v2 has no limit on turns or dollars",
         },
       ],
     },
@@ -1290,55 +1464,17 @@ test('it says when the converted task runs, and accounts each task, reminder and
   });
 });
 
-test("it keeps v1's dollar limit and holds the task's run with one notice when it falls due before prices are set", async () => {
+test("it starts with v1's hop limit as how many times in a row threads may wake each other", async () => {
   const ctx = await setupTest();
 
-  expect(ctx.fixture).toMatchObject({
-    limits: { turns: 40, dollars: 2 },
-    tasks: [{ taskID: 'meterrun01', definitionID: 'meter', tools: ['reminder.set', 'time.now'] }],
-  });
+  expect(ctx.fixture.hopLimit).toBe(8);
 
-  ctx.scripted.push({ text: 'Noted.' });
-  ctx.clock.advance(8 * 3_600_000 + 1000);
+  const wakeLimit = await ctx.readWakeLimit();
 
-  const read = await waitFor(async () => {
-    const result = await ctx.readConversation();
-
-    invariant(result.kind === 'done', () => `no conversation: ${JSON.stringify(result)}`);
-
-    invariant(
-      result.value.some(
-        (message) =>
-          message.state === 'present' &&
-          message.text ===
-            `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-      ),
-      'no notice yet',
-    );
-
-    return result.value;
-  });
-
-  const limits = await ctx.readLimits();
-  const tasks = await ctx.listTasks();
-
-  expect({
-    notices: read.filter(
-      (message) =>
-        message.state === 'present' &&
-        message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-    ).length,
-    limits,
-    tasks,
-  }).toMatchObject({
-    notices: 1,
-    limits: { kind: 'done', value: { limits: { default: { turns: 40, dollars: 2 } } } },
-    tasks: { kind: 'done', value: { tasks: [{ name: 'Meter', state: 'limited' }] } },
-  });
+  expect(wakeLimit).toStrictEqual({ times: 8, isDamaged: false });
 });
 
-test("it runs the held task metered, after a restart, once prices are set, and stops the run at v1's dollar limit", async () => {
+test('it runs the converted task to its end before any price is set', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -1346,79 +1482,40 @@ test("it runs the held task metered, after a restart, once prices are set, and s
     tasks: [{ taskID: 'meterrun01', definitionID: 'meter', tools: ['reminder.set', 'time.now'] }],
   });
 
-  // The conversation's answer to the notice, whichever of the 2 threads asks first.
-  ctx.scripted.push({
-    when: (request) => !JSON.stringify(request.messages).includes('Read the water meter.'),
-    text: 'Noted.',
-  });
+  ctx.scripted.push(
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+      toolUses: [{ name: 'time_now', input: {} }],
+      usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    },
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+      text: 'Meter read.',
+      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    },
+  );
 
   ctx.clock.advance(8 * 3_600_000 + 1000);
-
-  await waitFor(async () => {
-    const result = await ctx.readConversation();
-
-    invariant(
-      result.kind === 'done' &&
-        result.value.some(
-          (message) =>
-            message.state === 'present' &&
-            message.text ===
-              `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-        ),
-      'no notice yet',
-    );
-  });
-
-  await ctx.restart();
-  await ctx.setPrices();
-
-  // One answer of 3,000,000 input tokens at $1 a million costs $3, past the $2 v1 limit.
-  ctx.scripted.push({
-    when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-    toolUses: [{ name: 'time_now', input: {} }],
-    usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-  });
-
-  ctx.clock.advance(3_600_000);
 
   // The run sends its first request after a wait on the clock, so the clock moves while it waits.
   const tasks = await waitFor(async () => {
-    ctx.clock.advance(60_000);
+    ctx.clock.advance(1000);
 
     const result = await ctx.listTasks();
 
     invariant(result.kind === 'done', () => `no tasks: ${JSON.stringify(result)}`);
-    invariant(result.value.tasks[0]?.state === 'limited', 'the run has not reached its limit yet');
+    invariant(result.value.tasks[0]?.report === 'Meter read.', 'the task has not run yet');
 
     return result.value.tasks;
   });
 
-  const read = await ctx.readConversation();
-
-  invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
-
-  expect({
-    tasks: tasks.map((task) => ({
+  expect(
+    tasks.map((task) => ({
       taskID: String(task.taskID),
       state: task.state,
       problem: task.problem,
     })),
-    notices: read.value.filter(
-      (message) =>
-        message.state === 'present' &&
-        message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-    ).length,
-  }).toStrictEqual({
-    tasks: [
-      {
-        taskID: 'meterrun01',
-        state: 'limited',
-        problem: expect.stringContaining('It reached its dollar limit.'),
-      },
-    ],
-    notices: 1,
-  });
+  ).toStrictEqual([{ taskID: 'meterrun01', state: 'waiting', problem: null }]);
 });
 
 test('it refuses the assistant a memory change that a v1 deny on memory writes alone named', async () => {
@@ -1452,12 +1549,12 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on spending that no ported operation meets', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
     { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+    { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -1469,7 +1566,7 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: ['v1 rule ask-spends'],
   });
 });
 
@@ -1511,10 +1608,10 @@ test.each([
     ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
   [
-    'a deny on policy_widen holds a proposal of places and tasks.create',
+    'a deny on policy_widen holds a proposal of places, tasks.create and tasks.change',
     'deny' as const,
     'policy_widen',
-    ['places.propose-contact', 'places.propose', 'tasks.create'],
+    ['places.propose-contact', 'places.propose', 'tasks.create', 'tasks.change'],
   ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
@@ -1530,10 +1627,24 @@ test.each([
     ],
   ],
   [
+    'a deny on calls to outside services holds a drawing, and what puts a page on a screen',
+    'deny' as const,
+    'fetch',
+    ['screens.restore-layout', 'screens.place', 'images.draw', 'screens.publish-widget'],
+  ],
+  [
+    'a deny on sends holds a mail, and a drawing, which can send a photo',
+    'deny' as const,
+    'send',
+    ['images.draw', 'mail.send'],
+  ],
+  [
     'a deny on writes holds a task message from a task too',
     'deny' as const,
     'write',
     [
+      'calls.goodbye',
+      'calls.ring',
       'screens.set-layout',
       'screens.restore-layout',
       'screens.save-layout',
@@ -1542,6 +1653,10 @@ test.each([
       'screens.set-idle',
       'screens.show',
       'code.send-file',
+      'images.import',
+      'images.name',
+      'images.pin',
+      'images.unpin',
       'notebook.edit',
       'notebook.edit-checklist',
       'notebook.link',
@@ -1566,6 +1681,7 @@ test.each([
       'screens.set-inputs',
       'screens.write-widget',
       'skills.restore',
+      'tasks.change',
       'screens.restore',
     ],
   ],
@@ -1578,8 +1694,14 @@ test.each([
       'screens.list-layouts',
       'screens.preview',
       'screens.read',
+      'images.list',
+      'images.read',
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'threads.list-waits',
       'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
@@ -1599,6 +1721,8 @@ test.each([
       'screens.read-widget',
       'agent.read-results',
       'notebook.list',
+      'tasks.read',
+      'tasks.runs',
     ],
   ],
   [
@@ -1609,8 +1733,13 @@ test.each([
       'screens.list',
       'screens.list-layouts',
       'screens.read',
+      'images.list',
+      'images.read',
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
       'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
@@ -1830,7 +1959,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'spend'])(
+test.each(['spend'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1880,6 +2009,47 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
 });
 
+test("it keeps each of v1's Google tools in a task, under the name of the task tool that does its work", () => {
+  const taskTools = buildListedNixie().built.assistant.listTaskTools();
+  const renames = collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools);
+
+  const google = Object.fromEntries(
+    Object.entries(renames).filter(([name]) =>
+      /^(?:gmail|calendar|drive|connection)\./u.test(name),
+    ),
+  );
+
+  expect(google).toStrictEqual({
+    'connection.list': 'google_list_accounts',
+    'gmail.search': 'gmail_search',
+    'gmail.read': 'gmail_read',
+    'gmail.read_attachment': 'gmail_read_attachment',
+    'gmail.label': 'gmail_label',
+    'gmail.draft': 'gmail_draft',
+    'gmail.send': 'gmail_send',
+    'gmail.reply': 'gmail_reply',
+    'gmail.send_draft': 'gmail_send_draft',
+    'gmail.wake_set': 'triggers_set',
+    'gmail.wake_list': 'triggers_list',
+    'gmail.wake_cancel': 'triggers_stop',
+    'calendar.list_calendars': 'calendar_list_calendars',
+    'calendar.list_events': 'calendar_list_events',
+    'calendar.read_event': 'calendar_read_event',
+    'calendar.create_event': 'calendar_create_event',
+    'calendar.create_event_with_guests': 'calendar_create_event',
+    'calendar.change_event': 'calendar_change_event',
+    'calendar.change_event_with_guests': 'calendar_change_event',
+    'calendar.cancel_event': 'calendar_cancel_event',
+    'calendar.cancel_event_with_guests': 'calendar_cancel_event',
+    'calendar.respond': 'calendar_respond',
+    'drive.search': 'drive_search',
+    'drive.read': 'drive_read',
+    'drive.create': 'drive_create',
+    'drive.change': 'drive_change',
+    'drive.trash': 'drive_trash',
+  });
+});
+
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
 
@@ -1898,7 +2068,7 @@ test('it lists v1 effects only for v1 tools whose work an installed operation do
   expect(unreached).toStrictEqual([]);
 });
 
-test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones no v1 tool did the work of', () => {
+test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones that no v1 tool in the tables did the work of', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
   const effects = [...new Set([...V1_TOOL_EFFECTS.values()].flat())];
   const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
@@ -1928,8 +2098,33 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'agent.turns',
     'backups.read',
     'backups.stage',
+    'calls.answer',
+    'calls.brief',
+    'calls.change',
+    'calls.connect',
+    'calls.decline',
+    'calls.disconnect',
+    'calls.hang-up',
+    'calls.list',
+    'calls.listen',
+    'calls.read',
+    'calls.start',
     'code.forget',
     'code.read-sent',
+    'coding.close',
+    'coding.connect',
+    'coding.disconnect',
+    'coding.find-sessions',
+    'coding.forget',
+    'coding.list',
+    'coding.message',
+    'coding.open',
+    'coding.read',
+    'coding.read-service',
+    'coding.start',
+    'coding.steer',
+    'coding.stop',
+    'coding.watch',
     'computer.browser-click',
     'computer.browser-close',
     'computer.browser-download',
@@ -1976,9 +2171,44 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.list',
     'files.open',
     'files.upload',
+    'google.calendar-cancel-event',
+    'google.calendar-change-event',
+    'google.calendar-create-event',
+    'google.calendar-list',
+    'google.calendar-list-events',
+    'google.calendar-read-event',
+    'google.calendar-respond',
+    'google.connect',
+    'google.drive-change',
+    'google.drive-create',
+    'google.drive-read',
+    'google.drive-search',
+    'google.drive-trash',
+    'google.forget-account',
+    'google.list-accounts',
+    'google.mail-draft',
+    'google.mail-label',
+    'google.mail-read',
+    'google.mail-read-attachment',
+    'google.mail-reply',
+    'google.mail-search',
+    'google.mail-send',
+    'google.mail-send-draft',
+    'google.read-setup',
+    'google.read-status',
+    'google.remove-client',
+    'google.set-client',
+    'google.turn-off',
+    'google.turn-on',
     'health.read',
+    'images.change-settings',
+    'images.connect',
+    'images.disconnect',
+    'images.profiles',
+    'images.read-settings',
     'instructions.edit',
     'instructions.list',
+    'instructions.preview',
     'instructions.read',
     'instructions.versions',
     'kernel.activity',
@@ -1992,6 +2222,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mail.connect',
+    'mail.disconnect',
+    'mail.forget',
+    'mail.read-mailbox',
+    'mail.reply',
     'memory.context',
     'memory.forget',
     'memory.list',
@@ -2044,17 +2279,21 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.switch',
     'spending.list-charges',
     'spending.read',
-    'spending.set-allowance',
     'tasks.end',
     'tasks.forget',
-    'tasks.limits',
+    'tasks.notices',
     'tasks.post',
-    'tasks.raise-limits',
-    'tasks.set-limits',
-    'threads.list-waits',
+    'tasks.read-wake-limit',
+    'tasks.set-wake-limit',
+    'tasks.undo',
+    'texts.connect',
+    'texts.disconnect',
+    'texts.forget',
+    'texts.list',
+    'texts.read',
+    'texts.read-number',
+    'texts.send',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add',
     'vault.add-group',
     'vault.add-lock-copy',
@@ -2108,6 +2347,7 @@ test('it keeps the converted quiet-time task waiting while you talk, and runs it
     },
     {
       text: 'Meter read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
   );
@@ -2284,6 +2524,50 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   });
 });
 
+test("it brings in v1's Google accounts, and says what you do by hand", async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-google-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const copy = await copyCombinedV1Import(folder, {
+    rules: [],
+    toolEffects: null,
+    connections: [
+      { connectionID: 'c-1', shortID: 'plum7orchd' },
+      { connectionID: 'c-2', shortID: 'tidetables', connectorID: 'mcp' },
+    ],
+  });
+
+  invariant(copy.outcome.kind === 'imported', () => `no import: ${JSON.stringify(copy.outcome)}`);
+
+  const manifest = copy.outcome.manifest;
+
+  expect({
+    accounts: manifest.accounts
+      .filter((given) => given.importer === 'google')
+      .map((given) => ({ table: given.table, account: given.account })),
+    byHand: manifest.followUps.filter((step) => step.kind === 'by-hand').length,
+  }).toStrictEqual({
+    accounts: expect.toIncludeSameMembers([
+      {
+        table: 'connections',
+        account: { kind: 'rows', imported: 1, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'connection_addresses',
+        account: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'oauth_clients',
+        account: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+    ]),
+    byHand: 3,
+  });
+});
+
 test('it brings in each place that a v1 rule blocked, and writes no rule that denies everything', async () => {
   const ctx = await setupTest({
     rules: [
@@ -2346,11 +2630,95 @@ test("it brings in v1's widget under its own ID with both revisions and its inst
           name: 'Jetty',
           inputs: { level: 2 },
           isRetired: false,
-          screenIDs: [],
+          placements: [],
         },
       ],
     },
   ]);
+});
+
+test('it gives a v1 widget its own copy of the photo that it draws, and reports the picture that v1 no longer holds', async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const heron = await ctx.readImage('img_heron1');
+  const widget = await ctx.actOnScreens('screens.read-widget', { widgetID: 'tidewidget' });
+
+  expect({
+    widget,
+    reported: ctx.outcome.manifest.unseen.filter((entry) => entry.what === 'the widget tidewidget'),
+  }).toMatchObject({
+    widget: { manifest: { images: [heron.picture.fileID] } },
+    reported: [{ importer: 'screens', detail: expect.stringContaining('it drew: img_eel1.') }],
+  });
+});
+
+test('it keeps the v1 name of a picture when a v1 widget is written anew', async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  const page = { path: 'index.html', text: '<p>Ebb tide</p>' };
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ put: page }],
+  });
+
+  const written = await ctx.actOnScreens('screens.write-widget', {
+    widgetID: 'tidewidget',
+    revision: 3,
+    name: 'Tide board',
+    manifest: {
+      description: 'The next high tide.',
+      packages: ['leaflet@1.9.4'],
+      images: [heron.picture.fileID],
+    },
+    put: [page],
+  });
+
+  // All else is the same, so only a picture that lost its v1 name would make a new revision.
+  expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
+});
+
+test("it takes a v1 widget's copy of a picture with the picture that you forget", async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  await ctx.forgetImage(heron.imageID);
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
+});
+
+test("it takes a v1 widget's copy of a photo with the message that you forget", async () => {
+  const ctx = await setupTest();
+
+  await ctx.forgetMessage('SYNTH-alpha');
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
 });
 
 test('it reads an older revision of a v1 widget, with the text of its page', async () => {
@@ -2384,6 +2752,11 @@ test("it leaves v1's screen and its saved layout out, and reports both", async (
   }).toStrictEqual({
     listed: [],
     unseen: [
+      {
+        importer: 'screens',
+        what: 'the widget tidewidget',
+        detail: expect.stringContaining('img_eel1'),
+      },
       {
         importer: 'screens',
         what: 'the screen Hallway tablet',

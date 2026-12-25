@@ -62,7 +62,10 @@ export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
     isOffered: () => parts.drawing !== null,
     output: addedPackage,
     refusal: refusalSchema,
-    describeRefusal: describeScreensRefusal,
+    describeRefusal: (refusal) =>
+      refusal.kind === 'missing'
+        ? 'The registry has no such package, or no such version of it. Check the name and the version.'
+        : describeScreensRefusal(refusal),
     check: async (given, tx) => {
       const step = await readStep(tx, given);
 

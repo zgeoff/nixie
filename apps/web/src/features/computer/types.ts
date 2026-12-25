@@ -7,7 +7,7 @@ export interface ViewerEvents {
   // Somebody copied text on the desktop.
   readonly onCopy: (text: string) => void;
 
-  // The bytes come from no desktop, so nothing more is drawn.
+  // The bytes come from no desktop, so the viewer has stopped.
   readonly onBroken: () => void;
 }
 
@@ -23,8 +23,8 @@ export interface ScreenViewer {
   readonly stop: () => void;
 }
 
-// Draws the desktop's screen on the canvas, and sends what you do there while input is on.
-export type StartViewer = (canvas: HTMLCanvasElement, events: ViewerEvents) => ScreenViewer;
+// Shows the desktop's screen in the element, and sends what you do there while input is on.
+export type StartViewer = (target: HTMLElement, events: ViewerEvents) => ScreenViewer;
 
 // What the page shows of the live view.
 export interface LiveDesktop {

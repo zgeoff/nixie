@@ -22,6 +22,9 @@ export const CUT_OFF_REASON =
 // What the assistant reads of an action that a forget came during.
 export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';
 
+// What activity reads in place of a ruling's reason that a forget erased.
+export const FORGOTTEN_RULING_TEXT = 'The reason for this ruling was forgotten.';
+
 // What anyone but the reader who asks for private words reads in place of why an action failed.
 export const PRIVATE_REASON = 'The reason is private.';
 

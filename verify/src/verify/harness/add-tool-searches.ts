@@ -4,8 +4,19 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_read',
   'backups_stage',
+  'calendar_create_event',
+  'calls_brief',
+  'calls_ring',
   'code_run',
+  'drive_create',
   'files_send',
+  'gmail_reply',
+  'gmail_search',
+  'google_list_accounts',
+  'images_draw',
+  'images_import',
+  'images_name',
+  'images_pin',
   'memory_list_unused',
   'memory_move_topic',
   'instructions_edit',
@@ -25,12 +36,19 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'skills_edit',
   'skills_retire',
   'skills_write',
+  'tasks_change',
   'tasks_create',
+  'tasks_end',
+  'tasks_read',
+  'tasks_runs',
+  'tasks_stop',
+  'triggers_set',
+  'triggers_stop',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, or that the script
-// named itself, as a real model has to make. A search of its name finds the tool first, apart from one
-// of the computer, the vault or the wallet: another of them with a longer name can come before it.
+// named and may wait too, as a real model has to make. Another tool can match a name better, as
+// screens_list_layouts does screens_list, so the search sets no limit and loads the best few.
 export function addToolSearches(
   named: readonly string[],
   replies: readonly ScriptedReply[],
@@ -53,7 +71,7 @@ export function addToolSearches(
     searched.add(name);
 
     const search = {
-      toolUse: { name: 'tool_search', input: { query: name, limit: isOnPage ? 5 : 1 } },
+      toolUse: { name: 'tool_search', input: { query: name } },
       ...(reply.when === undefined ? {} : { when: reply.when }),
     };
 

@@ -1,5 +1,6 @@
 import { refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
 import { NOTHING_REACHED, WEB_KINDS } from '../constants.ts';
 import type { WebScope } from '../types.ts';
 import { buildFetchImpact } from './build-fetch-impact.ts';
@@ -13,7 +14,7 @@ import type { FetchOutput } from './fetch-output.ts';
 import { fetchRefusal } from './fetch-refusal.ts';
 import type { FetchRefusal } from './fetch-refusal.ts';
 import { pickPageView } from './pick-page-view.ts';
-import { readFetchFault } from './read-fetch-fault.ts';
+import { readAddressFault, readFetchFault } from './read-fetch-fault.ts';
 import { readFetchTarget } from './read-fetch-target.ts';
 import { readShownAddress } from './read-shown-address.ts';
 import { readSitePage } from './read-site-page.ts';
@@ -29,7 +30,7 @@ export function buildFetchPage(
 ): Operation<WebScope, FetchInput, FetchOutput, FetchRefusal, undefined, FetchIntent, FetchEnd> {
   return {
     description:
-      'Fetches one public web page and returns its text, with the final URL, status code and content type. Use it to read a page that a search found or a URL that {{ owner.name }} gave you. A picture comes back as one you can see, and any other file comes back with no text. Each link in the text shows as an ID, such as [L12], or [L40 · example.org/docs/…] for another site, and you pass that ID as linkID to open the page. A long page comes in parts, and the result gives the page ID, the part and the count of parts, so you can read another part or search the page without fetching it again. Link and page IDs last until this conversation starts afresh. A GitHub file, an npm or PyPI package or a Wikipedia article comes back in its raw or JSON form, and url shows what was fetched. A page you fetched a few minutes earlier comes back as the stored copy, with isCached true. isTruncated true means the page passed the size limit, so no part holds its end. blocked says that bot protection answered in place of the page, which no retry gets past. It refuses a URL that holds a secret, unless {{ owner.name }} typed that URL, and a site that a rule refuses.',
+      'Fetches one public web page and returns its text, with the final URL, status code and content type. Use it to read a page that a search found or a URL that {{ owner.name }} gave you. A picture comes back as one you can see, and any other file comes back with no text. Each link in the text shows as an ID, such as [L12], or [L40 · example.org/docs/…] for another site, and you pass that ID as linkID to open the page. A long page comes in parts, and the result gives the page ID, the part and the count of parts, so you can read another part or search the page without fetching it again. Link and page IDs last for this session only. A GitHub file, an npm or PyPI package or a Wikipedia article comes back in its raw or JSON form, and url shows what was fetched. A page you fetched a few minutes earlier comes back as the stored copy, with isCached true. isTruncated true means the page passed the size limit, so no part holds its end. blocked says that bot protection answered in place of the page, which no retry gets past. It refuses a URL that holds a secret, unless {{ owner.name }} typed that URL, and a site that a rule refuses.',
     input: fetchInput,
     content: [],
     output: fetchOutput,
@@ -55,7 +56,14 @@ export function buildFetchPage(
       }
 
       if (target.kind === 'page') {
-        return pickPageView(target.page, target.view, true);
+        return pickPageView(target.page, target.view, false);
+      }
+
+      // A key can be saved while the call waits for an approval, and what is sent holds no login to scan.
+      const fault = await readAddressFault(deps, tx, target);
+
+      if (fault !== undefined) {
+        return fault;
       }
 
       if (target.recent !== null) {
@@ -70,8 +78,16 @@ export function buildFetchPage(
         });
       }
 
+      const asked = toLoginFreeText(target.asked);
+
+      const typed =
+        asked === target.asked
+          ? {}
+          : { wasTypedWithLogin: await deps.wasTyped(tx.wired, tx.action, target.asked) };
+
       return tx.send({
-        asked: target.asked,
+        asked,
+        ...typed,
         addresses: [target.rewritten, target.given].flatMap((address) =>
           address === null ? [] : [{ ...address, origins: [...address.origins] }],
         ),

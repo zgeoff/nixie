@@ -1,4 +1,4 @@
-import type { JsonValue, WriteTx } from '@heynixie/kernel';
+import type { JsonValue, WiredRead, WriteTx } from '@heynixie/kernel';
 import {
   MESSAGE_SUBJECT_TYPE,
   THREADS_SERVICE,
@@ -7,6 +7,7 @@ import {
 } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { Delivered, Delivery, GiveFiles, GivenFiles, Sender, ThreadsScope } from '../types.ts';
+import { readWakeTimes } from './read-wake-times.ts';
 
 export interface DeliveryRequest {
   readonly threadID: string;
@@ -29,7 +30,9 @@ export interface DeliveryRequest {
 }
 
 export interface WakeLimit {
-  readonly times: number;
+  // A number, or a read of one that can change while nixie runs. The read is asked in the transaction
+  // that needs the number, and gives a whole number of 1 or more.
+  readonly times: number | ((wired: WiredRead) => Promise<number>);
   readonly tells: string;
 }
 
@@ -98,7 +101,10 @@ export async function writeDelivery(
   const count = await readCount(tx, request);
 
   const wakesInRow = count.wakesInRow;
-  const isPastLimit = wakesInRow > facts.wakeLimit.times;
+
+  // Only a message from a thread has a count, so no other asks for the limit.
+  const times = wakesInRow === 0 ? null : await readWakeTimes(tx.wired, facts.wakeLimit);
+  const isPastLimit = times !== null && wakesInRow > times;
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const isWakeRefused = delivery.wake !== false && isPastLimit && !isForUser;
@@ -141,6 +147,7 @@ export async function writeDelivery(
       actionID: request.actionID ?? null,
       isHeld: request.isHeld === true,
       isForUser,
+      ...(delivery.about === undefined ? {} : { about: delivery.about }),
     },
 
     // The type again beside the value, so the record's search reads words only from a type that
@@ -161,8 +168,8 @@ export async function writeDelivery(
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
 
-  if (isWakeRefused && !isTold) {
-    await writeWakeLimitReached(tx, facts, request, count.from);
+  if (times !== null && isWakeRefused && !isTold) {
+    await writeWakeLimitReached(tx, facts, request, { times, from: count.from });
   }
 
   return { kind: 'accepted', messageID: message.id, wakes };
@@ -240,6 +247,14 @@ function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
 }
 
+interface PastStretch {
+  // The limit that the stretch of wakes passed.
+  readonly times: number;
+
+  // The message the sending thread's count came from, or null when none did.
+  readonly from: string | null;
+}
+
 // Told once for each stretch of wakes that passes the limit from one sender to one thread, keyed by
 // the message the sender's count came from, so the order of its takes can't tell twice. The notice
 // carries the count on, so the thread it wakes can't start the same stretch again.
@@ -247,7 +262,7 @@ async function writeWakeLimitReached(
   tx: WriteTx<ThreadsScope>,
   facts: DeliveryFacts,
   request: DeliveryRequest,
-  stretch: string | null,
+  stretch: PastStretch,
 ): Promise<void> {
   const from = toStoredFrom(request, facts.userID).id;
 
@@ -255,10 +270,10 @@ async function writeWakeLimitReached(
     threadID: facts.wakeLimit.tells,
     sender: THREADS_SERVICE,
     type: WAKE_LIMIT_REACHED_TYPE,
-    wakesInRow: facts.wakeLimit.times,
+    wakesInRow: stretch.times,
     delivery: {
-      key: `wake-limit:${from}:${request.threadID}:${stretch ?? 'none'}`,
-      value: { from, to: request.threadID, times: facts.wakeLimit.times },
+      key: `wake-limit:${from}:${request.threadID}:${stretch.from ?? 'none'}`,
+      value: { from, to: request.threadID, times: stretch.times },
       copies: [],
       wake: true,
     },

@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Scene, SceneBlock, ScenePage, SceneRegion } from '@heynixie/screen-page';
 import { buildInputKey } from '../instances/build-input-key.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
@@ -5,7 +6,7 @@ import type { ScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { RegionPage, ShownBlock } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
-import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
+import { DEFAULT_ENTRY } from '../widgets/constants.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import { buildFramePath } from './build-frame-path.ts';
 import type { Tickets } from './create-tickets.ts';
@@ -42,6 +43,7 @@ export async function readScene(
             shownID,
             fileID: block.fileID,
             originalID: block.originalID,
+            isPhoto: block.isPhoto,
           }),
           fit: block.fit,
         };
@@ -92,6 +94,20 @@ async function readPage(
 
   const body = revision.body;
   const manifest = body.manifest;
+  const forgottenIDs: string[] = [];
+
+  for (const file of [...body.files, ...body.images]) {
+    const heldIDs = file.originalID === null ? [file.fileID] : [file.fileID, file.originalID];
+
+    // A copy goes with a picture of the library too, which no forgotten file tells of.
+    const isErased = await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: file.fileID });
+
+    const isCopyGone = file.originalID !== null && isErased;
+
+    forgottenIDs.push(
+      ...heldIDs.filter((fileID) => isCopyGone || parts.live.isForgottenFile(fileID)),
+    );
+  }
 
   const ticket = issue({
     kind: 'page',
@@ -99,11 +115,7 @@ async function readPage(
     instanceID: instance.instanceID,
     widgetID,
     revision: instance.revision,
-    forgottenIDs: [...body.files, ...body.images]
-      .flatMap((file) =>
-        file.originalID === null ? [file.fileID] : [file.fileID, file.originalID],
-      )
-      .filter((fileID) => parts.live.isForgottenFile(fileID)),
+    forgottenIDs,
   });
 
   return {

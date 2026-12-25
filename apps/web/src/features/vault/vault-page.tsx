@@ -79,7 +79,7 @@ export function VaultPage(): ReactNode {
           <VaultGroups entries={vault.data.entries} groups={vault.data.groups} />
         </>
       ) : null}
-      <LockedSecrets />
+      {vault.isPending ? null : <LockedSecrets />}
     </main>
   );
 }

@@ -1,60 +1,38 @@
 import { readPackages } from '../packages/read-packages.ts';
 import type { ProjectFileParts, ProjectReader } from '../project/read-project-file.ts';
-import { PICTURES } from './constants.ts';
+import { buildPageNeeds } from './build-page-needs.ts';
 import type { WidgetBody } from './constants.ts';
-import { listPageProblems } from './list-page-problems.ts';
-import { readPageSource } from './read-page-source.ts';
+import { listWidgetProblems } from './list-widget-problems.ts';
 
-// Why a revision can't go on a screen yet, or an empty list.
+// Why a revision can't go on a screen yet, or an empty list. It opens every file of the revision, so it
+// also finds one whose bytes are lost.
 export async function readWidgetProblems(
   context: ProjectReader,
   parts: Pick<ProjectFileParts, 'files'>,
   body: WidgetBody,
 ): Promise<readonly string[]> {
-  const specs = body.manifest.packages ?? [];
+  const contents = new Map<string, Uint8Array>();
+  const goneIDs = new Set<string>();
 
-  const source = await readPageSource(context, parts, body);
-  const packages = await context.read((tx) => readPackages(tx, specs));
+  for (const file of body.files) {
+    const read = await parts.files.readOwn(context, file.fileID);
 
-  const lacking = specs
-    .filter((spec) => !packages.has(spec))
-    .map((spec) => `nixie doesn't have the package ${spec}. Add it first.`);
-
-  const goneFiles = source.gone.map(
-    (path) => `The file ${path} is gone. Write it again, or remove it.`,
-  );
-
-  const gonePictures: string[] = [];
+    if (read.kind === 'read') {
+      contents.set(file.path, read.bytes);
+    } else {
+      goneIDs.add(file.fileID);
+    }
+  }
 
   for (const image of body.images) {
     const read = await parts.files.readOwn(context, image.fileID);
 
     if (read.kind !== 'read') {
-      gonePictures.push('A picture of the widget is gone. Take it out of images.');
+      goneIDs.add(image.fileID);
     }
   }
 
-  // a page may name a declared picture by its address too
-  const pictures = body.images.map((image) => ({
-    path: `${PICTURES}${image.originalID}`,
-    text: null,
-  }));
+  const packages = await context.read((tx) => readPackages(tx, body.manifest.packages ?? []));
 
-  return [
-    ...lacking,
-    ...goneFiles,
-    ...new Set(gonePictures),
-    ...(source.html === null
-      ? listMissingPage(source.entry, source.gone)
-      : listPageProblems({
-          entry: source.entry,
-          html: source.html,
-          files: [...source.files, ...pictures],
-          packages: new Map([...packages].map(([spec, held]) => [spec, held.paths])),
-        })),
-  ];
-}
-
-function listMissingPage(entry: string, gone: readonly string[]): readonly string[] {
-  return gone.includes(entry) ? [] : [`The widget has no page at ${entry}.`];
+  return listWidgetProblems(body, { needs: buildPageNeeds(body, contents), goneIDs, packages });
 }

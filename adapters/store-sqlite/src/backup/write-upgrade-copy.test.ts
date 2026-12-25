@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
@@ -134,6 +142,20 @@ async function setupTest() {
         .filter((name) => name.startsWith('nixie.db.schema-'))
         .map((name) => name.slice(`nixie.db.schema-${String(logVersion + 1)}`.length))
         .toSorted(),
+
+    // The version in the name of a copy taken with this many sheds.
+    toVersion: (sheds: number) => logVersion + sheds,
+
+    // The copies' folders by the date of each data file, newest first, as ls -t lists them.
+    readNamesByDate: () =>
+      readdirSync(folder)
+        .filter((name) => name.startsWith('nixie.db.schema-'))
+        .map((name) => ({
+          name,
+          writtenAtMs: statSync(join(folder, name, COPY_FILES.data)).mtimeMs,
+        }))
+        .toSorted((left, right) => right.writtenAtMs - left.writtenAtMs)
+        .map((copy) => copy.name),
 
     // The data file of the first copy taken with this many sheds.
     readCopyData: (sheds: number) =>
@@ -367,6 +389,30 @@ test('it keeps the copy just taken beside copies of higher versions, however the
     { sheds: 1, files: ['keys.db', 'nixie.db'] },
     { sheds: 3, files: ['nixie.db'] },
     { sheds: 4, files: ['nixie.db'] },
+  ]);
+});
+
+test('it dates the copy just taken newest, beside a copy of its own version and one of a higher version', async () => {
+  const ctx = await setupTest();
+  const restored = await ctx.openStore('restored.db');
+
+  await ctx.runSheds(restored, 1);
+
+  for (const count of [1, 2]) {
+    await ctx.runSheds(ctx.store, count);
+    await ctx.writeCopy(ctx.store, 'nixie.db');
+
+    ctx.endUpgrade('nixie.db');
+  }
+
+  await ctx.writeCopy(restored, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  expect(ctx.readNamesByDate()).toStrictEqual([
+    `nixie.db.schema-${ctx.toVersion(1)}-2`,
+    `nixie.db.schema-${ctx.toVersion(2)}`,
+    `nixie.db.schema-${ctx.toVersion(1)}`,
   ]);
 });
 

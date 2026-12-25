@@ -6,8 +6,9 @@ export interface WebAPI {
   readonly stop: () => Promise<void>;
 }
 
-// Two invented sites, the service that searches them and the site of the exchange rates. It says each request that reached it, so a
-// check can see that a site was never asked. The service takes any key but refused-key.
+// Two invented sites, the service that searches them and the site of the exchange rates. It says each
+// request that reached it, so a check can see that a site was never asked. The search service refuses
+// refused-key, asks limited-key to wait a minute, and takes any other key.
 export function startWebAPI(onAsked: (address: string) => void): WebAPI {
   const startSite = (
     origin: string,
@@ -96,6 +97,13 @@ const searchSchema = z.looseObject({ query: z.string() });
 async function answerSearch(request: Request): Promise<Response> {
   if (request.headers.get('authorization') === 'Bearer refused-key') {
     return Response.json({ error: [{ message: 'Unauthorized' }] }, { status: 401 });
+  }
+
+  if (request.headers.get('authorization') === 'Bearer limited-key') {
+    return Response.json(
+      { error: [{ message: 'Slow down' }] },
+      { status: 429, headers: { 'retry-after': '60' } },
+    );
   }
 
   const sent: unknown = await request.json();

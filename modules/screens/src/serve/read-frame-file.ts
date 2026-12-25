@@ -1,17 +1,18 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { FrameAnswer } from '@heynixie/http-surface';
 import { buildPageDocument, parsePackageBundle } from '@heynixie/screen-page';
 import { readPackages } from '../packages/read-packages.ts';
 import { pickMediaType } from '../project/pick-media-type.ts';
 import type { ScreensParts } from '../types.ts';
-import { PICTURES } from '../widgets/constants.ts';
+import { DEFAULT_ENTRY, PACKAGES, PICTURES } from '../widgets/constants.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
-import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
+import { buildPicturePaths } from './build-picture-paths.ts';
 import { readFileAnswer } from './read-file-answer.ts';
 import type { ReadScreens } from './types.ts';
 
 export interface FrameFileParts {
-  readonly screens: Pick<ScreensParts, 'files' | 'versions'>;
+  readonly screens: Pick<ScreensParts, 'files' | 'options' | 'versions'>;
   readonly read: ReadScreens;
 }
 
@@ -23,8 +24,6 @@ export interface PageSource {
   // Null once they are gone.
   readonly readInputs: () => Promise<Readonly<Record<string, unknown>> | null>;
 }
-
-export const PACKAGES = 'packages/';
 
 // One file that the page of a widget may load: the widget's own first, then a declared picture, then a
 // file of a declared package.
@@ -50,7 +49,7 @@ export async function readFrameFile(
 
     return answer === null || path !== (body.manifest.entry ?? DEFAULT_ENTRY)
       ? answer
-      : readEntry(source, body, { answer, origin });
+      : readEntry(parts, source, body, { answer, origin });
   }
 
   if (path.startsWith(PICTURES)) {
@@ -70,6 +69,7 @@ interface Entry {
 }
 
 async function readEntry(
+  parts: FrameFileParts,
   source: PageSource,
   body: WidgetBody,
   entry: Entry,
@@ -80,18 +80,25 @@ async function readEntry(
     return null;
   }
 
-  const html = entry.answer.body;
-  const depth = (body.manifest.entry ?? DEFAULT_ENTRY).split('/').length - 1;
+  const readShortID = parts.screens.options.readShortID;
 
-  const pictures = body.images.map(
-    (image) => [image.originalID, `${'../'.repeat(depth)}${PICTURES}${image.originalID}`] as const,
+  const images = await parts.read((tx) =>
+    Promise.all(
+      body.images.map(async (image) => {
+        const subject = { type: FILE_SUBJECT_TYPE, id: image.originalID };
+
+        return { ...image, shortID: await readShortID(tx.wired, subject) };
+      }),
+    ),
   );
+
+  const html = entry.answer.body;
 
   return {
     body: buildPageDocument({
       html: typeof html === 'string' ? html : new TextDecoder().decode(html),
       inputs,
-      pictures: Object.fromEntries(pictures),
+      pictures: buildPicturePaths(images, body.manifest.entry ?? DEFAULT_ENTRY),
       sources: (body.manifest.sources ?? []).map((declared) => declared.url),
     }),
     mediaType: 'text/html; charset=utf-8',

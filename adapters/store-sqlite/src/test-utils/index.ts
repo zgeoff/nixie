@@ -1,4 +1,5 @@
 export { openBusyReader } from './open-busy-reader.ts';
+export { openInlineStore } from './open-inline-store.ts';
 export { openLockHolder } from './open-lock-holder.ts';
 export { readTableRows } from './read-table-rows.ts';
 export { throwHookFailure } from './throw-hook-failure.ts';

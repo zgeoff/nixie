@@ -54,7 +54,10 @@ test('it refuses a mandate the conversation proposes past 24 hours', async () =>
     refusal: {
       code: 'expires_beyond_max',
       message: expect.stringContaining('at most 24 hours'),
+      maxHours: 24,
+      latestAtMs: expect.any(Number),
     },
+    sentence: expect.stringContaining('at most 24 hours'),
   });
 });
 
@@ -118,6 +121,84 @@ test('it takes the longest mandate and the times a card returns from the setting
       kind: 'done',
       value: { afterMinutes: 90, eveningAt: '19:30', morningAt: '08:00' },
     },
+  });
+});
+
+test('it publishes no widget that fetches from a machine at home or from this one, and asks nobody', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-screen-sources-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const store = await writeInstalledStore(folder);
+
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: store.dataPath,
+      NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
+      NIXIE_LOCAL_ORIGINS: 'https://shed.example.test',
+    }).settings,
+    'start',
+  );
+
+  invariant(picked.kind === 'picked', 'the settings are complete');
+
+  const started = await startNixieHost(picked.settings, {
+    clock: systemClock,
+    ids: systemIDs,
+    log: throwHookFailure,
+    networkSettings: picked.settings.network,
+  });
+
+  invariant(started.kind === 'started', 'the host did not start');
+
+  const nixie = started.nixie;
+
+  onTestFinished(async () => {
+    await nixie.stop({ graceMs: 0 });
+  });
+
+  const conversation = nixie.host.capability(
+    nixie.actors.assistant,
+    ['screens.write-widget', 'screens.publish-widget'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const publish = async (url: string) => {
+    const written = await conversation.act('screens.write-widget', {
+      name: `Tides at ${url}`,
+      manifest: { sources: [{ url }] },
+      put: [{ path: 'index.html', text: '<p>Tides</p>' }],
+    });
+
+    invariant(written.kind === 'done', 'the widget is written');
+
+    return conversation.act('screens.publish-widget', {
+      widgetID: written.value.widgetID,
+      revision: 1,
+    });
+  };
+
+  const published = await Promise.all([
+    publish('https://192.168.1.7/status'),
+    publish('https://10.0.0.4/'),
+    publish('https://[fd00::7]/'),
+    publish('https://router/'),
+    publish('https://shed.example.test/status'),
+  ]);
+
+  const cards = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect({ published, cards }).toMatchObject({
+    published: [
+      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://192.168.1.7' } },
+      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://10.0.0.4' } },
+      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://[fd00::7]' } },
+      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://router' } },
+      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://shed.example.test' } },
+    ],
+    cards: { kind: 'done', value: [] },
   });
 });
 
@@ -439,6 +520,20 @@ test('it tells a browser, with no sound, of a sign-up that stayed unfinished for
       link: 'https://nixie.example/approvals',
       isLoud: false,
     },
+  ]);
+});
+
+test('it tells a browser again, silently, once the ask to take over is withdrawn', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  await notified.askToTakeOver();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+  await notified.withdrawAsk();
+  await notified.passUntil(() => phone.listReceived().length > 1);
+
+  expect(phone.listReceived().slice(1)).toStrictEqual([
+    { text: 'Nothing waits for you now.', link: 'https://nixie.example/approvals', isLoud: false },
   ]);
 });
 

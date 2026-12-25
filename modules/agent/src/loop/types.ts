@@ -21,6 +21,11 @@ export interface LoopScope {
   readonly subjects: 'agent.thread' | 'agent.ask';
 }
 
+// asking: a request to the model is out. summing-up: one is out for a summary of the transcript. open:
+// the turn works otherwise, or a restart cut it and its step runs again. over: it ended by itself.
+// interrupted: somebody ended it, and none has opened since.
+export type TurnState = 'asking' | 'summing-up' | 'open' | 'over' | 'interrupted';
+
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.
 export type ToolUseOutcome = ToolOutcome['kind'] | 'unknown';

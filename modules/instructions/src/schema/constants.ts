@@ -89,6 +89,11 @@ export const editOutputSchema = z.strictObject({
   issues: issuesSchema,
 });
 
+export const previewOutputSchema = z.strictObject({
+  // the card's line on the safety part, or null when the edit does nothing to it
+  safety: z.string().nullable(),
+});
+
 const versionNowSchema = z.int().nullable();
 
 export const editRefusalSchema = z.discriminatedUnion('kind', [

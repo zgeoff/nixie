@@ -9,7 +9,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { buildNixieConsent } from '../start/build-nixie-consent.ts';
 import { ALWAYS_ASK } from '../start/constants.ts';
 import { installNixieHost } from '../start/install-nixie-host.ts';
@@ -80,14 +79,7 @@ function setupTest() {
     // What each named operation says it would do, asked of the installed operation itself in a
     // transaction of a nixie that runs. The kernel's own operations are in no feature.
     readImpacts: async (inputs: Readonly<Record<string, unknown>>) => {
-      const plan = buildListedNixie().plan;
-
-      const owners: readonly Feature[] = [
-        ...plan.features,
-        ...plan.services.flatMap((service: Service) => service.owner ?? []),
-      ];
-
-      const declared = new Map(owners.flatMap((owner) => Object.entries(owner.operations)));
+      const declared = new Map<string, Feature['operations'][string]>();
 
       const impactSchema = z.object({ widensAccess: z.boolean() });
       const impacts: Record<string, boolean> = {};
@@ -133,6 +125,20 @@ function setupTest() {
         config: { ...store, homeZone: 'UTC' },
         deps,
         add: () => ({ features: [probe], rows: { 'probe.read': ['you'] } }),
+
+        // An impact may call a port of another feature, which runs only in the nixie that started.
+        onBuilt: (nixie) => {
+          const owners: readonly Feature[] = [
+            ...nixie.plan.features,
+            ...nixie.plan.services.flatMap((service: Service) => service.owner ?? []),
+          ];
+
+          for (const [name, operation] of owners.flatMap((owner) =>
+            Object.entries(owner.operations),
+          )) {
+            declared.set(name, operation);
+          }
+        },
       });
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -222,6 +228,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'reminders.cancel': { reminderID: 'reminder-1' },
     'reminders.skip': { reminderID: 'reminder-1' },
     'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
+    'calls.ring': { reason: 'The beans need water.' },
+    'calls.brief': { callID: 'call-1', text: 'The beans have water now.' },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
     'devices.revoke-passkey': { passkeyID: 'passkey-1' },
@@ -229,12 +237,24 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.list-standing': {},
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
+    'places.mark': { place: 'seeds.example' },
+    'places.remove': { placeID: 'place-1' },
     'memory.forget': { all: true },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
+    'tasks.change': { taskID: 'task-1', actions: ['notebook_write'] },
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.stop': { taskID: 'task-1' },
+    'agent.interrupt': { threadID: 'tasks/task-1' },
     'tasks.end': { reason: 'The beds are dug.' },
+    'coding.start': {
+      name: 'Seed calculator',
+      brief: 'Count the seeds.',
+      repo: { url: 'https://code.example/garden/tools.git', ref: 'main' },
+    },
+    'coding.steer': { codingID: 'coding-1', text: 'Add a test.' },
+    'coding.message': { codingID: 'coding-1', text: 'How far are you?' },
+    'coding.stop': { codingID: 'coding-1' },
     'time.skip': { triggerID: 'trigger-1' },
     'time.postpone': { triggerID: 'trigger-1', until: 4_000_000_000_000 },
     'skills.write': { name: 'garden', files: [{ path: 'SKILL.md', text: 'Water at six.' }] },
@@ -263,6 +283,22 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'mail.send': { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
+    'texts.forget': { textID: 'text-1' },
+    'texts.send': { to: '+15550100001', body: 'The beans are in.' },
+    'google.mail-label': { threadIDs: ['thread-1'], add: ['Seeds'] },
+    'google.mail-draft': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.mail-send': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.calendar-create-event': {
+      title: 'Dig the beds',
+      start: '2027-03-14T09:00:00Z',
+      end: '2027-03-14T10:00:00Z',
+      guests: ['sam@seeds.example'],
+    },
+    'google.calendar-change-event': { eventID: 'event-1', title: 'Dig the far beds' },
+    'google.calendar-cancel-event': { eventID: 'event-1' },
+    'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
+    'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
     'computer.browser-open': { url: 'https://garden.example' },
     'computer.run': { command: 'ls' },
     'computer.write-file': { path: 'beds.txt', text: 'Beans.' },
@@ -272,9 +308,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'computer.cancel-hand-over': {},
     'computer.take-back': {},
     'wallet.cancel': { purchaseID: 'pur_2k7m' },
+    'images.draw': { prompt: 'A heron in a pond' },
+    'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
-    'places.mark': { place: 'shop.example' },
-    'places.remove': { placeID: 'place-1' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
@@ -289,9 +325,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   }).widenByRule.flatMap((exception) => exception.operations);
 
   expect({
-    // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does. The computer's are effects that several operations share, and a click
-    // reads its impact from an open page, as each of the vault's and a payment do.
+    // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
+    // opening a page has the first of the computer's three. A click, with the others, a payment and each
+    // of the vault's need an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -300,6 +336,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'computer.fetch',
       'computer.screen-act',
       'computer.send',
+      'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
       'vault.change-password',

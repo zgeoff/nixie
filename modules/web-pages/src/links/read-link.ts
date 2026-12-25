@@ -7,7 +7,8 @@ export interface ReadLink {
   readonly transcriptID: string;
 }
 
-// The URL behind a link's number, or null when no transcript shows it any more.
+// The URL behind a link's number, or null when no transcript shows it any more. It can hold a user name
+// and a password, which nobody may see.
 export async function readLink(tx: ReadTx<WebScope>, number: number): Promise<ReadLink | null> {
   const row = await tx.db
     .selectFrom('web_links')

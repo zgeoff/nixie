@@ -47,9 +47,11 @@
           "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
+          "atc-client": ["adapters/coding-atc/**"],
           "cel": ["modules/rules/**"],
           "passkey-check": ["modules/devices/**"],
           "passkey-browser": ["apps/web/**"],
+          "screen-viewer": ["apps/web/**"],
           "key-shapes": ["modules/secrets/src/scan/**"],
           // what a passkey's key opens: nixie seals to a key that it never holds, so the event log's
           // own key can't. The vault makes that key, and secrets seals a value under it.
@@ -108,6 +110,8 @@
           "web-entry": ["apps/{nixie,small}/web/**"],
           "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
+          // the entry with the servers that stand in for Google, and none of the feature's own names
+          "stand-in-google": ["modules/google/test-utils/stand-in-google"],
           "deployment": ["deploy/**"],
           // only a relative import resolves to a file under src/ or web/
           "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**", "apps/*/web/**"]
@@ -259,8 +263,8 @@
           {
             "name": "verify",
             "from": ["verify"],
-            "allow": ["core", "lib", "adapter", "verify"],
-            "reason": "the verify CLI checks nixie from outside, and starts it by its path, so it never depends on a feature or an app"
+            "allow": ["core", "lib", "adapter", "verify", "stand-in-google"],
+            "reason": "the verify CLI checks nixie from outside, and starts it by its path, so it never depends on an app, and takes from a feature only the stand-in for the outside system that the feature reaches"
           },
           {
             "name": "deployment",
@@ -302,6 +306,18 @@
             "reason": "only adapters/sandbox-imp imports imp's client; take a sandbox through the port its consumer declares"
           },
           {
+            "name": "atc-client",
+            "modules": [
+              "@atcx/client",
+              "@atcx/client/connection",
+              "@atcx/client/gateway",
+              "@atcx/contract",
+              "@atcx/contract/light"
+            ],
+            "allow": ["atc-client"],
+            "reason": "only adapters/coding-atc imports atc's client; take coding sessions through the port that modules/coding declares"
+          },
+          {
             "name": "provider-package",
             "modules": ["@earendil-works/pi-ai"],
             "allow": ["provider-package"],
@@ -324,6 +340,12 @@
             "modules": ["@simplewebauthn/browser"],
             "allow": ["passkey-browser"],
             "reason": "only apps/web asks a browser for a passkey"
+          },
+          {
+            "name": "screen-viewer",
+            "modules": ["@novnc/novnc"],
+            "allow": ["screen-viewer"],
+            "reason": "only apps/web shows the desktop's screen; the server passes its bytes through the filters in modules/computer"
           },
           {
             "name": "key-shapes",
@@ -533,7 +555,9 @@
         "modules/files/src/pictures/encode-thumbnail.ts",
         "modules/files/src/pictures/fit-picture.ts",
         "modules/files/src/pictures/probe-is-picture.ts",
-        "modules/files/src/pictures/read-fitting-upload.ts"
+        "modules/files/src/pictures/read-fitting-upload.ts",
+        "modules/images/src/pictures/convert-to-png.ts",
+        "modules/images/src/pictures/pad-png.ts"
       ],
       "rules": { "zgeoff/no-domain-io": ["error", { "allow": ["Bun.Image"] }] }
     },

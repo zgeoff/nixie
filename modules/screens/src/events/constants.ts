@@ -8,7 +8,7 @@ export const connectedClear = z.object({ sessionID: id, isWall: z.boolean() });
 export const switchedClear = z.object({ isOn: z.boolean() });
 
 // nixie's own copy of a picture that a screen shows, which goes with the file it was made from.
-export const pictureKeptPayload = z.object({ originalID: id });
+export const pictureKeptPayload = z.object({ originalID: id, isPhoto: z.boolean() });
 
 export const shownClear = z.object({
   lastsMs: z.int().nullable(),
@@ -39,10 +39,17 @@ const layoutRegionClear = z.object({ regionID: id, isKept: z.boolean() });
 
 export const layoutSetClear = z.object({ regions: z.array(layoutRegionClear) });
 
+// Something in a region, and when it ends, or null for one that stays.
+const timedClear = z.object({ instanceID: id, endsAtMs: atMs.nullable() });
+
 const restoredRegionClear = z.object({
   regionID: id,
   shownID: id.nullable(),
   instanceID: id.nullable(),
+  endsAtMs: atMs.nullable().default(null),
+
+  // what shows again once that has ended, the next one first
+  covered: z.array(timedClear.extend({ shownID: id })).default([]),
 });
 
 export const layoutRestoredClear = z.object({
@@ -72,7 +79,16 @@ export const gridPayload = z.object({
 
 export type GridPayload = z.infer<typeof gridPayload>;
 
-const savedRegionClear = z.object({ regionID: id, instanceID: id.nullable() });
+const savedRegionClear = z.object({
+  regionID: id,
+  instanceID: id.nullable(),
+  endsAtMs: atMs.nullable().default(null),
+
+  // what shows again once that has ended, the next one first
+  covered: z.array(timedClear).default([]),
+});
+
+export type SavedRegion = z.infer<typeof savedRegionClear>;
 
 export const layoutSavedClear = z.object({ screenID: id, regions: z.array(savedRegionClear) });
 export const layoutSavedPayload = z.object({ name: z.string(), grid: gridPayload });

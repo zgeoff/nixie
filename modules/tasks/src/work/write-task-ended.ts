@@ -1,21 +1,27 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../constants.ts';
 import type { TaskEndState, TasksScope } from '../types.ts';
+import { writeAskedEnded } from './asks/write-asked-ended.ts';
 import { TASK_KINDS } from './constants.ts';
+import { writeRulesSettled } from './grant/write-rules-settled.ts';
 import type { TaskParts } from './types.ts';
 
-// Ends the task: its wait stops, its name is free, and the rules a yes added for it are taken back.
-// Its threads are the caller's to end, in the same transaction.
+// Ends the task: its wait stops, its name is free, its cards close, and the rules a yes added go. Its
+// threads are the caller's to end, in the same transaction.
 export async function writeTaskEnded(
   tx: WriteTx<TasksScope>,
-  parts: Pick<TaskParts, 'waits' | 'options'>,
+  parts: TaskParts,
   taskID: string,
   state: TaskEndState,
 ): Promise<void> {
-  const task = { type: TASK_SUBJECT_TYPE, id: taskID } as const;
+  const subject = { type: TASK_SUBJECT_TYPE, id: taskID } as const;
 
   await parts.waits.stop(tx.wired, taskID);
-  await tx.append({ kind: TASK_KINDS.ended, subject: task, clear: { state } });
-  await tx.withdrawQuestions(task);
-  await parts.options.rules?.takeBack(tx.wired, task);
+
+  await writeAskedEnded(tx, parts, taskID, { state, stopperThreadID: null });
+
+  await tx.append({ kind: TASK_KINDS.ended, subject, clear: { state } });
+  await tx.withdrawQuestions(subject);
+
+  await writeRulesSettled(tx, parts, taskID);
 }

@@ -11,8 +11,8 @@ each doctor check's result and each read's result.
 - Never send nixie a message, by any route. A message becomes a turn of a real conversation.
 
 The doctor's checks need nixie on Kubernetes, as the StatefulSet `nixie` in the namespace `nixie`.
-For a nixie that runs elsewhere, skip `doctor` and `prod health` in the steps below, and ask your
-caller for what `nixie health` prints on its host.
+For a nixie that runs elsewhere, skip `doctor`, `prod health` and `prod mail` in the steps below,
+and ask your caller for what `nixie health` prints on its host.
 
 ## Set it up
 
@@ -21,7 +21,7 @@ Ask your caller where the deployment keeps each one.
 
 | Variable                | Holds                                                   | Needed by                                      |
 | ----------------------- | ------------------------------------------------------- | ---------------------------------------------- |
-| `NIXIE_PROD_KUBECONFIG` | the path of a kubeconfig that can only read             | `doctor`, `prod health`                        |
+| `NIXIE_PROD_KUBECONFIG` | the path of a kubeconfig that can only read             | `doctor`, `prod health`, `prod mail`           |
 | `NIXIE_PROD_URL`        | the web origin of that nixie                            | `prod conversation`, `prod tasks`              |
 | `NIXIE_PROD_TOKEN`      | a token from the file that nixie's reader setting names | `prod conversation`, `prod tasks`              |
 | `NIXIE_PROD_VERSION`    | the version you check, such as `2.4.0`, with no `v`     | `doctor`, which accepts any version without it |
@@ -29,7 +29,8 @@ Ask your caller where the deployment keeps each one.
 1. Write the kubeconfig to your scratch folder, outside the repo. Its account needs `get` on `pods`,
    `pods/log`, `statefulsets` and `services/proxy` in nixie's namespace, and nothing else.
 2. Set the token from the command that reads it, so it is never printed. With no URL or no token,
-   run the doctor and `prod health` only, and report the other two reads as not run.
+   run only the doctor, `prod health` and `prod mail`, and report `prod conversation` and
+   `prod tasks` as not run.
 
 ## Run it
 
@@ -41,18 +42,21 @@ Ask your caller where the deployment keeps each one.
 5. Run `bun verify prod conversation`. Expect: a `data.messageCount` from 0 to 5, because it reads
    only the newest 5 messages.
 6. Run `bun verify prod tasks`. Expect: a `data.taskCount`, of any size.
-7. Run `bun verify detach`, and remove the kubeconfig file. Do this step after a failure too.
+7. When the release touches mail, run `prod mail` as the [mail map](feature-mail.md) says. Expect:
+   `data.health` is `running`.
+8. Run `bun verify detach`, and remove the kubeconfig file. Do this step after a failure too.
 
 ## When the doctor fails
 
 Read the failed check's `message` in `data.results`:
 
 - `prod-version`: the pod runs another version, or its rollout has not finished. Run `doctor` again
-  each minute. After 10 minutes, report the version in the message, and go to step 7.
+  each minute. After 10 minutes, report the version in the message, and go to step 8.
 - `prod-health`: nixie is `degraded` or `unready`. Report the status and each part that is down in
-  the message, and go to step 7.
+  the message, and go to step 8.
 - `prod-errors`: nixie logged an error line since its container started, up to an hour back. Report
-  each event name in the message, and go to step 7.
+  each event name in the message, and go to step 8.
 
-**Reply:** each doctor check's result, the status and the two counts from the reads, and each
-command that failed or was refused, with its `error.code` or its check's message.
+**Reply:** each doctor check's result, the status and the two counts from the reads, the mailbox's
+health when you ran `prod mail`, and each command that failed or was refused, with its `error.code`
+or its check's message.

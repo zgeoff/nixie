@@ -30,6 +30,11 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   {
+    name: 'mail',
+    summary: 'Connect a mailbox, send a mail, and wake on its reply',
+    area: 'Conversation',
+  },
+  {
     name: 'memory',
     summary: 'Save, find, correct and forget what nixie remembers',
     area: 'Conversation',
@@ -55,6 +60,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'calls',
+    summary: 'Talk with the assistant on a call, and answer when it rings',
+    area: 'Conversation',
+  },
+  {
     name: 'screens',
     summary: 'Sign a screen in with a code, and show something on it',
     area: 'Conversation',
@@ -62,6 +72,11 @@ export const verifyFeatures = [
   {
     name: 'widgets',
     summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
     area: 'Conversation',
   },
   {
@@ -79,7 +94,16 @@ export const verifyFeatures = [
     summary: 'Mark a place known, block one, and answer a proposal',
     area: 'Approvals',
   },
-  { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
+  {
+    name: 'tasks',
+    summary: 'Create a task, answer its card, and see it ask, start another and report',
+    area: 'Work',
+  },
+  {
+    name: 'coding',
+    summary: 'Connect a coding service, start or join a session, and hear what it says',
+    area: 'Work',
+  },
   {
     name: 'triggers',
     summary: 'Start a task at a time, on a schedule or when it is quiet',
@@ -91,11 +115,7 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
-  {
-    name: 'spending',
-    summary: 'Read what tools and models cost, and set an allowance',
-    area: 'Work',
-  },
+  { name: 'spending', summary: 'Read what paid tools and models cost', area: 'Work' },
   {
     name: 'notifications',
     summary: 'Tell a browser that something waits, and stay silent while you look',
@@ -106,6 +126,11 @@ export const verifyFeatures = [
     summary: 'Set the search key, search the web and read a page',
     area: 'Work',
   },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',
@@ -113,6 +138,11 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
+  {
+    name: 'health',
+    summary: 'See how the plan sign-ins and the backups stand, and which part is not ready',
+    area: 'Work',
+  },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
   {
     name: 'computer',
@@ -120,4 +150,9 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
+  {
+    name: 'images',
+    summary: 'Have a picture drawn or edited, and browse and forget the pictures',
+    area: 'Work',
+  },
 ] as const;

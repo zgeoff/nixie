@@ -1,74 +1,80 @@
-import type { Description } from '@heynixie/kernel';
+import type { Description, DescriptionField } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { collectConditionFields } from '../mandate/collect-condition-fields.ts';
 import { renderQuoted } from '../mandate/render-quoted.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { ChangeInput } from '../schema/constants.ts';
-import type { RuleBody } from '../types.ts';
+import type { NoteWriter, RuleBody } from '../types.ts';
 import type { RuleChange } from './is-widening.ts';
 
-// What a card says of a rule change, with each rule in words. change is the rule as it stands and as
-// the change leaves it, or null when the rule can't be read.
+interface ChangeRenderOptions {
+  readonly zone: string;
+
+  // who wrote the note of the rule as it stands. A note that a card would bring is nixie's, because
+  // your own change takes no card.
+  readonly heldNoteBy: NoteWriter;
+}
+
+// What a card says of a rule change. It opens with the rule in words, and shows the name in quotes
+// beside its label, because whoever asks for the change writes the name and it can read like a rule.
+// change is the rule as it stands and as the change leaves it, or null when the rule can't be read.
 export function renderChange(
   input: ChangeInput,
   change: RuleChange | null,
-  zone: string,
+  options: ChangeRenderOptions,
 ): Description {
+  const zone = options.zone;
   const held = change === null || change.kind === 'write' ? null : change.before;
-  const shortID = input.kind === 'write' ? '' : input.rule;
-  const rule = held === null ? `the rule ${shortID}` : renderRule(held.name, held.ruling);
 
-  return match(input)
+  const heldFields = (label: string): readonly DescriptionField[] =>
+    held === null ? [] : collectConditionFields(held, { label, noteBy: options.heldNoteBy });
+
+  const drawn = match(input)
     .with({ kind: 'write' }, (write) => ({
-      sentence: `Add ${renderRule(write.body.name, write.body.ruling)}`,
-      fields: buildRuleFields('Rule', write.body, zone),
-    }))
-    .with({ kind: 'edit' }, (edit) => ({
-      sentence: `Change ${held === null ? rule : renderRule(held.name, held.ruling, edit.body.ruling)}`,
+      sentence: `Add this rule: ${renderRuleWords(write.body, zone, 'plain')}`,
       fields: [
-        ...(held === null ? [] : buildRuleFields('Before', held, zone)),
-        ...(held === null || held.name === edit.body.name
-          ? []
-          : [{ label: 'New name', value: edit.body.name }]),
-        ...buildRuleFields('After', edit.body, zone),
+        toNameField('Name', write.body),
+        ...collectConditionFields(write.body, { label: 'Rule', noteBy: 'nixie' }),
       ],
     }))
-    .with({ kind: 'retire' }, () => ({
-      sentence: `Retire ${rule}`,
-      fields: held === null ? [] : buildRuleFields('Rule', held, zone),
-    }))
-    .with({ kind: 'restore' }, () => ({
-      sentence: `Restore ${rule}`,
-      fields: held === null ? [] : buildRuleFields('Rule', held, zone),
-    }))
+    .with({ kind: 'edit' }, (edit) => {
+      const after = renderRuleWords(edit.body, zone, 'plain');
+
+      return {
+        sentence: `Change ${held === null ? `the rule ${edit.rule}` : 'this rule'} to: ${after}`,
+        fields: [
+          ...(held === null
+            ? []
+            : [
+                toNameField('Name', held),
+                { label: 'Before', value: renderRuleWords(held, zone, 'plain') },
+              ]),
+          ...heldFields('Before'),
+          ...(held?.name === edit.body.name ? [] : [toNameField('New name', edit.body)]),
+          { label: 'After', value: after },
+          ...collectConditionFields(edit.body, {
+            label: 'After',
+            noteBy: held?.note === edit.body.note ? options.heldNoteBy : 'nixie',
+          }),
+        ],
+      };
+    })
+    .with({ kind: 'retire' }, { kind: 'restore' }, (ended) => {
+      const verb = ended.kind === 'retire' ? 'Retire' : 'Restore';
+
+      return {
+        sentence:
+          held === null
+            ? `${verb} the rule ${ended.rule}`
+            : `${verb} this rule: ${renderRuleWords(held, zone, 'plain')}`,
+        fields: held === null ? [] : [toNameField('Name', held), ...heldFields('Rule')],
+      };
+    })
     .exhaustive();
+
+  return { ...drawn, approveLabel: 'Apply the rule change' };
 }
 
-// Whoever asks for the change writes the name, so what the rule does comes before it. next is the kind of
-// rule that an edit makes of it.
-function renderRule(
-  name: string,
-  ruling: RuleBody['ruling'],
-  next: RuleBody['ruling'] = ruling,
-): string {
-  const change = next === ruling ? '' : ` into one that ${renderEffect(next)}`;
-
-  return `a rule that ${renderEffect(ruling)}${change}: ${renderQuoted(name)}`;
-}
-
-function renderEffect(ruling: RuleBody['ruling']): string {
-  return match(ruling)
-    .with('allow', () => 'lets nixie act without asking')
-    .with('ask', () => 'makes nixie ask you first')
-    .with('deny', () => 'stops nixie from acting')
-    .exhaustive();
-}
-
-function buildRuleFields(label: string, body: RuleBody, zone: string): Description['fields'] {
-  return [
-    { label, value: renderRuleWords(body, zone, 'plain') },
-    ...(body.condition === undefined
-      ? []
-      : [{ label: `${label} condition`, value: body.condition }]),
-    ...(body.note === undefined ? [] : [{ label: `${label} note`, value: body.note }]),
-  ];
+function toNameField(label: string, body: RuleBody): DescriptionField {
+  return { label, value: renderQuoted(body.name) };
 }

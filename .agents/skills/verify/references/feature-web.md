@@ -23,7 +23,8 @@ pastes the search key on the "Web search" page, `/web-search`.
 
 ## How to drive it
 
-Save a key first. Any key works except `refused-key`, which makes searches fail:
+Save a key first. To have the search service refuse each search, save `refused-key`. To have it ask
+nixie to wait a minute, save `limited-key`. Searches work with any other key:
 
 ```wringer
 bun verify browser goto /web-search
@@ -64,14 +65,10 @@ Then queue a fetch of `https://tides.example/away` and send a message. That page
 `https://harbour.example/hours`. With "Ask me first" in "What nixie does", a fetch of the harbour
 page waits on "Approvals".
 
-To check a used-up allowance, make one search, then save `0.01` in "Dollars a day" of "Web search, a
-day" on `/spending`. Queue another search and send a message. Expect
-`budget reached: web.search-day. Resets at midnight.` in the result that `model input` prints.
-
 ## Gotchas
 
-- `local` stands in for `https://tides.example`, `https://harbour.example` and the search service
-  alone. Every other address goes to the real web.
+- For searches and fetches, `local` stands in for only `https://tides.example`,
+  `https://harbour.example` and the search service. A fetch of any other page goes to the real web.
 - Saving a key gives nixie more freedom, so add a passkey when the page asks for one. See the
   [sign-in map](feature-sign-in.md).
 - `https://tides.example/slow` answers after 8 seconds.

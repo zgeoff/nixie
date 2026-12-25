@@ -1,4 +1,5 @@
 import type { ImportRecord } from '@heynixie/events/import';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { buildFileImport } from '@heynixie/files/import';
 import { buildPackageBundle } from '@heynixie/screen-page';
 import { buildImportRecords } from '@heynixie/versions/import';
@@ -13,6 +14,7 @@ import {
 } from '../constants.ts';
 import type { AddedFile } from '../events/constants.ts';
 import { buildPackageDigest } from '../packages/build-package-digest.ts';
+import { buildPageNeeds } from '../widgets/build-page-needs.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
 import { createWidgetVersions } from '../widgets/create-widget-versions.ts';
 import type {
@@ -100,6 +102,16 @@ function buildPackageRecords(
 
 const versions = createWidgetVersions();
 
+interface KeptFile {
+  readonly fileID: string;
+  readonly name: string;
+  readonly mediaType: string;
+
+  // what it was copied from, whose forget takes it
+  readonly originals: readonly { readonly type: string; readonly id: string }[];
+  readonly isPhoto: boolean;
+}
+
 function buildWidgetRecords(
   plan: ScreensImport,
   widget: ImportedWidget,
@@ -125,42 +137,85 @@ function buildWidgetRecords(
     }
 
     const added: AddedFile[] = [];
-    const placed: WidgetBody['files'] = [];
 
-    for (const file of revision.body.files) {
+    // Keeps the widget's own file once, and gives its size.
+    const keepFile = (file: KeptFile): number => {
       const content = widget.contents.get(file.fileID);
 
       invariant(content !== undefined, `the plan holds the bytes of ${file.fileID}`);
 
       const bytes = content.byteLength;
 
-      // The ID stands for the digest, which only nixie's own key can make.
-      placed.push({ ...file, bytes, digest: file.fileID, originalID: null });
-
-      if (!held.has(file.fileID)) {
-        const saved = buildFileImport(
-          {
-            fileID: file.fileID,
-            shortID: ids.newShortID('file'),
-            name: file.path.split('/').at(-1) ?? file.path,
-            mediaType: file.mediaType,
-            content,
-            feature: 'screens',
-            threadIDs: [],
-            isListed: false,
-            atMs: revision.atMs,
-            actorID: plan.actorID,
-            references: [{ role: 'copies', target: { type: WIDGET_TYPE, id: widget.widgetID } }],
-          },
-          ids.newID,
-        );
-
-        held.add(file.fileID);
-        added.push({ fileID: file.fileID, digest: file.fileID, bytes, isPhoto: false });
-        contents.push({ fileID: file.fileID, bytes: content, sealed: saved.sealed });
-        files.push(...saved.records);
+      if (held.has(file.fileID)) {
+        return bytes;
       }
-    }
+
+      const saved = buildFileImport(
+        {
+          fileID: file.fileID,
+          shortID: ids.newShortID('file'),
+          name: file.name,
+          mediaType: file.mediaType,
+          content,
+          feature: 'screens',
+          threadIDs: [],
+          isListed: false,
+          atMs: revision.atMs,
+          actorID: plan.actorID,
+          references: [{ type: WIDGET_TYPE, id: widget.widgetID }, ...file.originals].map(
+            (target) => ({ role: 'copies', target }),
+          ),
+        },
+        ids.newID,
+      );
+
+      held.add(file.fileID);
+
+      // The ID stands for the digest, which only nixie's own key can make.
+      added.push({ fileID: file.fileID, digest: file.fileID, bytes, isPhoto: file.isPhoto });
+      contents.push({ fileID: file.fileID, bytes: content, sealed: saved.sealed });
+      files.push(...saved.records);
+
+      return bytes;
+    };
+
+    const placed = revision.body.files.map((file) => ({
+      ...file,
+      bytes: keepFile({
+        ...file,
+        name: file.path.split('/').at(-1) ?? file.path,
+        originals: [],
+        isPhoto: false,
+      }),
+      digest: file.fileID,
+      originalID: null,
+    }));
+
+    const images = revision.body.images.map((image) => ({
+      earlierID: image.earlierID,
+      originalID: image.originalID,
+      fileID: image.fileID,
+      bytes: keepFile({
+        fileID: image.fileID,
+        name: 'picture.png',
+        mediaType: 'image/png',
+        originals: [{ type: FILE_SUBJECT_TYPE, id: image.originalID }, ...image.lineage],
+        isPhoto: image.isPhoto,
+      }),
+    }));
+
+    const own = revision.body.manifest;
+
+    const manifest =
+      images.length === 0 ? own : { ...own, images: images.map((image) => image.originalID) };
+
+    const contentOf = new Map(
+      revision.body.files.flatMap((file) => {
+        const content = widget.contents.get(file.fileID);
+
+        return content === undefined ? [] : [[file.path, content] as const];
+      }),
+    );
 
     return {
       eventID,
@@ -170,9 +225,10 @@ function buildWidgetRecords(
         kind: 'present',
         body: {
           name: revision.body.name,
-          manifest: revision.body.manifest,
+          manifest,
           files: placed,
-          images: [],
+          images,
+          needs: buildPageNeeds({ manifest, files: placed, images }, contentOf),
         },
       },
       clear: { added },

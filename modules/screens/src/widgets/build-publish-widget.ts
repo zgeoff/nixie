@@ -15,8 +15,9 @@ import { pickRegionContent } from '../state/pick-region-content.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from './describe-sources.ts';
-import { findSecretSource } from './find-secret-source.ts';
+import { findSourceRefusal } from './find-source-refusal.ts';
 import { listContacts } from './list-contacts.ts';
+import { readKnownProblems } from './read-known-problems.ts';
 import { readPlaces } from './read-places.ts';
 import type { Place } from './read-places.ts';
 import { readRevision } from './read-revision.ts';
@@ -35,6 +36,7 @@ const refusalSchema = z.discriminatedUnion('kind', [
   refusals.missing,
   refusals.retired,
   refusals.hasSecret,
+  refusals.privateSite,
   refusals.badWidget,
   refusals.inputsDoNotFit,
 ]);
@@ -52,15 +54,21 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     }
 
     const manifest = found.body.manifest;
-    const secret = findSecretSource(manifest, parts.options.scanText);
+    const refused = findSourceRefusal(manifest, parts.options);
 
-    if (secret !== null) {
-      return refuse({ kind: 'has-secret', site: secret });
+    if (refused !== null) {
+      return refuse(refused);
     }
 
     const instances = await readInstanceRows(tx, { widgetID: given.widgetID });
 
     const active = instances.filter((instance) => !instance.isRetired);
+
+    const problems = await readKnownProblems(tx, found.body);
+
+    if (problems.length > 0) {
+      return refuse({ kind: 'bad-widget', problems });
+    }
 
     const misfits = active
       .map((instance) => ({
@@ -168,7 +176,7 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
 // The screens that have the instance, each once, such as on the screen Hallway tablet.
 function listScreenWords(places: readonly Place[], instanceID: string): readonly string[] {
   const words = places
-    .filter((place) => place.kind === 'screen' && place.instanceID === instanceID)
+    .filter((place) => place.layout === null && place.instanceID === instanceID)
     .map((place) => place.words);
 
   return [...new Set(words)];

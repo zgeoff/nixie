@@ -49,6 +49,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
+    NIXIE_TEXTS_POLL_INTERVAL: '1m',
+    NIXIE_TEXTS_PROVIDER_URL: 'https://phone.example',
     NIXIE_WEB_FETCH_BODY_BYTES: '1024',
     NIXIE_WEB_FETCH_IMAGE_BYTES: '2048',
     NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: '800',
@@ -62,7 +64,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_WEB_FETCH_BACKOFF_CAP_MS: '0',
     NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: '0',
     NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
-    NIXIE_SEARCH_DAILY_CALL_CAP: '7',
     NIXIE_SEARCH_PRICE_MICROS: '15000',
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
@@ -132,6 +133,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
+      NIXIE_TEXTS_POLL_INTERVAL: 60_000,
+      NIXIE_TEXTS_PROVIDER_URL: 'https://phone.example',
       NIXIE_WEB_FETCH_BODY_BYTES: 1024,
       NIXIE_WEB_FETCH_IMAGE_BYTES: 2048,
       NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: 800,
@@ -145,7 +148,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_WEB_FETCH_BACKOFF_CAP_MS: 0,
       NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: 0,
       NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
-      NIXIE_SEARCH_DAILY_CALL_CAP: 7,
       NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://search.example/v2',
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
@@ -171,7 +173,16 @@ test.each([
   ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
   ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
   ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
-])('it reads the rules and approvals setting %s', (name, written, value) => {
+  ['NIXIE_MAIL_HOST_POLL_INTERVAL', '5s', 5000],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'https://api.fastmail.com/jmap/other',
+    'https://api.fastmail.com/jmap/other',
+  ],
+  ['NIXIE_WAKE_RULES_WINDOW', '1m', 60_000],
+  ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3650d', 315_360_000_000],
+  ['NIXIE_TASKS_RUNNERS', '5', 5],
+])('it reads the setting %s', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
@@ -181,6 +192,7 @@ test.each([
 
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
+  ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
@@ -291,6 +303,12 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  ['NIXIE_TEXTS_POLL_INTERVAL', '20', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  [
+    'NIXIE_TEXTS_PROVIDER_URL',
+    'http://phone.example',
+    'must be an https address with no path, such as https://api.twilio.com',
+  ],
   ['NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES', '-1', 'must be a whole number of minutes, 1 or more'],
@@ -306,7 +324,6 @@ test.each([
   ['NIXIE_WEB_FETCH_CACHE_MS', '-1', 'must be a whole number, 0 or more'],
   ['NIXIE_WEB_FETCH_BACKOFF_CAP_MS', '1.5', 'must be a whole number, 0 or more'],
   ['NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS', 'everything', 'must be redirects or named_url'],
-  ['NIXIE_SEARCH_DAILY_CALL_CAP', '0', 'must be a whole number above 0'],
   [
     'NIXIE_SEARCH_API_URL',
     'http://kagi.com/api/v1',
@@ -326,6 +343,16 @@ test.each([
     'NIXIE_RATES_URL',
     'ftp://rates.example.test',
     'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  ],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'https://mail.example.test/jmap/session',
+    'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  ],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'http://api.fastmail.com/jmap/session',
+    'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
   ],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],

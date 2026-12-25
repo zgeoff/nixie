@@ -13,8 +13,10 @@ export interface SplitRuntimePlan {
   // Runs the model's sandboxes, which need no Docker.
   readonly processes: ProcessSandboxes;
 
-  // Run the sandboxes of the model's code and of the computer. Left out for a nixie without one.
+  // Run the sandboxes of the model's code, of the program that draws and of the computer. Left out
+  // for a nixie without one.
   readonly code?: ImageRuntime;
+  readonly render?: ImageRuntime;
   readonly computer?: ImageRuntime;
   readonly images: NixieSandboxImages;
 }
@@ -31,10 +33,14 @@ export function buildSplitRuntime(plan: SplitRuntimePlan): SandboxRuntime {
       return plan.computer;
     }
 
+    if (plan.render !== undefined && image === plan.images.render?.name) {
+      return plan.render;
+    }
+
     return plan.code !== undefined && image === plan.images.code?.name ? plan.code : processes;
   };
 
-  const others = [plan.code, plan.computer].filter((each) => each !== undefined);
+  const others = [plan.code, plan.render, plan.computer].filter((each) => each !== undefined);
 
   // Every Docker runtime finds a container by its sandbox, whichever of them made it.
   const resolveRuntime = (id: string): SandboxRuntime =>

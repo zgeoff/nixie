@@ -1,4 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import { z } from 'zod';
 import { CHANGE_IMPACT, LAYOUT_KINDS, LAYOUT_TYPE, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
@@ -70,6 +71,10 @@ export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
           regions: layout.regions.map((region) => ({
             regionID: region.regionID,
             instanceID: region.page?.instanceID ?? null,
+            endsAtMs: region.page?.endsAtMs ?? null,
+            covered: (region.page?.covered ?? []).map((content) =>
+              pick(content, ['instanceID', 'endsAtMs']),
+            ),
           })),
         },
         payload: {

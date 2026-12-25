@@ -326,11 +326,13 @@ you. CI has no real sandbox host, so a change to the sandboxes has its
 | `doctor`, errors    | the log's lines at `error`, from the last hour or since a later start                              | There are none                                             |
 | `prod health`       | the same word, and each part that is down with its reason                                          | The word is `ready`                                        |
 | `prod conversation` | `conversation.read`                                                                                | nixie answers. It prints a count and no text               |
-| `prod mail`         | the mailbox's lines in the log since the check mail went, as in v1. It comes with the mail feature | The mailbox is read, and no read failed. It prints no mail |
+| `prod mail`         | the mailbox's health in the log, and the reads that failed since the check mail was sent, as in v1 | The mailbox is read, and no read failed. It prints no mail |
 | `prod tasks`        | `tasks.list`                                                                                       | nixie answers. It prints a count and no text               |
 
 - The check takes each part from its last `health.part_unready` or `health.part_ready` line since
   nixie started.
+- `prod mail` counts a mail that nixie can't read as a failed read. It gives the names of the log
+  lines and leaves out their reasons, because a reason can quote a mail.
 - The kubeconfig can only read, and the token comes from the file at `NIXIE_READER_TOKENS`, whose
   sessions can only read. `bun verify` refuses every other command with exit 3 and `read-only`, and
   sends nothing.

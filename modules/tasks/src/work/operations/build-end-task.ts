@@ -1,11 +1,13 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, SubjectRef } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { messageTextField } from '../../inputs/message-text-field.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
+import { findTaskID } from '../state/find-task-id.ts';
 import { readTask } from '../state/read-task.ts';
+import type { TaskItem } from '../types.ts';
 
 const endTaskInput = z.strictObject({
   reason: messageTextField.describe(
@@ -76,10 +78,6 @@ export function buildEndTask(): Operation<
   };
 }
 
-function findTaskID(cause: readonly SubjectRef[]): string | undefined {
-  return cause.find((subject) => subject.type === TASK_SUBJECT_TYPE)?.id;
-}
-
-function isEndable(task: TaskItemRow | null): task is TaskItemRow {
+function isEndable(task: TaskItem | null): task is TaskItem {
   return task?.state === 'open' && task.is_ongoing === 1;
 }

@@ -24,6 +24,27 @@ test('it collects the SQL a migration compiles to without running it', async () 
   });
 });
 
+test('it runs a migration it has read before no further time', async () => {
+  const runs: string[] = [];
+
+  const migration = {
+    name: 'create-items',
+    up: async (db: Kysely<unknown>) => {
+      runs.push('create-items');
+
+      await db.schema.createTable('alpha_items').addColumn('id', 'text').execute();
+    },
+  };
+
+  const first = await readDeclaredRevision(migration);
+  const second = await readDeclaredRevision(migration);
+
+  expect({ second, runs }).toStrictEqual({
+    second: first,
+    runs: ['create-items', 'create-items'],
+  });
+});
+
 test.each([
   ['a renamed migration', { name: 'make-items', value: 'kettle' }],
   ['a changed parameter', { name: 'seed-items', value: 'teapot' }],

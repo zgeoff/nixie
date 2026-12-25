@@ -3,7 +3,8 @@ import { CHARGE_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
 import type { SpendingScope } from '../types.ts';
 import { readCharge } from './read-charge.ts';
 
-// Gives a charge back once, to the periods it was made in, when its service surely billed nothing.
+// Takes a charge back out of the figures once, in the periods it was made in, when its service surely
+// billed nothing.
 export async function writeSettled(
   tx: WriteTx<SpendingScope>,
   tool: string,
