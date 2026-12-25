@@ -5,6 +5,7 @@ import { isRecord } from '@zgeoff/std';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { buildMockMessage } from '../test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
@@ -63,10 +64,41 @@ function setupTest() {
     'agent.transcript': [],
   });
 
+  const timer = buildStubTimer();
+
   return {
     startMs,
-    stub,
+    stub: { ...stub, nixie: { ...stub.nixie, startTimer: timer.startTimer } },
+    timer,
     user: userEvent.setup(),
+
+    // Answers with one turn, from the time of that earlier message, whose tool ended this way.
+    updateEarlierTool: (result: 'asked' | 'done') => {
+      stub.updateValue('agent.turns', [
+        buildMockTurn({
+          startedAtMs: startMs - 4500,
+          endedAtMs: startMs - 3000,
+          replyID: null,
+          tools: [{ name: 'garden_soil', outcome: 'asked', actionID: 'action-1' }],
+          shownItems: [],
+        }),
+      ]);
+
+      stub.updateValue('kernel.activity', {
+        records: [
+          buildMockActionRecord({
+            id: 'action-1',
+            atMs: startMs - 4000,
+            result,
+            summary: { sentence: 'Test the soil of the ferns', fields: [] },
+          }),
+        ],
+        nextAfterSeq: 1,
+        nextBeforeSeq: null,
+        hasMore: false,
+        isStoppedEarly: false,
+      });
+    },
 
     // Answers with a full newest page, and with one message before it.
     updatePages: () => {
@@ -362,75 +394,57 @@ test('it reads the turns of each earlier page of messages by that page alone', a
   });
 });
 
-test('it reads the records of an earlier page again when one may have changed during their first read', async () => {
+test('it lets the first read of an earlier page land in a burst of events, then reads it once more', async () => {
   const ctx = setupTest();
 
   ctx.updatePages();
+  ctx.updateEarlierTool('asked');
 
-  ctx.stub.updateValue('agent.turns', [
-    buildMockTurn({
-      startedAtMs: ctx.startMs - 4500,
-      endedAtMs: ctx.startMs - 3000,
-      tools: [{ name: 'garden_soil', outcome: 'asked', actionID: 'action-1' }],
-    }),
-  ]);
-
-  ctx.stub.hold('kernel.activity');
-
+  const first = ctx.stub.hold('kernel.activity');
   const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
 
   page.open();
 
-  const collectReads = () =>
-    ctx.stub.calls
-      .filter((call) => call.operation === 'kernel.activity')
-      .map((call) => call.input)
-      .filter((input) => isRecord(input) && 'toMs' in input);
+  const countReads = () =>
+    ctx.stub.calls.filter(
+      (call) =>
+        call.operation === 'kernel.activity' && isRecord(call.input) && 'toMs' in call.input,
+    ).length;
 
   await waitFor(() => {
-    expect(collectReads()).toHaveLength(1);
+    expect(countReads()).toBe(1);
   });
 
-  page.tell(buildMockWireEvent({ eventKind: 'kernel.answered' }));
+  for (let events = 0; events < 5; events += 1) {
+    page.tell(buildMockWireEvent({ eventKind: 'kernel.answered' }));
+    ctx.timer.advance(1000);
+  }
 
-  await waitFor(() => {
-    expect(collectReads()).toHaveLength(2);
-  });
+  const readsWhileHeld = countReads();
+
+  first.resolve();
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 1.5s');
+
+  await ctx.user.click(line);
+
+  // the card was answered while the first read was on its way
+  ctx.updateEarlierTool('done');
+  ctx.timer.advance(1000);
+
+  const answered = await page.rendered.findByText('Test the soil of the ferns → done');
+
+  ctx.timer.advance(5000);
+
+  expect(answered).toBeInTheDocument();
+  expect({ readsWhileHeld, reads: countReads() }).toStrictEqual({ readsWhileHeld: 1, reads: 2 });
 });
 
 test('it shows that an old card was answered on an earlier page', async () => {
   const ctx = setupTest();
 
-  const updateActivity = (result: 'asked' | 'done'): void => {
-    ctx.stub.updateValue('kernel.activity', {
-      records: [
-        buildMockActionRecord({
-          id: 'action-1',
-          atMs: ctx.startMs - 4000,
-          result,
-          summary: { sentence: 'Test the soil of the ferns', fields: [] },
-        }),
-      ],
-      nextAfterSeq: 1,
-      nextBeforeSeq: null,
-      hasMore: false,
-      isStoppedEarly: false,
-    });
-  };
-
-  updateActivity('asked');
-
   ctx.updatePages();
-
-  ctx.stub.updateValue('agent.turns', [
-    buildMockTurn({
-      startedAtMs: ctx.startMs - 4500,
-      endedAtMs: ctx.startMs - 3000,
-      replyID: null,
-      tools: [{ name: 'garden_soil', outcome: 'asked', actionID: 'action-1' }],
-      shownItems: [],
-    }),
-  ]);
+  ctx.updateEarlierTool('asked');
 
   const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
 
@@ -440,12 +454,152 @@ test('it shows that an old card was answered on an earlier page', async () => {
   await page.rendered.findByText('Test the soil of the ferns → asked');
 
   page.open();
-
-  updateActivity('done');
-
+  ctx.updateEarlierTool('done');
   page.tell(buildMockWireEvent({ eventKind: 'kernel.answered' }));
+  ctx.timer.advance(1000);
 
   const answered = await page.rendered.findByText('Test the soil of the ferns → done');
 
   expect(answered).toBeInTheDocument();
+});
+
+test.each([
+  { place: 'an earlier page', linkedMessageID: 'old-0', line: 'Test the soil of the ferns · 1.5s' },
+  {
+    place: 'the newest page',
+    linkedMessageID: undefined,
+    line: 'Test the soil of the ferns · 3.0s',
+  },
+])(
+  'it drops the words of the tools on $place at once on a forget, though the new read fails',
+  async (row) => {
+    const ctx = setupTest();
+
+    if (row.linkedMessageID !== undefined) {
+      ctx.updatePages();
+      ctx.updateEarlierTool('done');
+    }
+
+    const page = renderConversation(ctx.stub, { linkedMessageID: row.linkedMessageID });
+
+    page.open();
+
+    await page.rendered.findByText(row.line);
+
+    const next = ctx.stub.hold('kernel.activity');
+
+    page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+
+    await waitFor(() => {
+      expect(page.rendered.queryByText(row.line)).toBeNull();
+    });
+
+    next.reject(new TypeError('Failed to fetch'));
+
+    await page.rendered.findByText(/^What nixie did in some turns did not load./u);
+
+    expect(page.rendered.queryByText(row.line)).toBeNull();
+  },
+);
+
+test('it keeps no words of the tools once you leave the page', async () => {
+  const ctx = setupTest();
+
+  ctx.updatePages();
+  ctx.updateEarlierTool('done');
+
+  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+
+  await page.rendered.findByText('Test the soil of the ferns · 1.5s');
+
+  const away = page.rendered.getByRole('button', { name: 'Another page' });
+
+  await ctx.user.click(away);
+
+  ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(away);
+
+  const line = await page.rendered.findByText('garden soil · 1.5s');
+
+  expect(line).toBeVisible();
+});
+
+test('it drops the words of a tool that you forget in the conversation, with no live updates', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.forget', {
+    erasedEvents: 2,
+    erasedResults: 1,
+    withdrawnQuestions: 0,
+    abandonedSends: 0,
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  await ctx.user.click(line);
+
+  const tool = await page.rendered.findByRole('button', {
+    name: 'Test the soil of the ferns → done',
+  });
+
+  await ctx.user.click(tool);
+
+  const tools = within(page.rendered.getByRole('list', { name: 'Tools' }));
+
+  const forget = await tools.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const confirm = await page.rendered.findByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  ctx.stub.hold('kernel.activity');
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    input: { kind: 'forgotten' },
+    card: null,
+  });
+
+  await ctx.user.click(confirm);
+
+  const bare = await page.rendered.findByText('garden soil · 3.0s');
+
+  // the line stays open where it is, on what the forget left
+  const input = await page.rendered.findByRole('region', { name: 'Input' });
+
+  expect(bare).toBeVisible();
+  expect(input).toHaveTextContent('This was forgotten.');
+});
+
+test('it brings no forgotten words back when the forget comes while the records read again', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'kernel.activity').length;
+
+  ctx.stub.hold('kernel.activity');
+
+  const before = countReads();
+
+  page.open();
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+
+  const line = await page.rendered.findByText('garden soil · 3.0s');
+
+  expect(line).toBeVisible();
 });

@@ -8,6 +8,7 @@ import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { PRIVATE_WORDS_KEY } from '../private-words/constants.ts';
 import { pageStyles } from '../shell/page-styles.ts';
+import { dropActionWords } from './drop-action-words.ts';
 import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
@@ -50,6 +51,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         // The page drops the words itself, because the live updates may be away.
         void queryClient.resetQueries({ queryKey: buildOperationKey('kernel.result') });
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
+        void dropActionWords(queryClient);
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
       opened={props.opened}

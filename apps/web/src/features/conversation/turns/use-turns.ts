@@ -3,8 +3,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
+import { HELD_ACTIONS_KEY } from '../../../system/activity/constants.ts';
+import { dropActionWords } from '../../../system/activity/drop-action-words.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
+import { createReadBatcher } from '../../../system/live/create-read-batcher.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isTurnEvent } from './is-turn-event.ts';
@@ -23,11 +26,15 @@ export interface TurnsView {
 }
 
 const turnsKey = [...buildOperationKey('agent.turns'), 'windows'];
-const earlierActionsKey = ['earlier-turn-actions'];
+const newestActionsKey = [...HELD_ACTIONS_KEY, 'newest-turns'];
+const earlierActionsKey = [...HELD_ACTIONS_KEY, 'earlier-turns'];
+
+// A busy turn reads the records at most this often.
+const batchDelayMs = 1000;
 
 // The turns of each stretch of time that the page shows, oldest first, with what nixie recorded of
 // their tools. The newest stretch reads again as its turns go on. The records of an earlier one read
-// again while one is unfinished, and after a forget, which may take their words.
+// again while one is unfinished.
 export function useTurns(windows: readonly TurnWindow[], isReady: boolean): TurnsView {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -49,11 +56,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
   const actionReads = useQueries({
     queries: windows.map((window, index) => {
       const range = pickActionRange(turnReads[index]?.data ?? [], window);
-
-      const key =
-        index === windows.length - 1
-          ? [...buildOperationKey('kernel.activity'), 'turns']
-          : earlierActionsKey;
+      const key = index === windows.length - 1 ? newestActionsKey : earlierActionsKey;
 
       return {
         queryKey: [...key, window, range],
@@ -61,12 +64,22 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         enabled: range !== null,
         refetchOnWindowFocus: false,
         staleTime: Number.POSITIVE_INFINITY,
+
+        // The words leave with the page, so a forget made elsewhere leaves none to come back to.
+        gcTime: 0,
       };
     }),
   });
 
   useEffect(() => {
+    const batcher = createReadBatcher({
+      startTimer: nixie.startTimer,
+      delayMs: batchDelayMs,
+      read: () => readChangedWhenIdle(queryClient),
+    });
+
     const stops = [
+      batcher.stop,
       feed.addReader({
         operation: 'agent.turns',
         shouldRead: isTurnEvent,
@@ -75,10 +88,19 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       feed.addReader({
         operation: 'kernel.activity',
         shouldRead: () => true,
-        read: (event) =>
-          event === null || event.eventKind === ERASED_EVENT_KIND
-            ? readAgain(queryClient, earlierActionsKey)
-            : readUnfinishedAgain(queryClient),
+        read: (event) => {
+          if (event === null) {
+            return readAgain(queryClient, HELD_ACTIONS_KEY);
+          }
+
+          if (event.eventKind === ERASED_EVENT_KIND) {
+            return dropActionWords(queryClient);
+          }
+
+          batcher.schedule('kernel.activity');
+
+          return Promise.resolve(true);
+        },
       }),
     ];
 
@@ -87,7 +109,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         stop();
       }
     };
-  }, [feed, queryClient]);
+  }, [feed, nixie, queryClient]);
 
   // a turn that began in one stretch and ended in the next is in both
   const turns = new Map(
@@ -116,9 +138,14 @@ const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([
   'sending',
 ]);
 
-// Reads the earlier records again where one still waits, such as for your answer to its card, or where
-// the first read is on its way and may bring one that no longer does.
-async function readUnfinishedAgain(queryClient: QueryClient): Promise<boolean> {
+// Reads the newest records again, and the earlier ones where one still waits, such as for your answer
+// to its card, or where none loaded. It waits for a read in flight to end, so a burst of events never
+// cancels one.
+function readChangedWhenIdle(queryClient: QueryClient): boolean {
+  if (queryClient.isFetching({ queryKey: HELD_ACTIONS_KEY }) > 0) {
+    return false;
+  }
+
   const unfinished = queryClient
     .getQueriesData<readonly ActionRecord[]>({ queryKey: earlierActionsKey })
     .filter(
@@ -126,7 +153,9 @@ async function readUnfinishedAgain(queryClient: QueryClient): Promise<boolean> {
         records === undefined || records.some((record) => unfinishedResults.has(record.result)),
     );
 
-  const reads = await Promise.all(unfinished.map(([key]) => readAgain(queryClient, key)));
+  for (const queryKey of [newestActionsKey, ...unfinished.map(([key]) => key)]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
 
-  return reads.every(Boolean);
+  return true;
 }
