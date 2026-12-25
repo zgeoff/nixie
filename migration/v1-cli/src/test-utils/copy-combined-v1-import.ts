@@ -14,6 +14,8 @@ import {
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { createV1ScreensContents } from '@heynixie/v1-screens/test-utils';
+import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
 import {
   buildMockV1TaskRow,
   buildMockV1TaskSource,
@@ -50,6 +52,7 @@ interface CombinedV1Fixture {
     readonly text: string;
     readonly sentTo: string | null;
   }[];
+  readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device'>;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -192,10 +195,19 @@ async function writeCombinedImport(
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
 
+  const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+
+  const screens = await createV1ScreensContents({
+    ...fixture.screens,
+    deploymentKeyText,
+    fromSequence: 200,
+  });
+
   const files = await createV1Source(folder, {
-    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    deploymentKeyText,
     withErasure: false,
-    extraRecords: reminders.records,
+    extraRecords: [...reminders.records, ...screens.records],
+    extraKeys: screens.keys,
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -217,6 +229,7 @@ async function writeCombinedImport(
       ...meterFiles.sql,
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
+      ...screens.sql,
     ],
   });
 
@@ -323,6 +336,26 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
+    screens: {
+      widget: {
+        widgetID: 'tidewidget',
+        revisions: [
+          {
+            revision: 'tiderev001',
+            manifest: { name: 'Tide board' },
+            files: { 'index.html': '<p>Low tide</p>' },
+          },
+          {
+            revision: 'tiderev002',
+            manifest: { name: 'Tide board', description: 'The next high tide.' },
+            files: { 'index.html': '<p>High tide</p>' },
+          },
+        ],
+        published: 'tiderev002',
+      },
+      instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: { level: 2 } },
+      device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
+    },
   };
 }
 
