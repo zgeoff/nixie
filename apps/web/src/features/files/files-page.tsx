@@ -41,7 +41,7 @@ const grid = css({
   listStyleType: 'none',
 });
 
-// Every file nixie keeps, the last saved first, or only the images or the rest.
+// The files that nixie's features saved, the last saved first, or only the images or the rest.
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
   const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
