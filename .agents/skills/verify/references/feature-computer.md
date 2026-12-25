@@ -70,9 +70,9 @@ bun verify browser screenshot
 ```
 
 The shop then asks for the word gull typed backwards. Press l, l, u, g and Enter the same way, one
-key in each command. A `browser screenshot` now shows the shop's thanks to "Marlowe", so your keys
-reached the page. Hand the desktop back. The assistant reads the same page in its new turn, so a
-request to the model holds the name you typed:
+key in each command. Take a `browser screenshot`, and check that it shows the shop's thanks to
+"Marlowe", which proves that your keys reached the page. Hand the desktop back. The assistant reads
+the same page in its new turn, so a request to the model holds the name you typed:
 
 ```wringer
 bun verify browser click --role button --name 'Hand back'
@@ -99,9 +99,9 @@ bun verify action script-reply --computer '[{"use":"screenshot"},{"use":"screen_
 bun verify action script-reply --text 'I clicked.'
 ```
 
-To check the shell and files, send one message for each of these replies. Neither asks. After the
-first, `bun verify model input` shows the command's output. After the second, "tides.txt" is on the
-"Files" page:
+To check the shell and files, send one message for each of these replies. No card shows for either.
+After the first, `bun verify model input` shows the command's output. After the second, "tides.txt"
+is on the "Files" page:
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"run","input":{"command":"echo tide > tides.txt; ls -l"}}]' --text 'I wrote the file.'
@@ -113,8 +113,8 @@ To let the assistant press a button such as "Continue" without a card, write a r
 
 ## Gotchas
 
-- The desktop is a picture, so look at a `browser screenshot`: a snapshot shows none of it. It shows
-  a new page a moment late, so take screenshots until one shows the page, then type.
+- The desktop is a picture, so look at a `browser screenshot`: a snapshot shows none of it. A new
+  page shows a moment late, so take screenshots until one shows the page, then type.
 - A click on the desktop lands in its middle. Move to a field with Tab or Shift+Tab, one press at a
   time.
 - While the assistant asks, two "Take over" buttons show on the "Computer" page. Click one by its

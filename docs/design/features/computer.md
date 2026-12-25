@@ -351,8 +351,8 @@ computer after the view was saved, and with `use-run` in the terminal. A click o
 the address bar gets `use-browser-open`, so an address is always judged as one. The rule that a card
 offers for a click or typing holds for both on that site, so `viewID`, the point and the text have
 `pins: 'any'`. When a page of a denied site is in front, in a tab or a popup, a screenshot is
-refused and says so. When the guest can't tell which page a browser window shows, such as a page too
-busy to answer within 3 seconds, it gives no picture.
+refused and says so. The guest gives no picture when it can't tell which page a browser window
+shows, such as when the page is too busy to answer within 3 seconds.
 
 Text, plain keys and each chord with Enter go to the page itself, so none lands in the address bar.
 Any other chord with ctrl, alt or a function key goes through the display, where the browser hears
@@ -450,23 +450,23 @@ const takeOver = kit.operation({
 - **A hand-back** is a send too. It reads the open tabs, the window in front and the terminal's
   text. Its `record` releases the hold, however the send ended.
 - **It ends by itself** after 30 minutes with no input, or the minutes you set, or when nixie
-  restarts. The worker `stay-awake` ends the first kind, and tells the assistant what a hand-back
-  does. It leaves out the text of a web page in front, because a worker can't ask whether a rule
-  denies the site. After a restart the desktop has slept, so there is nothing to read. The assistant
-  can end it with `take-back`.
+  restarts. The worker `stay-awake` ends the first kind, and tells the assistant the same as a
+  hand-back does. It leaves out the text of a web page in front, because a worker can't ask whether
+  a rule denies the site. After a restart the desktop has slept, so there is nothing to read. The
+  assistant can end it with `take-back`.
 - **A reload or a closed page** leaves the take-over for a minute, in which any page of yours can
   take over again. That page goes on with the same take-over, and the assistant hears nothing new.
-  After the minute it ends by itself, because a new page never gets an old one's hold.
+  After the minute the take-over ends by itself.
 - **An ask to take over** lapses after an hour, which the same worker sees to. Your taking over
   answers it, and the assistant can withdraw it.
 - **The assistant hears** when you start and stop watching, when you take over, and what is open
   when you hand back. The worker `tell-watching` looks every 2 seconds for a watch that opened or
   closed. After a hand-back it waits 2 seconds more, because the page then opens its watch again.
-  After a reload it tells of no stop while the page that asked for the live view opens it. A page
-  that doesn't connect within a minute no longer counts. A hand-back tells the sites you visited,
-  the tabs, the window in front with up to 4,000 characters of its text, and whether the browser
-  restarted. A message goes to the thread that asked, and otherwise to the conversation. It never
-  holds your key presses or what is in a field.
+  After a reload the worker tells of no stop while the page is still opening the live view it asked
+  for. A page that doesn't connect within a minute no longer counts. A hand-back tells the sites you
+  visited, the tabs, the window in front with up to 4,000 characters of its text, and whether the
+  browser restarted. A message goes to the thread that asked, and otherwise to the conversation. The
+  message never holds your key presses or what is in a field.
 - **A hand-back, an ask that lapsed, and the start or the end of a watch each start a turn,** as in
   v1. Their messages show as `computer`. Your taking over starts none. It shows as `events`, and the
   assistant reads it with its next message.
@@ -597,7 +597,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   `headers` and `body` to `/scan` on its own proxy, and sends only on a `200` whose `rule` is null.
   - It scans the request as the site will get it: after the cookies are added, and again for each
     redirect and the first request of a new tab.
-  - It passes a value that nixie typed on a page to the value's own site, and still refuses any
+  - It lets a value that nixie typed on a page go to the value's own site, and still refuses any
     other secret in the same request.
   - The driver can't hold a WebRTC call or a page that Chromium loads ahead, so the browser turns
     both off.
@@ -644,9 +644,9 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 ## How it's built
 
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
-guest, its page with the banner, and the solver are built. One step is left: hand
+guest, its page with the banner, and the solver are built. The step left is to hand
 [the ports](#what-other-features-get) to the vault, the wallet, the places page and notifications.
-The [vault](vault.md) and the [wallet](wallet.md) wait for it.
+The [vault](vault.md) and the [wallet](wallet.md) wait for that step.
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).
