@@ -29,7 +29,7 @@ test('it lists the tools, the places and each setting of a first card', () => {
 
   expect(fields).toStrictEqual([
     { label: 'Tools', value: 'garden.water, garden.dig' },
-    { label: 'Places', value: 'host seeds.test, any address' },
+    { label: 'Places', value: 'host "seeds.test", any address' },
     { label: 'Cap for each task run', value: '$2.50' },
     { label: 'Skills', value: 'pruning, "soil care"' },
   ]);
@@ -66,10 +66,14 @@ test('it quotes a setting whose words would read as more of the card', () => {
     ...ctx.task,
     operations: [],
     places: [],
-    settings: [{ label: 'Skills', before: [], after: ['pruning, soil to none'] }],
+    settings: [
+      { label: 'Skills', before: [], after: ['pruning, soil to none'] },
+      { label: 'Accounts', before: ['shed'], after: ['None'] },
+    ],
   });
 
   expect(fields).toStrictEqual([
     { label: 'Skills', value: 'from none to "pruning, soil to none"' },
+    { label: 'Accounts', value: 'from shed to "None"' },
   ]);
 });

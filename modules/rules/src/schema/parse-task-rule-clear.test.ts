@@ -20,6 +20,7 @@ test("it reads today's shape, and drops a field it does not know", () => {
     change: 'added',
     version: 1,
     blocks: 0,
+    leavesSome: false,
   });
 });
 

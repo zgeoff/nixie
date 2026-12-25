@@ -1433,7 +1433,6 @@ test('it opens one card by itself for the rules of a task, and takes them back o
 
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
-  const again = await ctx.attempt('rules.grant-task', { taskID: task?.taskID });
 
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
@@ -1441,7 +1440,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
 
-  expect({ created, cards, asked, granted, again, left }).toStrictEqual({
+  expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
         'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it widens no access, it reaches no place outside nixie',
@@ -1453,33 +1452,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
       expect.objectContaining({ body: own }),
       expect.objectContaining({ body: added }),
     ]),
-    again: expect.objectContaining({
-      kind: 'refused',
-      refusal: expect.objectContaining({ code: 'nothing_to_change' }),
-    }),
     left: [expect.objectContaining({ body: own })],
-  });
-});
-
-test('it closes the card for the rules of a task once you allow them from its page', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: ['yard_plant'],
-  });
-
-  const before = await ctx.readQuestions();
-
-  await ctx.act('rules.grant-task', { taskID });
-
-  const after = await ctx.readQuestions();
-
-  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
-    before: ['rules.grant-task'],
-    after: [],
   });
 });
 
@@ -1510,20 +1483,14 @@ test('it offers no rules for a task that was given everything a task may use', a
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
-  const taskID = await ctx.createTask(sow);
+  await ctx.createTask(sow);
+
   const again = await ctx.act('tasks.create', sow);
-  const granted = await ctx.attempt('rules.grant-task', { taskID });
   const asked = await ctx.readQuestions();
 
-  expect({ again, asked, granted }).toStrictEqual({
+  expect({ again, asked }).toStrictEqual({
     again: expect.objectContaining({ rules: null }),
     asked: [],
-    granted: expect.objectContaining({
-      kind: 'refused',
-      sentence: expect.stringContaining(
-        'No tool was named for that task that it can use now, so there is no rule to offer.',
-      ),
-    }),
   });
 });
 

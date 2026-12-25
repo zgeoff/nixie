@@ -135,6 +135,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     const picked = pickTakenBack({
       change: row.change,
       blocks: row.blocks,
+      leftFor: row.leaves_some === 1 ? { type: row.task_type, id: row.task_id } : null,
       granted: held.granted,
       current: held.current,
       isUnchanged: head.version === row.version,
@@ -175,6 +176,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
       ...has,
       change: row.change,
       blocks: row.blocks,
+      leftFor: row.leaves_some === 1 ? { type: row.task_type, id: row.task_id } : null,
       granted: held.granted,
       current: held.current,
       isUnchanged: head.version === row.version,
@@ -204,6 +206,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
         change: row.change,
         version: edited.item.version,
         blocks: trimmed.blocks,
+        leavesSome: trimmed.leavesSome,
       },
     });
   };

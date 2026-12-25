@@ -30,7 +30,7 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
     .where('event_id', '!=', event.eventID)
     .execute();
 
-  if (clear.change === 'excepted' && clear.blocks === 0) {
+  if (clear.change === 'excepted' && clear.blocks === 0 && !clear.leavesSome) {
     return;
   }
 
@@ -45,6 +45,7 @@ async function insertRow(db: ProjectionDB, event: EventEnvelope): Promise<void> 
       change: clear.change,
       version: clear.version,
       blocks: clear.blocks,
+      leaves_some: clear.leavesSome ? 1 : 0,
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
