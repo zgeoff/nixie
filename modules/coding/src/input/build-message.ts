@@ -156,8 +156,17 @@ async function writeMessageOutcome(
 
   const session = await readSession(tx, sessionID);
 
-  // The session ended while the message was out, so its end could not name this one.
-  if (session !== null && session.is_followed === 0 && session.state === 'ended') {
-    await writeUnanswered(tx, session, tx.nowMs);
+  const end = await tx.db
+    .selectFrom('coding_history')
+    .select('seq')
+    .where('session_id', '=', sessionID)
+    .where('kind', '=', 'ended')
+    .orderBy('seq', 'desc')
+    .executeTakeFirst();
+
+  // The session ended while the message was out, so its end could not name this one. It may run again
+  // by now.
+  if (session !== null && end !== undefined) {
+    await writeUnanswered(tx, session, tx.nowMs, end.seq);
   }
 }

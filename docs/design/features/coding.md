@@ -196,7 +196,8 @@ A task that starts later names `repository-host code.example` among its `places`
 them by the name `@task`.
 
 The settings of v1 stay yours, in the settings file that [deployment](deployment.md) describes. The
-20 rounds are `tasks_messaging_hop_limit`, the limit for [tasks](tasks.md) that wake each other.
+20 rounds are the limit for threads that wake each other, which you change on the [tasks](tasks.md)
+page.
 
 ```yaml
 coding_tool_wait_ms: 5000 # how long a steer or a message waits for its outcome

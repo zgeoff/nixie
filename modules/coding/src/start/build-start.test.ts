@@ -344,3 +344,32 @@ test('it follows no session whose start lands after you disconnect the service',
 
   expect(listed).toStrictEqual({ sessions: [] });
 });
+
+test('it sends no start to a service that you connected after you allowed it', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.setFailure('readCursor', { kind: 'key-refused', reason: 'expired' });
+
+  const starting = ctx.callAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
+
+  await ctx.advance(0);
+  await ctx.readAs(null, 'coding.disconnect', {});
+
+  ctx.outside.setFailure('readCursor', null);
+
+  await ctx.connect();
+  await ctx.advance(60_000);
+
+  await starting;
+
+  const found = await ctx.readAs(null, 'coding.find-sessions', {});
+  const listed = await ctx.readAs(null, 'coding.list', {});
+
+  expect({ found, listed }).toStrictEqual({ found: { sessions: [] }, listed: { sessions: [] } });
+});

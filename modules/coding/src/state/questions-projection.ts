@@ -33,6 +33,7 @@ export const questionsProjection: Projection<CodingTables> = {
             action_id: clear.actionID,
             session_id: sessionID,
             thread_id: clear.threadID,
+            asked_seq: event.seq,
             message_ref: null,
           })
           .execute();

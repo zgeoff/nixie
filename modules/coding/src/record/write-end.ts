@@ -24,7 +24,7 @@ export async function writeEnd(
 ): Promise<void> {
   const sessionID = session.session_id;
 
-  await writeUnanswered(tx, session, end.atMs);
+  await writeUnanswered(tx, session, end.atMs, null);
 
   await writeHappened(tx, session, {
     what: 'ended',

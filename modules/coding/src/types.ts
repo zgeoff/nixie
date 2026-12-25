@@ -309,6 +309,9 @@ interface QuestionRow {
   // The thread that asked, or null for you.
   thread_id: string | null;
 
+  // Where in the log it was asked.
+  asked_seq: number;
+
   // The service's ID for the message, or null while its send is out.
   message_ref: string | null;
 }

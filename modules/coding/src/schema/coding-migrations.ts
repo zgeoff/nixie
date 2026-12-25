@@ -70,6 +70,7 @@ async function createCodingTables(db: Kysely<unknown>): Promise<void> {
     action_id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL,
     thread_id TEXT,
+    asked_seq INTEGER NOT NULL,
     message_ref TEXT) STRICT`.execute(db);
 
   await sql`CREATE INDEX coding_questions_session ON coding_questions (session_id)`.execute(db);

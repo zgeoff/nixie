@@ -140,3 +140,61 @@ test('it hears that a session ended while the message to it was still out', asyn
 
   expect(side).toMatchObject([{ value: { what: 'unanswered' }, isWaking: true }]);
 });
+
+test('it hears that a session ended while the message was out, also when it runs again since', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.openThread('side');
+
+  const codingID = await ctx.start('home');
+
+  const held = ctx.outside.holdNextReply('message');
+  const sending = ctx.readAs('side', 'coding.message', { codingID, text: 'How far are you?' });
+
+  await held.reached;
+
+  ctx.outside.changeSession('session-1', { state: 'ended' });
+
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.changeSession('session-1', { state: 'running' });
+
+  await ctx.join('home', 'Fix the gate');
+
+  held.release();
+
+  await sending;
+
+  await ctx.runWorker('coding.follow');
+
+  const side = await ctx.readHeard('side');
+
+  expect(side).toMatchObject([{ value: { what: 'unanswered' }, isWaking: true }]);
+});
+
+test('it still waits for the answer of a session that ended once and runs again', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.openThread('side');
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { state: 'ended' });
+
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.changeSession('session-1', { state: 'running' });
+
+  await ctx.join('home', 'Fix the gate');
+  await ctx.readAs('side', 'coding.message', { codingID, text: 'How far are you?' });
+
+  ctx.outside.say('session-1', { kind: 'answered', messageRef: 'message-1', text: 'Half way.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const side = await ctx.readHeard('side');
+
+  expect(side).toMatchObject([{ value: { what: 'answered', text: 'Half way.' } }]);
+});
