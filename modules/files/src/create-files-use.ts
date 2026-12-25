@@ -48,6 +48,7 @@ export function createFilesUse(): Files & FilesUse {
 
       return use.ports.readOwn(context, use.feature, fileID);
     },
+    readMadeWith: (wired, fileID) => readInstalled().ports.readMadeWith(wired, fileID),
     [serviceUseMark]: {
       bind: (binding) => {
         installed.feature = binding.feature;
