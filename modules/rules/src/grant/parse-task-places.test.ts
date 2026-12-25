@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { parseTaskPlaces } from './parse-task-places.ts';
 
+function setupTest() {
+  return { kinds: new Set(['address', 'host', 'origin', 'payment-frame', 'room']) };
+}
+
 test.each([
   ['Address Sam@Shop.example', 'address sam@shop.example'],
   [' address  *@BÜCHER.example ', 'address *@bücher.example'],
@@ -21,17 +25,23 @@ test.each([
   ['address @known', 'address @known'],
   ['room Kitchen', 'room Kitchen'],
 ])('it writes %s as %s', (line, place) => {
-  expect(parseTaskPlaces([line], new Set(['@known']))).toStrictEqual({
+  const ctx = setupTest();
+
+  expect(
+    parseTaskPlaces([line], { placeLists: new Set(['@known']), kinds: ctx.kinds }),
+  ).toStrictEqual({
     kind: 'parsed',
     places: [place],
   });
 });
 
 test('it lists a place once that was written in two ways', () => {
-  const parsed = parseTaskPlaces(
-    ['address sam@shop.example', 'address SAM@shop.example'],
-    new Set(),
-  );
+  const ctx = setupTest();
+
+  const parsed = parseTaskPlaces(['address sam@shop.example', 'address SAM@shop.example'], {
+    placeLists: new Set(),
+    kinds: ctx.kinds,
+  });
 
   expect(parsed).toStrictEqual({ kind: 'parsed', places: ['address sam@shop.example'] });
 });
@@ -46,12 +56,19 @@ test.each([
   ['room Kitchen\u{2800}', /isn't a place/u],
   ['address s\u{200C}am@shop.example', /isn't a place/u],
   ['room Kit\u{200D}chen', /isn't a place/u],
+  ['except bank.test', /no action reaches a place of that kind/u],
+  ['read only', /no action reaches a place of that kind/u],
+  ['none', /The kinds are address, host, origin, payment-frame, room/u],
   ['Nowhere', /Leave places out/u],
   ['address @known', /No list of places is called @known\./u],
   ['host https://shop.example', /a host has no scheme/u],
   ['origin shop.example', /an origin is a scheme/u],
 ])('it refuses %j, and says why', (line, reason) => {
-  expect(parseTaskPlaces(['host shop.example', line], new Set())).toStrictEqual({
+  const ctx = setupTest();
+
+  expect(
+    parseTaskPlaces(['host shop.example', line], { placeLists: new Set(), kinds: ctx.kinds }),
+  ).toStrictEqual({
     kind: 'invalid',
     sentence: expect.stringMatching(reason),
   });

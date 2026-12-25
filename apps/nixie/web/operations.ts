@@ -3720,22 +3720,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Writes the rules that let a task run without asking, all of them or none. They cover only that task and end with it, and a rule that refuses an action still refuses it.
-    // effects: rules.grant-task
-    readonly 'rules.grant-task': {
-      readonly input: {
-        // field: id of tasks.task
-        readonly taskID: string;
-      };
-      readonly output: {
-        readonly rules: readonly string[];
-      };
-      readonly refusal: {
-        readonly code: 'missing' | 'nothing_to_change';
-        readonly message: string;
-      };
-    };
-
     // Lists every version of one rule, oldest first.
     // effects: rules.history
     readonly 'rules.history': {

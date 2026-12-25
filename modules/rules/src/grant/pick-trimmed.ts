@@ -2,12 +2,13 @@ import { isDeepStrictEqual } from 'node:util';
 import type { MatchFields, RuleBody } from '../types.ts';
 import { collectWiderPlaces } from './collect-wider-places.ts';
 import { joinPlaceEntries } from './join-place-entries.ts';
+import { pickTakenBack } from './pick-taken-back.ts';
 import type { GrantedRule } from './pick-taken-back.ts';
 import { toPlaceEntry } from './to-place-entry.ts';
 
 export interface TrimmedRule extends Pick<
   GrantedRule,
-  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged'
+  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged' | 'leavesSome'
 > {
   // what the task has now: the effects of its tools, and its places
   readonly effects: ReadonlySet<string>;
@@ -19,7 +20,14 @@ export type Trimmed =
   | { readonly kind: 'retire' }
 
   // blocks: how many except blocks of the card stand at the end of the body
-  | { readonly kind: 'edit'; readonly body: RuleBody; readonly blocks: number };
+  | {
+      readonly kind: 'edit';
+      readonly body: RuleBody;
+      readonly blocks: number;
+
+      // whether you changed another block of the card since
+      readonly leavesSome: boolean;
+    };
 
 // What stays of one rule of a task's card once the task has fewer tools or places. It never adds any. An
 // added rule that you changed since stays, and so does an ask rule that you made an allow, because
@@ -44,7 +52,7 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
 
     return isDeepStrictEqual(fields, current)
       ? { kind: 'leave' }
-      : { kind: 'edit', body: { ...current, ...fields }, blocks: 0 };
+      : { kind: 'edit', body: { ...current, ...fields }, blocks: 0, leavesSome: false };
   }
 
   if (current.ruling === 'allow') {
@@ -54,37 +62,34 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
   const granted = rule.granted?.except ?? [];
   const added = granted.slice(Math.max(0, granted.length - rule.blocks));
   const others = [...(current.except ?? [])];
-  const kept: MatchFields[] = [];
 
-  for (const block of added) {
+  const standing = added.filter((block) => {
     const index = others.findIndex((other) => isDeepStrictEqual(other, block));
 
-    // you changed this one since
+    // you changed one that isn't there
     if (index === -1) {
-      continue;
+      return false;
     }
 
     others.splice(index, 1);
 
-    const fields = trimFields(block, rule);
+    return true;
+  });
 
-    if (fields !== null) {
-      kept.push(fields);
-    }
-  }
+  const kept = standing.map((block) => trimFields(block, rule)).filter((block) => block !== null);
 
-  const except = [...others, ...kept];
-
-  if (isDeepStrictEqual(except, current.except ?? [])) {
+  if (isDeepStrictEqual(kept, standing)) {
     return { kind: 'leave' };
   }
 
+  const except = [...others, ...kept];
   const { except: _except, ...body } = current;
 
   return {
     kind: 'edit',
     body: except.length === 0 ? body : { ...body, except },
     blocks: kept.length,
+    leavesSome: hasChangedOne({ ...rule, isTaskOver: true }),
   };
 }
 
@@ -119,4 +124,10 @@ function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRul
           destinations: joinPlaceEntries(left.map((place) => toPlaceEntry(place))),
         },
       };
+}
+
+function hasChangedOne(rule: GrantedRule): boolean {
+  const picked = pickTakenBack(rule);
+
+  return picked.kind === 'edit' ? picked.leavesSome : picked.kind === 'leave';
 }

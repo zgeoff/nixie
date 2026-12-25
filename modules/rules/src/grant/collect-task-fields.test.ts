@@ -66,10 +66,14 @@ test('it quotes a setting whose words would read as more of the card', () => {
     ...ctx.task,
     operations: [],
     places: [],
-    settings: [{ label: 'Skills', before: [], after: ['pruning, soil to none'] }],
+    settings: [
+      { label: 'Skills', before: [], after: ['pruning, soil to none'] },
+      { label: 'Accounts', before: ['shed'], after: ['None'] },
+    ],
   });
 
   expect(fields).toStrictEqual([
     { label: 'Skills', value: 'from none to "pruning, soil to none"' },
+    { label: 'Accounts', value: 'from shed to "None"' },
   ]);
 });

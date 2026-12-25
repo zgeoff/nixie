@@ -376,3 +376,23 @@ test('it covers at a site what no standing rule may, and never what always asks'
     mayStillAsk: ['page.use', 'vault.add-site'],
   });
 });
+
+test.each([
+  ['every site', [{ kind: 'host' }]],
+  ['a pattern of sites', [{ kind: 'host', in: ['shop.example', '*.seeds.example'] }]],
+  ['a pattern of origins', [{ kind: 'origin', in: ['https://*'] }]],
+  ['a list of sites', [{ kind: 'host', in: ['@known'] }]],
+])('it leaves what no standing rule may cover out of a rule for %s', (_title, site) => {
+  const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: ['page.click'] },
+    rules: [],
+    task: { type: 'tasks.task', id: 'weekly-seeds' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'page.click', effects: [] }],
+    reaches: ['none', site],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({ changes: [], mayStillAsk: ['page.click'], refused: [] });
+});
