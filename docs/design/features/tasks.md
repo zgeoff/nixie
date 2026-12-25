@@ -187,7 +187,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
   readTaskModel, // models, through buildAgentModel: the model the task asked for, or null
   readTaskSkills, // skills: the names a task was given
   runType, // google: the type of a task run, so it can count those that missed an account
-  readOwnNotesGrant, // memory, NEW there: whether the task may write facts about the assistant itself
+  readOwnNotesGrant, // memory: whether the task may write facts about the assistant itself
 }
 ```
 
@@ -383,8 +383,6 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
   the task run gets none. Two accounts with one name go by their IDs.
 - **`ownNotes`** gives the effect `tasks.give-own-note`, which always asks. Without it, memory
   refuses a task's write to a fact about the assistant itself, also in a script and after a card.
-  That refusal lands with whichever comes first, tasks or memory. Until both are in, memory refuses
-  every task, so no build in between lets one through.
 - A new brief and a new model apply from the next request of an ongoing task, and from the next
   start of a one-off. An ongoing task also gets the new brief as a message. New limits apply from
   the next task run. A new `when` replaces the wait in the same commit, and `null` takes it away.
@@ -738,12 +736,10 @@ work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupte
 
 The tasks package and its pages are built. What is left waits for another feature:
 
-1. Refuse a task's write to a fact about the assistant itself in [Memory](memory.md), through
-   `readOwnNotesGrant`. Memory takes no such port today, so only your rules judge that write.
-2. Pass `accounts` with the first feature that has some, and let the
+1. Pass `accounts` with the first feature that has some, and let the
    [import from v1](import-from-v1.md) carry a task's accounts.
-3. Pass `otherWork` with [coding](coding.md).
-4. Let [calls](calls.md) create a task.
+2. Pass `otherWork` with [coding](coding.md).
+3. Let [calls](calls.md) create a task.
 
 These v1 tests on `main` hold behaviour to carry over:
 

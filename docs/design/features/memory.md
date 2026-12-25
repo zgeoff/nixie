@@ -146,7 +146,8 @@ const remembering = memory({
   // Whether only messages of yours came in as the asking turn began, as below
   probeOwnTurn: (wired, action) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
-  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
+  // built: whether a thread may write a `self` fact. The conversation always may
+  readOwnNotesGrant: tasked.readOwnNotesGrant,
 });
 
 const remember = makeMemoryContext({
@@ -553,7 +554,8 @@ this week, and the topics with their counts. The topics come from `memory.recall
 ## How it's built
 
 Built today: the first ten operations, the pinned block with its changes, triggers, the lapse
-worker, search by words and meaning, undo, and a page that only searches.
+worker, search by words and meaning, undo, the refusal of a task's write to a `self` fact through
+`readOwnNotesGrant`, and a page that only searches.
 
 1. Change what is built: the pin that ran out, the restore, the unpin, the limits, the required
    fields, the spelling of topics, and the refusals.
@@ -564,10 +566,7 @@ worker, search by words and meaning, undo, and a page that only searches.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
 6. Add the settings, and the commands on the host.
-7. Refuse a task's write to a `self` fact in the first change that lands, before tasks gives
-   `readOwnNotesGrant`.
-8. Wire the notes, the moments and `readOwnNotesGrant` once the notebook, moments and tasks give
-   their ports.
+7. Wire the notes and the moments once the notebook and moments give their ports.
 
 These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:
 
