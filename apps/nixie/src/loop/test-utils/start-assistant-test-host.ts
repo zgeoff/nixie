@@ -62,7 +62,7 @@ export interface AssistantTestHostOptions {
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
 
-  // The way to a coding service. Left out, none can be connected.
+  // The way to a coding service. Left out, nixie takes its own.
   readonly codingService?: CodingService;
 
   // Where the model's scripts replay. Left out, the model gets no execute.

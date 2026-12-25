@@ -47,9 +47,12 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     assistant,
     readQuestions,
 
-    // Waits until a message of the conversation holds these words.
+    // Waits until a message of the conversation holds these words. Each look moves the clock, so the
+    // next read of what the sessions did is always due.
     waitForMessage: (words: string) =>
       waitFor(async () => {
+        testHost.advanceClock(1000);
+
         const read = await you.act('conversation.read', {});
 
         expect(JSON.stringify(read)).toContain(words);
