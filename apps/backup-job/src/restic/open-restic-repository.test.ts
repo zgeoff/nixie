@@ -1,17 +1,12 @@
 import { expect, test } from 'bun:test';
+import { buildMockSnapshotMark } from '../test-utils/build-mock-snapshot-mark.ts';
 import { openResticRepository } from './open-restic-repository.ts';
 import type { ResticCall, ResticEnd } from './types.ts';
 
 function setupTest() {
   const calls: ResticCall[] = [];
   const ends: Partial<ResticEnd>[] = [];
-
-  const mark = {
-    publish: 2,
-    logSeq: 9,
-    copyID: 'copy',
-    lines: [{ lineID: 'first', fromSeq: 0 }],
-  };
+  const mark = buildMockSnapshotMark({ publish: 2, logSeq: 9, copyID: 'copy', set: 4 });
 
   const open = (access: 'reads' | 'writes') =>
     openResticRepository({
@@ -65,22 +60,26 @@ test('it finds no repository where there is none, and makes one when asked', asy
 
 test('it lists as unfinished only its own snapshots that hold the tag', async () => {
   const ctx = setupTest();
-  const own = ['publish-2', 'seq-9', 'copy-copy', 'line-0-0-first'];
+  const own = ['publish-2', 'seq-9', 'copy-copy', 'set-4', 'why-schedule', 'line-0-0-first'];
+
+  // The form that restic lists a time in, in the zone of its host.
+  const time = '2031-02-03T22:00:00.123456789+13:00';
+  const shippedAtMs = Date.UTC(2031, 1, 3, 9, 0, 0, 123);
 
   ctx.end({
     stdout: JSON.stringify([
-      { id: 'finished', paths: ['/files'], tags: own },
-      { id: 'cut short', paths: ['/files'], tags: [...own, 'unfinished'] },
-      { id: 'foreign', paths: ['/photos'], tags: ['unfinished'] },
+      { id: 'finished', time, paths: ['/files'], tags: own },
+      { id: 'cut short', time, paths: ['/files'], tags: [...own, 'unfinished'] },
+      { id: 'foreign', time, paths: ['/photos'], tags: ['unfinished'] },
     ]),
   });
 
   const listed = await ctx.open('writes').listSnapshots();
 
   expect(listed).toStrictEqual([
-    { snapshotID: 'finished', paths: ['/files'], mark: ctx.mark, isUnfinished: false },
-    { snapshotID: 'cut short', paths: ['/files'], mark: ctx.mark, isUnfinished: true },
-    { snapshotID: 'foreign', paths: ['/photos'], mark: null, isUnfinished: false },
+    { snapshotID: 'finished', shippedAtMs, paths: ['/files'], mark: ctx.mark, isUnfinished: false },
+    { snapshotID: 'cut short', shippedAtMs, paths: ['/files'], mark: ctx.mark, isUnfinished: true },
+    { snapshotID: 'foreign', shippedAtMs, paths: ['/photos'], mark: null, isUnfinished: false },
   ]);
 });
 
@@ -271,7 +270,7 @@ test('it removes the snapshot of a backup that could not read all of it, and fai
   await expect(writing).rejects.toThrow('a source file could not be read');
 
   expect(ctx.readArgs()).toStrictEqual([
-    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
+    'backup --json --quiet --host nixie --group-by host --tag publish-2 --tag seq-9 --tag copy-copy --tag set-4 --tag why-schedule --tag line-0-0-first --tag unfinished --exclude *.partial -- /files',
     'forget half --prune --max-unused 0',
   ]);
 });

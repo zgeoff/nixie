@@ -19,6 +19,7 @@ interface ProviderSpec<Connect> {
   readonly route: Pick<ProviderProfile, 'api' | 'baseURL' | 'credential'>;
   readonly pickCredential?: (choice: ModelChoice) => ProviderProfile['credential'];
   readonly canPinUpstream?: true;
+  readonly isPlan?: true;
   readonly unlisted?: ProviderProfile['unlisted'];
   readonly maxTokens?: number;
 }
@@ -33,6 +34,7 @@ export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource
     reaches: pickModelReach(spec.route),
     models: spec.models.map(toOffered),
     ...(spec.canPinUpstream === undefined ? {} : { canPinUpstream: spec.canPinUpstream }),
+    ...(spec.isPlan === undefined ? {} : { isPlan: spec.isPlan }),
     buildProfile: (choice, added) => ({
       ...spec.route,
       ...(spec.pickCredential === undefined ? {} : { credential: spec.pickCredential(choice) }),

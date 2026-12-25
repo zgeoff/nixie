@@ -6,12 +6,8 @@ converts a file or draws a chart, in a sealed sandbox that knows nothing of nixi
 watering only the dry beds. You see each code run and each action of a script on the activity page,
 and your rules decide each one.
 
-This page is mostly about code runs, which are the feature `code`. They come from v1 and are built,
-apart from a few parts that this page adds:
-
-- A program takes a note, a fetched page or a skill as its input, beside files.
-- The assistant sees the pictures that a program drew, and the folder of each file.
-- A task or the conversation can send you a file in a nixie that has no code image.
+This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
+What is marked `NEW` isn't built.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -25,24 +21,24 @@ code.run({
   program: "import pandas as pd\n…\nplt.savefig('out/charts/harvest.png')",
   files: [
     { path: 'harvest.csv', fileID: 'fle_3k9a' },
-    { path: 'plan.md', noteID: 'nte_4f2k' }, // NEW
-    { path: 'frost.txt', pageID: 'pag_8d1c' }, // NEW
+    { path: 'plan.md', noteID: 'nte_4f2k' },
+    { path: 'frost.txt', pageID: 'pag_8d1c' },
   ],
-  skills: ['garden-charts'], // NEW. Read-only at /skills/garden-charts/
+  skills: ['garden-charts'], // read-only at /skills/garden-charts/
 });
 // => {
 //   kind: 'ran', run: 'exe_22af', exitCode: 0, signal: null, limit: null,
-//   filesLeftOut: 0, // NEW: files whose names nixie can't read
-//   seconds: 2.4, // NEW
-//   stdout: { text: '41 rows', bytes: 7, isCut: false, fileID: null }, // NEW: more than the text
+//   filesLeftOut: 0, // files whose names nixie can't read
+//   seconds: 2.4,
+//   stdout: { text: '41 rows', bytes: 7, isCut: false, fileID: null },
 //   stderr: { text: '', bytes: 0, isCut: false, fileID: null },
-//   files: [{ fileID: 'fle_9c2e', path: 'out/charts/harvest.png' }], // NEW: the path
-//   pictures: ['fle_9c2e'], // NEW: the assistant sees these
+//   files: [{ fileID: 'fle_9c2e', path: 'out/charts/harvest.png' }],
+//   pictures: ['fle_9c2e'], // the assistant sees these
 // }
 
-code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
+files.send({ fileID: 'fle_9c2e', caption: 'The harvest so far' }); // the tool files_send
 
-// NEW. The Files page asks which files were sent to you, and marks them.
+// The Files page asks which files were sent to you, and marks them.
 await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent: ['fle_9c2e'] }
 ```
 
@@ -50,10 +46,10 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
 
 - **A picture is a file.** v1 has an input for a file and another for a picture. nixie keeps both in
   one place, so `fileID` names either.
-- **A forgotten file gets the same answer as an unknown one.** The assistant hears that the file
-  isn't open to it and may have been forgotten. The files service gives one answer for an unknown
-  file, a forgotten one and one that isn't the asker's. A short ID that names nothing nixie knows,
-  or something other than a file, gets a different answer before that. So a thread that guesses one
+- **A forgotten file gets the same answer as an unknown one.** The assistant hears that the ID "is
+  no ID nixie knows", as for every forgotten item. For a file that nixie still holds but that isn't
+  the asker's, it hears that the file isn't open to it and may have been forgotten. For an ID that
+  isn't a file's, it hears that the ID "is the ID of something else". So a thread that guesses an ID
   can learn that it exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation, and nixie
@@ -87,18 +83,17 @@ const codeRuns = code({
   clock,
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
-  notes: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
-  readSkill: skilling.readFolder, // NEW, from skills
-  pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
+  notes: { subjectType: 'notebook.note', read: notes.readText }, // from the notebook
+  readSkill: skilling.readFolder, // from skills
+  pages: { subjectType: 'web.page', read: web.readPageText }, // from web search and fetch
 });
 
-// NEW: code() returns { feature, isCodeFile }, where it returns the feature alone today
-createImages({ isCodeFile: codeRuns.isCodeFile, … });
+createImages({ isCodeFile: codeRuns.isCodeFile, … }); // NEW, from images
 
 // Who may ask
 'code.run': ['you', ...coders], // the conversation and tasks, when there is a code image
-'code.send-file': ['you', 'conversation', 'tasks'], // NEW: with or without a code image
-'code.read-sent': ['you'], // NEW
+'code.send-file': ['you', 'conversation', 'tasks'], // with or without a code image
+'code.read-sent': ['you'],
 'code.forget': ['you'],
 ```
 
@@ -126,7 +121,7 @@ The code feature declares one port for each kind of input and imports none of th
 them. The feature that owns the words decides whether this action may read them.
 
 ```ts
-// NEW, in the code module
+// In the code module
 interface CodeOptions {
   // …image, clock, threadID, onFailure
   readonly notes?: CodeTextPort; // 'not-allowed' without notebook.read
@@ -157,11 +152,11 @@ interface CodeSkill {
 }
 ```
 
-| Port        | Who may read, as its own feature decides                                                           | What the program gets                         |
-| ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `notes`     | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
-| `pages`     | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
-| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
+| Port        | Who may read, as its own feature decides                                                            | What the program gets                         |
+| ----------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `notes`     | an action for which `action.mayUse('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
+| `pages`     | the transcript that fetched the page, while the page is stored                                      | the stored text of the page, all parts joined |
+| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                       | every file of the skill, at its path          |
 
 - The app passes the subject type of a note and of a page beside the port. The assistant writes a
   short ID such as `nte_4f2k`, and nixie turns it into the full ID only when the input's field names
@@ -176,12 +171,12 @@ interface CodeSkill {
 
 ## Operations
 
-| Operation        | Tool         | Changes  | Refuses when                                                                                                           |
-| ---------------- | ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `code.run`       | `code_run`   | to build | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
-| `code.send-file` | `files_send` | to build | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
-| `code.read-sent` | none         | to build | never. A file that was not sent is left out of the answer                                                              |
-| `code.forget`    | none         | built    | no code run has the ID, or nothing of it is left                                                                       |
+| Operation        | Tool         | Refuses when                                                                                                           |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `code.run`       | `code_run`   | an input can't be read, the inputs pass 64 MiB, two code runs are under way, or the sandbox can't open or passes 120 s |
+| `code.send-file` | `files_send` | the file is damaged, gone, a kept stream or not the asker's to open, or the conversation has ended                     |
+| `code.read-sent` | none         | never. A file that was not sent is left out of the answer                                                              |
+| `code.forget`    | none         | no code run has the ID, or nothing of it is left                                                                       |
 
 `code.run` and `code.send-file` change data, can be undone and contact nobody. `code.read-sent` is a
 read. `code.forget` can't be undone.
@@ -231,9 +226,9 @@ const codeRunOutput = z.object({
 
 ### The card
 
-The card is built, with the program in a part that you open. It gains a line for each new input. It
-names the kind of input and its path, and never the title of a note. With no input files or no
-skills, the line says "none":
+The card has the program in a part that you open, and a line for each input. The line names the kind
+of input and its path, and never the title of a note. With no input files or no skills, the line
+says "none":
 
 ```text
 Run a python program in a sandbox with no network
@@ -250,10 +245,10 @@ Run a python program in a sandbox with no network
 
 ## What is stored
 
-| Event                 | In clear                                                   | Sealed  | References                                                                           |
-| --------------------- | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
-| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | nothing | `quotes` each file, note, page and skill it read                                     |
-| `code.file-sent`, NEW | the file's ID                                              | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
+| Event            | In clear                                              | Sealed  | References                                                                           |
+| ---------------- | ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `code.ran`       | `files`, the IDs of the files it wrote, and `streams` | nothing | `quotes` each file, note, page and skill it read                                     |
+| `code.file-sent` | the file's ID                                         | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
 
 The result of the action holds what the program printed, and `code.ran` keeps no copy of it. No page
 shows that event, so a copy there would stay after a forget of the action alone.
@@ -277,14 +272,13 @@ forget of the code run removes it, and the Files page can start that only when t
 file that the page lists. [Its row](./activity.md#a-row) can't, because the result that names the
 code run is gone.
 
-The tables `code_runs` and `code_outputs` hold IDs alone, apart from one new column.
+The tables `code_runs` and `code_outputs` hold IDs alone, apart from the column `is_stream`.
 
-**Kept streams.** `code.ran` gains the clear field `streams`, the IDs from `files` that are kept
-streams. `code_outputs` gains the column `is_stream`, which `code.send-file` reads to refuse one.
-Every `code.ran` and `code.run-imported` event holds the field, and it is empty for no kept stream.
-The import marks v1's kept streams too, and leaves them off the Files page. It passes
-`isListed: false` for each, which a live save takes today and an imported file doesn't (NEW, the
-files service's). It makes each one a copy of the files and notes that v1's record of the call
+**Kept streams.** `code.ran` has the clear field `streams`, the IDs from `files` that are kept
+streams. The column `is_stream` of `code_outputs` marks them, and `code.send-file` reads it to
+refuse one. Every `code.ran` and `code.run-imported` event holds the field, and it is empty when no
+stream was kept. The import marks v1's kept streams too, and leaves them off the Files page with
+`isListed: false`. It makes each one a copy of the files and notes that v1's record of the call
 names. It brings no page or stored image of v1, so there is nothing to forget there. The record
 names a skill by its name alone, so a forget of a skill leaves an imported stream. An imported code
 run with no kept stream has no link to what it read, so a forget of an input leaves what the program
@@ -293,14 +287,11 @@ stream has no such link either. The import counts those streams in its report, a
 `streamsWithoutInputs`.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
-Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
-file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so does
-the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
+Its subject is `code.send`, with `forget: 'plain'`. The table `code_sends` holds the event's ID and
+the file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so
+does the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
 mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
 v1's own record of the send.
-
-These need two migrations at the end of the feature's list, one for sent files and one for the new
-column, and share a new version of the projection.
 
 **The order of saving.** The Files page puts the last saved file first, so `code.run` saves its
 files from last to first, and the import does the same with v1's. The result keeps them in the order
@@ -334,17 +325,15 @@ For a file that v1 sent, v1's own record of that call keeps the caption too.
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                              |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                                |
-| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words     |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                                  |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                        |
-| The same request comes twice                      | The second gets the result of the first                                                                     |
-| The sandbox is slow to go after the program ended | The result waits for it, 60 s at most, and then comes. That wait is outside the 120 s of the call. To build |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build          |
-
-The last two are faults today: each loses the whole output of a program that did its work.
+| What happens                                      | What you and the assistant get                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                            |
+| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                              |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                    |
+| The same request comes twice                      | The second gets the result of the first                                                                 |
+| The sandbox is slow to go after the program ended | The result waits for it, 60 s at most, and then comes. That wait is outside the 120 s of the call       |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay                |
 
 ## What a script finds of the conversation
 
@@ -356,43 +345,11 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
-the import of v1's code runs. Scripts are built too. This page asks one thing of the core: the files
-service takes `isListed: false` for an imported file. The steps left:
+Everything on this page is built, except passing `isCodeFile` to [images](images.md).
 
-1. **The result and the sending.** Give both results the fields above. Stop sealing `stdout` and
-   `stderr` in `code.ran`. Make a kept stream a copy of each input too, and of the earlier code run
-   that wrote an input. Refuse to send a kept stream, record each sent file, add `code.read-sent`,
-   save files from last to first, fix the two faults above, let threads send files without a code
-   image, and return `isCodeFile` beside the feature. This waits for nothing, and images waits for
-   `isCodeFile`. The import's kept streams wait for `isListed` on an imported file.
-2. **Notes and skills.** Add `notes`, `readSkill` and the card's lines, once the notebook has
-   `readText` and skills has `readFolder`.
-3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
-
-Bring these v1 tests across, from `modules/connectors/src/code/`:
-
-- From `run-code-run.test.ts`:
-  - `it previews the first four image files and stores all five`
-  - `it copies each input file to the work folder and each skill to /skills`
-  - `it copies the current body of a note into the work folder as markdown`
-  - `it refuses a note file for a caller that does not hold notebook.read`
-  - `it refuses an unknown or forgotten note, before it creates a sandbox`
-  - `it refuses a skill that the calling task has not pinned, before it creates a sandbox`
-  - `it copies the stored text of a page of the session into the work folder`
-  - `it refuses a page that the session does not hold, before it creates a sandbox`
-  - `it returns a stream past 32 KiB as a file that counts toward neither files limit`
-- From `build-file-send-tool.test.ts`: `it refuses a kept stream of a code run`.
-- From `build-code-run-body-fields.test.ts`, the skills by name on the card.
-
-Write new tests for 4 tables beside a chart, for a forget of a note during and after a code run, for
-each of the two faults, for a sent file in a nixie with no code image, for the mark of a sent file
-before and after a forget, for a kept stream that the import brings, and for `isCodeFile` on a file
-that a code run wrote, an imported one and one that you uploaded.
-
-Write two more for a kept stream. In one, you forget a note that a code run printed past 32 KiB. In
-the other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and
-once after an import. Each time the kept stream goes, and a file that the later program wrote stays.
+The tests of the code feature cover notes and pages through ports of their own. Tests on the wired
+app show that a page that the asker may read reaches the program, and that a forgotten page or one
+of an earlier transcript is refused.
 
 Extend the `code` map of `bun verify` with these journeys:
 

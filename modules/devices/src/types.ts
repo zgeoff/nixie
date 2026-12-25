@@ -199,6 +199,9 @@ export interface DevicesOptions {
   // The transport that each tap's presence names, which is the one the web server's capability takes.
   readonly transport: string;
 
+  // How long one tap covers the widenings that follow it in the same browser. 10 when left out.
+  readonly passkeyWindowMinutes?: number;
+
   // Each runs in the write that ends a session.
   readonly onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
 
@@ -300,8 +303,8 @@ export type DeviceOperations = {
   readonly 'devices.set-auto-lock': ReturnType<typeof buildSetAutoLock>;
 };
 
-// recent takes a tap or the window that one opened, and fresh a tap alone.
-export type TapLevel = 'recent' | 'fresh';
+// recent takes a tap or the window that one opened, and every-time a tap alone.
+export type TapLevel = 'recent' | 'every-time';
 
 // What one tap is for. A tap asked for one purpose serves no other.
 export type TapPurpose =

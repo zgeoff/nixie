@@ -64,7 +64,7 @@ const signature = await kit.uses.vapid.sign(ref, bytes); // ES256, 64 raw bytes
 
 ```ts
 // The secrets module.
-interface PasswordRules {
+interface PasswordLimits {
   maxLength?: number; // 8 to 64. The password has 24 characters, or this many when fewer
   symbols?: boolean; // true
 }
@@ -73,7 +73,7 @@ interface PutSecret {
   // …existing fields: ref, label, sites, signIn. A key pair takes only label and shortID
   shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
-  make?: PasswordRules | 'key-pair';
+  make?: PasswordLimits | 'key-pair';
 }
 
 interface KeptSecret {
@@ -101,7 +101,7 @@ const secretsService = secrets.create({
   keyHolder: vault.keyHolder, // left out, no secret can be sealed
   // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
-    isSessionOpen: signedIn.isSessionOpen,
+    isSessionOpen: devices.isSessionOpen,
     sessionType: SESSION_SUBJECT_TYPE,
     returnURL: buildSignInReturnURL(origin), // null while nixie has no address
   },
@@ -305,16 +305,16 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ### What arrives in the middle
 
-| Arrives                | A request with a secret                                                                    | A reveal                         |
-| ---------------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
-| a forget               | of the secret: the request goes on                                                         | of the secret: refused as gone   |
-| a pause                | The kernel stops new attempts. One under way ends                                          | is your own action, so it runs   |
-| a crash or restart     | The send's own rules hold                                                                  | The value is lost. Press again   |
-| a restore              | A key you disconnected since the copy may be back. The page lists what the restore brought | nothing to restore               |
-| a silent service       | The request's own limit ends it                                                            | reaches nothing                  |
-| the same request twice | The kernel's keys decide                                                                   | says that nixie has no copy      |
-| an older store         | A single binding reads as a list of one, and a missing field as its usual value            | the same                         |
-| a rule that now denies | The pass refuses it                                                                        | The rules judge it as any action |
+| Arrives                | A request with a secret                                                          | A reveal                         |
+| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------- |
+| a forget               | of the secret: the request goes on                                               | of the secret: refused as gone   |
+| a pause                | The kernel stops new attempts. One under way ends                                | is your own action, so it runs   |
+| a crash or restart     | The send's own rules hold                                                        | The value is lost. Press again   |
+| a restore              | A key you disconnected since the copy may be back, until you disconnect it again | nothing to restore               |
+| a silent service       | The request's own limit ends it                                                  | reaches nothing                  |
+| the same request twice | The kernel's keys decide                                                         | says that nixie has no copy      |
+| an older store         | A single binding reads as a list of one, and a missing field as its usual value  | the same                         |
+| a rule that now denies | The pass refuses it                                                              | The rules judge it as any action |
 
 ## Contracts shared with other pieces
 
@@ -345,8 +345,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - **A provider that echoes a secret in a form nobody lists gets past the scrub.** You would see it
   in the activity, and change the secret.
 - **A page that is given a password or a card can pass it on** in a form nixie can't recognise.
-- **A restore can bring back a key that you disconnected after the last backup.** The page shows it
-  after the restore, and you disconnect it again.
+- **A restore can bring back a key that you disconnected after the last backup.** Disconnect it
+  again after the restore, because no page lists the keys that came back.
 
 ## Builder decides
 
@@ -357,7 +357,6 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ## Not built yet
 
-- No page shows what a restore brought back, such as a key that you had disconnected.
 - Nothing calls `importKept` yet. The [import from v1](../features/import-from-v1.md) needs it.
 - No feature opens web pages or drives a browser, so what the assistant opens or types there isn't
   scanned yet.

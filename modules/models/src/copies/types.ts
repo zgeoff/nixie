@@ -1,6 +1,7 @@
 import type { SentCopy } from '@heynixie/agent';
 
-export type CopiesKept = 'always' | { readonly untilMs: number } | null;
+// null until the user first says, so the deployment's setting counts.
+export type CopiesKept = 'always' | 'off' | { readonly untilMs: number } | null;
 
 export interface CopyRow {
   request_id: string;

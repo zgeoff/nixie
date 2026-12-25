@@ -88,7 +88,11 @@ try {
 
   const setReminder = async () => {
     const result = await inAct.run(true, () =>
-      started.nixie.you.act('reminders.set', { text: 'Water the ferns', dueAtMs: DUE_AT_MS }),
+      started.nixie.you.act('reminders.set', {
+        name: 'Ferns',
+        note: 'Water the ferns',
+        when: { at: DUE_AT_MS },
+      }),
     );
 
     invariant(result.kind === 'done', `the act ended ${result.kind}`);

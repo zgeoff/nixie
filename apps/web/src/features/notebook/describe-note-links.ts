@@ -1,25 +1,19 @@
 import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/modules/types.ts';
+import { PRIVATE_NOTE_NAME } from './constants.ts';
 
-// The notes that link to a note you forget, which lose only the link. One the assistant marked
-// private stays unnamed.
+// The notes that link to what you forget, which keep a link that reads as gone. A private note stays
+// unnamed. nixie lists none for a private note.
 export async function describeNoteLinks(
   subject: SubjectRef,
   read: ReadAct,
 ): Promise<ForgetDescription<'notebook'> | null> {
-  if (subject.type !== 'notebook.note') {
-    return null;
-  }
+  const linking = await read('notebook.list-linking', {
+    subject: { type: subject.type, id: subject.id },
+  });
 
-  const found = await read('notebook.read', { noteID: subject.id });
-
-  const linkedFrom =
-    found.kind === 'found' && found.note.state !== 'forgotten' ? found.note.linkedFrom : [];
-
-  const noteIDs = [...new Set(linkedFrom.map((link) => link.fromNoteID))];
-
-  const titles = await Promise.all(noteIDs.map((noteID) => readTitle(noteID, read)));
-
-  const items = titles.filter((title) => title !== null);
+  const items = linking.notes.map((note) =>
+    note.kind === 'private' ? PRIVATE_NOTE_NAME : note.title,
+  );
 
   if (items.length === 0) {
     return null;
@@ -27,22 +21,8 @@ export async function describeNoteLinks(
 
   const sentence =
     items.length === 1
-      ? '1 note links to it, and stays:'
-      : `${String(items.length)} notes link to it, and stay:`;
+      ? '1 note links to it. Its link stays, and reads as gone:'
+      : `${String(items.length)} notes link to it. Their links stay, and read as gone:`;
 
   return { lines: [{ sentence, items }] };
-}
-
-async function readTitle(noteID: string, read: ReadAct): Promise<string | null> {
-  const found = await read('notebook.read', { noteID });
-
-  if (found.kind !== 'found' || found.note.state === 'forgotten') {
-    return null;
-  }
-
-  if (found.note.isPrivate) {
-    return 'a private note';
-  }
-
-  return found.note.title === '' ? 'Untitled note' : found.note.title;
 }

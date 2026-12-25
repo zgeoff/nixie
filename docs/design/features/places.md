@@ -32,7 +32,7 @@ await assistant.act('places.propose-contact', { place: '+15550100007', name: 'Ro
 export function createPlaces(options: PlacesOptions) {
   const kit = defineFeature<PlacesTables>()({
     name: 'places',
-    subjects: { place: { shortIDPrefix: 'plc' } },
+    subjects: { place: { shortIDPrefix: 'plc', forget: 'widens' } }, // forgetting any place takes a tap, because it can lift a block
     migrations: PLACES_MIGRATIONS,
     uses: {}, // no network, no secret, no timer
   });
@@ -50,7 +50,6 @@ export function createPlaces(options: PlacesOptions) {
       'places.lift-block': kit.operation(buildLiftBlock(options)), // takes a passkey tap
     },
     projections: [kit.projection(placesProjection)],
-    forgetWidens: readIsBlockedEntry, // forgetting a blocked place lifts the block, so it takes a tap
   });
 
   return {
@@ -277,9 +276,9 @@ list is short.
   the kind, the name and who added it. You switch it between Known and Blocked, edit its name, or
   remove it. Your own rows say "Your own" and have no controls.
 - Switching a blocked place to Known, or removing it, runs `places.lift-block` and asks for a tap.
-- The page has no Forget. An entry is forgotten with `kernel.forget`, as any record is, which erases
-  the words as well. Forgetting a blocked place takes a tap, because nixie can reach the place
-  again.
+- The page has no Forget. An entry is forgotten with `kernel.forget`, which erases the words as
+  well. Forgetting any place takes a tap, because nixie can reach a blocked one again after it.
+  Taking a known place off the list, with `places.remove`, takes none.
 - While the assistant acts in a browser, an alert says so and the controls are off.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.
@@ -288,11 +287,10 @@ The module also names a place for other pages, such as the place "Sam" on the ac
 
 - v1 keeps a place in its directory and a block in one of two rules, `place-blocked` and
   `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
-  when the directory has no entry for it. The import of the rules leaves these two out, because
-  `deny-blocked` does their work. The history keeps their changes
-  [without the lists](import-from-v1.md), so those records hold no place that you later forget. The
-  old records of a place that has no entry here, such as one you removed, keep no words either,
-  because nothing could forget them.
+  when the directory has no entry for it. The agent that
+  [translates the rules](import-from-v1.md#your-rules) leaves these two out, because `deny-blocked`
+  does their work. The history keeps their old records as they are, so a place that you forget stays
+  named in them, and the report says so.
 - When one of the two rules stopped a call, the answer to it can name the places on the list, and it
   stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
   conversation does. The report says so.
@@ -303,8 +301,8 @@ The module also names a place for other pages, such as the place "Sam" on the ac
   them. The report counts what it left out. One of your own that a rule blocks comes in as blocked.
 - A blocked place that can't come in, such as a chat handle, stops the import. The report says which
   one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
-- The key needs nixie's own root key, so `StagedStore` gives an importer `fingerprint`, which makes
-  the digest that a live nixie makes.
+- The key needs nixie's own root key, so `StagedStore` is to give an importer `fingerprint` (NEW),
+  which makes the digest that a live nixie makes.
 
 ### When something comes in the middle
 
@@ -430,9 +428,9 @@ Port these v1 tests to prove it:
 
 The tests cover a block at each point of an action, an address in other capitals in the list and in
 a hand-written deny, and a proposal that only blocks, which still asks. Test too that nixie refuses
-your yes to a proposal, and a forget of a blocked place, without a tap. Test a block made while a
-proposal's card waits, and "Mark known" on a card while the assistant acts in a browser. Test a
-block of a site against a place of another kind in `hostKinds`.
+your yes to a proposal, and a forget of a place, without a tap. Test a block made while a proposal's
+card waits, and "Mark known" on a card while the assistant acts in a browser. Test a block of a site
+against a place of another kind in `hostKinds`.
 
 In `bun verify`, bring back the journeys of v1's places map: the page, the two levels, one mark that
 lets both a fetch and a browser open a site, and "Mark known" on a card. Add one that blocks a site

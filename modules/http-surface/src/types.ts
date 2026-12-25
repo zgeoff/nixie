@@ -477,7 +477,7 @@ export interface HTTPTransportOptions {
   // The operations to show the caller's client now.
   readonly listOffered: (caller: Caller) => Promise<readonly Listing[]>;
   readonly live: LiveFeeds;
-  readonly signedIn: SessionPort;
+  readonly signIn: SessionPort;
 
   // Left out by a distribution where no key goes with a tap.
   readonly tapKeys?: TapKeysPort;

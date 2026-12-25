@@ -71,9 +71,7 @@ export function holdConnection(
   // Asks for the lock itself, because the wait for it tells of it a moment later.
   const endIfClosed = () => {
     const close =
-      connection.staysWhenLocked === true
-        ? null
-        : ports.signedIn.findClose(opened.session.sessionID);
+      connection.staysWhenLocked === true ? null : ports.signIn.findClose(opened.session.sessionID);
 
     if (close !== null) {
       const end = close === 'ended' ? 'session-ended' : 'locked';

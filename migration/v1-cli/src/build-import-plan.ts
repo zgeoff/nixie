@@ -4,6 +4,7 @@ import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
+import { v1Devices } from '@heynixie/v1-devices';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -27,7 +28,8 @@ interface PlanState {
   homeZone: string;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
-  // What the task that the conversion creates next carries over, which the conversion build reads.
+  // What the task or the repeating reminder that the conversion sets next carries over, which the
+  // conversion build reads.
   carriedTask: CarriedTask;
 
   // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
@@ -87,9 +89,16 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         buildStarterRulesImporter(readActors),
         v1Conversation(),
         v1Loop(),
+        v1Devices(),
         v1Memory(),
         v1Notebook(),
-        v1Reminders(),
+        v1Reminders({
+          ownerZone: settings.ownerZone,
+          readNowMs: deps.clock.now,
+          carryAfterMs: (afterMs) => {
+            state.carriedTask = afterMs === null ? null : { afterMs, taskID: null };
+          },
+        }),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Spending(),
         v1Tasks({

@@ -326,7 +326,7 @@ export interface KernelContext {
   readonly refusedPlaces: RefusedPlaces;
 
   // The user's actor ID.
-  readonly you: string;
+  readonly yourActorID: string;
 
   // Hears each answer to a card the rules raised, or null when the distribution has nothing to tell.
   readonly onAnswered: WiredPort<[AnsweredAsk], void> | null;

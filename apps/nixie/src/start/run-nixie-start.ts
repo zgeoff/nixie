@@ -23,7 +23,6 @@ import {
 import type { SqliteStore } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { openHostCommands } from '../host/open-host-commands.ts';
-import { makePreviewWriter } from '../loop/make-preview-writer.ts';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
@@ -60,7 +59,7 @@ export async function runNixieStart(
       backupDir: settings.backup?.folder ?? null,
       dataPath: settings.dataPath,
       rootKeyPath: settings.rootKeyPath,
-      requestCopiesDir: settings.requestCopiesDir ?? null,
+      requestCopiesDir: settings.requestCopies?.folder ?? null,
       sources: [],
     });
 
@@ -245,7 +244,7 @@ async function openHost(
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
-    onUpdate: makePreviewWriter(live),
+    live,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({
@@ -253,7 +252,7 @@ async function openHost(
           settings.dataPath,
           settings.filesDir,
           settings.backup?.folder,
-          settings.requestCopiesDir,
+          settings.requestCopies?.folder,
         ].filter((path) => path !== null && path !== undefined),
         fullPercent: DISK_FULL_PERCENT,
       }),
@@ -274,9 +273,16 @@ async function openHost(
     ...(settings.filesDir === null
       ? {}
       : { fileStorage: createFolderStorage(openNodeFolder(settings.filesDir)) }),
-    ...(settings.requestCopiesDir === undefined
+    ...(settings.requestCopies === undefined
       ? {}
-      : { requestCopyStorage: createFolderStorage(openNodeFolder(settings.requestCopiesDir)) }),
+      : {
+          requestCopies: {
+            storage: createFolderStorage(openNodeFolder(settings.requestCopies.folder)),
+            startsOn: settings.requestCopies.startsOn,
+            days: settings.requestCopies.days,
+            bytes: settings.requestCopies.bytes,
+          },
+        }),
   });
 
   if (hosted.kind === 'refused') {

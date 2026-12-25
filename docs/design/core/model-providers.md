@@ -38,7 +38,7 @@ under its own titles.
 | Has a model for the conversation, and one for tasks that falls back on it                                           | kept    | `it names an unset task role when the conversation's profile, which tasks then run on, sets no prices`                                                                  |
 | Has a cheaper model for the activity line, off until you pick one                                                   | kept    | The role `small`. Built in part: you can pick it, and nothing asks it yet                                                                                               |
 | Lists models a task may use, each with a description                                                                | kept    | `it reads the selectable models and the task run limits that the config sets into their typed shape`. Built in part: you can list them, and no task can name one        |
-| Hides a model that is marked to ask first                                                                           | changed | Built in part: the page shows the mark `asksFirst`, and nothing asks. The mark is to go, as [Not built yet](#not-built-yet) says                                        |
+| Hides a model that is marked to ask first                                                                           | dropped | The mark keeps every task off the model, so the import leaves it behind and names it in its report                                                                      |
 | Sets effort, up to `max`                                                                                            | kept    | Each model lists the efforts it takes                                                                                                                                   |
 | Sets the cache time and a pinned upstream provider for each model                                                   | kept    | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                  |
 | Turns tool search off for a pinned upstream                                                                         | kept    |                                                                                                                                                                         |
@@ -46,7 +46,7 @@ under its own titles.
 | Takes a model key on a page after a tap, shows its fingerprint alone, and uses a replaced key from the next request | kept    | `#readStoredFingerprint reads a new fingerprint once the key is replaced`, `it sends a replaced key with the next request, also from a step that read its model before` |
 | Renews a plan's sign-in, and shares one renewal                                                                     | kept    | The secrets service does it. `it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal`                                |
 | Fails a task after 3 tries when the sign-in has ended                                                               | changed | The task waits. You fix it once, and nothing has to start again                                                                                                         |
-| Warns before a key's last day                                                                                       | kept    | You give the day with the key. `it reports nothing for a deployment that names no expiry`. Built in part: the page shows the day, and no notice warns you               |
+| Warns before a key's last day                                                                                       | kept    | You give the day with the key. `it reports nothing for a deployment that names no expiry`. The assistant hears of it three days ahead, and tells you                    |
 | Refuses to start when a model for tasks has no price                                                                | changed | Only a dollar limit is refused, so a model at home can do tasks                                                                                                         |
 | Prices long prompts by length, and reasoning once                                                                   | kept    | `it counts the cache reads and cache writes toward the prompt length that picks the rates`                                                                              |
 | Prices cache writes by their lifetime                                                                               | kept    | `it prices the 1-hour cache writes of a mixed call at the 1-hour price and the rest at the 5-minute price`                                                              |
@@ -129,7 +129,7 @@ await act('models.choose', {
   conversation: { provider: 'chatgpt-plan', model: 'reed-5', effort: 'high' },
   small: { provider: 'openrouter', model: 'garden/moss-mini', effort: 'low' },
   taskModels: {
-    careful: { choice, about: 'Slow and thorough. For long research.', asksFirst: true },
+    careful: { choice, about: 'Slow and thorough. For long research.' },
   },
 });
 await act('models.choose', { task: null }); // back to the conversation's model
@@ -142,7 +142,7 @@ await act('models.read', {});
 //     conversation: { choice, waiting: null },
 //     task: { choice: null, waiting: null },
 //     small: null,
-//     taskModels: { careful: { choice, about, asksFirst, waiting: "OpenRouter isn't connected." } },
+//     taskModels: { careful: { choice, about, waiting: "OpenRouter isn't connected." } },
 //     issues: [] } // stored choices that nixie can't read, so it ignores them
 ```
 
@@ -176,7 +176,7 @@ const chosen = await models.readModel(wired, { role: 'task', inTurn }); // inTur
 await models.readModel(wired, { role: 'small' }); // → null while it is off
 await models.readModel(wired, { taskModel: 'careful' });
 await models.hasPrices(wired, { taskModel: 'careful' }); // null in its place asks about the task role
-await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst: true, isPriced: true }]
+await models.listTaskModels(wired); // → [{ name: 'careful', about, isPriced: true }]
 ```
 
 ```ts
@@ -207,8 +207,6 @@ type WaitReason =
 // Wired to the agent's onRequestPriced, in the write that ends the request.
 models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedSeq, error: FailureKind | null }
 await models.findPrice(wired, { provider: end.provider, model: end.model }, end.usage);
-
-models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
 ```
 
 ### What is stored
@@ -243,10 +241,11 @@ the morning you press "Connect", open the address and type the code. The turn go
 transcript, and no try was counted.
 
 **The same model name at two providers.** You run `fern-4` on a plan, and switch the conversation to
-`fern-4` with a key. The provider differs, so the next turn opens a new transcript with a summary,
-and the old one isn't sent to a company that never saw it. A turn under way keeps the plan. When
-that turn has to wait and goes on with the key, the new provider gets the calls and results of that
-turn, so the model knows what it already did.
+`fern-4` with a key. The provider differs, so the next turn opens a new transcript. The new provider
+gets the last summary, when there is one, and as many of the recent messages as fit, word for word,
+as in v1. It gets none of the calls and results of earlier turns. A turn under way keeps the plan.
+When that turn has to wait and goes on with the key, the new provider gets the calls and results of
+that turn, so the model knows what it already did.
 
 ## Constraints
 
@@ -314,13 +313,9 @@ turn, so the model knows what it already did.
   conversation.
 - The wait ends when the provider is connected or the choice changes. The agent looks at once when
   either happens, and every minute besides. `buildAgentModel()` lists the subject types of both in
-  the agent's `wakesOn`, with `secrets.secret`. The distribution adds `rules.rule` through
-  `alsoWakesOn`.
-- `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
-  tells of a sign-in that ended.
-- `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
-  within 14 days of its last day. `nextAtMs` is the next time a last day comes that near. Past its
-  last day, a key is still tried.
+  the agent's `wakesOn`, with `secrets.secret`, which tells of a sign-in that ended. The
+  distribution adds `rules.rule` through `alsoWakesOn`.
+- Past its last day, a key is still tried.
 - A role `small` that waits gives no answer, and nothing else waits for it.
 
 ### When a request fails
@@ -397,8 +392,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
-- Each entry of v1's list of selectable models becomes a task model under its name, and so does a
-  profile that nothing in v1 names. Both are marked `asksFirst`.
+- Each entry of v1's list of selectable models becomes a task model under its name. An entry that v1
+  marked to ask stays behind, and so does a profile that nothing in v1 names. The report names each.
 - A stored choice of a model that neither the provider nor you list stays, and waits with
   `model-gone`. The import types in a model that the provider doesn't list, with v1's window and
   prices, through [`models.set-model`](../features/models.md#a-model-that-isnt-on-the-list-new).
@@ -426,7 +421,6 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md) | models and every adapter                     |
 | `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel            | the agent, with the chosen model's `reaches` |
 | a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md) | models                                       |
-| the shape of `readWaiting`                                            | models                | nothing yet                                  |
 
 ## Designer's calls and assumptions
 
@@ -466,17 +460,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Not built yet
 
-- **A model that you type in.** `models.set-model` doesn't exist, so you can't pick a model newer
-  than the release. The import reports a stored choice of a model that the provider doesn't list,
-  and you choose again. [Models](../features/models.md) is to add the operation.
-- **A task on a model you name.** The page shows the task models that exist and can't add one, and
-  no task can choose one. [Tasks](../features/tasks.md) is to let a task choose one.
-- **The end of `asksFirst`.** The mark is stored and shown, and never asks you anything. It is to
-  go. The import is then to leave behind an entry that v1 marked to ask and a profile that nothing
-  in v1 named, and name each in its report.
+- **A task on a model you name.** You can name one on the page, and no task can choose it.
+  [Tasks](../features/tasks.md) is to let a task choose one.
 - **The small role in use.** No feature asks the small model.
-- **The end of the read in `readWaiting`.** Nothing calls `readWaiting.read`, and no design needs
-  it, so it is to go. Its `wakesOn` stays, because `buildAgentModel` uses it to tell a waiting turn
-  of a new key at once. A key's last day shows on the page. A sign-in that ended shows there and in
-  the thread that waits.
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.

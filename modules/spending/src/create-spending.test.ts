@@ -487,7 +487,7 @@ test('it goes on while it misses a charge, says so, and reads it again at a rest
     after: { issues: after.issues, day: after.tools[0]?.used.day },
   }).toStrictEqual({
     room: { kind: 'room' },
-    issues: [expect.stringContaining('may have used more')],
+    issues: [expect.stringContaining("can't read every charge")],
     after: { issues: [], day: 4 },
   });
 });
@@ -753,6 +753,7 @@ test.each([
   ['that a restart cut', { usage: null, cutBy: 'restart' }, 1],
   ['whose model has no price', { model: 'moss' }, 1],
   ['that the provider refused', { usage: null, isFree: true, error: 'auth' }, 0],
+  ['that the provider refused with a use reported', { model: 'moss', isFree: true }, 0],
 ] as const)('it counts a request %s', async (_name, end, unpriced) => {
   const ctx = await setupTest();
 

@@ -2,7 +2,7 @@ import type { Migration } from '@heynixie/kernel';
 import { sql } from 'kysely';
 
 // One row per reminder, rebuilt from the reminders events. The table holds IDs, times and state
-// only: the text and the receipt stay in their sealed events, named by event ID.
+// only: the words and the time stay in their sealed event, named by event ID.
 export const REMINDER_MIGRATIONS: readonly Migration[] = [
   {
     name: 'create-items',
@@ -24,6 +24,24 @@ export const REMINDER_MIGRATIONS: readonly Migration[] = [
       );
 
       await sql`CREATE INDEX reminders_items_due ON reminders_items (due_at_ms)`.execute(db);
+    },
+  },
+  {
+    name: 'create-items-with-repeats',
+    up: async (db) => {
+      await sql`DROP TABLE reminders_items`.execute(db);
+
+      await sql`CREATE TABLE reminders_items (
+        reminder_id TEXT PRIMARY KEY,
+        content_event_id TEXT NOT NULL,
+        repeats INTEGER NOT NULL CHECK (repeats IN (0, 1)),
+        state TEXT NOT NULL CHECK (state IN ('scheduled', 'delivered', 'cancelled')),
+        created_at_ms INTEGER NOT NULL,
+        set_seq INTEGER NOT NULL,
+        delivered_at_ms INTEGER,
+        recent_ms TEXT NOT NULL) STRICT`.execute(db);
+
+      await sql`CREATE INDEX reminders_items_set ON reminders_items (set_seq)`.execute(db);
     },
   },
 ];

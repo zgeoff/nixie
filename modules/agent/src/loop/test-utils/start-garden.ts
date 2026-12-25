@@ -8,7 +8,7 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { CallQuery } from '../reads/types.ts';
+import type { ToolUseQuery } from '../reads/types.ts';
 import { createAgentService } from '../service/create-agent-service.ts';
 import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -182,6 +182,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
         return Promise.resolve();
       },
+      ...(options.loop === undefined ? {} : { loop: options.loop }),
       ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       openSurfaces: () =>
         buildGardenSurface({
@@ -369,8 +370,8 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
 
     // The reads that a distribution hands to other features.
-    readCalls: (query: CallQuery) =>
-      testHost.read(parts.feature, (tx) => parts.running.readCalls(tx.wired, query)),
+    readToolUses: (query: ToolUseQuery) =>
+      testHost.read(parts.feature, (tx) => parts.running.readToolUses(tx.wired, query)),
 
     // Words a message for the bed, for the user's page.
     wordForUser: (message: Message) =>

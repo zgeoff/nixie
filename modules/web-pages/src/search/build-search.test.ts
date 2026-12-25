@@ -155,8 +155,7 @@ test('it refuses when its allowance has no room, and says when it works again', 
   expect([found, ctx.requests]).toMatchObject([
     {
       refusal: { kind: 'no-room' },
-      sentence:
-        'Web search has stopped until 2 January, because of its allowance for the day. The Spending page says more.',
+      sentence: 'budget reached: web.search-day. Resets at midnight.',
     },
     [],
   ]);

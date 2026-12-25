@@ -76,7 +76,7 @@ export function createOperationProcedures(
 
       invariant(found?.kind !== 'diverged', 'a lookup that compares no input came back diverged');
 
-      const close = await readClose(ports.signedIn, session, () => false);
+      const close = await readClose(ports.signIn, session, () => false);
 
       if (close === 'locked') {
         throw options.errors.SESSION_LOCKED();

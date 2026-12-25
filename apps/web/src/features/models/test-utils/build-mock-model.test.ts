@@ -13,6 +13,5 @@ test('it builds a listed model, with what you override', () => {
     canPinUpstream: false,
     canLoadTools: false,
     isYours: true,
-    isListed: true,
   });
 });

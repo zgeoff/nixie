@@ -30,7 +30,8 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { HOST_ACTIONS } from '../host/constants.ts';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
+import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -42,6 +43,7 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -84,7 +86,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -275,6 +277,14 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
+  logUnusedPrompts(nixie.built.log, nixie.built.assistant.instructions.readUnusedPrompts());
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;
@@ -283,7 +293,7 @@ async function startNixie(
 
   try {
     // A feature can send to the conversation from here on, before you first write in it.
-    await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,
@@ -346,7 +356,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>

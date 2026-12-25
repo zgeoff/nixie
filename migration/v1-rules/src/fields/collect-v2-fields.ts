@@ -2,6 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import type { ConversionContext } from '../types.ts';
 import { V1_TOOL_NAMES } from '../v1-tools/v1-tool-names.ts';
 import type { V1ToolNames } from '../v1-tools/v1-tool-names.ts';
+import { collectAllowedToo } from './collect-allowed-too.ts';
 import { collectHeldToo } from './collect-held-too.ts';
 import { collectImportedTasks } from './collect-imported-tasks.ts';
 import { collectMergedTools } from './collect-merged-tools.ts';
@@ -11,7 +12,6 @@ import { isGlobMatch } from './is-glob-match.ts';
 import { pickConditionalHold } from './pick-conditional-hold.ts';
 import { pickContexts } from './pick-contexts.ts';
 import { pickDestinations } from './pick-destinations.ts';
-import { pickHeldPlaces } from './pick-held-places.ts';
 import type { FieldsReading, FieldsRole } from './types.ts';
 
 export interface FieldsRead {
@@ -177,7 +177,6 @@ export function collectV2Fields(
     }
 
     const kept = name === 'destinations' ? pickDestinations(v1[name], role) : null;
-    const held = name === 'destinations' && role === 'hold' ? pickHeldPlaces(v1[name]) : null;
 
     if (kept !== null) {
       fields['impact'] = { destinations: 'none' };
@@ -186,18 +185,6 @@ export function collectV2Fields(
       attention.push(
         "v1's @task places become no place outside nixie, so the rule allows less than v1 did",
       );
-    } else if (held !== null) {
-      fields['impact'] = { destinations: held };
-      isHeld = true;
-      isBroadened = true;
-
-      attention.push('in v2 a site in a rule holds the site itself and each of its subdomains');
-
-      if (operations === null) {
-        attention.push(
-          "a tool of a connected server is held only when the server is on that site, and no longer when a call's input names the site",
-        );
-      }
     } else if (role === 'grant') {
       return { kind: 'unrepresentable', reason: `it reads ${name}, ${NOT_PORTED}` };
     } else {
@@ -356,7 +343,21 @@ function collectTools(
 
   if (reading.role === 'grant') {
     attention.push(...[...asked, ...dropped].map((reason) => `left out ${reason}`));
-  } else {
+  }
+
+  if (reading.isAllow) {
+    const allowedToo = collectAllowedToo(operations, reading.context.effects);
+
+    operations.push(...allowedToo);
+
+    attention.push(
+      ...(allowedToo.length === 0
+        ? []
+        : [`v2 needs ${allowedToo.join(' and ')} named for that, so the rule allows it too`]),
+    );
+  }
+
+  if (reading.role === 'hold') {
     const heldToo = collectHeldToo(operations, effectsOnly, reading.context.effects);
 
     operations.push(...heldToo.operations);
@@ -563,10 +564,14 @@ function describeAsked(names: readonly string[], reading: FieldsReading): readon
     .map(([operation, reason]) => `${operation}: ${reason}`);
 }
 
+// A hold meets a call on any of its effects, so it takes only the operation's own name where the
+// operation declares it: another effect would hold the calls of other operations too.
 function pickEffects(operation: string, reading: FieldsReading): readonly string[] {
   const declared = reading.context.effects.get(operation) ?? [];
 
-  return declared.length === 0 ? [operation] : declared;
+  return declared.length === 0 || (reading.role === 'hold' && declared.includes(operation))
+    ? [operation]
+    : declared;
 }
 
 // The installed operations, other than the named ones, whose every effect the list holds: an allow

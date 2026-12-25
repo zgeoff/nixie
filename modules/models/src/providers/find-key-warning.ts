@@ -1,5 +1,6 @@
 import type { ProviderState } from '../types.ts';
-import { pickLastDay } from './pick-last-day.ts';
+
+const DAY_MS = 86_400_000;
 
 interface WarningFacts {
   readonly name: string;
@@ -8,20 +9,21 @@ interface WarningFacts {
   readonly warnDays: number;
 }
 
-// What the page and the assistant say of a key that ends soon, or null while its last day is far off.
-// A key that ended or was refused has a notice of its own.
+// What the assistant hears of a key that ends soon, or null while its last day is far off.
+// A key that ended or was refused stops the turn, which says so itself.
 export function findKeyWarning(facts: WarningFacts, nowMs: number): string | null {
   if (facts.lastDay === null || facts.state !== 'connected') {
     return null;
   }
 
-  const found = pickLastDay(facts.lastDay, facts.warnDays, nowMs);
+  // The key works through its last day, in UTC.
+  const startMs = Date.parse(`${facts.lastDay}T00:00:00Z`);
 
-  if (nowMs < found.warnsAtMs) {
+  if (nowMs < startMs - facts.warnDays * DAY_MS) {
     return null;
   }
 
-  return found.isPast
+  return nowMs >= startMs + DAY_MS
     ? `The key of ${facts.name} was due to end on ${facts.lastDay}. Connect a new one.`
     : `The key of ${facts.name} works until ${facts.lastDay}. Connect a new one before then.`;
 }

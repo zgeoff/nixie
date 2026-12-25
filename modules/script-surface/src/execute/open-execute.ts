@@ -56,7 +56,7 @@ export function openExecute(parts: ExecuteParts): OpenedSurface {
           };
         },
         use: useTool,
-        findOperation: (name) => findOwn(step, name),
+        findOperationName: (name) => findOwn(step, name),
       };
     },
   };

@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { PasswordRules } from '../types.ts';
+import type { PasswordLimits } from '../types.ts';
 
 // No characters that look alike in print, such as l and 1.
 const LOWER = 'abcdefghijkmnopqrstuvwxyz';
@@ -13,7 +13,7 @@ const LONGEST = 64;
 
 // Makes a password within the site's limits, with at least one character of each group they allow.
 // Each character is drawn without bias from the system's random source.
-export function createPassword(limits: PasswordRules): string {
+export function createPassword(limits: PasswordLimits): string {
   const maxLength = limits.maxLength ?? USUAL_LENGTH;
 
   if (!Number.isInteger(maxLength) || maxLength < SHORTEST || maxLength > LONGEST) {

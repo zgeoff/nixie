@@ -7,7 +7,7 @@ reads the same record when you ask it what happened.
 The working line says what the assistant is doing now. It's one short phrase beside the spinner,
 such as "Sorting the seed list by colour…", which a small model writes while a long turn goes on.
 
-The page is built. The working line is not.
+The page and the working line are built.
 
 ## The whole feature in code
 
@@ -20,12 +20,17 @@ await nixie.act('kernel.result', { actionID }); // its input and result, once yo
 await nixie.act('kernel.result', { actionID, showPrivate: true }); // private words, noted
 ```
 
-The working line is a small feature that a distribution can leave out. All of it is new:
+The working line is a small feature that a distribution can leave out:
 
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
   const asks = agent.asks.use();
-  const kit = defineFeature()({ name: 'workingline', uses: { asks } });
+  const kit = defineFeature()({
+    name: 'workingline',
+    subjects: {},
+    migrations: [],
+    uses: { asks },
+  });
   const turns = createOpenTurns(options); // in memory: the open turns, each with its line
 
   const write = {
@@ -109,9 +114,9 @@ Everything else stays as in v1. These behaviours are easy to miss:
 // The distribution
 const workingLine = createWorkingLine({
   clock,
-  readCalls: agent.readCalls,
+  readToolUses: agent.readToolUses,
   readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
-  readPersona: instructing.readPersona, // NEW, the instructions feature's
+  readPersona: instructing.readPersona, // the instructions feature's
   watchers: live.watchers,
   writeLine: live.previewsFor('workingline'),
 });
@@ -136,8 +141,13 @@ No rule or grant names the working line, because nobody calls it.
   back. The code module reads the code run from the action's result, and its `describeForget` gives
   `code.forget` as the action to run. Each module reads the result by itself, through
   `describeForget(subject, read)`, which is built. No module owns the actions, so the page takes the
-  `forget` that the code module gives for one. Today the web client asks only the owner of a
-  subject, or of what it was made with, so taking it for an action is NEW.
+  `forget` that the code module gives for one.
+- While the result of a code run is private and closed, the forget takes the action alone. The
+  confirmation says "The result of this run is private, so nixie forgets only its record of the run.
+  Any file the run wrote stays, and so does the full copy of a long output. To take those too,
+  choose Keep, press Show private, and then forget it." Once you open the result, the forget takes
+  the whole code run. When a module reads that result, the page gives the module the words you
+  opened, so nixie notes one opening.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
@@ -176,14 +186,15 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ### The working line
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
-  result. `readCalls` has already taken out known secrets and private words, so cut after it. A call
-  that still runs shows its name alone, because nixie learns whether it is private only when it
-  ends.
+  result. `readToolUses` has already taken out known secrets and private words, so cut after it. A
+  call that still runs shows its name alone, because nixie learns whether it is private only when it
+  ends. A call that ended with no result, such as a refused one, shows its name and how it ended.
+  nixie doesn't mark such a call as private, and it may have held private words.
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
-- `readCalls` reads every record of the thread, so nixie calls it once to learn when the turn began,
-  and once for each request.
+- `readToolUses` reads every record of the thread, so nixie calls it once to learn when the turn
+  began, and once for each request.
 - A card is open for the thread when the cause of a waiting question names the thread.
 - The turn is quiet when `tx.readLastForgetSeq()` is past the turn's `startedSeq`. The hourly expiry
   of results isn't a forget.
@@ -220,15 +231,8 @@ The instructions to the model:
 
 ## How it's built
 
-The list, its rows and their contents, private words, and the "What keeps failing" page with its
-notice are built. So are what is on screen, the ask and the read of a turn's calls. The conversation
-already says that it is on screen, and a task's page does so with [tasks](./tasks.md). These steps
-are left:
-
-1. Add the forget to an action's contents in the conversation.
-2. Build the `working-line` package, wire it, and draw the line in the conversation. The
-   [tasks](./tasks.md) feature draws it on a task's page.
-3. Write the `bun verify` map for activity, which has none.
+Everything is built except the working line on a task's page. The [tasks](./tasks.md) feature draws
+that line, and tells nixie when a task's page is on screen.
 
 These v1 tests say what must still hold:
 

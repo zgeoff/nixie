@@ -24,10 +24,10 @@ function setupTest() {
           alwaysAsk: [],
           neverAsk: [],
           neverStanding: [],
-          neverNamed: [],
+          leftOutOfOfferedRules: [],
           tapLevels: {},
           isPresent: (presence, level) =>
-            presence.evidence === 'fresh' || presence.evidence === level,
+            presence.evidence === 'every-time' || presence.evidence === level,
           latestWordWins: true,
           questionLimitMs: 60_000,
           ...overrides,
@@ -56,11 +56,11 @@ test('it allows your own action that widens nothing, without asking the rules', 
 
 test.each([
   ['allows with a recent tap', 'recent', {}, 'allow'],
-  ['allows with a fresh tap', 'fresh', {}, 'allow'],
+  ['allows with a fresh tap', 'every-time', {}, 'allow'],
   [
-    'refuses with a recent tap when its level is fresh',
+    'refuses with a recent tap when its level is every-time',
     'recent',
-    { 'notebook.write': 'fresh' },
+    { 'notebook.write': 'every-time' },
     'deny',
   ],
   ['allows with no tap when its level is none', null, { 'notebook.write': 'none' }, 'allow'],
@@ -114,10 +114,10 @@ test('it refuses your untapped press of an answer by the tap of the action it le
     answers: { operation: 'wallet.pay', effects: ['vault.open-locked'] },
   });
 
-  expect(ctx.pick({ input }, { tapLevels: { 'vault.open-locked': 'fresh' } })).toStrictEqual({
+  expect(ctx.pick({ input }, { tapLevels: { 'vault.open-locked': 'every-time' } })).toStrictEqual({
     kind: 'deny',
     canRetry: true,
-    reason: { text: 'it needs a fresh passkey tap', credits: [], detail: { level: 'fresh' } },
+    reason: { text: 'it needs a fresh passkey tap', credits: [], detail: { level: 'every-time' } },
   });
 });
 
@@ -140,7 +140,7 @@ test.each(['reject', 'later', 'happened', 'drop'])(
       },
     });
 
-    expect(ctx.pick({ input }, { tapLevels: { 'kernel.answer': 'fresh' } })).toStrictEqual({
+    expect(ctx.pick({ input }, { tapLevels: { 'kernel.answer': 'every-time' } })).toStrictEqual({
       kind: 'allow',
       reason: { text: 'you acted', credits: [] },
     });
@@ -441,6 +441,27 @@ test.each([
   });
 
   expect(ctx.pick({ input }).kind).toBe(kind);
+});
+
+test.each([
+  ['takes the approval of an actor listed for it as a recent tap', 'recent', 'host', 'allow'],
+  ['never takes the approval of a listed actor as a fresh tap', 'every-time', 'host', 'deny'],
+  ['takes no recent tap from an actor that is not listed', 'recent', 'partner', 'deny'],
+] as const)('it %s', (_title, level, answererID, kind) => {
+  const ctx = setupTest();
+
+  const input = buildMockPolicyInput({
+    operation: 'desk.unlock',
+    effects: ['desk.unlock'],
+    check: { ...buildMockAnswerCheck({ id: answererID, label: answererID }), presence: null },
+  });
+
+  const ruling = ctx.pick(
+    { input },
+    { tapLevels: { 'desk.unlock': level }, recentWithoutTap: ['host'] },
+  );
+
+  expect(ruling.kind).toBe(kind);
 });
 
 test.each([

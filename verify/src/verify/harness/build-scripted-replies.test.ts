@@ -9,6 +9,28 @@ test('it queues a plain reply alone', () => {
   ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
 });
 
+test('it holds the reply, and answers a request for the working line with the line', () => {
+  const replies = buildScriptedReplies(
+    { text: 'The heron left at dawn.', holdSeconds: 40, workingLine: 'Watching the pond…' },
+    { nowMs: () => 0 },
+  );
+
+  const isLine = replies[1]?.when;
+
+  expect({
+    replies,
+    line: isLine?.({ system: 'Write one short status phrase for a spinner.' }),
+    turn: isLine?.({ system: 'You are nixie.' }),
+  }).toStrictEqual({
+    replies: [
+      { text: 'The heron left at dawn.', holdMs: 40_000 },
+      { text: 'Watching the pond…', when: expect.any(Function) },
+    ],
+    line: true,
+    turn: false,
+  });
+});
+
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
   const replies = buildScriptedReplies(
     { text: 'I will keep that.', memory: 'The user keeps bees.' },
@@ -47,7 +69,10 @@ test('it sets a reminder due that many minutes after the call', () => {
   let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
 
   const replies = buildScriptedReplies(
-    { text: 'The reminder is set.', reminder: { text: 'Check the bees', inMinutes: 90 } },
+    {
+      text: 'The reminder is set.',
+      reminder: { name: 'Bees', note: 'Check the bees', inMinutes: 90 },
+    },
     { nowMs: () => nowMs },
   );
 
@@ -56,7 +81,7 @@ test('it sets a reminder due that many minutes after the call', () => {
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
       name: 'reminders_set',
-      input: { text: 'Check the bees', dueAt: '2026-03-04T13:30:00.000Z' },
+      input: { name: 'Bees', note: 'Check the bees', when: { at: '2026-03-04T13:30:00.000Z' } },
     },
     'The reminder is set.',
   ]);
@@ -94,6 +119,21 @@ test('it queues the mandate call with its condition and note before the reply', 
       },
     },
     { text: 'The mandate waits for you.' },
+  ]);
+});
+
+test('it queues the call that proposes a lasting rule before the reply', () => {
+  const rule = { name: 'forget notes', ruling: 'allow' as const, effects: ['notebook.forget'] };
+
+  const replies = buildScriptedReplies(
+    { text: 'The rule waits for you.', ruleWrite: rule },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rules_change', limit: 1 } } },
+    { toolUse: { name: 'rules_change', input: { kind: 'write', body: rule } } },
+    { text: 'The rule waits for you.' },
   ]);
 });
 
@@ -143,6 +183,20 @@ test("it queues the task start and the reply for the conversation, and the task'
   ]);
 });
 
+test("it keeps the task's reply from a request for the working line", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I started the tide tables.',
+      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const line = { system: 'Write one short status phrase for a spinner.' };
+
+  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
+});
+
 test.each([
   { name: 'different titles', privateTitle: 'Winter diary' },
   { name: 'the same title', privateTitle: 'Boiler notes' },
@@ -173,7 +227,7 @@ test.each([
     name: 'notebook_link',
     input: {
       fromNoteID: 'nte_b2',
-      to: { kind: 'note', noteID: 'nte_a1' },
+      to: 'nte_a1',
       type: 'cites',
       reason: 'the private note rests on it',
     },
@@ -208,7 +262,7 @@ test('it retires the one note, and forgets the other at the version it read', ()
   );
 
   const body = buildScriptedBody([
-    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"note":{"version":3}}' },
+    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"version":3}' },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
@@ -218,6 +272,99 @@ test('it retires the one note, and forgets the other at the version it read', ()
     { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
+  ]);
+});
+
+test('it calls each named tool before the reply, and searches for each first', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The note is a checklist now.',
+      toolCalls: {
+        calls: [
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_edit', limit: 1 } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+    'The note is a checklist now.',
+  ]);
+});
+
+test('it proposes the words for the end of a part, against the version it read', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The change waits for you.',
+      promptAppend: {
+        prompt: 'session',
+        part: 'conversation',
+        text: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'instructions_read', limit: 1 } },
+    { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'tool_search', input: { query: 'instructions_edit', limit: 1 } },
+    {
+      name: 'instructions_edit',
+      input: {
+        prompt: 'session',
+        part: 'conversation',
+        version: null,
+        append: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    'The change waits for you.',
+  ]);
+});
+
+test('it gives the task it creates the only tools it may use, and keeps it open', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The offer waits for you.',
+      task: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        reply: 'Tidied.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+    {
+      name: 'tasks_create',
+      input: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    'The offer waits for you.',
+    'Tidied.',
   ]);
 });
 
@@ -234,6 +381,47 @@ test('it reads each skill before the reply', () => {
   ]);
 });
 
+test('it writes a skill, edits another at the version it read, and retires a third', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'All three are changed.',
+      skillWrite: { name: 'tides', description: 'Reads the table.', text: 'High at noon.' },
+      skillEdit: { name: 'birds', find: 'gulls', replace: 'terns' },
+      skillRetire: 'boats',
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'skills_read', input: { name: 'birds' }, result: '{"version":"v-7"}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'skills_write', limit: 1 } },
+    {
+      name: 'skills_write',
+      input: {
+        name: 'tides',
+        files: [
+          {
+            path: 'SKILL.md',
+            text: '---\nname: tides\ndescription: Reads the table.\n---\nHigh at noon.\n',
+          },
+        ],
+      },
+    },
+    { name: 'skills_read', input: { name: 'birds' } },
+    { name: 'tool_search', input: { query: 'skills_edit', limit: 1 } },
+    {
+      name: 'skills_edit',
+      input: { name: 'birds', version: 'v-7', changes: [{ find: 'gulls', replace: 'terns' }] },
+    },
+    { name: 'tool_search', input: { query: 'skills_retire', limit: 1 } },
+    { name: 'skills_retire', input: { name: 'boats' } },
+    'All three are changed.',
+  ]);
+});
+
 test('it runs a program, and sends the first file that the run wrote', () => {
   const replies = buildScriptedReplies(
     {
@@ -242,14 +430,20 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', file: 'fle_b2' }],
+        skills: ['charts'],
         send: true,
+        caption: 'The rows',
       },
     },
     { nowMs: () => 0 },
   );
 
   const body = buildScriptedBody([
-    { name: 'code_run', input: {}, result: '{"files":[{"file":"fle_a1"}]}' },
+    {
+      name: 'code_run',
+      input: {},
+      result: '{"files":[{"fileID":{"file":"fle_a1"},"path":"out/a.txt"}]}',
+    },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
@@ -260,10 +454,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', fileID: 'fle_b2' }],
+        skills: ['charts'],
       },
     },
     { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
-    { name: 'files_send', input: { fileID: 'fle_a1' } },
+    { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
     'Here is the chart.',
   ]);
 });
@@ -296,4 +491,19 @@ test.each([
   { name: 'offers no tool', tools: [], isTurn: false },
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
   expect(isConversationTurn({ tools: row.tools.map((name) => ({ name })) })).toBe(row.isTurn);
+});
+
+test('it asks for a backup, then reads how the backups are, once a search loaded each tool', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A copy is on its way.', backup: true },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'backups_stage', limit: 1 } },
+    { name: 'backups_stage', input: {} },
+    { name: 'tool_search', input: { query: 'backups_read', limit: 1 } },
+    { name: 'backups_read', input: {} },
+    'A copy is on its way.',
+  ]);
 });

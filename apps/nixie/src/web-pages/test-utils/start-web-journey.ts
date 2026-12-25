@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { createFakeCodeRuntime } from '@heynixie/code/test-utils';
 import { openNetwork } from '@heynixie/network';
 import { createPageReader } from '@heynixie/page-reader';
 import { readPageGuest } from '@heynixie/page-reader/test-utils';
+import type { SandboxRuntime } from '@heynixie/sandbox';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -25,10 +27,11 @@ type SiteAnswer = () => Response | Promise<Response>;
 // The names that lead to the test's own server, as a site of this machine may. Any other name finds an
 // address that nixie never connects to.
 const SITES = ['tides.test', 'quay.test'];
+const CODE_IMAGE = 'code:1';
 
 // The standard distribution on a model that answers from the script, with the real network, the real
 // program that reads pages in a process sandbox, a server for the test's sites, and a stand-in for the
-// search provider. It stops when the test ends.
+// search provider. Each code run prints the files it was given. It stops when the test ends.
 export async function startWebJourney(
   replies: readonly ScriptedReply[] = [],
   web: NixieWebSettings = pickWebSettings({}),
@@ -85,7 +88,11 @@ export async function startWebJourney(
 
   const store = await writeInstalledStore(folder);
 
-  const runtime = setupProcessSandboxes();
+  const programs = createFakeCodeRuntime((_program, files) => ({
+    stdout: [...files.values()].join('\n'),
+  }));
+
+  const runtime = buildJoinedRuntime(setupProcessSandboxes(), programs.runtime);
 
   const guestScript = await readPageGuest();
 
@@ -100,6 +107,7 @@ export async function startWebJourney(
       log: throwHookFailure,
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
       pages: { runtime, reader: createPageReader({ image: 'guest:1', guestScript }) },
+      code: { runtime, image: CODE_IMAGE },
     },
   });
 
@@ -142,6 +150,15 @@ export async function startWebJourney(
       pages.set(address, answer);
     },
     script: scripted.push,
+
+    // Forgets the item that a short ID names, such as pag_4k2p.
+    forget: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      invariant(subject !== null, `${shortID} names nothing`);
+
+      await act('kernel.forget', { subject });
+    },
     ask: (text: string) => act('conversation.post', { text }),
 
     // Waits until the model has read this many requests, and gives the last result in the last one.
@@ -154,6 +171,17 @@ export async function startWebJourney(
         invariant(last !== undefined, 'the model has read no result yet');
 
         return last;
+      }),
+
+    // Waits until the model has answered the turn of its first fetch, and gives the short ID of the page.
+    waitForPageID: () =>
+      waitFor(() => {
+        const read = JSON.stringify(scripted.requests[1]?.messages ?? []);
+        const pageID = /pag_\w+/u.exec(read)?.[0];
+
+        invariant(pageID !== undefined, 'the model has read no page yet');
+
+        return pageID;
       }),
 
     // Waits until the model has read a result with these words, and gives it.
@@ -178,5 +206,19 @@ export async function startWebJourney(
 
         return request.tools.map((tool) => tool.name);
       }),
+  };
+}
+
+// The one runtime of the host. A process sandbox runs no program of a code run, so the runtime of the
+// programs makes the sandboxes of the code image.
+function buildJoinedRuntime(pages: SandboxRuntime, programs: SandboxRuntime): SandboxRuntime {
+  return {
+    ...pages,
+    create: (id, spec, answer, forwards) =>
+      (spec.image === CODE_IMAGE ? programs : pages).create(id, spec, answer, forwards),
+    destroy: async (id) => {
+      await programs.destroy(id);
+      await pages.destroy(id);
+    },
   };
 }

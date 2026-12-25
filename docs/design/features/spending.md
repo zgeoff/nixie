@@ -234,6 +234,9 @@ model requests alone.
 | `spending.settings-changed` | which settings                                        | the values |
 | `spending.rate-read`        | the currency, its rate and the date                   |            |
 
+The subjects are `spending.charge`, `spending.request`, `spending.settings` and `spending.rate`.
+Each has `forget: 'never'`, because forgetting a charge or an allowance could give a tool more room.
+
 The allowances are kept with `settingsFor`. An allowance that you never set follows the app's list.
 
 The tables are `spending_charges`, by tool and key, `spending_requests`, one row for each date,

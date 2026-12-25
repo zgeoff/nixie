@@ -31,12 +31,9 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
-  MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
-  SUGGEST_RULES,
+  RULE_SETTINGS,
   WEB_TRANSPORT,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
@@ -61,11 +58,14 @@ export function buildNixieFeatures(
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors, readerTokenDigests.length > 0),
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
+    ...(parts.passkeyWindowMinutes === undefined
+      ? {}
+      : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -77,8 +77,8 @@ export function buildNixieFeatures(
 
   const vault: Vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });
@@ -87,7 +87,7 @@ export function buildNixieFeatures(
     alsoKnown: parts.mountedSecrets ?? new Set(),
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: origin === null ? null : buildSignInReturnURL(origin),
     },
@@ -108,15 +108,21 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    suggest: SUGGEST_RULES,
+    maxMandateHours: ruleSettings.maxMandateHours,
+    suggest: ruleSettings.suggest,
+    laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
-    consent: buildNixieConsent(actors, {
-      canTap: origin !== null,
-      isPresent: signedIn.isPresent,
-    }),
+
+    // A card about a push would otherwise send the next push.
+    waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
+    consent: buildNixieConsent(
+      actors,
+      { canTap: origin !== null, isPresent: devices.isPresent },
+      ruleSettings.lapseDays,
+    ),
     readZone,
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
@@ -128,16 +134,11 @@ export function buildNixieFeatures(
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
     allowances: PAID_TOOLS,
@@ -165,7 +166,12 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
-    readDeviceName: signedIn.readDeviceName,
+    pages: {
+      subjectType: 'web.page',
+      read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
+    },
+    readDeviceName: devices.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -187,6 +193,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   const health = createHealth({
@@ -211,7 +218,7 @@ export function buildNixieFeatures(
 
   return {
     ports,
-    signedIn,
+    devices,
     secretsService,
     vault,
     log,
@@ -234,7 +241,7 @@ export function buildNixieFeatures(
       ...assistant.features,
     ] as const,
     services: [
-      signedIn,
+      devices,
       ...own.services,
       searching,
       files,

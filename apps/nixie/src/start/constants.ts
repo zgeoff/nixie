@@ -1,5 +1,7 @@
+import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
+import type { RuleSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -53,6 +55,27 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
+  'rules.list',
+  'rules.list-standing',
+  'rules.end-mandate',
+  'kernel.questions',
+  'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
+  'spending.read',
+  'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
@@ -68,26 +91,28 @@ export const PAID_TOOLS = {
 // Where the rate of the second currency comes from until you name another site.
 export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
-// The longest a mandate the conversation proposes may last.
-export const MAX_MANDATE_HOURS = 24;
+// The settings of the rules and the approvals that a deployment leaves out.
+export const RULE_SETTINGS = {
+  suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
+  maxMandateHours: 24,
+  laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
+  lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
+} as const satisfies RuleSettings;
 
-// Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
-export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
+// The changes to what the assistant knows or may do, by the setting that says how long each waits for
+// your answer.
+export const LONG_QUESTIONS = {
+  skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+  ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
+  prompt: ['instructions.edit'],
+} as const satisfies Partial<
+  Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
+>;
 
-// How long a copy of a model request stays, and the room all of them may take.
-export const REQUEST_COPY_DAYS = 7;
-export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
+export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
-// A change to what the assistant knows or may do waits two weeks for your answer.
-export const LONG_QUESTION_OPERATIONS = [
-  'skills.write',
-  'skills.edit',
-  'skills.retire',
-  'skills.restore',
-  'rules.change',
-  'rules.grant',
-  'instructions.change',
-] as const satisfies readonly (keyof NixieOperations)[];
+// What asks whatever a rule says, beside what widens access. A feature that has such an effect adds it.
+export const ALWAYS_ASK: readonly Effect[] = [];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
@@ -97,12 +122,12 @@ export const WEB_TRANSPORT = 'http';
 // browser locks itself, each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
-  'devices.revoke-passkey': 'fresh',
-  'devices.set-auto-lock': 'fresh',
-  'vault.set-up-lock': 'fresh',
-  'vault.add-lock-copy': 'fresh',
-  'vault.replace-recovery-copy': 'fresh',
-  'secrets.reveal': 'fresh',
+  'devices.revoke-passkey': 'every-time',
+  'devices.set-auto-lock': 'every-time',
+  'vault.set-up-lock': 'every-time',
+  'vault.add-lock-copy': 'every-time',
+  'vault.replace-recovery-copy': 'every-time',
+  'secrets.reveal': 'every-time',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

@@ -10,6 +10,8 @@ import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sql
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -42,6 +44,7 @@ async function setupTest() {
 
   return {
     writeModel,
+    writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
     // the last message as you read it, or null for none or one that is gone
     readLast: async (journey: MemoryJourney) => {
@@ -401,7 +404,9 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 
   expect({
     states: [listedBefore, listedAfter].map((listed) =>
-      listed.kind === 'done' ? listed.value.map((note) => [note.title, note.state]) : null,
+      listed.kind === 'done'
+        ? listed.value.notes.map((note) => [note.title, note.isRetired])
+        : null,
     ),
     answered: answered.kind === 'done' ? answered.value.kind : answered.kind,
     conversation,
@@ -410,7 +415,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
     noticesInLast: (model.requests[5] ?? '').split(notice).length - 1,
     newest: ctx.readTexts(model.requests[5] ?? '{"messages":[]}'),
   }).toStrictEqual({
-    states: [[['Onion sets', 'active']], [['Onion sets', 'retired']]],
+    states: [[['Onion sets', false]], [['Onion sets', true]]],
     answered: 'answered',
     conversation: [
       'Note the onion sets, then retire it.',
@@ -448,16 +453,12 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
     () => ({ blocks: [{ type: 'text', text: 'It is retired.' }], stopReason: 'end_turn' }),
   ]);
 
+  note.id = await ctx.writeNote({ title: 'Leeks', body: 'Water them.' });
+
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
 
   const before = first.client(laptop.token);
-
-  const written = await before.act('notebook.write', { title: 'Leeks', body: 'Water them.' });
-
-  invariant(written.kind === 'done', `the note ended ${written.kind}`);
-
-  note.id = written.value.noteID;
 
   await before.act('rules.change', {
     kind: 'write',
@@ -505,7 +506,8 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
   expect({
     port: second.port,
     answered,
-    notes: listed.kind === 'done' ? listed.value.map((one) => [one.title, one.state]) : null,
+    notes:
+      listed.kind === 'done' ? listed.value.notes.map((one) => [one.noteID, one.isRetired]) : null,
   }).toStrictEqual({
     port: first.port,
     answered: {
@@ -521,7 +523,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
         },
       },
     },
-    notes: [['Leeks', 'retired']],
+    notes: [[note.id, true]],
   });
 });
 
@@ -703,8 +705,9 @@ test('it tells the model how long nixie was off while a reminder came due', asyn
   const laptop = await first.enrol('Laptop');
 
   await first.client(laptop.token).act('reminders.set', {
-    text: 'water the beans',
-    dueAtMs: ctx.clock.now() + 3_600_000,
+    name: 'Beans',
+    note: 'water the beans',
+    when: { at: ctx.clock.now() + 3_600_000 },
   });
 
   await first.stop();

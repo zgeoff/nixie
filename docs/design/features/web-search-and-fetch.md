@@ -94,8 +94,8 @@ export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag' }, // one fetched page, which you can forget
-      links: { shortIDPrefix: 'lnk' }, // the numbered links of one transcript
+      page: { shortIDPrefix: 'pag', forget: 'plain' }, // one fetched page, which you can forget
+      links: { shortIDPrefix: 'lnk', forget: 'plain' }, // the numbered links of one transcript
       search: { shortIDPrefix: 'sch', forget: 'never' }, // one search, for the day's count
     },
     migrations,
@@ -135,7 +135,7 @@ interface WebPorts {
   // or from another transcript.
   readPageText: WiredReadPort<
     [action: ActionOrigin, pageID: string],
-    { subject: SubjectRef; text: string; isPrivate: false } | null
+    { subject: SubjectRef; text: string } | null
   >;
 }
 ```
@@ -260,6 +260,7 @@ type FetchRefusal =
   part, so you never approve a call that can't work.
 - **Impact:** changes nothing, and names the hosts as destinations. The contacts are the https
   origin of each, and the http one too when the URL says `http`. Reading by page ID names no site.
+  `uses` is `[]`, and the price is 0.
 - **Outside text:** every output field except the numbers, the flags and the page ID, and every
   refusal's `reason` and `host`, is marked `field.outsideText()`.
 - **Send:** `repeatable`, `waitMs` 30 seconds, in a lane `pages` with one at a time. A slow page
@@ -316,9 +317,9 @@ interface SearchProvider {
 }
 ```
 
-- **Impact:** changes nothing, names the provider's host, and carries the price. `content` is `[]`,
-  so a rule can read the query. It lists `web.searched` in `recordsUse`, because the count is
-  written by a call that changes nothing.
+- **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
+  price. `content` is `[]`, so a rule can read the query. It lists `web.searched` in `recordsUse`,
+  because the count is written by a call that changes nothing.
 - **Refusals:** `check` refuses with no key, the day's searches used up or no room in the allowance.
   `record` refuses with `started-afresh` when the thread opened a new transcript during the search.
   The others are the provider's `rate-limited`, `refused`, `failed` and `no-answer`. The provider's
@@ -393,10 +394,7 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-The page reader, the fetch with its stored pages, the link IDs with `tagLinks`, the search with its
-key page, and `readPageText` are built. One step is left:
-
-1. Pass `readPageText` to the [code feature](scripts.md), as its `pages`, once both features are in.
+Everything on this page is built.
 
 **The page reader** is v1's `guests/fetch` as a program that takes a body, its type and its URL, and
 returns text and links. nixie copies it into each fresh sandbox, as it does the program that runs

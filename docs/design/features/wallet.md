@@ -71,7 +71,7 @@ const kit = defineFeature<WalletTables>()({
   name: 'wallet',
   subjects: {
     purchase: { shortIDPrefix: 'pur', forget: 'never' }, // the amounts
-    item: { shortIDPrefix: 'itm' }, // what you bought, which a forget erases
+    item: { shortIDPrefix: 'itm', forget: 'plain' }, // what you bought, which a forget erases
   },
   migrations: WALLET_MIGRATIONS,
   uses: {
@@ -129,7 +129,7 @@ createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wir
 
 // Consent. A payment with no exchange rate asks by itself, in the core.
 alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.unclear-total', 'wallet.open-locked'],
-tapLevels: { 'wallet.open-locked': 'fresh' },
+tapLevels: { 'wallet.open-locked': 'every-time' },
 
 // Starter rules.
 { name: 'allow-spending', ruling: 'allow', effects: ['wallet.pay'] },

@@ -109,8 +109,17 @@ test('it stops a host on a store in memory with nothing left undone', async () =
 });
 
 test('it carries on in memory from the data file of a host that stopped', async () => {
-  const first = await startAssistantTestHost();
-  const written = await first.nixie.you.act('notebook.write', { title: 'Peas', body: 'Sow them.' });
+  const first = await startAssistantTestHost([{ text: 'Noted.' }]);
+
+  await first.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
+
+  await waitFor(async () => {
+    const read = await first.nixie.you.act('conversation.read', {});
+
+    invariant(read.kind === 'done', 'the read did not finish');
+
+    expect(read.value).toHaveLength(2);
+  });
 
   await first.nixie.stop({ graceMs: 0 });
 
@@ -118,11 +127,13 @@ test('it carries on in memory from the data file of a host that stopped', async 
     storeBytes: await readFile(join(first.folder, 'nixie.db')),
   });
 
-  invariant(written.kind === 'done', 'the write did not finish');
+  const read = await second.nixie.you.act('conversation.read', {});
 
-  const read = await second.nixie.you.act('notebook.read', { noteID: written.value.noteID });
+  invariant(read.kind === 'done', 'the read did not finish');
 
-  expect(read).toMatchObject({ kind: 'done', value: { note: { body: 'Sow them.' } } });
+  expect(
+    read.value.map((message) => (message.state === 'present' ? message.text : null)),
+  ).toStrictEqual(['Sow the peas.', 'Noted.']);
 });
 
 test('it hands its cleanups to a caller that asks for them', async () => {
@@ -201,7 +212,7 @@ test('it offers the conversation and a task the code tools when it is given a co
   });
 });
 
-test('it offers no code tools with no code runner, even to a task you gave code_run', async () => {
+test('it offers no code_run with no code runner, even to a task you gave it, and still lets the conversation send a file', async () => {
   const testHost = await startAssistantTestHost(
     [
       { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -236,7 +247,11 @@ test('it offers no code tools with no code runner, even to a task you gave code_
     created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ created: 'done', conversation: [], task: [] });
+  }).toStrictEqual({
+    created: 'done',
+    conversation: ['files_send'],
+    task: [],
+  });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {

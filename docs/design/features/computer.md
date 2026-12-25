@@ -96,7 +96,7 @@ const kit = defineFeature<ComputerTables>()({
   name: 'computer',
   subjects: {
     desktop: { shortIDPrefix: 'dsk', forget: 'never' },
-    view: { shortIDPrefix: 'vue' },
+    view: { shortIDPrefix: 'vue', forget: 'plain' },
     clearing: { shortIDPrefix: 'clr', forget: 'never' }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
@@ -106,7 +106,7 @@ const kit = defineFeature<ComputerTables>()({
       image: options.image,
       limits: options.limits,
       network: 'public',
-      tunnels: 'browser', // the one account whose pages are encrypted
+      tunnelAccount: 'browser', // the one account whose pages are encrypted
       idleMs: 3 * 60_000, // the worker stay-awake holds it for longer
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
@@ -144,7 +144,7 @@ const computer = createComputer({
   image, // NEW setting NIXIE_COMPUTER_IMAGE, by digest
   limits,
   clock,
-  threadID: CONVERSATION_ID,
+  threadID: CONVERSATION_THREAD_ID,
   ownerName: settings.ownerName,
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
@@ -213,6 +213,7 @@ const click = kit.operation({
       contacts: [], // the browser sends it. nixie sends nothing of its own
       effects: target.isLink ? ['computer.fetch'] : ['computer.fetch', 'computer.send'],
       uses: [DESKTOP], // so a take-over makes it wait
+      price: 0,
     };
   },
   describe: describeClick, // the site, the control and the tab, in words
@@ -242,7 +243,9 @@ const click = kit.operation({
 // the desktop, with the sites still to clear. An action may not once its thread is forgotten, or the
 // view it answered with. The next newest is tried then, so a forgotten page doesn't lock the others.
 async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
-  if (opening === null) throw new SendRefusedError('no page is open. Open one first');
+  if (opening === null) {
+    throw new SendRefusedError('no page is open. Open one first', { changed: 'nothing' });
+  }
 
   const desktop = await kit.uses.desktop.open('main', {
     action: opening.actionID,
@@ -250,7 +253,9 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
     whenMoving: 'refuse',
   });
 
-  if (desktop === null) throw new SendRefusedError('the computer is moving to a new version');
+  if (desktop === null) {
+    throw new SendRefusedError('the computer is moving to a new version', { changed: 'nothing' });
+  }
 
   await clearSites(desktop, opening.sitesToClear, signal); // after a forget in the vault
 
@@ -283,10 +288,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   ends with that action.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
 - `browser-download` also lists `computer.files-changed` in its `recordsUse`.
-- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
-  refused ones look at the take-over in `check`: `browser-open`, `browser-navigate`,
-  `browser-reload`, `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`,
-  `write-file` and `export-file`.
+- Every send here has `price: 0`. Every operation that waits or is refused while you hold the
+  computer has `uses: [DESKTOP]`, and every other send, a hand-back too, has `uses: []`. The refused
+  ones look at the take-over in `check`: `browser-open`, `browser-navigate`, `browser-reload`,
+  `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and
+  `export-file`.
 
 ### The browser
 
@@ -315,6 +321,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   again won't help.
 - An act is refused with `page-changed` when the tab left the page of its view, or when the control
   is gone or reads differently. The assistant then reads the page again.
+- A click or a `submit` that would send a form to another origin is refused as `posts-elsewhere`,
+  and nothing is pressed. A page may still send such a form by itself. A fill for the vault or the
+  wallet checks where the form and its button send before it types, and again before it presses. A
+  password goes to the page's own site alone, and a card to the shop or to the frame that holds its
+  field.
 - `tab-closed` says why the tab went: it was closed, the computer slept, or the browser restarted.
 - nixie judges the page's address again after each read and act. It keeps the text and the picture
   of a denied site from the assistant, and names the rule.
@@ -398,7 +409,7 @@ const watch: LiveConnection = {
 };
 
 const takeOver = kit.operation({
-  // It uses no desktop in its impact, so its own hold doesn't stop it.
+  // Its impact has uses: [] and price: 0. It leaves the desktop out, so its own hold doesn't stop it.
   apply: async (tx, input) => {
     await tx.hold(DESKTOP, 'computer.taken-over'); // from here no new act starts
 
@@ -564,8 +575,9 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   `headers` and `body` to `/scan` on its own proxy, and sends only on a `200` whose `rule` is null.
   - It scans the request as the site will get it: after the cookies are added, and again for each
     redirect, each retry after a sign-in and the first request of a new tab.
-  - It blocks a request it can't read whole, a WebSocket, a service worker, and a form that posts to
-    another origin.
+  - It blocks a request it can't read whole, a WebSocket and a service worker.
+  - It lets a page send a form to another origin once the scan and `pageChecks` let the request go,
+    because a bank's check of a payment can start that way. v1 sends such a form too.
 - **Typed secrets.** [Page fills](../core/page-fills.md) says how a value is typed. The driver asks
   `pageChecks` before it lets a request out of a page that holds one, and before a click, a download
   or a picture.
@@ -630,6 +642,8 @@ These are new, on a real sandbox:
 - The guest ends with Chromium open once nobody is connected, and a new one starts beside an earlier
   guest that is still running.
 - The terminal's account can't reach `GUEST_TUNNEL_PORT`.
+- A page in which the bank's check starts with a form to another origin, in a frame, gets as far as
+  the check. A click on the submit button of such a form is refused.
 - A site that records what arrives gets exactly what was scanned, also after a redirect. When the
   scan refuses the redirect, the site never gets it.
 - A click on a site you marked as known goes without asking, under a rule that lists hosts. After

@@ -120,7 +120,6 @@ export function createWebPages(options: WebOptions) {
           ? {
               subject: { type: PAGE_SUBJECT_TYPE, id: pageID },
               text: read.page.parts.join(''),
-              isPrivate: false,
             }
           : null;
       },

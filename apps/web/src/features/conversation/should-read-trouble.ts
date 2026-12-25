@@ -1,6 +1,6 @@
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { WireEvent } from '../../system/types.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { conversationThreadID } from './constants.ts';
 import type { TurnTrouble } from './types.ts';
 
 const endingKinds: ReadonlySet<string> = new Set([
@@ -13,7 +13,7 @@ const endingKinds: ReadonlySet<string> = new Set([
 // reads its transcript no more than once. A fresh start counts while nothing shows too, because a read
 // on its way may bring a failure from before it.
 export function shouldReadTrouble(event: WireEvent, shown: TurnTrouble): boolean {
-  if (event.subject.id !== conversationThreadID) {
+  if (event.subject.id !== CONVERSATION_THREAD_ID) {
     return false;
   }
 

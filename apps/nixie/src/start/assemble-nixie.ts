@@ -1,9 +1,10 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
 import type { NixieTables } from './build-nixie-tables.ts';
-import { RESULTS_KEPT_MS } from './constants.ts';
+import { ALWAYS_ASK, RESULTS_KEPT_MS } from './constants.ts';
 import type { Actors, NixieParts } from './types.ts';
 
 export type Nixie = ReturnType<typeof assembleNixie>;
@@ -30,7 +31,7 @@ export function assembleNixie(
     policy: built.ruling.policy,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
-    you: actors.owner.id,
+    yourActorID: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
@@ -47,5 +48,7 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  return { plan, capabilities, imports: [makeStarterRules(actors)], built };
+  const starterRules = makeStarterRules(buildNixieStarterRules(actors), ALWAYS_ASK);
+
+  return { plan, capabilities, imports: [starterRules], built };
 }

@@ -5,7 +5,8 @@ import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { openBrowserSocket } from '../connections/open-browser-socket.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { BrowserLockContext } from '../lock/browser-lock-context.ts';
@@ -15,6 +16,7 @@ import { WebModulesContext } from '../modules/web-modules-context.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
 import { createPasskeyDesk } from '../passkeys/create-passkey-desk.ts';
 import { PasskeyGate } from '../passkeys/passkey-gate.tsx';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
@@ -31,6 +33,9 @@ export interface SignedInAppProps {
   readonly client: ContractNixieClient;
   readonly lock: BrowserLock;
 
+  // the times to put a card off to, when the app sets its own
+  readonly laterTimes?: LaterSettings;
+
   // the content modules this build includes, in the order the bar lists them
   readonly modules: readonly WebModule<string>[];
 
@@ -40,6 +45,7 @@ export interface SignedInAppProps {
   // the actor this session acts as
   readonly you: Actor;
   readonly sessionID: string;
+  readonly sessionSignal: AbortSignal;
 
   // whether you signed in on this page just now, so nixie offers to add a passkey
   readonly isNewlySignedIn?: boolean;
@@ -74,7 +80,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page.hasEnded = true;
 
       if (!page.isSigningOut) {
-        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+        clearPage(describeRequestError(new ORPCError('UNAUTHORIZED')));
       }
     };
 
@@ -96,6 +102,8 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       now: props.now,
       storage: browserTabStorage,
       page: browserPageView,
+      openSocket: openBrowserSocket,
+      ...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes }),
       passkeys: {
         prompts: browserPasskeyPrompts,
         request: desk.request,
@@ -109,6 +117,8 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             onTimeout();
           }
         }, delayMs),
+      startLastingTimer: startPlatformTimer,
+      sessionSignal: props.sessionSignal,
     };
 
     const queryClient = new QueryClient({

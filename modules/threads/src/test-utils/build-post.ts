@@ -163,7 +163,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Post a letter', fields: [] }),
         apply: async (tx, input) => {
-          const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
+          const set = await kit.uses.triggers.setWaitForAsker(tx.wired, tx.action, {
             key: input.key,
             name: 'arrived',
             match: { box: input.box, sender: input.to },
@@ -179,7 +179,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Give a letter up', fields: [] }),
         apply: async (tx, input) => {
-          await kit.uses.triggers.stopForAsker(tx.wired, input.key);
+          await kit.uses.triggers.stopWaitForAsker(tx.wired, input.key);
 
           return done(null);
         },
@@ -191,7 +191,7 @@ export function buildPost() {
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Mark a letter as delivered', fields: [] }),
         apply: async (tx, input) => {
-          await kit.uses.triggers.endForAsker(tx.wired, input.key, input.untilMs);
+          await kit.uses.triggers.limitWaitForAsker(tx.wired, input.key, input.untilMs);
 
           return done(null);
         },

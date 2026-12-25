@@ -1,6 +1,6 @@
 import type { SubjectRef } from '../../system/modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
-import { conversationThreadID } from './constants.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 
 // The conversation's own thread, and a message of any thread. Another thread, such as a task's, has
 // no name here.
@@ -9,7 +9,7 @@ export function nameConversationSubject(subject: SubjectRef): Promise<string | n
     return Promise.resolve('a message');
   }
 
-  const name = subject.id === conversationThreadID ? 'the conversation' : null;
+  const name = subject.id === CONVERSATION_THREAD_ID ? 'the conversation' : null;
 
   return Promise.resolve(name);
 }
