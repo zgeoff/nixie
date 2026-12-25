@@ -26,7 +26,9 @@ export async function readFilesPage(
   const sent =
     fileIDs.length === 0
       ? []
-      : await Promise.all(modules.map((module) => module.readSentFiles?.(fileIDs, read) ?? []));
+      : await Promise.all(
+          modules.map((module) => module.readSentFiles?.(fileIDs, read) ?? Promise.resolve([])),
+        );
 
   return { files: listed.files, next: listed.next, sent: new Set(sent.flat()) };
 }

@@ -22,23 +22,26 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                               | v2      | v1 test to carry across, or the reason for a change                                                                                                                                 |
-| -------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Closes a locked browser's private streams                                  | kept    | `it closes a private stream at the idle deadline`                                                                                                                                   |
-| Lets you mute or end a call after the browser locked by itself             | kept    | None found. The builder writes one                                                                                                                                                  |
-| Opens the computer's view with a one-time ticket and the session's cookie  | changed | The connection opens by running its operation, so the rules and the record cover it, and a ticket adds nothing                                                                      |
-| Serves a page in a frame by a ticket, with no session and no client header | kept    | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued`                                                 |
-| Stops serving a frame when the browser locks                               | kept    | `it stops serving a full session’s frame when the browser locks`                                                                                                                    |
-| Names nixie's own address in a frame's policy                              | kept    | `it names its own origin in the policy of a frame`                                                                                                                                  |
-| Finishes an outside sign-in only for the session that started it, once     | kept    | `it forwards the session of the browser to the API as a bearer token`, changed for the return page to `#session.finishSignIn finishes a sign-in as the session of the %s that asks` |
-| Takes a tap, or an open window, to finish the sign-in of a new connection  | changed | The action that begins the sign-in takes it, so you never come back to a prompt                                                                                                     |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                               | v2            | v1 test, or the reason for a change                                                                                                                                                 |
+| -------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Closes a locked browser's private streams                                  | kept          | `it closes a private stream at the idle deadline`                                                                                                                                   |
+| Lets you mute or end a call after the browser locked by itself             | built in part | None found. A connection can stay through an idle lock, and no feature makes calls                                                                                                  |
+| Opens the computer's view with a one-time ticket and the session's cookie  | changed       | The connection opens by running its operation, so the rules and the record cover it, and a ticket adds nothing                                                                      |
+| Serves a page in a frame by a ticket, with no session and no client header | kept          | `it serves a page by its frame ticket with no session and no client header`, `it answers 404 for a frame ticket that nobody issued`                                                 |
+| Stops serving a frame when the browser locks                               | kept          | `it stops serving a full session’s frame when the browser locks`                                                                                                                    |
+| Names nixie's own address in a frame's policy                              | kept          | `it names its own origin in the policy of a frame`                                                                                                                                  |
+| Finishes an outside sign-in only for the session that started it, once     | kept          | `it forwards the session of the browser to the API as a bearer token`, changed for the return page to `#session.finishSignIn finishes a sign-in as the session of the %s that asks` |
+| Takes a tap, or an open window, to finish the sign-in of a new connection  | changed       | The action that begins the sign-in takes it, so you never come back to a prompt                                                                                                     |
 
 ## Contracts
 
 ### A two-way connection
 
 ```ts
-// The calls feature. The page opens /rpc/connect/calls.listen?input={"call":"c4"}
+// An example: a calls feature. The page opens /rpc/connect/calls.listen?input={"call":"c4"}
 const sound: LiveConnection = {
   operation: 'calls.listen', // runs first, as the session that asks
   maxWaitingBytes: 4 * 1024 * 1024, // about 80 seconds of sound. 1 MiB when left out
@@ -153,7 +156,8 @@ adds the session.
   message, and closes with 4403 after any result but `done`.
 - A close that comes before the socket is accepted ends the attempt with its own code. The server
   then sends no result and calls no `open`.
-- A locked session gets 4423, unless `canRunLocked` allows the operation.
+- A locked session gets 4423, unless `canRunLocked` allows the operation and the connection has
+  `staysWhenLocked`.
 - A lock closes each connection that doesn't stay. One that stays waits for the session's end alone.
 - The server checks the token every `sessionRecheckMs`. An open connection counts as use only for a
   kind of session with `staysWhileOpen`.
@@ -242,33 +246,14 @@ sign-in as the session that started it. No server log held the code.
 - **A sign-in started in one browser can't finish in another.** The page says which device to use,
   and you start again there.
 
-## Build order
-
-1. Prove `Origin` on a WebSocket in the browser lane.
-2. Build connections with one made-up feature, through a revoke and a slow client, with devices'
-   `waitForClose` for the end of a session. The [browser lock](browser-lock.md) adds
-   `until: 'locked'`, `canRunLocked` and the tests here that need a lock.
-3. Build frames with the same feature.
-4. Build the return, once secrets has `finishSignIn` and a browser can lock.
-
-**Write these tests first,** the one with a lock when the lock is built:
-
-- A lock that falls while a connection's operation runs closes the socket with 4423, before any
-  message of the feature.
-- A connection that stays goes on after an idle lock, and closes with 4401 when the session ends.
-- A return finished by a session other than the one that started it answers `other-session`.
-
-## Done when
-
-- [ ] A test feature with a second kind of session opens a connection, serves a frame and takes a
-      return from a sign-in, in a distribution other than the standard one.
-- [ ] In a real browser, a script in a frame fails to call the API and to read the page around it.
-- [ ] A page can tell a refused connection from a locked browser and from nixie being down.
-- [ ] A frame's ticket stops working when its session is signed out.
-- [ ] No log line holds a code after a finished and a refused return.
-- [ ] Each v1 test named above passes in its v2 form.
-
 ## Builder decides
 
 - How a feature makes its tickets, and how long each lasts.
 - The wording of each refusal.
+
+## Not built yet
+
+- No feature has a connection or a framed page yet. [Calls](../features/calls.md),
+  [the computer](../features/computer.md) and [wall screens](../features/wall-screens.md) are to use
+  them, and each name here that belongs to one is an example.
+- No page's code opens a connection, so nothing reads the close codes yet.

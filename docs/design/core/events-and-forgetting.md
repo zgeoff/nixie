@@ -9,8 +9,8 @@ the results of the actions that opened it. It never spreads to other things you 
 leave words behind. It always finishes, also when a feature is broken or left out, and a feature can
 drop its own words without a forget.
 
-The log itself, its keys, projections, rebuilds, short IDs, import and export are built, and
-[the event log](../../architecture/event-log.md) describes them. This design covers what changes.
+[The event log](../../architecture/event-log.md) describes the log itself, its keys, projections,
+rebuilds, short IDs, import and export. This page covers what a forget, a drop and an expiry do.
 [Stored shapes](stored-shapes.md) covers how a feature changes what it has stored, and how nixie
 opens an older store.
 
@@ -33,25 +33,26 @@ flowchart LR
 
 ## Behaviours
 
-Each v1 test named here is ported with the behaviour, reworded for v2's names.
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
 
-| What v1 does                                                             | v2             | v1 test to carry across, or the reason for a change                                                                                                   |
-| ------------------------------------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rebuilds the same rows from the log, also after a key is gone            | kept           | `it folds the same rows after a record key is gone`. Queued sends break it today, so step 1 of the build order comes first                            |
-| Runs a forget as a resumable job with a started and a finished record    | changed        | The words go in one transaction, so no forget is ever half done. File bytes and the scrub follow, and are retried                                     |
-| Finishes a forget that a crash cut short                                 | kept           | `it leaves nothing open after a finished erasure`                                                                                                     |
-| Runs one forget once when two arrive together                            | kept           | `it runs one forget once when two retries of it run at the same time`                                                                                 |
-| Leaves a forget open when a step of it fails                             | changed        | A fault in a feature no longer stops a forget                                                                                                         |
-| Removes the keys of model transcripts on a forget                        | changed        | Forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                                 |
-| Never clears a transcript because a result expired                       | changed        | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
-| Refuses to forget a queued action that has not run                       | changed        | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
-| Checks what a forget removes both before it asks and when it runs        | kept           | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
-| Answers a forget with the ID and kind, never the text                    | changed        | v2 answers with counts, and never the text                                                                                                            |
-| Drops old web pages and keeps the results that read them                 | kept           | Built here as `tx.dropWords`                                                                                                                          |
-| Shows a forgotten text and an expired one apart in an export             | kept           | `it leaves an expired text as a gap with its own reason and still finishes`                                                                           |
-| Gives each record one short ID for good                                  | kept           | `it keeps the short ID of a record beside its payload`                                                                                                |
-| Tells you when a forget has reached the backups                          | kept           | [Backup](backup-and-health.md) owns the answer. This piece gives it the position of the last forget                                                   |
-| Shows the assistant a number for each message and notice, such as `#104` | changed, built | You and the assistant share one short ID for each message, as [0074](../../decisions/0074-short-ids-are-global.md) says. A notice shows no ID         |
+| What v1 does                                                             | v2      | v1 test, or the reason for a change                                                                                                                   |
+| ------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rebuilds the same rows from the log, also after a key is gone            | kept    | `it folds the same rows after a record key is gone`                                                                                                   |
+| Runs a forget as a resumable job with a started and a finished record    | changed | The words go in one transaction, so no forget is ever half done. File bytes and the scrub follow, and are retried                                     |
+| Finishes a forget that a crash cut short                                 | kept    | `it leaves nothing open after a finished erasure`                                                                                                     |
+| Runs one forget once when two arrive together                            | kept    | `it runs one forget once when two retries of it run at the same time`                                                                                 |
+| Leaves a forget open when a step of it fails                             | changed | A fault in a feature no longer stops a forget                                                                                                         |
+| Removes the keys of model transcripts on a forget                        | changed | Forget is narrow, and leaves text the model wrote. The agent starts a transcript again when what it read is forgotten                                 |
+| Never clears a transcript because a result expired                       | changed | The agent opens a new transcript once a year-old result it holds expires, so the expired words go everywhere. The old words are lost to it either way |
+| Refuses to forget a queued action that has not run                       | changed | v2 withdraws its question and drops its send, so you don't have to cancel first                                                                       |
+| Checks what a forget removes both before it asks and when it runs        | kept    | `it refuses at run time what became unremovable after the ask, with the same sentence`                                                                |
+| Answers a forget with the ID and kind, never the text                    | changed | v2 answers with counts, and never the text                                                                                                            |
+| Drops old web pages and keeps the results that read them                 | kept    | `tx.dropWords`                                                                                                                                        |
+| Shows a forgotten text and an expired one apart in an export             | kept    | `it leaves an expired text as a gap with its own reason and still finishes`                                                                           |
+| Gives each record one short ID for good                                  | kept    | `it keeps the short ID of a record beside its payload`                                                                                                |
+| Tells you when a forget has reached the backups                          | kept    | [Backup](backup-and-health.md) owns the answer. This piece gives it the position of the last forget                                                   |
+| Shows the assistant a number for each message and notice, such as `#104` | changed | You and the assistant share one short ID for each message, as [0074](../../decisions/0074-short-ids-are-global.md) says. A notice shows no ID         |
 
 ## Contracts
 
@@ -66,7 +67,7 @@ const dropped = await tx.dropWords(page); // → 1, how many events lost their w
 ```
 
 ```ts
-// The kernel module. tx.forget is built, and also takes an action as actions.md says.
+// The kernel module. tx.forget also takes an action, as actions.md says.
 interface WriteTx<S extends Scope> {
   // …existing members
   // Erases the words of the subject's own events. Not a forget: results, copies and quotes stay, no
@@ -171,7 +172,7 @@ item, its own copies and the results that opened it hold.
   record that the feature left behind. It checks before it asks and again when it runs, and says the
   same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject says in
-  `forgetWidens`. Only the [rules](rules.md) say so today.
+  `forgetWidens`. Only the [rules](rules.md) say so.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 
@@ -180,7 +181,7 @@ item, its own copies and the results that opened it hold.
 - Each event that nixie erased holds one reason, in a column of the log. No code works a reason out
   from an actor.
 - An event imported as already erased has none. It reads as forgotten, its `erased_by` in an export
-  is null as today, and it doesn't move the last forget's position.
+  is null, and it doesn't move the last forget's position.
 - A forget covers the events it reaches whose words were dropped or expired, and changes their
   reason to `forget`. Nothing changes `forget` to another reason.
 - A forget that covers no event writes nothing and wakes nobody. A second forget is such a one.
@@ -281,7 +282,7 @@ A drop behaves as a forget does here, except that it cuts off no work.
 | Contract                                           | Owner                                    | Who uses it                                                                                                        |
 | -------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `tx.forget` of an action in the feature's own work | [actions](../../architecture/actions.md) | the conversation and tasks                                                                                         |
-| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                               | the web feature, secrets and backup                                                                                |
+| `tx.dropWords`, `wakesOn.forgets`                  | the kernel                               | secrets, models and rules drop words. The vault, scripts, models, the agent, threads and backup wake on a forget   |
 | `readLastForgetSeq`                                | the kernel                               | backup compares it with the position a set was copied at. A page compares it after any feature's forget            |
 | `step.forgotten(sinceSeq)`                         | [threads](threads-and-triggers.md)       | a phone call or a turn that must stop at a forget. It takes a position from `readLastForgetSeq`                    |
 | `describeForget(subject, read)`                    | [the web client](web-client.md)          | gives the lines to show, and `forget: { operation, input }` when another action must run in place of the plain one |
@@ -306,8 +307,8 @@ files, or the code run, by themselves.
 ## Designer's calls and assumptions
 
 - **A broken or missing feature never blocks a forget.** Your wish to forget matters more than a
-  feature's rows, which hold no words. Turned down: today's refusal, which asks you to install a
-  feature again before you can forget.
+  feature's rows, which hold no words. Turned down: a refusal that asks you to install a feature
+  again before you can forget.
 - **A broken projection is rebuilt at once.** A stale row can still start work, such as a timer that
   comes due and fails again and again. The cost is one slow forget.
 - **The record of the action that wrote an item goes with the item.** Every item is written by an
@@ -337,64 +338,19 @@ files, or the code run, by themselves.
   reads their rows while the feature is left out. The marks stay, so nixie still rebuilds the
   projections when the feature comes back.
 
-## Build order
-
-1. Test that `kernel_sends` is the same live and rebuilt after a queued send is erased. Its
-   projection does nothing in `forget`, so by reading, the rebuilt row is missing. Write the row
-   from `clear`.
-2. Add the reason: the column and its migration, the reads, the envelope and the export.
-3. Make the forget follow `copies` one step and `quotes` to their end, and pass through what is
-   gone. It finds the actions that wrote or opened the item once, and never the readers of a result.
-   Add `dropWords`, and the refusals of `kernel.forget`. Move the renewal of secrets to `dropWords`.
-4. Add `readLastForgetSeq` and `wakesOn.forgets`.
-5. Let a forget pass a broken or missing feature, with `needsRebuild` and `clear`. Reverse the tests
-   that expect a refusal when a projection is missing.
-6. Settle lost keys at the first start of a restored store.
-7. Update [the event log](../../architecture/event-log.md), which describes the refusals.
-
-## First tests
-
-Write each test before the step it belongs to. The last one passes on today's code, and guards it.
-
-- `it rebuilds the same send row after a queued send is forgotten`
-- `it erases a message that only quotes a result drawn from the forgotten page`
-- `it leaves a copy of a copy`
-- `it keeps the result of an action that read only another action's result`
-- `it keeps the input of an action that opened the item, and takes that of the one that wrote it`
-- `it finishes a forget when a projection throws, and starts with a damaged record beside it`
-- `it asks nothing after a restore about a mail that a forget dropped`
-- `it keeps a copy after the result it copies expires, and after a forget of the result's source`
-
-## Done when
-
-- [ ] Forget a page: a message that only quotes a result drawn from it is gone. A copy of a copy
-      stays, and so does the input of the action that opened the page.
-- [ ] Forget a note: no read gives the words of the action that wrote it.
-- [ ] Forget a file that a code run read: what the code run printed is gone, and each file it made
-      still opens and can be forgotten by itself.
-- [ ] Forget a page: the result of an action that read only another action's result stays.
-- [ ] Drop a page, then forget it: the result that read it stays, then goes. The export says
-      `dropped`, then `forget`. At each step the page's row is the same live and rebuilt.
-- [ ] A second forget writes no event and wakes no worker.
-- [ ] A forget of a session is refused, and the refusal names the feature that ends sessions.
-- [ ] You tap to forget a rule that refuses or asks, or a rule in force that can't be read. You
-      forget an allow, a retired rule or a note with no tap.
-- [ ] A renewed sign-in leaves `readLastForgetSeq` where it was. A changed password moves it.
-- [ ] A forget finishes with a feature that throws, and with one that is left out. The fault shows
-      in `Status` at once, and is gone after a start with the feature fixed.
-- [ ] With a damaged record beside the forgotten one, nixie still starts after either of those.
-- [ ] A timer whose projection threw during a forget never comes due.
-- [ ] A search whose index threw during a forget finds none of the forgotten words.
-- [ ] Restore a copy taken before a forget dropped a mail: nixie asks nothing about the mail, and
-      `readLastForgetSeq` is past the copy's position.
-- [ ] Every row of a feature's tables is the same live and rebuilt, on the log that these tests
-      leave.
-- [ ] Each v1 test named under Behaviours passes in its v2 form.
-
 ## Builder decides
 
 - Where the last forget's position is kept, such as a one-row table of the kernel.
 - The wording of each refusal, and the names of internal functions, files and tests.
+
+## Not built yet
+
+- No feature fetches web pages, so the page in [the case](#shape) is an example.
+- No single test forgets a page and then follows a message that only quotes a result drawn from it,
+  a copy of a copy, and the input of the action that opened the page. Separate tests cover the
+  parts.
+- No test compares every row of a feature's tables, live and rebuilt, on the log that the tests of a
+  forget leave.
 
 ## Out of scope
 
