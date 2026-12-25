@@ -13,7 +13,11 @@ async function setupTest() {
   const readContext = makeMemoryContext({
     includesThread: (threadID) => threadID !== 'task-thread',
     includesStatus: (threadID) => threadID === 'thread-1',
+    includesNews: (threadID) => threadID === 'thread-1',
+    relatedAfter: ['reminders.set'],
+    conversationThreadID: 'thread-1',
     nowMs: () => ctx.clock.now(),
+    newID: () => 'fresh',
     ownerName: 'Robin',
   });
 
@@ -48,7 +52,9 @@ async function setupTest() {
         new AbortController().signal,
       ),
     pin: (text: string) =>
-      readDoneValue(ctx.owner.act('memory.remember', { text, subject: 'owner', isPinned: true })),
+      readDoneValue(
+        ctx.owner.act('memory.remember', { ...ctx.labels, text, subject: 'owner', isPinned: true }),
+      ),
     unpin: (item: SubjectID<'memory.item'>) =>
       readDoneValue(ctx.owner.act('memory.pin', { itemID: item, version: 1, isPinned: false })),
   };
@@ -63,10 +69,13 @@ test("it hands the model loop a pinned block whose shown items match the loop's 
     {
       title: 'Pinned memory',
       opensAs: 'pinned-memory',
-      text: expect.stringMatching(/ v1 · 8 May, about Robin\] Name is Robin$/u),
+      text: expect.stringMatching(
+        /\nAbout Robin:\n- <memory-text fence="(?<fence>[^"]+)">\nName is Robin\n<\/memory-text fence="\k<fence>">\n {2}\S+ v1 · 8 May · Robin wrote it · from a letter$/u,
+      ),
       sources: [{ type: 'memory.item', id: pinned.itemID }],
       shownItems: [
         'memory-pinned:all@0',
+        expect.stringMatching(/^memory-news:all@\d+$/u),
         `memory:${pinned.itemID}@1`,
         `memory-pinned:${pinned.itemID}@1`,
       ],
@@ -122,11 +131,12 @@ test('it says once that an item was unpinned', async () => {
   });
 });
 
-test('it says once that a pinned item ended, and nothing when it is unpinned after that', async () => {
+test('it says once that a pinned item whose time ran out is unpinned and lapsed', async () => {
   const ctx = await setupTest();
 
   const pinned = await readDoneValue(
     ctx.owner.act('memory.remember', {
+      ...ctx.labels,
       text: 'Is in Lisbon this week',
       subject: 'owner',
       isPinned: true,
@@ -138,17 +148,31 @@ test('it says once that a pinned item ended, and nothing when it is unpinned aft
 
   ctx.clock.advance(60_000);
 
+  await ctx.runWorker('memory.lapse');
+
   const changed = await ctx.readContext(opened);
-
-  await ctx.unpin(pinned.itemID);
-
   const after = await ctx.readContext([...opened, ...changed]);
 
-  expect({ changed: changed.map((block) => block.text), after }).toStrictEqual({
+  expect({
+    changed: changed.map((block) => [block.title, block.text]),
+    after,
+  }).toStrictEqual({
     changed: [
-      expect.stringContaining(
-        `\n- Ended [${pinned.shortID}]\nPinned memory now: 0 items, 0 of 2000 tokens.`,
-      ),
+      [
+        'Pinned memory',
+        expect.stringContaining(
+          `\n- Unpinned [${pinned.shortID}]\nPinned memory now: 0 items, 0 of 2000 tokens.`,
+        ),
+      ],
+      [
+        'Memory news',
+        expect.stringMatching(
+          new RegExp(
+            `\\n- Lapsed from memory \\[${pinned.shortID}\\], set to last until [^\\n]+: <memory-text fence="[^"]+">\\nIs in Lisbon this week\\n`,
+            'u',
+          ),
+        ),
+      ],
     ],
     after: [],
   });
@@ -310,4 +334,83 @@ test('it reads nothing when it is asked only about what an action changed', asyn
   });
 
   expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
+});
+
+test('it tells the conversation once of a change that you made on the page', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.inThread('thread-1').act('memory.remember', {
+      ...ctx.labels,
+      text: 'Waters the ferns on Mondays',
+      subject: 'owner',
+    }),
+  );
+
+  const opened = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const changed = await ctx.readContext(opened);
+  const after = await ctx.readContext([...opened, ...changed]);
+
+  expect({ changed: changed.map((block) => block.text), after }).toStrictEqual({
+    changed: [
+      expect.stringContaining(
+        `- Changed in memory by Robin [${written.shortID}], which now reads: <memory-text fence="`,
+      ),
+    ],
+    after: [],
+  });
+});
+
+test('it brings an item that bears on what a step changed, and only once', async () => {
+  const ctx = await setupTest();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'The balcony ferns need rainwater',
+      subject: 'owner',
+    }),
+  );
+
+  const query = {
+    text: '',
+    changed: [{ operation: 'reminders.set', text: 'Water the balcony ferns' }],
+  };
+
+  const related = await ctx.readContext([], query);
+  const after = await ctx.readContext(related, query);
+
+  expect({ related: related.map((block) => block.text), after }).toStrictEqual({
+    related: [expect.stringContaining('The balcony ferns need rainwater')],
+    after: [],
+  });
+});
+
+test('it says nothing of an edit it already told of once the item is unpinned', async () => {
+  const ctx = await setupTest();
+  const pinned = await ctx.pin('Name is Robin');
+  const opened = await ctx.readContext([]);
+
+  await ctx.owner.act('memory.edit', { itemID: pinned.itemID, version: 1, text: 'Name is Robyn' });
+
+  const edited = await ctx.readContext(opened);
+
+  await readDoneValue(
+    ctx.owner.act('memory.pin', { itemID: pinned.itemID, version: 2, isPinned: false }),
+  );
+
+  const unpinned = await ctx.readContext([...opened, ...edited]);
+
+  expect(unpinned.map((block) => block.text)).toStrictEqual([
+    expect.stringContaining(`\n- Unpinned [${pinned.shortID}]\nPinned memory now: 0 items`),
+  ]);
 });

@@ -78,6 +78,16 @@ export const HOST_APPROVAL_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do with memory.
+export const HOST_MEMORY_ACTIONS = [
+  'memory.recall',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.forget',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
   'tasks.stop',
@@ -87,6 +97,7 @@ export const HOST_TASK_ACTIONS = [
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
   'kernel.pause',
   'kernel.resume',

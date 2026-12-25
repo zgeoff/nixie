@@ -19,7 +19,11 @@ export const verifyFeatures = [
     summary: 'Send a recording, and let the assistant ask about it',
     area: 'Conversation',
   },
-  { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
+  {
+    name: 'memory',
+    summary: 'Save, find, correct and forget what nixie remembers',
+    area: 'Conversation',
+  },
   {
     name: 'instructions',
     summary: 'Write the persona, and change a prompt part by part',

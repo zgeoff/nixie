@@ -27,6 +27,7 @@ test('it writes the rows it is given, quotes included, and the importer reads th
         intent_evidence: null,
         origin: 'conversation',
         source: 'owner',
+        model: null,
         sequence: 2,
         recorded_at: 2000,
         until: null,
