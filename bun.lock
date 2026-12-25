@@ -90,6 +90,17 @@
         "zod": "catalog:",
       },
     },
+    "adapters/page-reader": {
+      "name": "@heynixie/page-reader",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -350,6 +361,13 @@
     "libs/logger": {
       "name": "@heynixie/logger",
       "version": "0.0.0",
+    },
+    "libs/page-text": {
+      "name": "@heynixie/page-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+      },
     },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
@@ -1455,6 +1473,10 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/page-reader": ["@heynixie/page-reader@workspace:adapters/page-reader"],
+
+    "@heynixie/page-text": ["@heynixie/page-text@workspace:libs/page-text"],
 
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
 
