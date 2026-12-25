@@ -263,4 +263,5 @@ sign-in as the session that started it. No server log held the code.
 - No feature has a connection or a framed page yet. [Calls](../features/calls.md),
   [the computer](../features/computer.md) and [wall screens](../features/wall-screens.md) are to use
   them, and each name here that belongs to one is an example.
-- No page's code opens a connection, so nothing reads the close codes yet.
+- The web client has the part that opens a connection and reads its close codes. No page uses it
+  yet.
