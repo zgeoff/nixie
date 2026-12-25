@@ -100,11 +100,12 @@ function isOriginEntry(entry: Entry): boolean {
   return entry.kind === 'origin' || entry.kind === PAYMENT_FRAME;
 }
 
-// The one form of a host or an address, which a rule may write in another way.
+// The one form of a host or an address, which a rule may write in another way. The lower case of a Greek
+// sigma goes by what follows it, so a pattern's last one would else miss the same letter in an address.
 function toComparedID(place: Pick<RuledPlace, 'kind' | 'id'>): string {
   return match(place.kind)
     .with('host', () => normalizeHost(place.id))
-    .with('address', () => normalizeAddress(place.id))
+    .with('address', () => normalizeAddress(place.id).replaceAll('\u{3C2}', '\u{3C3}'))
     .otherwise(() => place.id);
 }
 
