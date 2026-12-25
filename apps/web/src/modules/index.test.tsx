@@ -2,16 +2,19 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { FilesPage } from '../features/files/files-page.tsx';
+import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
 import { buildLiveStreams } from '../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
+import { pickField } from '../system/utils/pick-field.ts';
 import { buildNotebookModule, codeModule, conversationModule, filesModule } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
@@ -73,6 +76,98 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
   await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
 
   expect(rendered.queryByText(/Shed keys/u)).toBeNull();
+});
+
+test('it forgets a private code run whole once you open its result again, after you opened it too early', async () => {
+  const streams = buildLiveStreams();
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.activity': {
+      records: [buildMockActionRecord({ id: 'action-1', operation: 'code.run' })],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+    'kernel.result': { result: null, input: { kind: 'private' }, card: null },
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'herons.csv',
+          mediaType: 'text/csv',
+          bytes: 9,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: null,
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ActionContents actionID="action-1" offersForget shows="input-and-result" />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [codeModule, filesModule],
+    },
+  );
+
+  const early = await rendered.findByRole('button', { name: 'Show private' });
+
+  await user.click(early);
+  await rendered.findByRole('button', { name: 'Hide private' });
+
+  stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
+    input: { kind: 'private' },
+    card: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+  });
+
+  // the words from before the end close by themselves
+  const show = await rendered.findByRole('button', { name: 'Show private' });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await rendered.findByText(/The result of this run is private/u);
+
+  stub.updateValue('kernel.result', {
+    result: {
+      kind: 'done',
+      actionID: 'action-1',
+      value: { kind: 'ran', run: 'run-1' },
+      isPrivate: true,
+    },
+    input: { kind: 'present', value: { program: 'cat note.md' } },
+    card: null,
+  });
+
+  await user.click(show);
+  await rendered.findByText('herons.csv');
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(stub.calls.find((call) => call.operation === 'code.forget')?.input).toStrictEqual({
+      run: 'run-1',
+    });
+  });
+
+  // nixie notes each opening, so only your two presses may open the words
+  expect(
+    stub.calls.filter(
+      (call) => call.operation === 'kernel.result' && pickField(call.input, 'showPrivate') === true,
+    ),
+  ).toBeArrayOfSize(2);
 });
 
 test('it says that a question came from the conversation by name', async () => {

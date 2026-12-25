@@ -86,6 +86,51 @@ test('it takes the action from no module but the owner of the subject, when the 
   expect(plan.call).toStrictEqual(whole);
 });
 
+test('it takes the action that a module gives for a subject no module owns', async () => {
+  const ctx = setupTest();
+  const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
+
+  const plan = await readForgetPlan(
+    buildStubNixie({}).nixie,
+    [
+      ctx.buildModule('seeds', '1 packet stays.'),
+      { name: 'tools', describeForget: () => Promise.resolve({ lines: [], forget: whole }) },
+    ],
+    ctx.bed,
+  );
+
+  expect(plan.call).toStrictEqual(whole);
+});
+
+test('it answers the read of an action from the private words you opened, and opens nothing again', async () => {
+  const stub = buildStubNixie({});
+
+  const plan = await readForgetPlan(
+    stub.nixie,
+    [
+      {
+        name: 'tools',
+        describeForget: async (subject, read) => {
+          const held = await read('kernel.result', { actionID: subject.id });
+
+          return { lines: [{ sentence: `It ended ${held.result?.kind ?? 'never'}.`, items: [] }] };
+        },
+      },
+    ],
+    { type: 'kernel.action', id: 'action-1' },
+    {
+      result: { kind: 'done', actionID: 'action-1', value: 'rake', isPrivate: true },
+      input: { kind: 'private' },
+      card: null,
+    },
+  );
+
+  expect({ lines: plan.lines, calls: stub.calls }).toStrictEqual({
+    lines: [{ sentence: 'It ended done.', items: [] }],
+    calls: [],
+  });
+});
+
 test('it takes the action from the module that owns what the subject was made with', async () => {
   const ctx = setupTest();
   const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;

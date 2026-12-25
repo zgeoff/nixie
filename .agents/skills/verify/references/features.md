@@ -24,6 +24,8 @@
 
 - [tasks](feature-tasks.md): Create a task, read its report, and stop it
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
+- [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
+  doing
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour

@@ -24,11 +24,16 @@ export async function describeCodeForget(
 
     const madeWith = listed.files[0]?.madeWith ?? null;
 
-    return madeWith?.type === CODE_RUN_SUBJECT_TYPE
-      ? describeRun(madeWith, describeFileTaken, read)
-      : buildDescription(
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-        );
+    if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
+      return buildDescription(
+        'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+      );
+    }
+
+    const made = await readRunFiles(madeWith, read);
+
+    // The run is known, so a list that fails still leaves the right forget, and says so.
+    return describeRun(madeWith, describeFileTaken(made), made);
   }
 
   if (subject.type !== MESSAGE_SUBJECT_TYPE) {
@@ -73,39 +78,50 @@ async function describeAction(
   const result = contents.status === 'fulfilled' ? contents.value.result : null;
 
   if (isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)) {
-    return describeRun(
-      { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run },
-      (made) => `nixie forgets the whole code run: ${describeRunTaken(made)}.`,
-      read,
+    const run = { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run };
+
+    const made = await readRunFiles(run, read);
+
+    // No file comes back, so the whole run goes only when the confirmation can name its files.
+    if (made !== null) {
+      return describeRun(run, `nixie forgets the whole code run: ${describeRunTaken(made)}.`, made);
+    }
+  }
+
+  if (result?.kind !== 'failed') {
+    return buildDescription(
+      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
     );
   }
 
-  const sentence =
-    result?.kind === 'failed'
-      ? 'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.'
-      : "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.";
+  if (result.isPrivate === true) {
+    return buildDescription(
+      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
+    );
+  }
 
-  return buildDescription(sentence);
+  return buildDescription(
+    'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
+  );
 }
 
 function buildDescription(sentence: string): ForgetDescription<'code'> {
   return { lines: [{ sentence, items: [] }] };
 }
 
-async function describeRun(
+function describeRun(
   run: SubjectRef,
 
-  // the sentence that says what goes, with the files of the run, or null when they did not load
-  describeTaken: (made: OutputOf<'files.list'> | null) => string,
-  read: ReadAct,
-): Promise<ForgetDescription<'code'>> {
-  // The run is known, so a list that fails still leaves the right forget, and says so.
-  const made = await readRunFiles(run, read);
+  // the sentence that says what goes
+  sentence: string,
 
+  // null when the list of its files did not load
+  made: OutputOf<'files.list'> | null,
+): ForgetDescription<'code'> {
   return {
     lines: [
       {
-        sentence: describeTaken(made),
+        sentence,
         items: made?.files.map((file) => formatFileName(file.name)) ?? [],
       },
       ...(made === null || made.next === null

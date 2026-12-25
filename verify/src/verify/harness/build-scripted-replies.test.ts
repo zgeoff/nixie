@@ -9,6 +9,28 @@ test('it queues a plain reply alone', () => {
   ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
 });
 
+test('it holds the reply, and answers a request for the working line with the line', () => {
+  const replies = buildScriptedReplies(
+    { text: 'The heron left at dawn.', holdSeconds: 40, workingLine: 'Watching the pond…' },
+    { nowMs: () => 0 },
+  );
+
+  const isLine = replies[1]?.when;
+
+  expect({
+    replies,
+    line: isLine?.({ system: 'Write one short status phrase for a spinner.' }),
+    turn: isLine?.({ system: 'You are nixie.' }),
+  }).toStrictEqual({
+    replies: [
+      { text: 'The heron left at dawn.', holdMs: 40_000 },
+      { text: 'Watching the pond…', when: expect.any(Function) },
+    ],
+    line: true,
+    turn: false,
+  });
+});
+
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
   const replies = buildScriptedReplies(
     { text: 'I will keep that.', memory: 'The user keeps bees.' },
@@ -159,6 +181,20 @@ test("it queues the task start and the reply for the conversation, and the task'
     { reply: 'I started the tide tables.', forConversation: true, forTask: false },
     { reply: 'Tides noted.', forConversation: false, forTask: true },
   ]);
+});
+
+test("it keeps the task's reply from a request for the working line", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I started the tide tables.',
+      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const line = { system: 'Write one short status phrase for a spinner.' };
+
+  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
 });
 
 test.each([
