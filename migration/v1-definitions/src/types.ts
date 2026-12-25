@@ -111,7 +111,7 @@ export type ConversionAct =
     }
   | {
       readonly what: string;
-      readonly operation: 'skills.switch' | 'instructions.change';
+      readonly operation: 'skills.switch' | 'instructions.edit';
       readonly input: Readonly<Record<string, unknown>>;
     };
 

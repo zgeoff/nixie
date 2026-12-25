@@ -129,7 +129,7 @@ export const RULE_SETTINGS = {
 export const LONG_QUESTIONS = {
   skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
   ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
-  prompt: ['instructions.change'],
+  prompt: ['instructions.edit'],
 } as const satisfies Partial<
   Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
 >;

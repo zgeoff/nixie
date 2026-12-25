@@ -224,9 +224,7 @@ The gaps in the importers that exist:
   of a list.
 - The definitions importer drops your words for the summary. Bring them over as the prompt
   `compaction` of [instructions](instructions.md).
-- It writes a whole prompt with `instructions.change`. That becomes `instructions.edit`, which takes
-  one part, so a prompt with several parts is several edits, each with the version from the last
-  one.
+- It writes each part of a prompt with an `instructions.edit` of its own.
 - It leaves out each skill that v1 kept from the conversation, and a task that names one loses it.
   Write the skill as well, then call `skills.switch` with `isOn: false`, as in [skills](skills.md).
 - It runs after the tasks importer. Run it before, because `tasks.create` refuses a skill that it

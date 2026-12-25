@@ -6,6 +6,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -31,6 +32,9 @@ export function buildScriptedReplies(
 
   const notebook = buildNotebookReplies(reply, forConversation);
 
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
   const backup =
     reply.backup === true
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
@@ -46,6 +50,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
+    ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
