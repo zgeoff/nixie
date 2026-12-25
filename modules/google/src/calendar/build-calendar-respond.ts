@@ -55,7 +55,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
         return { kind: 'refused', refusal: { kind: 'cancelled' } };
       }
 
-      if (!facts.isInvited || facts.isOurs || facts.organizer === asked.account.address) {
+      if (!facts.isInvited) {
         return { kind: 'refused', refusal: { kind: 'not-invited' } };
       }
 
@@ -101,8 +101,10 @@ export function buildCalendarRespond(deps: ServiceDeps) {
           throw new SendRefusedError(EVENT_GONE, { changed: 'nothing' });
         }
 
+        const isOurs = event.organizer === line.address;
+
         if (event.ownAnswer === plan.answer) {
-          return { kind: 'end', end: toChangedEvent(event, false) };
+          return { kind: 'end', end: toChangedEvent(event, isOurs) };
         }
 
         if (event.status === 'cancelled') {
@@ -130,7 +132,9 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             line.ask({
               url: buildEventsURL(plan.calendarID, plan.eventID),
               method: 'PATCH',
-              query: { sendUpdates: 'all' },
+
+              // Google emails an organizer's own change to every guest, and none of them was checked.
+              query: { sendUpdates: isOurs ? 'none' : 'all' },
               headers: { 'if-match': event.etag },
               json: buildAnswer(event, line.address, plan.answer),
             }),
@@ -138,7 +142,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             parseChangedEvent(
               reply.body,
               { calendarID: plan.calendarID, address: line.address },
-              false,
+              isOurs,
             ),
         };
       }),
@@ -146,7 +150,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
       const event = await readEvent(line, plan);
 
       return event !== null && event.ownAnswer === plan.answer
-        ? toChangedEvent(event, false)
+        ? toChangedEvent(event, event.organizer === line.address)
         : null;
     },
     record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),

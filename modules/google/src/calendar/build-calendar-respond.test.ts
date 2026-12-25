@@ -100,8 +100,29 @@ test('it keeps the guests that Google left out of the event', async () => {
   expect(event.attendees).toHaveLength(3);
 });
 
+test('it answers an event that the account itself organizes and is a guest of, and emails nobody', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ ...ctx.invitation, organizer: ctx.address });
+  const answered = await ctx.respond(eventID, 'declined');
+  const cancelled = await ctx.act('google.calendar-cancel-event', { eventID });
+
+  expect(answered).toMatchObject({ kind: 'done', value: { eventID } });
+
+  expect(ctx.getAttendees()).toContainEqual({
+    email: 'robin@library.example',
+    responseStatus: 'declined',
+  });
+
+  expect(ctx.listWrites()).toStrictEqual(['PATCH none', 'DELETE all']);
+  expect(cancelled.kind).toBe('done');
+});
+
 test.each([
-  { title: 'an event of its own', event: { organizer: undefined }, kind: 'not-invited' },
+  {
+    title: 'an event of its own that it is no guest of',
+    event: { organizer: undefined, attendees: [{ email: 'sam@example.org' }] },
+    kind: 'not-invited',
+  },
   {
     title: 'an event that it is no guest of',
     event: { attendees: [{ email: 'sam@example.org' }] },
