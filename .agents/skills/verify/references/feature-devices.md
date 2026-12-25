@@ -12,10 +12,14 @@ own, the user sees every passkey, adds one and removes one.
 - passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
+- replace-the-others: with ten passkeys, or once nixie's address changed, a dialog warns that adding
+  one removes every other one. It keeps the name and the code from the page. Can't be driven: a
+  tab's virtual authenticator refuses to make a second passkey for nixie.
 - automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
   passkey, and the [lock map](feature-lock.md) drives it.
 - host-commands: `nixie sessions`, `nixie session-label` and `nixie passkeys` list and change the
-  same things with nobody signed in. Only the host names a browser again.
+  same things with nobody signed in. Only the host names a browser again. `nixie enrol-code screen`
+  prints a code that signs in a wall screen.
 
 ## How a user reaches it
 
@@ -35,7 +39,8 @@ bun verify browser click --role button --name 'Sign it out'
 ```
 
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
-  `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`.
+  `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
+  `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
 - To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
   "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
   code first for the wrong-code path.
