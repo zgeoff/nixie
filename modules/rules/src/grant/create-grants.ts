@@ -64,6 +64,9 @@ export interface Grants {
   ) => Promise<void>;
 }
 
+// What a card wrote in one rule, without the versions that only took it out again.
+type WrittenRow = RulesTables['rules_task_rules'] & { readonly change: 'added' | 'excepted' };
+
 interface OneTakenBack {
   readonly rule: string;
 
@@ -114,7 +117,7 @@ export function createGrants(deps: GrantsDeps): Grants {
   };
 
   // What a card changed in one rule, as the card left it and as it stands, or null once it is retired.
-  const readHeld = async (tx: ReadTx<RulesScope>, row: RulesTables['rules_task_rules']) => {
+  const readHeld = async (tx: ReadTx<RulesScope>, row: WrittenRow) => {
     const heads = await items.list(tx, { state: 'active' });
 
     const head = heads.find((one) => one.item.id === row.item_id);
@@ -143,7 +146,7 @@ export function createGrants(deps: GrantsDeps): Grants {
   // null when nothing of the card is in force there.
   const writeOneTakenBack = async (
     tx: WriteTx<RulesScope>,
-    row: RulesTables['rules_task_rules'],
+    row: WrittenRow,
     isOver: boolean,
   ): Promise<OneTakenBack | null> => {
     const held = await readHeld(tx, row);
@@ -158,9 +161,15 @@ export function createGrants(deps: GrantsDeps): Grants {
     const result = await match(picked)
       .with({ kind: 'gone' }, { kind: 'leave' }, () => Promise.resolve(null))
       .with({ kind: 'retire' }, () => items.retire(tx, head.item, head.version))
-      .with({ kind: 'edit' }, (edit) =>
-        items.edit(tx, head.item, { base: head.version, body: edit.body }),
-      )
+      .with({ kind: 'edit' }, async (edit) => {
+        const edited = await items.edit(tx, head.item, { base: head.version, body: edit.body });
+
+        if (edited.kind === 'applied') {
+          await writeTakenOut(tx, row, edited.item.version);
+        }
+
+        return edited;
+      })
       .exhaustive();
 
     return picked.kind === 'gone'
@@ -174,7 +183,7 @@ export function createGrants(deps: GrantsDeps): Grants {
 
   const writeOneTrimmed = async (
     tx: WriteTx<RulesScope>,
-    row: RulesTables['rules_task_rules'],
+    row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
   ): Promise<void> => {
     const held = await readHeld(tx, row);
@@ -199,6 +208,8 @@ export function createGrants(deps: GrantsDeps): Grants {
     const edited = await items.edit(tx, head.item, { base: head.version, body: trimmed.body });
 
     invariant(edited.kind === 'applied', `a rule was ${edited.kind}, not trimmed`);
+
+    await writeTakenOut(tx, row, edited.item.version);
 
     await tx.append({
       kind: TASK_RULE_WRITTEN_KIND,
@@ -287,10 +298,32 @@ export function createGrants(deps: GrantsDeps): Grants {
   };
 }
 
-function readWrittenRules(
+// Marks a version that only takes a card's change out of a rule, so whoever ended the work doesn't
+// count as the rule's writer.
+async function writeTakenOut(
+  tx: WriteTx<RulesScope>,
+  row: WrittenRow,
+  version: number,
+): Promise<void> {
+  await tx.append({
+    kind: TASK_RULE_WRITTEN_KIND,
+    subject: { type: 'rules.rule', id: row.item_id },
+    clear: {
+      taskType: row.task_type,
+      taskID: row.task_id,
+      actionID: row.action_id,
+      change: 'taken-out',
+      version,
+      blocks: 0,
+      leavesSome: false,
+    },
+  });
+}
+
+async function readWrittenRules(
   tx: ReadTx<RulesScope>,
   from: TakenFrom,
-): Promise<RulesTables['rules_task_rules'][]> {
+): Promise<readonly WrittenRow[]> {
   const written = tx.db.selectFrom('rules_task_rules').selectAll();
 
   const wanted =
@@ -298,5 +331,9 @@ function readWrittenRules(
       ? written.where('task_type', '=', from.subject.type).where('task_id', '=', from.subject.id)
       : written.where('action_id', '=', from.actionID);
 
-  return wanted.execute();
+  const rows = await wanted.execute();
+
+  return rows.flatMap((row) =>
+    row.change === 'taken-out' ? [] : [{ ...row, change: row.change }],
+  );
 }

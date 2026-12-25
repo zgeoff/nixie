@@ -3,13 +3,13 @@ import { buildEmptyRuleDraft } from './build-empty-rule-draft.ts';
 import { buildRuleBody } from './build-rule-body.ts';
 import type { RuleDraft } from './types.ts';
 
-test('it leaves out each field that is empty, a check with no argument too', () => {
+test('it leaves out each field that is empty, a check with nothing in it too', () => {
   const built = buildRuleBody(
     {
       ...buildEmptyRuleDraft(),
       name: ' notes ',
       effects: ' \n ',
-      checks: [{ arg: ' ', op: 'eq', value: 'x' }],
+      checks: [{ arg: ' ', op: 'eq', value: ' ' }],
     },
     'UTC',
     null,
@@ -73,8 +73,45 @@ test('it reads an edited value as a number or as true or false when its text is 
   });
 });
 
+test.each(['+61412345678', '0412', '1e5', '1.0', 'Infinity', 'NaN'])(
+  'it keeps %s as text, which a number would not print as',
+  (value) => {
+    const built = buildRuleBody(
+      {
+        ...buildEmptyRuleDraft(),
+        name: 'codes',
+        checks: [
+          { arg: 'code', op: 'eq', value },
+          { arg: 'code', op: 'in', value },
+        ],
+      },
+      'UTC',
+      null,
+    );
+
+    expect(built).toMatchObject({
+      body: {
+        checks: [
+          { arg: 'code', op: 'eq', value },
+          { arg: 'code', op: 'in', value: [value] },
+        ],
+      },
+    });
+  },
+);
+
 test.each<[string, Partial<RuleDraft>, string]>([
   ['no name', { name: ' ' }, 'Give the rule a name.'],
+  [
+    'a check with a value and no argument',
+    { checks: [{ arg: ' ', op: 'eq', value: 'x' }] },
+    'Say which argument each check looks at, or remove the check.',
+  ],
+  [
+    'a check for left-out with no argument',
+    { checks: [{ arg: '', op: 'left-out', value: '' }] },
+    'Say which argument each check looks at, or remove the check.',
+  ],
   ['JSON that is no object', { rest: '[1]' }, 'Everything else must be a JSON object.'],
   ['JSON that does not parse', { rest: '{' }, 'Everything else must be a JSON object.'],
   ['a price that is no number', { price: 'ten' }, 'Write the price as a number of dollars.'],

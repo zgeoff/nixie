@@ -1,13 +1,17 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../shell/page-styles.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { collectPopupCards } from './collect-popup-cards.ts';
 import { pickAskingThreadID } from './pick-asking-thread-id.ts';
 import { QuestionCard } from './question-card.tsx';
 import { useDismissedCards } from './use-dismissed-cards.ts';
 import { useQuestionCards } from './use-question-cards.ts';
+
+// A card can come to the front under a press meant for what was there, so its buttons wait this long.
+const PRESS_AFTER_MS = 700;
 
 export interface ThreadQuestionsProps {
   readonly threadID: string;
@@ -40,6 +44,9 @@ const bar = css({
   paddingInlineStart: '4',
 });
 
+// Turns off every button of a card at once, the undo of one that ended too.
+const held = css({ minWidth: '0' });
+
 // The cards that came from a thread, one at a time over the page that shows it. Every card stays on the
 // page, so what you typed in one stays while another is in front. The one in front stays there while it
 // waits, so a newer one never lands under your finger.
@@ -54,15 +61,27 @@ export function ThreadQuestions(props: ThreadQuestionsProps): ReactNode {
   const cards = collectPopupCards(page.cards, dismissed.ids, page.nowMs);
   const kept = cards.find((card) => card.question.id === frontID && card.outcome === null);
   const front = kept ?? cards[0];
-
-  if (front === undefined) {
-    return null;
-  }
-
-  const shownID = front.question.id;
+  const shownID = front?.question.id ?? null;
+  const nixie = useNixieClient();
+  const [isPressable, setPressable] = useState(false);
 
   if (shownID !== frontID) {
     setFrontID(shownID);
+    setPressable(false);
+  }
+
+  useEffect(
+    () =>
+      shownID === null
+        ? undefined
+        : nixie.startTimer(() => {
+            setPressable(true);
+          }, PRESS_AFTER_MS),
+    [nixie, shownID],
+  );
+
+  if (front === undefined) {
+    return null;
   }
 
   const othersCount = cards.filter((card) => card !== front && card.outcome === null).length;
@@ -75,8 +94,9 @@ export function ThreadQuestions(props: ThreadQuestionsProps): ReactNode {
         </Link>
         <button
           className={pageStyles.button}
+          disabled={!isPressable}
           onClick={() => {
-            dismissed.dismiss(shownID);
+            dismissed.dismiss(front.question.id);
           }}
           type="button"
         >
@@ -84,7 +104,12 @@ export function ThreadQuestions(props: ThreadQuestionsProps): ReactNode {
         </button>
       </div>
       {cards.map((card) => (
-        <div hidden={card !== front} key={card.question.id}>
+        <fieldset
+          className={held}
+          disabled={!isPressable}
+          hidden={card !== front}
+          key={card.question.id}
+        >
           <QuestionCard
             areNamesSettled={card.areNamesSettled}
             isRedrawDue={card.isRedrawAwaited}
@@ -93,7 +118,7 @@ export function ThreadQuestions(props: ThreadQuestionsProps): ReactNode {
             outcome={card.outcome}
             question={card.question}
           />
-        </div>
+        </fieldset>
       ))}
     </aside>
   );

@@ -8,8 +8,8 @@ conversation.
 
 - parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
   "Put off".
-- card: each card but those of "Did it happen?" is one line that opens. It has "Approve", or the
-  action's own name, "Reject" and "Ask me later".
+- card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
+  own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
 - edit: the user changes the card's text before approving.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
@@ -78,6 +78,7 @@ bun verify browser click --role button --name Undo
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
 - Run `up --restart` after you change `allow-tasks` or save a permission, because the other maps
   need the starter rules.
-- The buttons of the pop-up stay off for the first moment that a card shows.
+- The pop-up's buttons that answer or dismiss a card stay off for the first moment that the card is
+  in front.
 - "Reject" and "Ask me later" have the same name on every open card, so press them by ref when
   several are open.
