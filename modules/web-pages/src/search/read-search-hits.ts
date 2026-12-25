@@ -1,7 +1,7 @@
 import type { AttemptContext, SealedSecret } from '@heynixie/kernel';
 import { PlaceRefusedError, SendRefusedError } from '@heynixie/kernel';
 import { MOST_TRIES } from '../constants.ts';
-import type { SearchReply, WebOptions, WebScope, WebSettings } from '../types.ts';
+import type { SearchReply, WebOptions, WebScope } from '../types.ts';
 import { startTimeLimit } from '../utils/start-time-limit.ts';
 import type { SearchIntent } from './search-intent.ts';
 
@@ -13,8 +13,6 @@ export interface SearchEnd {
 }
 
 export interface SearchDeps extends Pick<WebOptions, 'clock' | 'search'> {
-  readonly settings: WebSettings;
-
   // the key in use, or null
   readonly readKey: (
     context: Pick<AttemptContext<WebScope>, 'read'>,
