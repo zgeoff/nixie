@@ -90,8 +90,9 @@ Boundaries:
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
   lint rule refuses the word v1, state in a lib, or another package's name in a string, or
   `bun run check:name-leaks` finds a feature's name in a core package, move the code to the package
-  that owns it. When a PR loosens a zone or an edge, or adds a package to the core, give the reason
-  in its body, and let review judge it.
+  that owns it. For a name in a string, you can also have its owner pass the name in. When a PR
+  loosens a zone or an edge, or adds a package to the core, give the reason in its body, and let
+  review judge it.
 - When you add or change an edge in `.oxlintrc.json` or a `nixie/*` rule in
   `scripts/oxlint/nixie-plugin.js`, add a test of what it refuses, as the `project-testing` skill
   says.
@@ -151,8 +152,8 @@ a secret value, and never write one to a file in the repo.
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
   skill.
-- After you change sandbox code, run the isolation tests by naming their files, because no pull
-  request runs them.
+- After you change sandbox code, run the isolation tests by naming their files, or on your branch as
+  [their runbook](docs/runbooks/imp-isolation-tests.md) says, because no pull request runs them.
 - Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
   pull request, the e2e, docker and browser lanes after each merge, and the imp lane every day.
   Outside CI, rig and the test preload refuse a wide test run and say why. Never set
