@@ -49,7 +49,7 @@ under its own titles.
 | The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept    | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced`                                     |
 | Every live passkey is on one address                                                                     | kept    | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                                                       |
 | A passkey needs an `https` address with a domain name                                                    | changed | `http://localhost` works too, for a nixie on your own machine                                                                                                        |
-| The host removes a passkey with no tap                                                                   | kept    | Not built. `nixie passkeys revoke` is to do it, on the [devices](../features/devices.md) page                                                                        |
+| The host removes a passkey with no tap                                                                   | kept    | `nixie passkeys revoke` does it, as the [devices](../features/devices.md) page says                                                                                  |
 | Removing a passkey takes a fresh tap from any live one, itself too                                       | kept    | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                                                               |
 | A passkey that locked secrets still need can't be removed                                                | kept    | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                                                                   |
 | A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept    | `#passkeys.register fails once the options lapse after 5 minutes`                                                                                                    |
@@ -397,14 +397,6 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 ## Not built yet
 
-- **Removing a passkey from the host.** `nixie passkeys revoke` doesn't exist. Adding a passkey with
-  a host code can end the old ones. [Devices](../features/devices.md) is to add the command.
-- **A page for your browsers and passkeys.** No page signs another browser out, renames one, lists
-  what is signed in, makes a sign-in code, or names the browsers whose sessions end when you sign
-  another one out. None shows every passkey with its details or removes a single one. Adding a
-  passkey can remove all the others, and the page of locked secrets names passkeys only to set up
-  locks or to give one its copy of the key. The operations do the rest.
-  [Devices](../features/devices.md) is to add the page.
 - **A kind of session for a screen.** The standard distribution has two kinds: the app, and the
   reader when reader tokens are set. `nixie enrol-code` can't choose a kind.
   [Wall screens](../features/wall-screens.md) are to add one.

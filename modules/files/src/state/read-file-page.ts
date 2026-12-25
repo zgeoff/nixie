@@ -1,4 +1,5 @@
 import type { ReadTx, SubjectRef } from '@heynixie/kernel';
+import { FILES_SERVICE, PICTURE_TYPES } from '../constants.ts';
 import type { FilesScope, ListedFile } from '../types.ts';
 import { findSavedPayload } from './find-saved-payload.ts';
 
@@ -18,22 +19,29 @@ export interface FilePage {
   readonly next: number | null;
 }
 
-// One page of the saved files, the last saved first. The table holds no name, so the page opens the
-// records of its own files, in one read. A damaged record lists its file with no name.
+// One page of the saved files, the last saved first. Your uploads and damaged files show only when
+// the request names a file or what made it. A damaged file is dropped after the page is cut, so a
+// page can hold fewer files than the limit and still have a next one.
 export async function readFilePage(
   tx: ReadTx<FilesScope>,
   request: FilePageRequest,
 ): Promise<FilePage> {
+  const isNamed = request.file !== undefined || request.madeWith !== undefined;
+
   let query = tx.db
     .selectFrom('files_files')
     .selectAll()
     .where('state', '=', 'saved')
     .where('is_listed', '=', 1);
 
-  if (request.kind !== undefined) {
-    const comparison = request.kind === 'image' ? 'like' : 'not like';
+  if (!isNamed) {
+    query = query.where('feature', '!=', FILES_SERVICE);
+  }
 
-    query = query.where('media_type', comparison, 'image/%');
+  if (request.kind !== undefined) {
+    const operator = request.kind === 'image' ? 'in' : 'not in';
+
+    query = query.where('media_type', operator, PICTURE_TYPES);
   }
 
   if (request.feature !== undefined) {
@@ -70,7 +78,7 @@ export async function readFilePage(
     const payload = row.event_id === null ? undefined : opened.get(row.event_id);
     const found = payload === undefined ? null : findSavedPayload(payload);
 
-    if (found === null) {
+    if (found === null || (found.kind === 'damaged' && !isNamed)) {
       return [];
     }
 

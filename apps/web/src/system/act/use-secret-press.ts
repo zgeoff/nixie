@@ -4,8 +4,8 @@ import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { runTappedPress } from './run-tapped-press.ts';
 import type { Press } from './types.ts';
 
-// A button whose operation answers with a secret. nixie keeps no copy of such an answer and refuses an
-// ID for the press, so every press runs anew.
+// A button whose answer holds a secret. nixie keeps no copy of the answer, so every press runs anew.
+// Keep the value in the state of the part that shows it and nowhere else.
 export function useSecretPress<Name extends OperationName>(name: Name): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');

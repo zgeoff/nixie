@@ -5,6 +5,9 @@ const NO_SEND =
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in through your browser as it ends';
 
+const NO_PAID_TOOL =
+  'the standard distribution has no feature yet that costs money for every use, and the part of the first one writes it';
+
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.ask-ended': 'no feature of the story asks a model a question yet',
@@ -37,11 +40,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
+  'spending.charged': NO_PAID_TOOL,
+  'spending.credited': NO_PAID_TOOL,
+  'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':

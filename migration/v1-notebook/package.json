@@ -9,14 +9,18 @@
   },
   "dependencies": {
     "@heynixie/events": "workspace:*",
+    "@heynixie/memory": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/storage": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
     "@heynixie/versions": "workspace:*",
-    "ts-pattern": "catalog:"
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@heynixie/kernel": "workspace:*",
-    "tiny-invariant": "catalog:"
+    "@heynixie/search": "workspace:*"
   }
 }

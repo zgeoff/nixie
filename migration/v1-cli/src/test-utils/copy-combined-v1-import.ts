@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
@@ -20,6 +23,8 @@ import {
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
   buildMockV1TaskSource,
@@ -37,6 +42,7 @@ interface CombinedV1Fixture {
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
+  readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
     readonly reminderID: string;
     readonly name: string;
@@ -77,6 +83,9 @@ export interface CombinedImportCopy {
   // the test's own copy of the import's outcome, which it may change
   readonly outcome: ImportOutcome;
 
+  // what holds the source's one passkey, which it made at https://nixie.example
+  readonly authenticator: TestAuthenticator;
+
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
   readonly rootKeyPath: string;
@@ -101,6 +110,7 @@ export async function copyCombinedV1Import(
   return {
     fixture: structuredClone(combined.fixture),
     outcome: structuredClone(combined.outcome),
+    authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
   };
@@ -109,6 +119,7 @@ export async function copyCombinedV1Import(
 interface CombinedImport {
   readonly fixture: CombinedV1Fixture;
   readonly outcome: ImportOutcome;
+  readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
 }
@@ -213,6 +224,19 @@ async function writeCombinedImport(
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
 
+  const authenticator = await createTestAuthenticator();
+
+  const passkeys = buildV1PasskeyContents([
+    buildMockV1Passkey({
+      credentialID: authenticator.credentialID,
+      publicKey: authenticator.publicKey,
+      origin: 'https://nixie.example',
+      label: 'Shed laptop',
+      registeredAtMs: nowMs - 86_400_000,
+      lastUsedAtMs: nowMs - 3_600_000,
+    }),
+  ]);
+
   const files = await createV1Source(folder, {
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
     withErasure: false,
@@ -235,7 +259,9 @@ async function writeCombinedImport(
       ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
+      ...passkeys.extraSQL,
       ...meterFiles.sql,
+      ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...sends,
@@ -286,6 +312,7 @@ async function writeCombinedImport(
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
+    authenticator,
     data: readFileSync(dataPath),
     rootKey: readFileSync(rootKeyPath),
   };
@@ -309,6 +336,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         tools: ['memory.retire'],
         checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
       },
+    ],
+    budgets: [
+      { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
       {

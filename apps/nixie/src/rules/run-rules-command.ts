@@ -87,6 +87,9 @@ async function act(
     .with({ kind: 'answered', answer: { kind: 'refused' } }, (answered) =>
       refuse(answered.answer.reason, answered.answer.detail),
     )
+    .with({ kind: 'answered', answer: { kind: 'unfinished' } }, (answered) =>
+      refuse('unfinished', answered.answer.detail),
+    )
     .with({ kind: 'not-running' }, () =>
       refuse('not-running', `no nixie answers at ${command.socketPath}; run nixie start first`),
     )

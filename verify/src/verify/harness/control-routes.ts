@@ -39,6 +39,9 @@ const writtenRuleSchema = z.strictObject({
   effects: effectsSchema,
 });
 
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
+
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
   body: z.string().min(1),
@@ -70,6 +73,14 @@ const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
+});
 
 const reminderTimeSchema = z.strictObject({
   // one time, that many minutes after the call on nixie's clock
@@ -120,6 +131,12 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // how long the reply waits in real time, which keeps its turn open
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
 
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
@@ -199,7 +216,13 @@ export const controlRoutes = {
 
           // files that nixie holds, which the program reads at each path
           files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
         })
         .optional(),
 
@@ -215,9 +238,15 @@ export const controlRoutes = {
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
+      // the tools the model calls in order, each with its whole input, before its reply
+      toolCalls: toolCallsSchema.optional(),
+
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // words that the model proposes to add to the end of one part of a prompt before its reply
+      promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
