@@ -1,9 +1,11 @@
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
+import { buildMailControl } from './mail-stand-in/build-mail-control.ts';
 import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
@@ -21,6 +23,9 @@ export interface AppSession {
 export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
+
+  // The stand-in for the mail service, or null where the real one answers.
+  readonly mailbox: FastmailMailbox | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -83,6 +88,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
+    ...buildMailControl(parts.mailbox),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),

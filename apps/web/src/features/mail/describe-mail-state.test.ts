@@ -4,7 +4,7 @@ import { describeMailState } from './describe-mail-state.ts';
 test.each([
   ['received', null],
   ['sent', null],
-  ['queued', 'It has not gone yet.'],
+  ['queued', 'nixie has not heard yet that it went.'],
   ['failed', 'It did not go.'],
   ['unsure', 'Nobody can tell whether it went.'],
 ] as const)('it says of a mail that is %s: %p', (state, words) => {

@@ -1216,6 +1216,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",

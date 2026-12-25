@@ -963,16 +963,27 @@ test('it lists the mail that went out for you alone', async () => {
 test('it takes a new token for the connected mailbox, and refuses another address', async () => {
   const ctx = await startMailHost();
   const first = await ctx.connect();
+  const before = await ctx.act('mail.read-mailbox', {});
+
+  await ctx.advance(3000);
+
   const again = await ctx.connect('Nixie@Mail.example');
   const other = await ctx.connect('other@mail.example');
   const mailbox = await ctx.act('mail.read-mailbox', {});
 
-  expect({ kinds: [first.kind, again.kind], other, mailbox }).toMatchObject({
+  expect({ kinds: [first.kind, again.kind], other, before, mailbox }).toMatchObject({
     kinds: ['done', 'done'],
+    before: { value: { connectedAtMs: Date.parse('2026-12-20T09:00:00.000Z') } },
     other: { kind: 'refused', refusal: { kind: 'other-mailbox', address: 'nixie@mail.example' } },
     mailbox: {
       kind: 'done',
-      value: { address: 'nixie@mail.example', tokenFingerprint: expect.any(String) },
+      value: {
+        address: 'nixie@mail.example',
+        tokenFingerprint: expect.any(String),
+
+        // the time of the first token
+        connectedAtMs: Date.parse('2026-12-20T09:00:00.000Z'),
+      },
     },
   });
 });

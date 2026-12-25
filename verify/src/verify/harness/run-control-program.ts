@@ -1,3 +1,4 @@
+import { startStandInFastmail } from '@heynixie/mailhost-fastmail/test-utils';
 import { ignoreRejection } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -5,6 +6,7 @@ import type { AppSession } from './build-control-handlers.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
+import { buildMailStandIns } from './mail-stand-in/build-mail-stand-ins.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
@@ -90,6 +92,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a mailbox of their own.
+  const mailbox =
+    options.realModelURL === null
+      ? startStandInFastmail({ nowMs: () => Date.now() + time.readSkippedMs() })
+      : null;
+
+  stack.defer(() => mailbox?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -97,12 +109,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
+    standIns: mailbox === null ? {} : buildMailStandIns(mailbox),
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -136,6 +152,8 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         await nixie.reset(pending.model);
 
         model.reset(pending.model);
+        mailbox?.mails.splice(0);
+        mailbox?.submissions.splice(0);
 
         await nixie.start();
 
@@ -188,6 +206,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      mailbox,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

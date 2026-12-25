@@ -135,6 +135,33 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
+    .action({
+      name: 'deliver-mail',
+      summary:
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in service. With --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
+    })
+    .action({
+      name: 'answer-sends',
+      summary:
+        'Set how the stand-in mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and says nothing, and with lost-in-silence it loses the mail and says nothing',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read what connects the mailbox of the stand-in mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:

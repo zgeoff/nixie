@@ -2,7 +2,7 @@ import type { ListedMail } from './types.ts';
 
 const STATE_WORDS: Readonly<Record<ListedMail['state'], string | null>> = {
   received: null,
-  queued: 'It has not gone yet.',
+  queued: 'nixie has not heard yet that it went.',
   sent: null,
   failed: 'It did not go.',
   unsure: 'Nobody can tell whether it went.',

@@ -94,7 +94,9 @@ test('it shows the mail that went out on a press, and says what became of each',
 
   expect({ rows, input: ctx.calls.at(-1)?.input }).toStrictEqual({
     rows: [
-      expect.stringMatching(/^To sam@example\.org, kim@example\.org.*It has not gone yet\./u),
+      expect.stringMatching(
+        /^To sam@example\.org, kim@example\.org.*nixie has not heard yet that it went\./u,
+      ),
       expect.toInclude('Nobody can tell whether it went.'),
       expect.toInclude('It did not go.'),
       expect.not.stringMatching(/not go|whether/u),

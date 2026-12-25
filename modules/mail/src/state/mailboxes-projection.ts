@@ -21,7 +21,6 @@ export const mailboxesProjection: Projection<MailTables> = {
         event_id: event.eventID,
         secret_ref: clear.secretRef,
         connected_by: clear.actionID,
-        connected_at_ms: event.atMs,
         is_connected: 1,
       };
 
@@ -32,10 +31,24 @@ export const mailboxesProjection: Projection<MailTables> = {
           mailbox_id: mailboxID,
           since_seq: event.seq,
           starts_at_ms: clear.startsAtMs,
+          connected_at_ms: event.atMs,
           cursor: null,
           found_origins: '[]',
         })
-        .onConflict((conflict) => conflict.column('mailbox_id').doUpdateSet(latest))
+        .onConflict((conflict) =>
+          conflict.column('mailbox_id').doUpdateSet({
+            ...latest,
+
+            // a new token of the mailbox that is connected changes nothing about since when it is
+            connected_at_ms: (eb) =>
+              eb
+                .case()
+                .when('mail_mailboxes.is_connected', '=', 1)
+                .then(eb.ref('mail_mailboxes.connected_at_ms'))
+                .else(event.atMs)
+                .end(),
+          }),
+        )
         .execute();
 
       return;

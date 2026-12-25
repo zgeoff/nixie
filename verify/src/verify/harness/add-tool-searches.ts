@@ -4,6 +4,11 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'code_run',
   'files_send',
+  'mail_list',
+  'mail_read',
+  'mail_reply',
+  'mail_save_attachment',
+  'mail_send',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
@@ -11,6 +16,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'rules_change',
   'rules_propose_mandate',
   'tasks_create',
+  'triggers_set',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
