@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { createV1GoogleContents } from '@heynixie/v1-google/test-utils';
+import type { V1ConnectionSeed } from '@heynixie/v1-google/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
@@ -61,6 +63,10 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // v1's connected accounts, which the combined source has none of, because a nixie that starts on
+  // one asks Google about it
+  readonly connections?: readonly V1ConnectionSeed[];
 }
 
 export interface CombinedImportCopy {
@@ -195,9 +201,17 @@ async function writeCombinedImport(
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
 
+  const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+
+  const google = await createV1GoogleContents({
+    deploymentKeyText,
+    connections: v1Rules?.connections ?? [],
+  });
+
   const files = await createV1Source(folder, {
-    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    deploymentKeyText,
     withErasure: false,
+    extraKeys: google.extraKeys,
     extraRecords: reminders.records,
     extraSealedRecords: [
       {
@@ -220,6 +234,7 @@ async function writeCombinedImport(
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...google.extraSQL,
       ...sends,
     ],
   });
