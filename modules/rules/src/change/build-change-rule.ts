@@ -20,7 +20,7 @@ export interface ChangeRuleDeps {
   readonly you: string;
   readonly items: Pick<
     RuleItems,
-    'edit' | 'history' | 'list' | 'read' | 'restore' | 'retire' | 'write'
+    'edit' | 'isShippedNote' | 'list' | 'read' | 'restore' | 'retire' | 'write'
   >;
   readonly mandates: Pick<Mandates, 'writeEmptyEnded'>;
   readonly readZone: WiredReadPort<[], string>;

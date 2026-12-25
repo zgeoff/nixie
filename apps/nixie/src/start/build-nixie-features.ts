@@ -25,6 +25,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
+import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -124,6 +125,7 @@ export function buildNixieFeatures(
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
+    isShippedNote: makeShippedNoteCheck(actors, parts.isImportedNote),
     placeLists: places.lists,
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,

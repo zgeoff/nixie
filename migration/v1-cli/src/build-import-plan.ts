@@ -15,7 +15,7 @@ import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
-import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
+import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, isV1ShippedNote, v1Rules } from '@heynixie/v1-rules';
 import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
@@ -90,6 +90,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         // The import reports each step itself, and no worker runs in it.
         log: () => {},
         readCarriedTask: () => state.carriedTask,
+        isImportedNote: isV1ShippedNote,
       });
 
       state.built = { actors, nixie };

@@ -104,10 +104,14 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   // the hosts the test keeper lists as @known
   const knownHosts = new Set<string>();
 
+  // the notes of the rules that the app ships in this release
+  const shippedNotes = new Set<string>();
+
   // what your zone reads as, or null when it can't be read
   const zone: { current: string | null; reads: number } = { current: 'UTC', reads: 0 };
 
   const ruling = createRules({
+    isShippedNote: (note) => shippedNotes.has(note),
     maxMandateHours: 24,
     grants: null,
     consent: {
@@ -245,6 +249,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   return {
     zone,
+    shippedNotes,
     knownHosts,
     addCard: async () => {
       const added = await owner.act('wallet.add-card', {});
@@ -1420,6 +1425,108 @@ test.each([
     base: 1,
     body: { ...body, ruling: 'deny', note: row.note },
   });
+
+  const noteBy = await ctx.readNoteBy(rule);
+
+  expect(noteBy).toBe(row.writer);
+});
+
+test("it gives the note of a rule that the app shipped in your name as nixie's", async () => {
+  const ctx = await setupTest();
+
+  ctx.shippedNotes.add('A block holds.');
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'blocked', ruling: 'deny', effects: ['web.open'], note: 'A block holds.' },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const card = await ctx.describeChange({ kind: 'retire', rule: written.value.rule, base: 1 });
+
+  expect(card.fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'A block holds.',
+  });
+});
+
+test("it keeps the note of a shipped rule nixie's once a later release words it another way", async () => {
+  const ctx = await setupTest();
+
+  ctx.shippedNotes.add('A block holds.');
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'blocked', ruling: 'deny', effects: ['web.open'], note: 'A block holds.' },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  ctx.shippedNotes.clear();
+
+  const card = await ctx.describeChange({ kind: 'retire', rule: written.value.rule, base: 1 });
+
+  expect(card.fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'A block holds.',
+  });
+});
+
+test("it gives a shipped note as nixie's on a rule stored before nixie marked who wrote it", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'blocked', ruling: 'deny', effects: ['web.open'], note: 'A block holds.' },
+  });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  ctx.shippedNotes.add('A block holds.');
+
+  const card = await ctx.describeChange({ kind: 'retire', rule: written.value.rule, base: 1 });
+
+  expect(card.fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'A block holds.',
+  });
+});
+
+test.each([
+  { title: "keeps a shipped note as nixie's when you edit", note: 'By day.', writer: 'nixie' },
+  {
+    title: 'gives a shipped note as yours once you change it with',
+    note: 'At noon.',
+    writer: 'you',
+  },
+] as const)('it $title the rest of the rule', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.shippedNotes.add('By day.');
+
+  const body: RuleBody = {
+    name: 'notes by day',
+    ruling: 'ask',
+    effects: ['notebook.write'],
+    condition: 'now.getHours("UTC") > 6',
+    note: 'By day.',
+  };
+
+  const written = await ctx.owner.act('rules.change', { kind: 'write', body });
+
+  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+  const rule = written.value.rule;
+
+  await ctx.owner.act('rules.change', {
+    kind: 'edit',
+    rule,
+    base: 1,
+    body: { ...body, ruling: 'deny', note: row.note },
+  });
+
+  ctx.shippedNotes.clear();
 
   const noteBy = await ctx.readNoteBy(rule);
 

@@ -5,8 +5,8 @@ import { READ_IMPACT } from '../constants.ts';
 import { isCallerMatch } from '../match/is-caller-match.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
+import type { NoteWriterDeps } from '../tables/read-note-versions.ts';
 import { readNoteWriters } from '../tables/read-note-writers.ts';
-import type { NoteWriterDeps } from '../tables/read-note-writers.ts';
 import type { StoredRule } from '../types.ts';
 import {
   MANDATE_LIST_LIMIT,

@@ -73,6 +73,19 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       return nixie.you.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
     writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
+
+    // The fields of the card that waits.
+    readCardFields: async () => {
+      const asked = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(asked.kind === 'done', `the questions read ended ${asked.kind}`);
+
+      const description = asked.value[0]?.description;
+
+      invariant(description?.kind === 'drawn', 'a card waits');
+
+      return description.value.fields;
+    },
     writeNote: (title: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['notebook.write'], { cause })
@@ -108,6 +121,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'reminders.snooze'
         | 'skills.retire'
         | 'memory.forget'
+        | 'rules.change'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
         | 'rules.grant',
@@ -597,6 +611,24 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
         detail: { answerTakes: 'none' },
       },
     },
+  });
+});
+
+test("it says on the card of a change to a starter rule that the rule's note is nixie's", async () => {
+  const ctx = await setupTest();
+  const rules = await ctx.readRules();
+
+  await ctx.actAsAssistant('rules.change', {
+    kind: 'retire',
+    rule: rules.readID('deny-blocked'),
+    base: 1,
+  });
+
+  const fields = await ctx.readCardFields();
+
+  expect(fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
   });
 });
 

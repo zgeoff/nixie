@@ -87,7 +87,7 @@ import { readListed } from './tables/read-listed.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import { readWriters } from './tables/read-writers.ts';
-import type { InstalledNames, ListedRule, RuleBody } from './types.ts';
+import type { InstalledNames, ListedRule, NoteWriter, RuleBody } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
@@ -100,6 +100,10 @@ export interface RulesOptions {
   // itself, because every card would otherwise answer that nothing has that ID.
   readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
+
+  // Whether the app shipped a note's words, so that they read as nixie's in a rule under your name.
+  // Left out, the app ships none.
+  readonly isShippedNote?: (note: string) => boolean;
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
@@ -146,7 +150,7 @@ export function createRules(options: RulesOptions) {
     undo: false,
   });
 
-  const items = createRuleItems(core);
+  const items = createRuleItems(core, options.isShippedNote ?? (() => false));
 
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
@@ -243,8 +247,8 @@ export function createRules(options: RulesOptions) {
     return stored;
   };
 
-  const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody) => {
-    const written = await items.write(tx, body);
+  const writeRule = async (tx: WriteTx<RulesScope>, body: RuleBody, noteBy?: NoteWriter) => {
+    const written = await items.write(tx, body, noteBy);
 
     // The mandate's check keeps the title a rule name, so only a bug writes no rule.
     invariant(written.kind === 'applied', `a new rule was ${written.kind}, not written`);

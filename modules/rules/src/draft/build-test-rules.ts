@@ -27,7 +27,7 @@ import { collectDraftRules } from './collect-draft-rules.ts';
 
 export interface TestRulesDeps {
   readonly consent: ConsentOptions;
-  readonly items: Pick<RuleItems, 'history' | 'read'>;
+  readonly items: Pick<RuleItems, 'isShippedNote' | 'read'>;
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
   readonly readNames: (wired: WiredRead) => InstalledNames;
@@ -143,12 +143,14 @@ export function buildTestRules(
       const versions =
         draft.rule === null || draft.body.condition === undefined
           ? []
-          : await readNoteVersions(tx, deps.items, drafted.draft.item);
+          : await readNoteVersions(tx, drafted.draft.item, { you: consent.you, items: deps.items });
 
-      const noteBy = pickNoteWriter(
-        [...versions, { actorID: draft.writerID, body: draft.body }],
-        consent.you,
-      );
+      const note = draft.body.note;
+      const isShipped = note !== undefined && deps.items.isShippedNote(note);
+
+      const noteBy = isShipped
+        ? 'nixie'
+        : pickNoteWriter([...versions, { writer: 'you', body: draft.body }]);
 
       return done({
         current: toTested(decide(stored)),
