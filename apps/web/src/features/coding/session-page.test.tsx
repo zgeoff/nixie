@@ -218,6 +218,64 @@ test('it says that a paused session keeps running', async () => {
   expect(rendered.getByRole('button', { name: 'Resume' })).toBeEnabled();
 });
 
+test('it resumes a paused session alone', async () => {
+  const ctx = setupTest(buildMockSession({ isPaused: true }));
+  const rendered = ctx.render();
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  await ctx.user.click(resume);
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([
+      {
+        operation: 'kernel.resume',
+        input: { only: { type: 'coding.session', id: 'session-1' } },
+      },
+    ]);
+  });
+});
+
+test('it closes a session that ended on a press', async () => {
+  const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
+  const rendered = ctx.render();
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  await ctx.user.click(close);
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([
+      { operation: 'coding.close', input: { codingID: 'session-1' } },
+    ]);
+  });
+});
+
+test('it says why a message was not sent, and keeps its text', async () => {
+  const ctx = setupTest(buildMockSession());
+
+  ctx.stub.updateResult('coding.message', {
+    kind: 'sent',
+    actionID: 'action-1',
+    outcome: { kind: 'failed', reason: 'The coding session has ended.' },
+  });
+
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the session' });
+
+  await ctx.user.type(box, 'Which hinge?');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The message was not sent. Sending it failed: The coding session has ended.',
+  );
+
+  expect(box).toHaveValue('Which hinge?');
+});
+
 test('it closes and forgets only a session that nixie no longer follows', async () => {
   const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
   const rendered = ctx.render();
