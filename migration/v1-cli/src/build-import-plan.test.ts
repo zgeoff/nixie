@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels } from '@heynixie/nixie/test-utils';
@@ -333,9 +334,34 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         })
         .act('tasks.create', { name, brief: `${name}.` }),
 
+    // A picture by the ID v1 gave it.
+    readImage: async (v1ImageID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(v1ImageID);
+
+      invariant(subject !== null, `no imported picture ${v1ImageID}`);
+
+      const read = await nixie.host
+        .capability(nixie.actors.owner, ['images.read'])
+        .act('images.read', { imageID: field.id('images.image').parse(subject.id) });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
+
+    forgetImage: async (imageID: string) => {
+      const forgotten = await nixie.host
+        .capability(nixie.actors.owner, ['images.forget'])
+        .act('images.forget', { imageID: field.id('images.image').parse(imageID) });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
     // Acts on the screens as you, and gives the value, or what refused it.
     actOnScreens: async (
       operation:
+        | 'screens.publish-widget'
+        | 'screens.write-widget'
         | 'screens.list'
         | 'screens.list-widgets'
         | 'screens.read-widget'
@@ -2135,6 +2161,71 @@ test("it brings in v1's widget under its own ID with both revisions and its inst
   ]);
 });
 
+test('it gives a v1 widget its own copy of the photo that it draws, and reports the picture that v1 no longer holds', async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const heron = await ctx.readImage('img_heron1');
+  const widget = await ctx.actOnScreens('screens.read-widget', { widgetID: 'tidewidget' });
+
+  expect({
+    widget,
+    reported: ctx.outcome.manifest.unseen.filter((entry) => entry.what === 'the widget tidewidget'),
+  }).toMatchObject({
+    widget: { manifest: { images: [heron.picture.fileID] } },
+    reported: [{ importer: 'screens', detail: expect.stringContaining('it drew: img_eel1.') }],
+  });
+});
+
+test('it keeps the v1 name of a picture when a v1 widget is written anew', async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  const page = { path: 'index.html', text: '<p>Ebb tide</p>' };
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ put: page }],
+  });
+
+  const written = await ctx.actOnScreens('screens.write-widget', {
+    widgetID: 'tidewidget',
+    revision: 3,
+    name: 'Tide board',
+    manifest: {
+      description: 'The next high tide.',
+      packages: ['leaflet@1.9.4'],
+      images: [heron.picture.fileID],
+    },
+    put: [page],
+  });
+
+  // All else is the same, so only a picture that lost its v1 name would make a new revision.
+  expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
+});
+
+test("it takes a v1 widget's copy of a picture with the picture that you forget", async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  await ctx.forgetImage(heron.imageID);
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
+});
+
 test('it reads an older revision of a v1 widget, with the text of its page', async () => {
   const ctx = await setupTest();
 
@@ -2166,6 +2257,11 @@ test("it leaves v1's screen and its saved layout out, and reports both", async (
   }).toStrictEqual({
     listed: [],
     unseen: [
+      {
+        importer: 'screens',
+        what: 'the widget tidewidget',
+        detail: expect.stringContaining('img_eel1'),
+      },
       {
         importer: 'screens',
         what: 'the screen Hallway tablet',

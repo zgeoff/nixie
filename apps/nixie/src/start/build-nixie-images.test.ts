@@ -64,6 +64,9 @@ async function setupTest() {
     apis,
     act,
 
+    // Gives the whole result, for an operation that refuses.
+    actByName: nixie.you.actByName,
+
     // Has the conversation's model use one tool, and gives back what the model reads of it.
     runTool: async (name: string, input: JsonObject) => {
       const before = scripted.requests.length;
@@ -249,6 +252,35 @@ test('it stops the assistant at the allowance of drawing, in words that say when
 
   expect(stopped).toContain('budget reached: images.draw-day. Resets at midnight.');
   expect(ctx.apis.requests).toHaveLength(1);
+});
+
+test("it takes a widget's copy of a drawn picture with the picture that you forget", async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const [heron] = await ctx.readImages();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Heron',
+    manifest: { images: [heron?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Heron</p>' }],
+  });
+
+  await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
 });
 
 test('it offers the assistant no drawing until a provider is connected', async () => {

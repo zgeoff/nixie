@@ -156,7 +156,7 @@ const screens = createScreens({
   isSessionLive: devices.isSessionLive, // for screens.remove alone
   readDeviceName: devices.readDeviceName,
   readLastWriter, // from the thread's record and the action behind it: the browser that sent your last message
-  library: images.library, // NEW, from images. null until images lands, and then a preview can't be saved
+  library: images.library, // keeps a saved preview, and says which picture counts as a photo of yours
   // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
   limits: { projectBytes: settings.projectsProjectBytes, totalBytes: settings.projectsTotalBytes },
   readCallSession, // NEW, from calls. Left out until calls lands
@@ -265,8 +265,8 @@ interface Region {
 - A show covers the layout, and the layout covers the idle scene. A covered layout stays mounted. A
   layout shows once a region has content or a background.
 - `show` and `set-idle` read the picture as the thread that asked. They save a copy with
-  `isListed: false` and the original in `copies`. The screen draws that copy, and forgetting the
-  original blanks it.
+  `isListed: false`, and with the original and the library's picture that holds it in `copies`. The
+  screen draws that copy, and forgetting either one blanks it.
 - When nixie copies a picture to a screen or into a widget, it asks `library.isPhoto(tx, fileID)`
   and keeps the answer with the copy: in the event `picture-kept`, and in a widget's `added` entry
   and its row in `screens_widget_files`. A later preview may come from a thread that can't open the
@@ -276,8 +276,8 @@ interface Region {
   menu, isn't in it.
 - With `save`, the preview stages its picture in `prepare` with `library.stage`, and keeps it in
   `apply` with `library.save(tx.wired, staged, { hasPhoto, copies })`. `hasPhoto` is true when any
-  copy on the screen is marked as a photo. `copies` holds those originals and the widgets on the
-  screen.
+  copy that the picture shows is marked as a photo. `copies` holds the originals of those copies and
+  the widgets on the screen, without an original that is already forgotten.
 - A saved layout holds the ID of each region's instance and no copy of the widget. A restore uses
   the inputs and the code of today.
 
@@ -454,7 +454,7 @@ kit.worker({
 | ------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------- |
 | `connected`, `disconnected`, `switched`, `removed`                       | the session, on or off                                 | nothing                                                 |
 | `shown`, `idle-set`                                                      | how long it lasts, and whether it waits for the screen | the markdown, and the file of a picture                 |
-| `picture-kept`, for each picture copied to a screen                      | the copy's file, and whether it counts as a photo      | the original's ID                                       |
+| `picture-kept`, for each picture copied to a screen                      | the copy's file                                        | the original's ID, and whether it counts as a photo     |
 | `layout-set`, `layout-saved`, `layout-restored`, `layout-removed`        | the instance in each region                            | the grid, and the names of the regions and the layout   |
 | `placed`, `tapped`                                                       | the instance, the revision, the end, whether it woke   | the region, the event's name and its data               |
 | `instance-changed`, `instance-retired`, `instance-restored`, `published` | the widget and the revision                            | the name, the inputs, and the addresses that it fetches |
@@ -515,8 +515,8 @@ everything that stays out.
   layout anew.
 - Declared pictures come along under their v1 IDs. The
   [images importer](images.md#what-comes-from-v1) brings them first, and this one copies each into
-  its widget. `nixie.image()` still takes the v1 ID, so a page's own script finds them. The report
-  lists a picture that v1 no longer holds.
+  its widget. The manifest names each by its file ID, and `nixie.image()` still takes the v1 ID, so
+  a page's own script finds them. The report lists a picture that v1 no longer holds.
 - Packages come from the folder `device-packages/` beside v1's database, with their names, versions
   and files. v1 keeps no hash of a file, so the importer checks the paths and the total size against
   v1's record. It brings the packages before it publishes a widget. The report lists a package that
@@ -526,13 +526,8 @@ everything that stays out.
 ## How it's built
 
 The feature is built, except for the parts that wait for another feature. The program that draws a
-preview and unpacks a package is a package of its own, `adapters/draw-chromium`. These steps are
-left:
-
-1. Build these with [images](images.md): a preview's `save`, the photo mark of a picture that nixie
-   copies to a screen or into a widget, and v1's declared pictures in the import. Until then the
-   import lists those pictures in its report.
-2. Build `isOnCall` in `screens.list` with [calls](calls.md).
+preview and unpacks a package is a package of its own, `adapters/draw-chromium`. `isOnCall` in
+`screens.list` is left, to build with [calls](calls.md).
 
 The tests prove the same behaviour as these v1 tests:
 

@@ -11,6 +11,7 @@ import type {
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { IMAGE_SIZES } from './constants.ts';
+import type { ImageID } from './state/to-image-id.ts';
 
 export type ImageSize = (typeof IMAGE_SIZES)[number];
 
@@ -148,7 +149,7 @@ export interface KeepOptions {
 }
 
 export interface KeptPicture {
-  readonly imageID: string;
+  readonly imageID: ImageID;
   readonly fileID: string;
 }
 

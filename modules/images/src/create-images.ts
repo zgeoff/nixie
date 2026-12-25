@@ -2,8 +2,10 @@ import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { buildDraw } from './draw/build-draw.ts';
 import { makeStage } from './library/make-stage.ts';
+import { readHeldImage } from './library/read-held-image.ts';
 import { writeKept } from './library/write-kept.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -99,9 +101,11 @@ export function createImages(options: ImagesOptions) {
     // For another feature that keeps a picture here, such as a wall screen's preview. stage runs in its
     // prepare, and save in the apply that follows.
     library: {
+      subjectType: IMAGE_SUBJECT_TYPE,
       stage: makeStage(kit.uses.files),
       save,
       isPhoto,
+      readImage: kit.readPort(readHeldImage),
     },
   };
 }

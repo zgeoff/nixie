@@ -191,7 +191,7 @@ export function buildNixieFeatures(
       readRecord: assistant.threads.readRecord,
       readActionWork: ports.readActionWork,
     }),
-    library: null,
+    library: imaging.library,
     drawing:
       parts.render === undefined
         ? null

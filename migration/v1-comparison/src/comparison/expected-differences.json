@@ -2412,14 +2412,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [6]
         },
         {

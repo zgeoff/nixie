@@ -6,8 +6,6 @@ picture. The Images page shows the pictures that the assistant pinned, or all of
 
 ## The whole feature in code
 
-`modules/images` doesn't exist yet, so every name on this page that starts with `images` is new.
-
 ```ts
 // What the assistant calls.
 await act('images.draw', { prompt: 'A heron in a pond at dawn, watercolour' });
@@ -106,7 +104,13 @@ export function createImages(options: ImagesOptions) {
   });
 
   // For another feature that keeps a picture in the library, such as a wall screen's preview.
-  const library = { stage: makeStage(kit), save: kit.port(writeKept), isPhoto: makeIsPhoto(kit) };
+  const library = {
+    subjectType: 'images.image',
+    stage: makeStage(kit),
+    save: kit.port(writeKept),
+    isPhoto: makeIsPhoto(kit),
+    readImage: kit.readPort(readHeldImage), // the picture that holds a file, or null
+  };
 
   return { feature, library };
 }
@@ -168,7 +172,7 @@ const images = createImages({
     },
   },
   isOwner,
-  isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
+  isCodeFile: codeRuns.isCodeFile,
   paid: spending.paidFor('images.draw'),
   clock: parts.clock,
 });
@@ -337,6 +341,10 @@ transaction of the caller's own check or `apply`, which says who asks. A feature
 asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
 is forgotten.
 
+`library.readImage(tx, fileID)` gives the picture that holds a file, or `null`. A feature that
+copies a file names that picture in the copy's `copies` beside the file, so forgetting the picture
+takes the copy too.
+
 `isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
 `code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
 `isPhoto` calls the port with `tx.wired`, so it reads in the caller's own transaction.
@@ -395,7 +403,7 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
   v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
-  the files service lets an import set `isShared: true` and `isListed: false` too (NEW, in files).
+  the files service lets an import set `isShared: true` and `isListed: false` too.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
@@ -444,9 +452,8 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 
 ## How it's built
 
-Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
-waits for the web client's [thumbnails](../core/web-client.md#thumbnails), for `paid` from
-[spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
+The feature is built. It uses the web client's [thumbnails](../core/web-client.md#thumbnails),
+`paid` from [spending](spending.md), and `isCodeFile` from [code runs](scripts.md). Its parts are:
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
    `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with

@@ -5488,6 +5488,7 @@ declare module '@heynixie/contract' {
       readonly input: {
         // field: id of screens.screen
         readonly screenID: string;
+        readonly save?: boolean;
       };
       readonly output: {
         readonly picture: string | null;
@@ -5501,6 +5502,7 @@ declare module '@heynixie/contract' {
           // field: outside-text
           readonly message: string;
         }[];
+        readonly imageID: string | null;
       };
       readonly refusal:
         | {
@@ -5508,6 +5510,9 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'images-off';
           };
     };
 

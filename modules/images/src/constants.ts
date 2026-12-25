@@ -1,6 +1,6 @@
 import type { Impact } from '@heynixie/kernel';
 
-export const IMAGE_SUBJECT_TYPE = 'images.image';
+export const IMAGE_SUBJECT_TYPE = 'images.image' as const;
 
 // One subject for each provider that the user connects, each time.
 export const CONNECTION_SUBJECT_TYPE = 'images.connection';

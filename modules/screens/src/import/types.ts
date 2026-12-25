@@ -10,14 +10,29 @@ interface ImportedWidgetFile {
   readonly mediaType: string;
 }
 
+// A declared picture of one revision: the widget's own copy of a file that nixie holds already.
+export interface ImportedWidgetImage {
+  // what the page's own script calls it
+  readonly earlierID: string;
+  readonly originalID: string;
+
+  // the picture that holds the original, whose forget takes the copy too
+  readonly picture: { readonly type: string; readonly id: string };
+  readonly fileID: string;
+  readonly isPhoto: boolean;
+}
+
 export interface ImportedRevision {
   readonly atMs: number;
 
   // null for a revision whose words the earlier system could no longer open
   readonly body: {
     readonly name: string;
+
+    // names no picture, because images does
     readonly manifest: WidgetManifest;
     readonly files: readonly ImportedWidgetFile[];
+    readonly images: readonly ImportedWidgetImage[];
   } | null;
 }
 
@@ -36,7 +51,7 @@ export interface ImportedWidget {
   readonly isRetired: boolean;
   readonly instances: readonly ImportedInstance[];
 
-  // the bytes of every file that a revision names, by the file's ID
+  // the bytes of every file and picture that a revision names, by the ID of the widget's own file
   readonly contents: ReadonlyMap<string, Uint8Array>;
 }
 
