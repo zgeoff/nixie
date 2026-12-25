@@ -84,6 +84,7 @@ async function setupTest() {
         name: 'Gutters',
         brief: 'Check the gutters.',
         actions: [],
+        report: 'wake',
         when: {
           on: 'time.repeats',
           match: { schedule: { repeat: { frequency: 'daily', at: [at] } } },
@@ -107,6 +108,25 @@ async function setupTest() {
     },
     createTask: (you: NixieClient) =>
       you.act('tasks.create', { name: 'Watering', brief: 'Water each bed.' }),
+    createOngoing: async (you: NixieClient) => {
+      const created = await you.act('tasks.create', {
+        name: 'Gutters',
+        brief: 'Check the gutters.',
+        ongoing: true,
+        actions: [],
+      });
+
+      invariant(created.kind === 'done', `the task was not created: ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+    readTaskStates: async (you: NixieClient) => {
+      const listed = await you.act('tasks.list', { include: 'all' });
+
+      invariant(listed.kind === 'done', `nixie listed no tasks: ${JSON.stringify(listed)}`);
+
+      return listed.value.tasks.map((task) => task.state);
+    },
     readTaskThreads: () => readStoredThreads(join(folder, 'nixie.db'), 'tasks'),
 
     // Waits until the conversation has heard the task and answered, then reads it and the task.
@@ -200,6 +220,60 @@ test.each([
     expect(after).toHaveLength(1);
   },
 );
+
+test('it leaves a task as it was after a kill before the commit of its stop, and stops it once when you press again', async () => {
+  const ctx = await setupTest();
+
+  const faultPoint = 'before-commit:tasks.ended';
+
+  await using first = await ctx.start(faultPoint);
+
+  const token = await ctx.nixie.enrol(first);
+
+  const beforeKill = ctx.nixie.connect(first, token);
+
+  const taskID = await ctx.createOngoing(beforeKill);
+
+  // the kill cuts the stop, and its own failure names the fault point
+  const stopping = Promise.allSettled([
+    beforeKill.act('tasks.stop', { taskID }, { clientActionID: 'stop-gutters' }),
+  ]);
+
+  await waitForKill(first, faultPoint);
+  await stopping;
+
+  const atKill = await ctx.readTaskThreads();
+
+  await using second = await ctx.start(null);
+
+  const you = ctx.nixie.connect(second, token);
+
+  const statesAfterKill = await ctx.readTaskStates(you);
+  const stopped = await you.act('tasks.stop', { taskID }, { clientActionID: 'stop-gutters' });
+  const repeated = await you.act('tasks.stop', { taskID }, { clientActionID: 'stop-gutters' });
+  const another = await you.act('tasks.stop', { taskID });
+  const statesAfterStop = await ctx.readTaskStates(you);
+
+  await second.stop('SIGTERM');
+
+  const after = await ctx.readTaskThreads();
+
+  expect({
+    threads: [atKill.map((thread) => thread.state), after.map((thread) => thread.state)],
+    statesAfterKill,
+    statesAfterStop,
+    stopped,
+    another,
+  }).toStrictEqual({
+    threads: [['open'], ['ended']],
+    statesAfterKill: ['waiting'],
+    statesAfterStop: ['stopped'],
+    stopped: expect.objectContaining({ kind: 'done', value: { kind: 'stopped' } }),
+    another: expect.objectContaining({ kind: 'refused' }),
+  });
+
+  expect(repeated).toStrictEqual(stopped);
+});
 
 test('it starts a repeating task once, and keeps its next time, after a kill before the commit of its start', async () => {
   const ctx = await setupTest();
