@@ -186,6 +186,11 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
+  NIXIE_OUTAGE_NOTICE_MINUTES: {
+    shape: 'integer',
+    about:
+      'How many minutes nixie must have been off before it tells the assistant, when something came due meanwhile. 10 by default.',
+  },
   NIXIE_PASSKEY_WINDOW_MINUTES: {
     shape: 'integer',
     about: 'How many minutes one passkey tap counts for. 10 by default.',
