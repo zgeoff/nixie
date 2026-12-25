@@ -221,6 +221,97 @@ test('it holds a command to your own rule', async () => {
   });
 });
 
+test('it prints a control character in a fact escaped, so the terminal never acts on it', async () => {
+  const ctx = await setupTest().startNixie();
+  const item = await ctx.remember('Likes \u009B31mjazz');
+  const shown = await ctx.run('memory-show', item.shortID);
+
+  const line = shown.lines.join('\n');
+
+  expect(line).not.toContain('\u009B');
+  expect(JSON.parse(line)).toMatchObject({ text: 'Likes \u009B31mjazz' });
+});
+
+test('it prints a control character in a refusal escaped', async () => {
+  const ctx = setupTest();
+
+  const ran = await ctx.runLine('memory-show', ['mem_beans'], () =>
+    Promise.resolve({
+      kind: 'answered',
+      answer: { kind: 'refused', reason: 'denied', detail: 'rule "\u009B2J" denies this' },
+    }),
+  );
+
+  expect(ran).toStrictEqual({
+    code: 1,
+    lines: [String.raw`refused denied: rule "\u009b2J" denies this`],
+  });
+});
+
+test.each([
+  ['memory-forget', '@1'],
+  ['memory-pin', ''],
+  ['memory-unpin', ''],
+] as const)(
+  'it says that %s changed nothing when a rule asks before the read it starts with',
+  async (command, version) => {
+    const ctx = await setupTest().startNixie();
+    const item = await ctx.remember('Likes jazz');
+
+    await ctx.writeRule({ name: 'ask to read', ruling: 'ask', effects: ['memory.recall'] });
+
+    const refused = await ctx.run(command, `${item.shortID}${version}`);
+
+    expect(refused).toStrictEqual({
+      code: 1,
+      lines: [
+        'refused asked: nothing changed, because your rules ask before nixie reads the fact, which this command does first. The card in the browser allows that read alone, so make the change on the memory page',
+      ],
+    });
+  },
+);
+
+test.each([
+  [{ kind: 'cut-off', detail: 'no answer in 30 s' }, 'cut-off'],
+  [{ kind: 'unfinished' }, 'unfinished'],
+  [{ kind: 'answered', answer: { kind: 'unfinished', detail: 'nixie stops' } }, 'unfinished'],
+] as const)(
+  'it says that nothing changed when the read a change starts with ends as %p',
+  async (answer, reason) => {
+    const ctx = setupTest();
+
+    const ran = await ctx.runLine('memory-forget', ['mem_beans@1'], () => Promise.resolve(answer));
+
+    expect(ran).toStrictEqual({
+      code: 1,
+      lines: [
+        `refused ${reason}: nothing changed, because nixie gave no answer when this command read the fact first; run it again`,
+      ],
+    });
+  },
+);
+
+test('it says after a reset that a damaged record may have left a quote', async () => {
+  const ctx = setupTest();
+
+  const ran = await ctx.runLine('reset', ['--only', 'memories', '--yes'], () =>
+    Promise.resolve({
+      kind: 'answered',
+      answer: {
+        kind: 'done',
+        value: { kind: 'forgotten', itemIDs: ['item-1'], mayLeaveQuotes: true },
+      },
+    }),
+  );
+
+  expect(ran).toStrictEqual({
+    code: 0,
+    lines: [
+      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. One of its records was damaged, so a message that quotes it may stay.",
+    ],
+  });
+});
+
 test('it says that no nixie answers', async () => {
   const ctx = setupTest();
 

@@ -13,7 +13,7 @@ export interface HostActionCommand {
 
 export type HostOutcome =
   | { readonly kind: 'done'; readonly value: unknown }
-  | { readonly kind: 'refused'; readonly line: string };
+  | { readonly kind: 'refused'; readonly reason: string; readonly line: string };
 
 type HostOperation = (typeof HOST_ACTIONS)[number];
 
@@ -61,6 +61,9 @@ export async function actThroughHost(
     .exhaustive();
 }
 
-export function refuseCommand(reason: string, detail: string): HostOutcome {
-  return { kind: 'refused', line: `refused ${reason}: ${detail}` };
+export function refuseCommand(
+  reason: string,
+  detail: string,
+): Extract<HostOutcome, { kind: 'refused' }> {
+  return { kind: 'refused', reason, line: `refused ${reason}: ${detail}` };
 }

@@ -2,6 +2,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { actThroughHost, refuseCommand } from '../host/act-through-host.ts';
 import type { HostActionCommand, HostOutcome } from '../host/act-through-host.ts';
+import { escapeControls } from '../host/escape-controls.ts';
 import type { MemoryArgs } from './parse-memory-args.ts';
 
 export interface MemoryCommand extends HostActionCommand {
@@ -13,8 +14,6 @@ const RESET_WARNING = [
   'Only a restore from a backup undoes it.',
   'Run nixie reset --only memories --yes to forget them.',
 ].join('\n');
-
-const forgottenSchema = z.object({ itemIDs: z.array(z.string()) });
 
 // Reads or changes one fact of the running nixie and prints what came of it as JSON, or forgets every
 // fact. Returns the exit code.
@@ -48,20 +47,10 @@ export async function runMemoryCommand(command: MemoryCommand): Promise<number> 
     .with({ kind: 'forget-all' }, () => actThroughHost(command, 'memory.forget', { all: true }))
     .exhaustive();
 
-  if (outcome.kind === 'refused') {
-    command.print(outcome.line);
+  // a fact, a quote or a rule's name may hold text from outside
+  command.print(escapeControls(formatOutcome(args, outcome)));
 
-    return 1;
-  }
-
-  const line =
-    args.kind === 'forget-all'
-      ? formatForgotten(forgottenSchema.parse(outcome.value).itemIDs.length)
-      : JSON.stringify(outcome.value);
-
-  command.print(line);
-
-  return 0;
+  return outcome.kind === 'done' ? 0 : 1;
 }
 
 const itemSchema = z.looseObject({
@@ -90,10 +79,10 @@ async function resolveItem(command: MemoryCommand, itemID: string): Promise<Item
   const [item] = recalledSchema.parse(recalled.value).items;
 
   return item === undefined
-    ? {
-        kind: 'refused',
-        line: `refused not-found: nixie can read no fact with the ID ${itemID}; the memory page lists each one, and forgets a damaged one`,
-      }
+    ? refuseCommand(
+        'not-found',
+        `nixie can read no fact with the ID ${itemID}; the memory page lists each one, and forgets a damaged one`,
+      )
     : { kind: 'done', value: item };
 }
 
@@ -103,7 +92,7 @@ async function resolveForget(
   itemID: string,
   version: number,
 ): Promise<HostOutcome> {
-  const read = await resolveItem(command, itemID);
+  const read = await resolveHeldItem(command, itemID);
 
   if (read.kind === 'refused') {
     return read;
@@ -121,12 +110,37 @@ async function resolveForget(
       );
 }
 
+// The fact as a change needs it. A read that failed left the fact as it was, so a refusal says so and
+// never speaks of the change.
+async function resolveHeldItem(command: MemoryCommand, itemID: string): Promise<ItemOutcome> {
+  const read = await resolveItem(command, itemID);
+
+  if (read.kind === 'done') {
+    return read;
+  }
+
+  return match(read.reason)
+    .with('asked', () =>
+      refuseCommand(
+        'asked',
+        'nothing changed, because your rules ask before nixie reads the fact, which this command does first. The card in the browser allows that read alone, so make the change on the memory page',
+      ),
+    )
+    .with('cut-off', 'unfinished', (reason) =>
+      refuseCommand(
+        reason,
+        'nothing changed, because nixie gave no answer when this command read the fact first; run it again',
+      ),
+    )
+    .otherwise(() => read);
+}
+
 async function resolvePin(
   command: MemoryCommand,
   itemID: string,
   isPinned: boolean,
 ): Promise<HostOutcome> {
-  const read = await resolveItem(command, itemID);
+  const read = await resolveHeldItem(command, itemID);
 
   return read.kind === 'refused'
     ? read
@@ -137,6 +151,28 @@ async function resolvePin(
       });
 }
 
-function formatForgotten(count: number): string {
-  return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them.`;
+const forgottenSchema = z.object({
+  itemIDs: z.array(z.string()),
+  mayLeaveQuotes: z.boolean().optional(),
+});
+
+function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {
+  if (outcome.kind === 'refused') {
+    return outcome.line;
+  }
+
+  return args.kind === 'forget-all'
+    ? formatForgotten(forgottenSchema.parse(outcome.value))
+    : JSON.stringify(outcome.value);
+}
+
+function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
+  const count = forgotten.itemIDs.length;
+
+  const quotes =
+    forgotten.mayLeaveQuotes === true
+      ? ' One of its records was damaged, so a message that quotes it may stay.'
+      : '';
+
+  return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them.${quotes}`;
 }
