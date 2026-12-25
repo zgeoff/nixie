@@ -80,6 +80,15 @@ test.each([
   expect(applyTextEdit('bed 1, bed 2', edit, 100)).toStrictEqual({ kind: 'refused', refusal });
 });
 
+test('it refuses a passage without all when its matches overlap', () => {
+  const edit = { changes: [{ find: '</div></div>', replace: '</div><hr></div>' }] };
+
+  expect(applyTextEdit('<p>Beds</p></div></div></div>', edit, 100)).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'many-matches', change: 0 },
+  });
+});
+
 test('it finds no match for half of an emoji', () => {
   const edit = { changes: [{ find: '\uD83C', replace: 'row', all: true }] };
 
