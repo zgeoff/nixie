@@ -36,6 +36,7 @@ export const refusals = {
   noScreen: z.object({ kind: z.literal('no-screen') }),
   screenOff: z.object({ kind: z.literal('screen-off') }),
   offline: z.object({ kind: z.literal('offline') }),
+  imagesOff: z.object({ kind: z.literal('images-off') }),
   noPicture: z.object({ kind: z.literal('no-picture'), fileID: z.string() }),
   badGrid: z.object({ kind: z.literal('bad-grid'), reason: z.string() }),
   noRegion: z.object({ kind: z.literal('no-region'), regions: words }),

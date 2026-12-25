@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
@@ -368,9 +369,57 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         })
         .act('tasks.create', { name, brief: `${name}.` }),
 
+    // A picture by the ID v1 gave it.
+    readImage: async (v1ImageID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(v1ImageID);
+
+      invariant(subject !== null, `no imported picture ${v1ImageID}`);
+
+      const read = await nixie.host
+        .capability(nixie.actors.owner, ['images.read'])
+        .act('images.read', { imageID: field.id('images.image').parse(subject.id) });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
+
+    forgetImage: async (imageID: string) => {
+      const forgotten = await nixie.host
+        .capability(nixie.actors.owner, ['images.forget'])
+        .act('images.forget', { imageID: field.id('images.image').parse(imageID) });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
+    // Forgets the message of the conversation that says exactly the text.
+    forgetMessage: async (text: string) => {
+      const owner = nixie.host.capability(
+        nixie.actors.owner,
+        ['conversation.read', 'kernel.forget'],
+        { cause: [{ type: 'threads.thread', id: 'conversation' }] },
+      );
+
+      const read = await owner.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      const message = read.value.find((one) => one.state === 'present' && one.text === text);
+
+      invariant(message !== undefined, `no message says ${text}`);
+
+      const forgotten = await owner.act('kernel.forget', {
+        subject: { type: 'threads.message', id: message.messageID },
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
     // Acts on the screens as you, and gives the value, or what refused it.
     actOnScreens: async (
       operation:
+        | 'screens.publish-widget'
+        | 'screens.write-widget'
         | 'screens.list'
         | 'screens.list-widgets'
         | 'screens.read-widget'
@@ -900,19 +949,19 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
 test.each([
   {
-    case: 'with its phone and image tools',
+    case: 'with its phone and letter tools',
     toolEffects: new Map([
       ['phone.forget', ['delete']],
-      ['image.forget', ['delete']],
+      ['letter.forget', ['delete']],
     ]),
     phone: 'phone.forget: v2 has no such operation',
-    image: 'image.forget: v2 has no such operation',
+    letter: 'letter.forget: v2 has no such operation',
   },
   {
-    case: 'without phone or image tools',
+    case: 'without phone or letter tools',
     toolEffects: null,
     phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
-    image: "image.forget: the import doesn't know which coarse effects v1 gave it",
+    letter: "letter.forget: the import doesn't know which coarse effects v1 gave it",
   },
 ])(
   'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
@@ -922,7 +971,7 @@ test.each([
         {
           id: 'allow-personal-erasure',
           outcome: 'allow',
-          tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+          tools: ['notebook.forget', 'phone.forget', 'letter.forget'],
           effects: ['delete'],
         },
         {
@@ -967,7 +1016,7 @@ test.each([
           {
             what: 'v1 rule allow-personal-erasure',
             detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.image}.`,
+              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.letter}.`,
             ),
           },
         ],
@@ -1345,12 +1394,12 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on spending that no ported operation meets', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
     { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+    { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -1362,7 +1411,7 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: ['v1 rule ask-spends'],
   });
 });
 
@@ -1430,6 +1479,18 @@ test.each([
     ],
   ],
   [
+    'a deny on calls to outside services holds a drawing, and what puts a page on a screen',
+    'deny' as const,
+    'fetch',
+    ['screens.restore-layout', 'screens.place', 'images.draw', 'screens.publish-widget'],
+  ],
+  [
+    'a deny on sends holds a drawing, which can send a photo',
+    'deny' as const,
+    'send',
+    ['images.draw'],
+  ],
+  [
     'a deny on writes holds a task message from a task too',
     'deny' as const,
     'write',
@@ -1442,6 +1503,10 @@ test.each([
       'screens.set-idle',
       'screens.show',
       'code.send-file',
+      'images.import',
+      'images.name',
+      'images.pin',
+      'images.unpin',
       'notebook.edit',
       'notebook.edit-checklist',
       'notebook.link',
@@ -1479,6 +1544,8 @@ test.each([
       'screens.list-layouts',
       'screens.preview',
       'screens.read',
+      'images.list',
+      'images.read',
       'threads.read',
       'files.look',
       'memory.list-unused',
@@ -1514,6 +1581,8 @@ test.each([
       'screens.list',
       'screens.list-layouts',
       'screens.read',
+      'images.list',
+      'images.read',
       'threads.read',
       'files.look',
       'memory.list-unused',
@@ -1737,7 +1806,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'spend'])(
+test.each(['spend'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1859,6 +1928,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.open',
     'files.upload',
     'health.read',
+    'images.change-settings',
+    'images.connect',
+    'images.disconnect',
+    'images.profiles',
+    'images.read-settings',
     'instructions.edit',
     'instructions.list',
     'instructions.preview',
@@ -2222,6 +2296,90 @@ test("it brings in v1's widget under its own ID with both revisions and its inst
   ]);
 });
 
+test('it gives a v1 widget its own copy of the photo that it draws, and reports the picture that v1 no longer holds', async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const heron = await ctx.readImage('img_heron1');
+  const widget = await ctx.actOnScreens('screens.read-widget', { widgetID: 'tidewidget' });
+
+  expect({
+    widget,
+    reported: ctx.outcome.manifest.unseen.filter((entry) => entry.what === 'the widget tidewidget'),
+  }).toMatchObject({
+    widget: { manifest: { images: [heron.picture.fileID] } },
+    reported: [{ importer: 'screens', detail: expect.stringContaining('it drew: img_eel1.') }],
+  });
+});
+
+test('it keeps the v1 name of a picture when a v1 widget is written anew', async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  const page = { path: 'index.html', text: '<p>Ebb tide</p>' };
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ put: page }],
+  });
+
+  const written = await ctx.actOnScreens('screens.write-widget', {
+    widgetID: 'tidewidget',
+    revision: 3,
+    name: 'Tide board',
+    manifest: {
+      description: 'The next high tide.',
+      packages: ['leaflet@1.9.4'],
+      images: [heron.picture.fileID],
+    },
+    put: [page],
+  });
+
+  // All else is the same, so only a picture that lost its v1 name would make a new revision.
+  expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
+});
+
+test("it takes a v1 widget's copy of a picture with the picture that you forget", async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  await ctx.forgetImage(heron.imageID);
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
+});
+
+test("it takes a v1 widget's copy of a photo with the message that you forget", async () => {
+  const ctx = await setupTest();
+
+  await ctx.forgetMessage('SYNTH-alpha');
+
+  const published = await ctx.actOnScreens('screens.publish-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+  });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
+    },
+  });
+});
+
 test('it reads an older revision of a v1 widget, with the text of its page', async () => {
   const ctx = await setupTest();
 
@@ -2253,6 +2411,11 @@ test("it leaves v1's screen and its saved layout out, and reports both", async (
   }).toStrictEqual({
     listed: [],
     unseen: [
+      {
+        importer: 'screens',
+        what: 'the widget tidewidget',
+        detail: expect.stringContaining('img_eel1'),
+      },
       {
         importer: 'screens',
         what: 'the screen Hallway tablet',
