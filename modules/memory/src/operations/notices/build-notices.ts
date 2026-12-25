@@ -23,6 +23,9 @@ const itemNotice = z.object({
   seq: z.int(),
   atMs: field.time(),
   actorID: z.string(),
+
+  // the thread that made the change, or null for a change from outside any thread
+  threadID: z.string().nullable(),
   itemID: field.id('memory.item'),
   shortID: z.string(),
   change: z.enum(['remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned']),
@@ -51,21 +54,26 @@ export function buildNotices(
 ): Operation<MemoryScope, NoticesInput, z.infer<typeof noticesOutput>> {
   return {
     description:
-      "Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.",
+      "Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, the thread it came from, and whether undo would still reverse it.",
     input: noticesInput,
     output: noticesOutput,
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'List the memory notices', fields: [] }),
     apply: async (tx, input) => {
-      const rows = await tx.db
-        .selectFrom('memory_changes')
+      let changes = tx.db.selectFrom('memory_changes').where('made_by', '=', 'assistant');
+
+      if (input.threadID !== undefined) {
+        changes = changes.where('thread_id', '=', input.threadID);
+      }
+
+      const rows = await changes
         .select((eb) => [
           'item_id',
           'move_id',
+          'thread_id',
           eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
           eb.fn.max('seq').as('seq'),
         ])
-        .where('made_by', '=', 'assistant')
         .groupBy('notice_id')
         .orderBy('seq', 'desc')
         .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
@@ -86,9 +94,14 @@ export function buildNotices(
             ? await readItemNotice(tx, parts, tx.action, {
                 changeID: row.notice_id,
                 itemID: row.item_id,
+                threadID: row.thread_id,
                 current: reads[index],
               })
-            : await readMoveNotice(tx, row.move_id, topics?.get(row.move_id) ?? null);
+            : await readMoveNotice(tx, {
+                moveID: row.move_id,
+                threadID: row.thread_id,
+                topics: topics?.get(row.move_id) ?? null,
+              });
 
         if (notice !== null) {
           notices.push(notice);
@@ -103,6 +116,7 @@ export function buildNotices(
 interface NoticeRow {
   readonly changeID: string;
   readonly itemID: string;
+  readonly threadID: string | null;
   readonly current: ItemRead<StoredBody> | undefined;
 }
 
@@ -131,6 +145,7 @@ async function readItemNotice(
     seq: change.seq,
     atMs: change.at_ms,
     actorID: change.actor_id,
+    threadID: row.threadID,
     itemID: toItemID(row.itemID),
     shortID: row.current.item.shortID,
     change: pickNoticeChange(change.kind, change.is_on),

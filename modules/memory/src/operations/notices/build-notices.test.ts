@@ -35,6 +35,7 @@ test('it gives one notice, with the text and the cited source, for an item the a
         seq: expect.toBePositive(),
         atMs: 1_000_000,
         actorID: 'assistant',
+        threadID: null,
         itemID: written.itemID,
         shortID: written.shortID,
         change: 'remembered',
@@ -134,6 +135,50 @@ test('it lists at most the limit asked for', async () => {
   expect(readDone(listed).notices.map((notice) => 'text' in notice && notice.text)).toStrictEqual([
     'Likes snow',
   ]);
+});
+
+test('it says which thread each change came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inThread('conversation').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
+
+  await ctx.inThread('task-beans').act('memory.move-topic', {
+    from: { topic: 'Misc', subject: 'owner' },
+    to: { topic: 'Weather', subject: 'owner' },
+  });
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', threadID: 'task-beans' },
+    { change: 'remembered', threadID: 'conversation' },
+  ]);
+});
+
+test('it lists the changes of one thread, however many another thread made since', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inThread('task-beans').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Grows beans',
+    subject: 'owner',
+  });
+
+  await ctx.inThread('conversation').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
+
+  const listed = await readDoneValue(
+    ctx.owner.act('memory.notices', { threadID: 'task-beans', limit: 1 }),
+  );
+
+  expect(listed.notices).toMatchObject([{ text: 'Grows beans', threadID: 'task-beans' }]);
 });
 
 test('it keeps each notice across a restart, and keeps the notice text out of the store', async () => {

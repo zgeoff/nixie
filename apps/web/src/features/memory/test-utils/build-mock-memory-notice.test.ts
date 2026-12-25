@@ -7,6 +7,7 @@ test('it builds an open notice of a remembered item, with the overrides applied'
     seq: 1,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',
+    threadID: 'conversation',
     itemID: 'item-1',
     shortID: 'm1',
     change: 'edited',

@@ -32,7 +32,7 @@ export function memory(options: MemoryOptions) {
     uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
   });
 
-  return kit.feature({
+  const feature = kit.feature({
     about: 'store, change and retire the facts you keep in memory.',
     operations: {
       'memory.remember': …, 'memory.edit': …, 'memory.retire': …, 'memory.restore': …,
@@ -48,6 +48,8 @@ export function memory(options: MemoryOptions) {
     inMemory: [labels /* NEW, memory: each gist and topic, for the index */],
     workers: [lapse],
   });
+
+  return { feature, describeItem, itemSearch, readGist }; // the ports other features read, below
 }
 ```
 
@@ -163,6 +165,9 @@ const remember = makeMemoryContext({
 // NEW, memory: what moments takes. Neither records that a fact was surfaced
 remembering.describeItem; // (wired, action, item) => the fact's text, or null unless you ask
 remembering.itemSearch; // { encode(query), read(wired, query, encoded) } => up to 10 facts, by words and by meaning
+
+// NEW, memory: what the app's describeRecord takes, for a note that links to a fact
+remembering.readGist; // (wired, action or null, item) => its gist, or null when the action may not recall it
 
 // Who may call what
 const threads = ['conversation', 'tasks'];
@@ -550,7 +555,9 @@ this week, and the topics with their counts. The topics come from `memory.recall
   browser. Locking the browser stops it, and a half-read export saves nothing.
 - Under a turn, a notice such as "Remembered 2 things" opens to each fact's text and end time, with
   "Undo", "Retire" and "Open in memory". Undoing a new fact retires it. An entry already dealt with
-  says so, such as "Undone" or "Changed since".
+  says so, such as "Undone" or "Changed since". The conversation and a task's page each show the
+  changes of their own thread, as in v1, because `memory.notices` takes a `threadID` and names the
+  thread of each change.
 - A turn lists the memories it was shown, each with its short ID, its first line and its score by
   words, with two decimals. "–" stands for a fact that no search by words brought, such as a pinned
   fact or one found by meaning alone. Each opens to the whole text as it was then. `agent.turns`

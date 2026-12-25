@@ -3178,10 +3178,11 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.
+    // Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, the thread it came from, and whether undo would still reverse it.
     // effects: memory.notices
     readonly 'memory.notices': {
       readonly input: {
+        readonly threadID?: string;
         readonly limit?: number;
       };
       readonly output: {
@@ -3194,6 +3195,7 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
               readonly actorID: string;
+              readonly threadID: string | null;
 
               // field: id of memory.item
               readonly itemID: string;
@@ -3227,6 +3229,7 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
               readonly actorID: string;
+              readonly threadID: string | null;
               readonly change: 'moved';
               readonly items: number;
               readonly topics: {

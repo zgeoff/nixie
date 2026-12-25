@@ -7,6 +7,7 @@ export function buildMockMemoryNotice(overrides: Partial<ItemNotice> = {}): Item
     seq: 1,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',
+    threadID: 'conversation',
     itemID: 'item-1',
     shortID: 'm1',
     change: 'remembered',

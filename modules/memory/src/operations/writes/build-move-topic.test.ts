@@ -87,6 +87,7 @@ test('it gives one notice for a move, which has no undo', async () => {
         seq: expect.any(Number),
         atMs: 1_000_000,
         actorID: 'assistant',
+        threadID: null,
         change: 'moved',
         items: 2,
         topics: { from: 'Places', to: 'Town' },

@@ -7,6 +7,7 @@ test('it builds a notice of a move, with the overrides applied', () => {
     seq: 2,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',
+    threadID: 'conversation',
     change: 'moved',
     items: 3,
     topics: { from: 'Places', to: 'Town' },

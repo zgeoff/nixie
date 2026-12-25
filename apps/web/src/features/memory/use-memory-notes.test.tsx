@@ -6,32 +6,48 @@ import { buildMockMemoryNotice } from './test-utils/build-mock-memory-notice.ts'
 import { useMemoryNotes } from './use-memory-notes.tsx';
 
 function setupTest() {
-  const stub = buildStubNixie({
-    'memory.notices': { kind: 'notices', notices: [buildMockMemoryNotice()] },
-    'agent.turns': [],
-  });
+  const stub = buildStubNixie({ 'agent.turns': [] });
+  const threads = { conversation: 'conversation', task: 'tasks/tsk-beans', quiet: 'tasks/tsk-oak' };
 
-  const threads = { conversation: 'conversation', task: 'tasks/tsk-beans' };
+  const notices = [
+    buildMockMemoryNotice({ noticeID: 'notice-chat', threadID: threads.conversation }),
+    buildMockMemoryNotice({ noticeID: 'notice-beans', threadID: threads.task }),
+  ];
 
-  // Both read the one list that the page holds.
-  const Counts = (): ReactNode => {
+  // nixie answers with the changes of the thread that the page asks for.
+  stub.updateValueByInput('memory.notices', (input) => ({
+    kind: 'notices',
+    notices: notices.filter(
+      (notice) =>
+        typeof input === 'object' &&
+        input !== null &&
+        'threadID' in input &&
+        notice.threadID === input.threadID,
+    ),
+  }));
+
+  const Keys = (): ReactNode => {
     const conversation = useMemoryNotes(threads.conversation);
     const task = useMemoryNotes(threads.task);
+    const quiet = useMemoryNotes(threads.quiet);
+    const shown = [conversation, task, quiet];
 
     return (
       <p>
-        {conversation.notes.length} in the conversation, {task.notes.length} on the task
+        {shown
+          .map((thread) => thread.notes.map((note) => note.key).join(', ') || 'none')
+          .join(' | ')}
       </p>
     );
   };
 
-  return { rendered: render(<Counts />, { nixie: stub.nixie }) };
+  return { rendered: render(<Keys />, { nixie: stub.nixie }) };
 }
 
-test("it shows a change to memory in the conversation, and never on a task's thread", async () => {
+test('it shows each change to memory on the thread that made it, and on no other', async () => {
   const ctx = setupTest();
 
-  const counts = await ctx.rendered.findByText(/1 in the conversation/u);
+  const shown = await ctx.rendered.findByText(/notice-chat.*notice-beans/u);
 
-  expect(counts).toHaveTextContent('1 in the conversation, 0 on the task');
+  expect(shown).toHaveTextContent('notice-chat | notice-beans | none');
 });

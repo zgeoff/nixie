@@ -10,6 +10,9 @@ export const movedNotice = z.object({
   seq: z.int(),
   atMs: field.time(),
   actorID: z.string(),
+
+  // the thread that made the move, or null for a move from outside any thread
+  threadID: z.string().nullable(),
   change: z.literal('moved'),
   items: z.int(),
 
@@ -17,16 +20,21 @@ export const movedNotice = z.object({
   topics: z.object({ from: z.string().nullable(), to: z.string() }).nullable(),
 });
 
+export interface MoveRow {
+  readonly moveID: string;
+  readonly threadID: string | null;
+  readonly topics: MoveTopics | null;
+}
+
 export async function readMoveNotice(
   tx: ReadTx<MemoryScope>,
-  moveID: string,
-  topics: MoveTopics | null,
+  row: MoveRow,
 ): Promise<z.infer<typeof movedNotice> | null> {
   const changes = await tx.db
     .selectFrom('memory_changes as moved')
     .innerJoin('memory_item_changes as change', 'change.change_id', 'moved.change_id')
     .select(['change.seq', 'change.at_ms', 'change.actor_id'])
-    .where('moved.move_id', '=', moveID)
+    .where('moved.move_id', '=', row.moveID)
     .orderBy('change.seq')
     .execute();
 
@@ -35,12 +43,13 @@ export async function readMoveNotice(
   return last === undefined
     ? null
     : {
-        noticeID: moveID,
+        noticeID: row.moveID,
         seq: last.seq,
         atMs: last.at_ms,
         actorID: last.actor_id,
+        threadID: row.threadID,
         change: 'moved',
         items: changes.length,
-        topics: topics === null ? null : { ...topics },
+        topics: row.topics === null ? null : { ...row.topics },
       };
 }

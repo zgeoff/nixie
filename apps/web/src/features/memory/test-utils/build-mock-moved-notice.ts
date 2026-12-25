@@ -7,6 +7,7 @@ export function buildMockMovedNotice(overrides: Partial<MovedNotice> = {}): Move
     seq: 2,
     atMs: 1_800_000_000_000,
     actorID: 'actor-assistant',
+    threadID: 'conversation',
     change: 'moved',
     items: 15,
     topics: { from: 'Places', to: 'Town' },

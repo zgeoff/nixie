@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { DEFAULT_NOTICE_LIMIT, MAX_ID_LENGTH, MAX_NOTICE_LIMIT } from '../constants.ts';
 
 export const noticesInput = z.strictObject({
+  threadID: z
+    .string()
+    .min(1)
+    .max(MAX_ID_LENGTH)
+    .optional()
+    .describe('The thread whose changes to list. Leave it out for the changes of every thread.'),
   limit: z
     .int()
     .min(1)
