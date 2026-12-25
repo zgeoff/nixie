@@ -199,8 +199,15 @@ export function buildGmailRead<Input extends ReadInput, Output, Found>(
   };
 }
 
+// The longest wait that Google may ask for with whoever asked still waiting.
+const LONGEST_WAIT_MS = 30_000;
+
 // Throws for what a caller can only hear as a failure.
 function toReadEnd(error: unknown): Exclude<ReadEnd<never>, { kind: 'found' }> {
+  if (error instanceof SendRefusedError && (error.retryAfterMs ?? 0) > LONGEST_WAIT_MS) {
+    throw new SendRefusedError(error.message, { retryAfterMs: error.retryAfterMs ?? 0 });
+  }
+
   if (!(error instanceof GoogleAnswerError)) {
     throw error;
   }

@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import type { ActionResult, Actor, SubjectRef, UseLimit } from '@heynixie/kernel';
+import type { ActionResult, Actor, Policy, SubjectRef, UseLimit } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
@@ -9,13 +9,14 @@ import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import type { OverLimit } from '@heynixie/threads';
-import { buildBench } from '@heynixie/threads/test-utils';
+import { buildBench, buildChores } from '@heynixie/threads/test-utils';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeAccountNews } from '../accounts/make-account-news.ts';
 import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
+import { mailArrived } from '../gmail/arrivals/mail-offers.ts';
 import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleOptions, Permission } from '../types.ts';
 import { buildGmailOptions } from './gmail/build-gmail-options.ts';
@@ -38,6 +39,11 @@ interface ConnectOptions {
   readonly accountID?: string;
   readonly leftOut?: readonly Permission[];
   readonly lastsMs?: number;
+}
+
+interface HostRules {
+  // What the rules say of an action.
+  rule: (input: Parameters<Policy>[1]) => 'allow' | 'ask' | 'deny';
 }
 
 const YOU: Actor = { id: 'you', label: 'You' };
@@ -97,11 +103,16 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       },
     });
 
-    const parts = { service, feature: createGoogle(options), bench: buildBench({ runStep }) };
+    const parts = {
+      service,
+      feature: createGoogle(options),
+      bench: buildBench({ runStep }),
+      chores: buildChores({ workOn: () => 'over' }),
+    };
 
     return {
       ...parts,
-      features: [parts.feature.feature, parts.bench.feature] as const,
+      features: [parts.feature.feature, parts.bench.feature, parts.chores.feature] as const,
       services: [
         service,
         timers.create(),
@@ -118,7 +129,12 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
         threads.create({
           actorID: ASSISTANT.id,
           userID: YOU.id,
-          operationsFor: () => ['google.list-accounts', 'google.read-status'],
+          operationsFor: () => [
+            'google.list-accounts',
+            'google.read-status',
+            'google.mail-arrived',
+            'chores.create',
+          ],
           isKindNamed: () => true,
           wakeLimit: { times: 9, tells: 'home' },
         }),
@@ -127,6 +143,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   };
 
   const judged: { readonly operation: string; readonly widensAccess: boolean }[] = [];
+  const rules: HostRules = { rule: () => 'allow' };
   const first = createParts();
   const latest: { service: SecretsService } = { service: first.service };
 
@@ -143,7 +160,10 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     policy: (_wired, input) => {
       judged.push({ operation: input.operation, widensAccess: input.impact.widensAccess });
 
-      return Promise.resolve({ kind: 'allow', reason: { text: 'the test policy', credits: [] } });
+      return Promise.resolve({
+        kind: rules.rule(input),
+        reason: { text: 'the test policy', credits: [] },
+      });
     },
     startMs: Date.parse('2027-03-01T09:00:00Z'),
     workers: 'running',
@@ -243,12 +263,18 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     google,
     gmail,
 
+    rules,
+
     // What the rules were asked, in order.
     judged,
     clock: testHost.clock,
     act,
     actOverTime,
     actInBrowser,
+
+    // Acts for the thread home, which then hears of what it waits for.
+    actInHome: (operation: string, input: object = {}) =>
+      act(operation, input, [{ type: 'threads.thread', id: 'home' }]),
     finish,
     settle,
     readAccountID,
@@ -305,6 +331,51 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     // The accounts that a new task is held to.
     readUsable: () => now.host.host.readPorts((wired) => now.parts.feature.readAccounts(wired)),
     readOwnPlaces: () => now.host.host.readPorts((wired) => now.parts.feature.readOwnPlaces(wired)),
+
+    // Sets a chore to wait for mail, and answers how that ended.
+    waitForMail: (match: object = {}) =>
+      act('chores.create', {
+        brief: 'Read the mail.',
+        when: { on: 'google.mail-arrived', match },
+      }),
+
+    // What each chore heard after its brief.
+    readHeard: async () => {
+      const chores = now.parts.chores;
+
+      const heard = await now.host.read(chores.feature, (tx) => chores.readHeard(tx));
+
+      return heard.flatMap((words) => words.slice(1));
+    },
+
+    // The subject of each mail that woke the thread home or a chore, oldest first.
+    readWakes: async () => {
+      const said = await now.host.readKindPayloads('threads.delivered');
+
+      return said.flatMap((payload) => {
+        const value =
+          payload.kind === 'present' ? storedNews.parse(payload.payload).value : undefined;
+
+        const mail = mailArrived.value.safeParse(value);
+
+        return mail.success ? [mail.data.subject] : [];
+      });
+    },
+    readCards: async () => {
+      const questions = await now.host.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      return questions.value;
+    },
+    countEvents: async (kind: string) => {
+      const payloads = await now.host.readKindPayloads(kind);
+
+      return payloads.length;
+    },
+
+    // How each action whose caller had stopped waiting ended.
+    listNotices: () => now.host.notices.map((notice) => notice.result),
 
     // Moves the clock in one step, so each time that falls due in it comes.
     advance: async (durationMs: number) => {

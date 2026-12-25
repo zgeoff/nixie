@@ -15,7 +15,11 @@ import { writeSignedIn } from './accounts/write-signed-in.ts';
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
 import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
+import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
+import { readWaitCopies } from './gmail/arrivals/read-wait-copies.ts';
+import { readWaitRefusal } from './gmail/arrivals/read-wait-refusal.ts';
 import { buildGmailOperations } from './gmail/build-gmail-operations.ts';
+import { mailProjection } from './gmail/state/mail-projection.ts';
 import { buildDropOldCopies } from './items/build-drop-old-copies.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildForgetAccount } from './operations/build-forget-account.ts';
@@ -103,7 +107,12 @@ export function createGoogle(options: GoogleOptions) {
         onChanged: (tx, changed): Promise<void> =>
           writeChangedSignIn(tx, changed, { desk, memory }),
       }),
-      messages: threads.messages.use({ accountNews }),
+      messages: threads.messages.use({ accountNews, mailArrived }),
+      triggers: threads.triggers.offer<GoogleScope, typeof MAIL_OFFERS>({
+        offers: MAIL_OFFERS,
+        checkWait: (tx, asked) => readWaitRefusal(tx, asked.match, options.ownerName),
+        readCopies: (tx, asked) => readWaitCopies(tx, asked.match),
+      }),
       due: timers.use<GoogleScope>({
         onDue: (tx, due): Promise<void> =>
           writeDueNews(
@@ -125,6 +134,7 @@ export function createGoogle(options: GoogleOptions) {
     options,
     callAccount,
     files: kit.uses.files,
+    triggers: kit.uses.triggers,
     html: reader === null || readers === null ? null : { reader, sandboxes: readers },
   });
 
@@ -132,6 +142,11 @@ export function createGoogle(options: GoogleOptions) {
     'google.mail-search': kit.operation(mail.search),
     'google.mail-read': kit.operation(mail.read),
     'google.mail-read-attachment': kit.operation(mail.readAttachment),
+    'google.mail-label': kit.operation(mail.label),
+    'google.mail-draft': kit.operation(mail.draft),
+    'google.mail-send': kit.operation(mail.send),
+    'google.mail-reply': kit.operation(mail.reply),
+    'google.mail-send-draft': kit.operation(mail.sendDraft),
   };
 
   const feature = kit.feature({
@@ -154,6 +169,7 @@ export function createGoogle(options: GoogleOptions) {
       kit.projection(clientProjection),
       kit.projection(accountsProjection),
       kit.projection(itemsProjection),
+      kit.projection(mailProjection),
     ],
     workers: [
       kit.worker(buildCheckAccounts({ callAccount, memory })),

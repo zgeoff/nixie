@@ -171,13 +171,27 @@ interface ItemsTable {
   shown_at_ms: number;
 }
 
-// The threads of sent mail that the poll has yet to read.
+// Each mail that nixie sends, for the answers to it.
 interface SentTable {
   message_id: string;
   account_id: string;
-  thread_digest: string;
-  event_id: string;
+
+  // A digest of the account and Google's thread, or null until the mail went.
+  thread_digest: string | null;
+
+  // The event that holds Google's IDs, or null until the mail went, and once you forgot it.
+  event_id: string | null;
   seq: number;
+
+  // Whether the poll has read the thread since the mail went.
+  is_read: 0 | 1;
+}
+
+// How far the poll has read in the history of each mailbox.
+interface PlacesTable {
+  account_id: string;
+  place: string;
+  polled_at_ms: number;
 }
 
 export interface GoogleTables {
@@ -187,6 +201,7 @@ export interface GoogleTables {
   google_told_runs: ToldRunsTable;
   google_items: ItemsTable;
   google_sent: SentTable;
+  google_places: PlacesTable;
 }
 
 export type AccountRow = Readonly<AccountsTable>;

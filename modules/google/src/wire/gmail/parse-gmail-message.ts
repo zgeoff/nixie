@@ -40,7 +40,7 @@ const messageSchema = z.object({
     .string()
     .regex(/^\d{1,15}$/u)
     .optional(),
-  payload: z.unknown(),
+  payload: z.unknown().optional(),
   raw: z.string().optional(),
 });
 

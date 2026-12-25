@@ -21,9 +21,6 @@ export class GoogleAnswerError extends Error {
   }
 }
 
-// The longest wait that Google may ask for with whoever asked still waiting.
-const LONGEST_WAIT_MS = 30_000;
-
 // The answer of a request that went well. Any other throws, and one about a limit throws the refusal
 // that carries how long Google asks to wait.
 export function getOkReply(reply: GoogleReply): Extract<GoogleReply, { kind: 'ok' }> {
@@ -43,7 +40,7 @@ export function getOkReply(reply: GoogleReply): Extract<GoogleReply, { kind: 'ok
       : `Google asks to wait ${String(Math.ceil(waitMs / 1000))} seconds before the next request.`;
 
   throw new SendRefusedError(words, {
-    canClear: waitMs === null || waitMs <= LONGEST_WAIT_MS,
+    canClear: true,
     ...(waitMs === null ? {} : { retryAfterMs: waitMs }),
   });
 }

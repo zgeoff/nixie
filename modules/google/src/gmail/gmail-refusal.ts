@@ -12,7 +12,7 @@ const WORDS = {
   'too-big': 'The attachment is over 25 MiB, which is the most that nixie reads.',
   'no-file': 'One of the files is unknown, was forgotten, or is not yours to send.',
   'too-many-bytes': 'The files come to more than 25 MiB together. Send fewer or smaller ones.',
-  'nobody-left': 'This mail names nobody but the account itself, so an answer would reach no one.',
+  'nobody-left': 'The mail names nobody that it could go to, apart from the account itself.',
   'bad-address':
     'The mail names an address that nixie can write no mail to, so nothing can go to all of its people.',
   'draft-too-long': 'The draft is too long to show whole on a card, so nixie sends none of it.',

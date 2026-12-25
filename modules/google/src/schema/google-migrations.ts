@@ -57,9 +57,17 @@ export const GOOGLE_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE google_sent (
         message_id TEXT PRIMARY KEY,
         account_id TEXT NOT NULL,
-        thread_digest TEXT NOT NULL,
-        event_id TEXT NOT NULL,
-        seq INTEGER NOT NULL) STRICT`.execute(db);
+        thread_digest TEXT,
+        event_id TEXT,
+        seq INTEGER NOT NULL,
+        is_read INTEGER NOT NULL) STRICT`.execute(db);
+
+      await sql`CREATE INDEX google_sent_thread ON google_sent (thread_digest)`.execute(db);
+
+      await sql`CREATE TABLE google_places (
+        account_id TEXT PRIMARY KEY,
+        place TEXT NOT NULL,
+        polled_at_ms INTEGER NOT NULL) STRICT`.execute(db);
     },
   },
 ];
