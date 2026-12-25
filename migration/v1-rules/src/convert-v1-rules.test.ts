@@ -330,6 +330,81 @@ test('it leaves a hold on task messages to the operations v2 has installed', () 
   ]);
 });
 
+test.each([
+  ['after', 't*'],
+  ['from', '2027*'],
+  ['include', 'tools'],
+  ['to', '2027*'],
+])(
+  "it lets go of a deny's check on the %s of log.read, which takes other values in v2, and says so",
+  (arg, value) => {
+    const source = buildMockV1RuleSource([
+      {
+        id: 'no-log',
+        outcome: 'deny',
+        tools: ['log.read'],
+        checks: [{ arg, op: 'matches', value }],
+      },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([['threads.read', []]]),
+      arguments: new Map([['threads.read', new Set([arg])]]),
+    });
+
+    const changes = convertV1Rules(source, context).changes;
+
+    expect(
+      changes.map((change) => ({
+        body: change.input.kind === 'write' ? change.input.body : null,
+        attention: change.attention,
+      })),
+    ).toStrictEqual([
+      {
+        body: { name: 'no-log', ruling: 'deny', actors: ['assistant'], effects: ['threads.read'] },
+        attention: [
+          `v1's check on ${arg} reads an argument that takes other values in v2, so the rule now holds every such call`,
+        ],
+      },
+    ]);
+  },
+);
+
+test('it keeps out an allow that checks the start time of log.read, which v2 judges as a number', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'one-day',
+      outcome: 'allow',
+      tools: ['log.read'],
+      checks: [{ arg: 'from', op: 'eq', value: 1_801_440_000_000 }],
+    },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([['threads.read', []]]),
+    arguments: new Map([['threads.read', new Set(['from'])]]),
+  });
+
+  expect(convertV1Rules(source, context)).toMatchObject({
+    changes: [],
+    unrepresentable: [
+      { v1RuleID: 'one-day', reason: 'it checks from, which takes other values in v2' },
+    ],
+  });
+});
+
+test('it holds the list of tasks for a deny on the list of their runs, since it shows the newest report', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-runs', outcome: 'deny', tools: ['task.list_runs'] },
+  ]);
+
+  const context = buildMockConversionContext({ effects: new Map([['tasks.list', []]]) });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    { input: { body: { ruling: 'deny', effects: ['tasks.list'] } } },
+  ]);
+});
+
 test('it moves a deny on a gone tool to the operation v2 does its work with', () => {
   const source = buildMockV1RuleSource([
     { id: 'no-retopic', outcome: 'deny', tools: ['memory.retopic'] },

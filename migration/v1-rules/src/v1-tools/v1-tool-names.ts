@@ -42,6 +42,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task and its schedule with tasks.list, so name that',
+    successor: 'tasks.list',
   },
   'task.report': {
     kind: 'gone',

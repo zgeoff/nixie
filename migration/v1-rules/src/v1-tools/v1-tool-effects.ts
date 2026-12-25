@@ -42,6 +42,7 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['task.define', ['schedule', 'policy_widen']],
   ['task.list', ['read']],
   ['task.list_definitions', ['read']],
+  ['task.list_runs', ['read']],
   ['task.message', ['write']],
   ['task.start', ['write']],
   ['task.undefine', ['schedule']],
