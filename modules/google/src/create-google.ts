@@ -16,6 +16,7 @@ import { buildCalendarOperations } from './calendar/build-calendar-operations.ts
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
 import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
+import { buildDriveOperations } from './drive/build-drive-operations.ts';
 import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
 import { readWaitCopies } from './gmail/arrivals/read-wait-copies.ts';
 import { readWaitRefusal } from './gmail/arrivals/read-wait-refusal.ts';
@@ -166,6 +167,11 @@ export function createGoogle(options: GoogleOptions) {
       'google.read-status': kit.operation(buildReadStatus(options)),
       ...gmail,
       ...buildCalendarOperations({ ownerName: options.ownerName, callAccount }),
+      ...buildDriveOperations({
+        ownerName: options.ownerName,
+        callAccount,
+        files: kit.uses.files,
+      }),
     },
     projections: [
       kit.projection(clientProjection),
