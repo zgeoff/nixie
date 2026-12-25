@@ -8,8 +8,6 @@ const ENDED_SIGN_IN =
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.ask-ended': 'no feature of the story asks a model a question yet',
-  'agent.ask-started': 'no feature of the story asks a model a question yet',
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'agent.limited':
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
@@ -40,8 +38,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notifications.ring-asked':
-    'only a call rings your browsers, and the standard distribution has no calls',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
@@ -62,7 +58,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'no feature of the standard distribution limits how often a run may act',
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
-  'threads.heard': 'only a call hears the user speak, and the standard distribution has no calls',
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':

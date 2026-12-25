@@ -16,6 +16,7 @@ import type {
   SummaryTarget,
   ThreadToolUses,
 } from '@heynixie/agent';
+import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -186,6 +187,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         ...COMPACTION_PROMPT,
         about: 'the instruction that shortens a long conversation',
       },
+      call: { ...CALL_PROMPT, about: 'the instruction for talking on a call' },
     },
   });
 
@@ -205,9 +207,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
 
-    // The conversation has every skill that is on, and a task those it was given.
+    // The conversation and a call have every skill that is on, and a task those it was given.
     readListed: (wired, threadID): Promise<ThreadSkills> =>
-      threadID === CONVERSATION_THREAD_ID
+      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
         ? Promise.resolve('all')
         : tasked.readTaskSkills(wired, threadID),
     included: [WIDGET_SKILL],
@@ -411,6 +413,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         readTaskModel: tasked.readTaskModel,
       },
       readSandboxHost: needs.readSandboxHost,
+      askRoles: { [SUMMARY_ROLE]: 'conversation' },
       alsoWakesOn: ['rules.rule'],
       onRequestPriced: needs.onRequestPriced,
       log: needs.log,
@@ -457,6 +460,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
+
+    // What the speech model is told as a call opens.
+    renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
 
     // What each start logs about the prompts.
     instructions: {

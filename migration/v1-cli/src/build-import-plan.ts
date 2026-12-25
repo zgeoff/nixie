@@ -3,6 +3,7 @@ import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import type { Store } from '@heynixie/storage';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
+import { v1Calls } from '@heynixie/v1-calls';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
@@ -127,6 +128,10 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Spending(),
+        v1Calls({
+          v1ConfigFile: settings.v1ConfigFile,
+          definitionsDir: settings.definitionsDir,
+        }),
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,

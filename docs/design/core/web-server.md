@@ -83,8 +83,8 @@ const web = createHTTPTransport({
     readCopies: vault.readLockCopies,
   },
   files: files.web, // or null
-  connections: [calls.sound], // the standard distribution has none yet
-  framePages: [screens.page], // nor any of these
+  connections: [calls.sound, screens.view],
+  framePages: [screens.page],
   origin: 'https://nixie.example', // or null, to go by each request's own host
   downloads, // by the name in /rpc/files/<name>/<id>, such as 'request-copies'. May be left out
   clock,

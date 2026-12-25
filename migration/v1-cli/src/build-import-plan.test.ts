@@ -131,6 +131,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
+    readCallsSettings: async () => {
+      const read = await nixie.you.act('calls.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.settings;
+    },
     readWakeLimit: async () => {
       const read = await nixie.host
         .capability(nixie.actors.owner, ['tasks.read-wake-limit'])
@@ -457,16 +464,18 @@ test('it writes the starter rules first, then converts the models and the defini
     'models',
     'definitions',
     'spending',
+    'calls',
     'tasks',
     'rules',
     'screens',
   ]);
 });
 
-test("it drops v1's budget of web search and its limit on searches in a day, and names both in the report", async () => {
+test("it drops v1's budgets of calls and web search and its limit on searches in a day, and names each in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
     { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
   ]);
 
@@ -477,6 +486,10 @@ test("it drops v1's budget of web search and its limit on searches in a day, and
     pending: [],
     unrepresentable: [
       {
+        what: 'budgets.call-day',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+      {
         what: 'budgets.web.search-day',
         detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
       },
@@ -485,6 +498,22 @@ test("it drops v1's budget of web search and its limit on searches in a day, and
         detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
       },
     ],
+  });
+});
+
+test("it keeps v1's do not disturb, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const settings = await ctx.readCallsSettings();
+
+  expect({
+    isOn: settings.doNotDisturb,
+    applied: ctx.outcome.manifest.conversions['calls']?.applied,
+  }).toStrictEqual({
+    isOn: true,
+    applied: [{ what: 'do not disturb', detail: 'set as v1 had it' }],
   });
 });
 
@@ -1445,6 +1474,8 @@ test.each([
     'deny' as const,
     'write',
     [
+      'calls.goodbye',
+      'calls.ring',
       'screens.set-layout',
       'screens.restore-layout',
       'screens.save-layout',
@@ -1891,6 +1922,17 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'agent.turns',
     'backups.read',
     'backups.stage',
+    'calls.answer',
+    'calls.brief',
+    'calls.change',
+    'calls.connect',
+    'calls.decline',
+    'calls.disconnect',
+    'calls.hang-up',
+    'calls.list',
+    'calls.listen',
+    'calls.read',
+    'calls.start',
     'code.forget',
     'code.read-sent',
     'conversation.forget',
