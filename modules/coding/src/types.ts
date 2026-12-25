@@ -190,8 +190,7 @@ export interface CodingSettings {
 }
 
 export interface CodingOptions {
-  // Null when this nixie has no way to a coding service, so none can be connected.
-  readonly service: CodingService | null;
+  readonly service: CodingService;
   readonly settings?: Partial<CodingSettings>;
 
   // After how many rounds a session's messages wait for the thread's next turn. It is read each time,
@@ -207,7 +206,7 @@ type Keys = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
 type SessionMessages = Threads<{ readonly happened: typeof sessionHappened }>;
 
 export interface CodingParts {
-  readonly service: CodingService | null;
+  readonly service: CodingService;
   readonly settings: CodingSettings;
   readonly keys: Keys;
   readonly threads: Pick<SessionMessages, 'deliver' | 'readThread'>;

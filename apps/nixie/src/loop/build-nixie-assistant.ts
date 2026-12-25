@@ -15,6 +15,7 @@ import type {
   SummaryTarget,
   ThreadToolUses,
 } from '@heynixie/agent';
+import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -97,6 +98,9 @@ export interface NixieAssistantNeeds {
     'collectWiderPlaces' | 'offerGrant' | 'parseGrantPlaces' | 'takeBackGrant' | 'trimGrant'
   >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
+
+  // The way to the coding service that you connect.
+  readonly codingService: CodingOptions['service'];
 
   // Hears what each model request used as it ends.
   readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
@@ -308,6 +312,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const sessions = buildNixieCoding(parts, {
+    service: needs.codingService,
     wakeLimit: (wired) => tasked.readWakeLimit(wired),
     readRecord: threading.readRecord,
   });

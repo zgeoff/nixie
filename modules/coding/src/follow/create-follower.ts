@@ -74,8 +74,6 @@ export function createFollower(parts: CodingParts): Follower {
         followed: await readFollowed(tx),
       }));
 
-      const canRead = parts.service !== null && read.followed.length > 0;
-
       const ids = new Set(read.followed.map((session) => session.session_id));
 
       for (const id of lookedAtMs.keys()) {
@@ -91,7 +89,7 @@ export function createFollower(parts: CodingParts): Follower {
 
       // A round that failed still tells what is saved.
       const round =
-        read.service !== null && canRead
+        read.service !== null && read.followed.length > 0
           ? runRound(context, read.service.serviceID, read.followed)
           : Promise.resolve(false);
 

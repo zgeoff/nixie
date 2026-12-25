@@ -105,7 +105,7 @@ export function createCoding(options: CodingOptions) {
       'coding.find-sessions': kit.operation(buildFindSessions(parts)),
       'coding.list': kit.operation(buildList()),
       'coding.watch': kit.operation(buildWatch()),
-      'coding.read-service': kit.operation(buildReadService(parts)),
+      'coding.read-service': kit.operation(buildReadService()),
       'coding.open': kit.operation(buildOpen()),
     },
     projections: [

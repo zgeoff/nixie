@@ -198,3 +198,60 @@ test('it offers every coding tool once a service is connected, in words that nam
     issues: [],
   });
 });
+
+test('it brings the memories that bear on a start before the next request', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'coding_start',
+          input: {
+            name: 'Fix the gate',
+            brief: 'Hang the orchard gate on its hinges.',
+            repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+          },
+        },
+      ],
+      stop: 'tool_uses',
+    },
+    { text: 'It is started.' },
+  ]);
+
+  await ctx.you.act('places.mark', { place: 'code.example' });
+
+  // A memory comes only when its words are rare enough among the rest.
+  const facts = [
+    'The orchard gate hangs on brass hinges',
+    'Tea stays in the blue tin',
+    'The bus leaves at nine',
+    'Lunch is at noon on Sundays',
+    'The piano wants tuning each spring',
+    'Rain comes from the west',
+    'The ladder stands in the cellar',
+    'Bread rises overnight',
+  ];
+
+  for (const text of facts) {
+    const kept = await ctx.you.act('memory.remember', {
+      text,
+      gist: 'a fact',
+      topic: 'Home',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    });
+
+    invariant(kept.kind === 'done', JSON.stringify(kept));
+  }
+
+  await ctx.you.act('conversation.post', { text: 'Go on, please.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const holding = ctx.requests.map((request) =>
+    JSON.stringify(request.messages).includes('The orchard gate hangs on brass hinges'),
+  );
+
+  expect(holding).toStrictEqual([false, true]);
+});

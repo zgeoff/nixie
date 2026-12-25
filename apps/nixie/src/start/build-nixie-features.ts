@@ -168,37 +168,32 @@ export function buildNixieFeatures(
           },
   });
 
-  const codingService = parts.codingService ?? createATCCoding({ clock: parts.clock });
+  const assistant = buildNixieAssistant(actors, parts, {
+    codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
+    files,
+    secretsService,
+    ruling,
+    modelChoice,
+    onRequestPriced: spending.recordRequest,
 
-  const assistant = buildNixieAssistant(
-    actors,
-    { ...parts, codingService },
-    {
-      files,
-      secretsService,
-      ruling,
-      modelChoice,
-      onRequestPriced: spending.recordRequest,
-
-      // A thread's first transcript ends none.
-      onTranscriptOpened: async (wired, opened) => {
-        if (opened.endedID !== null) {
-          await web.endTranscript(wired, opened.endedID);
-        }
-      },
-      pages: {
-        subjectType: 'web.page',
-        read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
-      },
-      readDeviceName: devices.readDeviceName,
-      readWaitingQuestions: ports.readWaitingQuestions,
-      readSandboxHost: own.readHost,
-      log,
-      onCodeFailure: sandboxLog.logCodeFailure,
-      reach,
-      listSurfaces,
+    // A thread's first transcript ends none.
+    onTranscriptOpened: async (wired, opened) => {
+      if (opened.endedID !== null) {
+        await web.endTranscript(wired, opened.endedID);
+      }
     },
-  );
+    pages: {
+      subjectType: 'web.page',
+      read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
+    },
+    readDeviceName: devices.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
+    readSandboxHost: own.readHost,
+    log,
+    onCodeFailure: sandboxLog.logCodeFailure,
+    reach,
+    listSurfaces,
+  });
 
   const web = buildNixieWeb(parts, {
     search: createKagiSearch(parts.web?.search),

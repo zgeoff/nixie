@@ -325,14 +325,10 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly serviceID: string;
       };
-      readonly refusal:
-        | {
-            readonly kind: 'other-service';
-            readonly url: string;
-          }
-        | {
-            readonly kind: 'no-adapter';
-          };
+      readonly refusal: {
+        readonly kind: 'other-service';
+        readonly url: string;
+      };
     };
 
     // Disconnects the coding service, erases its key and lets go of each session. The sessions keep running in the service.
@@ -653,7 +649,6 @@ declare module '@heynixie/contract' {
     readonly 'coding.read-service': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly canConnect: boolean;
         readonly service: {
           readonly url: string;
           readonly within: string | null;

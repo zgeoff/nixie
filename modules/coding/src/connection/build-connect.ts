@@ -87,11 +87,7 @@ const connectInput = connectFields.transform((input, ctx) => {
 });
 
 const connectOutput = z.object({ serviceID: z.string() });
-
-const connectRefusal = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('other-service'), url: z.string() }),
-  z.object({ kind: z.literal('no-adapter') }),
-]);
+const connectRefusal = z.object({ kind: z.literal('other-service'), url: z.string() });
 
 type ConnectInput = z.output<typeof connectInput>;
 
@@ -100,16 +96,12 @@ type ConnectRefusal = z.output<typeof connectRefusal>;
 // Keeps the key with no request. The service's place is in the contacts, so this action stands in for
 // your answer each time the background reads go there.
 export function buildConnect(
-  parts: Pick<CodingParts, 'keys' | 'service'>,
+  parts: Pick<CodingParts, 'keys'>,
 ): Operation<CodingScope, ConnectInput, z.output<typeof connectOutput>, ConnectRefusal> {
   const readRefusal = async (
     tx: ReadTx<CodingScope>,
     input: ConnectInput,
   ): Promise<ConnectRefusal | null> => {
-    if (parts.service === null) {
-      return { kind: 'no-adapter' };
-    }
-
     const service = await readService(tx);
 
     return service === null || service.origin === new URL(input.url).origin
@@ -123,10 +115,7 @@ export function buildConnect(
     input: connectInput,
     output: connectOutput,
     refusal: connectRefusal,
-    describeRefusal: (refusal) =>
-      refusal.kind === 'no-adapter'
-        ? 'This nixie has no way to reach a coding service.'
-        : `nixie is connected to ${refusal.url}. Disconnect it first.`,
+    describeRefusal: (refusal) => `nixie is connected to ${refusal.url}. Disconnect it first.`,
     secret: { input: ['key'] },
     check: async (input, tx) => {
       const refusal = await readRefusal(tx, input);

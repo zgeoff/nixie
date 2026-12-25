@@ -5,11 +5,11 @@ import type { NixieParts } from '../start/types.ts';
 // Coding sessions as the standard distribution wires them, with the rows that tasks.list shows beside
 // its tasks.
 export function buildNixieCoding(
-  parts: Pick<NixieParts, 'codingService' | 'codingSettings'>,
-  needs: Pick<CodingOptions, 'readRecord' | 'wakeLimit'>,
+  parts: Pick<NixieParts, 'codingSettings'>,
+  needs: Pick<CodingOptions, 'service' | 'readRecord' | 'wakeLimit'>,
 ) {
   const coding = createCoding({
-    service: parts.codingService ?? null,
+    service: needs.service,
     settings: parts.codingSettings ?? {},
     wakeLimit: needs.wakeLimit,
     readRecord: needs.readRecord,
