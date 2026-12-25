@@ -1548,7 +1548,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e1793fa6e84d",
+          "digest": "d5bf32313c45",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1585,7 +1585,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "077cf186aca9",
+          "digest": "5ab8b2307a17",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1606,7 +1606,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "d272b0ced79f",
+          "digest": "b27af45164f1",
           "steps": [6]
         },
         {
@@ -1780,7 +1780,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "c777da82157c",
+          "digest": "1619b00817c4",
           "steps": [6]
         },
         {
@@ -2206,6 +2206,323 @@
           "thread": "task",
           "part": "the tool turn_end_silently",
           "digest": "3eadeef60fcc",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers the tools of the wall screens, which put widgets on the user's screens",
+      "why": {
+        "kind": "choice",
+        "choice": "The conversation and each task may change what a screen shows"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_add_instance",
+          "digest": "d62440626076",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_add_instance",
+          "digest": "d62440626076",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_edit_widget",
+          "digest": "e68f63101a5f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_edit_widget",
+          "digest": "e68f63101a5f",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_list_widgets",
+          "digest": "2981ae3f1ec5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_list_widgets",
+          "digest": "2981ae3f1ec5",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_list",
+          "digest": "cecc7e17d2dc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_list",
+          "digest": "cecc7e17d2dc",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_place",
+          "digest": "3dce76925efc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_place",
+          "digest": "3dce76925efc",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_preview_widget",
+          "digest": "0c22e1a26451",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_preview_widget",
+          "digest": "0c22e1a26451",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_preview",
+          "digest": "b1238f03370e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_preview",
+          "digest": "b1238f03370e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_publish_widget",
+          "digest": "1a9d4ccb43d2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_publish_widget",
+          "digest": "1a9d4ccb43d2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_read_widget",
+          "digest": "2c413c92c4d0",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_read_widget",
+          "digest": "2c413c92c4d0",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_remove_layout",
+          "digest": "0bc6011e33ed",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_remove_layout",
+          "digest": "0bc6011e33ed",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_restore_layout",
+          "digest": "a264486ded39",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_restore_layout",
+          "digest": "a264486ded39",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_restore",
+          "digest": "12ae8b97616d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_restore",
+          "digest": "12ae8b97616d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_retire",
+          "digest": "c084f1a4bfc6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_retire",
+          "digest": "c084f1a4bfc6",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_save_layout",
+          "digest": "017322f8503a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_save_layout",
+          "digest": "017322f8503a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_send_to_page",
+          "digest": "e6beb72017d1",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_send_to_page",
+          "digest": "e6beb72017d1",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_set_idle",
+          "digest": "61a9310a748b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_set_idle",
+          "digest": "61a9310a748b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_set_inputs",
+          "digest": "b1a4a140c11b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_set_inputs",
+          "digest": "b1a4a140c11b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_set_layout",
+          "digest": "fd4cbf7c9c9e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_set_layout",
+          "digest": "fd4cbf7c9c9e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_show",
+          "digest": "2c5fd077b121",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_show",
+          "digest": "2c5fd077b121",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_write_widget",
+          "digest": "ccb228dc84d5",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_write_widget",
+          "digest": "ccb228dc84d5",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_list_layouts",
+          "digest": "c47c50ee9788",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_read",
+          "digest": "52cfefffa9fc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_list_layouts",
+          "digest": "c47c50ee9788",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_read",
+          "digest": "52cfefffa9fc",
           "steps": [6]
         }
       ]

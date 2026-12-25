@@ -1,0 +1,13 @@
+{
+  "name": "@heynixie/screen-page",
+  "version": "0.0.0",
+  "private": true,
+  "description": "what a page that draws a screen shares with the server behind it: the messages between them, the limits, and the check of a value against its schema",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

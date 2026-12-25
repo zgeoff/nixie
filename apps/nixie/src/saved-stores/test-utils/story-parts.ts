@@ -15,6 +15,7 @@ import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
 import { SANDBOXES_STORY } from './sandboxes-story.ts';
+import { SCREENS_STORY } from './screens-story.ts';
 import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
@@ -52,6 +53,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TASKS_STORY,
   TASK_TIMES_STORY,
   CODE_STORY,
+  SCREENS_STORY,
   SCRIPTS_STORY,
   SANDBOXES_STORY,
   KERNEL_STORY,
