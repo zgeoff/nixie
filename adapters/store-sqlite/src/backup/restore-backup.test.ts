@@ -1,7 +1,9 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
 import {
+  appendFileSync,
   chmodSync,
+  copyFileSync,
   cpSync,
   existsSync,
   linkSync,
@@ -11,7 +13,9 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +27,7 @@ import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { DatabaseError } from '../sqlite/database-error.ts';
+import { copyStore } from '../staging/copy-store.ts';
 import { openBusyReader } from '../test-utils/open-busy-reader.ts';
 import { openLockHolder } from '../test-utils/open-lock-holder.ts';
 import { startBarnHost } from '../test-utils/start-barn-host.ts';
@@ -366,6 +371,51 @@ function setupTest() {
       chmodSync(path, 0o000);
 
       return unlock;
+    },
+
+    // Cuts bytes off the end of a file, as a full disk or a stopped transfer leaves it.
+    cutFile: (file: string, bytes: number) => {
+      const path = join(folder, file);
+
+      truncateSync(path, statSync(path).size - bytes);
+    },
+
+    // Adds a page of zeros after the end of a file.
+    addPage: (file: string) => {
+      appendFileSync(join(folder, file), new Uint8Array(4096));
+    },
+
+    // Copies the running store as nixie does for the backup job.
+    stage: (barn: Barn, to: string) =>
+      copyStore(barn.store, { folder: join(folder, to), clock, ids }),
+
+    // Grows the store and stops it, then leaves its files as a kill would part way through moving the
+    // log into the store: the first page tells of the new length, and the last ones are missing.
+    stopWhileMovingLog: async (barn: Barn) => {
+      for (let note = 0; note < 10; note += 1) {
+        await barn.capability.act('barn.note', { note: 'a long line of seeds '.repeat(200) });
+      }
+
+      const moved = join(folder, 'moved.db');
+      const log = readFileSync(`${dataPath}-wal`);
+
+      copyFileSync(dataPath, moved);
+      writeFileSync(`${moved}-wal`, log);
+
+      const bytesBefore = statSync(moved).size;
+
+      await barn.stop();
+
+      // The last close moves the whole log into the file.
+      const mover = new Database(moved);
+
+      mover.query('select count(*) from sqlite_schema').get();
+      mover.close();
+
+      invariant(statSync(moved).size > bytesBefore, 'the notes made the store longer');
+      renameSync(moved, dataPath);
+      truncateSync(dataPath, bytesBefore);
+      writeFileSync(`${dataPath}-wal`, log);
     },
     clearFile: (file: string) => {
       writeFileSync(join(folder, file), '');
@@ -1546,6 +1596,172 @@ test('it says to move a store with a damaged page aside, and leaves it as it was
     ),
     isKept: true,
     leftovers: [],
+  });
+});
+
+test.each([
+  { file: 'nixie.db', cutBytes: 1 },
+  { file: 'nixie.db', cutBytes: 50 },
+  { file: 'nixie.db', cutBytes: 300 },
+  { file: 'nixie.db', cutBytes: 5000 },
+  { file: 'keys.db', cutBytes: 1 },
+  { file: 'keys.db', cutBytes: 50 },
+  { file: 'keys.db', cutBytes: 300 },
+  { file: 'keys.db', cutBytes: 5000 },
+])(
+  'it refuses a backup whose $file lost its last $cutBytes bytes, and leaves the store in place as it was',
+  async (row) => {
+    const ctx = setupTest();
+    const shared = ctx.writeSharedFolder();
+
+    await ctx.writeBackupThenForget();
+
+    ctx.cutFile(join('saved', row.file), row.cutBytes);
+
+    const before = ctx.readDataFile();
+
+    const ended = await ctx.restoreShared('saved', shared);
+
+    expect({
+      ended,
+      line: ctx.lines.at(-1),
+      isKept: ctx.readDataFile().equals(before),
+      sets: ctx.readFiles('shared'),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      ended: 'refused',
+      line: expect.stringMatching(
+        new RegExp(
+          `^refused backup-damaged: the ${row.file} in .*saved is damaged: the file was cut short, to \\d+ of its \\d+ bytes; nothing was restored, and the store at .* stays as it was\\. Restore another backup$`,
+          'u',
+        ),
+      ),
+      isKept: true,
+      sets: ['000000000041', '000000000042', 'floor.json', 'job.lock'],
+      leftovers: [],
+    });
+  },
+);
+
+test.each([
+  { file: 'nixie.db', cutBytes: 1 },
+  { file: 'nixie.db', cutBytes: 50 },
+  { file: 'nixie.db', cutBytes: 300 },
+  { file: 'nixie.db', cutBytes: 5000 },
+  { file: 'keys.db', cutBytes: 1 },
+  { file: 'keys.db', cutBytes: 50 },
+  { file: 'keys.db', cutBytes: 300 },
+  { file: 'keys.db', cutBytes: 5000 },
+])(
+  'it refuses a backup whose $file lost its last $cutBytes bytes when there is no store, and makes none',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget();
+
+    ctx.removeStore();
+    ctx.cutFile(join('saved', row.file), row.cutBytes);
+
+    const ended = await ctx.restore('saved');
+
+    expect({
+      ended,
+      line: ctx.lines.at(-1),
+      hasStore: existsSync(ctx.dataPath),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      ended: 'refused',
+      line: expect.stringMatching(
+        new RegExp(
+          `^refused backup-damaged: the ${row.file} in .*saved is damaged: the file was cut short, `,
+          'u',
+        ),
+      ),
+      hasStore: false,
+      leftovers: [],
+    });
+  },
+);
+
+test('it restores a copy that was staged for the backup job', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+  const kept = await ctx.writeNote(original, 'buy seed');
+
+  await ctx.stage(original, 'staged');
+  await original.stop();
+
+  ctx.removeStore();
+
+  const ended = await ctx.restore('staged');
+  const restored = await ctx.start(2000);
+
+  expect({ ended, isErased: await ctx.readIsErased(restored, kept) }).toStrictEqual({
+    ended: 'held',
+    isErased: false,
+  });
+});
+
+test.each([{ cutBytes: 1 }, { cutBytes: 50 }, { cutBytes: 300 }, { cutBytes: 5000 }])(
+  'it says to move a store that lost its last $cutBytes bytes aside, and leaves it as it was',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget();
+
+    ctx.cutFile('nixie.db', row.cutBytes);
+
+    const before = ctx.readDataFile();
+
+    const ended = await ctx.restore('saved');
+
+    expect({
+      ended,
+      line: ctx.lines.at(-1),
+      isKept: ctx.readDataFile().equals(before),
+      leftovers: ctx.readLeftovers(),
+    }).toStrictEqual({
+      ended: 'refused',
+      line: expect.stringMatching(
+        /^refused store-unreadable: .*nixie\.db: the file was cut short, to \d+ of its \d+ bytes; to restore with the backup's own keys, move the store aside first with every file whose path starts with /u,
+      ),
+      isKept: true,
+      leftovers: [],
+    });
+  },
+);
+
+test('it takes the keys of a store in place that has bytes after its last page', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+
+  ctx.addPage('nixie.db');
+
+  const ended = await ctx.restore('saved');
+  const restored = await ctx.start(3000);
+
+  expect({ ended, isErased: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
+    ended: 'held',
+    isErased: true,
+  });
+});
+
+test('it takes the keys of a store whose log still holds the pages that a killed nixie had not moved', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+  const live = await ctx.start(3000);
+
+  await ctx.stopWhileMovingLog(live);
+
+  const ended = await ctx.restore('saved');
+  const restored = await ctx.start(4000);
+
+  expect({ ended, isErased: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
+    ended: 'held',
+    isErased: true,
   });
 });
 
