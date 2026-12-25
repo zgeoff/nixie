@@ -7,14 +7,15 @@ import invariant from 'tiny-invariant';
 import { DEFAULT_SLOTS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { buildListQuestions } from '../operations/build-list-questions.ts';
 import type { StartedTask } from '../operations/build-list-questions.ts';
-import { buildReadLimits } from '../operations/build-read-limits.ts';
-import { buildSetLimits } from '../operations/build-set-limits.ts';
+import { buildReadWakeLimit } from '../operations/build-read-wake-limit.ts';
+import { buildSetWakeLimit } from '../operations/build-set-wake-limit.ts';
+import { readWakeLimit } from '../settings/read-wake-limit.ts';
 import { tasksSettings } from '../settings/tasks-settings.ts';
 import { readEventWords } from '../state/read-event-words.ts';
 import { toThreadID } from '../to-thread-id.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
-import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS } from './constants.ts';
+import { CLEANUP_EVERY_MS, MODELS_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 import { buildChangeTask } from './operations/build-change-task.ts';
@@ -26,13 +27,11 @@ import { buildListRuns } from './operations/build-list-runs.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
 import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildPostToTask } from './operations/build-post-to-task.ts';
-import { buildRaiseLimits } from './operations/build-raise-limits.ts';
 import { buildReadTask } from './operations/build-read-task.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUndoChange } from './operations/build-undo-change.ts';
 import { writeModelsTaken } from './runs/write-models-taken.ts';
-import { writePricesFound } from './runs/write-prices-found.ts';
 import { writeRequestMetered } from './runs/write-request-metered.ts';
 import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
@@ -89,9 +88,7 @@ export function createTasks(options: CreateTasksOptions) {
     subjects: {
       task: { shortIDPrefix: 'tsk', forget: 'plain' },
       run: { shortIDPrefix: 'trn', forget: 'plain' },
-
-      // Forgetting the settings takes the user's limits away, so each task runs with none.
-      settings: { shortIDPrefix: 'tse', forget: 'widens' },
+      settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
     migrations: WORK_MIGRATIONS,
     uses: {
@@ -134,9 +131,8 @@ export function createTasks(options: CreateTasksOptions) {
         }),
       ),
       'tasks.forget': kit.operation(buildForgetTask(parts)),
-      'tasks.raise-limits': kit.operation(buildRaiseLimits(parts)),
-      'tasks.limits': kit.operation(buildReadLimits()),
-      'tasks.set-limits': kit.operation(buildSetLimits(parts)),
+      'tasks.read-wake-limit': kit.operation(buildReadWakeLimit()),
+      'tasks.set-wake-limit': kit.operation(buildSetWakeLimit()),
     },
     projections: [kit.projection(WORK_PROJECTION), kit.projection(tasksSettings.projection)],
     workers: [
@@ -147,13 +143,9 @@ export function createTasks(options: CreateTasksOptions) {
         work: (context) => runTranscriptCleanup(context, parts),
       }),
       kit.worker({
-        name: 'prices',
-        everyMs: PRICES_EVERY_MS,
-        work: (context) =>
-          context.write(async (tx) => {
-            await writeModelsTaken(tx, parts);
-            await writePricesFound(tx, parts);
-          }),
+        name: 'models',
+        everyMs: MODELS_EVERY_MS,
+        work: (context) => context.write((tx) => writeModelsTaken(tx, parts)),
       }),
     ],
   });
@@ -178,16 +170,12 @@ export function createTasks(options: CreateTasksOptions) {
       return task === null ? null : readTaskName(tx, task);
     }),
 
-    // Whether the open run of a thread has a dollar limit, so its model needs a known price.
-    needsPrice: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
-      const run = await tx.db
-        .selectFrom('tasks_runs')
-        .select('limit_dollars')
-        .where('thread_id', '=', threadID)
-        .where('state', '=', 'open')
-        .executeTakeFirst();
+    // How many times in a row threads may wake each other. It is the one limit for the threads service
+    // and for each feature whose sessions wake threads, such as coding.
+    readWakeLimit: kit.readPort(async (tx): Promise<number> => {
+      const limit = await readWakeLimit(tx);
 
-      return typeof run?.limit_dollars === 'number';
+      return limit.times;
     }),
 
     // The parts of nixie's own context that the task of a thread reads.
@@ -211,8 +199,12 @@ export function createTasks(options: CreateTasksOptions) {
       return task?.definition.skills ?? [];
     }),
 
-    // Whether the task of a thread may write the assistant's own notes.
+    // Whether the task of a thread may write the assistant's own notes. False for any other thread.
     readOwnNotesGrant: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
+      if (!threadID.startsWith(toThreadID(''))) {
+        return false;
+      }
+
       const task = await readThreadTask(tx, threadID);
 
       return task?.definition.ownNotes === true;

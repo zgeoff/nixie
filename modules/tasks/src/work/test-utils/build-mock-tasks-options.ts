@@ -16,8 +16,6 @@ export function buildMockTasksOptions(
     ownerName: 'your human',
     isOwner: () => false,
     findPrice: () => Promise.resolve(0),
-    hasPrices: () => Promise.resolve(true),
-    wakeLimit: 20,
     rules: null,
     ...overrides,
   };

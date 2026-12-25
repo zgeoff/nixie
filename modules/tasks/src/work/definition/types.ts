@@ -1,5 +1,5 @@
 import type { UseLimit } from '@heynixie/kernel';
-import type { LimitSettings, TaskTool } from '../../types.ts';
+import type { TaskTool } from '../../types.ts';
 import type { ReportMode } from '../state/stored-definition.ts';
 import type { NamedModel, PickedSkills, SettingTools, TaskAccount } from '../types.ts';
 
@@ -12,12 +12,6 @@ export interface AskedSettings {
   readonly places?: readonly string[] | undefined;
   readonly context?:
     | { readonly persona?: boolean | undefined; readonly memory?: boolean | undefined }
-    | undefined;
-  readonly limits?:
-    | {
-        readonly turns?: number | null | undefined;
-        readonly dollars?: number | null | undefined;
-      }
     | undefined;
   readonly report?: ReportMode | undefined;
   readonly model?: string | null | undefined;
@@ -40,9 +34,6 @@ export interface SettingFacts {
   // What was found of the skills asked for.
   readonly skills: PickedSkills;
 
-  // null while the user's stored limits can't be read.
-  readonly limits: LimitSettings | null;
-
   // What whoever asks is held to.
   readonly onlyUses: readonly UseLimit[];
 }
@@ -54,8 +45,6 @@ export type ChangedField =
   | 'places'
   | 'persona'
   | 'memory'
-  | 'turns'
-  | 'dollars'
   | 'report'
   | 'model'
   | 'skills'

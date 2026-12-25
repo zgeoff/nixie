@@ -207,7 +207,12 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
   const change = await rendered.findByRole('button', { name: 'Change' });
 
   await ctx.user.click(change);
-  await ctx.user.type(rendered.getByRole('textbox', { name: /^Most turns/u }), '9');
+
+  await ctx.user.type(
+    rendered.getByRole('textbox', { name: /^Places/u }),
+    'address kim@shop.example',
+  );
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
 
   const offer = await rendered.findByRole('region', { name: 'Allow what the task does' });

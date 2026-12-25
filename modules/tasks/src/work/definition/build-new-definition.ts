@@ -7,7 +7,6 @@ export function buildNewDefinition(startsOn: string | null): WholeDefinition {
     actions: null,
     places: [],
     context: { persona: true, memory: true },
-    limits: { turns: null, dollars: null },
     report: startsOn === null ? 'wake' : 'next-turn',
     model: null,
     skills: [],

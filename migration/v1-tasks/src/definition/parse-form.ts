@@ -19,7 +19,6 @@ export interface Form {
   // The definition as v1 stored it.
   readonly stored: Readonly<Record<string, unknown>>;
   readonly report: PlannedTask['report'];
-  readonly limits: PlannedTask['limits'];
   readonly model: PlannedTask['model'];
   readonly skills: PlannedTask['skills'];
 }
@@ -54,13 +53,7 @@ export function parseForm(version: V1VersionRow, startsOn: 'time' | 'message'): 
     return null;
   }
 
-  const limits = parseLimits(form['limits']);
   const model = form['model'];
-
-  if (limits === null) {
-    return null;
-  }
-
   const path = `tasks/${version.definition_id}/instructions.md`;
   const instructions = files[path];
   const body = typeof instructions === 'string' ? normalizeInstructions(instructions) : '';
@@ -75,34 +68,8 @@ export function parseForm(version: V1VersionRow, startsOn: 'time' | 'message'): 
     dropped: collectDroppedSettings(form),
     stored: form,
     report: parseReport(form['report']),
-    limits,
     model: typeof model === 'string' ? model : null,
     skills: toTexts(form['skills']),
-  };
-}
-
-// Each limit a v1 definition sets replaces the deployment's default, as v1 read it.
-function parseLimits(value: unknown): PlannedTask['limits'] | null {
-  if (value === undefined) {
-    return {};
-  }
-
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const turns = value['turns'];
-  const dollars = value['dollars'];
-  const isTurns = turns === undefined || (Number.isInteger(turns) && Number(turns) > 0);
-  const isDollars = dollars === undefined || (typeof dollars === 'number' && dollars > 0);
-
-  if (!isTurns || !isDollars) {
-    return null;
-  }
-
-  return {
-    ...(typeof turns === 'number' ? { turns } : {}),
-    ...(typeof dollars === 'number' ? { dollars } : {}),
   };
 }
 

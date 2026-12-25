@@ -52,7 +52,6 @@ test.each<[string, Partial<WholeDefinition>, Partial<WholeDefinition>, boolean]>
   ['the memory', {}, { context: { persona: true, memory: true } }, true],
   ['another place', { places: [] }, { places: ['host seeds.example'] }, true],
   ['a place less', { places: ['host seeds.example'] }, { places: [] }, false],
-  ['a higher limit', {}, { limits: { turns: 90, dollars: 90 } }, false],
   ['another account', {}, { accounts: [{ type: 'mail.account', id: 'quay' }] }, false],
 ])('it reads whether %s gives a task with a list more', (_title, before, after, isMore) => {
   const ctx = setupTest();

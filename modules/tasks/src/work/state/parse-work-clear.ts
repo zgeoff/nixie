@@ -16,8 +16,8 @@ export type WorkClear =
     }[keyof Schemas]
   | { readonly kind: (typeof TASK_KINDS)['ending' | 'woken'] };
 
-// The one reader of what the events of a task and its runs keep in the clear. A missing list of actions or a missing limit is refused, because reading either as none
-// could let the task use or spend more.
+// The one reader of what the events of a task and its runs keep in the clear. A missing list of
+// actions is refused, because reading it as none could let the task use more.
 export function parseWorkClear(kind: string, clear: unknown): WorkClear {
   return match(kind)
     .returnType<WorkClear>()
@@ -68,14 +68,6 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
     .with(TASK_KINDS.reported, (named) => ({
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.reported, clear),
-    }))
-    .with(TASK_KINDS.limitReached, (named) => ({
-      kind: named,
-      clear: parseStored(named, WORK_SCHEMAS.limitReached, clear),
-    }))
-    .with(TASK_KINDS.limitsRaised, (named) => ({
-      kind: named,
-      clear: parseStored(named, WORK_SCHEMAS.limitsRaised, clear),
     }))
     .with(TASK_KINDS.toolGone, (named) => ({
       kind: named,

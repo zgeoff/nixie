@@ -642,6 +642,9 @@ test.each([
   await served.client(laptop.token).act('memory.remember', {
     text: 'The spare key is under the blue pot.',
     subject: 'owner',
+    gist: 'where the spare key is',
+    topic: 'Home',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
   });
 
   await page.signIn();

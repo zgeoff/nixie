@@ -6,7 +6,7 @@ import type { TaskItem, TaskParts } from '../types.ts';
 import { readOpenRuns } from './read-open-runs.ts';
 
 // The run of a one-off that waits for nothing but what it set itself to wait for, or null. It has no open
-// turn, question or unread message, and no limit holds it.
+// turn, question or unread message.
 export async function readIdleRun(
   tx: ReadTx<TasksScope>,
   parts: Pick<TaskParts, 'work'>,
@@ -14,7 +14,7 @@ export async function readIdleRun(
 ): Promise<TaskRunRow | null> {
   const [run] = await readOpenRuns(tx, task.task_id);
 
-  if (task.is_ongoing === 1 || run === undefined || run.limit_meter !== null) {
+  if (task.is_ongoing === 1 || run === undefined) {
     return null;
   }
 

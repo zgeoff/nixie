@@ -18,8 +18,6 @@ export function collectGivenLines(task: WholeTask): readonly string[] {
     `What starts it: ${task.startsWhen ?? 'no trigger'}`,
     `Tools: ${task.actions === null ? 'everything a task may use' : task.actions.join(', ') || 'none'}`,
     `Places it may send to: ${task.places.join(', ') || 'none'}`,
-    `Turns for each run: ${task.limits.turns === null ? 'the usual limit' : String(task.limits.turns)}`,
-    `Dollars for each run: ${task.limits.dollars === null ? 'the usual limit' : `$${task.limits.dollars.toFixed(2)}`}`,
     `Model: ${task.model ?? 'the usual one'}`,
     `Skills: ${task.skills.join(', ') || 'none'}`,
     `Connected accounts: ${task.accounts.join(', ') || 'none'}`,

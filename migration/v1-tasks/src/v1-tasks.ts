@@ -22,16 +22,14 @@ import { pickFreeName } from './create/pick-free-name';
 import { pickGivenSettings } from './create/pick-given-settings';
 import { readGivable } from './create/read-givable';
 import { formatHeldDetail } from './format-held-detail';
-import { pickLimitChange } from './pick-limit-change';
-import type { SetMeter } from './pick-limit-change';
 import { pickTextRangeIssue } from './pick-text-range-issue';
-import { readV1TaskRunSection } from './read-v1-task-run-section';
 import { readV1TaskSource } from './read-v1-task-source';
 import { pickMissedTimes } from './schedule/pick-missed-times';
 import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
 import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
+import { writeTaskSettings } from './settings/write-task-settings';
 import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
 import { writeTaskHeld } from './write-task-held';
 
@@ -57,7 +55,7 @@ export interface V1TasksOptions extends PlanOptions {
   readonly readNowMs: () => number;
 
   // The config.yaml v1 last started with, or null when the import was given none. The conversion
-  // reads only its task run limits.
+  // reads only its settings for tasks.
   readonly v1ConfigFile: string | null;
 }
 
@@ -219,8 +217,8 @@ async function runConversion(
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
-  for (const limit of await writeLimitChange(session, options.v1ConfigFile)) {
-    lists[limit.list].push(limit.item);
+  for (const setting of await writeTaskSettings(session, options.v1ConfigFile)) {
+    lists[setting.list].push(setting.item);
   }
 
   for (const task of plan.tasks.filter((planned) => !isSpentOneShot(planned))) {
@@ -355,71 +353,6 @@ function collectSoleTaskIDs(tasks: readonly PlannedTask[]): Set<string> {
   return new Set(
     taskIDs.filter((taskID) => taskIDs.indexOf(taskID) === taskIDs.lastIndexOf(taskID)),
   );
-}
-
-interface LimitItem {
-  readonly list: ConversionOutcome['list'];
-  readonly item: ConversionItem;
-}
-
-const LIMITS_WHAT = 'v1 task run limits';
-
-// Sets v1's task run limits as the owner, all at once, so a refusal leaves every limit as it was.
-async function writeLimitChange(
-  session: ConversionSession,
-  v1ConfigFile: string | null,
-): Promise<readonly LimitItem[]> {
-  const section = await readV1TaskRunSection(v1ConfigFile);
-
-  if (section.kind === 'not-given') {
-    return [];
-  }
-
-  if (section.kind === 'unreadable') {
-    return [{ list: 'unrepresentable', item: { what: LIMITS_WHAT, detail: section.detail } }];
-  }
-
-  const picked = pickLimitChange(section.taskRun);
-
-  if (picked.kind === 'none') {
-    return [];
-  }
-
-  if (picked.kind === 'unreadable') {
-    return [{ list: 'unrepresentable', item: { what: LIMITS_WHAT, detail: picked.detail } }];
-  }
-
-  const result = await session.act('owner', 'tasks.set-limits', picked.input);
-
-  return collectLimitItems(result, picked.meters);
-}
-
-function collectLimitItems(result: ConversionResult, meters: readonly SetMeter[]): LimitItem[] {
-  if (result.kind === 'done') {
-    return meters.map((meter) => ({
-      list: 'applied',
-      item: { what: `v1 task run limit ${meter.path}`, detail: `set to ${String(meter.value)}` },
-    }));
-  }
-
-  if (result.kind === 'asked') {
-    return [
-      {
-        list: 'pending',
-        item: {
-          what: LIMITS_WHAT,
-          detail: `waits for the owner as question ${result.questionShortID}`,
-        },
-      },
-    ];
-  }
-
-  return [
-    {
-      list: 'unrepresentable',
-      item: { what: LIMITS_WHAT, detail: `${result.kind}: ${result.detail}` },
-    },
-  ];
 }
 
 // A named list says what the task may wait for too, past the times that every task may.

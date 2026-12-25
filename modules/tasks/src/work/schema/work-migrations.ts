@@ -91,13 +91,9 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         definition_event_id TEXT NOT NULL,
         definition TEXT NOT NULL,
         state TEXT NOT NULL CHECK (state IN ('open', 'done', 'failed', 'stopped')),
-        limit_turns INTEGER,
-        limit_dollars REAL,
         used_turns INTEGER NOT NULL,
         used_dollars REAL NOT NULL,
-        limit_meter TEXT CHECK (
-          limit_meter IN ('turns', 'dollars', 'unpriced', 'no-price', 'limits-damaged')
-        ),
+        unpriced INTEGER NOT NULL,
         reply_event_id TEXT,
         report_event_id TEXT,
         failure_event_id TEXT,
@@ -118,7 +114,6 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
 
       await sql`CREATE INDEX tasks_runs_thread ON tasks_runs (thread_id, opened_seq)`.execute(db);
       await sql`CREATE INDEX tasks_runs_opened ON tasks_runs (state, opened_seq)`.execute(db);
-      await sql`CREATE INDEX tasks_runs_meter ON tasks_runs (limit_meter, state)`.execute(db);
 
       await sql`CREATE INDEX tasks_runs_transcript ON tasks_runs (is_transcript_erased, state)`.execute(
         db,

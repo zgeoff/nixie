@@ -6,7 +6,6 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SEND_WAIT_MS } from '../constants.ts';
 import { createCoding } from '../create-coding.ts';
-import type { CodingSettings } from '../types.ts';
 import { createStandInService } from './create-stand-in-service.ts';
 import type { StandInService } from './create-stand-in-service.ts';
 
@@ -22,6 +21,9 @@ interface OpenCard {
 
 export interface CodingHost {
   readonly outside: StandInService;
+
+  // Changes the wake limit while the host runs.
+  readonly setWakeLimit: (rounds: number) => void;
 
   // Moves the time on, and lets the sends that came due end.
   readonly advance: (durationMs: number) => Promise<void>;
@@ -97,8 +99,9 @@ const begun = z.object({ codingID: z.string() });
 
 // Starts the feature on the kernel's test host with the stand-in service, one thread named home and a
 // wake limit of 2.
-export async function startCodingHost(settings: Partial<CodingSettings> = {}): Promise<CodingHost> {
+export async function startCodingHost(): Promise<CodingHost> {
   const outside = createStandInService();
+  const limit = { rounds: 2 };
 
   const createParts = () => {
     const bench = buildBench({ runStep: () => Promise.resolve() });
@@ -114,7 +117,7 @@ export async function startCodingHost(settings: Partial<CodingSettings> = {}): P
 
     const coding = createCoding({
       service: outside.service,
-      settings: { wakeLimit: 2, ...settings },
+      wakeLimit: () => Promise.resolve(limit.rounds),
       readRecord: threading.readRecord,
     });
 
@@ -205,6 +208,9 @@ export async function startCodingHost(settings: Partial<CodingSettings> = {}): P
 
   return {
     outside,
+    setWakeLimit: (rounds) => {
+      limit.rounds = rounds;
+    },
     advance: async (durationMs) => {
       testHost.clock.advance(durationMs);
 

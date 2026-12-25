@@ -14,7 +14,11 @@ export const verifyFeatures = [
     area: 'Access',
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
-  { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
+  {
+    name: 'memory',
+    summary: 'Save, find, correct and forget what nixie remembers',
+    area: 'Conversation',
+  },
   {
     name: 'instructions',
     summary: 'Write the persona, and change a prompt part by part',
@@ -62,8 +66,7 @@ export const verifyFeatures = [
   },
   {
     name: 'tasks',
-    summary:
-      'Create a task, answer its card, and see it ask, start another, hold at its limit and report',
+    summary: 'Create a task, answer its card, and see it ask, start another and report',
     area: 'Work',
   },
   {

@@ -2920,11 +2920,12 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Reads the memory a turn brings in: the pinned items, what changed among them since the thread was told, and the few items that match the turn's text, leaving out each item the thread already holds at its current version.
+    // Reads the memory a turn brings in: the pinned items, what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.
     // effects: memory.context
     readonly 'memory.context': {
       readonly input: {
         readonly threadID: string;
+        readonly opens: boolean;
         readonly text: string;
         readonly given: readonly string[];
         readonly told?: readonly {
@@ -2932,6 +2933,8 @@ declare module '@heynixie/contract' {
           readonly version: number;
           readonly isUnread?: true;
         }[];
+        readonly toldSeq?: number;
+        readonly relatedTo?: string;
       };
       readonly output: {
         readonly pinned: readonly {
@@ -2939,11 +2942,18 @@ declare module '@heynixie/contract' {
           readonly itemID: string;
           readonly shortID: string;
           readonly version: number;
+          readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
           readonly provenance: 'owner' | 'untrusted';
+
+          // field: outside-text
           readonly text: string;
+
+          // field: outside-text
           readonly gist: string;
+
+          // field: outside-text
           readonly topic: string;
           readonly triggers: readonly string[];
           readonly isPinned: boolean;
@@ -2954,6 +2964,10 @@ declare module '@heynixie/contract' {
 
           // field: time
           readonly editedAtMs: number;
+          readonly writtenBy: 'owner' | 'assistant';
+          readonly threadID: string | null;
+          readonly model: string | null;
+          readonly usage: string;
           readonly sources: readonly {
             // field: subject
             readonly source: {
@@ -2961,7 +2975,25 @@ declare module '@heynixie/contract' {
               readonly id: string;
             };
             readonly isForgotten: boolean;
+            readonly words: string | null;
           }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+
+          // field: outside-text
+          readonly quote?: string;
           readonly search?: {
             readonly score?: number;
             readonly similarity?: number;
@@ -2975,18 +3007,37 @@ declare module '@heynixie/contract' {
                 readonly atMs: number;
                 readonly actorID: string;
                 readonly text: string | null;
+                readonly gist: string | null;
+                readonly topic: string | null;
+                readonly untilMs: number | null;
+                readonly writtenBy: 'owner' | 'assistant' | null;
+                readonly threadID: string | null;
+                readonly model: string | null;
+                readonly sources: readonly {
+                  // field: subject
+                  readonly source: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly isForgotten: boolean;
+                  readonly words: string | null;
+                }[];
+
+                // field: outside-text
+                readonly quote?: string;
+                readonly replacedBy: number | null;
               }
             | {
                 readonly version: number;
                 readonly isRemoved: true;
               }
           )[];
+          readonly historyLeftOut?: number;
         }[];
         readonly unpinned: readonly {
           // field: id of memory.item
           readonly itemID: string;
           readonly shortID: string;
-          readonly isEnded: boolean;
         }[];
         readonly unread: readonly {
           // field: id of memory.item
@@ -2999,16 +3050,58 @@ declare module '@heynixie/contract' {
           readonly tokens: number;
           readonly budgetTokens: number;
         };
+        readonly index: readonly {
+          readonly subject: 'owner' | 'shared' | 'self';
+          readonly topic: string;
+          readonly count: number;
+          readonly isFolded: boolean;
+          readonly gists: readonly {
+            // field: id of memory.item
+            readonly itemID: string;
+            readonly shortID: string;
+            readonly gist: string;
+          }[];
+          readonly subTopics?: readonly {
+            readonly name: string;
+            readonly count: number;
+
+            // field: id of memory.item
+            readonly itemID: string;
+          }[];
+        }[];
+        readonly indexLeftOut: {
+          readonly topics: number;
+          readonly items: number;
+        };
+        readonly news: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly shortID: string;
+          readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'ended' | 'forgotten';
+          readonly wordsVersion: number | null;
+          readonly text: string | null;
+          readonly untilMs: number | null;
+          readonly by: 'owner' | 'assistant' | 'end-time';
+          readonly threadID: string | null;
+        }[];
+        readonly seq: number;
         readonly triggered: readonly {
           // field: id of memory.item
           readonly itemID: string;
           readonly shortID: string;
           readonly version: number;
+          readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
           readonly provenance: 'owner' | 'untrusted';
+
+          // field: outside-text
           readonly text: string;
+
+          // field: outside-text
           readonly gist: string;
+
+          // field: outside-text
           readonly topic: string;
           readonly triggers: readonly string[];
           readonly isPinned: boolean;
@@ -3019,6 +3112,10 @@ declare module '@heynixie/contract' {
 
           // field: time
           readonly editedAtMs: number;
+          readonly writtenBy: 'owner' | 'assistant';
+          readonly threadID: string | null;
+          readonly model: string | null;
+          readonly usage: string;
           readonly sources: readonly {
             // field: subject
             readonly source: {
@@ -3026,7 +3123,25 @@ declare module '@heynixie/contract' {
               readonly id: string;
             };
             readonly isForgotten: boolean;
+            readonly words: string | null;
           }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+
+          // field: outside-text
+          readonly quote?: string;
           readonly search?: {
             readonly score?: number;
             readonly similarity?: number;
@@ -3040,12 +3155,129 @@ declare module '@heynixie/contract' {
                 readonly atMs: number;
                 readonly actorID: string;
                 readonly text: string | null;
+                readonly gist: string | null;
+                readonly topic: string | null;
+                readonly untilMs: number | null;
+                readonly writtenBy: 'owner' | 'assistant' | null;
+                readonly threadID: string | null;
+                readonly model: string | null;
+                readonly sources: readonly {
+                  // field: subject
+                  readonly source: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly isForgotten: boolean;
+                  readonly words: string | null;
+                }[];
+
+                // field: outside-text
+                readonly quote?: string;
+                readonly replacedBy: number | null;
               }
             | {
                 readonly version: number;
                 readonly isRemoved: true;
               }
           )[];
+          readonly historyLeftOut?: number;
+        }[];
+        readonly related: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly shortID: string;
+          readonly version: number;
+          readonly wordsVersion: number;
+          readonly state: 'active' | 'retired';
+          readonly subject: 'owner' | 'shared' | 'self';
+          readonly provenance: 'owner' | 'untrusted';
+
+          // field: outside-text
+          readonly text: string;
+
+          // field: outside-text
+          readonly gist: string;
+
+          // field: outside-text
+          readonly topic: string;
+          readonly triggers: readonly string[];
+          readonly isPinned: boolean;
+          readonly untilMs: number | null;
+
+          // field: time
+          readonly createdAtMs: number;
+
+          // field: time
+          readonly editedAtMs: number;
+          readonly writtenBy: 'owner' | 'assistant';
+          readonly threadID: string | null;
+          readonly model: string | null;
+          readonly usage: string;
+          readonly sources: readonly {
+            // field: subject
+            readonly source: {
+              readonly type: string;
+              readonly id: string;
+            };
+            readonly isForgotten: boolean;
+            readonly words: string | null;
+          }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+
+          // field: outside-text
+          readonly quote?: string;
+          readonly search?: {
+            readonly score?: number;
+            readonly similarity?: number;
+          };
+          readonly history?: readonly (
+            | {
+                readonly version: number;
+                readonly isRemoved: false;
+
+                // field: time
+                readonly atMs: number;
+                readonly actorID: string;
+                readonly text: string | null;
+                readonly gist: string | null;
+                readonly topic: string | null;
+                readonly untilMs: number | null;
+                readonly writtenBy: 'owner' | 'assistant' | null;
+                readonly threadID: string | null;
+                readonly model: string | null;
+                readonly sources: readonly {
+                  // field: subject
+                  readonly source: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly isForgotten: boolean;
+                  readonly words: string | null;
+                }[];
+
+                // field: outside-text
+                readonly quote?: string;
+                readonly replacedBy: number | null;
+              }
+            | {
+                readonly version: number;
+                readonly isRemoved: true;
+              }
+          )[];
+          readonly historyLeftOut?: number;
         }[];
         readonly searchMode: 'keyword' | 'hybrid';
         readonly fallback?: 'rebuilding' | 'encoder-failed';
@@ -3053,8 +3285,8 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Writes a new version of a memory item and keeps the old one in its history. Use it when a fact changed, was wrong or sits under the wrong subject or topic. A field you leave out stays as it is. To drop a fact that no longer holds in any form, use memory_retire. To split an item that holds 2 facts, edit it down to one and remember the other.
-    // effects: memory.edit
+    // Writes a new version of a memory item and keeps the old one in its history. Use it when a fact changed, was wrong or sits under the wrong subject or topic. A field you leave out stays as it is. To drop a fact that no longer holds in any form, use memory_retire. To split an item that holds 2 facts, edit it down to one and remember the other. To file many items at once, use memory_move_topic.
+    // effects: memory.edit, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.edit': {
       readonly input: {
         // field: id of memory.item
@@ -3070,6 +3302,7 @@ declare module '@heynixie/contract' {
         readonly gist?: string;
         readonly topic?: string;
         readonly triggers?: readonly string[];
+        readonly mergedItemIDs?: readonly string[];
       };
       readonly output: {
         readonly kind: 'written';
@@ -3078,97 +3311,386 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
-    // Forgets a memory item: erases every version of it and what was copied from it, and returns its ID. It cannot be undone.
+    // Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of them changed since the page showed it, nothing is forgotten.
     // effects: memory.forget
     readonly 'memory.forget': {
-      readonly input: {
-        // field: id of memory.item
-        readonly itemID: string;
-        readonly version: number;
-      };
+      readonly input:
+        | {
+            readonly items: readonly {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly version: number;
+              readonly state: 'active' | 'retired';
+            }[];
+          }
+        | {
+            readonly all: true;
+          };
       readonly output: {
         readonly kind: 'forgotten';
-
-        // field: id of memory.item
-        readonly itemID: string;
+        readonly itemIDs: readonly string[];
         readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
-    // Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, and whether undo would still reverse it.
+    // Lists the memory items in one state, 50 a page, with how full the pinned space is. A forgotten item is its short ID and its times.
+    // effects: memory.list
+    readonly 'memory.list': {
+      readonly input: {
+        readonly state: 'active' | 'pinned' | 'retired' | 'forgotten' | 'new' | 'ending';
+        readonly includeHistory?: boolean;
+        readonly after?: string;
+      };
+      readonly output: {
+        readonly items: readonly (
+          | {
+              readonly kind: 'item';
+              readonly item: {
+                // field: id of memory.item
+                readonly itemID: string;
+                readonly shortID: string;
+                readonly version: number;
+                readonly wordsVersion: number;
+                readonly state: 'active' | 'retired';
+                readonly subject: 'owner' | 'shared' | 'self';
+                readonly provenance: 'owner' | 'untrusted';
+
+                // field: outside-text
+                readonly text: string;
+
+                // field: outside-text
+                readonly gist: string;
+
+                // field: outside-text
+                readonly topic: string;
+                readonly triggers: readonly string[];
+                readonly isPinned: boolean;
+                readonly untilMs: number | null;
+
+                // field: time
+                readonly createdAtMs: number;
+
+                // field: time
+                readonly editedAtMs: number;
+                readonly writtenBy: 'owner' | 'assistant';
+                readonly threadID: string | null;
+                readonly model: string | null;
+                readonly usage: string;
+                readonly sources: readonly {
+                  // field: subject
+                  readonly source: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly isForgotten: boolean;
+                  readonly words: string | null;
+                }[];
+                readonly linkedNotes?: {
+                  readonly notes: readonly {
+                    // field: subject
+                    readonly note: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly item: number | null;
+                    readonly type: string;
+                  }[];
+                  readonly total: number;
+                  readonly disputes: number;
+                  readonly supersedes: number;
+                };
+
+                // field: outside-text
+                readonly quote?: string;
+                readonly search?: {
+                  readonly score?: number;
+                  readonly similarity?: number;
+                };
+                readonly history?: readonly (
+                  | {
+                      readonly version: number;
+                      readonly isRemoved: false;
+
+                      // field: time
+                      readonly atMs: number;
+                      readonly actorID: string;
+                      readonly text: string | null;
+                      readonly gist: string | null;
+                      readonly topic: string | null;
+                      readonly untilMs: number | null;
+                      readonly writtenBy: 'owner' | 'assistant' | null;
+                      readonly threadID: string | null;
+                      readonly model: string | null;
+                      readonly sources: readonly {
+                        // field: subject
+                        readonly source: {
+                          readonly type: string;
+                          readonly id: string;
+                        };
+                        readonly isForgotten: boolean;
+                        readonly words: string | null;
+                      }[];
+
+                      // field: outside-text
+                      readonly quote?: string;
+                      readonly replacedBy: number | null;
+                    }
+                  | {
+                      readonly version: number;
+                      readonly isRemoved: true;
+                    }
+                )[];
+                readonly historyLeftOut?: number;
+              };
+            }
+          | {
+              readonly kind: 'damaged';
+
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly changedAtMs: number;
+              readonly version: number;
+              readonly state: 'active' | 'retired';
+            }
+          | {
+              readonly kind: 'forgotten';
+
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly changedAtMs: number;
+            }
+        )[];
+        readonly total: number;
+        readonly after: string | null;
+        readonly core: {
+          readonly items: number;
+          readonly tokens: number;
+          readonly budgetTokens: number;
+        };
+      };
+      readonly refusal: never;
+    };
+
+    // Lists the memory items that cite a record, the newest first, and how many there are.
+    // effects: memory.list-citing
+    readonly 'memory.list-citing': {
+      readonly input: {
+        // field: subject
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
+      };
+      readonly output: {
+        readonly items: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly shortID: string;
+          readonly gist: string;
+        }[];
+        readonly count: number;
+      };
+      readonly refusal: never;
+    };
+
+    // Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. sinceMs says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.
+    // effects: memory.list-unused
+    readonly 'memory.list-unused': {
+      readonly input: {
+        readonly days: number;
+        readonly after?: string;
+      };
+      readonly output: {
+        readonly items: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly shortID: string;
+
+          // field: outside-text
+          readonly gist: string;
+
+          // field: outside-text
+          readonly topic: string;
+          readonly subject: 'owner' | 'shared' | 'self';
+          readonly version: number;
+          readonly usage: string;
+        }[];
+        readonly total: number;
+        readonly sinceMs: number | null;
+        readonly after: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit. A pinned item keeps its subject.
+    // effects: memory.move-topic, memory.change-owner, memory.change-shared, memory.change-self
+    readonly 'memory.move-topic': {
+      readonly input: {
+        readonly from?: {
+          readonly topic: string;
+          readonly subject: 'owner' | 'shared' | 'self';
+        };
+        readonly items?: readonly string[];
+        readonly to: {
+          readonly topic: string;
+          readonly subject: 'owner' | 'shared' | 'self';
+        };
+      };
+      readonly output: {
+        readonly kind: 'moved';
+        readonly active: number;
+        readonly retired: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
+        readonly message: string;
+        readonly items?: readonly string[];
+      };
+    };
+
+    // Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, the thread it came from, and whether undo would still reverse it.
     // effects: memory.notices
     readonly 'memory.notices': {
       readonly input: {
+        readonly threadID?: string;
         readonly limit?: number;
       };
       readonly output: {
         readonly kind: 'notices';
-        readonly notices: readonly {
-          readonly noticeID: string;
-          readonly seq: number;
+        readonly notices: readonly (
+          | {
+              readonly noticeID: string;
+              readonly seq: number;
 
-          // field: time
-          readonly atMs: number;
-          readonly actorID: string;
+              // field: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly threadID: string | null;
 
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';
-          readonly version: number;
-          readonly text: string | null;
-          readonly sources: readonly {
-            // field: subject
-            readonly source: {
-              readonly type: string;
-              readonly id: string;
-            };
-            readonly isForgotten: boolean;
-          }[];
-          readonly state: 'active' | 'retired';
-          readonly undo: 'available' | 'undone' | 'changed-since';
-        }[];
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly change:
+                | 'remembered'
+                | 'edited'
+                | 'retired'
+                | 'restored'
+                | 'pinned'
+                | 'unpinned';
+              readonly version: number;
+              readonly text: string | null;
+              readonly untilMs: number | null;
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly state: 'active' | 'retired';
+              readonly undo: 'available' | 'undone' | 'changed-since';
+            }
+          | {
+              readonly noticeID: string;
+              readonly seq: number;
+
+              // field: time
+              readonly atMs: number;
+              readonly actorID: string;
+              readonly threadID: string | null;
+              readonly change: 'moved';
+              readonly items: number;
+              readonly topics: {
+                readonly from: string | null;
+                readonly to: string;
+              } | null;
+            }
+        )[];
       };
       readonly refusal: never;
     };
 
     // Pins a memory item so it is in front of you on every turn, or unpins it. Use it for a fact you need in nearly every conversation, such as {{ owner.name }}'s name. An unpinned item stays in memory, and memory_recall still finds it. Pinned items share a limited space, so a pin is refused when there is no room; unpin another item first. A retired item can't be pinned.
-    // effects: memory.pin
+    // effects: memory.pin, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.pin': {
       readonly input: {
         // field: id of memory.item
@@ -3183,23 +3705,54 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
+    };
+
+    // Reads the text of memory items at the versions given.
+    // effects: memory.read-versions
+    readonly 'memory.read-versions': {
+      readonly input: {
+        readonly versions: readonly {
+          readonly itemID: string;
+          readonly version: number;
+        }[];
+        readonly threadID: string;
+        readonly untilMs: number;
+      };
+      readonly output: {
+        readonly versions: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly shortID: string;
+          readonly version: number;
+          readonly text: string | null;
+          readonly score: number | null;
+        }[];
+      };
+      readonly refusal: never;
     };
 
     // Recalls what you know about a topic, your self-notes included, and returns each item with its text, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit, retire or pin an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.
@@ -3208,81 +3761,166 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly query?: string;
         readonly itemIDs?: readonly string[];
+        readonly topic?: string;
+        readonly topics?: true;
         readonly subjects?: readonly ('owner' | 'shared' | 'self')[];
         readonly includeRetired?: boolean;
         readonly includeHistory?: boolean;
         readonly limit?: number;
+        readonly after?: string;
       };
-      readonly output: {
-        readonly kind: 'recalled';
-        readonly items: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly version: number;
-          readonly state: 'active' | 'retired';
-          readonly subject: 'owner' | 'shared' | 'self';
-          readonly provenance: 'owner' | 'untrusted';
-          readonly text: string;
-          readonly gist: string;
-          readonly topic: string;
-          readonly triggers: readonly string[];
-          readonly isPinned: boolean;
-          readonly untilMs: number | null;
+      readonly output:
+        | {
+            readonly kind: 'recalled';
+            readonly items: readonly {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly provenance: 'owner' | 'untrusted';
 
-          // field: time
-          readonly createdAtMs: number;
+              // field: outside-text
+              readonly text: string;
 
-          // field: time
-          readonly editedAtMs: number;
-          readonly sources: readonly {
-            // field: subject
-            readonly source: {
-              readonly type: string;
-              readonly id: string;
-            };
-            readonly isForgotten: boolean;
-          }[];
-          readonly search?: {
-            readonly score?: number;
-            readonly similarity?: number;
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+              readonly triggers: readonly string[];
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly linkedNotes?: {
+                readonly notes: readonly {
+                  // field: subject
+                  readonly note: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly item: number | null;
+                  readonly type: string;
+                }[];
+                readonly total: number;
+                readonly disputes: number;
+                readonly supersedes: number;
+              };
+
+              // field: outside-text
+              readonly quote?: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly replacedBy: number | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+            }[];
+            readonly missing: readonly string[];
+            readonly leftOut?: readonly string[];
+            readonly searchMode?: 'keyword' | 'hybrid';
+            readonly fallback?: 'rebuilding' | 'encoder-failed';
+            readonly after: string | null;
+          }
+        | {
+            readonly kind: 'topic';
+            readonly lines: readonly {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly version: number;
+            }[];
+            readonly total: number;
+            readonly after: string | null;
+          }
+        | {
+            readonly kind: 'topics';
+            readonly topics: readonly {
+              // field: outside-text
+              readonly topic: string;
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly count: number;
+            }[];
+            readonly total: number;
+            readonly after: string | null;
           };
-          readonly history?: readonly (
-            | {
-                readonly version: number;
-                readonly isRemoved: false;
-
-                // field: time
-                readonly atMs: number;
-                readonly actorID: string;
-                readonly text: string | null;
-              }
-            | {
-                readonly version: number;
-                readonly isRemoved: true;
-              }
-          )[];
-        }[];
-        readonly missing: readonly string[];
-        readonly searchMode?: 'keyword' | 'hybrid';
-        readonly fallback?: 'rebuilding' | 'encoder-failed';
-      };
       readonly refusal: never;
     };
 
     // Remembers one new fact, so it informs what you say and do later, and returns the item's ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change what you already remember, use memory_edit, so check memory_recall first when you may know it already.
-    // effects: memory.remember
+    // effects: memory.remember, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.remember': {
       readonly input: {
         readonly text: string;
         readonly subject: 'owner' | 'shared' | 'self';
-        readonly sourceIDs?: readonly {
+        readonly sourceIDs: readonly {
           readonly type: string;
           readonly id: string;
         }[];
         readonly until?: number | null;
-        readonly gist?: string;
-        readonly topic?: string;
+        readonly gist: string;
+        readonly topic: string;
         readonly triggers?: readonly string[];
         readonly isPinned?: boolean;
       };
@@ -3293,27 +3931,34 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
-    // Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. When its until has passed, change that with memory_edit first. It refuses a pinned item that no longer fits beside the other pinned ones.
-    // effects: memory.restore
+    // Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. An until that has passed is dropped, so set a new one with memory_edit when the fact ends again. It refuses a pinned item that no longer fits beside the other pinned ones.
+    // effects: memory.restore, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.restore': {
       readonly input: {
         // field: id of memory.item
@@ -3327,27 +3972,34 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
     // Retires a memory item that stopped being true, such as an old address, so it no longer comes to mind or shows in a search. The item keeps its history, and memory_restore brings it back. When the fact still holds in a new form, use memory_edit.
-    // effects: memory.retire
+    // effects: memory.retire, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.retire': {
       readonly input: {
         // field: id of memory.item
@@ -3361,27 +4013,34 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
-    // Reverses the change a memory notice names, and returns the item's version after it. It refuses a notice whose item changed after it.
-    // effects: memory.undo
+    // Reverses the change a memory notice names, and returns the item's version after it. It refuses a notice whose item changed after it, and a notice of a move.
+    // effects: memory.undo, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.undo': {
       readonly input: {
         readonly notice: string;
@@ -3393,22 +4052,29 @@ declare module '@heynixie/contract' {
         readonly itemID: string;
         readonly shortID: string;
         readonly version: number;
+        readonly wordsVersion: number;
       };
       readonly refusal: {
-        readonly code:
-          | 'NOT_FOUND'
-          | 'STALE_VERSION'
-          | 'UNKNOWN_SOURCE'
-          | 'TEXT_TOO_LONG'
-          | 'INVISIBLE_CHARACTER'
-          | 'UNTIL_PASSED'
-          | 'PINNED_CORE_FULL'
-          | 'NOT_ACTIVE'
-          | 'NOT_RETIRED'
-          | 'UNCHANGED'
-          | 'DAMAGED'
-          | 'OWN_NOTES_NOT_ALLOWED';
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'pinned-full'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'pinned-subject-move'
+          | 'stale-items';
         readonly message: string;
+        readonly items?: readonly string[];
       };
     };
 
@@ -7064,7 +7730,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To give a task one more piece of work, use tasks_message.
+    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To give a task one more piece of work, use tasks_message.
     // effects: tasks.change, tasks.give-own-note
     readonly 'tasks.change': {
       readonly input: {
@@ -7080,10 +7746,6 @@ declare module '@heynixie/contract' {
         readonly context?: {
           readonly persona?: boolean;
           readonly memory?: boolean;
-        };
-        readonly limits?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
         };
         readonly report?: 'wake' | 'next-turn' | 'none';
         readonly model?: string | null;
@@ -7117,15 +7779,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'skill-tools';
             readonly tools: readonly string[];
-            readonly sentence: string;
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
             readonly sentence: string;
           }
         | {
@@ -7192,10 +7845,6 @@ declare module '@heynixie/contract' {
           readonly persona?: boolean;
           readonly memory?: boolean;
         };
-        readonly limits?: {
-          readonly turns?: number;
-          readonly dollars?: number;
-        };
         readonly report?: 'wake' | 'next-turn' | 'none';
         readonly model?: string;
         readonly skills?: readonly string[];
@@ -7234,15 +7883,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'skill-tools';
             readonly tools: readonly string[];
-            readonly sentence: string;
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
             readonly sentence: string;
           }
         | {
@@ -7313,27 +7953,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns the default and the most each task run may use, in turns and in dollars, and the version of these limits. A null limit is no limit. isDamaged says that the limits that were set can no longer be read, so tasks wait until you set them again.
-    // effects: tasks.limits
-    readonly 'tasks.limits': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: {
-        readonly limits: {
-          readonly default: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-          readonly max: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-        };
-        readonly version: number;
-        readonly isDamaged: boolean;
-      };
-      readonly refusal: never;
-    };
-
     // Lists the tasks, each with its ID, name, state, tools, what starts it, when that comes next, whom it waits for and its last report. Use it to find a task that already covers some work, to see how the tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.
     // effects: tasks.list
     readonly 'tasks.list': {
@@ -7351,7 +7970,6 @@ declare module '@heynixie/contract' {
             | 'running'
             | 'waiting'
             | 'paused'
-            | 'limited'
             | 'done'
             | 'failed'
             | 'stopped'
@@ -7376,13 +7994,10 @@ declare module '@heynixie/contract' {
               readonly dueAtMs: number | null;
               readonly isLate: boolean;
             } | null;
-            readonly limits: {
-              readonly turns: number | null;
-              readonly dollars: number | null;
-            };
             readonly used: {
               readonly turns: number;
-              readonly dollars: number;
+              readonly dollars: number | null;
+              readonly unpriced: number;
             };
           } | null;
           readonly waitsFor: readonly {
@@ -7498,52 +8113,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Raises the turn or dollar limit of a task's run that is held at one.
-    // effects: tasks.raise-limits
-    readonly 'tasks.raise-limits': {
-      readonly input: {
-        // field: id of tasks.task
-        readonly taskID: string;
-        readonly turns?: number;
-        readonly dollars?: number;
-      };
-      readonly output: {
-        readonly kind: 'raised';
-        readonly limits: {
-          readonly turns: number | null;
-          readonly dollars: number | null;
-        };
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'not-held';
-          }
-        | {
-            readonly kind: 'not-raised';
-          }
-        | {
-            readonly kind: 'still-at-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly used: number;
-          }
-        | {
-            readonly kind: 'unpriced';
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
-            readonly sentence: string;
-          };
-    };
-
-    // Reads one task in full: its whole brief, what starts it, its tools, places, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
+    // Reads one task in full: its whole brief, what starts it, its tools, places, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
     // effects: tasks.read
     readonly 'tasks.read': {
       readonly input: {
@@ -7560,7 +8130,6 @@ declare module '@heynixie/contract' {
           | 'running'
           | 'waiting'
           | 'paused'
-          | 'limited'
           | 'done'
           | 'failed'
           | 'stopped'
@@ -7585,13 +8154,10 @@ declare module '@heynixie/contract' {
             readonly dueAtMs: number | null;
             readonly isLate: boolean;
           } | null;
-          readonly limits: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
           readonly used: {
             readonly turns: number;
-            readonly dollars: number;
+            readonly dollars: number | null;
+            readonly unpriced: number;
           };
         } | null;
         readonly waitsFor: readonly {
@@ -7624,10 +8190,6 @@ declare module '@heynixie/contract' {
         } | null;
         readonly actions: readonly string[] | null;
         readonly places: readonly string[];
-        readonly limits: {
-          readonly turns: number | null;
-          readonly dollars: number | null;
-        };
         readonly reports: 'wake' | 'next-turn' | 'none';
         readonly model: string | null;
         readonly skills: readonly string[];
@@ -7660,6 +8222,17 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns how many times in a row the conversation and tasks may wake each other. isDamaged says that the number that was set can no longer be read, so the default holds until it is set again.
+    // effects: tasks.read-wake-limit
+    readonly 'tasks.read-wake-limit': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly times: number;
+        readonly isDamaged: boolean;
+      };
+      readonly refusal: never;
+    };
+
     // Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.
     // effects: tasks.runs
     readonly 'tasks.runs': {
@@ -7687,7 +8260,8 @@ declare module '@heynixie/contract' {
           readonly outcome: 'done' | 'failed' | 'stopped';
           readonly failure: string | null;
           readonly turns: number;
-          readonly dollars: number;
+          readonly dollars: number | null;
+          readonly unpriced: number;
           readonly report: string | null;
           readonly isReportCut: boolean;
 
@@ -7718,44 +8292,14 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Sets the default and the most each task run may use, in turns and in dollars. A meter left out keeps its limit, and null removes it.
-    // effects: tasks.set-limits
-    readonly 'tasks.set-limits': {
+    // Sets how many times in a row the conversation and tasks may wake each other.
+    // effects: tasks.set-wake-limit
+    readonly 'tasks.set-wake-limit': {
       readonly input: {
-        readonly default?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
-        };
-        readonly max?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
-        };
-        readonly base?: number;
+        readonly times: number;
       };
-      readonly output: {
-        readonly kind: 'applied' | 'unchanged';
-        readonly limits: {
-          readonly default: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-          readonly max: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-        };
-        readonly version: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'over-max';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'stale';
-            readonly current: number;
-          };
+      readonly output: null;
+      readonly refusal: never;
     };
 
     // Stops a task for good: it does no more work, sends no report, and nothing starts it again. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended. A task can stop any other task that rests and has no when.

@@ -82,12 +82,14 @@ async function writeTelling(
 
   const value = await readValue(tx, session, row);
 
+  const limit = rounds === null ? 0 : await parts.wakeLimit(tx.wired);
+
   if (value !== null) {
     await parts.threads.deliver(tx.wired, hearer.threadID, 'happened', {
       key: row.event_id,
       value,
       copies: [subject],
-      wake: rounds !== null && rounds.count <= parts.settings.wakeLimit,
+      wake: rounds !== null && rounds.count <= limit,
     });
   }
 

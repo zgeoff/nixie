@@ -1,7 +1,7 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { READS_TASKS } from '../../constants.ts';
+import { READS_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { taskIDInput } from '../../inputs/task-id-input.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TasksScope } from '../../types.ts';
@@ -12,11 +12,10 @@ import { readPassed } from '../passed/read-passed.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import { readTask } from '../state/read-task.ts';
 import { readWholeTask } from '../state/read-whole-task.ts';
-import { reportMode, storedMeters } from '../state/stored-definition.ts';
+import { reportMode } from '../state/stored-definition.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
 import { readUnread, unreadMessage } from '../view/read-unread.ts';
-import { readViewReader } from '../view/read-view-reader.ts';
 import { taskView } from '../view/task-view.ts';
 import { notFoundRefusal } from './change-refusal.ts';
 import { readNameFields } from './read-name-fields.ts';
@@ -34,9 +33,6 @@ const readTaskOutput = taskView.extend({
 
   // Where its tools may send, each as a kind and a place.
   places: names,
-
-  // Each null takes the default as a run opens.
-  limits: storedMeters,
   reports: reportMode,
   model: z.string().nullable(),
   skills: names,
@@ -64,7 +60,7 @@ export function buildReadTask(
 > {
   return {
     description:
-      'Reads one task in full: its whole brief, what starts it, its tools, places, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
+      'Reads one task in full: its whole brief, what starts it, its tools, places, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
     toolName: 'tasks_read',
     input: taskIDInput,
     output: readTaskOutput,
@@ -82,8 +78,8 @@ export function buildReadTask(
         return refuse({ kind: 'not-found' } as const);
       }
 
-      const reader = await readViewReader(tx, parts, tx.action.actor);
-      const view = await readTaskView(tx, parts, task, reader);
+      const openActions = await tx.readOpenActionCounts(TASK_SUBJECT_TYPE);
+      const view = await readTaskView(tx, parts, task, openActions);
       const words = await readEventWords(tx, task.definition_event_id, parseDefinitionWords);
       const known = await readAccounts(tx, parts);
 
@@ -104,7 +100,6 @@ export function buildReadTask(
         when: words?.when ?? null,
         actions: definition.actions?.map((action) => action.name) ?? null,
         places: definition.places,
-        limits: definition.limits,
         reports: definition.report,
         model: definition.model,
         skills: definition.skills,

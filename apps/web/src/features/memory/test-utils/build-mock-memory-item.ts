@@ -6,6 +6,7 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     itemID: 'item-1',
     shortID: 'm-7',
     version: 2,
+    wordsVersion: 2,
     state: 'active',
     subject: 'owner',
     provenance: 'owner',
@@ -17,6 +18,10 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     untilMs: null,
     createdAtMs: 1,
     editedAtMs: 2,
+    writtenBy: 'owner',
+    threadID: null,
+    model: null,
+    usage: 'never came up',
     sources: [],
     ...overrides,
   };

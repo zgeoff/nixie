@@ -33,6 +33,5 @@ export function buildCreateInput(task: PlannedTask, facts: CreateFacts): Record<
     ...(task.hasOwnNotes ? { ownNotes: true } : {}),
     ...(task.isOngoing ? { ongoing: true } : {}),
     ...(hasWholeContext ? {} : { context }),
-    ...(Object.keys(task.limits).length === 0 ? {} : { limits: task.limits }),
   };
 }

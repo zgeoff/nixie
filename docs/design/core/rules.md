@@ -38,7 +38,7 @@ its own titles, except the two named under [Not built yet](#not-built-yet).
 | A deny or an ask on a site also catches its subdomains, and never a lookalike                                               | kept      | `it names a typed domain with its subdomains`, `#isPlaceCovered covers every subdomain with subdomains and never a lookalike`                                                                                                                                                                       |
 | `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept      | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`. Built in part: `placeLists` is ready, and nothing fills it                                                                                                                                                  |
 | `@task` stands for the places that a job's definition lists                                                                 | changed   | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                                                                  |
-| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks. `alwaysAsk` holds only `tasks.give-own-note`, because no feature adds a site to a saved password yet. nixie has no budget to raise                                                              |
+| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks, and no feature adds a site to a saved password yet. nixie has no budget to raise                                                                                                                |
 | Approving one of those takes a tap, and a tap in the last 10 minutes will do                                                | kept      | `tapLevels` can ask for a new one                                                                                                                                                                                                                                                                   |
 | (new)                                                                                                                       | new       | A batch takes only routine cards, so you look at each of the others                                                                                                                                                                                                                                 |
 | Asks again when an approved routine action has since come to always ask                                                     | changed   | Your answer stands against all but a deny                                                                                                                                                                                                                                                           |
@@ -112,9 +112,9 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: ['tasks.give-own-note'], neverStanding: [] and
-// leftOutOfOfferedRules: ['tasks.run'], and passes no placeLists and no cardOffers, until the
-// features that they name exist.
+// The standard distribution has alwaysAsk: ['tasks.give-own-note', 'places.propose',
+// 'places.propose-contact'], neverStanding: [] and leftOutOfOfferedRules: ['tasks.run'], until the
+// other features that they name exist.
 
 const plan = {
   features: [rules.feature],

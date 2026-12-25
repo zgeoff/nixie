@@ -6,8 +6,8 @@ test('it says nothing to a repeat that asks for no change', () => {
 });
 
 test.each([
-  { fields: ['turns'], named: 'its limit of turns' },
-  { fields: ['turns', 'dollars'], named: 'its limit of turns or its dollar limit' },
+  { fields: ['places'], named: 'its places' },
+  { fields: ['places', 'report'], named: 'its places or how it reports' },
   { fields: ['actions', 'model', 'skills'], named: 'its tools, its model or its skills' },
 ] as const)('it names $named to a repeat, and the way to change that', (row) => {
   expect(pickRepeatSentence(row.fields, false)).toBe(

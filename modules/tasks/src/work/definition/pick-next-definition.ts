@@ -1,10 +1,8 @@
-import { findOverLimit } from '../../limits/find-over-limit.ts';
 import { refuseUnknownTools } from '../../operations/refuse-unknown-tools.ts';
 import { pickTaskAccounts } from '../choice/pick-task-accounts.ts';
 import { pickTaskChoice } from '../choice/pick-task-choice.ts';
 import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskAction } from '../types.ts';
-import { LIMITS_DAMAGED } from './setting-refusal.ts';
 import type { SettingRefusal } from './setting-refusal.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
 
@@ -37,16 +35,6 @@ export function pickNextDefinition(
 
   if (misplaced !== null) {
     return { kind: 'refused', refusal: misplaced };
-  }
-
-  if (facts.limits === null) {
-    return { kind: 'refused', refusal: LIMITS_DAMAGED };
-  }
-
-  const over = findOverLimit(asked.limits ?? {}, facts.limits.max);
-
-  if (over !== null) {
-    return { kind: 'refused', refusal: { kind: 'over-limit', ...over } };
   }
 
   const model = asked.model === undefined ? base.model : asked.model;
@@ -101,10 +89,6 @@ export function pickNextDefinition(
         choice.actions?.map((action) => ({ name: action.name, source: action.source })) ?? null,
       places: [...(asked.places ?? base.places)],
       context: { persona: asked.context?.persona ?? base.context.persona, memory: hasMemory },
-      limits: {
-        turns: pickAsked(asked.limits?.turns, base.limits.turns),
-        dollars: pickAsked(asked.limits?.dollars, base.limits.dollars),
-      },
       report: asked.report ?? base.report,
       model,
       skills: [...new Set(asked.skills ?? base.skills)],
@@ -154,8 +138,4 @@ function findMisplacedTools(
         tools: ofMemory,
         sentence: `A task without memory can't use ${ofMemory.join(' or ')}. Leave that out of actions, or let the task have memory.`,
       };
-}
-
-function pickAsked<Value>(asked: Value | null | undefined, kept: Value | null): Value | null {
-  return asked === undefined ? kept : asked;
 }

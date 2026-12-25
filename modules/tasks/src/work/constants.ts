@@ -13,8 +13,6 @@ export const TASK_KINDS = {
   waitSet: 'tasks.wait-set',
   woken: 'tasks.woken',
   metered: 'tasks.metered',
-  limitReached: 'tasks.limit-reached',
-  limitsRaised: 'tasks.limits-raised',
   toolGone: 'tasks.tool-gone',
   transcriptErased: 'tasks.transcript-erased',
   asked: 'tasks.asked',
@@ -22,9 +20,6 @@ export const TASK_KINDS = {
   messageKept: 'tasks.message-kept',
   modelTaken: 'tasks.model-taken',
 } as const;
-
-// Why a run at its limit is held, beside any hold of the user's on the task itself.
-export const LIMIT_HOLD_REASON = 'limit';
 
 // A task that ends itself, which only an ongoing one does.
 export const END_TASK_OPERATION = 'tasks.end';
@@ -56,8 +51,8 @@ export const OWN_NOTES_EFFECT = 'tasks.give-own-note';
 // A start that came more than a minute after it was due is late.
 export const LATE_MS = 60_000;
 
-// How often a run held for want of a price looks for one.
-export const PRICES_EVERY_MS = 60_000;
+// How often a run whose model is gone looks for the one that its task has now.
+export const MODELS_EVERY_MS = 60_000;
 
 // How often the transcripts of ended threads are erased.
 export const CLEANUP_EVERY_MS = 5000;

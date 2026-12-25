@@ -40,7 +40,6 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
     clear: {
       taskID: 'task-1',
       threadID: 'thread-1',
-      limits: { turns: 5, dollars: null },
       startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
     },
   },
@@ -60,10 +59,8 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   { kind: TASK_KINDS.skipped, clear: { waitID: 'wait-1', reason: 'working' } },
   { kind: TASK_KINDS.waitBroken, clear: { reason: 'held' } },
   { kind: TASK_KINDS.metered, clear: { turns: 1, dollars: 0.5 } },
+  { kind: TASK_KINDS.metered, clear: { turns: 1, dollars: null } },
   { kind: TASK_KINDS.reported, clear: { replyID: 'reply-1' } },
-  { kind: TASK_KINDS.limitReached, clear: { meter: 'no-price' } },
-  { kind: TASK_KINDS.limitsRaised, clear: { limits: { turns: 9, dollars: null } } },
-  { kind: TASK_KINDS.limitsRaised, clear: { limits: null } },
   {
     kind: TASK_KINDS.toolGone,
     clear: { runID: 'run-1', actions: [{ name: 'garden.dig', source: 'server' }] },
@@ -85,8 +82,7 @@ test('it drops a field it does not know at each level', () => {
   const event = parseWorkClear('tasks.run-opened', {
     taskID: 'task-1',
     threadID: 'thread-1',
-    limits: { turns: 5, dollars: null, stale: true },
-    startedBy: null,
+    startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false, stale: true },
     stale: true,
   });
 
@@ -95,8 +91,7 @@ test('it drops a field it does not know at each level', () => {
     clear: {
       taskID: 'task-1',
       threadID: 'thread-1',
-      limits: { turns: 5, dollars: null },
-      startedBy: null,
+      startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
     },
   });
 });
@@ -117,23 +112,21 @@ test.each([
   ['tasks.changed', { fields: [], definition: buildMockDefinition() }, 'covered'],
   [
     'tasks.changed',
-    { fields: [], definition: { ...buildMockDefinition(), limits: { turns: 5 } } },
-    'definition.limits.dollars',
+    { fields: [], definition: { ...buildMockDefinition(), context: { persona: true } } },
+    'definition.context.memory',
   ],
   ['tasks.undone', { changeID: 'event-1', isReopened: true }, 'threadID'],
   ['tasks.asked', { taskID: 'task-1' }, 'asked'],
   ['tasks.ask-closed', { asked: 'task-2', why: 'bored', isUnheard: false }, 'why'],
   ['tasks.message-kept', { from: null, by: 'nobody', actionID: 'action-1' }, 'by'],
   ['tasks.wait-set', {}, 'waitID'],
-  ['tasks.run-opened', { taskID: 'task-1', threadID: 'thread-1' }, 'limits'],
+  ['tasks.run-opened', { taskID: 'task-1', threadID: 'thread-1' }, 'startedBy'],
   ['tasks.replied', {}, 'runID'],
   ['tasks.run-ended', { outcome: 'lost' }, 'outcome'],
   ['tasks.ended', { state: 'open' }, 'state'],
   ['tasks.skipped', { waitID: 'wait-1', reason: 'late' }, 'reason'],
   ['tasks.wait-broken', {}, 'reason'],
   ['tasks.metered', { turns: 1 }, 'dollars'],
-  ['tasks.limit-reached', { meter: 'words' }, 'meter'],
-  ['tasks.limits-raised', {}, 'limits'],
   ['tasks.tool-gone', { runID: 'run-1' }, 'actions'],
   ['tasks.transcript-erased', { threadID: 4 }, 'threadID'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {

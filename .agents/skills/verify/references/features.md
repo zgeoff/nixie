@@ -10,7 +10,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
-- [memory](feature-memory.md): Read what memory cites, and browse memory
+- [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
@@ -26,8 +26,8 @@
 
 ## Work
 
-- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another, hold at
-  its limit and report
+- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
+  report
 - [coding](feature-coding.md): Connect a coding service, start or join a session, and hear what it
   says
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet

@@ -443,7 +443,9 @@ test('it hears the end of a session that had ended before its start came back', 
 });
 
 test('it counts a round for what a session says while a steer is still out', async () => {
-  const ctx = await startCodingHost({ wakeLimit: 1 });
+  const ctx = await startCodingHost();
+
+  ctx.setWakeLimit(1);
 
   await ctx.connect();
 

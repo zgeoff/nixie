@@ -6,22 +6,21 @@ import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { LimitSettings } from './limit-settings.tsx';
 import { LoadFailure } from './load-failure.tsx';
 import { OtherWorkSection } from './other-work-section.tsx';
 import { TaskRow } from './task-row.tsx';
 import type { Task } from './types.ts';
+import { WakeLimitSetting } from './wake-limit-setting.tsx';
 
 const picked = css({ '&[aria-pressed=true]': { fontWeight: 'bold' } });
 
-type ShownState = 'all' | 'running' | 'waiting' | 'paused' | 'limited';
+type ShownState = 'all' | 'running' | 'waiting' | 'paused';
 
 const FILTERS: readonly { readonly state: ShownState; readonly label: string }[] = [
   { state: 'all', label: 'All' },
   { state: 'running', label: 'At work' },
   { state: 'waiting', label: 'Waiting' },
   { state: 'paused', label: 'Paused' },
-  { state: 'limited', label: 'At a limit' },
 ];
 
 // The conversation and the tasks that have not ended: first those at work, then the work beside them,
@@ -86,7 +85,7 @@ export function TasksPage(): ReactNode {
         tasks={tasks.filter((task) => task.state !== 'running')}
         title="Waiting or held"
       />
-      <LimitSettings />
+      <WakeLimitSetting />
     </main>
   );
 }

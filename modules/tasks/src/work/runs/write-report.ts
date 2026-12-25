@@ -9,8 +9,7 @@ import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 
 // Makes the run's last reply the task's report, for the task that started it or else the conversation,
-// as the task's setting says. Gives false for a run that ends with nothing to say. A run that goes on
-// past its limit reports again, so each report goes by what it says.
+// as the task's setting says. Gives false for a run that ends with nothing to say.
 export async function writeReport(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,

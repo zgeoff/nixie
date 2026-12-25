@@ -2,7 +2,7 @@ import type { TurnFailure } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
-import { LIMIT_HOLD_REASON, TASK_KINDS } from '../constants.ts';
+import { TASK_KINDS } from '../constants.ts';
 import type { TaskParts } from '../types.ts';
 
 export interface RunEnding {
@@ -39,10 +39,5 @@ export async function writeRunClosed(
   }
 
   await tx.withdrawQuestions(subject);
-
-  if (run.limit_meter !== null) {
-    await tx.release(subject, LIMIT_HOLD_REASON);
-  }
-
   await parts.work.finish(tx.wired, run.thread_id, { leave: end.isThreadOver ? 'ended' : 'open' });
 }

@@ -1,4 +1,10 @@
-import type { ActionID, FeatureNetwork, SealedSecret, SubjectID } from '@heynixie/kernel';
+import type {
+  ActionID,
+  FeatureNetwork,
+  SealedSecret,
+  SubjectID,
+  WiredRead,
+} from '@heynixie/kernel';
 import type { SecretHandle } from '@heynixie/secrets';
 import type { ReadRecord, Threads } from '@heynixie/threads';
 import type { WATCHED_EVENTS } from './constants.ts';
@@ -181,15 +187,16 @@ export interface CodingSettings {
   // What wakes the thread for a session whose start or join names no events.
   readonly wakeStarted: readonly WatchedEvent[];
   readonly wakeJoined: readonly WatchedEvent[];
-
-  // After how many rounds a session's messages wait for the thread's next turn.
-  readonly wakeLimit: number;
 }
 
 export interface CodingOptions {
   // Null when this nixie has no way to a coding service, so none can be connected.
   readonly service: CodingService | null;
   readonly settings?: Partial<CodingSettings>;
+
+  // After how many rounds a session's messages wait for the thread's next turn. It is read each time,
+  // because you can change it while nixie runs.
+  readonly wakeLimit: (wired: WiredRead) => Promise<number>;
 
   // Finds what last woke a thread.
   readonly readRecord: ReadRecord;
@@ -204,6 +211,7 @@ export interface CodingParts {
   readonly settings: CodingSettings;
   readonly keys: Keys;
   readonly threads: Pick<SessionMessages, 'deliver' | 'readThread'>;
+  readonly wakeLimit: CodingOptions['wakeLimit'];
   readonly readRecord: ReadRecord;
 }
 

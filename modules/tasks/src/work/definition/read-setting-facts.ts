@@ -1,5 +1,4 @@
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
-import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAccounts } from '../choice/read-accounts.ts';
 import { readTriggerNames } from '../choice/read-trigger-names.ts';
@@ -36,7 +35,6 @@ export async function readSettingFacts(
 
     // Without a feature that has skills, there are none to give.
     skills: picked ?? { kind: 'unknown', unknown: names, skills: [] },
-    limits: await readLimitSettings(tx),
     onlyUses: action?.onlyUses ?? [],
   };
 }

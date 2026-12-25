@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
@@ -590,12 +591,29 @@ test("it reads the task's own thread when a script that a task started leaves ou
 });
 
 test('it refuses a script of a task without ownNotes a fact about the assistant', async () => {
-  const code = "return nixie.memory.remember({ text: 'I answer too long', subject: 'self' })";
+  const ctx = await setupTest([]);
 
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { text: 'Done.' },
-  ]);
+  const source = await ctx.act('memory.remember', {
+    text: 'The shed is painted green',
+    subject: 'owner',
+    gist: 'the colour of the shed',
+    topic: 'Garden',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
+  const shortID = z.object({ shortID: z.string() }).parse(source).shortID;
+
+  const input = {
+    text: 'I answer too long',
+    subject: 'self',
+    gist: 'the length of answers',
+    topic: 'Talk',
+    sourceIDs: [shortID],
+  };
+
+  const code = `return nixie.memory.remember(${JSON.stringify(input)})`;
+
+  ctx.script({ toolUses: [{ name: 'execute', input: { code } }] }, { text: 'Done.' });
 
   await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
 
@@ -604,7 +622,7 @@ test('it refuses a script of a task without ownNotes a fact about the assistant'
 
   expect({ read, recalled }).toStrictEqual({
     read: expect.stringContaining('This task may not write notes about'),
-    recalled: expect.objectContaining({ items: [] }),
+    recalled: expect.objectContaining({ items: [expect.objectContaining({ shortID })] }),
   });
 });
 
@@ -748,6 +766,89 @@ test.each([
     result: [expect.stringMatching(row.result)],
   });
 });
+
+test.each([
+  ['a regular tool', { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+  [
+    'a script',
+    {
+      name: 'execute',
+      input: { code: "return nixie.tasks.create({ name: 'Sow', brief: 'Sow peas.' })" },
+    },
+  ],
+])(
+  'it starts no task that another task creates through %s until you approve, under your ask rule',
+  async (_way, toolUse) => {
+    const ctx = await setupTest([]);
+
+    ctx.script(
+      { toolUses: [toolUse], when: ctx.isFor('Garden') },
+      { text: 'I asked for it.', when: ctx.isFor('Garden') },
+      { text: 'It started.', when: ctx.isFor('Garden') },
+      { text: 'It is over.', when: ctx.isFor('Garden') },
+      { text: 'Sown.', when: ctx.isFor('Sow') },
+    );
+
+    await ctx.writeRule('ask', 'tasks.create');
+
+    await ctx.act('tasks.create', {
+      name: 'Garden',
+      brief: 'Do the garden.',
+      actions: ['scripts.run', 'tasks.create'],
+    });
+
+    const cards = await waitFor(async () => {
+      const open = await ctx.listQuestions();
+
+      expect(open).toHaveLength(1);
+
+      return open.map((card) => card.operation);
+    });
+
+    const before = await ctx.readTaskNames();
+
+    await ctx.answer('approve');
+
+    await waitFor(async () => {
+      const names = await ctx.readTaskNames();
+
+      expect(names).toIncludeSameMembers(['Garden', 'Sow']);
+    });
+
+    expect({ cards, before }).toStrictEqual({ cards: ['tasks.create'], before: ['Garden'] });
+  },
+);
+
+test.each([
+  ['a regular tool', { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+  [
+    'a script',
+    {
+      name: 'execute',
+      input: { code: "return nixie.tasks.create({ name: 'Sow', brief: 'Sow peas.' })" },
+    },
+  ],
+])(
+  'it starts no task that another task creates through %s under your rule that refuses it',
+  async (_way, toolUse) => {
+    const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'I tried.' }]);
+
+    await ctx.writeRule('deny', 'tasks.create');
+
+    await ctx.act('tasks.create', {
+      name: 'Garden',
+      brief: 'Do the garden.',
+      actions: ['scripts.run', 'tasks.create'],
+    });
+
+    const result = await ctx.waitForResult(2);
+
+    expect({ result, tasks: await ctx.readTaskNames() }).toStrictEqual({
+      result: expect.stringMatching(/refuses|denied/u),
+      tasks: ['Garden'],
+    });
+  },
+);
 
 test('it gives the script of a task only what the task was given', async () => {
   const ctx = await setupTest([

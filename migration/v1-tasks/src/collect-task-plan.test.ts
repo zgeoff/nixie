@@ -98,7 +98,6 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         tools: ['notes.list'],
         isOngoing: false,
         context: { persona: true, memory: false },
-        limits: {},
         model: null,
         skills: [],
         isOff: false,
@@ -490,7 +489,6 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         tools: [],
         isOngoing: false,
         context: { persona: true, memory: false },
-        limits: {},
         model: null,
         skills: [],
         isOff: false,
@@ -601,20 +599,6 @@ test('it refuses a schedule that runs another version than the change in force f
   ).toStrictEqual([
     { code: 'task-definition-mismatch', detail: expect.stringContaining('change-2') },
   ]);
-});
-
-test('it carries the turn and dollar limits a v1 definition set', () => {
-  const form = '{"name":"Digest","brief":"b","limits":{"turns":5,"dollars":1.5}}';
-
-  const plan = collectTaskPlan(
-    buildMockV1TaskSource({
-      versions: [buildMockV1VersionRow({ form })],
-      triggers: [buildMockV1TaskTriggerRow()],
-    }),
-    { taskTools: [], ownerZone: null, toolRenames: {} },
-  );
-
-  expect(plan.tasks.map((task) => task.limits)).toStrictEqual([{ turns: 5, dollars: 1.5 }]);
 });
 
 test('it carries the model and the skills a v1 definition named, and no tool that reads skills', () => {
@@ -948,9 +932,24 @@ test.each([
     'caps on its calls',
     { maxCalls: { 'mail.send': 1, 'task.report': 1 } },
     [
-      'its caps on the calls of mail.send, task.report in a run, since v2 limits a run by turns and dollars',
+      'its caps on the calls of mail.send, task.report in a run, since v2 sets no cap on the calls of one task',
     ],
   ],
+  [
+    'limits on turns and dollars',
+    { limits: { turns: 5, dollars: 1.5 } },
+    [
+      'its own limits on a task run (turns: 5, dollars: 1.5), since a task in v2 has no limit on turns or dollars',
+    ],
+  ],
+  [
+    'a limit that v1 could not have run with',
+    { limits: { turns: 0 } },
+    [
+      'its own limits on a task run (turns: 0), since a task in v2 has no limit on turns or dollars',
+    ],
+  ],
+  ['limits that set none', { limits: {} }, []],
   [
     'wakeable',
     { wakeable: true },

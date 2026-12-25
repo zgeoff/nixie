@@ -126,6 +126,7 @@ async function readPlan(source: V1Source): Promise<ReadPlan> {
     records: rows.records,
     openProposals: rows.openProposals,
     openPurges: rows.purgingItemIDs.size,
+    bridges: rows.bridges,
     texts: opened.texts,
     labelValues: opened.labelValues,
   });

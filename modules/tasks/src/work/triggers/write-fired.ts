@@ -20,8 +20,8 @@ import { pickSkip } from './pick-skip.ts';
 import { writeStartMissed } from './write-start-missed.ts';
 
 // Picks the thread that hears what a task waited for. A one-off opens a new one for each firing, unless
-// a run of it still works, which hears it then. An ongoing task has its own. A task that the user paused,
-// or that is at its limit, lets the firing go by and keeps why.
+// a run of it still works, which hears it then. An ongoing task has its own. A task that the user paused
+// lets the firing go by and keeps why.
 export async function writeFired(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,

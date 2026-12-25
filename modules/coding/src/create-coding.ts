@@ -33,7 +33,6 @@ import type { CodingOptions, CodingParts, CodingScope, CodingTables } from './ty
 const FOLLOW_EVERY_MS = 1000;
 const FOLLOW_BACK_OFF = { first: 1000, longest: 300_000 };
 const LET_GO_EVERY_MS = 10 * 60_000;
-const DEFAULT_WAKE_LIMIT = 20;
 
 // Sessions in the one outside coding service that you connect. nixie starts them or joins them, saves
 // what each one says and tells whoever works with it. The agent, its workspace and its transcript stay
@@ -61,11 +60,11 @@ export function createCoding(options: CodingOptions) {
       toolWaitMs: DEFAULT_TOOL_WAIT_MS,
       wakeStarted: DEFAULT_WAKES.started,
       wakeJoined: DEFAULT_WAKES.joined,
-      wakeLimit: DEFAULT_WAKE_LIMIT,
       ...options.settings,
     },
     keys: kit.uses.keys,
     threads: kit.uses.threads,
+    wakeLimit: options.wakeLimit,
     readRecord: options.readRecord,
   };
 

@@ -67,10 +67,6 @@ export const TRIGGER_DESCRIPTIONS = {
   'screens.changed': 'A wall screen goes online or offline.',
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
-// How many messages in a row threads may wake each other with before one waits for you, when the
-// deployment sets no number.
-export const WAKE_LIMIT = 20;
-
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.
 export const TASK_SETTING_TOOLS = {
@@ -96,6 +92,16 @@ export const HOST_APPROVAL_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do with memory.
+export const HOST_MEMORY_ACTIONS = [
+  'memory.recall',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.forget',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
   'tasks.stop',
@@ -105,6 +111,7 @@ export const HOST_TASK_ACTIONS = [
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
   'kernel.pause',
   'kernel.resume',
@@ -193,8 +200,8 @@ export const LONG_QUESTIONS = {
 export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
 // What asks whatever a rule says, beside what widens access: letting a task write facts about the
-// assistant itself. The proposals of places widen access, so they ask anyway. Here a task's card can
-// name each among what may still ask.
+// assistant itself. Those of places widen access, so they ask anyway. Here a task's card can name each
+// among what may still ask.
 export const ALWAYS_ASK: readonly Effect[] = [
   'tasks.give-own-note',
   'places.propose',

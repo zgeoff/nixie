@@ -120,26 +120,18 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .execute();
     })
     .with({ kind: TASK_KINDS.metered }, async (metered) => {
+      const unpriced = metered.clear.dollars === null ? 1 : 0;
+
       await db
         .updateTable('tasks_runs')
         .set((eb) => ({
           used_turns: eb('used_turns', '+', metered.clear.turns),
-          used_dollars: eb('used_dollars', '+', metered.clear.dollars),
+          used_dollars: eb('used_dollars', '+', metered.clear.dollars ?? 0),
+          unpriced: eb('unpriced', '+', unpriced),
           last_active_at_ms: event.atMs,
         }))
         .where('run_id', '=', id)
         .execute();
-    })
-    .with({ kind: TASK_KINDS.limitReached }, (reached) =>
-      setRun(db, id, { limit_meter: reached.clear.meter }),
-    )
-    .with({ kind: TASK_KINDS.limitsRaised }, (raised) => {
-      const limits = raised.clear.limits;
-
-      return setRun(db, id, {
-        limit_meter: null,
-        ...(limits === null ? {} : { limit_turns: limits.turns, limit_dollars: limits.dollars }),
-      });
     })
     .with({ kind: TASK_KINDS.transcriptErased }, async (erased) => {
       await db
@@ -337,11 +329,9 @@ async function insertRun(
       definition_event_id: task.definition_event_id,
       definition: task.definition,
       state: 'open',
-      limit_turns: opened.limits.turns,
-      limit_dollars: opened.limits.dollars,
       used_turns: 0,
       used_dollars: 0,
-      limit_meter: null,
+      unpriced: 0,
       reply_event_id: null,
       report_event_id: null,
       failure_event_id: null,

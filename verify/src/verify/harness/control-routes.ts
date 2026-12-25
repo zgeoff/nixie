@@ -288,7 +288,8 @@ export const controlRoutes = {
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
-      // the tools the model calls in order, each with its whole input, before its reply
+      // the tools the model calls in order, each with its whole input, before its reply. The text
+      // $message in a list of an input stands for the ID of the user's newest message.
       toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply

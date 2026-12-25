@@ -7,7 +7,7 @@ import type { PassedTime } from './types.ts';
 export function formatPassedReason(passed: PassedTime): string {
   const why = match(passed.reason)
     .with(null, () => formatLate(passed))
-    .with('held', () => 'skipped, because the task was paused or at a limit')
+    .with('held', () => 'skipped, because the task was paused')
     .with('working', () => 'skipped, because its last start was still at work')
     .with('too-late', () => 'skipped, because it was too late to start')
     .with('catch-up-off', () => 'skipped, because its schedule makes up no missed time')

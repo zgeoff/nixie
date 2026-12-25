@@ -156,7 +156,6 @@ test.each([
   ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
   ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
   ['NIXIE_TASKS_RUNNERS', '5', 5],
-  ['NIXIE_TASKS_MESSAGING_HOP_LIMIT', '8', 8],
 ])('it reads the setting %s of the rules, the approvals or the tasks', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
@@ -168,7 +167,6 @@ test.each([
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
-  ['NIXIE_TASKS_MESSAGING_HOP_LIMIT', 'few', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
@@ -275,6 +273,12 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  ['NIXIE_MEMORY_PINNED_CORE_TOKENS', '0', 'must be a whole number above 0, such as 200'],
+  ['NIXIE_MEMORY_INDEX_TOKENS', '2999', 'must be 3000 or more, or 0 to leave the memory index out'],
+  ['NIXIE_MEMORY_TRIGGER_ITEMS', '21', 'must be a whole number from 0 to 20'],
+  ['NIXIE_MEMORY_TRIGGER_MIN_SCORE', '-1', 'must be a number that is 0 or more, such as 6.4'],
+  ['NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY', '1.1', 'must be a number from -1 to 1, such as 0.57'],
+  ['NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY', 'high', 'must be a number from -1 to 1, such as 0.57'],
   ['NIXIE_WEB_FETCH_BODY_BYTES', '0', 'must be a whole number above 0'],
   ['NIXIE_WEB_FETCH_LINK_PATH_CHARS', '1.5', 'must be a whole number above 0'],
   ['NIXIE_WEB_FETCH_CACHE_MS', '-1', 'must be a whole number, 0 or more'],

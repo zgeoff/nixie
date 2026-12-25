@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startTaskHost } from './start-task-host.ts';
@@ -57,16 +58,16 @@ test("it names a task's thread on what nixie itself says of the task", async () 
   const ctx = await startTaskHost();
 
   ctx.script(
-    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isFor('Sow') },
+    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const read = await ctx.act('conversation.read', {});
 
   expect(read).toStrictEqual([
     expect.objectContaining({
-      text: expect.stringContaining('The task "Sow" paused'),
+      text: expect.stringContaining('The task "Sow" failed'),
       author: {
         kind: 'sender',
         sender: 'tasks',
@@ -108,7 +109,6 @@ test('it names each part of a repeat that it did not change, and sets the time a
   const taskID = await ctx.createTask({
     ...sow,
     actions: ['yard_plant'],
-    limits: { dollars: 5 },
     when: ctx.daily,
   });
 
@@ -116,7 +116,6 @@ test('it names each part of a repeat that it did not change, and sets the time a
     ...sow,
     ongoing: true,
     actions: ['yard.plant', 'shed_paint'],
-    limits: { turns: 3, dollars: 1 },
     context: { memory: false },
     when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
   });
@@ -127,7 +126,7 @@ test('it names each part of a repeat that it did not change, and sets the time a
     tools: ['yard_plant'],
     firstAtMs: ctx.startMs + 7_200_000,
     sentence:
-      'This task was already there, and this call did not change whether it is ongoing, its tools, whether it reads the memory, its limit of turns or its dollar limit. To change what a task was given, use tasks_change.',
+      'This task was already there, and this call did not change whether it is ongoing, its tools or whether it reads the memory. To change what a task was given, use tasks_change.',
   });
 });
 
@@ -139,14 +138,13 @@ test('it refuses a repeat with no when as a task that is already open', async ()
     brief: 'Sow peas.',
     ongoing: true,
     actions: ['yard_plant'],
-    limits: { dollars: 5 },
     context: { memory: false },
   };
 
   const taskID = await ctx.createTask(sow);
   const same = await ctx.attempt('tasks.create', { ...sow, actions: ['yard.plant'] });
   const less = await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.' });
-  const more = await ctx.attempt('tasks.create', { ...sow, limits: { dollars: 9 } });
+  const more = await ctx.attempt('tasks.create', { ...sow, context: { memory: true } });
 
   const kept = 'This task was already there, and it goes on as it was.';
 
@@ -170,7 +168,7 @@ test('it refuses a repeat with no when as a task that is already open', async ()
         kind: 'already-open',
         taskID,
         sentence:
-          'This task was already there, and this call did not change its dollar limit. To change what a task was given, use tasks_change.',
+          'This task was already there, and this call did not change whether it reads the memory. To change what a task was given, use tasks_change.',
       },
       sentence: 'This task was already there, so nothing was created.',
     },
@@ -220,13 +218,9 @@ test('it refuses a taken name before it asks you, and again once you say yes', a
 
 test.each([
   [{ actions: ['garden_fly'] }],
-  [{ limits: { turns: 30 } }],
   [{ when: { on: 'time.at', match: { at: 'yesterday' } } }],
 ])('it refuses %j before it asks you', async (wrong) => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
-
-  await ctx.act('tasks.set-limits', { max: { turns: 20 } });
-
   const made = await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', ...wrong });
 
   expect({ made: made.kind, asked: await ctx.readQuestions() }).toStrictEqual({
@@ -697,261 +691,61 @@ test('it refuses a message to a task that has ended', async () => {
   });
 });
 
-test('it starts no call or request past the limit of turns, and goes on once you raise it', async () => {
+test('it shows the part of a run that has a price, and counts the answer that did not say what it used', async () => {
   const ctx = await startTaskHost();
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
-  const held = await ctx.readTask(taskID);
-
-  const heard = ctx.readConversationInput();
-  const requests = ctx.countTaskRequests('Sow');
-
-  ctx.script(
-    { text: 'Sown.', when: ctx.isFor('Sow') },
-    { text: 'Good.', when: ctx.isForConversation },
-  );
-
-  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  const last = ctx.requests.findLast((request) => ctx.isFor('Sow')(request));
-
-  expect({
-    held,
-    heard,
-    requests,
-    results: last?.messages.filter((message) => message.role === 'result'),
-    after: await ctx.readTask(taskID),
-  }).toStrictEqual({
-    held: expect.objectContaining({
-      state: 'limited',
-      problem:
-        'It used all the turns of its limit. It goes on only when you raise the limit. If the limit is at the maximum for all tasks, you must raise the maximum first.',
-    }),
-    heard: expect.stringContaining(
-      'The task "Sow" paused: the run used 1 turns of its limit of 1. It keeps its work, and goes on only when your human raises its limits. A limit at the maximum for all tasks needs that maximum raised first.',
-    ),
-    requests: 1,
-    results: [
-      expect.objectContaining({ text: 'This call did not run: the turn reached its limit.' }),
-    ],
-    after: expect.objectContaining({ state: 'done', report: 'Sown.', problem: null }),
-  });
-});
-
-test.each([
-  {
-    title: 'only its dollars',
-    limits: { turns: 1, dollars: 10 },
-    raise: { dollars: 11 },
-    reached: { limit: 'turns', used: 1 },
-  },
-  {
-    title: 'its dollars to less than it spent',
-    limits: { dollars: 1 },
-    raise: { dollars: 1.5 },
-    reached: { limit: 'dollars', used: 2 },
-  },
-])('it keeps a run held that is still at a limit once you raise $title', async (row) => {
-  const ctx = await startTaskHost();
-
-  ctx.prices.dollarsEach = 2;
-
-  ctx.script(
-    {
-      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Sow'),
-    },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: row.limits });
-  const raised = await ctx.attempt('tasks.raise-limits', { taskID, ...row.raise });
-  const task = await ctx.readTask(taskID);
-
-  expect({ raised, state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    raised: expect.objectContaining({
-      kind: 'refused',
-      refusal: { kind: 'still-at-limit', ...row.reached },
-    }),
-    state: 'limited',
-    requests: 1,
-  });
-});
-
-test.each([
-  { meter: 'turns', limits: { turns: 1 }, raise: { turns: 5 } },
-  { meter: 'dollars', limits: { dollars: 1 }, raise: { dollars: 5 } },
-])(
-  'it lets a run at your maximum of $meter go on once you raise the maximum, then the limit',
-  async (row) => {
-    const ctx = await startTaskHost();
-
-    ctx.prices.dollarsEach = 2;
-
-    ctx.script(
-      {
-        toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
-        usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-        when: ctx.isFor('Sow'),
-      },
-      { text: 'Noted.', when: ctx.isForConversation },
-    );
-
-    await ctx.act('tasks.set-limits', { default: row.limits, max: row.limits });
-
-    const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
-    const early = await ctx.attempt('tasks.raise-limits', { taskID, ...row.raise });
-
-    ctx.script(
-      {
-        text: 'Sown.',
-        usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-        when: ctx.isFor('Sow'),
-      },
-      { text: 'Good.', when: ctx.isForConversation },
-    );
-
-    await ctx.act('tasks.set-limits', { max: row.raise });
-    await ctx.act('tasks.raise-limits', { taskID, ...row.raise });
-
-    const task = await ctx.readTask(taskID);
-
-    expect({ early: early.kind, state: task.state }).toStrictEqual({
-      early: 'refused',
-      state: 'done',
-    });
-  },
-);
-
-test('it holds a new task at your default limit', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { default: { turns: 1 } });
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
-    requests: 1,
-  });
-});
-
-test('it holds a run with a dollar limit at an answer that has no price, says so, and goes on once you set a price and raise your maximum and then the limit', async () => {
-  const ctx = await startTaskHost();
-
-  const gate = Promise.withResolvers<void>();
 
   ctx.prices.dollarsEach = 0.1;
 
   ctx.script(
-    {
-      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      gate: gate.promise,
-      when: ctx.isFor('Sow'),
-    },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  await ctx.act('tasks.set-limits', { default: { dollars: 1 }, max: { dollars: 1 } });
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
-
-  ctx.prices.dollarsEach = null;
-
-  gate.resolve();
-
-  await ctx.settle();
-
-  const held = await ctx.readTask(taskID);
-
-  const heard = ctx.readConversationInput();
-  const requests = ctx.countTaskRequests('Sow');
-
-  ctx.prices.dollarsEach = 0.1;
-
-  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
     {
       text: 'Sown.',
       usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: ctx.isFor('Sow'),
     },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const listed = await ctx.readRuns({ taskID });
+
+  expect(listed.runs).toStrictEqual([
+    expect.objectContaining({ outcome: 'done', turns: 2, dollars: 0.1, unpriced: 1 }),
+  ]);
+});
+
+test.each([
+  { title: 'has a price', dollarsEach: 2, used: { dollars: 122, unpriced: 0 } },
+  { title: 'has no known price', dollarsEach: null, used: { dollars: null, unpriced: 61 } },
+])('it never holds a long run whose model $title, and shows what it used', async (row) => {
+  const ctx = await startTaskHost();
+
+  ctx.prices.dollarsEach = row.dollarsEach;
+
+  const usage = { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script(
+    ...Array.from({ length: 60 }, () => ({
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      usage,
+      when: ctx.isFor('Sow'),
+    })),
+    { text: 'Sown.', usage, when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
-  const early = await ctx.attempt('tasks.raise-limits', { taskID, dollars: 2 });
-
-  await ctx.act('tasks.set-limits', { max: { dollars: 2 } });
-  await ctx.act('tasks.raise-limits', { taskID, dollars: 2 });
-
-  const after = await ctx.readTask(taskID);
-
-  expect({ held, heard, requests, early: early.kind, after: after.state }).toStrictEqual({
-    held: expect.objectContaining({
-      state: 'limited',
-      problem:
-        "It has a dollar limit, and nixie couldn't count what its last request cost: its model has no price, or it ended without saying what it used. It goes on once you raise the limit. If the model has no price, you must also choose one with a known price. If the limit is at the maximum for all tasks, you must raise the maximum first.",
-    }),
-    heard: expect.stringContaining(
-      'The task "Sow" paused: it has a dollar limit, and nixie couldn\'t count what its last request cost: its model has no price, or it ended without saying what it used. It keeps its work, and goes on once your human raises its limits. If the model has no price, your human must also choose one with a known price. A limit at the maximum for all tasks needs that maximum raised first.',
-    ),
-    requests: 1,
-    early: 'refused',
-    after: 'done',
-  });
-});
-
-test('it holds a run with a dollar limit at an answer that did not say what it used', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.prices.dollarsEach = 0.1;
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
-    requests: 1,
+  expect({ state: task.state, problem: task.problem, runs: listed.runs }).toStrictEqual({
+    state: 'done',
+    problem: null,
+    runs: [expect.objectContaining({ outcome: 'done', turns: 61, ...row.used })],
   });
 });
 
-test('it holds a run with a dollar limit once a request that the model began fails with no word of what it used', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.prices.dollarsEach = 0.1;
-
-  ctx.script(
-    { fail: { error: 'server_error', detail: 'the stream broke' }, when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
-    requests: 1,
-  });
-});
-
-test('it lets a run with a dollar limit go on after a request that the provider refused', async () => {
+test('it counts no cost for a request that the provider refused, and goes on', async () => {
   const ctx = await startTaskHost();
 
   ctx.prices.dollarsEach = 0.1;
@@ -969,23 +763,23 @@ test('it lets a run with a dollar limit go on after a request that the provider 
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
 
   await ctx.pass(60_000);
 
-  const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'done',
+  expect({ requests: ctx.countTaskRequests('Sow'), runs: listed.runs }).toStrictEqual({
     requests: 2,
+    runs: [expect.objectContaining({ outcome: 'done', turns: 2, dollars: 0.1, unpriced: 0 })],
   });
 });
 
-test("it counts what a summary of the transcript costs toward the run's dollar limit", async () => {
+test('it counts what a summary of the transcript costs in what the run used', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 
   ctx.model.contextWindow = 1000;
-  ctx.prices.dollarsEach = 0.4;
+  ctx.prices.dollarsEach = 0.5;
 
   const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
 
@@ -997,138 +791,37 @@ test("it counts what a summary of the transcript costs toward the run's dollar l
     },
     { text: 'I asked.', usage, when: ctx.isFor('Sow') },
     { text: 'I asked to plant peas.', usage, when: ctx.isFor('Sow') },
+    { text: 'Sown.', usage, when: ctx.isFor('Sow') },
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
 
   await ctx.answer('approve');
 
-  const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
 
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
-    requests: 3,
+  expect({ requests: ctx.countTaskRequests('Sow'), runs: listed.runs }).toStrictEqual({
+    requests: 4,
+    runs: [expect.objectContaining({ outcome: 'done', dollars: 2 })],
   });
 });
 
-test('it holds a run at the maximum in force as the run opens, below the limit its task was given', async () => {
+test('it starts an ongoing task at its next time after you forgot the message that had woken it while its model was gone', async () => {
   const ctx = await startTaskHost();
 
-  ctx.prices.dollarsEach = 2;
-
-  ctx.script(
-    {
-      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Sow'),
-    },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    limits: { dollars: 5 },
-    when: ctx.daily,
-    actions: [],
-  });
-
-  await ctx.act('tasks.set-limits', { default: { dollars: 1 }, max: { dollars: 1 } });
-  await ctx.pass(3_600_000);
-
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, requests: ctx.countTaskRequests('Sow') }).toStrictEqual({
-    state: 'limited',
-    requests: 1,
-  });
-});
-
-test('it holds a run at its dollar limit', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.prices.dollarsEach = 2;
-
-  ctx.script(
-    {
-      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Sow'),
-    },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
-
-  expect({
-    requests: ctx.countTaskRequests('Sow'),
-    task: await ctx.readTask(taskID),
-  }).toStrictEqual({
-    requests: 1,
-    task: expect.objectContaining({
-      state: 'limited',
-      problem:
-        'It reached its dollar limit. It goes on only when you raise the limit. If the limit is at the maximum for all tasks, you must raise the maximum first.',
-    }),
-  });
-});
-
-test('it holds a run with a dollar limit whose model has no price, says so, and goes on once it has one', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.prices.dollarsEach = null;
-
-  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { dollars: 1 } });
-  const held = await ctx.readTask(taskID);
-
-  const heard = ctx.readConversationInput();
-  const requests = ctx.countTaskRequests('Sow');
-
-  ctx.prices.dollarsEach = 0.1;
-
-  ctx.script(
-    {
-      text: 'Sown.',
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Sow'),
-    },
-    { text: 'Good.', when: ctx.isForConversation },
-  );
-
-  await ctx.pass(2 * 60_000);
-
-  const after = await ctx.readTask(taskID);
-
-  expect({ held, heard, requests, after: after.state }).toStrictEqual({
-    held: expect.objectContaining({
-      state: 'limited',
-      problem:
-        "It has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.",
-    }),
-    heard: expect.stringContaining(
-      'The task "Sow" is held: it has a dollar limit, and nixie doesn\'t know what its model costs. It goes on once your human chooses a model with a known price.\n',
-    ),
-    requests: 0,
-    after: 'done',
-  });
-});
-
-test('it starts an ongoing task at its next time after you forgot the message that had woken it while it was held', async () => {
-  const ctx = await startTaskHost();
+  ctx.taskModels.push({ name: 'Quick', about: 'short work' });
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
     brief: 'Keep the shed.',
     ongoing: true,
-    limits: { dollars: 5 },
+    model: 'Quick',
     when: ctx.daily,
     actions: [],
   });
 
-  ctx.prices.dollarsEach = null;
+  ctx.taskModels.pop();
 
   ctx.script(
     {
@@ -1137,42 +830,27 @@ test('it starts an ongoing task at its next time after you forgot the message th
     },
     { text: 'Told.', when: ctx.isFor('Helper') },
     { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-    {
-      text: 'Kept.',
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Keeper'),
-    },
+    { text: 'Kept.', when: ctx.isFor('Keeper') },
+    { text: 'Kept again.', when: ctx.isFor('Keeper') },
   );
 
   const helper = await ctx.createTask({ name: 'Helper', brief: 'Tell the keeper.' });
-  const held = await ctx.readTask(keeper);
 
   await ctx.act('tasks.forget', { taskID: helper });
 
-  const forgotten = await ctx.readTask(keeper);
+  const requests = ctx.countTaskRequests('Keeper');
 
-  ctx.prices.dollarsEach = 0.01;
+  ctx.taskModels.push({ name: 'Quick', about: 'short work' });
 
   await ctx.pass(2 * 60_000);
-
-  const released = await ctx.readTask(keeper);
-
   await ctx.pass(25 * 60 * 60_000);
 
   const later = await ctx.readTask(keeper);
 
-  expect({
-    held: held.state,
-    forgotten: forgotten.state,
-    released: released.state,
-    later: { state: later.state, report: later.report },
-  }).toStrictEqual({
-    held: 'limited',
-    forgotten: 'limited',
-    released: 'waiting',
-    later: { state: 'waiting', report: 'Kept.' },
+  expect({ requests, state: later.state, report: later.report }).toStrictEqual({
+    requests: 0,
+    state: 'waiting',
+    report: expect.stringMatching(/^Kept/u),
   });
 });
 
@@ -2268,68 +1946,6 @@ test('it says nothing of a missed start when a message that starts the task alre
   });
 });
 
-test('it says that an ongoing task at its limit missed its only start', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    ongoing: true,
-    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
-    limits: { turns: 1 },
-    actions: [],
-  });
-
-  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
-  await ctx.pass(3_600_000);
-
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, problem: task.problem }).toStrictEqual({
-    state: 'limited',
-    problem: expect.stringMatching(/^It used all the turns .* Its only start time went by/u),
-  });
-});
-
-test('it drops the problem of a missed start once a raised limit wakes the task', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Sown.', when: ctx.isFor('Sow') },
-    { text: 'Good.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    ongoing: true,
-    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
-    limits: { turns: 1 },
-    actions: [],
-  });
-
-  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
-  await ctx.pass(3_600_000);
-  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, problem: task.problem, report: task.report }).toStrictEqual({
-    state: 'waiting',
-    problem: null,
-    report: 'Sown.',
-  });
-});
-
 test('it drops the problem of a missed start once you stop the task', async () => {
   const ctx = await startTaskHost();
 
@@ -2352,39 +1968,6 @@ test('it drops the problem of a missed start once you stop the task', async () =
   expect({ state: task.state, problem: task.problem }).toStrictEqual({
     state: 'stopped',
     problem: null,
-  });
-});
-
-test('it skips the time of an ongoing task that is at its limit', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Peas') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({
-    name: 'Peas',
-    brief: 'Count peas.',
-    ongoing: true,
-    when: ctx.daily,
-    limits: { turns: 1 },
-    actions: [],
-  });
-
-  await ctx.pass(3_600_000);
-  await ctx.pass(86_400_000);
-
-  const task = await ctx.readTask(taskID);
-
-  expect({
-    state: task.state,
-    saysMissed: task.problem?.includes('start time'),
-    requests: ctx.countTaskRequests('Peas'),
-  }).toStrictEqual({
-    state: 'limited',
-    saysMissed: false,
-    requests: 1,
   });
 });
 
@@ -2624,38 +2207,6 @@ test("it keeps the conversation's question open when a task it started asks the 
   const open = await ctx.readQuestions();
 
   expect(open).toHaveLength(2);
-});
-
-test('it refuses a default above its maximum and a change made from older limits, and keeps the limits', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { default: { turns: 40 }, max: { turns: 100 } });
-
-  const over = await ctx.attempt('tasks.set-limits', { default: { turns: 200 } });
-  const stale = await ctx.attempt('tasks.set-limits', { default: { turns: 10 }, base: 0 });
-  const kept = await ctx.act('tasks.limits', {});
-
-  expect({ over, stale, kept }).toMatchObject({
-    over: { kind: 'refused', refusal: { kind: 'over-max', limit: 'turns', max: 100 } },
-    stale: { kind: 'refused', refusal: { kind: 'stale', current: 1 } },
-    kept: { limits: { default: { turns: 40 }, max: { turns: 100 } }, version: 1 },
-  });
-});
-
-test('it refuses to raise the limits of a task that is not held at one', async () => {
-  const ctx = await startTaskHost();
-
-  const taskID = await ctx.createTask({
-    name: 'Peas',
-    brief: 'Count.',
-    when: ctx.daily,
-    ongoing: true,
-    actions: [],
-  });
-
-  const raised = await ctx.attempt('tasks.raise-limits', { taskID, turns: 50 });
-
-  expect(raised).toMatchObject({ kind: 'refused', refusal: { kind: 'not-held' } });
 });
 
 test.each([['tasks.created'], ['agent.message']])(
@@ -3972,44 +3523,7 @@ test('it gives a message to a one-off between its starts to the next start, afte
   });
 });
 
-test('it reports the work of a run that finishes at its limit, holds, and goes on once you raise it', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { text: 'Sown one row.', when: ctx.isFor('Sow') },
-    { text: 'Good.', when: ctx.isForConversation },
-    { text: 'Good.', when: ctx.isForConversation },
-    { text: 'Good.', when: ctx.isForConversation },
-    { text: 'Sown two rows.', when: ctx.isFor('Sow') },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
-  const held = await ctx.readTask(taskID);
-
-  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  const after = await ctx.readTask(taskID);
-
-  const heard = ctx.requests
-    .filter((request) => ctx.isForConversation(request))
-    .flatMap((request) => request.messages)
-    .map((message) => (message.role === 'user' ? message.text : ''))
-    .join('\n');
-
-  expect({
-    held: { state: held.state, report: held.report },
-    after: { state: after.state, report: after.report },
-    heard,
-  }).toStrictEqual({
-    held: { state: 'limited', report: 'Sown one row.' },
-    after: { state: 'done', report: 'Sown two rows.' },
-    heard: expect.stringMatching(
-      /Sown one row\.[\s\S]*The task "Sow" paused: the run used 1 turns of its limit of 1\.[\s\S]*Sown two rows\./u,
-    ),
-  });
-});
-
-test('it changes a task in place: a new brief as a message, new limits from its next run, and a new time', async () => {
+test('it changes a task in place: a new brief as a message, and a new time', async () => {
   const ctx = await startTaskHost();
 
   const taskID = await ctx.createTask({
@@ -4025,7 +3539,6 @@ test('it changes a task in place: a new brief as a message, new limits from its 
   const changed = await ctx.act('tasks.change', {
     taskID,
     brief: 'Count beans.',
-    limits: { turns: 7 },
     when: { on: 'time.at', match: { at: ctx.startMs + 7_200_000 } },
   });
 
@@ -4050,7 +3563,6 @@ test('it changes a task in place: a new brief as a message, new limits from its 
     ],
     read: expect.objectContaining({
       brief: 'Count beans.',
-      limits: { turns: 7, dollars: null },
       startsOn: null,
       state: 'waiting',
     }),
@@ -4591,49 +4103,80 @@ test('it lists a time once that came late and found the task paused', async () =
   ]);
 });
 
-test('it holds a start while the limits cannot be read, refuses a new task, and goes on once you set them', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: [],
-  });
+test('it starts a task while the wake limit that you set cannot be read, and says so until you set it again', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 9 });
 
   await ctx.damageClear('tasks.settings-changed');
   await ctx.sleep(1000);
 
+  const damaged = await ctx.act('tasks.read-wake-limit', {});
+
   ctx.script(
-    { text: 'Noted.', when: ctx.isForConversation },
     { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
-  await ctx.pass(3_600_000);
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await ctx.readTask(taskID);
 
-  const held = await ctx.readTask(taskID);
-  const refused = await ctx.attempt('tasks.create', { name: 'Dig', brief: 'Dig a bed.' });
+  await ctx.act('tasks.set-wake-limit', { times: 7 });
 
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-  await ctx.pass(60_000);
+  const again = await ctx.act('tasks.read-wake-limit', {});
 
-  const after = await ctx.readTask(taskID);
-
-  expect({
-    held: { state: held.state, problem: held.problem },
-    refused,
-    after: { state: after.state, report: after.report },
-  }).toStrictEqual({
-    held: {
-      state: 'limited',
-      problem: "nixie can't read the limits for tasks. It goes on once you set them again.",
-    },
-    refused: expect.objectContaining({ kind: 'refused' }),
-    after: { state: 'waiting', report: 'Sown.' },
+  expect({ damaged, state: task.state, again }).toStrictEqual({
+    damaged: { times: 20, isDamaged: true },
+    state: 'done',
+    again: { times: 7, isDamaged: false },
   });
+});
+
+test('it follows the wake limit that you change while nixie runs from the next message', async () => {
+  const ctx = await startTaskHost({ wakeLimit: 1 });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  const isPeas = ctx.isFor('Peas');
+
+  const ask = async (rest: readonly ScriptedReply[] = []) => {
+    ctx.script(
+      {
+        toolUses: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which peas?' } }],
+        when: isPeas,
+      },
+      { text: 'I asked.', when: isPeas },
+      {
+        toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'The green ones.' } }],
+        when: ctx.isForConversation,
+      },
+      { text: 'Told it.', when: ctx.isForConversation },
+      ...rest,
+    );
+
+    const before = ctx.countTaskRequests('Peas');
+
+    await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+
+    return ctx.countTaskRequests('Peas') - before;
+  };
+
+  const atOne = await ask();
+
+  await ctx.act('tasks.set-wake-limit', { times: 5 });
+
+  const atFive = await ask([
+    { text: 'Counted.', when: isPeas },
+    { text: 'Good.', when: ctx.isForConversation },
+  ]);
+
+  // The answer to its question wakes it only while the limit has room for it.
+  expect({ atOne, atFive }).toStrictEqual({ atOne: 2, atFive: 3 });
 });
 
 test('it leaves alone a one-off run that woke and works when its next time comes', async () => {
@@ -4694,68 +4237,6 @@ test('it leaves alone a one-off run that woke and works when its next time comes
     },
     waiting: expect.objectContaining({ state: 'waiting', report: null }),
     threads: [expect.any(String)],
-  });
-});
-
-test('it holds a one-off that opened with no readable limits to its own, whatever was changed since', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    limits: { turns: 1 },
-    actions: [],
-  });
-
-  await ctx.damageClear('tasks.settings-changed');
-  await ctx.sleep(1000);
-
-  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
-
-  await ctx.pass(3_600_000);
-  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-  await ctx.act('tasks.change', { taskID, limits: { turns: 8 } });
-
-  const task = await ctx.readTask(taskID);
-
-  expect(task['run']).toMatchObject({ limits: { turns: 1, dollars: null } });
-});
-
-test('it tells the conversation when a run held for its limits still waits for a price', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { default: { dollars: 1 } });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: [],
-  });
-
-  await ctx.damageClear('tasks.settings-changed');
-  await ctx.sleep(1000);
-
-  ctx.prices.dollarsEach = null;
-
-  ctx.script(
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted too.', when: ctx.isForConversation },
-  );
-
-  await ctx.pass(3_600_000);
-  await ctx.act('tasks.set-limits', { default: { dollars: 1 } });
-  await ctx.settle();
-
-  const task = await ctx.readTask(taskID);
-
-  expect({ state: task.state, heard: ctx.readConversationInput() }).toStrictEqual({
-    state: 'limited',
-    heard: expect.stringContaining('price'),
   });
 });
 
@@ -5002,44 +4483,6 @@ test('it hands the next letter that would start a one-off to the run that waits 
   });
 });
 
-test('it runs a one-off once whose only start came while the limits could not be read, across a restart', async () => {
-  const ctx = await startTaskHost();
-
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
-    actions: [],
-  });
-
-  await ctx.damageClear('tasks.settings-changed');
-  await ctx.sleep(1000);
-
-  ctx.script(
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Sown.', when: ctx.isFor('Sow') },
-    { text: 'Good.', when: ctx.isForConversation },
-  );
-
-  await ctx.pass(3_600_000);
-
-  const before = ctx.countTaskRequests('Sow');
-
-  await ctx.sleep(60_000);
-  await ctx.act('tasks.set-limits', { max: { turns: 9 } });
-  await ctx.pass(60_000);
-
-  const after = await ctx.readTask(taskID);
-
-  expect({
-    before,
-    requests: ctx.countTaskRequests('Sow'),
-    after: { state: after.state, report: after.report },
-  }).toStrictEqual({ before: 0, requests: 1, after: { state: 'done', report: 'Sown.' } });
-});
-
 test('it wakes the asker once for an answer that the asked run sends in its last turn', async () => {
   const ctx = await startTaskHost();
 
@@ -5130,7 +4573,6 @@ test('it gives a one-off that waits for a model that is gone the new one at once
     name: 'Sow',
     brief: 'Sow peas.',
     model: 'Quick',
-    limits: { dollars: 1 },
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
     actions: [],
   });
@@ -5138,12 +4580,7 @@ test('it gives a one-off that waits for a model that is gone the new one at once
   ctx.taskModels.shift();
 
   ctx.script(
-    { text: 'Noted.', when: ctx.isForConversation },
-    {
-      text: 'Sown.',
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-      when: ctx.isFor('Sow'),
-    },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
@@ -5173,7 +4610,7 @@ test('it gives a one-off that waits for a model that is gone the new one at once
     again: again.kind,
     after: { state: after.state, report: after.report },
   }).toStrictEqual({
-    held: 'limited',
+    held: 'running',
     refused: expect.objectContaining({ refusal: { kind: 'no-next-start' } }),
     again: 'refused',
     after: { state: 'done', report: 'Sown.' },
@@ -5183,44 +4620,44 @@ test('it gives a one-off that waits for a model that is gone the new one at once
 test('it gives a one-off whose model goes the one that its task was changed to before', async () => {
   const ctx = await startTaskHost();
 
-  ctx.taskModels.push({ name: 'Quick', about: 'short work' });
+  const gate = Promise.withResolvers<void>();
 
-  ctx.prices.dollarsEach = null;
+  ctx.taskModels.push({ name: 'Quick', about: 'short work' });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
     brief: 'Sow peas.',
     model: 'Quick',
-    limits: { dollars: 1 },
     when: ctx.daily,
-    actions: [],
+    actions: ['yard_plant'],
   });
 
   ctx.script(
-    { text: 'Noted.', when: ctx.isForConversation },
     {
-      text: 'Sown.',
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      gate: gate.promise,
       when: ctx.isFor('Sow'),
     },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
   await ctx.pass(3_600_000);
   await ctx.act('tasks.change', { taskID, model: null });
 
-  ctx.prices.dollarsEach = 0;
-
   ctx.taskModels.pop();
 
-  const held = await ctx.readTask(taskID);
+  const before = await ctx.readTask(taskID);
 
+  gate.resolve();
+
+  await ctx.settle();
   await ctx.pass(60_000);
 
   const after = await ctx.readTask(taskID);
 
-  expect({ held: held.state, after: after.report }).toStrictEqual({
-    held: 'limited',
+  expect({ before: before.state, after: after.report }).toStrictEqual({
+    before: 'running',
     after: 'Sown.',
   });
 });
@@ -5321,44 +4758,38 @@ test("it shows the trigger's description for times whose words would leave out a
 test.each([
   { title: 'a one-off', ongoing: false },
   { title: 'an ongoing task', ongoing: true },
-])(
-  'it lets $title with no limit go on at once with a new model once its own is gone',
-  async (row) => {
-    const ctx = await startTaskHost();
+])('it lets $title go on at once with a new model once its own is gone', async (row) => {
+  const ctx = await startTaskHost();
 
-    ctx.taskModels.push(
-      { name: 'Quick', about: 'short work' },
-      { name: 'Plain', about: 'any work' },
-    );
+  ctx.taskModels.push({ name: 'Quick', about: 'short work' }, { name: 'Plain', about: 'any work' });
 
-    const taskID = await ctx.createTask({
-      name: 'Sow',
-      brief: 'Sow peas.',
-      model: 'Quick',
-      ongoing: row.ongoing,
-      when: ctx.daily,
-      actions: [],
-    });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    model: 'Quick',
+    ongoing: row.ongoing,
+    when: ctx.daily,
+    actions: [],
+  });
 
-    ctx.taskModels.shift();
+  ctx.taskModels.shift();
 
-    await ctx.pass(3_600_000);
+  await ctx.pass(3_600_000);
 
-    const before = ctx.countTaskRequests('Sow');
+  const before = ctx.countTaskRequests('Sow');
 
-    ctx.script(
-      { text: 'Sown.', when: ctx.isFor('Sow') },
-      { text: 'Good.', when: ctx.isForConversation },
-    );
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
 
-    await ctx.act('tasks.change', { taskID, model: 'Plain' });
-    await ctx.settle();
+  await ctx.act('tasks.change', { taskID, model: 'Plain' });
+  await ctx.settle();
 
-    const after = await ctx.readTask(taskID);
+  const after = await ctx.readTask(taskID);
 
-    expect({ before, report: after.report }).toStrictEqual({ before: 0, report: 'Sown.' });
-  },
-);
+  expect({ before, report: after.report }).toStrictEqual({ before: 0, report: 'Sown.' });
+});
 
 test('it keeps what one task told another in the record that the page of the reader shows', async () => {
   const ctx = await startTaskHost();
@@ -5817,49 +5248,6 @@ test('it closes the card of a change that is open when another gives the task mo
         },
       },
     ],
-  });
-});
-
-test('it takes a higher limit at once with no card, from you and from the assistant', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
-
-  await ctx.act('rules.change', {
-    kind: 'write',
-    body: { name: 'work', ruling: 'allow', effects: ['tasks.change'] },
-  });
-
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: ['yard_plant'],
-    limits: { turns: 3 },
-  });
-
-  await ctx.answer('approve');
-
-  const own = await ctx.act('tasks.change', { taskID, limits: { turns: 5 } });
-  const between = await ctx.act('tasks.read', { taskID });
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
-
-  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, limits: { turns: 9 } });
-
-  const after = await ctx.act('tasks.read', { taskID });
-  const asked = await ctx.readQuestions();
-  const notices = await ctx.readNotices();
-
-  expect({
-    own,
-    between,
-    after,
-    asked,
-    notices: notices.map((notice) => notice.kind),
-  }).toMatchObject({
-    own: { kind: 'changed', rules: null },
-    between: { limits: { turns: 5 } },
-    after: { limits: { turns: 9 } },
-    asked: [],
-    notices: ['changed'],
   });
 });
 
@@ -7241,7 +6629,7 @@ test('it drops the time that a task set itself to wait for once you stop the tas
   });
 });
 
-test('it refuses to stop a task that ended or that nobody made, and to raise the limits of the last', async () => {
+test('it refuses to stop a task that ended or that nobody made', async () => {
   const ctx = await startTaskHost();
 
   ctx.script(
@@ -7260,12 +6648,9 @@ test('it refuses to stop a task that ended or that nobody made, and to raise the
     await ctx.attempt('tasks.stop', { taskID: 'nobody' }),
   ];
 
-  const raised = await ctx.attempt('tasks.raise-limits', { taskID: 'nobody', turns: 5 });
-
-  expect([...stops, raised]).toMatchObject([
+  expect(stops).toMatchObject([
     { kind: 'refused', refusal: { kind: 'ended', state: 'done' } },
     { kind: 'refused', refusal: { kind: 'ended', state: 'failed' } },
-    { kind: 'refused', refusal: { kind: 'not-found' } },
     { kind: 'refused', refusal: { kind: 'not-found' } },
   ]);
 });
@@ -7431,53 +6816,6 @@ test('it leaves a run that works out of the past ones, and finds those that you 
   });
 });
 
-test('it lists the report of a run that finished at its limit once you stop the task', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { text: 'REAL REPORT', when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
-
-  await ctx.act('tasks.stop', { taskID });
-
-  const listed = await ctx.readRuns();
-
-  expect(listed.runs).toStrictEqual([
-    expect.objectContaining({ taskID, outcome: 'stopped', report: 'REAL REPORT' }),
-  ]);
-});
-
-test('it lists the report of a run that finished at its limit, went on once you raised it, and failed', async () => {
-  const ctx = await startTaskHost();
-
-  ctx.script(
-    { text: 'REAL REPORT', when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { text: 'Noted.', when: ctx.isForConversation },
-    { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
-  );
-
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', limits: { turns: 1 } });
-
-  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  const listed = await ctx.readRuns();
-
-  expect(listed.runs).toStrictEqual([
-    expect.objectContaining({
-      taskID,
-      outcome: 'failed',
-      failure: expect.stringContaining('the shed is locked'),
-      report: 'REAL REPORT',
-    }),
-  ]);
-});
-
 test('it lists no report for a run in which an ongoing task ended itself', async () => {
   const ctx = await startTaskHost();
 
@@ -7524,36 +6862,43 @@ test('it refuses the ID of a run that still works or that nobody had, and a curs
   ]);
 });
 
-test('it tells a start when the run before it opened, though that one was held at its limit and raised', async () => {
+test('it tells a start when the run before it opened, though that one ended later', async () => {
   const ctx = await startTaskHost();
 
-  const taskID = await ctx.createTask({
+  const gate = Promise.withResolvers<void>();
+
+  await ctx.createTask({
     name: 'Sow',
     brief: 'Sow peas.',
     when: ctx.daily,
-    limits: { turns: 1 },
     actions: ['yard_plant'],
   });
 
   ctx.script(
-    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
-    { text: 'Noted.', when: ctx.isForConversation },
+    {
+      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      gate: gate.promise,
+      when: ctx.isFor('Sow'),
+    },
     { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Sown again.', when: ctx.isFor('Sow') },
   );
 
   await ctx.pass(3_600_000);
-  await ctx.pass(3_600_000);
-  await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
+  await ctx.pass(60_000);
 
-  const raised = ctx.readTaskInputs('Sow');
+  gate.resolve();
 
-  await ctx.pass(82_800_000);
+  await ctx.settle();
+
+  const first = ctx.readTaskInputs('Sow');
+
+  await ctx.pass(86_340_000);
 
   const next = ctx.readTaskInputs('Sow');
 
-  expect({ raised, next }).toStrictEqual({
-    raised: expect.arrayContaining([
+  expect({ first, next }).toStrictEqual({
+    first: expect.arrayContaining([
       expect.stringContaining('the task was made at 2027-03-02T18:00:00+00:00'),
     ]),
     next: expect.arrayContaining([

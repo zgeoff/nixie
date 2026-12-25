@@ -5,9 +5,9 @@ import { match } from 'ts-pattern';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
-import { formatMeter } from './format-meter.ts';
 import { formatOpenActions } from './format-open-actions.ts';
 import { formatTaskState } from './format-task-state.ts';
+import { formatUsed } from './format-used.ts';
 import type { Task } from './types.ts';
 import { useOpenActions } from './use-open-actions.ts';
 
@@ -69,8 +69,7 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
               , late: it was due <ShownTime atMs={run.startedBy.dueAtMs} />
             </>
           ) : null}{' '}
-          · {formatMeter('turns', run.used.turns, run.limits.turns)} ·{' '}
-          {formatMeter('dollars', run.used.dollars, run.limits.dollars)}
+          · {formatUsed(run.used)}
         </p>
       )}
       {task.waitsFor.map((wait) => (

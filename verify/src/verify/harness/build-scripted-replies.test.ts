@@ -396,6 +396,41 @@ test('it reads each skill before the reply', () => {
   ]);
 });
 
+test("it makes any tool calls in order, and puts the ID of the user's newest message where a call names it", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I filed both.',
+      toolCalls: {
+        calls: [
+          { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
+          { name: 'memory_recall', input: { topics: true } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_b2","who":"user"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+    },
+    { name: 'tool_search', input: { query: 'memory_remember', limit: 1 } },
+    { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
+    { name: 'tool_search', input: { query: 'memory_recall', limit: 1 } },
+    { name: 'memory_recall', input: { topics: true } },
+    'I filed both.',
+  ]);
+});
+
 test('it writes a skill, edits another at the version it read, and retires a third', () => {
   const replies = buildScriptedReplies(
     {
@@ -478,6 +513,28 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 });
 
+test('it searches the web, opens a hit, then reads on in the page that came', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The neap comes on the ninth.',
+      webSearch: { query: 'neap tides' },
+      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'web_search', input: { query: 'neap tides' } },
+    { name: 'web_fetch', input: { linkID: 'L1' } },
+    { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
+    'The neap comes on the ninth.',
+  ]);
+});
+
 test('it makes the calls as one task before its reply, and answers no other thread', () => {
   const replies = buildScriptedReplies(
     {
@@ -517,28 +574,6 @@ test('it makes the calls as one task before its reply, and answers no other thre
       other: false,
     },
     { reply: 'I wait.', own: true, other: false },
-  ]);
-});
-
-test('it searches the web, opens a hit, then reads on in the page that came', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The neap comes on the ninth.',
-      webSearch: { query: 'neap tides' },
-      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
-    },
-    { nowMs: () => 0 },
-  );
-
-  const body = buildScriptedBody([
-    { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
-  ]);
-
-  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'web_search', input: { query: 'neap tides' } },
-    { name: 'web_fetch', input: { linkID: 'L1' } },
-    { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
-    'The neap comes on the ninth.',
   ]);
 });
 

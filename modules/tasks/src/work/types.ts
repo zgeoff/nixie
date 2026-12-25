@@ -68,7 +68,7 @@ export interface TaskGrant {
   // the places outside nixie that its tools may reach
   readonly places: readonly string[];
 
-  // each limit, skill and account that the card shows, with what stood before a change, or null
+  // each skill and account that the card shows, with what stood before a change, or null
   readonly settings: readonly TaskSetting[];
 
   // the tools and places before a change that gives the task more, or null for a first card
@@ -273,13 +273,6 @@ export interface CreateTasksOptions {
   // Whether an actor is the user, whose own page calls them you.
   readonly isOwner: (actor: Actor) => boolean;
   readonly findPrice: FindPrice;
-
-  // false while nixie knows no price for a task's model, so no dollar limit can be kept. taskModel is
-  // the name the task asked for, or null for the usual one.
-  readonly hasPrices: WiredReadPort<[taskModel: string | null], boolean>;
-
-  // How many messages in a row threads may wake each other with, as the threads service counts them.
-  readonly wakeLimit: number;
 
   // The rules that let a task run without asking, or null in an app whose tasks propose none.
   readonly rules: TaskRules | null;

@@ -11,17 +11,8 @@ import type { Task } from './types.ts';
 function setupTest(tasks: readonly Task[]) {
   const stub = buildStubNixie({
     'tasks.list': { otherWork: [], tasks },
-    'tasks.limits': {
-      limits: { default: { turns: 40, dollars: null }, max: { turns: null, dollars: 9 } },
-      version: 3,
-      isDamaged: false,
-    },
-    'tasks.set-limits': {
-      kind: 'applied',
-      limits: { default: { turns: 4, dollars: null }, max: { turns: null, dollars: 9 } },
-      version: 4,
-    },
-    'tasks.raise-limits': { kind: 'raised', limits: { turns: 8, dollars: null } },
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+    'tasks.set-wake-limit': null,
   });
 
   return { stub, user: userEvent.setup() };
@@ -46,8 +37,7 @@ test('it says how a task stands, what starts it next and whom it waits for', asy
         runID: 'run-1',
         openedAtMs: 1_800_000_000_000,
         startedBy: { on: 'time.repeats', dueAtMs: 1_799_999_000_000, isLate: true },
-        limits: { turns: 8, dollars: null },
-        used: { turns: 3, dollars: 0.25 },
+        used: { turns: 3, dollars: 0.25, unpriced: 0 },
       },
     }),
   ]);
@@ -57,7 +47,7 @@ test('it says how a task stands, what starts it next and whom it waits for', asy
   const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
 
   expect(row).toHaveTextContent(
-    /waiting · last active .* · 2 actions under way.*Started by Garden round.*Starts: every day at 09:00 · next at .*late: it was due .* · 3 of 8 turns · \$0\.25.*Waits for an answer from Tide tables.*Waits for you to answer: Dig a bed.*Harbour log waits for its answer.*shed\.paint has gone\./u,
+    /waiting · last active .* · 2 actions under way.*Started by Garden round.*Starts: every day at 09:00 · next at .*late: it was due .* · 3 turns · \$0\.25.*Waits for an answer from Tide tables.*Waits for you to answer: Dig a bed.*Harbour log waits for its answer.*shed\.paint has gone\./u,
   );
 });
 
@@ -82,54 +72,119 @@ test('it shows only the tasks in the state you pick, until you clear it', async 
   }).toStrictEqual({ picked: null, cleared: 'LI' });
 });
 
-test('it raises only the limit you wrote, for a run that is held at one', async () => {
+test('it says that the cost of a run is unknown when nixie knows the price of no request', async () => {
   const ctx = setupTest([
     buildMockTask({
-      state: 'limited',
+      state: 'running',
       run: {
         runID: 'run-1',
         openedAtMs: 1_800_000_000_000,
         startedBy: null,
-        limits: { turns: 3, dollars: 2 },
-        used: { turns: 3, dollars: 0.5 },
+        used: { turns: 3, dollars: null, unpriced: 3 },
       },
     }),
   ]);
 
   const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
 
-  const form = await rendered.findByRole('form', { name: 'Raise its limit' });
+  const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
 
-  await ctx.user.type(within(form).getByRole('textbox', { name: 'New limit of turns' }), '8');
-  await ctx.user.click(within(form).getByRole('button', { name: 'Raise and go on' }));
-
-  expect(ctx.stub.calls).toContainEqual(
-    expect.objectContaining({
-      operation: 'tasks.raise-limits',
-      input: { taskID: 'task-1', turns: 8 },
-    }),
-  );
+  expect(row).toHaveTextContent(/This run opened [^$]* · 3 turns · cost unknown/u);
 });
 
-test('it saves the limits of every task, with an empty field as no limit', async () => {
+test('it saves how many times in a row tasks may wake each other, then shows the new number', async () => {
   const ctx = setupTest([]);
   const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
 
-  const turns = await rendered.findByRole('textbox', { name: 'Turns for each run' });
+  const times = await rendered.findByRole('textbox', {
+    name: 'Times in a row they may wake each other',
+  });
 
-  await ctx.user.clear(turns);
-  await ctx.user.type(turns, '4');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save the limits' }));
+  const before = times.getAttribute('value');
+
+  await ctx.user.clear(times);
+  await ctx.user.type(times, '35');
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 35, isDamaged: false });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved.');
+
+  expect({
+    before,
+    after: times.getAttribute('value'),
+    sent: ctx.stub.calls
+      .filter((call) => call.operation === 'tasks.set-wake-limit')
+      .map((call) => call.input),
+  }).toStrictEqual({ before: '20', after: '35', sent: [{ times: 35 }] });
+});
+
+test.each(['0', '1001', '2.5', 'many'])(
+  'it does not send %s as the times in a row, and says what to write',
+  async (text) => {
+    const ctx = setupTest([]);
+    const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+    const times = await rendered.findByRole('textbox', {
+      name: 'Times in a row they may wake each other',
+    });
+
+    await ctx.user.clear(times);
+    await ctx.user.type(times, `${text}{Enter}`);
+
+    expect({
+      button: rendered.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+      hint: rendered.getByRole('status').textContent,
+      sent: ctx.stub.calls.filter((call) => call.operation === 'tasks.set-wake-limit'),
+    }).toStrictEqual({ button: true, hint: 'Write a whole number from 1 to 1000.', sent: [] });
+  },
+);
+
+test('it keeps the number you wrote, and says so, when the setting does not change', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateResult('tasks.set-wake-limit', {
+    kind: 'unreachable',
+    operation: 'tasks.set-wake-limit',
+  });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const times = await rendered.findByRole('textbox', {
+    name: 'Times in a row they may wake each other',
+  });
+
+  await ctx.user.clear(times);
+  await ctx.user.type(times, '35');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    /^The setting did not change\./u,
+  );
+
+  expect(times).toHaveValue('35');
+});
+
+test('it says that it uses 20 when it cannot read the number you set, and saves 20 again', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 20, isDamaged: true });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const damaged = await rendered.findByText(
+    "nixie can't read the number you set, so it uses 20 until you set it again.",
+  );
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 20, isDamaged: false });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved.');
+
+  expect(damaged).not.toBeInTheDocument();
 
   expect(ctx.stub.calls).toContainEqual(
-    expect.objectContaining({
-      operation: 'tasks.set-limits',
-      input: {
-        default: { turns: 4, dollars: null },
-        max: { turns: null, dollars: 9 },
-        base: 3,
-      },
-    }),
+    expect.objectContaining({ operation: 'tasks.set-wake-limit', input: { times: 20 } }),
   );
 });
 

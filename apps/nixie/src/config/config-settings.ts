@@ -160,6 +160,36 @@ export const CONFIG_SETTINGS = {
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
   },
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: {
+    shape: 'integer',
+    about: 'The most tokens that the pinned facts take. 2000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOKENS: {
+    shape: 'integer',
+    about:
+      'The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: {
+    shape: 'integer',
+    about: 'How many facts a topic may hold before it opens folded. 25 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: {
+    shape: 'integer',
+    about: 'How many gists one page of a topic holds. 200 by default.',
+  },
+  NIXIE_MEMORY_TRIGGER_ITEMS: {
+    shape: 'integer',
+    about: "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: {
+    shape: 'number',
+    about: "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: {
+    shape: 'number',
+    about:
+      "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+  },
   NIXIE_WEB_FETCH_BODY_BYTES: {
     shape: 'integer',
     about: 'The most bytes that nixie reads of a page. 2097152 by default.',
@@ -272,6 +302,10 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
+  NIXIE_TASKS_RUNNERS: {
+    shape: 'integer',
+    about: 'How many tasks work at once, up to 1000. 3 by default.',
+  },
   NIXIE_OUTAGE_NOTICE_MINUTES: {
     shape: 'integer',
     about:
@@ -280,15 +314,6 @@ export const CONFIG_SETTINGS = {
   NIXIE_PASSKEY_WINDOW_MINUTES: {
     shape: 'integer',
     about: 'How many minutes one passkey tap counts for. 10 by default.',
-  },
-  NIXIE_TASKS_RUNNERS: {
-    shape: 'integer',
-    about: 'How many tasks work at once. 3 by default.',
-  },
-  NIXIE_TASKS_MESSAGING_HOP_LIMIT: {
-    shape: 'integer',
-    about:
-      'How many times in a row threads, or a coding session and a thread, may wake each other. 20 by default.',
   },
   NIXIE_CODING_TOOL_WAIT_MS: {
     shape: 'integer',

@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { runMeter } from './run-meter.ts';
-import { storedActions, storedDefinition, storedMeters } from './stored-definition.ts';
+import { storedActions, storedDefinition } from './stored-definition.ts';
 
 const text = z.string();
 const flag = z.boolean();
@@ -30,26 +29,19 @@ export const WORK_SCHEMAS = {
 
   // threadID is the new thread of an ongoing task that came back, and null for any other undo.
   undone: z.object({ changeID: text, isReopened: flag, threadID: text.nullable() }),
-  runOpened: z.object({
-    taskID: text,
-    threadID: text,
-    limits: storedMeters,
-    startedBy: startedBy.nullable(),
-  }),
+  runOpened: z.object({ taskID: text, threadID: text, startedBy: startedBy.nullable() }),
   replied: z.object({ runID: text }),
   runEnded: z.object({ outcome: runOutcome }),
   ended: z.object({ state: endState }),
   skipped: z.object({ waitID: text, reason: skipReason }),
   waitBroken: z.object({ reason: waitBreak }),
   waitSet: z.object({ waitID: text }),
-  metered: z.object({ turns: count, dollars: count }),
+
+  // dollars is null when nixie can't tell what the request cost.
+  metered: z.object({ turns: count, dollars: count.nullable() }),
 
   // replyID is the event that keeps the words of the reply that was the report.
   reported: z.object({ replyID: text }),
-  limitReached: z.object({ meter: runMeter }),
-
-  // null once a price is there again, which raises no limit.
-  limitsRaised: z.object({ limits: storedMeters.nullable() }),
   toolGone: z.object({ runID: text, actions: storedActions }),
   transcriptErased: z.object({ threadID: text }),
 

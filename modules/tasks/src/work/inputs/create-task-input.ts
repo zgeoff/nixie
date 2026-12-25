@@ -2,7 +2,6 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { actionsField } from '../../inputs/actions-field.ts';
 import { briefField } from '../../inputs/brief-field.ts';
-import { limitsField } from '../../inputs/limits-field.ts';
 import { modelField } from '../../inputs/model-field.ts';
 import { nameField } from '../../inputs/name-field.ts';
 import { namesField } from '../../inputs/names-field.ts';
@@ -48,7 +47,6 @@ export const createTaskInput = z.strictObject({
     .describe(
       'Leave it out, and the task reads your persona and the pinned memory. Set persona or memory to false to leave that out. For a cold read of a skill or a document, set both to false, so the task reads it with nothing you know.',
     ),
-  limits: limitsField.exactOptional(),
   report: reportMode
     .exactOptional()
     .describe(

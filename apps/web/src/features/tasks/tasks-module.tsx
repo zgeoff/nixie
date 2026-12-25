@@ -17,9 +17,12 @@ import { useTaskNotices } from './use-task-notices.tsx';
 
 // The distribution also watches each feature that a task can wait for.
 const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
-  { eventKindPrefix: 'tasks.', operations: [...TASK_READS, ...THREAD_READS, 'tasks.limits'] },
+  {
+    eventKindPrefix: 'tasks.',
+    operations: [...TASK_READS, ...THREAD_READS, 'tasks.read-wake-limit'],
+  },
 
-  // a pause and a limit each hold a task, and a skip or a postpone moves its next time
+  // a pause holds a task, and a skip or a postpone moves its next time
   { eventKindPrefix: 'kernel.held', operations: TASK_READS },
   { eventKindPrefix: 'kernel.released', operations: TASK_READS },
   { eventKindPrefix: 'kernel.question-', operations: TASK_READS },

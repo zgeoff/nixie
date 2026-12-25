@@ -53,7 +53,11 @@ function setupTest() {
       wakeLimit: { times: 4, tells: 'conversation' },
     });
 
-    const coding = createCoding({ service: outside.service, readRecord: threading.readRecord });
+    const coding = createCoding({
+      service: outside.service,
+      wakeLimit: () => Promise.resolve(4),
+      readRecord: threading.readRecord,
+    });
 
     return { bench, threading, coding };
   };

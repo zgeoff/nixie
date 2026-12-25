@@ -23,21 +23,15 @@ import { readWaitedForBy } from './read-waited-for-by.ts';
 import { readWaitsFor } from './read-waits-for.ts';
 import type { TaskView } from './task-view.ts';
 import { toStartedByView } from './to-started-by-view.ts';
+import { toUsedView } from './to-used-view.ts';
 
-export interface ViewReader {
-  // The user's configured name, for a model, or null for the user's own page.
-  readonly ownerName: string | null;
-
-  // How many actions of each task haven't ended, by the task's ID.
-  readonly openActions: ReadonlyMap<string, number>;
-}
-
-// One task as a list or a read of it shows it.
+// One task as a list or a read of it shows it. openActions says how many actions of each task haven't
+// ended, by the task's ID.
 export async function readTaskView(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   task: TaskItem,
-  reader: ViewReader,
+  openActions: ReadonlyMap<string, number>,
 ): Promise<TaskView> {
   const taskID = task.task_id;
   const replyID = task.reply_event_id;
@@ -72,7 +66,6 @@ export async function readTaskView(
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
   const choice = pickGivenChoice(task.definition, parts.options.settingTools);
-  const meter = runs.find((one) => one.limit_meter !== null)?.limit_meter ?? null;
 
   return {
     taskID: toSubjectID(taskID, TASK_SUBJECT_TYPE),
@@ -81,7 +74,6 @@ export async function readTaskView(
     isOngoing: task.is_ongoing === 1,
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
-      isAtLimit: meter !== null,
       isRunning: isAtWork && isWorking,
     }),
     isAsking: turn === 'asking',
@@ -95,20 +87,18 @@ export async function readTaskView(
     triggerID: wait === null ? null : toSubjectID(wait.waitID, 'threads.wait'),
     report: (endingID === null ? reply?.text : ending?.reason) ?? null,
     problem: renderTaskProblem({
-      meter,
       isInterrupted: runs.length > 0 && !isAtWork,
       isUnheard: runs.some((one) => one.has_unheard === 1),
 
       // An ended task takes no message and no new time, so a missed start is no problem of it.
       waitBreak: task.state !== 'open' && task.wait_break === 'held' ? null : task.wait_break,
       gone: pickGoneActions(task.definition.actions, tools),
-      ownerName: reader.ownerName,
     }),
     run: run === null ? null : toOpenRunView(run),
     waitsFor: task.state === 'open' ? await readWaitsFor(tx, parts, task, run) : [],
     waitedForBy: await readWaitedForBy(tx, task),
     startedBy: task.started_by === null ? null : await readNamedView(tx, task.started_by),
-    openActions: reader.openActions.get(taskID) ?? 0,
+    openActions: openActions.get(taskID) ?? 0,
     lastActiveAtMs: await readLastActiveAtMs(tx, task),
     createdAtMs: task.created_at_ms,
     endedAtMs: task.ended_at_ms,
@@ -120,8 +110,7 @@ function toOpenRunView(run: TaskRunRow): NonNullable<TaskView['run']> {
     runID: toSubjectID(run.run_id, RUN_SUBJECT_TYPE),
     openedAtMs: run.opened_at_ms,
     startedBy: toStartedByView(run),
-    limits: { turns: run.limit_turns, dollars: run.limit_dollars },
-    used: { turns: run.used_turns, dollars: run.used_dollars },
+    used: toUsedView(run),
   };
 }
 

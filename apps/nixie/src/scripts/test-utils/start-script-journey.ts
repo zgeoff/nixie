@@ -110,6 +110,10 @@ export async function startScriptJourney(
     clock,
     script: scripted.push,
 
+    // Picks a reply of the script for the task of this name alone.
+    isFor: (name: string) => (request: ModelRequest) =>
+      request.system.includes(`You are "${name}", a task`),
+
     // Uploads a picture and shows it to the assistant. The model reads its short ID.
     postPicture: async () => {
       const bytes = await encodeTestPicture({ width: 4, height: 3 }, 'png');
@@ -139,6 +143,13 @@ export async function startScriptJourney(
       const written = await writeTestNote(current.nixie, note);
 
       invariant(written.kind === 'done', `the note write ended ${written.kind}`);
+    },
+    readTaskNames: async () => {
+      const listed = await current.nixie.you.act('tasks.list', { include: 'all' });
+
+      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
+
+      return listed.value.tasks.map((task) => task.name);
     },
     office,
     listQuestions,

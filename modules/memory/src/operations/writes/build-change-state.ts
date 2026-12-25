@@ -1,41 +1,47 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
-import type { Versioned } from '@heynixie/versions';
+import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import type { z } from 'zod';
-import { CHANGES_MEMORY, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { itemVersionInput } from '../../inputs/item-version-input.ts';
 import type { ItemVersionInput } from '../../inputs/item-version-input.ts';
-import type { StoredBody } from '../../items/build-memory-items.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { pickStateRefusal } from '../../items/pick-state-refusal.ts';
 import type { StateChange } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
+import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
+import { readWriter } from '../../items/read-writer.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal, writtenOutput } from '../written-output.ts';
-import { buildChangeOptions, buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
+import { buildChangeImpact, listChangeEffects, readItemSubjects } from './build-change-impact.ts';
+import { buildStateOptions } from './build-state-options.ts';
+import { buildWritten, pickWriteOutcome } from './pick-write-outcome.ts';
+import { readItemField } from './read-item-field.ts';
+import { writeNextVersion } from './write-next-version.ts';
+import type { VersionOutcome } from './write-next-version.ts';
 
-const descriptions: Readonly<
-  Record<StateChange, { text: string; toolName: string; sentence: string }>
-> = {
+const DESCRIPTIONS = {
   retire: {
+    name: 'memory.retire',
     toolName: 'memory_retire',
     sentence: 'Retire a memory item',
     text: 'Retires a memory item that stopped being true, such as an old address, so it no longer comes to mind or shows in a search. The item keeps its history, and memory_restore brings it back. When the fact still holds in a new form, use memory_edit.',
   },
   restore: {
+    name: 'memory.restore',
     toolName: 'memory_restore',
     sentence: 'Restore a memory item',
-    text: 'Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. When its until has passed, change that with memory_edit first. It refuses a pinned item that no longer fits beside the other pinned ones.',
+    text: 'Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. An until that has passed is dropped, so set a new one with memory_edit when the fact ends again. It refuses a pinned item that no longer fits beside the other pinned ones.',
   },
-};
+} as const;
 
-// Retiring keeps the item for history and takes it out of search and turns; restoring brings it
-// back. Neither changes the version, which only an edit moves. A restored pinned item rejoins the
-// pinned core, so it must fit the budget.
+// Retiring keeps the item for history, out of search and turns; restoring brings it back. Neither
+// changes the version, unless a restored item's end time passed: the restore then drops it in a
+// version of its own. A restored pinned item rejoins the pinned core, so it must fit the budget.
 export function buildChangeState(
   change: StateChange,
   parts: MemoryParts,
@@ -45,7 +51,7 @@ export function buildChangeState(
   z.infer<typeof writtenOutput>,
   z.infer<typeof memoryRefusal>
 > {
-  const words = descriptions[change];
+  const words = DESCRIPTIONS[change];
 
   return {
     description: words.text,
@@ -54,79 +60,67 @@ export function buildChangeState(
     output: writtenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
+    effects: listChangeEffects(words.name),
     check: async (input, tx) => {
-      const found = await readChangeable(tx, parts, change, input);
+      const found = await readChangeable(tx, parts, { change, input, action: tx.action });
 
-      if (found.kind === 'refused') {
-        return found;
-      }
-
-      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [found.item.body.subject]);
-
-      return ownNotes === null ? undefined : refuse(ownNotes);
+      return found.kind === 'refused' ? found : undefined;
     },
-    impact: (input) => ({
-      ...CHANGES_MEMORY,
-      uses: [{ type: MEMORY_ITEM_TYPE, id: input.itemID }],
+    impact: async (input, tx) => {
+      const subjects = await readItemSubjects(tx, [input.itemID]);
+
+      return buildChangeImpact(words.name, subjects, [
+        { type: MEMORY_ITEM_TYPE, id: input.itemID },
+      ]);
+    },
+    describe: async (input, tx) => ({
+      sentence: words.sentence,
+      fields: [await readItemField(tx, parts, input.itemID)],
     }),
-    describe: () => ({ sentence: words.sentence, fields: [] }),
-
-    // An item past its end time can't come back, but it can still be retired.
-    expiresAtMs: async (input, tx) => {
-      if (change === 'retire') {
-        return null;
-      }
-
-      const found = await readChangeable(tx, parts, change, input);
-
-      return found.kind === 'found' ? found.item.body.untilMs : null;
-    },
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readChangeable(tx, parts, change, input);
+      const read = await readChangeable(tx, parts, { change, input, action: tx.action });
 
-      if (found.kind === 'refused') {
-        return found;
+      if (read.kind === 'refused') {
+        return read;
       }
 
-      const item = found.item;
+      const found = read.found;
 
-      const ownNotes = await readOwnNotesRefusal(tx, parts, tx.action, [item.body.subject]);
-
-      if (ownNotes !== null) {
-        return refuse(ownNotes);
-      }
-
-      const options = buildChangeOptions(parts.isOwner(tx.action.actor));
-
-      const result =
-        change === 'retire'
-          ? await parts.items.retire(tx, item.item, input.version, options)
-          : await parts.items.restore(tx, item.item, input.version, options);
-
-      const changed = pickWriteOutcome(result, item.shortID, parts.ownerName);
+      const changed = await match(change)
+        .with('retire', () => writeRetirement(tx, parts, found))
+        .with('restore', () => writeRestoration(tx, parts, found))
+        .exhaustive();
 
       if (changed.kind === 'refused') {
         return refuse(changed.refusal);
       }
 
-      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: item.item.id });
+      await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: found.item.item.id });
 
-      return done(buildWritten(changed.item));
+      return done(buildWritten(changed.item, changed.wordsVersion));
     },
   };
 }
 
 type Changeable =
-  | { readonly kind: 'found'; readonly item: Versioned<StoredBody> }
+  | { readonly kind: 'found'; readonly found: FoundItem }
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
+
+interface ChangeRequest {
+  readonly change: StateChange;
+  readonly input: ItemVersionInput;
+  readonly action: ActionOrigin;
+}
 
 async function readChangeable(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  change: StateChange,
-  input: ItemVersionInput,
+  request: ChangeRequest,
 ): Promise<Changeable> {
+  const change = request.change;
+  const input = request.input;
+
   const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
   const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
@@ -134,27 +128,103 @@ async function readChangeable(
   if (stale !== null || lookup.kind !== 'found') {
     return refuse(
       stale ?? {
-        code: 'NOT_FOUND',
+        kind: 'not-found',
         message: 'No memory item has that ID. Find it with memory_recall.',
       },
     );
   }
 
   const item = lookup.item;
+  const stateRefusal = pickStateRefusal(change, item);
+
+  if (stateRefusal !== null) {
+    return refuse(stateRefusal);
+  }
+
+  const ownNotes = await readOwnNotesRefusal(tx, parts, request.action, [item.body.subject]);
+
+  if (ownNotes !== null) {
+    return refuse(ownNotes);
+  }
 
   const refusal =
-    pickStateRefusal(
-      change,
-      { shortID: item.shortID, state: item.state, untilMs: lookup.facts.until_ms },
-      tx.nowMs,
-    ) ??
-    (change === 'restore' && item.flags.includes(PINNED_FLAG)
+    change === 'restore' && item.flags.includes(PINNED_FLAG)
       ? await readPinnedCoreRefusal(tx, parts.items, {
           budgetTokens: parts.pinnedCoreTokens,
           itemID: item.item.id,
           text: item.body.text,
         })
-      : null);
+      : null;
 
-  return refusal === null ? { kind: 'found', item } : refuse(refusal);
+  return refusal === null ? { kind: 'found', found: lookup } : refuse(refusal);
+}
+
+type Tx = ApplyTx<MemoryScope, NoIntent>;
+
+async function writeRetirement(
+  tx: Tx,
+  parts: MemoryParts,
+  found: FoundItem,
+): Promise<VersionOutcome> {
+  const item = found.item;
+
+  const writer = await readWriter(tx, parts);
+
+  const options = buildStateOptions(writer);
+
+  const result = await parts.items.retire(tx, item.item, item.version, options);
+
+  const retired = pickWriteOutcome(result, item.shortID, parts.ownerName);
+
+  return retired.kind === 'refused'
+    ? retired
+    : { ...retired, wordsVersion: found.facts.words_version };
+}
+
+// A restored item would end again at once, so an end time that has passed goes with the restore.
+export function writeWithoutPassedEnd(
+  tx: Tx,
+  parts: MemoryParts,
+  found: FoundItem,
+): Promise<VersionOutcome | null> {
+  const untilMs = found.facts.until_ms;
+
+  return untilMs === null || untilMs > tx.nowMs
+    ? Promise.resolve(null)
+    : writeNextVersion(tx, parts, {
+        found,
+        next: { ...found.item.body, untilMs: null },
+        isPart: true,
+      });
+}
+
+async function writeRestoration(
+  tx: Tx,
+  parts: MemoryParts,
+  found: FoundItem,
+): Promise<VersionOutcome> {
+  const item = found.item;
+
+  const endless = await writeWithoutPassedEnd(tx, parts, found);
+
+  if (endless?.kind === 'refused') {
+    return endless;
+  }
+
+  const writer = await readWriter(tx, parts);
+
+  const options = buildStateOptions(writer);
+
+  const result = await parts.items.restore(
+    tx,
+    item.item,
+    endless?.item.version ?? item.version,
+    options,
+  );
+
+  const restored = pickWriteOutcome(result, item.shortID, parts.ownerName);
+
+  return restored.kind === 'refused'
+    ? restored
+    : { ...restored, wordsVersion: endless?.wordsVersion ?? found.facts.words_version };
 }

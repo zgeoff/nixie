@@ -1,12 +1,12 @@
 # tasks
 
 A task works on a brief apart from the conversation, and its report comes into the conversation. The
-user can read, message, change, limit and stop it on its own page.
+user can read, message, change and stop it on its own page.
 
 ## Sub-features
 
 - tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report.
-  It pauses all of nixie, and sets the limits of every task.
+  The user can pause all of nixie there, and set the number of `wake-limit` at its foot.
 - task-page: the page of one task has its brief, its thread, and a box to write to it. "Waiting for
   its next start" lists what a one-off was sent between its starts. "Change" opens a form.
 - past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
@@ -22,7 +22,11 @@ user can read, message, change, limit and stop it on its own page.
   with a link.
 - asking: a task asks another task or the conversation, waits, and goes on with the next message
   from the one it asked. When a one-off ends without an answer, the task that asked hears why.
-- limits: a task run holds at its limit until the user raises the limit.
+- wake-limit: the user sets how many times in a row the conversation and tasks may wake each other.
+  A message past that number arrives and wakes nobody. Can't be driven: the line that the number
+  can't be read, because no command damages a stored setting.
+- used: the task's page and `/tasks/ended` show the turns and the cost of a task run. A model with
+  no price gives "cost unknown".
 - ongoing: a task that keeps one thread, and rests until a message comes.
 - waiting: a one-off waits for something it set itself to wait for. The times of its schedule are
   skipped meanwhile.
@@ -48,11 +52,11 @@ user can read, message, change, limit and stop it on its own page.
 
 ## How to drive it
 
-Queue a reply that creates two tasks, an ongoing one and an hourly one with a limit of 3 turns. Then
-send a message as the [chat map](feature-chat.md) says:
+Queue a reply that creates two tasks, an ongoing one and an hourly one. Then send a message as the
+[chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":3},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
+bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
 ```
 
 A task writes to another by its ID, so read both IDs from `data.task.taskID`:
@@ -71,12 +75,21 @@ For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Qu
 ```wringer
 bun verify action script-reply --as 'Quay log' --text 'The moon is full.'
 bun verify action advance-to-task --name 'Quay log'
-bun verify browser goto /tasks
-bun verify browser snapshot --until-text 'paused at its limit'
+bun verify browser goto /tasks/ended
+bun verify browser snapshot --until-text 'The moon is full.'
 ```
 
-Type a higher number into "New limit of turns", and press "Raise and go on". The task then reads the
-answer and reports.
+The line of the task run says "cost unknown" after its turns, because the scripted model has no
+price until the user types one in, as the [models map](feature-models.md) says. With a price typed
+in before the task starts, it gives an amount.
+
+For `wake-limit`, type 1 into "Times in a row they may wake each other" at the foot of `/tasks`, and
+press "Save". Expect: "Saved.", and 1 in the field after a reload. A 0 there turns "Save" off. Queue
+the question and the answer again, and one more reply without `--as`, because the conversation wakes
+to hear that the number was passed. Move the clock to the next hour. The question wakes "Moon
+tables", and its answer doesn't wake "Quay log". The page of "Quay log" shows the answer, and says
+that too many messages in a row had woken it. Queue its report with `--as`, and send it a message
+from its page. It then goes on. Set the number back to 20.
 
 For the card, queue a task that names a tool, send a message, and open the card before you answer:
 
@@ -129,8 +142,8 @@ bun verify action advance-to-task --name 'Harbour log'
 
 - A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
   for them all. `[]` names none, and needs no card.
-- The limit on turns counts each request to the model. A reply with one call in `--tool-calls` uses
-  three, because the model searches for the tool first.
+- The turns of a task run count each request to the model. A reply with one call in `--tool-calls`
+  uses three, because the model searches for the tool first.
 - Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one
   without.
 - Your answer to an action's card starts another turn of the task, so queue one more reply with

@@ -22,7 +22,7 @@ export async function readOwnNotesRefusal(
   return isGranted === true
     ? null
     : {
-        code: 'OWN_NOTES_NOT_ALLOWED',
+        kind: 'own-notes-not-allowed',
         message:
           'This task may not write notes about yourself, whose subject is self. Leave the note out, or say in your report what you would note.',
       };

@@ -14,6 +14,7 @@ import type {
   Log,
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
@@ -223,8 +224,8 @@ export interface NixiePlanOptions {
   // How many tasks work at once. Left out, the tasks feature's own number.
   readonly taskRunners?: number;
 
-  // How many messages in a row threads may wake each other with. Left out, it is 20.
-  readonly messagingHopLimit?: number;
+  // How much of memory each turn gets. Each one left out takes memory's own default.
+  readonly memory?: NixieMemorySettings;
 
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
   readonly maxNotes?: number;
@@ -237,7 +238,7 @@ export interface NixiePlanOptions {
 
   // How long a steer waits, and which events of a coding session wake the assistant. Left out, each is
   // the coding feature's own.
-  readonly codingSettings?: Partial<Omit<CodingSettings, 'wakeLimit'>>;
+  readonly codingSettings?: Partial<CodingSettings>;
 
   // The npm registry that the packages of widgets come from. Left out, it is the public one.
   readonly screensPackageRegistry?: string;
@@ -248,6 +249,8 @@ export interface NixiePlanOptions {
   // The same of all widgets together. Left out, it is 4 GiB.
   readonly projectsTotalBytes?: number;
 }
+
+export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to

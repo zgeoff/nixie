@@ -9,14 +9,22 @@ export const startedByView = z.object({
   isLate: z.boolean(),
 });
 
+// What a run used.
+export const usedView = z.object({
+  turns: z.number(),
+
+  // What its requests cost in US dollars, as far as nixie knows, or null when it knows none of it.
+  dollars: z.number().nullable(),
+
+  // How many of its requests dollars leaves out, because nixie can't tell what they cost.
+  unpriced: z.int(),
+});
+
 const openRunView = z.object({
   runID: field.id('tasks.run'),
   openedAtMs: field.time(),
   startedBy: startedByView.nullable(),
-
-  // What this run may use, which a raise changes for it alone, and what it used.
-  limits: z.object({ turns: z.number().nullable(), dollars: z.number().nullable() }),
-  used: z.object({ turns: z.number(), dollars: z.number() }),
+  used: usedView,
 });
 
 const waitedForView = z.object({

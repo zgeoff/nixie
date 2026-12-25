@@ -2,8 +2,6 @@ import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
-import { runMeter } from '../state/run-meter.ts';
 import { endedAs, renderEndedAs } from './ended-as.ts';
 import { renderLastError } from './render-last-error.ts';
 import { renderStartedEnded } from './render-started-ended.ts';
@@ -91,32 +89,6 @@ const failed = threads.messages.type({
   value: failure,
   formatWords: (shown) =>
     `The task "${shown.name}" failed and did no more work.\n\n${shown.text}${renderLastError(shown.lastError)}`,
-});
-
-const limited = threads.messages.type({
-  pickShownAs,
-  value: z.object({
-    name: z.string(),
-    meter: runMeter,
-    usedTurns: z.int(),
-    limitTurns: z.int().nullable(),
-
-    // Why the run's turn failed as well, in nixie's own words.
-    failure: z.string().nullable(),
-    ownerName: z.string(),
-    lastError: field.outsideText().nullable(),
-  }),
-  formatWords: (shown) =>
-    `${renderLimitNotice(shown, shown.ownerName)}${renderLastError(shown.lastError)}`,
-  formatUserWords: (shown) =>
-    `${renderLimitNotice(shown, null)}${renderLastError(shown.lastError)}`,
-});
-
-// ownerName is the user's name at the start of a sentence.
-const raised = threads.messages.type({
-  isForThread: true,
-  value: z.object({ ownerName: z.string() }),
-  formatWords: (shown) => `${shown.ownerName} raised your limits. Go on with the work.`,
 });
 
 // What the run goes without, each in words of its own. It reads as news, which a turn tells before any
@@ -211,8 +183,6 @@ export const TASK_MESSAGE_TYPES = {
   askEnded,
   report,
   failed,
-  limited,
-  raised,
   toolGone,
   startedReport,
   startedFailed,
