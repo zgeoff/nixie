@@ -489,7 +489,7 @@ const rules = await options.rules.offer(tx.wired, grant); // NEW, in place of re
 //   all of it
 
 // Rules' own worker opens the card, as it does for a rule that nixie suggests
-await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: from a worker, or you
+await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: from that worker alone
 ```
 
 - nixie opens the card by itself, as v1 does. Today the assistant has to ask for it in a second
@@ -509,8 +509,8 @@ which means with no place to send to and no other party to contact.
   whom you marked known, and `server garden` an outside server. `tasks.change` checks the same when
   it changes the tools or the places.
 - A click or a form on a web page needs no place in the list, because a plain link never asks. The
-  yes covers the clicks and forms at the sites in `places`. On any other site they follow your
-  rules.
+  yes covers the clicks and forms at each site that `places` names in full. On any other site they
+  follow your rules.
 - The card says that a tool still asks when it reaches a place that isn't on the list, such as an
   invitation to a guest whom the list leaves out. The assistant reads the same in `rules`, so it can
   name the place with `tasks.change`.
