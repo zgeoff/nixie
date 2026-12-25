@@ -313,8 +313,8 @@ await you.act('notebook.open-private', { noteID });
 ```
 
 - The flag hides a note on the notebook's pages alone. Your cards, activity and a tool's details
-  show its words, and the flag's text tells the assistant that you can still see them in activity
-  and in a tool's details.
+  show its words, and the flag's description tells the assistant that you can still see them in
+  activity and in a tool's details.
 - Turning on "Show private" records nothing. Opening records `notebook.private-opened`, through
   `recordsUse`, so it stays a read.
 - `body` and `previousBody` are whole texts. For a checklist, `openItems` is its text without the
