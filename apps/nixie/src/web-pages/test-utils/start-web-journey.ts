@@ -205,6 +205,13 @@ export async function startWebJourney(
         return result;
       }),
 
+    // Waits until the speech service has said its whole script. A line that is left when a call ends
+    // would answer the next call.
+    waitForScriptEnd: () =>
+      waitFor(() => {
+        invariant(speech.countLeft() === 0, 'the speech service has lines left to say');
+      }),
+
     // Waits until nixie has told the speech service these words as background, and gives the whole text.
     waitForTold: (words: string) =>
       waitFor(() => {

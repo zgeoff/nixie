@@ -172,6 +172,7 @@ test('it opens no link and no page of an earlier call on the next one', async ()
 
   const pageID = /pag_\w+/u.exec(page)?.[0];
 
+  await ctx.waitForScriptEnd();
   await ctx.act('calls.hang-up', { callID: first.callID });
 
   ctx.speech.script(
