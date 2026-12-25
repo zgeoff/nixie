@@ -5,12 +5,11 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
-import { PROGRAM_STAYS_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE } from './constants.ts';
+import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { describeMediaType } from './describe-media-type.ts';
 import { FileFailure } from './file-failure.tsx';
 import { FileOrigins } from './file-origins.tsx';
@@ -19,6 +18,7 @@ import { FullImage } from './full-image.tsx';
 import { isInlineImage } from './is-inline-image.ts';
 import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
+import { useFileOrigins } from './use-file-origins.ts';
 
 export interface FileTileProps {
   readonly file: OutputOf<'files.list'>['files'][number];
@@ -42,7 +42,9 @@ const nameLine = css({ fontWeight: 'semibold' });
 export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const label = file.name ?? 'A file whose record is damaged';
-  const isFromRun = file.madeWith?.type === CODE_RUN_SUBJECT_TYPE;
+  const origins = useFileOrigins(file);
+  const forgetNote = origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
+  const stays = origins.find((origin) => origin.stays !== undefined)?.stays;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
@@ -59,13 +61,9 @@ export function FileTile(props: FileTileProps): ReactNode {
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins file={file} />
+      <FileOrigins origins={origins} />
       {props.isSent ? <span className={pageStyles.muted}>Sent to you</span> : null}
-      {isFromRun ? (
-        <p className={pageStyles.muted}>
-          Forgetting it forgets the whole code run: its output and every file it wrote.
-        </p>
-      ) : null}
+      {forgetNote === undefined ? null : <p className={pageStyles.muted}>{forgetNote}</p>}
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -78,7 +76,7 @@ export function FileTile(props: FileTileProps): ReactNode {
           }}
           question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"
-          stays={isFromRun ? PROGRAM_STAYS_TEXT : null}
+          stays={stays ?? null}
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />
       ) : (

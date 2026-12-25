@@ -386,6 +386,126 @@ test.each([
 });
 
 test.each([
+  {
+    file: 'modules/tasks/src/pick-triggers.ts',
+    source: "const triggers = ['time.at'];\n",
+    data: { name: 'time.at', owner: 'time', namer: 'modules/tasks' },
+  },
+  {
+    file: 'libs/contract/src/read-export.ts',
+    source: "type Export = InputOf<'log.export'>;\n",
+    data: { name: 'log.export', owner: 'log-export', namer: 'libs/contract' },
+  },
+  {
+    file: 'modules/rules/src/describe.ts',
+    source: 'const type = `tasks.task`;\n',
+    data: { name: 'tasks.task', owner: 'tasks', namer: 'modules/rules' },
+  },
+  {
+    file: 'apps/web/src/features/files/files-module.ts',
+    source: "const watch = { eventKindPrefix: 'code.' };\n",
+    data: {
+      name: 'code.',
+      owner: 'code',
+      namer: 'apps/web/src/features/files, as modules/files,',
+    },
+  },
+  {
+    file: 'apps/web/src/system/questions/card.tsx',
+    source: "const press = usePress('rules.change');\n",
+    data: { name: 'rules.change', owner: 'rules', namer: 'the web client outside its features' },
+  },
+])('it refuses $data.name in $file, whose package does not depend on it', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('declared-names', { file: row.file, source: row.source });
+
+  expect(reports).toStrictEqual([{ messageId: 'undeclared', data: row.data }]);
+});
+
+test.each([
+  {
+    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    source: 'const link = <Link to="/notebook/$noteID" />;\n',
+    data: {
+      name: '/notebook/$noteID',
+      owner: 'notebook',
+      namer: 'apps/web/src/features/tasks, as modules/tasks,',
+    },
+  },
+  {
+    file: 'apps/web/src/system/activity/activity-page.tsx',
+    source: "const to = '/tasks';\n",
+    data: { name: '/tasks', owner: 'tasks', namer: 'the web client outside its features' },
+  },
+])('it refuses a link to $data.name in $file, whose module does not own the page', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('declared-names', { file: row.file, source: row.source });
+
+  expect(reports).toStrictEqual([{ messageId: 'route', data: row.data }]);
+});
+
+test.each([
+  {
+    what: "a package's own name",
+    file: 'modules/tasks/src/constants.ts',
+    source: "export const TASK = 'tasks.task';\n",
+  },
+  {
+    what: 'a name of a package that it depends on',
+    file: 'modules/reminders/src/constants.ts',
+    source: "export const SET = 'timers.set';\n",
+  },
+  {
+    what: "a core package's name on a feature's page",
+    file: 'apps/web/src/features/memory/memory-module.tsx',
+    source: "const type = 'files.file';\n",
+  },
+  {
+    what: "a link to the feature's own page",
+    file: 'apps/web/src/features/notebook/note-page.tsx',
+    source: "const to = '/notebook/$noteID';\n",
+  },
+  {
+    what: "a link to the shell's page and to the home page",
+    file: 'apps/web/src/features/tasks/tasks-page.tsx',
+    source: "const links = ['/activity', '/'];\n",
+  },
+  {
+    what: 'a path outside the web client that a page also has',
+    file: 'libs/contract/src/client/open-file.ts',
+    source: "const path = '/files';\n",
+  },
+  {
+    what: "a core package's name in the web client",
+    file: 'apps/web/src/system/live/constants.ts',
+    source: "export const ERASED = 'events.erased';\n",
+  },
+  {
+    what: 'an example in a sentence',
+    file: 'modules/rules/src/schema.ts',
+    source: "const text = 'An effect, such as notebook.write.';\n",
+  },
+  {
+    what: 'text that no package declares',
+    file: 'modules/rules/src/open.ts',
+    source: "const file = 'tasks.json';\n",
+  },
+  {
+    what: "another feature's name in a test",
+    file: 'modules/rules/src/open.test.ts',
+    source: "const type = 'tasks.task';\n",
+  },
+])('it accepts $what', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('declared-names', { file: row.file, source: row.source });
+
+  expect(reports).toStrictEqual([]);
+});
+
+test.each([
   { what: 'a let', source: 'let tasks = null;\n\nexport const read = () => tasks;\n' },
   {
     what: 'an assignment to a property',

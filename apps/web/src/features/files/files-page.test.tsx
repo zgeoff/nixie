@@ -8,6 +8,7 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { codeModule } from '../code/code-module.ts';
 import { filesModule } from './files-module.tsx';
 import { FilesPage } from './files-page.tsx';
 import type { FileKind } from './types.ts';
@@ -27,7 +28,7 @@ function setupTest() {
     Promise.resolve({ kind: 'missing' }),
   );
 
-  const gardenModule: WebModule = {
+  const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
   };
@@ -54,7 +55,7 @@ function setupTest() {
     renderPage: (kind?: FileKind) =>
       renderWithRouter(<FilesPage kind={kind} onKind={onKind} />, {
         nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } },
-        modules: [gardenModule, filesModule],
+        modules: [gardenModule, filesModule, codeModule],
       }),
   };
 }

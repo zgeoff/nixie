@@ -392,6 +392,12 @@
       "rules": { "nixie/no-lib-state": "error" }
     },
     {
+      // A distribution wires every package, so it may name everything, and so may what drives a whole
+      // nixie from outside: the import in migration/ and the verify CLI. The web client wires nothing.
+      "files": ["modules/**", "libs/**", "adapters/**", "guests/**", "apps/web/src/**"],
+      "rules": { "nixie/declared-names": "error" }
+    },
+    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
       "rules": { "no-console": "error" }

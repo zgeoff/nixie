@@ -20,12 +20,6 @@ test('it reads the facts of each file a message holds again when nixie erases an
   expect(watched.map((name) => buildOperationKey(name))).toContainEqual([scope, operation]);
 });
 
-test('it reads the list again when nixie sends you a file', () => {
-  expect(collectWatchedOperations(filesModule.watches ?? [], 'code.file-sent')).toContain(
-    'files.list',
-  );
-});
-
 test('it takes the filter from the address, and keeps each choice there', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'files.list': { files: [], next: null } });

@@ -10,7 +10,7 @@ import type { ImagesSearch } from './types.ts';
 
 // The page of the images that the assistant drew or brought in. An image goes with the photo or the
 // file it came from, so each erase reads the images again.
-export const imagesModule: WebModule = {
+export const imagesModule: WebModule<'images'> = {
   name: 'images',
   nav: [{ label: 'Images', to: '/images' }],
   needs: ['images.list', 'images.read'],

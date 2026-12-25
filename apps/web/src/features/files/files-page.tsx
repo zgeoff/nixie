@@ -6,6 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
@@ -43,13 +44,14 @@ const grid = css({
 // Every file nixie keeps, the last saved first, or only the images or the rest.
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
+  const modules = useWebModules();
   const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
   const kind = props.kind;
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages', kind ?? 'all'],
     queryFn: (context) =>
-      readFilesPage(nixie, {
+      readFilesPage(nixie, modules, {
         limit: pageSize,
         ...(kind === undefined ? {} : { kind }),
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
