@@ -4,6 +4,7 @@ import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
+import type { Log } from '@heynixie/logger';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -31,7 +32,15 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
   const stack = new AsyncDisposableStack();
 
   try {
-    const io = { clock: plan.clock, ids: systemIDs, log: throwHookFailure };
+    const logged: string[] = [];
+
+    const log: Log = (event, fields) => {
+      logged.push(JSON.stringify([event, fields]));
+
+      throwHookFailure(event, fields);
+    };
+
+    const io = { clock: plan.clock, ids: systemIDs, log };
 
     const desktop = await createFakeDesktop();
 
@@ -89,6 +98,9 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
       nixie,
       desktop,
       scripted,
+
+      // Each line that nixie logged.
+      logged,
 
       // The assistant in the conversation.
       assistant: nixie.host.capability(

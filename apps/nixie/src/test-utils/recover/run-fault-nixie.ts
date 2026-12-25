@@ -27,8 +27,9 @@ const {
   // the image that a local build of the computer made, which has no digest that a setting could name
   NIXIE_TEST_COMPUTER_IMAGE: computerImage,
 
-  // the port of this host that stands in for the one made-up site
+  // the ports of this host that stand in for the one made-up site, over http and https
   NIXIE_TEST_SITE_PORT: sitePort,
+  NIXIE_TEST_SITE_SECURE_PORT: siteSecurePort,
   ...env
 } = process.env;
 
@@ -115,7 +116,11 @@ process.exitCode = await runNixieCommand({
               runtime:
                 sitePort === undefined
                   ? computer
-                  : buildSwitchedSite(computer, { host: SITE_HOST, port: Number(sitePort) }),
+                  : buildSwitchedSite(computer, {
+                      host: SITE_HOST,
+                      port: Number(sitePort),
+                      securePort: Number(siteSecurePort),
+                    }),
               ref: computerImage ?? images.computer.ref,
             },
           }),
