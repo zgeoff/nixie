@@ -2919,10 +2919,13 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst?: boolean;
             } | null
           >
         >;
+        readonly contextWindows?: {
+          readonly conversation?: number | null;
+          readonly task?: number | null;
+        };
       };
       readonly output: null;
       readonly refusal:
@@ -2970,6 +2973,16 @@ declare module '@heynixie/contract' {
             readonly name: string;
             readonly asks: string;
           };
+    };
+
+    // Reads whether the key of the model that the conversation runs on ends soon.
+    // effects: models.context
+    readonly 'models.context': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly warning: string | null;
+      };
+      readonly refusal: never;
     };
 
     // Disconnects a model provider. What runs on it waits until you connect it again or choose another model.
@@ -3026,8 +3039,25 @@ declare module '@heynixie/contract' {
             readonly prices: {
               readonly input: number;
               readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly longPrompt?: {
+                readonly input: number;
+                readonly output: number;
+                readonly cachedInput?: number;
+                readonly cacheWrite?: number;
+                readonly cacheWrite1h?: number;
+                readonly overTokens: number;
+              };
             } | null;
             readonly canPinUpstream: boolean;
+            readonly pictures?: {
+              readonly count: number;
+              readonly bytes: number;
+            } | null;
+            readonly canLoadTools: boolean;
+            readonly isYours: boolean;
           }[];
         }[];
         readonly conversation: {
@@ -3072,11 +3102,18 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst: boolean;
               readonly waiting: string | null;
             }
           >
         >;
+        readonly contextWindows: {
+          readonly conversation: number | null;
+          readonly task: number | null;
+        };
+        readonly copies: {
+          readonly isOn: boolean;
+          readonly untilMs: number | null;
+        } | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;
@@ -3127,6 +3164,54 @@ declare module '@heynixie/contract' {
         readonly endsAtMs: number;
       } | null;
       readonly refusal: never;
+    };
+
+    // Adds a model that a provider's list lacks. With null it takes one that you added away.
+    // effects: models.set-model
+    readonly 'models.set-model': {
+      readonly input: {
+        readonly provider: string;
+        readonly id: string;
+        readonly model: {
+          readonly contextWindow: number;
+          readonly efforts: readonly ('low' | 'medium' | 'high' | 'xhigh' | 'max')[];
+          readonly prices?: {
+            readonly input: number;
+            readonly output: number;
+            readonly cachedInput?: number;
+            readonly cacheWrite?: number;
+            readonly cacheWrite1h?: number;
+            readonly longPrompt?: {
+              readonly input: number;
+              readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly overTokens: number;
+            };
+          };
+          readonly pictures?: {
+            readonly count: number;
+            readonly bytes: number;
+          } | null;
+          readonly canLoadTools?: boolean;
+        } | null;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-provider';
+            readonly provider: string;
+          }
+        | {
+            readonly kind: 'is-listed';
+            readonly name: string;
+            readonly model: string;
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly model: string;
+          };
     };
 
     // Finds notes in your notebook, 20 a page, best first, and returns each with its ID, title, tags, version and the text around the best match. It ranks notes by their words and their meaning. Use it to find a note before you read or edit it, and before you write one that may exist. To list notes without a search, use notebook_list. A note written or edited a few seconds ago matches by its words only, until isMeaningPartial turns false. When next is not null, more notes are left.

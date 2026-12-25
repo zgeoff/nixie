@@ -875,6 +875,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_edit_checklist',
