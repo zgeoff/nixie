@@ -208,6 +208,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadID: CONVERSATION_THREAD_ID,
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
+    readSkill: skilling.readFolder,
   });
 
   const execute = createExecuteSurface({

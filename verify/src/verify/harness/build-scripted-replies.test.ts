@@ -370,7 +370,9 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', file: 'fle_b2' }],
+        skills: ['charts'],
         send: true,
+        caption: 'The rows',
       },
     },
     { nowMs: () => 0 },
@@ -392,10 +394,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', fileID: 'fle_b2' }],
+        skills: ['charts'],
       },
     },
     { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
-    { name: 'files_send', input: { fileID: 'fle_a1' } },
+    { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
     'Here is the chart.',
   ]);
 });

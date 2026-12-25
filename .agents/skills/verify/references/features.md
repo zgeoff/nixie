@@ -29,4 +29,4 @@
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
-- [files](feature-files.md): Open a file that a code run made, and forget it
+- [files](feature-files.md): Find, open, save and forget the files nixie keeps

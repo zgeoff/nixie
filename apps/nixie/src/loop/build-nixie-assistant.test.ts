@@ -202,8 +202,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.kind === 'done' && read.value.kind === 'skill' ? read.value.text : null;
     },
-    writeSkill: (text: string) =>
-      readYou().act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
+    writeSkill: (text: string, ...more: readonly { path: string; text: string }[]) =>
+      readYou().act('skills.write', {
+        name: 'garden',
+        files: [{ path: 'SKILL.md', text }, ...more],
+      }),
+    switchSkillOff: async () => {
+      const switched = await readYou().act('skills.switch', { name: 'garden', isOn: false });
+
+      invariant(switched.kind === 'done', `the switch ended ${switched.kind}`);
+    },
     post: async (text: string) => {
       const posted = await readYou().act('conversation.post', { text });
 
@@ -240,6 +248,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         language: 'bash',
         program: 'cat in.txt',
         files: [{ path: 'in.txt', fileID }],
+      }),
+    catSkillFile: (threadID: string, path: string) =>
+      coder(threadID).act('code.run', {
+        language: 'bash',
+        program: `cat ${path}`,
+        skills: ['garden'],
       }),
     sendCodeFile: (
       threadID: string,
@@ -1508,6 +1522,54 @@ test('it shows the model a time field as ISO text read in your zone', async () =
   expect(snooze?.inputSchema).toStrictEqual(
     expect.objectContaining({ properties: expect.objectContaining({ until }) }),
   );
+});
+
+test("it gives the conversation's code each file of a skill that it names, under /skills/", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+    { path: 'references/beds.md', text: 'The beans stand in the north bed.' },
+  );
+
+  const printed = await ctx.catSkillFile('conversation', '/skills/garden/references/beds.md');
+
+  expect(printed).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'The beans stand in the north bed.' } },
+  });
+});
+
+test("it refuses a task's code a skill that is not on the task's list", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  const refused = await ctx.catSkillFile('tasks/gardenrun1', '/skills/garden/SKILL.md');
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { message: 'No skill garden is on your skill list.' },
+  });
+});
+
+test("it refuses the conversation's code a skill that you switched off", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeSkill(
+    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+  );
+
+  await ctx.switchSkillOff();
+
+  const refused = await ctx.catSkillFile('conversation', '/skills/garden/SKILL.md');
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { message: 'No skill garden is on your skill list.' },
+  });
 });
 
 test("it refuses the conversation's code a file that a task's code wrote", async () => {
