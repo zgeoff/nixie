@@ -2,11 +2,14 @@ import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
   buildNotebookModule,
+  callsModule,
   codeModule,
   computerModule,
   conversationModule,
   devicesModule,
   filesModule,
+  healthModule,
+  imagesModule,
   instructionsModule,
   memoryModule,
   modelsModule,
@@ -23,25 +26,40 @@ import {
   webPagesModule,
 } from '@heynixie/web/modules';
 
-// The list of tasks shows when each wait comes next, and only the feature that keeps that time says
-// when it moves. Neither feature knows the other, so the distribution joins them here.
+const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
+
+// The pages of tasks show when each wait comes next and which times went by, and only the feature that
+// keeps a time says so. Neither feature knows the other, so the distribution joins them here.
 const taskWaits: WebModule<string> = {
   name: 'task-waits',
   watches: [
-    { eventKindPrefix: 'time.', operations: ['tasks.list'] },
-    { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
+    { eventKindPrefix: 'time.', operations: WAIT_READS },
+
+    // a time that came late or was skipped has no event but the end of its timer
+    { eventKindPrefix: 'timers.fired', operations: WAIT_READS },
+    { eventKindPrefix: 'conversation.quiet-', operations: WAIT_READS },
+
+    // a wait on a screen names it, until you remove the screen
+    { eventKindPrefix: 'screens.removed', operations: WAIT_READS },
   ],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
   conversationModule,
+  callsModule,
   devicesModule,
   filesModule,
   codeModule,
+  imagesModule,
   buildNotebookModule({
     linkedRecords: [
-      { type: 'memory.item', words: 'a memory', to: '/memory' },
+      {
+        type: 'memory.item',
+        words: 'a memory',
+        to: '/memory',
+        buildSearch: (id) => ({ item: id }),
+      },
       { type: 'moments.moment', words: 'a moment' },
     ],
   }),
@@ -61,5 +79,6 @@ export const webModules: readonly WebModule<string>[] = [
   notificationsModule,
   webPagesModule,
   vaultModule,
+  healthModule,
   backupsModule,
 ];

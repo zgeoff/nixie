@@ -41,6 +41,12 @@ refuses, throws or returns something its output doesn't allow, the kernel rolls 
 drops its send and records how the action ended. A worker therefore never sends for an action whose
 writes were lost.
 
+When an action has a key and a `prepare`, its start and its first ruling commit together before
+`prepare` begins. When the user approves an action that has a `prepare`, the ruling on the approval
+commits with the claim. So activity shows the rule even when a stop or a crash cuts `prepare` off.
+When a forget during the action erases what a ruling copied, the kernel logs the ruling with no
+reason and no places, because they would put the forgotten words back in the log.
+
 Keep an operation's `impact` cheap, because the kernel reads it at every check of an action. The
 [agent design](../design/core/agent.md#words) has the measured cost of recording one action. The
 first start of a release that changes the actions table also reads every action again, once, which
@@ -101,9 +107,9 @@ An operation whose impact says that it changes nothing may append only the kinds
 names in `recordsUse`. The rules let reads through on that word, so any other event fails the action
 and takes back what it wrote.
 
-Such a read can also call another feature's port, such as one that charges a paid search to the
-user's budget. The port names the kinds that it may append on a read's behalf, so neither feature
-has to know the other's events.
+Such a read can also call another feature's port, such as one that records what a paid search costs.
+The port names the kinds that it may append on a read's behalf, so neither feature has to know the
+other's events.
 
 ## Hidden operations
 

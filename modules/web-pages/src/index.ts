@@ -1,7 +1,7 @@
 export { createWebPages } from './create-web-pages.ts';
 
 export type {
-  SearchAllowance,
+  PaidPort,
   SearchInput,
   SearchProvider,
   SearchReach,

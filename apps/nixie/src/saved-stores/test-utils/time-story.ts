@@ -51,7 +51,12 @@ async function writeWaitingTask(
   name: string,
   when: Readonly<Record<string, JsonValue>>,
 ): Promise<string> {
-  const created = await nixie.act('tasks.create', { name, brief: 'Say how it went.', when });
+  const created = await nixie.act('tasks.create', {
+    name,
+    brief: 'Say how it went.',
+    when,
+    actions: [],
+  });
 
   return createdTask.parse(created).taskID;
 }

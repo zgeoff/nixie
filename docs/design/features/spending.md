@@ -165,7 +165,7 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   page shows less than the service billed.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
-- A call charges each minute before the minute starts.
+- A call charges each minute as the minute starts.
 - A total that holds an unknown price reads "at least".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can charge under the wrong name.
@@ -225,8 +225,8 @@ may then be too low.
 ## What comes across from v1
 
 Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
-gives one line to each v1 budget that it drops, for a paid tool or for all model spending, and says
-that a cap belongs at the provider.
+gives one line to each v1 budget that it drops, for a paid tool or for all model spending, and to
+v1's limit on searches in a day. It says that a cap belongs at the provider.
 
 ## When something arrives in the middle
 

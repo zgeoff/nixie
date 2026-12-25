@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import type { QuestionField } from './types.ts';
+
+export interface CardFieldListProps {
+  readonly fields: readonly QuestionField[];
+  readonly renderField: (field: QuestionField) => ReactNode;
+}
+
+const fieldList = css({
+  backgroundColor: 'surface',
+  borderRadius: 'md',
+  display: 'grid',
+  fontSize: 'sm',
+  gap: '2',
+  padding: '3',
+  '& > div': {
+    display: 'grid',
+    gridTemplateColumns: 'clamp(6rem, 28%, 8rem) minmax(0, 1fr)',
+    gap: '2',
+  },
+  '& dt': { color: 'textMuted', fontWeight: 'medium' },
+  '& dd': { gridColumn: '2', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
+});
+
+// The lines of a card, each with its label.
+export function CardFieldList(props: CardFieldListProps): ReactNode {
+  return props.fields.length === 0 ? null : (
+    <dl className={fieldList}>
+      {props.fields.map((field, index) => (
+        <div key={index}>
+          <dt>{field.label}</dt>
+          <dd>{props.renderField(field)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

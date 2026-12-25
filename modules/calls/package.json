@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/calls",
+  "version": "0.0.0",
+  "private": true,
+  "description": "calls: the user talks with the assistant out loud from a browser, the assistant can ring, and a summary follows",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/settings": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

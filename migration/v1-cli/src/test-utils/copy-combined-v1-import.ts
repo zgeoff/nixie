@@ -3,10 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { TestAuthenticator } from '@heynixie/devices/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
+import { buildV1DoNotDisturbSQL } from '@heynixie/v1-calls/test-utils';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
+import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
+import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
@@ -24,7 +28,7 @@ import {
 } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
-import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
@@ -44,6 +48,7 @@ interface CombinedV1Fixture {
   readonly startsAtMs: number;
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
+  readonly hopLimit: number;
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
   readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
@@ -66,6 +71,9 @@ interface CombinedV1Fixture {
     readonly sentTo: string | null;
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+
+  // a photo that the newest revision of the widget draws
+  readonly image: V1ImageRow;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -253,7 +261,12 @@ async function writeCombinedImport(
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
-    extraRecords: [...reminders.records, ...screens.records, ...vault.records],
+    extraRecords: [
+      ...reminders.records,
+      ...screens.records,
+      ...vault.records,
+      buildV1Record({ sequence: fixture.image.sequence - 1, kind: 'tool_called' }),
+    ],
     extraKeys: [...screens.keys, ...vault.keys],
     extraSealedRecords: [
       {
@@ -267,6 +280,16 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      {
+        record: buildV1Record({
+          sequence: fixture.image.sequence,
+          kind: 'tool_result',
+          parent: fixture.image.sequence - 1,
+        }),
+        keyID: 'c0de0000-0000-4000-8000-000000000003',
+        content: '{"result":{}}',
+        attachments: [await encodeTestPicture({ width: 8, height: 8 }, 'png')],
+      },
     ],
     extraSQL: [
       ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
@@ -275,7 +298,10 @@ async function writeCombinedImport(
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
       ...meterFiles.sql,
+      ...buildV1ImageSQL([fixture.image]),
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1DoNotDisturbSQL(1),
+      ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
       ...screens.sql,
@@ -290,7 +316,16 @@ async function writeCombinedImport(
 
   writeFileSync(
     v1ConfigFile,
-    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      `      default: ${limits}`,
+      'tasks:',
+      '  messaging:',
+      `    hopLimit: ${fixture.hopLimit}`,
+      '',
+    ].join('\n'),
   );
 
   // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
@@ -336,11 +371,12 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
     startsAtMs,
     ownerZone: 'Australia/Sydney',
     limits: { turns: 40, dollars: 2 },
+    hopLimit: 8,
     rules: [
       { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
       { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },
       { id: 'ask-schedules', outcome: 'ask', effects: ['schedule'] },
-      { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+      { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
       { id: 'reads', outcome: 'allow', effects: ['read'] },
       { id: 'no-health', outcome: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
       {
@@ -351,6 +387,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       },
     ],
     budgets: [
+      { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
       { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
@@ -412,6 +449,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
               name: 'Tide board',
               description: 'The next high tide.',
               packages: ['leaflet@1.9.4'],
+
+              // the photo, and one that v1 holds no more
+              images: ['img_heron1', 'img_eel1'],
             },
             files: { 'index.html': '<p>High tide</p>' },
           },
@@ -421,6 +461,16 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: { level: 2 } },
       device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
       added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
+    },
+    image: {
+      imageID: 'img_heron1',
+      uuid: 'd0de0000-0000-4000-8000-000000000001',
+      sequence: 231,
+      source: 'photo',
+
+      // the message that v1 still holds
+      sourceSequence: 2,
+      size: '8x8',
     },
   };
 }

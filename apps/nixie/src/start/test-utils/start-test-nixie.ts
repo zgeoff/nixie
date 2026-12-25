@@ -13,9 +13,9 @@ import { buildNixie } from '../build-nixie.ts';
 import { makeNixieReach } from '../make-nixie-reach.ts';
 import { openPublicNetwork } from '../open-nixie-host.ts';
 import type { OpenedHost } from '../open-nixie-host.ts';
-import { startWiredHost } from '../start-nixie-host.ts';
 import type { NixieStartConfig, NixieStartDeps } from '../start-nixie-host.ts';
 import type { Actors, NixieParts, UntypedFeature } from '../types.ts';
+import { startInlineNixie } from './start-inline-nixie.ts';
 
 type Rows = Readonly<Record<string, readonly string[]>>;
 
@@ -53,16 +53,26 @@ export interface TestNixiePlan {
 
   // The way out in place of the real network.
   readonly network?: Network;
+
+  // Hears the nixie that starts, for a test that reads its installed features.
+  readonly onBuilt?: (nixie: Nixie) => void;
 }
 
-// Starts the standard distribution as nixie start does, with what the test adds to its plan.
+// Starts the standard distribution as nixie start does, with what the test adds to its plan and its
+// queries on the test's own thread.
 // Nothing here registers a cleanup: the caller stops the host.
 export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
   const network = plan.network;
 
-  return startWiredHost(plan.config, plan.deps, {
+  return startInlineNixie(plan.config, plan.deps, {
     openNetwork: network === undefined ? openPublicNetwork : () => network,
-    buildNixie: (actors, parts) => buildTestNixie(actors, parts, plan.add, plan.surfaces),
+    buildNixie: (actors, parts) => {
+      const nixie = buildTestNixie(actors, parts, plan.add, plan.surfaces);
+
+      plan.onBuilt?.(nixie);
+
+      return nixie;
+    },
   });
 }
 

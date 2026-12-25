@@ -129,6 +129,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',
@@ -138,6 +139,12 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       ],
       impact: { destinations: 'none' },
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-images',
+      ruling: 'allow',
+      effects: ['images.draw', 'images.forget'],
+      note: 'Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does.',
     },
     {
       name: 'allow-skills',
@@ -195,6 +202,13 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       effects: ['computer.fetch', 'computer.send'],
       impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
       note: "Sending a page's challenge to the solver that you set never asks.",
+    },
+    {
+      name: 'allow-calls',
+      ruling: 'allow',
+      effects: ['calls.ring', 'calls.brief'],
+      impact: { destinations: 'none' },
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
     },
     {
       name: 'allow-screens',

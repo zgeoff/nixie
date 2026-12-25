@@ -111,7 +111,9 @@ export function skills(options: SkillsOptions) {
 ```ts
 // The distribution
 const readListed = async (wired: WiredRead, threadID: string) =>
-  threadID === CONVERSATION_THREAD_ID ? 'all' : tasked.readTaskSkills(wired, threadID); // NEW, tasks'
+  threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
+    ? 'all'
+    : tasked.readTaskSkills(wired, threadID);
 
 const skilling = skills({
   isOwner, // what anyone else writes is the assistant's
@@ -130,11 +132,11 @@ agent.create({
 // wired is for the list of the thread. The agent asks a context source after the read that listed
 // the sources has ended, so each ask takes a read of its own
 host.readPorts((wired) => skilling.catalog(wired, query, signal));
-createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
+createTasks({ pickSkills: skilling.pickNamed, … });
 code({ readSkill: skilling.readFolder, … });
 
 // Who may call what
-'skills.read': ['you', 'conversation', 'tasks'],
+'skills.read': ['you', 'conversation', 'tasks', 'calls'],
 'skills.write': ['you', 'conversation'], // a task only reads
 'skills.edit': ['you', 'conversation'],
 'skills.retire': ['you', 'conversation'],
@@ -172,11 +174,12 @@ readonly readListed: WiredReadPort<[threadID: string], 'all' | readonly string[]
 readonly included: readonly { name: string; files: Readonly<Record<string, string>> }[];
 ```
 
-`'all'` is every skill in force that is on. A list is those names alone. A task that names no skills
-has an empty list. `null`, for a thread of any other feature, is none. `readFolder` and every
-operation with a name ask this one port. The catalog and the gate ask it too, each through the reads
-that the app hands them. An operation finds its thread with `findAskingThread(tx.action.cause)`.
-When you ask yourself, there is no thread, and you have every skill in force.
+`'all'`, for the conversation and for a call, is every skill in force that is on. A list is those
+names alone. A task that names no skills has an empty list. `null`, for a thread of any other
+feature, is none. `readFolder` and every operation with a name ask this one port. The catalog and
+the gate ask it too, each through the reads that the app hands them. An operation finds its thread
+with `findAskingThread(tx.action.cause)`. When you ask yourself, there is no thread, and you have
+every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows.
 - The list of a task holds names, so it follows a skill that the assistant changes while the task
@@ -362,12 +365,7 @@ like this:
   `skills.write` beside an edit or a retirement that a rule allows, and the rule then allows a plain
   write too. It names `skills.restore` beside a retirement, because v1's rule on one covers bringing
   a skill back.
-
-The steps left:
-
-1. Give a task the skills it names, once tasks has `readTaskSkills` and calls `pickNamed`. Until
-   then a task has none. The import then brings a task's own list, and turns `devices:widgets` in it
-   into `screens:widgets`.
+- It brings a task's own list, and turns `devices:widgets` in it into `screens:widgets`.
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 

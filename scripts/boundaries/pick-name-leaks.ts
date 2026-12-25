@@ -1,10 +1,10 @@
 import type { NameLeaksConfig } from '@zgeoff/chex/config';
 import type { WorkspacePackage } from './types.ts';
 
-// The core packages use some feature names as plain words: a refusal's code, a projection fed in
-// memory, a field that holds a time, the type of a health check, which any package can give, the places
-// an action reaches. A feature's name in any other identifier is still a leak.
-const plainWords = ['code', 'health', 'memory', 'places', 'time'];
+// The core packages use some feature names as plain words: a refusal's code, a projection in memory, a
+// field that holds a time, the type of a health check, the calls that a model makes, the places an
+// action reaches. A feature's name in any other identifier is still a leak.
+const plainWords = ['calls', 'code', 'health', 'memory', 'places', 'time'];
 
 const ignoredIdentifiers = [
   'codePointAt',
@@ -78,6 +78,16 @@ const exceptions = [
     names: ['files'],
     reason:
       'the web server takes uploads and serves bytes at /rpc/files/, round the two operations that decide on them',
+  },
+  {
+    where: 'modules/http-surface/src',
+    names: ['images'],
+    reason: "a page's policy lists the sites that its pictures load from",
+  },
+  {
+    where: 'modules/sandboxes/src',
+    names: ['images'],
+    reason: 'a sandbox starts from a container image',
   },
   {
     where: 'modules/devices/src',

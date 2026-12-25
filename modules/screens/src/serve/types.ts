@@ -42,6 +42,7 @@ export type TicketTarget =
 
       // the file that it was copied from
       readonly originalID: string;
+      readonly isPhoto: boolean;
     };
 
 // What one address below /rpc/pages/screens/ opens, and for whose browser.

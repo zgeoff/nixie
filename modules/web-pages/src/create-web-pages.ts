@@ -3,7 +3,12 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, SealedSecret, WiredRead } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
-import { DEFAULT_WEB_SETTINGS, PAGE_SUBJECT_TYPE, WEB_KINDS } from './constants.ts';
+import {
+  DEFAULT_WEB_SETTINGS,
+  PAGE_SHORT_ID_PREFIX,
+  PAGE_SUBJECT_TYPE,
+  WEB_KINDS,
+} from './constants.ts';
 import { buildFetchPage } from './fetch/build-fetch-page.ts';
 import { createSitePauses } from './fetch/create-site-pauses.ts';
 import { buildConnect } from './key/build-connect.ts';
@@ -17,7 +22,6 @@ import { WEB_MIGRATIONS } from './schema/web-migrations.ts';
 import { buildSearch } from './search/build-search.ts';
 import { buildPagesProjection } from './state/build-pages-projection.ts';
 import { LINKS_PROJECTION } from './state/links-projection.ts';
-import { SEARCH_DAYS_PROJECTION } from './state/search-days-projection.ts';
 import type { LinkedSource, PageForProgram, WebOptions, WebTables } from './types.ts';
 
 interface KeyTx {
@@ -45,11 +49,8 @@ export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag', forget: 'plain' },
+      page: { shortIDPrefix: PAGE_SHORT_ID_PREFIX, forget: 'plain' },
       links: { shortIDPrefix: 'lnk', forget: 'plain' },
-
-      // It holds no words, and a forgotten one would give the day a search more.
-      search: { shortIDPrefix: 'sch', forget: 'never' },
     },
     migrations: WEB_MIGRATIONS,
     uses: {
@@ -79,7 +80,7 @@ export function createWebPages(options: WebOptions) {
     about: 'search the web and read its pages.',
     operations: {
       'web.fetch': kit.operation(buildFetchPage(fetchDeps)),
-      'web.search': kit.operation(buildSearch({ ...options, settings, readKey })),
+      'web.search': kit.operation(buildSearch({ ...options, readKey })),
       'web.connection': kit.operation(buildReadConnection(keys, options.search)),
       'web.connect': kit.operation(buildConnect(keys, options.search)),
       'web.disconnect': kit.operation(buildDisconnect(keys, options.search)),
@@ -87,7 +88,6 @@ export function createWebPages(options: WebOptions) {
     projections: [
       kit.projection(buildPagesProjection(pauses.clear)),
       kit.projection(LINKS_PROJECTION),
-      kit.projection(SEARCH_DAYS_PROJECTION),
     ],
   });
 

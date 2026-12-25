@@ -2,7 +2,7 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
-  "description": "tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do",
+  "description": "tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its waits and what it may do",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -18,6 +18,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/events": "workspace:*",
     "@heynixie/storage": "workspace:*"
   }
 }

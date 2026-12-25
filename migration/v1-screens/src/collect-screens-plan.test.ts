@@ -126,23 +126,47 @@ test('it counts the bytes of a revision that came in empty as left out', () => {
   }).toStrictEqual({ contents: ['blob-1'], blobs: 2 });
 });
 
-test('it takes the pictures out of a widget and says how many it drew', () => {
+test('it gives a widget its own copy of each picture that came in, and names each one that v1 no longer holds', () => {
   const body = {
     manifest: { name: 'Tide board', images: ['pic-1', 'pic-2'] },
     manifestBlobID: 'settings-1',
     files: [],
   };
 
+  const lineage = [
+    { type: 'images.image', id: 'image-1' },
+    { type: 'conversation.message', id: 'message-1' },
+  ];
+
+  const held = { lineage, fileID: 'file-1', bytes: new Uint8Array([7]), hasPhoto: true };
+
   const plan = collectScreensPlan(
-    buildMockPlanInputs({ widget: { revisions: [buildMockOpenedRevision({ body })] } }),
+    buildMockPlanInputs({
+      widget: { revisions: [buildMockOpenedRevision({ body })] },
+      pictures: new Map([['pic-1', held]]),
+    }),
   );
 
+  const [widget] = plan.data.widgets;
+
   expect({
-    manifest: plan.data.widgets[0]?.revisions[0]?.body?.manifest,
+    images: widget?.revisions[0]?.body?.images,
+    contents: widget?.contents,
+    blobs: plan.imported.get('project_blobs'),
     leftOut: plan.leftOut,
   }).toStrictEqual({
-    manifest: {},
-    leftOut: [{ what: 'the widget tide', detail: expect.stringContaining("2 of v1's pictures") }],
+    images: [
+      {
+        earlierID: 'pic-1',
+        originalID: 'file-1',
+        lineage,
+        fileID: 'pic-1 in tide',
+        isPhoto: true,
+      },
+    ],
+    contents: new Map([['pic-1 in tide', new Uint8Array([7])]]),
+    blobs: 1,
+    leftOut: [{ what: 'the widget tide', detail: expect.stringContaining('it drew: pic-2.') }],
   });
 });
 

@@ -2,6 +2,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -24,6 +25,8 @@ export interface StoryPart {
   // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
+
+type StorySpeech = ReturnType<typeof createGrokStandIn>;
 
 interface StoryUpload {
   readonly name: string;
@@ -82,6 +85,12 @@ export interface StoryNixie {
   // runWorker does a good one.
   readonly failWorker: (name: string, reason: string) => Promise<void>;
 
+  // Opens the sound of a call as the page of its tab does, with a browser that plays each reply at once.
+  readonly openSound: (callID: string) => void;
+
+  // The speech service, whose sockets say what the story has them say.
+  readonly speech: StorySpeech;
+
   // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
   readonly addRead: (read: StoryRead) => void;
   readonly advance: (durationMs: number) => void;
@@ -90,6 +99,10 @@ export interface StoryNixie {
   // thread, such as threads.conversation-1, sends the requests. The story fails when a request finds
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
+
+  // What the model read last, such as the result of its tool, for a part that needs the ID there. A
+  // model has a short ID for each thing, which no other read gives.
+  readonly readLastSeen: () => string;
 
   // Stops nixie, which cuts a model request still open, and starts it again on the same store.
   readonly restart: () => Promise<void>;

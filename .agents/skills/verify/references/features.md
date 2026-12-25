@@ -23,6 +23,7 @@
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 
@@ -34,18 +35,22 @@
 
 ## Work
 
-- [tasks](feature-tasks.md): Create a task, read its report, and stop it
+- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
+  report
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
-- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
+- [spending](feature-spending.md): Read what paid tools and models cost
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
+- [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
+  not ready
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [computer](feature-computer.md): Watch the assistant's computer, take it over, and hand it back
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
+- [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

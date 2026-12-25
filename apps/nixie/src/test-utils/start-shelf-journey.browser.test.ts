@@ -62,7 +62,7 @@ test('it opens a locked password with the recovery code after every passkey was 
   await found.enrol(hostCode);
   await found.waitForSelector('[role=dialog] input[type=checkbox]');
   await found.view.click('[role=dialog] input[type=checkbox]');
-  await found.clickButton('Add a passkey');
+  await found.clickButton('Remove them and add this one');
   await found.waitForText('This passkey opens no locked secret yet.');
 
   // the lost passkey is over, so nothing but the recovery code opens the lock

@@ -1,5 +1,14 @@
-import type { Files } from '@heynixie/files';
-import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { FileAsker, FileAskerTx, Files } from '@heynixie/files';
+import type {
+  ApplyTx,
+  ReadTx,
+  SubjectID,
+  SubjectRef,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
 import type { VersionsTables } from '@heynixie/versions';
 import type { PageData } from './data/create-page-data.ts';
 import type { ScreensKit } from './define-screens-kit.ts';
@@ -110,10 +119,44 @@ export type ScreensRead = ReadTx<ScreensScope>;
 
 export type ScreensWrite = WriteTx<ScreensScope>;
 
-// The pictures of the images feature, as far as a screen copies them.
+// The write of an action, which says who asked for it.
+export type ScreensApply = ScreensWrite & Pick<ApplyTx<ScreensScope, never>, 'action'>;
+
+// A picture that the library holds the bytes of, until a write keeps it.
+export interface StagedLibraryPicture {
+  readonly kind: 'staged';
+  readonly staged: string;
+  readonly size: { readonly width: number; readonly height: number };
+}
+
+interface KeepOptions {
+  readonly hasPhoto: boolean;
+
+  // what the picture shows, so forgetting one of them takes the picture too
+  readonly copies: readonly SubjectRef[];
+}
+
+// The pictures of the images feature, as far as a screen copies them and a preview joins them.
 export interface PictureLibrary {
-  // Whether the file is a photo of yours, or a copy of one.
-  readonly isPhoto: WiredReadPort<[fileID: string], boolean>;
+  // what the ID of a saved picture names
+  readonly subjectType: `${string}.${string}`;
+
+  // Outside a transaction, as in a prepare.
+  readonly stage: (
+    bytes: Uint8Array,
+    asker?: FileAsker,
+  ) => Promise<StagedLibraryPicture | { readonly kind: 'unreadable'; readonly reason: string }>;
+  readonly save: WiredPort<
+    [staged: StagedLibraryPicture, options: KeepOptions],
+    { readonly imageID: SubjectID<PictureLibrary['subjectType']>; readonly fileID: string }
+  >;
+
+  // Whether the file is a photo of yours, or a copy of one, for whoever asks in the transaction.
+  readonly isPhoto: (tx: FileAskerTx, fileID: string) => Promise<boolean>;
+
+  // The picture of the library that holds the file, and what that picture was imported from. Empty
+  // when none holds it.
+  readonly readLineage: WiredReadPort<[fileID: string], readonly SubjectRef[]>;
 }
 
 export interface ScreensLimits {
@@ -161,8 +204,15 @@ export interface ScreensOptions {
   // The session that sent your last message, or null.
   readonly readLastWriter: (wired: WiredRead) => Promise<string | null>;
 
-  // Null in a nixie without images, where no picture counts as a photo.
+  // The session whose browser carries your live call, or null.
+  readonly readCallSession: (wired: WiredRead) => Promise<string | null>;
+
+  // Null in a nixie without images, where no picture counts as a photo and no preview can be saved there.
   readonly library: PictureLibrary | null;
+
+  // The ID that the assistant reads for a thing, or null. A page's script names a picture by it, and
+  // nothing turns an ID inside a script into a full one.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
   readonly limits: ScreensLimits;
 
   // Null in a nixie that draws no previews, which takes no packages either.

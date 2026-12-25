@@ -36,7 +36,7 @@ const startedTaskSchema = z.strictObject({
 
   // a task that stays open after its report, and the only tools it may use
   ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).min(1).optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);
@@ -93,6 +93,15 @@ const computerStepSchema = z.strictObject({
   control: z.string().min(1).optional(),
 });
 
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
   linkID: z.string().min(1).optional(),
@@ -107,6 +116,14 @@ const promptAppendSchema = z.strictObject({
   part: z.string().min(1).optional(),
   text: z.string().min(1),
   reason: z.string().min(1),
+});
+
+// what the speech service was told in one session of a call
+const speechSessionSchema = z.strictObject({
+  voice: z.string(),
+  tools: z.array(z.string()),
+  told: z.array(z.string()),
+  results: z.array(z.string()),
 });
 
 const reminderTimeSchema = z.strictObject({
@@ -158,6 +175,9 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
 
       // how long the reply waits in real time, which keeps its turn open
       holdSeconds: z.int().min(1).max(300).optional(),
@@ -270,6 +290,10 @@ export const controlRoutes = {
       // step on a page names the control, and the harness adds the IDs that the computer last showed.
       computer: z.array(computerStepSchema).min(1).optional(),
 
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -289,8 +313,24 @@ export const controlRoutes = {
 
       // words that the model proposes to add to the end of one part of a prompt before its reply
       promptAppend: promptAppendSchema.optional(),
+
+      // why the model rings you before its reply, and words that it passes to the last call
+      callRing: z.string().min(1).optional(),
+      callBrief: z.string().min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
   },
   postMessage: {
     path: '/control/post-message',
@@ -313,6 +353,11 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  updateDisk: {
+    path: '/control/update-disk',
+    input: z.strictObject({ state: z.enum(['full', 'real']) }),
+    output: z.strictObject({ state: z.enum(['full', 'real']) }),
   },
   shipBackup: {
     path: '/control/ship-backup',
@@ -342,6 +387,31 @@ export const controlRoutes = {
     path: '/control/update-plan-sign-in',
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+  },
+  speak: {
+    path: '/control/speak',
+    input: z.strictObject({
+      text: z.string().min(1),
+
+      // what the speech model answers, or its own short line when left out
+      reply: z.string().min(1).optional(),
+
+      // a tool that the speech model uses before it answers
+      tool: z.strictObject({ name: z.string().min(1), input: toolInputSchema }).optional(),
+    }),
+    output: z.strictObject({ text: z.string() }),
+  },
+  updateSpeechService: {
+    path: '/control/update-speech-service',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  speechSessions: {
+    path: '/control/speech-sessions',
+    input: z.strictObject({}),
+    output: z.strictObject({
+      sessions: z.array(speechSessionSchema),
+    }),
   },
   modelReceived: {
     path: '/control/model-received',

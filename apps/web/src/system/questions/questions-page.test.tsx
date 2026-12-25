@@ -4,6 +4,7 @@ import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { LiveProvider } from '../live/live-provider.tsx';
+import type { OfferStanding } from '../modules/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
@@ -1312,4 +1313,146 @@ test('it moves a card you put off here to those put off, and back to its part on
     isPutOffShown: rendered.queryByRole('group', { name: 'Put off' }) !== null,
     approves: approveAll.textContent,
   }).toStrictEqual({ cards: 3, isPutOffShown: false, approves: 'Approve all 3 routine' });
+});
+
+test('it reads again how an offer stands when a change comes during the first read', async () => {
+  const ctx = setupTest();
+  const late = Promise.withResolvers<OfferStanding>();
+
+  const readStanding = mock((): Promise<OfferStanding> =>
+    Promise.resolve({ isOffered: false, warning: 'It is blocked.' }),
+  );
+
+  readStanding.mockImplementationOnce(() => late.promise);
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      reason: {
+        kind: 'ruling',
+        reason: {
+          text: '',
+          credits: [],
+          detail: {
+            offers: [
+              { label: 'Mark it known', operation: 'rules.end-mandate', input: { mandate: 'm' } },
+            ],
+          },
+        },
+        sendID: null,
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'garden.', operations: ['kernel.actors'] }],
+          cardOfferCheck: { operation: 'rules.end-mandate', readStanding },
+        },
+      ],
+    },
+  );
+
+  await waitFor(() => {
+    expect(readStanding).toHaveBeenCalledTimes(1);
+  });
+
+  ctx.pushEvent('garden.fenced');
+
+  // the change has started the read over before the first one answers from before the change
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.actors')).toHaveLength(2);
+  });
+
+  late.resolve({ isOffered: true, warning: null });
+
+  const warning = await rendered.findByRole('alert');
+
+  expect(warning).toHaveTextContent('It is blocked.');
+});
+
+test('it keeps an offer that you pressed on the card, turned off, to say why it failed', async () => {
+  const ctx = setupTest();
+  const standing = { isOffered: true, warning: null };
+
+  ctx.stub.updateResult('rules.end-mandate', {
+    kind: 'failed',
+    actionID: 'action-2',
+    reason: 'the disk is full',
+  });
+
+  const gate = ctx.stub.hold('rules.end-mandate');
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      reason: {
+        kind: 'ruling',
+        reason: {
+          text: '',
+          credits: [],
+          detail: {
+            offers: [
+              { label: 'Mark it known', operation: 'rules.end-mandate', input: { mandate: 'm' } },
+            ],
+          },
+        },
+        sendID: null,
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'garden.', operations: ['kernel.actors'] }],
+          cardOfferCheck: {
+            operation: 'rules.end-mandate',
+            readStanding: () => Promise.resolve({ ...standing }),
+          },
+        },
+      ],
+    },
+  );
+
+  await ctx.openCards(rendered);
+
+  const offer = await rendered.findByRole('button', { name: 'Mark it known' });
+
+  await waitFor(() => {
+    expect(offer).toBeEnabled();
+  });
+
+  await ctx.user.click(offer);
+
+  standing.isOffered = false;
+
+  ctx.pushEvent('garden.fenced');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.actors')).toHaveLength(2);
+  });
+
+  const isKept = offer.isConnected;
+
+  gate.resolve();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({ isKept, isOn: offer.matches(':enabled'), text: alert.textContent }).toStrictEqual({
+    isKept: true,
+    isOn: false,
+    text: expect.stringContaining('That did not happen, so this still waits.'),
+  });
 });

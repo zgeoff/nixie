@@ -20,6 +20,7 @@ import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
+import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
 // nixie refuses a setting it doesn't know, so the test build's own never reach it
@@ -27,6 +28,7 @@ const {
   NIXIE_FAULT_POINT: faultPoint,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+  NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
 
   // the image that a local build of the computer made, which has no digest that a setting could name
   NIXIE_TEST_COMPUTER_IMAGE: computerImage,
@@ -79,6 +81,7 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
+  readVolume: makeSwitchedVolumeReader(diskFullPath),
   openNetwork: (settings) => {
     const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
 

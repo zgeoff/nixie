@@ -278,7 +278,7 @@ test('it leaves out a price that the profiles of a model disagree on, and says s
     note: {
       what: 'models.profiles.cheap.prices',
       detail:
-        "v1's profiles of this model don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (pinned): $0.1 in, $0.4 out; dear (pinned): $3 in, $15 out. Set one in the app, because until then no task with a dollar limit runs on it",
+        "v1's profiles of this model don't share one price, and v2 keeps one for a model. For a million tokens, v1 had cheap (pinned): $0.1 in, $0.4 out; dear (pinned): $3 in, $15 out. Set one in the app, because until then nixie can't tell what its answers cost",
     },
   });
 });
@@ -470,7 +470,7 @@ test('it says that a model which the list lacks has no price when v1 had none', 
   expect(conversion.changes[0]?.note).toStrictEqual({
     what: 'models.profiles.daily.prices',
     detail:
-      "v1's config had no price for this model. Set one in the app, because until then no task with a dollar limit runs on it",
+      "v1's config had no price for this model. Set one in the app, because until then nixie can't tell what its answers cost",
   });
 });
 
