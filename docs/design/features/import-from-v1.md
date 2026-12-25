@@ -65,6 +65,8 @@ These are easy to overlook, and today's importers leave most of them out:
   links. The words that it read stay in the history.
 - **The records of exports to Git, and the list of v1's backups.** v2 has no such repository, and
   can't open those backups.
+- **v1's waits for mail and for replies.** No wait can start before you connect the mailbox. Ask for
+  each again once it is connected.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
@@ -178,7 +180,7 @@ doesn't know stays in the history, and the report lists it too.
 | The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                                     | with the vault                                     |
 | The computer's disk                                           | the import keeps the name of v1's sandbox. The computer copies its disk at its first use in v2, when both use the same sandbox host                                 | with the computer                                  |
 | Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                                             | to build                                           |
-| Mail and its wake rules, texts, calls, Google                 | old events of the v2 feature                                                                                                                                        | with their features                                |
+| Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail stay out                                                                                                           | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`                                                                                                                     | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
 | The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                                    | with spending                                      |

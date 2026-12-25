@@ -134,6 +134,7 @@ Everything else stays as in v1. A builder could overlook these:
   isUnread?: true;
   limit?: number; // 1 to 50, 20 when left out
   before?: string; // the next of the page before
+  mailID?: string; // one mail alone, for a page that names it. A sent one for you alone
 } → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread; state? }[]; next: string | null }
   // state, on sent mail alone: 'queued', 'sent', 'failed', or 'unsure' when nobody can tell
 
@@ -380,6 +381,22 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
   A sent mail that didn't go, or that nobody can tell about, says so.
 
 The module also names a mail for other pages, such as the mail "Saturday" on the activity page.
+
+### The import from v1
+
+- Each mail that v1 received or sent comes in with its ID, its short ID, its thread, its words, its
+  time and whether the assistant read it. It wakes nobody. A mail you forgot stays out.
+- The attachments that v1 kept come in as files of their mail, so the assistant can still save one.
+- v1's record of a mail, and v1's records of who it woke, name the mail they copied. So forgetting a
+  mail erases them too.
+- The address and its token stay out, because v1 read them from the deployment's settings. You
+  connect the mailbox on the page, and the poll starts there, so no old mail arrives twice.
+- v1's waits stay out, for a mail or a reply, because no wait can start before you connect the
+  mailbox. The import's report says how many there were. An answer to an imported mail joins its
+  thread, and wakes nobody by itself.
+- The import converts no rule. When you [translate yours](import-from-v1.md#your-rules),
+  `mail.save_attachment` becomes `mail.save-attachment`, and the other mail tools keep their names.
+  An allow on a wake tool has no match, because `threads.wait` waits for more than mail.
 
 ### When something comes in the middle
 
