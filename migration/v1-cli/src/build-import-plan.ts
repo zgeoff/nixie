@@ -13,6 +13,7 @@ import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
+import { v1Mail } from '@heynixie/v1-mail';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
@@ -23,6 +24,7 @@ import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
+import { v1Texts } from '@heynixie/v1-texts';
 import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
@@ -124,6 +126,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           },
         }),
         v1Places(),
+        v1Mail(),
+        v1Texts(),
         v1Google(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),

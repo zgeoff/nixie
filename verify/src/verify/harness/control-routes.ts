@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { standInAccounts } from './constants.ts';
+import { mailControlRoutes } from './mail-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -83,6 +84,7 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
@@ -420,6 +422,24 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },
+  deliverText: {
+    path: '/control/deliver-text',
+    input: z.strictObject({ from: z.string().min(1), body: z.string().min(1) }),
+    output: z.strictObject({ from: z.string(), body: z.string() }),
+  },
+  textProvider: {
+    path: '/control/text-provider',
+    input: z.strictObject({}),
+
+    // what to connect the stand-in's number with, and each text that nixie sent there, oldest first
+    output: z.strictObject({
+      number: z.string(),
+      accountID: z.string(),
+      keyID: z.string(),
+      keySecret: z.string(),
+      sent: z.array(sentTextSchema),
+    }),
+  },
   updateDisk: {
     path: '/control/update-disk',
     input: z.strictObject({ state: z.enum(['full', 'real']) }),
@@ -454,6 +474,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
+  ...mailControlRoutes,
   deliverGmail: {
     path: '/control/deliver-gmail',
     input: z.strictObject({

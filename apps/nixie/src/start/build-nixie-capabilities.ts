@@ -219,6 +219,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The number, its account and its key are yours to give.
+    'texts.connect': ['you'],
+    'texts.disconnect': ['you'],
+    'texts.read-number': ['you'],
+    'texts.send': threads,
+    'texts.list': threads,
+    'texts.read': threads,
+    'texts.forget': threads,
+    'texts.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -334,6 +344,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'web.connection': ['you'],
     'web.connect': ['you'],
     'web.disconnect': ['you'],
+
+    // You alone connect the mailbox, and forget a mail.
+    'mail.list': ['you', ...threads],
+    'mail.read': threads,
+    'mail.save-attachment': threads,
+    'mail.send': threads,
+    'mail.reply': threads,
+    'mail.arrived': threads,
+    'mail.forget': ['you'],
+    'mail.connect': ['you'],
+    'mail.disconnect': ['you'],
+    'mail.read-mailbox': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

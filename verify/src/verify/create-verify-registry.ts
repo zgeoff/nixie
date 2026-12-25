@@ -213,6 +213,24 @@ export function createVerifyRegistry(env: Env): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
     .action({
+      name: 'deliver-text',
+      summary:
+        "Bring a text with the words --body from --from, a phone number or a sender name, to the assistant's number at the stand-in provider. nixie reads it within 20 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverText.input,
+      data: controlRoutes.deliverText.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverText, input),
+    })
+    .command({
+      path: ['texts', 'provider'],
+      summary:
+        'Read what connects the number of the stand-in provider of texts, and each text that nixie sent there',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.textProvider.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.textProvider, {}),
+    })
+    .action({
       name: 'disk',
       summary:
         'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
@@ -270,6 +288,33 @@ export function createVerifyRegistry(env: Env): Wringer {
       input: controlRoutes.updatePlanSignIn.input,
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action({
+      name: 'deliver-mail',
+      summary:
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in for the mail service. With --attachment it carries a file of that name with those words, and with --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds. Only `local` has the stand-in",
+      effect: 'write',
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
+    })
+    .action({
+      name: 'answer-sends',
+      summary:
+        'Say how the stand-in for the mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and never answers, and with lost-in-silence it loses the mail and never answers. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read the address and the token that connect the mailbox of the stand-in for the mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
     })
     .action({
       name: 'connect-google',

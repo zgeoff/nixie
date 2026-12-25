@@ -37,9 +37,11 @@ import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
+import { buildNixieTexts } from './build-nixie-texts.ts';
 import {
   DEFAULT_RATES_URL,
   NOTICE_WAITS,
@@ -52,6 +54,7 @@ import {
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -134,6 +137,7 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const texts = buildNixieTexts(parts.textsSettings ?? pickTextsSettings({}));
 
   const google = buildNixieGoogle(parts, (wired, action, read) =>
     web.tagLinks(wired, action, read),
@@ -141,12 +145,21 @@ export function buildNixieFeatures(
 
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
-  const places = buildNixiePlaces(actors, [google.readOwnPlaces], readIsActing);
+
+  const places = buildNixiePlaces(
+    actors,
+    [texts.readOwnPlaces, google.readOwnPlaces],
+    readIsActing,
+  );
+
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
-    placeLists: places.lists,
+    placeLists: {
+      ...places.lists,
+      '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
+    },
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -244,6 +257,11 @@ export function buildNixieFeatures(
       agent: assistant.agent,
       readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
     }),
+  });
+
+  const mail = buildNixieMail(actors, parts, {
+    isYours: places.lists['@owner'],
+    tagLinks: web.tagLinks,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -360,10 +378,12 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      texts.feature,
       modelChoice.feature,
       spending.feature,
       imaging.feature,
       web.feature,
+      mail.feature,
       google.feature,
       logExport,
       health.feature,

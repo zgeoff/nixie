@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/texts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the assistant's own phone number: the texts it sends, the ones that arrive, and waits for one",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

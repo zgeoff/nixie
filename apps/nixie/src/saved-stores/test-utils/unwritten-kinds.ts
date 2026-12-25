@@ -1,8 +1,5 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_SEND =
-  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story, a push to a browser included, is answered at its first try';
-
 const ENDED_SIGN_IN =
   'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
 
@@ -23,13 +20,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NO_SEND,
-  'kernel.send-held': NO_SEND,
-  'kernel.send-probed': NO_SEND,
-  'kernel.send-restored': NO_SEND,
-  'kernel.send-retry-scheduled': NO_SEND,
-  'kernel.send-unknown': NO_SEND,
-  'kernel.send-working': NO_SEND,
+  'kernel.send-held':
+    'only a rule that changes while a send waits, or a send that asks you midway, writes it, and no part of the story does either',
+  'kernel.send-restored':
+    'only a restore of a store with an open send writes it, and the part that restores one has none',
+  'kernel.send-retry-scheduled':
+    'only a send that nixie may repeat, and that fails at first, writes it, and the story has none',
+  'kernel.send-working':
+    'only a provider that says it is still at work writes it, and none in the story does',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

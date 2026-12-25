@@ -14,6 +14,8 @@ import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
 import { KERNEL_STORY } from './kernel-story.ts';
 import { LOCKED_SECRETS_STORY } from './locked-secrets-story.ts';
+import { MAIL_SENDS_STORY } from './mail-sends-story.ts';
+import { MAIL_STORY } from './mail-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
@@ -31,6 +33,7 @@ import { TASK_CARDS_STORY } from './task-cards-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
 import { TASK_WORK_STORY } from './task-work-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
+import { TEXTS_STORY } from './texts-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
@@ -53,6 +56,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   AGENT_TRANSCRIPT_STORY,
   NOTEBOOK_STORY,
   PLACES_STORY,
+  TEXTS_STORY,
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,
@@ -77,5 +81,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
   WEB_STORY,
+  MAIL_STORY,
+  MAIL_SENDS_STORY,
   GOOGLE_STORY,
 ];

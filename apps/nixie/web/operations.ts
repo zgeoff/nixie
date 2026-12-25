@@ -3110,6 +3110,133 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Connects the assistant's own mailbox with a token of its mail service, so the assistant can send and read mail. The mailbox that is connected already takes the new token.
+    // effects: mail.connect
+    readonly 'mail.connect': {
+      readonly input: {
+        readonly address: string;
+        readonly token: string;
+      };
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-mailbox';
+        readonly address: string;
+      };
+    };
+
+    // Disconnects the assistant's mailbox, and erases its token. The mail that nixie holds stays, and a mail that waits to go out waits until you connect the same address again.
+    // effects: mail.disconnect
+    readonly 'mail.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.
+    // effects: mail.forget
+    readonly 'mail.forget': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Lists the mail that arrived in your own mailbox, newest first, each with its ID, thread, sender, subject and time. Use it to find a mail, then open it with mail_read. To hear of mail as it comes, set a wait for mail.arrived with triggers_set. When next is not null, older mail is left.
+    // effects: mail.list
+    readonly 'mail.list': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID?: string;
+        readonly box?: 'received' | 'sent';
+        readonly from?: string;
+        readonly text?: string;
+        readonly isUnread?: true;
+        readonly limit?: number;
+
+        // field: id of mail.mail
+        readonly before?: string;
+      };
+      readonly output: {
+        readonly mails: readonly {
+          // field: id of mail.mail
+          readonly mailID: string;
+
+          // field: id of mail.thread
+          readonly threadID: string;
+          readonly from: string | null;
+          readonly to?: readonly string[];
+          readonly subject: string | null;
+
+          // field: time
+          readonly atMs: number;
+          readonly isUnread: boolean;
+          readonly state?: 'queued' | 'sent' | 'failed' | 'unsure';
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Returns the address of the assistant's own mailbox, when it was connected and the fingerprint of its token, or null while none is connected.
+    // effects: mail.read-mailbox
+    readonly 'mail.read-mailbox': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+        readonly address: string;
+
+        // field: time
+        readonly connectedAtMs: number;
+        readonly tokenFingerprint: string | null;
+      } | null;
+      readonly refusal: never;
+    };
+
     // Reads the memory a turn brings in: the pinned items, what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.
     // effects: memory.context
     readonly 'memory.context': {
@@ -8628,6 +8755,44 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'changed-since';
           };
+    };
+
+    // Connects the assistant's own phone number with an API key of its provider, so the assistant can send and read texts. The number that is connected already takes the new key.
+    // effects: texts.connect
+    readonly 'texts.connect': {
+      readonly input: {
+        readonly number: string;
+        readonly accountID: string;
+        readonly keyID: string;
+        readonly keySecret: string;
+      };
+      readonly output: {
+        readonly number: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-number';
+        readonly number: string;
+      };
+    };
+
+    // Disconnects the assistant's phone number, and erases its key. The texts that arrived stay.
+    // effects: texts.disconnect
+    readonly 'texts.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-number';
+      };
+    };
+
+    // Returns the assistant's own phone number, or null while none is connected.
+    // effects: texts.read-number
+    readonly 'texts.read-number': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly number: string;
+      } | null;
+      readonly refusal: never;
     };
 
     // Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.
