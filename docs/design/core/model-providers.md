@@ -31,27 +31,27 @@ flowchart LR
 v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
 under its own titles.
 
-| What v1 does                                                                                                        | v2      | v1 test, or the reason for a change                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runs on a Claude plan, a ChatGPT plan, Anthropic, OpenAI, OpenRouter or a model at home                             | kept    | One adapter for each. A Claude plan takes a pasted token                                                                                                                |
-| Names each model, address and price in the config                                                                   | changed | Each adapter lists its models and prices, so you pick from a list                                                                                                       |
-| Has a model for the conversation, and one for tasks that falls back on it                                           | kept    | `it names an unset task role when the conversation's profile, which tasks then run on, sets no prices`                                                                  |
-| Has a cheaper model for the activity line, off until you pick one                                                   | kept    | The role `small`. Built in part: you can pick it, and nothing asks it yet                                                                                               |
-| Lists models a task may use, each with a description                                                                | kept    | `it reads the selectable models and the task run limits that the config sets into their typed shape`. Built in part: you can list them, and no task can name one        |
-| Hides a model that is marked to ask first                                                                           | dropped | The mark keeps every task off the model, so the import leaves it behind and names it in its report                                                                      |
-| Sets effort, up to `max`                                                                                            | kept    | Each model lists the efforts it takes                                                                                                                                   |
-| Sets the cache time and a pinned upstream provider for each model                                                   | kept    | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                  |
-| Turns tool search off for a pinned upstream                                                                         | kept    |                                                                                                                                                                         |
-| Sets picture limits and turns off tool search for a model                                                           | changed | The adapter's list knows both, and the distribution can correct a line, up to 24 MiB. `it refuses an images.bytes past 48 MiB, naming the key and the largest value`    |
-| Takes a model key on a page after a tap, shows its fingerprint alone, and uses a replaced key from the next request | kept    | `#readStoredFingerprint reads a new fingerprint once the key is replaced`, `it sends a replaced key with the next request, also from a step that read its model before` |
-| Renews a plan's sign-in, and shares one renewal                                                                     | kept    | The secrets service does it. `it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal`                                |
-| Fails a task after 3 tries when the sign-in has ended                                                               | changed | The task waits. You fix it once, and nothing has to start again                                                                                                         |
-| Warns before a key's last day                                                                                       | kept    | You give the day with the key. `it reports nothing for a deployment that names no expiry`. The assistant hears of it three days ahead, and tells you                    |
-| Refuses to start when a model for tasks has no price                                                                | changed | Only a dollar limit is refused, so a model at home can do tasks                                                                                                         |
-| Prices long prompts by length, and reasoning once                                                                   | kept    | `it counts the cache reads and cache writes toward the prompt length that picks the rates`                                                                              |
-| Prices cache writes by their lifetime                                                                               | kept    | `it prices the 1-hour cache writes of a mixed call at the 1-hour price and the rest at the 5-minute price`                                                              |
-| Reads an address with a path, and refuses one with a user name, a query, a fragment or a `*`                        | kept    | `it refuses a base_url with %s, naming the key and never the value`. It concerns a model at home                                                                        |
-| Counts turns by day and month, and stops at a limit                                                                 | dropped | See [Designer's calls](#designers-calls-and-assumptions)                                                                                                                |
+| What v1 does                                                                                                        | v2      | v1 test, or the reason for a change                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Runs on a Claude plan, a ChatGPT plan, Anthropic, OpenAI, OpenRouter or a model at home                             | kept    | One adapter for each. A Claude plan takes a pasted token                                                                                                                             |
+| Names each model, address and price in the config                                                                   | changed | Each adapter lists its models and prices, so you pick from a list                                                                                                                    |
+| Has a model for the conversation, and one for tasks that falls back on it                                           | kept    | v2 has its own test                                                                                                                                                                  |
+| Has a cheaper model for the activity line, off until you pick one                                                   | kept    | The role `small`. Built in part: you can pick it, and nothing asks it yet                                                                                                            |
+| Lists models a task may use, each with a description                                                                | kept    | `it reads the selectable models and the task run limits that the config sets into their typed shape`, without the limits. Built in part: you can list them, and no task can name one |
+| Hides a model that is marked to ask first                                                                           | dropped | The mark keeps every task off the model, so the import leaves it behind and names it in its report                                                                                   |
+| Sets effort, up to `max`                                                                                            | kept    | Each model lists the efforts it takes                                                                                                                                                |
+| Sets the cache time and a pinned upstream provider for each model                                                   | kept    | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                               |
+| Turns tool search off for a pinned upstream                                                                         | kept    |                                                                                                                                                                                      |
+| Sets picture limits and turns off tool search for a model                                                           | changed | The adapter's list knows both, and the distribution can correct a line, up to 24 MiB. `it refuses an images.bytes past 48 MiB, naming the key and the largest value`                 |
+| Takes a model key on a page after a tap, shows its fingerprint alone, and uses a replaced key from the next request | kept    | `#readStoredFingerprint reads a new fingerprint once the key is replaced`, `it sends a replaced key with the next request, also from a step that read its model before`              |
+| Renews a plan's sign-in, and shares one renewal                                                                     | kept    | The secrets service does it. `it counts a 429, a 200 with no access token and an unknown 4xx code as service errors, never as a refusal`                                             |
+| Fails a task after 3 tries when the sign-in has ended                                                               | changed | The task waits. You fix it once, and nothing has to start again                                                                                                                      |
+| Warns before a key's last day                                                                                       | kept    | You give the day with the key. `it reports nothing for a deployment that names no expiry`. The assistant hears of it three days ahead, and tells you                                 |
+| Refuses to start when a model for tasks has no price                                                                | dropped | A price holds nothing up, so a model at home can do tasks                                                                                                                            |
+| Prices long prompts by length, and reasoning once                                                                   | kept    | `it counts the cache reads and cache writes toward the prompt length that picks the rates`                                                                                           |
+| Prices cache writes by their lifetime                                                                               | kept    | `it prices the 1-hour cache writes of a mixed call at the 1-hour price and the rest at the 5-minute price`                                                                           |
+| Reads an address with a path, and refuses one with a user name, a query, a fragment or a `*`                        | kept    | `it refuses a base_url with %s, naming the key and never the value`. It concerns a model at home                                                                                     |
+| Counts turns by day and month, and stops at a limit                                                                 | dropped | See [Designer's calls](#designers-calls-and-assumptions)                                                                                                                             |
 
 ## Contracts
 
@@ -170,13 +170,12 @@ takes a tap, which a recent one covers.
 
 ```ts
 const chosen = await models.readModel(wired, { role: 'task', inTurn }); // inTurn: the choice this turn began with
-// → { kind: 'ready', provider: 'openrouter', model: 'garden/fern-large', isPriced: true, choice, … }
+// → { kind: 'ready', provider: 'openrouter', model: 'garden/fern-large', choice, … }
 // → { kind: 'waiting', provider: 'chatgpt-plan', reason: 'sign-in-ended', text: 'Your ChatGPT plan ended its sign-in.' }
 
 await models.readModel(wired, { role: 'small' }); // → null while it is off
 await models.readModel(wired, { taskModel: 'careful' });
-await models.hasPrices(wired, { taskModel: 'careful' }); // null in its place asks about the task role
-await models.listTaskModels(wired); // → [{ name: 'careful', about, isPriced: true }]
+await models.listTaskModels(wired); // → [{ name: 'careful', about }]
 ```
 
 ```ts
@@ -187,7 +186,6 @@ interface ChosenModel<Profile> {
   kind: 'ready';
   provider: string; // the provider's id, kept in the opening of a transcript
   choice: ModelChoice; // the agent keeps it in clear with each request
-  isPriced: boolean;
   pictures?: { count: number; bytes: number } | null;
   canLoadTools?: boolean;
   reaches: readonly Reach[]; // the provider's one place, covered by the action that connected it
@@ -346,23 +344,20 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 - Each request is priced once, when it ends, from the prices of the release that runs then.
 - A request that failed or was cut off is priced from the usage it reported. With none reported, the
-  price is unknown, and the total says "at least". A task with a dollar limit then holds, after a
-  restart too, because the provider may have charged for it.
+  price is unknown, and the total says "at least", because the provider may have charged for it.
 - A request that the provider refused before it began to answer, or that never reached it, cost
-  nothing and holds nothing. The refusal is a status of `4xx`, `503` or `529`, or a rate limit, an
-  overload or the like as the first event of the stream. Any other error, such as a gateway's
-  timeout, can come after the model began.
+  nothing. The refusal is a status of `4xx`, `503` or `529`, or a rate limit, an overload or the
+  like as the first event of the stream. Any other error, such as a gateway's timeout, can come
+  after the model began.
 - The adapter marks a free request with `isFree`, and `PricedRequest` carries the mark. The program
   in the sandbox judges the stream, as it already reports the usage. nixie itself judges the status,
   and whether the request went out.
 - An adapter reports the cache writes kept for an hour apart, as `cacheWriteHourTokens`. When its
   API doesn't, it fills that from the request's own cache time.
-- A plan's requests are priced as if you paid by the token, so a dollar limit on a task holds there
-  too.
-- A dollar limit needs a price. A task with one on a model without one holds, and says: "It has a
-  dollar limit, and nixie doesn't know what its model costs. It goes on once the owner chooses a
-  model with a known price." When you choose such a model while the task works, its next request
-  waits the same way.
+- A plan's requests are priced as if you paid by the token, so the figure shows what the same work
+  would have cost.
+- No price holds a request up, and neither does an unknown one, by
+  [decision 0012](../../decisions/0012-spending-stop.md).
 
 ### From v1 and the deployment's settings
 
@@ -424,9 +419,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Designer's calls and assumptions
 
-- **No gateway, and no overall limit on model use,** by the owner's decision. The provider's own
-  caps hold it. The counts of turns for a day and a month go with them, which is the designer's
-  reading.
+- **No gateway, and no limit on what models cost,** by
+  [decision 0012](../../decisions/0012-spending-stop.md). The provider's own caps hold it. The
+  counts of turns for a day and a month go with them, which is the designer's reading.
 - **A task whose sign-in ended waits.** Turned down: failing, where you'd have to start each one
   again.
 - **Adapters list the models.** Turned down: asking each provider for its list, which gives no
@@ -449,8 +444,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   server** and that provider lists the same model ID. The provider refuses the key, and you replace
   it.
 - **A price can be out of date until the next release.** The page dates its list.
-- **A provider that reports too little usage can take a task past its dollar limit.** You see it on
-  the provider's bill.
+- **A provider that reports too little usage makes the Spending page show too little.** You see the
+  rest on the provider's bill.
 
 ## Builder decides
 

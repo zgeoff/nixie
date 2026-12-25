@@ -829,7 +829,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-stop <id>, /u,
     ),
   ]);
 });
@@ -2317,13 +2317,11 @@ test('it asks for an operator code past every setting it refuses, and names each
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
     NIXIE_WAKE_AFTER: 'soon',
-    NIXIE_EGRES_DENY: '10.0.0.0/8',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
@@ -2447,41 +2445,39 @@ test.each([
   },
 );
 
-test('it refuses a misspelt setting before it opens the store, and prints no value', async () => {
+test('it warns of a misspelt variable and an unknown file key without their values, and starts', async () => {
   const ctx = setupTest();
+  const configPath = join(ctx.folder, 'config.yaml');
+
+  writeFileSync(configPath, 'trowel: Secret-Marker-91\n');
 
   await ctx.writeInstalledStore();
 
-  const before = ctx.readFolder();
-
-  const code = await ctx.run(['start'], { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
-
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
-    ],
-    folder: before,
+  const started = await ctx.startRunning({
+    NIXIE_CONFIG_PATH: configPath,
+    NIXIE_EGRES_DENY: 'Secret-Marker-91',
   });
-});
 
-test.each([
-  ['install', ['install']],
-  ['backup', ['backup', '--to', 'saved']],
-  ['restore', ['restore', '--from', 'saved', '--yes']],
-  ['export', ['export', '--to', 'log.db']],
-])('it refuses a misspelt setting for nixie %s, and writes nothing', async (_name, argv) => {
-  const ctx = setupTest();
-  const before = ctx.readFolder();
+  const code = await started.stop();
 
-  const code = await ctx.run(argv, { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+  const log = ctx.readLog();
 
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+  expect({
+    code,
+    warned: log.slice(0, 2),
+    isValueShown: ctx.lines.join('\n').includes('Secret-Marker-91'),
+  }).toMatchObject({
+    code: 0,
+    warned: [
+      { level: 'warn', event: 'config.unknown_key', key: 'trowel' },
+      {
+        level: 'warn',
+        event: 'config.unknown_key',
+        key: 'NIXIE_EGRES_DENY',
+        hint: 'did you mean NIXIE_EGRESS_DENY?',
+      },
     ],
-    folder: before,
+    isValueShown: false,
   });
 });
 
@@ -3077,5 +3073,22 @@ test('it prints one line from health while another setting is refused', async ()
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
+  });
+});
+
+test('it prints the images its sandboxes run from, with no store and no root key', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['sandbox-manifest'], {
+    NIXIE_DATA_PATH: '',
+    NIXIE_ROOT_KEY_PATH: '',
+    NIXIE_MODEL_IMAGE: 'bun@sha256:a1',
+    NIXIE_CODE_IMAGE: 'code@sha256:b2',
+    NIXIE_RENDER_IMAGE: 'draw@sha256:c3',
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 0,
+    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2","draw":"draw@sha256:c3"}'],
   });
 });

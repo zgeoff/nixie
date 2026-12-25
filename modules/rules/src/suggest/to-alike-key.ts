@@ -4,7 +4,7 @@ import type { KeptAnswer } from './types.ts';
 
 // The same text for two alike actions, whatever order each names things in: the same operation,
 // effects, actor, causes, destinations, contacts, used things and first words of a command. Other
-// arguments and the price stay out, save whether there is one and whether it is known.
+// arguments and the price stay out, save whether there is one. An unknown price counts as none.
 export function toAlikeKey(kept: KeptAnswer, taken: OperationArguments): string {
   const commands = Object.entries(kept.args).flatMap(([name, value]) =>
     taken.pins[name] === 'first-words' && typeof value === 'string'
@@ -21,7 +21,7 @@ export function toAlikeKey(kept: KeptAnswer, taken: OperationArguments): string 
     kept.contacts === 'any' ? 'any' : toSortedPlaces(kept.contacts),
     toSorted(kept.uses.map((used) => JSON.stringify([used.type, used.id]))),
     toSorted(commands),
-    kept.price === null ? null : kept.price !== undefined,
+    typeof kept.price === 'number',
   ]);
 }
 

@@ -1,5 +1,12 @@
 // A folder that holds workspace packages, or is one, as the root package.json lists them
-export type WorkspaceGroup = 'modules' | 'libs' | 'adapters' | 'apps' | 'migration' | 'verify';
+export type WorkspaceGroup =
+  | 'modules'
+  | 'libs'
+  | 'adapters'
+  | 'apps'
+  | 'migration'
+  | 'deploy'
+  | 'verify';
 
 // What a package is, which decides the names a core package may not hold and the package map's order
 export type PackageKind =
@@ -10,6 +17,7 @@ export type PackageKind =
   | 'feature'
   | 'distribution'
   | 'migration'
+  | 'deployment'
   | 'verify';
 
 export interface WorkspacePackage {

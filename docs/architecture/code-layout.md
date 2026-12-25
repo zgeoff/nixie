@@ -71,7 +71,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/working-line`       | feature      | the working line: one short phrase about what the assistant is doing now, which a small model writes while a long turn goes on and somebody watches                    |                                         |
 | `libs/backup-set`            | lib          | the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data                                             | `./test-utils`                          |
 | `libs/contract`              | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                                              | `./host`, `./test-utils`                |
-| `libs/environment`           | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                                                    |                                         |
+| `libs/environment`           | lib          | a distribution's settings from the environment, with a refusal for each value it can't read and a list of the names it doesn't know                                    |                                         |
 | `libs/logger`                | lib          | the one log: a JSON line for each event, with no message of an error, known secrets cut, and the errors that the runtime would print                                   |                                         |
 | `libs/page-text`             | lib          | what a page reader gives: a page's text, with a mark where each link ends                                                                                              |                                         |
 | `libs/place-form`            | lib          | the one form of a host, an address and a phone number that nixie compares                                                                                              |                                         |
@@ -113,6 +113,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-screens`       | migration    | the import extension for v1's widgets and their packages                                                                                                               | `./test-utils`                          |
 | `migration/v1-spending`      | migration    | the import extension that names v1's budgets and its limit on searches as dropped                                                                                      | `./test-utils`                          |
 | `migration/v1-tasks`         | migration    | the import extension for v1's tasks                                                                                                                                    | `./test-utils`                          |
+| `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                         |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                         |
 
 <!-- end generated:packages -->
@@ -144,6 +145,7 @@ tests included.
 | `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
 | `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
+| `deployment`    | `deploy/`                                                                                | deployment                                    |
 
 <!-- end generated:edges -->
 

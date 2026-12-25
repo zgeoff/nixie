@@ -1,14 +1,10 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { $ } from 'bun';
+import { findPinnedBinary } from '../lib/find-pinned-binary.ts';
 
-const VERSION = '0.19.1';
-
-// The checksum of the packed Linux x64 binary, from the release's own SHA256SUMS.
-const SHA_256 = 'f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c';
-
-// Downloads the restic that the backup tests run, and names it for the job's later steps.
+// Downloads the restic that the backup image holds, which the backup tests run, and names it for the job's later steps.
 async function runCLI(): Promise<void> {
   const githubEnv = process.env['GITHUB_ENV'];
   const runnerTemp = process.env['RUNNER_TEMP'];
@@ -23,7 +19,13 @@ async function runCLI(): Promise<void> {
     return;
   }
 
-  const url = `https://github.com/restic/restic/releases/download/v${VERSION}/restic_${VERSION}_linux_amd64.bz2`;
+  const pinned = findPinnedBinary(readFileSync('apps/backup-job/binaries.txt', 'utf8'), 'restic');
+
+  if (pinned === null) {
+    throw new Error('apps/backup-job/binaries.txt pins no restic');
+  }
+
+  const url = pinned.url;
   const packed = join(runnerTemp, 'restic.bz2');
   const binary = join(runnerTemp, 'restic');
 
@@ -33,7 +35,7 @@ async function runCLI(): Promise<void> {
 
   const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 
-  if (sha256 !== SHA_256) {
+  if (sha256 !== pinned.sha256) {
     throw new Error(`${url} has the SHA-256 ${sha256}, not the pinned one`);
   }
 

@@ -102,9 +102,9 @@ test.each<[string, Partial<KeptAnswer>]>([
   expect(ctx.isCovered(suggested, ctx.buildKept({ price: 2, ...changed }))).toBeFalse();
 });
 
-test('it builds a rule that names no price from answers to an unknown one', () => {
+test('it builds a rule that names no price from actions with an unknown one', () => {
   const ctx = setupTest();
-  const kept = [ctx.buildKept({ price: 2 }), ctx.buildKept({ price: null })];
+  const kept = [ctx.buildKept({ price: null }), ctx.buildKept({ price: null })];
   const suggested = buildSuggestedRule(kept, ctx.taken);
 
   expect(kept).toSatisfyAll((one: KeptAnswer) => ctx.isCovered(suggested, one));
