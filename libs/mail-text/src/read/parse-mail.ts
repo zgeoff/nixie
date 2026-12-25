@@ -22,11 +22,16 @@ export function parseMail(raw: Uint8Array): ParsedMail {
 
   const html = parts.htmls.join('\n').trim();
   const subject = decodeHeaderWords(headers.get('subject')?.[0] ?? '');
-  const answered = [...(headers.get('in-reply-to') ?? []), ...(headers.get('references') ?? [])];
+
+  // The References header lists the oldest first.
+  const answered = [
+    ...collectIDs(headers.get('in-reply-to') ?? []),
+    ...collectIDs(headers.get('references') ?? []).toReversed(),
+  ];
 
   return {
     messageID: collectIDs(headers.get('message-id') ?? [])[0] ?? null,
-    references: [...new Set(collectIDs(answered))],
+    references: [...new Set(answered)],
     from: collectAddresses(headers.get('from') ?? [])[0] ?? '',
     to: collectAddresses(headers.get('to') ?? []),
     cc: collectAddresses(headers.get('cc') ?? []),

@@ -19,6 +19,9 @@ export interface MailParts {
 // Parts nest at most this deep. A part inside the deepest one is left out.
 const MOST_DEPTH = 20;
 
+// A stranger writes the mail, and a huge boundary makes a pattern that no engine takes.
+const MOST_BOUNDARY_CHARS = 1000;
+
 // Walks a message or a part of one, and gathers its plain texts, its HTML texts and its
 // attachments. The input is the latin1 reading of the raw bytes.
 export function collectParts(raw: string, depth = 0): MailParts {
@@ -27,7 +30,11 @@ export function collectParts(raw: string, depth = 0): MailParts {
   const contentType = parseContentType(headers.get('content-type')?.[0]);
   const boundary = contentType.parameters.get('boundary');
 
-  if (contentType.type.startsWith('multipart/') && boundary !== undefined) {
+  if (
+    contentType.type.startsWith('multipart/') &&
+    boundary !== undefined &&
+    boundary.length <= MOST_BOUNDARY_CHARS
+  ) {
     return depth < MOST_DEPTH
       ? collectMultipart(split.body, boundary, depth + 1)
       : { texts: [], htmls: [], attachments: [] };
@@ -62,28 +69,38 @@ export function collectParts(raw: string, depth = 0): MailParts {
     : { texts: [text], htmls: [], attachments: [] };
 }
 
+// The parts after these are left out, because a mail can hold a million empty ones.
+const MOST_PARTS = 1000;
+
 function collectMultipart(body: string, boundary: string, depth: number): MailParts {
   const escaped = boundary.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
   // the capture holds the closing mark of a boundary line, so the text after the closing boundary,
   // which is no part, is told apart from a part
-  const pieces = body.split(new RegExp(`(?:^|\\r?\\n)--${escaped}(--)?[ \\t]*(?:\\r?\\n|$)`, 'u'));
-  const texts: string[] = [];
-  const htmls: string[] = [];
-  const attachments: ParsedAttachment[] = [];
+  const pieces = body.split(
+    new RegExp(`(?:^|\\r?\\n)--${escaped}(--)?[ \\t]*(?:\\r?\\n|$)`, 'u'),
+    2 * MOST_PARTS + 1,
+  );
+
+  const parts: MailParts[] = [];
+  let count = 0;
 
   // the first piece is the preamble, and each boundary line gives a closing mark and a piece
-  for (let index = 1; index < pieces.length; index += 2) {
+  for (let index = 1; index < pieces.length && count < MOST_PARTS; index += 2) {
     if (pieces[index] === '--') {
       break;
     }
 
     const part = collectParts(pieces[index + 1] ?? '', depth);
 
-    texts.push(...part.texts);
-    htmls.push(...part.htmls);
-    attachments.push(...part.attachments);
+    parts.push(part);
+
+    count += part.texts.length + part.htmls.length + part.attachments.length;
   }
 
-  return { texts, htmls, attachments };
+  return {
+    texts: parts.flatMap((part) => part.texts),
+    htmls: parts.flatMap((part) => part.htmls),
+    attachments: parts.flatMap((part) => part.attachments),
+  };
 }

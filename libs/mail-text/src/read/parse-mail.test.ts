@@ -42,17 +42,21 @@ test('#parseMail lists the IDs that a reply answers, nearest first', () => {
 
   const parsed = parseMail(
     ctx.buildRaw([
-      'Message-ID: <c@x.example.org>',
+      'Message-ID: <d@x.example.org>',
       'From: a@x.example.org',
-      'In-Reply-To: <b@x.example.org>',
-      'References: <a@x.example.org> <b@x.example.org>',
+      'In-Reply-To: <c@x.example.org>',
+      'References: <a@x.example.org> <b@x.example.org> <c@x.example.org>',
       'Subject: Re: lunch',
       '',
       'Yes.',
     ]),
   );
 
-  expect(parsed.references).toStrictEqual(['b@x.example.org', 'a@x.example.org']);
+  expect(parsed.references).toStrictEqual([
+    'c@x.example.org',
+    'b@x.example.org',
+    'a@x.example.org',
+  ]);
 });
 
 test('#parseMail decodes an encoded subject', () => {
@@ -327,6 +331,56 @@ test('#parseMail leaves out parts that nest deeper than any mail needs', () => {
     from: 'a@x.example.org',
     text: '',
   });
+});
+
+test('#parseMail reads a mail whose part names a boundary longer than any mail needs', () => {
+  const ctx = setupTest();
+
+  const parsed = parseMail(
+    ctx.buildRaw([
+      'From: a@x.example.org',
+      'Content-Type: multipart/mixed; boundary="b1"',
+      '',
+      '--b1',
+      'Content-Type: text/plain',
+      '',
+      'See the board.',
+      '--b1',
+      `Content-Type: multipart/mixed; boundary="${'b'.repeat(1001)}"`,
+      '',
+      'Hidden.',
+      '--b1--',
+    ]),
+  );
+
+  expect(parsed.text).toBe('See the board.');
+});
+
+test('#parseMail leaves out the parts after the first 1,000', () => {
+  const ctx = setupTest();
+
+  const parts = Array.from({ length: 1001 }, (_, index) => [
+    '--b1',
+    'Content-Type: text/csv',
+    `Content-Disposition: attachment; filename="${String(index)}.csv"`,
+    '',
+    'beans',
+  ]).flat();
+
+  const parsed = parseMail(
+    ctx.buildRaw([
+      'From: a@x.example.org',
+      'Content-Type: multipart/mixed; boundary="b1"',
+      '',
+      ...parts,
+      '--b1--',
+    ]),
+  );
+
+  expect([parsed.attachments.length, parsed.attachments.at(-1)?.name]).toStrictEqual([
+    1000,
+    '999.csv',
+  ]);
 });
 
 test('#parseMail reads no more of a sender line than an address needs', () => {
