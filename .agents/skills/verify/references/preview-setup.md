@@ -9,8 +9,14 @@ preview. You share its data with whoever else uses this pull request's preview.
 
 ## Set it up
 
-Ask your caller for these two values, and pass both to every `bun verify` command, such as by an
-`export` in the same shell call. Without them, report the preview check as blocked.
+Every `bun verify` command needs these two variables. A sandboxed session that is set up for
+previews already holds both, so check first with
+`test -n "$STICKYBEAK_URL" && test -n "$STICKYBEAK_TOKEN"`.
+
+Otherwise ask your caller for the address, and for the command that reads the token from their
+password manager. Run that command inside the assignment, such as
+`STICKYBEAK_TOKEN="$(<command>)" bun verify attach`, so the token is never printed, written to a
+file or pasted into the chat. Without both variables, report the preview check as blocked.
 
 | Variable           | Holds                              | Example                         |
 | ------------------ | ---------------------------------- | ------------------------------- |
