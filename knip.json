@@ -56,6 +56,8 @@
         // run by hand to measure what a kept reminder costs
         "src/reminders/test-utils/measure-write-cost.ts",
         "src/sandboxes/test-utils/run-sandboxes-child.ts",
+        // the test of the build starts it by its path, in a process that collects no garbage
+        "src/start/test-utils/print-build-calls.ts",
         // rig.config.ts names the test build and its entry by path
         "src/test-utils/recover/run-fault-nixie.ts",
         "src/test-utils/recover/write-fault-build.ts",
