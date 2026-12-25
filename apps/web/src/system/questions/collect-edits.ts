@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { QuestionField } from './types.ts';
 
 export interface FieldChange {
@@ -28,17 +29,20 @@ export function collectEdits(
       return [];
     }
 
-    if (field.edit.kind === 'schema' || field.edit.kind === 'time') {
-      const built = schemaDrafts.get(field.label);
+    const path = [...field.edit.path];
 
-      return built?.kind === 'built' ? [{ path: [...field.edit.path], value: built.value }] : [];
-    }
+    return match(field.edit.kind)
+      .with('schema', 'time', () => {
+        const built = schemaDrafts.get(field.label);
 
-    const draft = drafts.get(field.label);
-    const shown = 'value' in field ? field.value : '';
+        return built?.kind === 'built' ? [{ path, value: built.value }] : [];
+      })
+      .with('text', 'list', () => {
+        const draft = drafts.get(field.label);
+        const shown = 'value' in field ? field.value : '';
 
-    return draft === undefined || draft === shown
-      ? []
-      : [{ path: [...field.edit.path], value: draft }];
+        return draft === undefined || draft === shown ? [] : [{ path, value: draft }];
+      })
+      .exhaustive();
   });
 }

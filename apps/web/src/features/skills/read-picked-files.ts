@@ -50,7 +50,6 @@ export async function readPickedFiles(picked: readonly File[]): Promise<PickedFi
   };
 }
 
-// The path up to its first part that starts with a dot, or null for a path with none.
 function findDotPath(path: string): string | null {
   const parts = path.split('/');
   const index = parts.findIndex((part) => part.startsWith('.'));
