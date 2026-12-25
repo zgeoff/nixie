@@ -217,8 +217,8 @@ const tasked = createTasks({
 'tasks.change': ['you', 'conversation'], // NEW
 'tasks.stop': ['you', 'conversation', 'tasks'], // NEW: 'tasks', in the same way
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'
-'tasks.read': ['you', 'conversation', 'reader'], // NEW
-'tasks.runs': ['you', 'conversation', 'reader'], // NEW
+'tasks.read': ['you', 'conversation'], // NEW
+'tasks.runs': ['you', 'conversation'], // NEW
 'tasks.questions': ['you', 'conversation'],
 'tasks.message': ['conversation'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
