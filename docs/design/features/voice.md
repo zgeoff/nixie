@@ -118,6 +118,7 @@ export function createRecordings(options: RecordingsOptions) {
 const recordings = createRecordings({
   listener: createGeminiListener({ clock }), // NEW: adapters/listener-gemini
   paid: spending.paidFor('recordings.ask'), // NEW: the spending feature's
+  readZone, // your time zone, whose year decides if a refusal names the year
 });
 
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
@@ -280,20 +281,25 @@ file erases the answer. The question stays, because it is the assistant's own wo
 ### What the assistant is told
 
 The marker for a recording is built, with its name and length. The tool's text says that another
-model listens, that it has no memory of earlier questions, and that its times are worth checking.
+model listens, that it has no memory of earlier questions, and that its times are worth checking. It
+also says that `isCutOff` is true when the answer stops before its end.
+
+With no room in the allowance, the assistant reads the sentence of the [spending](spending.md)
+design: "Listening to recordings has stopped until 5 November, because of its allowance for the day.
+The Spending page says more."
 
 ### When something arrives in the middle
 
-| Arrives                                 | What happens                                                                                                                                                            |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                                      |
-| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                                         |
-| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                                      |
-| a crash before the request left         | The next start sends it                                                                                                                                                 |
-| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours                |
-| the key is removed during the request   | An answer that had begun is cut off, and the question keeps its charge. An uploaded file may stay with the service for up to 48 hours, because the delete needs the key |
-| the same action twice                   | One request and one charge, under the action's ID                                                                                                                       |
-| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                                             |
+| Arrives                                 | What happens                                                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a forget of the file, before it is sent | The attempt finds no file, sends nothing, and the charge goes back                                                                                                                   |
+| a forget while the listener works       | The request runs to its end, and no answer is kept. The charge settles as usual                                                                                                      |
+| a stop of the turn                      | The request that already left goes on, and its answer arrives late                                                                                                                   |
+| a crash before the request left         | The next start sends it                                                                                                                                                              |
+| a crash during the request              | The question ends as failed, says that the file may have been heard, and keeps its charge. An uploaded file may stay with the service for up to 48 hours                             |
+| the key is removed during the request   | The question is cut off and keeps its charge, because the service may have heard it. An uploaded file may stay with the service for up to 48 hours, because the delete needs the key |
+| the same action twice                   | One request and one charge, under the action's ID                                                                                                                                    |
+| the key is removed while it waits       | It ends as failed, and the charge goes back                                                                                                                                          |
 
 ## How it's built
 
