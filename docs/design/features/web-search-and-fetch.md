@@ -48,10 +48,14 @@ await act('web.disconnect', {});
   more than a host's name in memory.
 - **A site that never answers over https fails.** It uses up the 15 seconds, and the assistant can
   ask for another page.
+- **You lose the final address on the line of a fetch.** After a redirect, v1's line names the page
+  that nixie read. Here it names the address that was asked for, because nixie writes an action's
+  words before it runs. Open the result to see where it ended.
 - **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
   conversation has its own.
 
-Everything else stays as in v1. A builder could overlook these behaviours:
+Everything else stays as in v1, except the named characters below. A builder could overlook these
+behaviours:
 
 - GitHub, npm, PyPI and Wikipedia addresses are rewritten to their raw or JSON form. nixie goes back
   to the URL as given on a 404, a rate limit or a paused host.
@@ -59,6 +63,8 @@ Everything else stays as in v1. A builder could overlook these behaviours:
   refused or has no server, and never once https connected and then failed.
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
+- nixie decodes numbered HTML characters and the 14 common named ones, such as `&nbsp;`. Any other
+  name, such as `&eacute;`, stays as it is written.
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
   v1, no number ever comes back, in any transcript. `describe`, which words a card, isn't told which
   conversation asked, so the number alone has to name the URL. An old ID that a summary carries over
@@ -254,11 +260,9 @@ type FetchRefusal =
 - **Size:** the attempt reads a body as a stream, stops at the limit and sets `isTruncated`. It
   gives the network a higher `maxBytes`, because the network fails a reply that passes its own. A
   picture past its limit comes back as `isTruncated` with no picture.
-- **Tags:** a page, a mail or a hit can write text that reads like a tag, such as
-  `[L7 · bank.example]`. nixie writes `(` for its bracket, so each tag that the assistant sees is
-  one that nixie wrote. One text gets at most 5,000 tags, whose addresses come to 1 MiB at most. A
-  link after those keeps its words and gets no ID, because a tag is far longer than the link that a
-  page writes.
+- **Tags:** nixie alone writes them. A bracket in the page's own text that reads like a tag shows as
+  `(`. One text gets at most 5,000 tags, whose addresses take at most 1 MiB together. A link after
+  those keeps its words and gets no ID.
 - **Limits:** 2 MiB for a page, 5 MiB for a picture, 15 seconds, 5 redirects, 20,000 bytes of text
   in a part, 24 characters of a link's path in its tag, and 20 MiB of pages in a transcript. These,
   the pause times, the 5 minutes of a stored copy and the 200 searches a day are fields of
@@ -325,10 +329,10 @@ set or replace it and a button to remove it.
 | `web.connect`    | the provider that the key is for, and never the key                                                                               |
 | `web.disconnect` | the provider, and that web search stops                                                                                           |
 
-The kernel keeps words only for an action that changes data or goes outside nixie. So a stored page
-that the assistant reads again by its page ID leaves an activity line with no address, and only a
-card shows the address. The kernel keeps no words of `web.connect` either, because its input holds a
-secret. Its line names the operation alone.
+The kernel keeps words only for an action that changes data or goes outside nixie. When the
+assistant reads a stored page again by its page ID, the activity line therefore has no address, and
+the result that you open from it does. The kernel keeps no words of `web.connect` either, because
+its input holds a secret. Its line names the operation alone.
 
 ### What nixie keeps
 
@@ -374,9 +378,12 @@ All the steps below are built. Mail and Google don't call `tagLinks` yet, and co
 `readPageText`.
 
 1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
-   and returns text and links. [Mail](mail.md) needs the same program for HTML. The program strips
-   any link mark that was already in the page. The host then takes only text within the limit, and
-   only `http` and `https` links within a length and a count.
+   and returns text and links. nixie copies it into each fresh sandbox, as it does the program that
+   runs the model's code, so it needs no image or setting of its own. The port and the link marks go
+   in a shared lib, `libs/page-text`, and the program and its host half in `adapters/page-reader`.
+   [Mail](mail.md) and [Google](google.md) take the same port for HTML. The program strips any link
+   mark that was already in the page. The host then takes only text within the limit, and only
+   `http` and `https` links within a length and a count.
 2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
    pages with `part` and `find`. Add `readPageText`.
 3. **Link IDs:** the numbering, the tags, and `tagLinks`.

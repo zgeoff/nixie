@@ -221,7 +221,13 @@ test('it says to fetch a site by itself when a rule asks about it behind a redir
   const result = await ctx.fetch({ url: 'https://tides.test/spring' });
 
   expect([result, ctx.requests.length]).toMatchObject([
-    { refusal: { host: 'quay.test', reason: expect.stringContaining('Fetch quay.test itself') } },
+    {
+      refusal: {
+        host: 'quay.test',
+        reason:
+          'tides.test redirected to quay.test, where nixie has to ask first. To ask, fetch quay.test itself.',
+      },
+    },
     1,
   ]);
 });

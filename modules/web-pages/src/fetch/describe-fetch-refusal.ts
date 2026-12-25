@@ -7,9 +7,10 @@ export function describeFetchRefusal(refusal: FetchRefusal): string {
       { kind: 'no-part' },
       (told) => `The page has ${formatParts(told.parts)}, so it has no such part.`,
     )
-    .with(
-      { kind: 'no-match' },
-      (told) => `Nothing in the page matches, in ${formatParts(told.parts)}.`,
+    .with({ kind: 'no-match' }, (told) =>
+      told.parts === 1
+        ? 'Nothing in the page matches.'
+        : `Nothing in the page's ${formatParts(told.parts)} matches.`,
     )
     .with(
       { kind: 'paused' },
