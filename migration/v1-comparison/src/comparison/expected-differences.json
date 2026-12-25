@@ -79,10 +79,10 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has no mail tools. Both name skills and images in a result, each in its own words. For good, v2's code_run and files_send name no image or computer tool, because files_send takes any file by its file ID, and files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "images, the computer and mail, until their ports"
+        "feature": "mail, until its port"
       },
       "parts": [
         {
