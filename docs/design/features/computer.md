@@ -389,6 +389,9 @@ const takeOver = kit.operation({
   loads again says nothing. A hand-back tells the sites you visited, the tabs, the window in front
   and whether the browser restarted. A message goes to the thread that asked, and otherwise to the
   conversation. It never hears what you typed.
+- **A hand-back and a lapsed ask start a turn**, so the assistant carries on with the work. Their
+  messages show as `computer`. What it hears of a watch or of your taking over shows as `events`,
+  which is news that the next turn reads, so opening the page costs no request to the model.
 
 ### Staying awake
 
