@@ -254,16 +254,20 @@ function collectPartFaults(spot: Spot, form: JsonObject, root: JsonObject): read
   const any = form['anyOf'];
   const one = form['oneOf'];
 
-  const countFitting = (choices: readonly JsonValue[]) =>
-    choices.filter((choice) => collectFaults(spot, choice, root).length === 0).length;
+  // It stops at the count that settles the answer, because one choice can take long on a long list.
+  const countFitting = (choices: readonly JsonValue[], enough: number) =>
+    Iterator.from(choices)
+      .filter((choice) => collectFaults(spot, choice, root).length === 0)
+      .take(enough)
+      .toArray().length;
 
   return [
     ...(typeof ref === 'string' ? collectFaults(spot, findFormPart(root, ref), root) : []),
     ...(isList(all) ? all.flatMap((part) => collectFaults(spot, part, root)) : []),
-    ...(isList(any) && countFitting(any) === 0
+    ...(isList(any) && countFitting(any, 1) === 0
       ? [toFault(spot, 'must fit one of the choices of the form')]
       : []),
-    ...(isList(one) && countFitting(one) !== 1
+    ...(isList(one) && countFitting(one, 2) !== 1
       ? [toFault(spot, 'must fit exactly one of the choices of the form')]
       : []),
   ];

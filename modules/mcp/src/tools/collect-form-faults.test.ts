@@ -111,6 +111,32 @@ test('it takes any text for a format that it does not know', () => {
   expect(collectFormFaults('beds/3', { format: 'uri-reference' })).toStrictEqual([]);
 });
 
+test.each([
+  ['anyOf', 1],
+  ['oneOf', 2],
+])('it reads no more choices of %s than settle the answer', (keyword, wanted) => {
+  const reads = { count: 0 };
+
+  const choice = new Proxy<JsonObject>(
+    { type: 'integer' },
+    {
+      get: (form, key, receiver): unknown => {
+        reads.count += key === 'type' ? 1 : 0;
+
+        return Reflect.get(form, key, receiver);
+      },
+    },
+  );
+
+  collectFormFaults(3, { [keyword]: [choice] });
+
+  const readsOfOne = reads.count;
+
+  collectFormFaults(3, { [keyword]: [choice, choice, choice, choice] });
+
+  expect(reads.count - readsOfOne).toBe(readsOfOne * wanted);
+});
+
 test('it says where each fault is', () => {
   const form = {
     type: 'object',

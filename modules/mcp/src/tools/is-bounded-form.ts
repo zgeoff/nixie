@@ -1,5 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { FORMS, FORM_MAPS } from './constants.ts';
 import { findFormPart } from './find-form-part.ts';
 
 // Whether a check against the form ends soon, and the form stays small with each reference filled in. A
@@ -32,11 +33,8 @@ interface Walk {
 
 const MAX_SIZE = 5000;
 
-// A text counts for one more with each hundred characters, because a reference can repeat a long one.
-const TEXT_STEP = 100;
-
 function isWalkable(value: unknown, depth: number, walk: Walk): boolean {
-  walk.size += 1 + (typeof value === 'string' ? Math.floor(value.length / TEXT_STEP) : 0);
+  walk.size += 1;
 
   if (walk.size > MAX_SIZE || depth > MAX_DEPTH) {
     return false;
@@ -53,13 +51,42 @@ function isWalkable(value: unknown, depth: number, walk: Walk): boolean {
   const ref = value['$ref'];
 
   return (
-    Object.entries(value).every(([key, item]) => {
-      walk.size += Math.floor(key.length / TEXT_STEP);
-
-      return isWalkable(item, depth + 1, walk);
-    }) &&
+    Object.entries(value).every(([key, item]) => isKeywordWalkable(key, item, depth + 1, walk)) &&
     (typeof ref !== 'string' || isRefWalkable(ref, depth + 1, walk))
   );
+}
+
+function isKeywordWalkable(key: string, value: unknown, depth: number, walk: Walk): boolean {
+  if (FORM_MAPS.has(key) && isRecord(value)) {
+    walk.size += getWeight(Object.keys(value));
+
+    return Object.values(value).every((form) => isWalkable(form, depth + 1, walk));
+  }
+
+  if (FORMS.has(key)) {
+    return isWalkable(value, depth, walk);
+  }
+
+  // Any other keyword holds plain values, and one that looks like a reference is none.
+  walk.size += getWeight(value);
+
+  return walk.size <= MAX_SIZE;
+}
+
+// A text counts for one more with each hundred characters, because a reference can repeat a long one.
+const TEXT_STEP = 100;
+
+function getWeight(value: unknown): number {
+  if (typeof value === 'string') {
+    return 1 + Math.floor(value.length / TEXT_STEP);
+  }
+
+  return typeof value === 'object' && value !== null
+    ? Object.entries(value).reduce(
+        (sum, [key, item]) => sum + Math.floor(key.length / TEXT_STEP) + getWeight(item),
+        1,
+      )
+    : 1;
 }
 
 function isRefWalkable(ref: string, depth: number, walk: Walk): boolean {

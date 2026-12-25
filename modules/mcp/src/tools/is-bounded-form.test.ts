@@ -12,6 +12,21 @@ test('it takes a form that uses one part twice', () => {
   expect(isBoundedForm(form)).toBe(true);
 });
 
+test('it takes a value to choose from that looks like a reference', () => {
+  const properties = {
+    row: { enum: ['pear', { $ref: '#/$defs/no' }] },
+    bed: { const: { $ref: '#/$defs/no' } },
+  };
+
+  expect(isBoundedForm({ type: 'object', properties })).toBe(true);
+});
+
+test('it refuses a reference to nothing in an argument that is named like a keyword', () => {
+  const properties = { enum: { $ref: '#/$defs/no' } };
+
+  expect(isBoundedForm({ type: 'object', properties })).toBe(false);
+});
+
 test.each<[string, (deep: JsonObject) => JsonObject]>([
   ['holds one part in another', (deep) => ({ type: 'object', properties: { row: deep } })],
   ['keeps them in a part that nothing names', (deep) => ({ type: 'object', $defs: { row: deep } })],
