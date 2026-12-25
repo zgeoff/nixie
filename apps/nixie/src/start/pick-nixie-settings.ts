@@ -1,11 +1,13 @@
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
+import { GOOGLE_SETTINGS } from './constants.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -43,7 +45,14 @@ interface NixieServeSettings {
 // install leaves them all out.
 export interface NixieSettings extends Pick<
   NixiePlanOptions,
-  'ownerName' | 'wakeAfterMs' | 'loop' | 'keyWarnDays' | 'displayCurrency' | 'ratesURL'
+  | 'ownerName'
+  | 'wakeAfterMs'
+  | 'loop'
+  | 'keyWarnDays'
+  | 'displayCurrency'
+  | 'ratesURL'
+  | 'google'
+  | 'wakes'
 > {
   readonly dataPath: string;
   readonly rootKeyPath: string;
@@ -155,6 +164,12 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: loop.issue };
   }
 
+  const wakes = pickWakeSettings(settings);
+
+  if (wakes.kind === 'invalid') {
+    return { kind: 'usage', issue: wakes.issue };
+  }
+
   const ownerName = settings.NIXIE_OWNER_NAME;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
@@ -177,6 +192,12 @@ export function pickNixieSettings(
       network: pickNetworkSettings(settings),
       ruleSettings: pickRuleSettings(settings),
       web: pickWebSettings(settings),
+      google: {
+        gmailPollIntervalMs:
+          settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL ?? GOOGLE_SETTINGS.gmailPollIntervalMs,
+        breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE ?? GOOGLE_SETTINGS.breakNoticeMs,
+      },
+      wakes: wakes.wakes,
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),

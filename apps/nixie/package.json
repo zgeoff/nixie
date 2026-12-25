@@ -22,6 +22,7 @@
     "@heynixie/environment": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
+    "@heynixie/google": "workspace:*",
     "@heynixie/health": "workspace:*",
     "@heynixie/http-surface": "workspace:*",
     "@heynixie/instructions": "workspace:*",

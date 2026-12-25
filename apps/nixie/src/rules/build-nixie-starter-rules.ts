@@ -115,5 +115,28 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Linking and retiring a note never asks.',
     },
+    {
+      name: 'allow-google-changes',
+      ruling: 'allow',
+
+      // An event with guests has another effect, google.calendar-invite, so it asks.
+      effects: [
+        'google.mail-label',
+        'google.mail-draft',
+        'google.calendar-create-event',
+        'google.calendar-change-event',
+        'google.calendar-cancel-event',
+        'google.drive-create',
+        'google.drive-change',
+      ],
+      note: 'A change inside your own Google account that reaches nobody else never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['google.mail-send', 'google.calendar-invite'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
   ];
 }

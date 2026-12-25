@@ -1,7 +1,7 @@
 import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
-import type { RuleSettings } from './types.ts';
+import type { GoogleSettings, RuleSettings, WakeSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -43,10 +43,19 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
+export const CONTEXT_OPERATIONS = [
+  'memory.context',
+  'models.context',
+  'google.read-status',
+] as const;
 
 // What a task may wait for.
-export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+export const NIXIE_TRIGGERS = [
+  'time.at',
+  'time.repeats',
+  'conversation.quiet',
+  'google.mail-arrived',
+] as const;
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
@@ -86,6 +95,18 @@ export const RULE_SETTINGS = {
   laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
+
+// The settings of Google that a deployment leaves out: 2 minutes and 2 days.
+export const GOOGLE_SETTINGS = {
+  gmailPollIntervalMs: 2 * 60 * 1000,
+  breakNoticeMs: 2 * 24 * 60 * 60 * 1000,
+} as const satisfies GoogleSettings;
+
+// The settings of the waits for news from outside that a deployment leaves out: 15 minutes and 7 days.
+export const WAKE_SETTINGS = {
+  windowMs: 15 * 60 * 1000,
+  replyExpiryMs: 7 * 24 * 60 * 60 * 1000,
+} as const satisfies WakeSettings;
 
 // Where the rate of the second currency comes from until you name another site.
 export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
