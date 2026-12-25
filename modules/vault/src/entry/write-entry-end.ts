@@ -1,4 +1,5 @@
 import type { ForgetResult } from '@heynixie/kernel';
+import type { RemoveOptions } from '@heynixie/secrets';
 import { ENTRY_SUBJECT_TYPE } from '../constants.ts';
 import type { Entry, VaultPlan, VaultWriteTx } from '../types.ts';
 
@@ -7,9 +8,10 @@ export async function writeEntryEnd(
   tx: VaultWriteTx,
   plan: Pick<VaultPlan, 'secrets' | 'timers'>,
   entry: Entry,
+  options?: RemoveOptions,
 ): Promise<ForgetResult> {
   for (const ref of [...entry.refs, ...(entry.nextRef === null ? [] : [entry.nextRef])]) {
-    await plan.secrets.remove(tx, ref);
+    await plan.secrets.remove(tx, ref, options);
   }
 
   if (entry.isPending) {

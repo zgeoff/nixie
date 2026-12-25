@@ -104,6 +104,7 @@ export function createFakePages(
 
         return { ...moved, ...landing };
       },
+      viewType: 'safe.view',
       readPageCopy: (view) =>
         Promise.resolve(new TextEncoder().encode(`<p>${browser.readText(view.tab)}</p>`)),
       clearSite: (_wired, origins) => {

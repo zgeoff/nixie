@@ -81,6 +81,7 @@ export function buildNixieFeatures(
 
     // The browser that the computer opens. Secrets checks each fill, and the computer types it.
     browser: {
+      viewType: 'computer.view',
       readView: (wired: WiredRead, viewID: string) => computer.readView(wired, viewID),
       fillPage: (request, view) =>
         secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),

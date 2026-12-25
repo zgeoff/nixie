@@ -9,7 +9,8 @@ import type { Refused } from '../entry/vault-refusal.ts';
 import { writeEntryChange } from '../entry/write-entry-change.ts';
 import { readEntry } from '../state/read-entry.ts';
 import type { Entry, FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
-import { fillInputs } from './fill-inputs.ts';
+import { buildFillInputs } from './build-fill-inputs.ts';
+import type { FillInputs } from './build-fill-inputs.ts';
 import { requireTarget } from './require-target.ts';
 
 const siteList = z.array(z.string()).readonly();
@@ -21,7 +22,7 @@ export function buildAddSite<View extends PageView>(kit: VaultKit, plan: FillPla
       'Use it when a site signs in on a second address, such as login.tide.example beside tide.example.',
       'It adds that exact site and no other, and it always asks {{ owner.name }} first.',
     ].join(' '),
-    input: fillInputs.addSite,
+    input: buildFillInputs(plan.browser.viewType).addSite,
     output: z.object({ sites: siteList }),
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
@@ -82,7 +83,7 @@ export function buildAddSite<View extends PageView>(kit: VaultKit, plan: FillPla
   });
 }
 
-type AddSiteInput = z.infer<typeof fillInputs.addSite>;
+type AddSiteInput = z.infer<FillInputs['addSite']>;
 
 interface SiteTarget<View extends PageView> {
   readonly kind: 'found';

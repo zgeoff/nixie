@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildPageField } from '../test-utils/build-page-field.ts';
 import { startEntryHost } from '../test-utils/start-entry-host.ts';
 
@@ -88,6 +89,74 @@ test('it keeps the old password and no other when the page refuses the new one',
     },
     revealed: { kind: 'done', value: { value: 'low-tide-at-dawn' } },
     count: 1,
+  });
+});
+
+test.each([
+  { hasMoved: true, status: 'changed' },
+  { hasMoved: false, status: 'stayed' },
+])('it still answers $status once the password that the entry left is erased', async (row) => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E2', role: 'password' }),
+      buildPageField({ control: 'E3', role: 'new-password' }),
+    ],
+    landing: { hasMoved: row.hasMoved },
+  });
+
+  const changed = await ctx.you.act('vault.change-password', {
+    viewID: 'vue_1',
+    entryID,
+    submit: 'E9',
+  });
+
+  invariant(changed.kind === 'done', `the change ended ${changed.kind}`);
+
+  await ctx.testHost.runWorker('secrets.remove-secrets');
+
+  const kept = await ctx.you.act('kernel.result', { actionID: changed.actionID });
+
+  expect(kept).toMatchObject({
+    kind: 'done',
+    value: { result: { kind: 'done', value: { status: row.status } } },
+  });
+});
+
+test.each([
+  { ending: 'a fill that stopped', shown: { missing: ['E3'] }, kind: 'refused' },
+  { ending: 'a page nobody saw', shown: { landing: null }, kind: 'sent' },
+])('it still tells of $ending once the unused password is erased', async (row) => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E2', role: 'password' }),
+      buildPageField({ control: 'E3', role: 'new-password' }),
+    ],
+    ...row.shown,
+  });
+
+  const changed = await ctx.you.act('vault.change-password', {
+    viewID: 'vue_1',
+    entryID,
+    submit: 'E9',
+  });
+
+  invariant('actionID' in changed, `the change ended ${changed.kind}`);
+
+  await ctx.testHost.runWorker('secrets.remove-secrets');
+
+  const kept = await ctx.you.act('kernel.result', { actionID: changed.actionID });
+
+  expect({ changed: changed.kind, kept }).toMatchObject({
+    changed: row.kind,
+    kept: { kind: 'done', value: { result: { kind: row.kind } } },
   });
 });
 

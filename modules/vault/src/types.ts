@@ -13,6 +13,7 @@ import type {
   PutResult,
   PutSecret,
   PutTx,
+  RemoveOptions,
   SealableHandle,
 } from '@heynixie/secrets';
 import type { FeatureTimers } from '@heynixie/timers';
@@ -164,6 +165,8 @@ interface Landing {
 }
 
 export interface VaultBrowser<View extends PageView> {
+  // The subject type of a view, whose short IDs the assistant gives.
+  readonly viewType: string;
   readonly readView: WiredReadPort<[viewID: string], View | null>;
 
   // Secrets checks the page before it opens a value, and the browser types it.
@@ -181,7 +184,11 @@ export interface EntrySecrets extends Pick<SealableHandle, 'list' | 'listSealed'
 
   // Opens everything under the lock of the one it names.
   readonly unlock: (tx: PutTx, ref: string) => Promise<void>;
-  readonly remove: (tx: Pick<PutTx, 'wired'>, ref: string) => Promise<boolean>;
+  readonly remove: (
+    tx: Pick<PutTx, 'wired'>,
+    ref: string,
+    options?: RemoveOptions,
+  ) => Promise<boolean>;
 }
 
 // What the operations work with.

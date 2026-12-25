@@ -16,6 +16,9 @@ export const PAGE_KINDS = { kept: 'vault.page-kept' } as const;
 export const ENTRY_SUBJECT_TYPE = 'vault.entry';
 export const GROUP_SUBJECT_TYPE = 'vault.group';
 export const PAGE_SUBJECT_TYPE = 'vault.page';
+
+// What each password is to the log, which secrets keeps and erases.
+export const SECRET_SUBJECT_TYPE = 'secrets.secret';
 export const FIRST_GROUP_NAME = 'default';
 
 // A password shorter than this stays readable in what comes back from a page.

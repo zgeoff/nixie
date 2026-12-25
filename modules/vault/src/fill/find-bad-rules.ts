@@ -1,6 +1,6 @@
 import { refuseVault } from '../entry/vault-refusal.ts';
 import type { Refused } from '../entry/vault-refusal.ts';
-import type { PasswordRules } from './fill-inputs.ts';
+import type { PasswordRules } from './build-fill-inputs.ts';
 
 const SHORTEST = 8;
 const LONGEST = 64;

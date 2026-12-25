@@ -5547,6 +5547,7 @@ declare module '@heynixie/contract' {
     // effects: vault.add-site
     readonly 'vault.add-site': {
       readonly input: {
+        // field: id of computer.view
         readonly viewID: string;
 
         // field: id of vault.entry
@@ -5582,6 +5583,7 @@ declare module '@heynixie/contract' {
     // effects: vault.change-password, vault.change-yours, vault.open-locked
     readonly 'vault.change-password': {
       readonly input: {
+        // field: id of computer.view
         readonly viewID: string;
 
         // field: id of vault.entry
@@ -5596,7 +5598,10 @@ declare module '@heynixie/contract' {
         readonly status: 'changed' | 'stayed';
         readonly filled: readonly string[];
         readonly page: {
+          // field: outside-text
           readonly address: string;
+
+          // field: outside-text
           readonly text: string;
         };
         readonly message?: string;
@@ -5704,6 +5709,7 @@ declare module '@heynixie/contract' {
     // effects: vault.inspect
     readonly 'vault.inspect': {
       readonly input: {
+        // field: id of computer.view
         readonly viewID: string;
         readonly kind: 'password' | 'card';
         readonly savePage?: boolean;
@@ -5751,9 +5757,11 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly accounts: readonly {
+          // field: id of vault.entry
           readonly entryID: string;
           readonly label: string;
           readonly group: {
+            // field: id of vault.group
             readonly groupID: string;
             readonly name: string;
           };
@@ -5968,6 +5976,7 @@ declare module '@heynixie/contract' {
     // effects: vault.sign-in, vault.open-locked
     readonly 'vault.sign-in': {
       readonly input: {
+        // field: id of computer.view
         readonly viewID: string;
 
         // field: id of vault.entry
@@ -5978,7 +5987,10 @@ declare module '@heynixie/contract' {
         readonly status: 'signed-in' | 'next-step' | 'stayed';
         readonly filled: readonly string[];
         readonly page: {
+          // field: outside-text
           readonly address: string;
+
+          // field: outside-text
           readonly text: string;
         };
         readonly message?: string;
@@ -6016,6 +6028,7 @@ declare module '@heynixie/contract' {
     // effects: vault.sign-up
     readonly 'vault.sign-up': {
       readonly input: {
+        // field: id of computer.view
         readonly viewID: string;
         readonly submit: string;
         readonly label: string;
@@ -6030,11 +6043,16 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly status: 'signed-in' | 'next-step' | 'stayed';
+
+        // field: id of vault.entry
         readonly entryID: string;
         readonly isPending: boolean;
         readonly filled: readonly string[];
         readonly page: {
+          // field: outside-text
           readonly address: string;
+
+          // field: outside-text
           readonly text: string;
         };
         readonly message?: string;

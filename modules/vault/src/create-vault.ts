@@ -9,7 +9,14 @@ import type {
   WiredReadPort,
 } from '@heynixie/kernel';
 import { SecretRefusedError, parseBase64url, secrets } from '@heynixie/secrets';
-import type { KeyHolder, PutResult, PutSecret, PutTx, ValueKey } from '@heynixie/secrets';
+import type {
+  KeyHolder,
+  PutResult,
+  PutSecret,
+  PutTx,
+  RemoveOptions,
+  ValueKey,
+} from '@heynixie/secrets';
 import { timers } from '@heynixie/timers';
 import { listCards } from './card/list-cards.ts';
 import { readCard } from './card/read-card.ts';
@@ -286,9 +293,9 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     });
   });
 
-  const removeEntry = kit.port(async (tx, ref: string) => {
+  const removeEntry = kit.port(async (tx, ref: string, given?: RemoveOptions) => {
     const lockID = await readLockID(tx, ref);
-    const isRemoved = await entries.remove(tx, ref);
+    const isRemoved = await entries.remove(tx, ref, given);
 
     if (isRemoved && lockID !== null) {
       await writeIdleLockEnd(tx, entries, lockID);
@@ -331,7 +338,8 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     // Opens every secret under the lock of the one that ref names. It throws unless this action's
     // tap brought the key of that lock.
     unlock: (tx: PutTx, ref: string) => unlockEntry(tx.wired, tx.action, ref),
-    remove: (tx: Pick<PutTx, 'wired'>, ref: string) => removeEntry(tx.wired, ref),
+    remove: (tx: Pick<PutTx, 'wired'>, ref: string, given?: RemoveOptions) =>
+      removeEntry(tx.wired, ref, given),
     list: entries.list,
     seal: entries.seal,
   };

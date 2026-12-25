@@ -283,7 +283,8 @@ send: {
 - `apply` makes the new password with `vault.entries.put(tx, { make, label, sites }, entry.ref)`.
   The last argument puts it under the lock of a locked entry, with the key that the tap brought, and
   leaves that key for the fill. `record` removes whichever of the two the entry doesn't keep. A
-  result of any kind leaves one.
+  result of any kind leaves one. The made password goes with `{ old: 'dropped' }`, so the action
+  keeps its answer.
 - When you edited or forgot the entry while the fill was out, `record` leaves your edit and removes
   the made password. The assistant hears that the entry may no longer hold the right one.
 - A fill that stopped keeps a scrubbed copy of the page and the list of fields, as a file that

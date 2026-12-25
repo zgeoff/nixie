@@ -1,18 +1,20 @@
-import { done } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { READS_VAULT } from '../constants.ts';
+import { ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE, READS_VAULT } from '../constants.ts';
 import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import { readEntryList } from '../state/read-entry-list.ts';
 import { readGroups } from '../state/read-groups.ts';
 import type { VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
-import { fillInputs } from './fill-inputs.ts';
 
 const UNKNOWN = refuseVault('unknown-group', 'No group has that ID.');
 
 const account = z.object({
-  entryID: z.string(),
+  entryID: z.string().meta({ field: 'id', subjectType: ENTRY_SUBJECT_TYPE }),
   label: z.string(),
-  group: z.object({ groupID: z.string(), name: z.string() }),
+  group: z.object({
+    groupID: z.string().meta({ field: 'id', subjectType: GROUP_SUBJECT_TYPE }),
+    name: z.string(),
+  }),
   sites: z.array(z.string()).readonly(),
   username: z.string().nullable(),
 
@@ -31,7 +33,12 @@ export function buildListAccounts(kit: VaultKit, plan: Pick<VaultPlan, 'secrets'
       'Use it to find the ID that vault_sign_in takes.',
       'A locked account needs a tap of the passkey of {{ owner.name }} each time.',
     ].join(' '),
-    input: fillInputs.list,
+    input: z.strictObject({
+      groupID: field
+        .id(GROUP_SUBJECT_TYPE)
+        .exactOptional()
+        .describe('Lists only the accounts of this group. Leave it out for every account.'),
+    }),
     output: z.object({ accounts: z.array(account).readonly() }),
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,

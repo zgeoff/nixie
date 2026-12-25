@@ -5,7 +5,7 @@ import { CHANGES_VAULT, READS_VAULT } from '../constants.ts';
 import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import { writePageKept } from '../page/write-page-kept.ts';
 import type { FillPlan, PageView, VaultKit } from '../types.ts';
-import { fillInputs } from './fill-inputs.ts';
+import { buildFillInputs } from './build-fill-inputs.ts';
 import { listResultSources } from './fill-result.ts';
 
 const GONE = refuseVault(
@@ -35,7 +35,7 @@ export function buildInspect<View extends PageView>(kit: VaultKit, plan: FillPla
       'Use it when vault_sign_in finds no field to fill, to see why.',
       "savedPageID names the copy of the page, which you can't open.",
     ].join(' '),
-    input: fillInputs.inspect,
+    input: buildFillInputs(plan.browser.viewType).inspect,
     output: z.object({
       origin: z.string(),
       fields: z.array(seenField).readonly(),

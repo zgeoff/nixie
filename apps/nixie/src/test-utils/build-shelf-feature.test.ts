@@ -14,6 +14,7 @@ test('it offers one operation, which locks a password', () => {
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
     browser: {
+      viewType: 'computer.view',
       readView: () => Promise.resolve(null),
       fillPage: () => Promise.reject(new Error('no page is open')),
       readLanding: () => Promise.reject(new Error('no page is open')),

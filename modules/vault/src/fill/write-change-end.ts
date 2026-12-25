@@ -13,16 +13,22 @@ export async function writeChangeEnd(
     return;
   }
 
-  const taken = { refs: [entry.nextRef], nextRef: null, isPending: false };
-  const change = isTaken ? taken : { nextRef: null };
+  if (!isTaken) {
+    await writeEntryChange(tx, entry, { nextRef: null });
 
-  await writeEntryChange(tx, entry, change);
+    // The action that made it keeps its record, so the assistant still hears how the change ended.
+    await plan.secrets.remove(tx, entry.nextRef, { old: 'dropped' });
 
-  if (isTaken && entry.isPending) {
+    return;
+  }
+
+  await writeEntryChange(tx, entry, { refs: [entry.nextRef], nextRef: null, isPending: false });
+
+  if (entry.isPending) {
     await plan.timers.cancel(tx.wired, entry.entryID);
   }
 
-  for (const ref of isTaken ? entry.refs : [entry.nextRef]) {
+  for (const ref of entry.refs) {
     await plan.secrets.remove(tx, ref);
   }
 }

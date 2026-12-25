@@ -8,8 +8,8 @@ import { readEntry } from '../state/read-entry.ts';
 import type { FillPlan, PageView, VaultKit } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
+import { buildFillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
-import { fillInputs } from './fill-inputs.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
@@ -27,7 +27,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
       'stayed means that the site did not take the password, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
-    input: fillInputs.signIn,
+    input: buildFillInputs(plan.browser.viewType).signIn,
     output: fillResult.signIn,
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,

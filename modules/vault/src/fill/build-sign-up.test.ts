@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildPageField } from '../test-utils/build-page-field.ts';
 import { startEntryHost } from '../test-utils/start-entry-host.ts';
 
@@ -207,10 +208,16 @@ test('it removes the entry when nothing was typed, and leaves the cookies of the
     username: 'moss',
   });
 
-  const read = await ctx.readEntries();
+  invariant(result.kind === 'refused', `the sign-up ended ${result.kind}`);
 
-  expect({ result, entries: read.entries, cleared: ctx.pages.cleared }).toMatchObject({
+  await ctx.testHost.runWorker('secrets.remove-secrets');
+
+  const read = await ctx.readEntries();
+  const kept = await ctx.you.act('kernel.result', { actionID: result.actionID });
+
+  expect({ result, kept, entries: read.entries, cleared: ctx.pages.cleared }).toMatchObject({
     result: { kind: 'refused', refusal: { kind: 'page-changed' } },
+    kept: { value: { result: { kind: 'refused', refusal: { kind: 'page-changed' } } } },
     entries: [{ isForgotten: true, label: null, refs: [] }],
     cleared: [],
   });

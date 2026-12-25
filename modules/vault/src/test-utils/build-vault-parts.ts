@@ -22,6 +22,7 @@ interface VaultPartsOptions {
 export function buildVaultParts(given: VaultPartsOptions = {}) {
   const options: EntryOptions = {
     browser: given.browser ?? {
+      viewType: 'shed.view',
       readView: () => Promise.resolve(null),
       fillPage: () => Promise.reject(new Error('the browser shows no page')),
       readLanding: () => Promise.reject(new Error('the browser shows no page')),

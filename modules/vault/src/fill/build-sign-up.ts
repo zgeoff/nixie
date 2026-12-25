@@ -14,8 +14,9 @@ import { readGroups } from '../state/read-groups.ts';
 import type { FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
+import { buildFillInputs } from './build-fill-inputs.ts';
+import type { FillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
-import { fillInputs } from './fill-inputs.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
 import { findBadRules } from './find-bad-rules.ts';
 import { readPageTarget } from './read-fill-target.ts';
@@ -33,7 +34,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
       'signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code.',
       'stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.',
     ].join(' '),
-    input: fillInputs.signUp,
+    input: buildFillInputs(plan.browser.viewType).signUp,
     output: fillResult.signUp,
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
@@ -120,7 +121,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
             : sent.kind === 'unsent';
 
         if (isUnsent && entry !== null) {
-          await writeEntryEnd(tx, plan, entry);
+          await writeEntryEnd(tx, plan, entry, { old: 'dropped' });
         }
 
         if (sent === null) {
@@ -155,7 +156,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
   });
 }
 
-type SignUpInput = z.infer<typeof fillInputs.signUp>;
+type SignUpInput = z.infer<FillInputs['signUp']>;
 
 interface SignUpTarget<View extends PageView> extends FillPageTarget<View> {
   // Null in a vault that made none yet.

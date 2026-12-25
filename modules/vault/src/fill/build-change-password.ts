@@ -12,8 +12,9 @@ import { readEntry } from '../state/read-entry.ts';
 import type { FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
+import { buildFillInputs } from './build-fill-inputs.ts';
+import type { FillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
-import { fillInputs } from './fill-inputs.ts';
 import { buildFillResult, fillResult, listResultSources } from './fill-result.ts';
 import { findBadRules } from './find-bad-rules.ts';
 import { readFillTarget } from './read-fill-target.ts';
@@ -37,7 +38,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
       'stayed means that the vault keeps the old one, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
-    input: fillInputs.changePassword,
+    input: buildFillInputs(plan.browser.viewType).changePassword,
     output: fillResult.change,
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
@@ -155,7 +156,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
   });
 }
 
-type ChangeInput = z.infer<typeof fillInputs.changePassword>;
+type ChangeInput = z.infer<FillInputs['changePassword']>;
 
 async function readChangeTarget<View extends PageView>(
   plan: Pick<FillPlan<View>, 'browser'>,
