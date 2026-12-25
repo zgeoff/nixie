@@ -3,7 +3,7 @@
 ## What you get
 
 One page shows what nixie costs you. It lists each tool that costs money for every use, such as web
-search, and each model, with what you spent today and this month. So you can see where the money
+search, and each model, with what each cost today and this month, so you can see where the money
 goes without opening each provider's site. The figures can show in your own currency too, when the
 settings name one.
 
@@ -27,7 +27,8 @@ await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0.4 });
   and the provider's cap limits it.
 - **The model figures come from nixie's own records.** v1 reads them from its model gateway, and v2
   has no gateway.
-- **The page shows paid tools beside models.** v1 shows tools only through a command on the host.
+- **The page shows paid tools beside models.** v1 lists what the tools used with a command on the
+  host.
 - **A paid call is recorded before it goes.** The kernel commits the charge with the
   [queued send](../core/sends.md), so a crash can't lose it. v1 records an approved call's charge
   with its result.
@@ -40,9 +41,10 @@ figure from this feature.
 ## What shouldn't come along
 
 - **The budgets on paid tools, and the caps on all model spending and on all turns, with their stop
-  and their raise.** Your provider's cap does this job.
-- **The reset of a model's count.** It let work go on after a cap, and nothing stops at that count
-  now.
+  and their raise.** A cap that you set at your provider limits the money, and nothing counts turns.
+- **The reset of a model's count.** It let work go on after a cap, or corrected a count, and nothing
+  stops at a count now. A wrong figure stays until its period ends, and your provider's own figure
+  is right.
 - **The notice above the conversation that a budget is used up.** There is none to use up.
 
 ## The wiring
@@ -59,8 +61,7 @@ const spending = createSpending({
   },
   findPrice: modelChoice.findPrice, // built: what a model request cost, or null
   readZone, // built: your day starts at midnight in this zone
-  // The second currency. The settings display_currency and rates_url are v1's. null shows dollars
-  // alone
+  // The second currency, from the settings display_currency and rates_url. null shows dollars alone
   show: settings.displayCurrency === null
     ? null
     : { currency: settings.displayCurrency, rates: createFrankfurterRates({ url: settings.ratesURL }) },
@@ -69,7 +70,7 @@ const spending = createSpending({
 // The app hands the port to each paid feature
 createImages({ paid: spending.paidFor('images.draw') /* … */ }); // a name from the list above
 
-// The app also passes each priced model request on
+// The app also passes each model request on as it ends, with a known price or without one
 modelChoice.buildAgentModel({
   // …existing options
   onRequestPriced: spending.recordRequest, // NEW option, from models, called after its own write
@@ -126,6 +127,7 @@ interface Charge {
     currency: 'EUR',
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
+  issues: [], // a sentence when nixie can't read every charge, and one for every model request
 }
 ```
 
@@ -149,11 +151,14 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - Money is a whole number of millionths of a dollar, rounded up.
 - `charge` records the cost and refuses nothing, whatever you have spent and whether or not the
   price is known.
+- A paid feature that doesn't know its price passes `dollars: null` to `charge` and leaves `price`
+  out of the action's impact. A null `price` there makes the [rules](../core/rules.md) ask, which is
+  meant for a payment.
 - The day is the date in your zone when the charge is made. A week starts on Monday.
 - A key that was charged already charges nothing more. So a send that tries again has one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
 - A credit lowers the day, the week and the month that the charge was made in. A second credit does
-  nothing.
+  nothing. A credit for an unknown price lowers the count of unknown prices.
 - A key whose charge was given back is charged again. Otherwise the second use would show as free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
   paid feature decides, because it knows its service. When a service says so and bills anyway, the
@@ -174,8 +179,8 @@ count model requests alone.
 
 - The dollars come from `findPrice(wired, { provider, model }, usage)`, at the model's listed price.
   On a plan you pay up front, the figure is what the same work would have cost.
-- A request that the provider refused costs 0. One that reported no use, or whose model has no
-  price, counts as unpriced.
+- A request that models marks with `isFree` costs 0, such as one that the provider refused before it
+  began. One that reported no use, or whose model has no price, counts as unpriced.
 - A total with unpriced requests reads "at least".
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.
@@ -194,8 +199,8 @@ The subjects are `spending.charge`, `spending.request` and `spending.rate`. Each
 
 The tables are `spending_charges`, by tool and key, `spending_requests`, one row for each date,
 provider and model, and `spending_rates`, one row for each second currency. All three are built
-again from the events. No event holds your words, so forgetting a message or a task changes no
-figure.
+again from the events. A charge's amount may be null, so a migration allows it in
+`spending_charges`. No event holds your words, so forgetting a message or a task changes no figure.
 
 The worker `rates` reads the rate of the second currency once a day and keeps the last one. When the
 site is silent, the last one stays, and the next try comes a day later, as in v1. Its `reaches`
@@ -213,7 +218,9 @@ The page is `/spending`.
 - When the settings name a second currency, each figure reads "$14.10, about €13.01", with the date
   of the rate. With no rate yet, it shows dollars alone.
 
-The page opens with one read, and reads again when a charge changes.
+The page opens with one read, and reads again after any `spending.` event: a charge, a model request
+or a new rate. When `issues` has a sentence, the page shows it above the figures, because a total
+may then be too low.
 
 ## What comes across from v1
 
@@ -242,8 +249,8 @@ These steps build it:
 1. The port, the charges and their tables. The first paid feature needs only this step.
 2. The two operations, the host's commands and the page's paid tools.
 3. The models option, `recordRequest` and the page's models.
-4. The second currency, with its two settings, the worker, and v1's rates adapter that the
-   [wallet](wallet.md) uses too.
+4. The second currency, with its two settings, the worker, and the adapter
+   `adapters/rates-frankfurter`, which the [wallet](wallet.md) uses too.
 
 Carry these v1 tests across, without their cases for a budget that is used up:
 

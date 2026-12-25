@@ -336,8 +336,8 @@ tells the assistant to call `rules_grant`. When the card lapses, the task goes o
 each action.
 
 The merged `Grant` holds `name`, `runType`, `actorID`, `runsAgain` and `operations`. These parts of
-it are NEW: the places, and a line for each limit, skill and account. `runsAgain` also becomes true
-for a task with a single `when`, which rules refuses today.
+it are NEW: the places, and a line for each skill and account. `runsAgain` also becomes true for a
+task with a single `when`, which rules refuses today.
 
 The card lists the task's places. It adds one rule for what has no destination and no contact, as
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
@@ -348,9 +348,9 @@ task's places, the rule covers an effect in `neverStanding` too, such as a click
 holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
 holds an effect in `alwaysAsk`, so such an action still asks.
 
-A change that gives a task more opens a card of its own, which shows each limit, skill and account
-before and after. The change itself applies at once. When the task changes while a card waits, nixie
-closes the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
+A change that gives a task more opens a card of its own, which shows each skill and account before
+and after. The change itself applies at once. When the task changes while a card waits, nixie closes
+the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
 `rules.grant`. When a rule of yours lifts the question for it, the task gets its rules at once, and
 no card opens.
 

@@ -65,10 +65,10 @@ nixie follows, never ask you. Joining a session, and a start from any other host
 Everything else stays as in v1. A builder could overlook these:
 
 - One read of the service's event trail stays open for all sessions, with one saved place.
-- A session and the assistant stop waking each other after 20 rounds, and later messages wait for
-  the next turn. A round is a wake after the assistant wrote to the session, so a session that
-  nobody writes to never reaches the limit. A turn that you, a time or another event started begins
-  the count again.
+- A session and the assistant stop waking each other after 20 rounds, or the number that you set,
+  and later messages wait for the next turn. A round is a wake after the assistant wrote to the
+  session, so a session that nobody writes to never reaches the limit. A turn that you, a time or
+  another event started begins the count again.
 - `coding.read` with `notes` reads saved notes from nixie's store, also when the service is silent
   or the session has ended.
 - A list of sessions leaves out a machine that doesn't answer, and fails when none does.

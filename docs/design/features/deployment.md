@@ -108,12 +108,12 @@ Everything else stays as in v1. A builder could overlook these eight:
 
 One rule holds for every feature:
 
-| What it is                                  | Where it lives                                  | Example                               |
-| ------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
-| something you would change while nixie runs | on a page in the app                            | how often threads wake each other     |
-| something that describes the machine        | in the deployment's settings                    | the address of the sandbox host       |
-| a number that v1's `config.yaml` sets       | in the deployment's settings, with v1's default | the shortest gap between reminders    |
-| any other number that tunes a feature       | in the feature's code                           | how often nixie tries a request again |
+| What it is                                    | Where it lives                                  | Example                               |
+| --------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| something you would change while nixie runs   | on a page in the app                            | how often threads wake each other     |
+| something that describes the machine          | in the deployment's settings                    | the address of the sandbox host       |
+| any other number that v1's `config.yaml` sets | in the deployment's settings, with v1's default | the shortest gap between reminders    |
+| any other number that tunes a feature         | in the feature's code                           | how often nixie tries a request again |
 
 ### Images and settings
 

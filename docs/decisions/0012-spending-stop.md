@@ -9,16 +9,17 @@
 
 nixie records what each model request and each use of a paid tool costs, and shows it. Nothing in
 nixie stops, waits or asks because of what it has spent: a task has no limit on its turns or its
-dollars, a paid tool has no allowance, and nixie keeps no total to stop at. A price that nixie
-doesn't know shows as unknown, and holds nothing up. Caps at your providers and your bank limit the
-money.
+dollars, a paid tool has no allowance, and nixie keeps no total to stop at. A model or a paid tool
+whose price nixie doesn't know shows its cost as unknown, and goes on. Caps at your providers and
+your bank limit the money.
 
-Two limits stop a loop, and neither counts money. A turn makes at most 100 model requests. Threads
-wake each other at most 20 times in a row, and you change that number on the tasks page while nixie
-runs.
+Two limits stop a loop, and neither counts money. A task's turn makes at most 100 model requests.
+Threads wake each other at most 20 times in a row, and you change that number on the tasks page
+while nixie runs.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
-costs at most $5". It decides one action by that action's own price.
+costs at most $5". It decides one action by that action's own price, so a payment whose price nixie
+can't work out asks you.
 
 ## Why
 

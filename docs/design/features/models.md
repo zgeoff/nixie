@@ -99,8 +99,8 @@ Everything else stays as in v1. These are easy to overlook:
 - **The model gateway.** nixie holds the plan sign-ins and renews them itself, so there is no second
   program to install, back up and sign in to.
 
-- **The caps on all spending and all turns.** nixie shows what [models cost](./spending.md), and
-  your provider's cap limits it.
+- **The caps on all spending and all turns.** nixie shows what [models cost](./spending.md) and
+  counts no turns. A cap that you set at your provider limits the money.
 
 ## The detail a builder needs
 
