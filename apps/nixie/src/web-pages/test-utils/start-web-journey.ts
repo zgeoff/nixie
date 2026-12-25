@@ -53,9 +53,15 @@ export async function startWebJourney(
 
   const requests: string[] = [];
 
-  // What a search finds, which the provider gives once the gate resolves.
-  const found: { hits: readonly object[]; gate: Promise<void> } = {
+  // What the search provider answers once the gate resolves: the hits, or that it wants no search for
+  // a while.
+  const found: {
+    hits: readonly object[];
+    limit: { retryAfterSeconds: number } | null;
+    gate: Promise<void>;
+  } = {
     hits: [],
+    limit: null,
     gate: Promise.resolve(),
   };
 
@@ -68,6 +74,13 @@ export async function startWebJourney(
 
     if (url.pathname.endsWith('/search')) {
       await found.gate;
+
+      if (found.limit !== null) {
+        return Response.json(
+          { error: [{ code: '3', message: 'Slow down' }] },
+          { status: 429, headers: { 'retry-after': String(found.limit.retryAfterSeconds) } },
+        );
+      }
 
       return request.headers.get('authorization') === 'Bearer pear-pear-pear-pear'
         ? Response.json({ data: { search: found.hits } })

@@ -2,9 +2,9 @@
 
 When the rules ask, nixie holds the action, shows the user a card and waits. The user approves,
 rejects or puts off the card, and can change its words first. An approval takes effect in one
-commit, which claims the action, keeps what the user changed and tells the distribution of the
-answer. An action runs only once that commit stands, so a crash or a second press never makes one
-answer count twice.
+commit, which claims the action, keeps what the user changed, tells the distribution of the answer
+and logs the ruling on the approval. An action runs only once that commit stands, so a crash or a
+second press never makes one answer count twice.
 
 ```mermaid
 flowchart LR
