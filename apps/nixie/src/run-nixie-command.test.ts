@@ -3032,7 +3032,7 @@ test('it answers health --live with 0 through a whole start that copies and upgr
   expect({ codes, copies }).toStrictEqual({ codes: [0], copies: 1 });
 });
 
-test('it answers health with each part once a start has checked it', async () => {
+test('it answers health with each part and its line within seconds of a start', async () => {
   const ctx = setupTest();
   const printed: string[] = [];
 
@@ -3050,6 +3050,7 @@ test('it answers health with each part once a start has checked it', async () =>
       },
     );
 
+    expect(printed.at(-1)).toInclude('No plan is signed in.');
     expect(exit).toBe(0);
 
     return exit;
@@ -3067,7 +3068,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'files', isReady: true },
         { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
-        { part: 'models', isReady: true },
+        { part: 'models', isReady: true, note: 'No plan is signed in.' },
         { part: 'google', isReady: true },
         { part: 'work', isReady: true },
       ],
@@ -3121,6 +3122,8 @@ test('it names the sandboxes in its health when their host is away as nixie star
 
     const read: unknown = JSON.parse(printed.at(-1) ?? '');
 
+    // Health says degraded too before each part's first check.
+    expect(printed.at(-1)).not.toInclude('not checked yet');
     expect(read).toHaveProperty('status', 'degraded');
 
     return read;
