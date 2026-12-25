@@ -3,21 +3,20 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { buildSessionQuery } from './build-session-query.ts';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { CODING_SUBJECT_TYPE } from './constants.ts';
 import { formatSessionState } from './format-session-state.ts';
-import { readCodingRefusal } from './read-coding-refusal.ts';
 import { SessionControls } from './session-controls.tsx';
 import { SessionHistory } from './session-history.tsx';
 import { SessionMessageBox } from './session-message-box.tsx';
-import type { OpenSession } from './types.ts';
+import type { OpenSession, SessionVisit } from './types.ts';
 
 export interface SessionPageProps {
   readonly codingID: string;
@@ -26,30 +25,44 @@ export interface SessionPageProps {
 // One coding session: how it stands, its brief, what it waits for and its history, with everything
 // you may do to it.
 export function SessionPage(props: SessionPageProps): ReactNode {
-  const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
-  const session = useQuery({
-    ...buildOperationQuery(nixie, 'coding.open', { codingID: props.codingID }),
-    enabled: forgotten === null,
-  });
-
-  // The query keeps the last answer it had, so a session forgotten elsewhere would stay on the page.
-  const isGone = readCodingRefusal(session.error) === 'unknown-session';
-
-  if (forgotten !== null) {
+  if (forgotten === null) {
     return (
-      <main className={pageStyles.page}>
-        <p role="status">
-          The session is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-        </p>
-        <Link className={pageStyles.link} to="/coding">
-          Coding
-        </Link>
-      </main>
+      <ReadSession
+        codingID={props.codingID}
+        onForgotten={(mayLeaveQuotes) => {
+          setForgotten({ mayLeaveQuotes });
+        }}
+      />
     );
   }
+
+  return (
+    <main className={pageStyles.page}>
+      <p role="status">
+        The session is forgotten.
+        {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
+      </p>
+      <Link className={pageStyles.link} to="/coding">
+        Coding
+      </Link>
+    </main>
+  );
+}
+
+interface ReadSessionProps {
+  readonly codingID: string;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+}
+
+// The session as nixie holds it. It leaves the page with its reads once you forget the session here.
+function ReadSession(props: ReadSessionProps): ReactNode {
+  const nixie = useNixieClient();
+  const [visitID] = useState(() => crypto.randomUUID());
+  const visit = { codingID: props.codingID, visitID };
+  const session = useQuery(buildSessionQuery(nixie, visit));
+  const isGone = session.data === null;
 
   return (
     <main className={pageStyles.page}>
@@ -67,13 +80,8 @@ export function SessionPage(props: SessionPageProps): ReactNode {
           sentence="The session did not load."
         />
       ) : null}
-      {session.data === undefined || isGone ? null : (
-        <SessionView
-          onForgotten={(mayLeaveQuotes) => {
-            setForgotten({ mayLeaveQuotes });
-          }}
-          session={session.data}
-        />
+      {session.data === undefined || session.data === null ? null : (
+        <SessionView onForgotten={props.onForgotten} session={session.data} visit={visit} />
       )}
     </main>
   );
@@ -81,6 +89,7 @@ export function SessionPage(props: SessionPageProps): ReactNode {
 
 interface SessionViewProps {
   readonly session: OpenSession;
+  readonly visit: SessionVisit;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -104,7 +113,7 @@ function SessionView(props: SessionViewProps): ReactNode {
         </section>
       )}
       <ForgetControl onForgotten={props.onForgotten} session={session} />
-      <SessionHistory codingID={session.codingID} />
+      <SessionHistory visit={props.visit} />
       {session.isFollowed ? (
         <SessionMessageBox codingID={session.codingID} />
       ) : (
@@ -158,7 +167,12 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
   );
 }
 
-function ForgetControl(props: SessionViewProps): ReactNode {
+interface ForgetControlProps {
+  readonly session: OpenSession;
+  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+}
+
+function ForgetControl(props: ForgetControlProps): ReactNode {
   const session = props.session;
   const [isOpen, setOpen] = useState(false);
 

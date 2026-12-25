@@ -2,17 +2,18 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { runRead } from '../../system/act/run-read.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { buildSessionQuery } from './build-session-query.ts';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { formatSessionEvent } from './format-session-event.ts';
-import type { SessionEvent } from './types.ts';
+import { readSession } from './read-session.ts';
+import type { SessionEvent, SessionVisit } from './types.ts';
 
 export interface SessionHistoryProps {
-  readonly codingID: string;
+  readonly visit: SessionVisit;
 }
 
 const NEWEST: number | null = null;
@@ -22,17 +23,26 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
   const nixie = useNixieClient();
 
   const read = useInfiniteQuery({
-    queryKey: [...buildOperationKey('coding.open'), 'history', props.codingID],
-    queryFn: (page) =>
-      runRead(nixie, 'coding.open', {
-        codingID: props.codingID,
+    queryKey: [...buildOperationKey('coding.open'), 'history', props.visit],
+    queryFn: async (page) => {
+      const session = await readSession(nixie, {
+        codingID: props.visit.codingID,
         ...(page.pageParam === null ? {} : { before: page.pageParam }),
-      }),
+      });
+
+      // the whole page goes, and this read may be the first to learn it
+      if (session === null) {
+        page.client.setQueryData(buildSessionQuery(nixie, props.visit).queryKey, null);
+      }
+
+      return session;
+    },
     initialPageParam: NEWEST,
-    getNextPageParam: (page) => page.next,
+    getNextPageParam: (page) => page?.next ?? null,
+    gcTime: 0,
   });
 
-  const events = (read.data?.pages ?? []).flatMap((page) => page.history);
+  const events = (read.data?.pages ?? []).flatMap((page) => page?.history ?? []);
 
   return (
     <section aria-label="Its history">

@@ -1,4 +1,10 @@
 import { expect, test } from 'bun:test';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
@@ -6,10 +12,10 @@ import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
-import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { render } from '../../system/test-utils/render.tsx';
 import { codingModule } from './coding-module.tsx';
-import { SessionPage } from './session-page.tsx';
 import { buildMockSession } from './test-utils/build-mock-session.ts';
 import type { OpenSession } from './types.ts';
 
@@ -18,35 +24,74 @@ function setupTest(session: OpenSession) {
     'coding.open': session,
     'coding.stop': { codingID: 'session-1', state: 'ended' },
     'coding.close': { codingID: 'session-1' },
+    'coding.forget': { codingID: 'session-1' },
     'coding.message': { codingID: 'session-1', messageID: 'message-1' },
     'kernel.pause': null,
   });
 
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
+  const page = buildStubPage();
+  const rootRoute = createRootRoute();
+
+  // The live updates stay open around the pages, as they do in the app.
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/coding/session-1'] }),
+    routeTree: rootRoute.addChildren(codingModule.routes?.(rootRoute) ?? []),
+  });
+
+  // Tells the page of an erase, as a forget in another tab does.
+  const pushErase = (): void => {
+    streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    });
+  };
+
+  const countReads = (): number =>
+    stub.calls.filter((call) => call.operation === 'coding.open').length;
 
   return {
     stub,
+    page,
     user: userEvent.setup(),
-
-    // Tells the page of an erase, as a forget in another tab does.
-    pushErase: () => {
-      streams.opened[0]?.push({
-        kind: 'event',
-        event: buildMockWireEvent({ eventKind: 'events.erased' }),
-      });
-    },
+    pushErase,
     passBurst: () => {
       timer.advance(burstQuietMs);
     },
+
+    // Tells the page of an erase, and waits until the page has read its session again.
+    readAgainAfterErase: async () => {
+      const before = countReads();
+
+      pushErase();
+
+      await waitFor(() => {
+        timer.advance(burstQuietMs);
+
+        expect(countReads()).toBeGreaterThan(before);
+      });
+    },
+
+    // Opens the page's stream of this number, counted from 1, as nixie does.
+    openStream: async (number: number) => {
+      await waitFor(() => {
+        expect(streams.opened).toHaveLength(number);
+      });
+
+      streams.opened.at(-1)?.push({ kind: 'opened', feedID: 'feed-1', headSeq: 1 });
+    },
+
+    openSession: (codingID: string) => router.navigate({ to: `/coding/${codingID}` }),
     render: () =>
-      renderWithRouter(
+      render(
         <LiveProvider onRefused={() => {}}>
-          <SessionPage codingID="session-1" />
+          <RouterProvider router={router} />
         </LiveProvider>,
         {
           nixie: {
             ...stub.nixie,
+            page: page.view,
             startTimer: timer.startTimer,
             client: { ...stub.nixie.client, follow: streams.clientFollow },
           },
@@ -239,6 +284,201 @@ test('it keeps showing the session when a later read of it fails', async () => {
   });
 
   expect(rendered.queryByRole('heading', { name: 'Fix the gate' })).not.toBeNull();
+});
+
+test('it keeps the words of a forgotten session away when a later read of it fails', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  await rendered.findByRole('heading', { name: 'Fix the gate' });
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-session' },
+    sentence: 'nixie knows no such coding session.',
+  });
+
+  await ctx.readAgainAfterErase();
+  await rendered.findByText('No session has this ID. It may be forgotten.');
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  // the page has drawn the end of the first read by the time the second one starts
+  await ctx.readAgainAfterErase();
+  await ctx.readAgainAfterErase();
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'CodingNo session has this ID. It may be forgotten.',
+  );
+});
+
+test('it takes the words of a session away once its earlier history finds it forgotten', async () => {
+  const ctx = setupTest(buildMockSession({ next: 5 }));
+  const rendered = ctx.render();
+
+  const earlier = await rendered.findByRole('button', { name: 'Show earlier' });
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-session' },
+    sentence: 'nixie knows no such coding session.',
+  });
+
+  await ctx.user.click(earlier);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe(
+      'CodingNo session has this ID. It may be forgotten.',
+    );
+  });
+});
+
+test('it keeps the buttons of the next session on after one was forgotten while the page was hidden', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  await rendered.findByRole('heading', { name: 'Fix the gate' });
+
+  ctx.page.hide();
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-session' },
+    sentence: 'nixie knows no such coding session.',
+  });
+
+  ctx.page.show();
+
+  await ctx.openStream(2);
+  await rendered.findByText('No session has this ID. It may be forgotten.');
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({ codingID: 'session-2', name: 'Paint the shed' }),
+  );
+
+  await ctx.openSession('session-2');
+  await rendered.findByRole('heading', { name: 'Paint the shed' });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Pause' })).toBeEnabled();
+  });
+});
+
+test('it shows none of the words of a session that you forgot here when you go back to it', async () => {
+  const ctx = setupTest(buildMockSession({ state: 'ended', isFollowed: false }));
+  const rendered = ctx.render();
+
+  const open = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(open);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await ctx.user.click(forget);
+  await rendered.findByText('The session is forgotten.');
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({ codingID: 'session-2', name: 'Paint the shed' }),
+  );
+
+  await ctx.openSession('session-2');
+  await rendered.findByRole('heading', { name: 'Paint the shed' });
+
+  // nixie has not answered yet when the page draws again
+  ctx.stub.hold('coding.open');
+
+  await ctx.openSession('session-1');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+  });
+});
+
+test('it shows none of the words of a session forgotten in another tab when you go back to it', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  await rendered.findByRole('heading', { name: 'Fix the gate' });
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({ codingID: 'session-2', name: 'Paint the shed' }),
+  );
+
+  await ctx.openSession('session-2');
+  await rendered.findByRole('heading', { name: 'Paint the shed' });
+  await ctx.readAgainAfterErase();
+
+  // nixie has not answered yet when the page draws again
+  ctx.stub.hold('coding.open');
+
+  await ctx.openSession('session-1');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+  });
+});
+
+test('it shows none of the words of a session that you left while nixie read it again', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  await rendered.findByRole('heading', { name: 'Fix the gate' });
+
+  // the answer to this read never comes
+  ctx.stub.hold('coding.open');
+
+  await ctx.readAgainAfterErase();
+
+  ctx.stub.release('coding.open');
+
+  ctx.stub.updateValue(
+    'coding.open',
+    buildMockSession({ codingID: 'session-2', name: 'Paint the shed' }),
+  );
+
+  await ctx.openSession('session-2');
+  await rendered.findByRole('heading', { name: 'Paint the shed' });
+
+  ctx.stub.hold('coding.open');
+
+  await ctx.openSession('session-1');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('main').textContent).toBe('CodingLoading the session…');
+  });
+});
+
+test('it keeps the message you type to a session when another one is forgotten', async () => {
+  const ctx = setupTest(buildMockSession());
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the session' });
+
+  await ctx.user.type(box, 'Which hinge?');
+
+  ctx.stub.updateValue('coding.open', buildMockSession({ question: 'Oak or pine?' }));
+
+  // the question shows that the page has drawn the new read
+  await ctx.readAgainAfterErase();
+  await rendered.findByText('Oak or pine?');
+
+  expect(rendered.getByRole('textbox', { name: 'Message to the session' })).toHaveValue(
+    'Which hinge?',
+  );
 });
 
 test('it says to look in the service for a session whose start nixie lost', async () => {
