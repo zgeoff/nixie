@@ -6,10 +6,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
+    "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/mail-text": "workspace:*",

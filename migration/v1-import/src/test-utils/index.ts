@@ -7,6 +7,7 @@ export {
 } from './create-kernel-test-target.ts';
 
 export { createTestTarget, type TestTarget, type TestTargetOptions } from './create-test-target.ts';
+export { createV1Sealed } from './create-v1-sealed.ts';
 
 export {
   createV1Source,

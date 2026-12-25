@@ -74,7 +74,8 @@ export interface Account {
   readonly signInRef: string;
 
   // The action that last signed it in, which stands in for your answer when a worker goes to Google.
-  readonly signedInBy: ActionID;
+  // Null for one that came from an earlier nixie, until you sign in to it again.
+  readonly signedInBy: ActionID | null;
 
   // The seq of its latest sign-in, and of its first.
   readonly signedInSeq: number;
@@ -121,7 +122,7 @@ interface AccountsTable {
   event_id: string | null;
   sign_in_ref: string;
   identity_digest: string;
-  action_id: string;
+  action_id: string | null;
 
   // JSON: the scopes that you granted.
   scopes: string;

@@ -42,6 +42,9 @@ export interface V1SourceOptions {
   // Sealed records added after those, each under its own kept key, with its content as JSON.
   readonly extraSealedRecords?: readonly V1SealedRecord[];
 
+  // Keys that seal values in a feature's own tables, which no record names.
+  readonly extraKeys?: readonly { readonly keyID: string; readonly wrapped: Uint8Array }[];
+
   // SQL run on nixie.db after the records and before the fingerprint, such as a feature's tables.
   readonly extraSQL?: readonly string[];
 }
@@ -148,6 +151,7 @@ export async function createV1Source(
         ? [{ keyID: forgottenKeyID, wrapped: forgotten.wrapped }]
         : []),
       ...extraSealed.map((item) => ({ keyID: item.extra.keyID, wrapped: item.sealed.wrapped })),
+      ...(options.extraKeys ?? []),
     ],
     ...(options.schemaVersion === undefined ? {} : { schemaVersion: options.schemaVersion }),
     ...(options.journalMode === undefined ? {} : { journalMode: options.journalMode }),

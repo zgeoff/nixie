@@ -30,6 +30,11 @@ export async function writeChangedSignIn(
     return;
   }
 
+  // Only a new sign-in helps one that ended, so a renewal that fails tells nothing new.
+  if (account.state === 'ended' && changed.now === 'failing') {
+    return;
+  }
+
   const lastWorkedAtMs =
     parts.memory.lastWorkedAtMs.get(account.accountID) ?? account.lastWorkedAtMs;
 

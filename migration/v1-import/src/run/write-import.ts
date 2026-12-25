@@ -169,6 +169,14 @@ export async function writeImport(
     })),
   );
 
+  const byHand = importers.flatMap((importer, index) =>
+    (reports[index]?.byHand ?? []).map((detail) => ({
+      kind: 'by-hand' as const,
+      importer: importer.name,
+      detail,
+    })),
+  );
+
   const checks = await staged.read(async (tx, log) => {
     const read = [];
 
@@ -221,6 +229,7 @@ export async function writeImport(
       conversions: converted.reports,
       accounts,
       unseen,
+      byHand,
     }),
   };
 }
@@ -264,6 +273,7 @@ interface ManifestParts {
   readonly conversions: ImportManifest['conversions'];
   readonly accounts: ImportManifest['accounts'];
   readonly unseen: ImportManifest['unseen'];
+  readonly byHand: ImportManifest['followUps'];
 }
 
 function buildManifest(
@@ -296,6 +306,6 @@ function buildManifest(
     conversions: parts.conversions,
     accounts: parts.accounts,
     unseen: parts.unseen,
-    followUps: collectFollowUps(checked.tables),
+    followUps: [...collectFollowUps(checked.tables), ...parts.byHand],
   };
 }

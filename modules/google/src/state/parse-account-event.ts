@@ -8,7 +8,7 @@ const signedInClear = z.object({
   signIn: z.string().min(1),
   signInRef: z.string().min(1),
   identityDigest: z.string().min(1),
-  actionID: z.string().min(1),
+  actionID: z.string().min(1).nullable(),
   scopes: z.array(z.string()),
   endsAtMs: z.int().nullable(),
 });
