@@ -1,9 +1,8 @@
-import type { Operation, ReadTx, SubjectRef } from '@heynixie/kernel';
+import type { Operation, SubjectRef } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { PERSONA_NAME, PROMPT_SUBJECT_TYPE, TEMPLATE_PART } from '../constants.ts';
-import { buildPromptEdit } from '../edit/build-prompt-edit.ts';
 import { describeEditRefusal } from '../edit/describe-edit-refusal.ts';
 import type { EditedPromptBody, PromptEdit } from '../edit/types.ts';
 import { collectPromptsWithoutSafety } from '../prompt/collect-prompts-without-safety.ts';
@@ -13,13 +12,12 @@ import type { PromptBody } from '../schema/prompt-body-schema.ts';
 import { collectUnusedPrompts } from '../state/collect-unused-prompts.ts';
 import { collectUsedOverrides } from '../state/collect-used-overrides.ts';
 import { pickPromptName } from '../state/pick-prompt-name.ts';
-import { readHeldPrompt } from '../state/read-held-prompt.ts';
-import { readPromptVersion } from '../state/read-prompt-version.ts';
 import type { HeldPrompt } from '../types.ts';
 import { buildReadOutput } from './build-read-output.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
 import { describeEdit } from './describe-edit.ts';
 import type { ChangedText } from './describe-edit.ts';
+import { readEdit } from './read-edit.ts';
 import { toEditRequest } from './to-edit-request.ts';
 import type { PromptEditDraft } from './to-edit-request.ts';
 import { toOutputIssue } from './to-output-issue.ts';
@@ -37,7 +35,7 @@ export function buildEdit(
       'The change holds from the next turn on.',
       'Each text can hold up to 1,048,576 characters.',
     ].join(' '),
-    input: editInputSchema,
+    input: editInputSchema.extend({ prompt: parts.promptField }),
     output: editOutputSchema,
     refusal: editRefusalSchema,
     describeRefusal: describeEditRefusal,
@@ -140,31 +138,6 @@ export function buildEdit(
       return done({ version: written.item.version, issues: [] });
     },
   };
-}
-
-interface EditRead {
-  readonly held: HeldPrompt | null;
-  readonly edit: PromptEdit;
-}
-
-async function readEdit(
-  tx: ReadTx<InstructionsScope>,
-  parts: InstructionsParts,
-  draft: PromptEditDraft,
-): Promise<EditRead> {
-  const held = await readHeldPrompt(tx, parts, draft.prompt);
-
-  const read =
-    held === null || draft.version === null
-      ? null
-      : await readPromptVersion(tx, parts, held, draft.version);
-
-  const edit = buildPromptEdit(parts.registry, draft, {
-    now: held,
-    read: draft.version !== null && read === null ? 'unknown' : read,
-  });
-
-  return { held, edit };
 }
 
 function toEditRefusal(edit: Extract<PromptEdit, { kind: 'refused' }>): EditRefusal {

@@ -1844,6 +1844,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'health.read',
     'instructions.edit',
     'instructions.list',
+    'instructions.preview',
     'instructions.read',
     'instructions.versions',
     'kernel.activity',
