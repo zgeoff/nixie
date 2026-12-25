@@ -39,5 +39,15 @@ export function pickAlwaysAsk(
     return null;
   }
 
-  return isWidening ? 'it widens access, so it always asks' : `${action.operation} always asks`;
+  return isWidening ? 'it widens access, so it always asks' : formatListed(action.operation, named);
+}
+
+// The operation when it is listed itself. An effect alone asks only where it applies, so the reason
+// names it, and never says that the operation always asks.
+function formatListed(operation: string, named: readonly string[]): string {
+  if (named.includes(operation)) {
+    return `${operation} always asks`;
+  }
+
+  return `${named.join(', ')} always ${named.length === 1 ? 'asks' : 'ask'}`;
 }

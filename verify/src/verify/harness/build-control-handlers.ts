@@ -1,5 +1,7 @@
 import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
+import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
+import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import type { BackupJob } from './create-backup-job.ts';
@@ -10,6 +12,7 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { GoogleAPI } from './start-google-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -25,8 +28,14 @@ export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
 
+  // The stand-in for the provider of texts, or null where the real one answers.
+  readonly texts: StandInTwilio | null;
+
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for Google, or null where nixie reaches the real one.
+  readonly google: GoogleAPI | null;
 
   // The stand-in for the service that speaks on a call, or null where the real one answers.
   readonly speech: StandInGrok | null;
@@ -121,6 +130,22 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
+    deliverText: (text) => {
+      requireTexts(parts).deliver(text);
+
+      return text;
+    },
+    textProvider: () => {
+      const texts = requireTexts(parts);
+
+      return {
+        number: texts.number,
+        ...texts.account,
+        sent: texts.messages
+          .filter((message) => message.direction === 'outbound-api')
+          .map((message) => ({ to: message.to, body: message.body })),
+      };
+    },
     updateDisk: async (disk) => {
       await nixie.updateDisk(disk.state);
 
@@ -214,7 +239,16 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { devices: names.map((name) => ({ name })) };
     },
+    ...buildGoogleHandlers(parts.google),
   };
+}
+
+function requireTexts(parts: Pick<ControlParts, 'texts'>): StandInTwilio {
+  if (parts.texts === null) {
+    throw new Error('this target reaches the real provider of texts');
+  }
+
+  return parts.texts;
 }
 
 function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {

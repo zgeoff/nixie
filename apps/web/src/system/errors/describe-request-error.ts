@@ -168,7 +168,7 @@ function isUnfinished(data: unknown): data is UnfinishedResult {
 }
 
 function readText(text: string): string {
-  return text === '' ? 'no reason given' : text;
+  return text === '' ? 'no reason given' : text.replace(/\.$/u, '');
 }
 
 function readMessage(refusal: unknown): string {

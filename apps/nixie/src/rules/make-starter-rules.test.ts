@@ -237,6 +237,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.list-standing': {},
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
+    'places.mark': { place: 'seeds.example' },
+    'places.remove': { placeID: 'place-1' },
     'memory.forget': { all: true },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
     'tasks.change': { taskID: 'task-1', actions: ['notebook_write'] },
@@ -272,6 +274,21 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'texts.forget': { textID: 'text-1' },
+    'texts.send': { to: '+15550100001', body: 'The beans are in.' },
+    'google.mail-label': { threadIDs: ['thread-1'], add: ['Seeds'] },
+    'google.mail-draft': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.mail-send': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.calendar-create-event': {
+      title: 'Dig the beds',
+      start: '2027-03-14T09:00:00Z',
+      end: '2027-03-14T10:00:00Z',
+      guests: ['sam@seeds.example'],
+    },
+    'google.calendar-change-event': { eventID: 'event-1', title: 'Dig the far beds' },
+    'google.calendar-cancel-event': { eventID: 'event-1' },
+    'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
+    'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
     'computer.browser-open': { url: 'https://garden.example' },
     'computer.run': { command: 'ls' },
     'computer.write-file': { path: 'beds.txt', text: 'Beans.' },
@@ -283,8 +300,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
-    'places.mark': { place: 'shop.example' },
-    'places.remove': { placeID: 'place-1' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
@@ -300,8 +315,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   expect({
     // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does. The three of the computer are effects that several operations share.
-    // Opening a page has the first. A click has the others, and its impact needs a page that is open.
+    // what its card's action does. An invitation is an effect of the calendar's changes, and opening a
+    // page has the first of the computer's three. A click has the others, and needs an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -310,6 +325,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'computer.fetch',
       'computer.screen-act',
       'computer.send',
+      'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
     ],

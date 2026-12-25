@@ -1,5 +1,5 @@
 import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
-import type { Scene, ScreenMessage } from '@heynixie/screen-page';
+import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
 import { pageMessage } from '@heynixie/screen-page';
 import { match } from 'ts-pattern';
 import type { LiveTab } from '../live/types.ts';
@@ -31,6 +31,20 @@ export function followScreen(
   // what the browser was last sent, and as text
   const last: { scene: Scene | null; text: string } = { scene: null, text: '' };
 
+  // What the tab sent before its first scene was read, in order. A tab that connects again reports its
+  // pages at once, and only a scene says which pages the screen shows.
+  const early: PageMessage[] = [];
+
+  const handleMessage = (message: PageMessage): void => {
+    if (message.kind === 'read-data') {
+      const page = findPage(last.scene, message.shownID);
+
+      void sendData(parts, { socket, send, signal: closed.signal }, message, page);
+    } else {
+      writeReport(parts, tab, last.scene, message);
+    }
+  };
+
   // Ends the wait for the next thing on the screen that is over by itself.
   const timer = { stop: new AbortController() };
 
@@ -52,6 +66,10 @@ export function followScreen(
       send({ kind: 'scene', scene: built.scene });
     }
 
+    for (const message of early.splice(0)) {
+      handleMessage(message);
+    }
+
     timer.stop.abort();
 
     timer.stop = new AbortController();
@@ -71,12 +89,10 @@ export function followScreen(
     receive: (data) => {
       const message = parseMessage(data);
 
-      if (message?.kind === 'read-data') {
-        const page = findPage(last.scene, message.shownID);
-
-        void sendData(parts, { socket, send, signal: closed.signal }, message, page);
+      if (message !== null && last.scene === null) {
+        early.push(message);
       } else if (message !== null) {
-        writeReport(parts, tab, last.scene, message);
+        handleMessage(message);
       }
     },
     closed: () => {
@@ -87,6 +103,38 @@ export function followScreen(
       live.removeTab(tab, parts.clock.now());
     },
   };
+}
+
+function findPage(scene: Scene | null, shownID: string) {
+  const pages = (scene?.layout?.regions ?? []).flatMap((region) => region.page ?? []);
+
+  return pages.find((page) => page.shownID === shownID) ?? null;
+}
+
+type Report = Exclude<PageMessage, { readonly kind: 'read-data' }>;
+
+// Keeps a report of the tab. One that names a page which the screen doesn't show counts for nothing.
+function writeReport(parts: ServeParts, tab: LiveTab, scene: Scene | null, message: Report): void {
+  const live = parts.screens.live;
+  const nowMs = parts.clock.now();
+
+  match(message)
+    .with({ kind: 'size' }, (report) => {
+      const { kind: _kind, ...size } = report;
+
+      live.setSize(tab, size, nowMs);
+    })
+    .with({ kind: 'views' }, (report) => {
+      const views = report.views.filter((view) => findPage(scene, view.shownID) !== null);
+
+      live.setViews(tab, views, nowMs);
+    })
+    .with({ kind: 'error' }, (report) => {
+      if (findPage(scene, report.shownID) !== null) {
+        live.addError(report.shownID, { atMs: nowMs, message: report.message });
+      }
+    })
+    .exhaustive();
 }
 
 // Null once the screen is gone, and when the store closed. The page connects again after that.
@@ -120,42 +168,10 @@ async function runAt(
 }
 
 // Null for anything but a message of the page's.
-function parseMessage(data: string | Uint8Array) {
+function parseMessage(data: string | Uint8Array): PageMessage | null {
   try {
     return pageMessage.parse(JSON.parse(String(data)));
   } catch {
     return null;
   }
-}
-
-function findPage(scene: Scene | null, shownID: string) {
-  const pages = (scene?.layout?.regions ?? []).flatMap((region) => region.page ?? []);
-
-  return pages.find((page) => page.shownID === shownID) ?? null;
-}
-
-type Report = Exclude<NonNullable<ReturnType<typeof parseMessage>>, { readonly kind: 'read-data' }>;
-
-// Keeps a report of the tab. One that names a page which the screen doesn't show counts for nothing.
-function writeReport(parts: ServeParts, tab: LiveTab, scene: Scene | null, message: Report): void {
-  const live = parts.screens.live;
-  const nowMs = parts.clock.now();
-
-  match(message)
-    .with({ kind: 'size' }, (report) => {
-      const { kind: _kind, ...size } = report;
-
-      live.setSize(tab, size, nowMs);
-    })
-    .with({ kind: 'views' }, (report) => {
-      const views = report.views.filter((view) => findPage(scene, view.shownID) !== null);
-
-      live.setViews(tab, views, nowMs);
-    })
-    .with({ kind: 'error' }, (report) => {
-      if (findPage(scene, report.shownID) !== null) {
-        live.addError(report.shownID, { atMs: nowMs, message: report.message });
-      }
-    })
-    .exhaustive();
 }

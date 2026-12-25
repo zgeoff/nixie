@@ -20,14 +20,20 @@ test.each<AskRow>([
   },
   { title: 'leaves any other to the rules', consent: {}, widensAccess: false, reason: null },
   {
-    title: 'asks about one named by its effect',
+    title: 'asks about one with a listed effect, and names the effect',
     consent: { alwaysAsk: ['vault.widen'] },
     widensAccess: false,
-    reason: 'vault.add-site always asks',
+    reason: 'vault.widen always asks',
   },
   {
     title: 'asks about one named by its operation',
     consent: { alwaysAsk: ['vault.add-site'] },
+    widensAccess: false,
+    reason: 'vault.add-site always asks',
+  },
+  {
+    title: 'names the operation when both it and an effect are listed',
+    consent: { alwaysAsk: ['vault.widen', 'vault.add-site'] },
     widensAccess: false,
     reason: 'vault.add-site always asks',
   },
@@ -50,7 +56,7 @@ test.each<AskRow>([
       widenByRule: [{ actorID: 'assistant', operations: ['vault.add-site'] }],
     },
     widensAccess: true,
-    reason: 'vault.add-site always asks',
+    reason: 'vault.widen always asks',
   },
   {
     title: 'asks when another actor may widen by rule',
@@ -198,4 +204,24 @@ test('it asks when two rules of yours each name one of the effects that ask', ()
   );
 
   expect(reason).toBe('wallet.pay always asks');
+});
+
+test('it names each listed effect that applied, and no other', () => {
+  const reason = pickAlwaysAsk(
+    {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [],
+      alwaysAsk: ['wallet.unclear-total', 'wallet.repeat', 'wallet.new-shop'],
+    },
+    {
+      operation: 'wallet.pay',
+      effects: ['wallet.pay', 'wallet.unclear-total', 'wallet.repeat'],
+      actorID: 'assistant',
+      widensAccess: false,
+    },
+    { kind: 'ask', credits: [] },
+  );
+
+  expect(reason).toBe('wallet.unclear-total, wallet.repeat always ask');
 });

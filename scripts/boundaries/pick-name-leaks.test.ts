@@ -60,7 +60,7 @@ test('it checks the src folder of each core package for each feature name and se
       'agent',
       'sandboxes',
     ],
-    plainWords: ['calls', 'code', 'health', 'memory', 'places', 'time'],
+    plainWords: ['calls', 'code', 'health', 'memory', 'places', 'texts', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
     owned: {

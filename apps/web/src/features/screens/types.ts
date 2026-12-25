@@ -60,3 +60,5 @@ export interface PageTap {
 export type ListedScreen = OutputOf<'screens.list'>[number];
 
 export type ListedWidget = OutputOf<'screens.list-widgets'>[number];
+
+export type Placement = ListedWidget['instances'][number]['placements'][number];

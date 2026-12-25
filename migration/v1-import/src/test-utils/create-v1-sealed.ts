@@ -1,12 +1,18 @@
 import { createV1Key } from './create-v1-key.ts';
 
+interface BoundPart {
+  readonly text: string;
+  readonly additionalData: string;
+}
+
 export interface V1SealedOptions {
   readonly deploymentKeyText: string;
   readonly keyID: string;
 
   // The first part is the record's content, sealed under the key ID. Each later part is an
-  // attachment, sealed under `<keyID>#<position>` from position 0.
-  readonly parts: readonly (string | Uint8Array)[];
+  // attachment, sealed under `<keyID>#<position>` from position 0. A part of a feature's own table
+  // names what v1 bound it to.
+  readonly parts: readonly (string | Uint8Array | BoundPart)[];
 }
 
 export interface V1Sealed {
@@ -22,9 +28,12 @@ export async function createV1Sealed(options: V1SealedOptions): Promise<V1Sealed
   const parts: Uint8Array[] = [];
 
   for (const [index, part] of options.parts.entries()) {
-    const additionalData = index === 0 ? options.keyID : `${options.keyID}#${String(index - 1)}`;
+    const place = index === 0 ? options.keyID : `${options.keyID}#${String(index - 1)}`;
+    const isBound = typeof part === 'object' && 'additionalData' in part;
 
-    const sealed = await key.seal(additionalData, part);
+    const sealed = await (isBound
+      ? key.seal(part.additionalData, part.text)
+      : key.seal(place, part));
 
     parts.push(sealed);
   }

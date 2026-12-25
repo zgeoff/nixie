@@ -405,6 +405,7 @@ test('it saves a preview in the images library as a copy of the originals and th
         copies: [
           { type: 'screens.widget', id: widget.widgetID },
           { type: 'files.file', id: pondID },
+          { type: 'shed.sitting', id: expect.any(String) },
           { type: 'images.image', id: `with-${pondID}` },
         ],
       },
