@@ -32,7 +32,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
   const hub = ports.live[hubKey];
   const lives = createConnectionLives();
   const turns = createTurns();
-  const implementer = createTransportImplementer(ports.signedIn);
+  const implementer = createTransportImplementer(ports.signIn);
 
   const router = implementer.router({
     session: {
@@ -45,7 +45,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
         const session = options.context.session;
 
         // Only the user's own browser hears of everything. A wall screen shows its own page.
-        if (!hasFeed(ports.signedIn, session.sessionKind)) {
+        if (!hasFeed(ports.signIn, session.sessionKind)) {
           throw options.errors.FORBIDDEN();
         }
 
@@ -159,8 +159,8 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
   };
 }
 
-function hasFeed(signedIn: SessionPort, sessionKind: string): boolean {
-  return signedIn.sessionKinds.some((kind) => kind.name === sessionKind && kind.hasFeed === true);
+function hasFeed(signIn: SessionPort, sessionKind: string): boolean {
+  return signIn.sessionKinds.some((kind) => kind.name === sessionKind && kind.hasFeed === true);
 }
 
 // The SSE last event ID wins, as a client resuming sends it; it is the seq of the last event seen.

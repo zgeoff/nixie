@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
 import { THREADS_SERVICE } from '../constants.ts';
@@ -16,7 +16,7 @@ interface Deliverer {
 
 interface MessagesUse extends Attachable {
   readonly service: typeof THREADS_SERVICE;
-  readonly [useKey]: { readonly bind: (binding: Deliverer) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: Deliverer) => () => void };
 }
 
 // A feature's way to reach any thread. List the result in the feature's uses. Each type is stored
@@ -55,7 +55,7 @@ export function createMessagesUse<const Types extends MessageTypes>(
         .readDelivered(wired, { sender: attachment.getBinding().feature, threadID, keys }),
     readThreadsThatMay: (wired, operations) =>
       attachment.getPorts().readThreadsThatMay(wired, operations),
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types },
   };
 }

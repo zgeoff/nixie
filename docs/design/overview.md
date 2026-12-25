@@ -128,15 +128,15 @@ across from v1:
   because a feature can close only the cards that name its own subjects. For an action that skips
   the next time of a wait, name both the wait, which the threads service owns, and its timer.
 - When the action works only until a set time, such as a reminder's due time, return that time from
-  `expiresAtMs`. For an action that takes a `when`, return `waits.pickTooLateAtMs(when)`, because
+  `expiresAtMs`. For an action that takes a `when`, return `waits.pickExpiresAtMs(when)`, because
   only the trigger's feature knows the time.
 - Leave a thing that has no short ID out of `uses`. It gets one with its first event. An "Always
   allow" rule holds an action to the short ID of each thing it uses, so nixie can't offer the rule
   for a thing without one. A card that is already up then stays, and `apply` refuses your yes. A
   backup works this way: its card stays while an earlier backup waits to be sent.
-- When a thing in `uses` comes and goes, such as one run of a task, add its type to `neverNamed` in
-  the distribution. nixie then leaves the thing out of an "Always allow" rule, so the rule still
-  covers the next one.
+- When a thing in `uses` comes and goes, such as one run of a task, add its type to
+  `leftOutOfOfferedRules` in the distribution. nixie then leaves the thing out of an "Always allow"
+  rule, so the rule still covers the next one.
 
 ## When the designs don't answer
 

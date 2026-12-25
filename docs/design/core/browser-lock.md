@@ -48,18 +48,18 @@ await act('devices.lock', {}); // → done, or refused { kind: 'no-passkey' } or
 await act('devices.set-auto-lock', { afterMinutes: 10 }); // 1 to 1440, or null to turn it off
 
 // The devices module. Each of these two opens a write of its own.
-await signedIn.recordInput(sessionID, 3); // → { locksAtMs } or null when that lock isn't current
-await signedIn.unlock({ sessionID, lockNumber, evidence });
+await devices.recordInput(sessionID, 3); // → { locksAtMs } or null when that lock isn't current
+await devices.unlock({ sessionID, lockNumber, evidence });
 // → { kind: 'open', lock }, { kind: 'refused', why: TapRefusal },
 //   or { kind: 'refused', why: 'newer-lock', lock }. lock is what devices.read-lock answers
 
 // The same view with no action, for session.current. null for a session that has ended.
-await signedIn.sessions.readLock(sessionID);
+await devices.sessions.readLock(sessionID);
 
 // These open none.
-await signedIn.waitForClose({ sessionID, until: 'locked', signal }); // → 'locked' | 'ended'
-signedIn.findClose(sessionID); // the same for a session waited on, at once, or null while it is open
-signedIn.canRunLocked('calls.hang-up', 'idle'); // → true
+await devices.waitForClose({ sessionID, until: 'locked', signal }); // → 'locked' | 'ended'
+devices.findClose(sessionID); // the same for a session waited on, at once, or null while it is open
+devices.canRunLocked('calls.hang-up', 'idle'); // → true
 
 type LockedBy = 'open' | 'by-user' | 'idle'; // the lock of a checked session
 ```

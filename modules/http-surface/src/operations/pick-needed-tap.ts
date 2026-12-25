@@ -1,7 +1,7 @@
 import type { WireActionResult } from '@heynixie/contract';
 import { z } from 'zod';
 
-const detailSchema = z.object({ level: z.enum(['recent', 'fresh']) });
+const detailSchema = z.object({ level: z.enum(['recent', 'every-time']) });
 const reasonSchema = z.object({ detail: detailSchema });
 
 const denied = z.object({
@@ -17,7 +17,7 @@ const answeredDenied = z.object({ kind: z.literal('not-run'), result: denied });
 export function pickNeededTap(
   operation: string,
   result: WireActionResult,
-): 'recent' | 'fresh' | null {
+): 'recent' | 'every-time' | null {
   const own = denied.safeParse(result);
 
   if (own.success) {

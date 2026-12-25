@@ -18,7 +18,7 @@ export interface Coverage {
 // another feature or that named the place in another range.
 export async function readIsCovered(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log' | 'operations' | 'you'>,
+  context: Pick<KernelContext, 'log' | 'operations' | 'yourActorID'>,
   coverage: Coverage,
 ): Promise<boolean> {
   const actionID = coverage.actionID;
@@ -34,7 +34,7 @@ export async function readIsCovered(
   }
 
   const contacts =
-    done.actorID === context.you
+    done.actorID === context.yourActorID
       ? await readRuledContacts(ktx, context.log, actionID)
       : await readContactsYouApproved(ktx, context, actionID);
 
@@ -49,10 +49,10 @@ export async function readIsCovered(
 
 async function readContactsYouApproved(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log' | 'you'>,
+  context: Pick<KernelContext, 'log' | 'yourActorID'>,
   actionID: ActionID,
 ): Promise<JudgedImpact['contacts'] | null> {
   const card = await readApprovedCard(ktx, context.log, actionID);
 
-  return card?.byActorID === context.you ? card.contacts : null;
+  return card?.byActorID === context.yourActorID ? card.contacts : null;
 }

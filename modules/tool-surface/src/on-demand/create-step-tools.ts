@@ -45,7 +45,7 @@ export function createStepTools(host: SurfaceHost, step: SurfaceStep): ToolSurfa
       };
     },
     use: useTool,
-    findOperation: (name) =>
+    findOperationName: (name) =>
       OWN_TOOL_NAMES.has(name) ? null : (step.findListing(name)?.operation ?? null),
   };
 }

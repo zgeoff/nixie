@@ -73,10 +73,10 @@ export async function writeAction(
     return result;
   }
 
-  const signedIn = scope.ports.signedIn;
+  const signIn = scope.ports.signIn;
 
-  const close = await readClose(signedIn, scope.session, (lockedBy) =>
-    signedIn.canRunLocked(request.operation, lockedBy),
+  const close = await readClose(signIn, scope.session, (lockedBy) =>
+    signIn.canRunLocked(request.operation, lockedBy),
   );
 
   // The session ended before the action could commit, so the page signs its user out.

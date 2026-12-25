@@ -1,4 +1,4 @@
-import type { InstalledUse, WiredTx, useKey } from '@heynixie/kernel';
+import type { InstalledUse, WiredTx, serviceUseMark } from '@heynixie/kernel';
 import type { SANDBOXES_SERVICE } from './constants.ts';
 import type { PersistentLife } from './life/make-persistent-sandboxes.ts';
 import type { SandboxLife } from './life/types.ts';
@@ -28,7 +28,7 @@ export interface KindHost {
 
 export interface Attachable {
   readonly [attachKey]: {
-    readonly kind: SandboxKind & Pick<PersistentKind, 'tunnels'>;
+    readonly kind: SandboxKind & Pick<PersistentKind, 'tunnelAccount'>;
 
     // Null for a disposable kind, which keeps nothing between openings.
     readonly attach: (host: KindHost) => PersistentLife | null;
@@ -39,7 +39,7 @@ export interface Attachable {
 // It needs nothing of the feature's, so it fits a feature of any scope.
 export interface SandboxUse extends Attachable {
   readonly service: typeof SANDBOXES_SERVICE;
-  readonly [useKey]: { readonly bind: () => () => void };
+  readonly [serviceUseMark]: { readonly bind: () => () => void };
 }
 
 export function readAttachable(installed: Pick<InstalledUse, 'use'>, owner: string): Attachable {

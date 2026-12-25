@@ -318,7 +318,7 @@ test('it ends every session and code of the backup before it answers, and a host
 
   const restored = await ctx.startNixie('live');
 
-  const sessions = restored.signedIn.sessions;
+  const sessions = restored.devices.sessions;
 
   const keptAfter = await sessions.check(kept.token, { for: 'call' });
   const signedOutAfter = await sessions.check(signedOut.token, { for: 'call' });
@@ -364,7 +364,7 @@ test('it ends the sessions of a store whose rules deny signing every device out'
   await ctx.restore('saved', 'live');
 
   const restored = await ctx.startNixie('live');
-  const checked = await restored.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await restored.devices.sessions.check(tablet.token, { for: 'call' });
 
   expect(checked.kind).toBe('refused');
 });
@@ -381,7 +381,7 @@ test('it keeps a device that signed in since the restore, at a second start befo
   await first.stop({ graceMs: 0 });
 
   const second = await ctx.startNixie('live');
-  const checked = await second.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await second.devices.sessions.check(tablet.token, { for: 'call' });
 
   expect({ checked: checked.kind, isHeld: second.host.restoredFrom !== null }).toStrictEqual({
     checked: 'live',
@@ -404,7 +404,7 @@ test('it ends the sessions again when the same backup is restored a second time'
   await ctx.restore('saved', 'live');
 
   const second = await ctx.startNixie('live');
-  const checked = await second.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await second.devices.sessions.check(tablet.token, { for: 'call' });
 
   expect(checked.kind).toBe('refused');
 });
@@ -426,7 +426,7 @@ test('it ends no session when a failed upgrade is put back, and starts with no h
 
   const putBack = await ctx.restore(join('live', copy.name), 'live');
   const after = await ctx.startNixie('live');
-  const checked = await after.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await after.devices.sessions.check(tablet.token, { for: 'call' });
   const status = await after.you.act('kernel.status', {});
 
   expect({

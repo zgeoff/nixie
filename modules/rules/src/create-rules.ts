@@ -258,7 +258,7 @@ export function createRules(options: RulesOptions) {
     readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
       const uses = await readUses(shown, tx.readShortID);
 
-      return collectNamedUses(uses, consent.neverNamed);
+      return collectNamedUses(uses, consent.leftOutOfOfferedRules);
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
@@ -424,7 +424,7 @@ export function createRules(options: RulesOptions) {
         pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
           condition,
         })),
-      uses: collectNamedUses(uses, consent.neverNamed),
+      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
       isBrought: listed?.broughtBy !== undefined,
