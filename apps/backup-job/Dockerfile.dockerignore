@@ -1,0 +1,18 @@
+# The backup image builds from the tracked sources the bundle needs and nothing else: no
+# dependencies, build output, local credentials, agent state, docs or scratch folders. A new
+# top-level folder stays out until a line here lets it in.
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!.bun-version
+!tsconfig*.json
+!modules
+!libs
+!adapters
+!apps
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
