@@ -392,7 +392,10 @@ test('it shows a time that the user changed on a card as a date', async () => {
   const journey = await ctx.start([
     {
       toolUses: [
-        { name: 'reminders_set', input: { text: 'Pick the beans', dueAt: '2027-01-08T09:00' } },
+        {
+          name: 'reminders_set',
+          input: { name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } },
+        },
       ],
     },
     { text: 'I asked.' },
@@ -402,16 +405,18 @@ test('it shows a time that the user changed on a card as a date', async () => {
   await journey.writeRule('ask', 'reminders.set');
   await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
   await journey.waitForReply('I asked.');
-  await journey.answer('approve', [{ path: ['dueAtMs'], value: 1_799_445_600_000 }]);
+  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
 
   const request = await journey.waitForRequest(3);
 
-  expect(request).toContain(String.raw`Due: \"2027-01-09T09:00:00+11:00 (Saturday)\"`);
+  expect(request).toContain(String.raw`\"2027-01-09T09:00:00+11:00 (Saturday)\"`);
 });
 
 test('it tells a script of a time that the user changed on a card as a date', async () => {
   const ctx = setupTest();
-  const code = "return nixie.reminders.set({ text: 'Pick the beans', dueAt: '2027-01-08T09:00' })";
+
+  const code =
+    "return nixie.reminders.set({ name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
 
   const journey = await ctx.start([
     { toolUses: [{ name: 'execute', input: { code } }] },
@@ -422,7 +427,7 @@ test('it tells a script of a time that the user changed on a card as a date', as
   await journey.writeRule('ask', 'reminders.set');
   await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
   await journey.waitForReply('I asked.');
-  await journey.answer('approve', [{ path: ['dueAtMs'], value: 1_799_445_600_000 }]);
+  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
 
   const request = await journey.waitForRequest(3);
 
