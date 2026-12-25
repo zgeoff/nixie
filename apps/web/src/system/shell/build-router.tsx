@@ -5,12 +5,13 @@ import {
   createRoute,
   createRouter,
   useParams,
+  useRouterState,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
-import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
@@ -50,12 +51,6 @@ const failuresRoute = createRoute({
   component: FailuresPage,
 });
 
-const lockRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/lock',
-  component: LockPage,
-});
-
 const finishSignInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: FINISH_PATH,
@@ -82,7 +77,6 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     questionRoute,
     activityRoute,
     failuresRoute,
-    lockRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
@@ -98,9 +92,16 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
 }
 
 function Root(): ReactNode {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const modules = useWebModules();
+
   const signOut = rootRoute.useRouteContext({
     select: (context: RouterContext) => context.signOut,
   });
+
+  if (modules.some((module) => module.fullWindow?.includes(pathname) === true)) {
+    return <Outlet />;
+  }
 
   return (
     <AppShell signOut={signOut}>

@@ -15,5 +15,6 @@ export type {
   SkillFolderRead,
   SkillLayer,
   SkillsOptions,
+  SkillToInclude,
   ThreadSkills,
 } from './types.ts';

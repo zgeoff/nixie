@@ -8,14 +8,15 @@ import type { RuleSettings } from './types.ts';
 export type NixieFeatureName = NixieFeatures['features'][number]['name'];
 
 // The roles every installation stores an actor for, each with its label. The host runs the commands
-// typed on the host, sign-in signs a browser in before it has a session, and a reader is a
-// dashboard or a probe that holds a token of the settings.
+// typed on the host, sign-in signs a browser in before it has a session, a reader is a dashboard or
+// a probe that holds a token of the settings, and a screen is a browser on a wall.
 export const NIXIE_ROLES = {
   owner: 'you',
   assistant: 'the assistant',
   host: 'the host',
   'sign-in': 'sign-in',
   reader: 'a reader',
+  screen: 'a wall screen',
 } as const;
 
 // Stand-in actors for reading what the features are, such as their tables, operations and tools,
@@ -26,10 +27,15 @@ export const LISTED_ACTORS = {
   host: { id: 'host', label: 'the host' },
   'sign-in': { id: 'sign-in', label: 'sign-in' },
   reader: { id: 'reader', label: 'a reader' },
+  screen: { id: 'screen', label: 'a wall screen' },
 };
 
 // The kind of session that a sign-in code gives, which acts as you.
 export const APP_KIND = 'app';
+
+// The kind of session that a wall screen signs in with, which is also its caller's name in the
+// capabilities table.
+export const SCREEN_KIND = 'screen';
 
 // The kind of session that a token of the settings gives, which is also its caller's name in the
 // capabilities table.
@@ -46,7 +52,12 @@ export const CONTEXT_CALLER = 'context';
 export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // What a task may wait for.
-export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+export const NIXIE_TRIGGERS = [
+  'time.at',
+  'time.repeats',
+  'conversation.quiet',
+  'screens.changed',
+] as const;
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
@@ -55,8 +66,8 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
-// What the host's commands do with rules, cards and mandates, each through act.
-export const HOST_ACTIONS = [
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
   'rules.list-standing',
   'rules.end-mandate',
@@ -64,8 +75,70 @@ export const HOST_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
+  'spending.read',
+  'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
+
+// What a wall screen does, as a rule's effects.
+export const WALL_SCREEN_OPERATIONS = [
+  'screens.view',
+  'screens.tap',
+  'screens.switch',
+  'devices.sign-out',
+] as const;
+
+// What changes what your screens show, as a rule's effects. A saved layout that goes can't come back,
+// so taking one away is left out.
+export const SCREEN_CHANGES = [
+  'screens.show',
+  'screens.set-idle',
+  'screens.set-layout',
+  'screens.place',
+  'screens.save-layout',
+  'screens.restore-layout',
+  'screens.preview',
+  'screens.preview-widget',
+  'screens.write-widget',
+  'screens.edit-widget',
+  'screens.publish-widget',
+  'screens.add-instance',
+  'screens.set-inputs',
+  'screens.send-to-page',
+  'screens.retire',
+  'screens.restore',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// The bytes that the files of one widget may take over all its versions, and those of every widget.
+export const WIDGET_FILE_LIMITS = {
+  projectBytes: 256 * 1024 ** 2,
+  totalBytes: 4 * 1024 ** 3,
+} as const;
+
+// Where the packages of widgets come from, unless a setting names another registry.
+export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
+
+// The tools that cost money for every use, each with the dollars it may cost until you change them.
+// A tool shows on the page with its allowance before its feature is in.
+export const PAID_TOOLS = {
+  'web.search': { label: 'Web search', day: 5, month: 50 },
+  'images.draw': { label: 'Drawing', day: 2, month: 20 },
+  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+} as const;
+
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
 // The settings of the rules and the approvals that a deployment leaves out.
 export const RULE_SETTINGS = {

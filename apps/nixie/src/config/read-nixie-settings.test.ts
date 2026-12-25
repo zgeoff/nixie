@@ -44,6 +44,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
     NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
+    NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm/',
+    NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+    NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
     PATH: '/usr/bin',
   });
 
@@ -100,6 +103,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
       NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
+      NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
   });
 });
@@ -218,6 +224,8 @@ test.each([
     '200k',
     "must be the model's context window in tokens, such as 200000",
   ],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '10m', 'must be a whole number of minutes, 1 or more'],
   [
     'NIXIE_HOST_ADDRESSES',
     'shed.example',
@@ -233,8 +241,35 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'eur',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'USD',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_RATES_URL',
+    'ftp://rates.example.test',
+    'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  ],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'http://packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'https://me:word@packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  ['NIXIE_PROJECTS_PROJECT_BYTES', '256MiB', 'must be a whole number of bytes above 0'],
+  ['NIXIE_PROJECTS_TOTAL_BYTES', '0', 'must be a whole number of bytes above 0'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

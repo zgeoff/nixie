@@ -50,7 +50,7 @@ export function collectFollowUps(tables: readonly TableEntry[]): FollowUp[] {
       kind: 'pair-again',
       tables: signIns.map((entry) => entry.table),
       detail:
-        'v2 carries over no v1 sign-ins, passkeys or push subscriptions. Pair each device again with an operator code, then turn notifications on in it.',
+        'v2 takes no v1 sign-ins or push subscriptions. Pair each device again with an operator code, then turn on notices in it.',
     });
   }
 

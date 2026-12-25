@@ -10,10 +10,13 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
+import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
+import { createScreens } from '@heynixie/screens';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
@@ -21,12 +24,21 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
+import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import { READER_KIND, RULE_SETTINGS, WEB_TRANSPORT } from './constants.ts';
+import {
+  DEFAULT_RATES_URL,
+  PACKAGE_REGISTRY,
+  PAID_TOOLS,
+  READER_KIND,
+  RULE_SETTINGS,
+  WEB_TRANSPORT,
+  WIDGET_FILE_LIMITS,
+} from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -54,8 +66,13 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-
-    onSessionEnd: [(wired, sessionID) => notifications.handleSessionEnd(wired, sessionID)],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+    ],
+    ...(parts.passkeyWindowMinutes === undefined
+      ? {}
+      : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -130,11 +147,25 @@ export function buildNixieFeatures(
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
+  const spending = createSpending({
+    allowances: PAID_TOOLS,
+    findPrice: modelChoice.findPrice,
+    readZone,
+    show:
+      parts.displayCurrency === undefined
+        ? null
+        : {
+            currency: parts.displayCurrency,
+            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+          },
+  });
+
   const assistant = buildNixieAssistant(actors, parts, {
     files,
     secretsService,
     ruling,
     modelChoice,
+    onRequestPriced: spending.recordRequest,
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
@@ -142,6 +173,35 @@ export function buildNixieFeatures(
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
     listSurfaces,
+  });
+
+  const screens: ReturnType<typeof createScreens> = createScreens({
+    threadID: CONVERSATION_THREAD_ID,
+    pickSessionID: (cause) =>
+      cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    screenActorID: actors.screen.id,
+    isSessionOpen: devices.isSessionOpen,
+    isSessionLive: devices.isSessionLive,
+    readDeviceName: devices.readDeviceName,
+    readLastWriter: makeLastWriterRead({
+      readRecord: assistant.threads.readRecord,
+      readActionWork: ports.readActionWork,
+    }),
+    library: null,
+    drawing:
+      parts.render === undefined
+        ? null
+        : {
+            image: parts.render.image,
+            clock: parts.clock,
+            readPage: parts.readDrawingPage ?? (() => Promise.resolve(null)),
+          },
+    limits: {
+      projectBytes: parts.projectsProjectBytes ?? WIDGET_FILE_LIMITS.projectBytes,
+      totalBytes: parts.projectsTotalBytes ?? WIDGET_FILE_LIMITS.totalBytes,
+    },
+    packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
+    scanText: secretsService.scanText,
   });
 
   const backups = createBackups({
@@ -153,17 +213,13 @@ export function buildNixieFeatures(
     readZone,
   });
 
-  // Each source adds itself here, with the page where the user deals with it.
   const notifications = createNotifications({
-    sources: [
-      { label: 'Approvals', page: '/approvals', ...ruling.waiting },
-      { label: 'Models', page: '/models', ...modelChoice.readWaiting },
-    ],
+    sources: [ruling.waiting],
     origin,
     readZone,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
-    isSessionLive: signedIn.isSessionLive,
-    hasLock: signedIn.hasLock,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
     readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
   });
 
@@ -200,17 +256,21 @@ export function buildNixieFeatures(
     search: searching,
     ruling,
     modelChoice,
+    spending,
     assistant,
+    screens,
     health,
     features: [
       ruling.feature,
       modelChoice.feature,
+      spending.feature,
       logExport,
       health.feature,
       backups.feature,
       vault.feature,
       notifications.feature,
       ...assistant.features,
+      screens.feature,
     ] as const,
     services: [
       devices,
@@ -227,15 +287,18 @@ export function buildNixieFeatures(
 // The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
 // runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+  const named = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts].flatMap((user) =>
     user === undefined ? [] : [user.runtime],
   );
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, its scripts and the previews run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

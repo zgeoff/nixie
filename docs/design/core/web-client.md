@@ -264,8 +264,9 @@ type UnsentState =
 - The web client is a package, and a distribution's web entry may import it. The contract package
   names no operation of any feature: its `Operations` interface is empty until a distribution, or
   the verify tool, fills it.
-- The questions, activity and lock pages belong to the system half, so a new feature shows up in
-  them with no page of its own.
+- The questions and activity pages belong to the system half, so a new feature shows up in them with
+  no page of its own. The devices module owns the page of browsers, and the page of passkeys with
+  the automatic lock.
 - A module's page that the session can't use never shows, and its address says so.
 - An open card closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.

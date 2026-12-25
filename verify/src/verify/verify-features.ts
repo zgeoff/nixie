@@ -2,6 +2,11 @@
 // holds. The index lists the areas in the order their first feature appears here.
 export const verifyFeatures = [
   { name: 'sign-in', summary: 'Enrol a browser with a code, and sign it in', area: 'Access' },
+  {
+    name: 'devices',
+    summary: 'See and sign out browsers, and add or remove a passkey',
+    area: 'Access',
+  },
   { name: 'lock', summary: 'Lock a browser, and open it with a passkey', area: 'Access' },
   {
     name: 'locked-secrets',
@@ -31,6 +36,16 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'screens',
+    summary: 'Sign a screen in with a code, and show something on it',
+    area: 'Conversation',
+  },
+  {
+    name: 'widgets',
+    summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',
@@ -52,6 +67,11 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  {
+    name: 'spending',
+    summary: 'Read what tools and models cost, and set an allowance',
+    area: 'Work',
+  },
   {
     name: 'notifications',
     summary: 'Tell a browser that something waits, and stay silent while you look',

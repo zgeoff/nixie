@@ -1,3 +1,4 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -48,6 +49,11 @@ type PlanSettings = Pick<
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'displayCurrency'
+  | 'ratesURL'
+  | 'screensPackageRegistry'
+  | 'projectsProjectBytes'
+  | 'projectsTotalBytes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -158,10 +164,13 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
   const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
+  const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
+  const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
   return {
@@ -178,6 +187,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
@@ -186,6 +196,13 @@ export function pickNixieSettings(
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(displayCurrency === undefined ? {} : { displayCurrency }),
+      ...(ratesURL === undefined ? {} : { ratesURL }),
+      ...toExactOptional({
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }

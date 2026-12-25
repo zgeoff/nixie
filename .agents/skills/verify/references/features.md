@@ -3,6 +3,7 @@
 ## Access
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
+- [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
 - [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
 
@@ -14,6 +15,8 @@
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [screens](feature-screens.md): Sign a screen in with a code, and show something on it
+- [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 
 ## Approvals
 
@@ -27,6 +30,7 @@
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
+- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
