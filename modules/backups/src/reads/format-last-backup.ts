@@ -8,6 +8,7 @@ export function formatLastBackup(receivedAtMs: number | null, zone: string): str
     timeZone: zone,
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

@@ -67,7 +67,31 @@ test('it refuses a count that is no whole number, without the value', () => {
   });
 });
 
-test.each(['0', '6e1', '1.5', ' 60', '-60', '100000'])(
+test('it lets the loop wait a part of a second', () => {
+  const read = readJobSettings({
+    NIXIE_BACKUP_DATA_REPOSITORY: 's3:garden/data',
+    NIXIE_BACKUP_DATA_PASSWORD: 'data-word',
+    NIXIE_BACKUP_KEY_REPOSITORY: 's3:garden/keys',
+    NIXIE_BACKUP_KEY_PASSWORD: 'key-word',
+    NIXIE_BACKUP_POLL_SECONDS: '1.5',
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'read',
+    settings: {
+      backupDir: null,
+      filesDir: null,
+      resticPath: 'restic',
+      data: { address: 's3:garden/data', password: 'data-word' },
+      keys: { address: 's3:garden/keys', password: 'key-word' },
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+      pollMs: 1500,
+      storageEnv: {},
+    },
+  });
+});
+
+test.each(['0', '-60', 'soon', 'Infinity'])(
   'it refuses to let the loop wait %j seconds',
   (seconds) => {
     const read = readJobSettings({ NIXIE_BACKUP_POLL_SECONDS: seconds });

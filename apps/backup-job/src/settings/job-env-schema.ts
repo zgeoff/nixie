@@ -7,10 +7,10 @@ const count = z
   .regex(/^[1-9]\d{0,5}$/u, 'must be how many snapshots to keep, such as 24')
   .transform(Number);
 
-const pollMs = z
-  .string()
-  .regex(/^[1-9]\d{0,4}$/u, 'must be how many seconds the loop waits, such as 60')
-  .transform((seconds) => Number(seconds) * 1000);
+const pollMs = z.coerce
+  .number('must be how many seconds the loop waits, such as 60')
+  .positive('must be how many seconds the loop waits, such as 60')
+  .transform((seconds) => Math.round(seconds * 1000));
 
 export const jobEnvSchema = z.object({
   NIXIE_BACKUP_DIR: text,

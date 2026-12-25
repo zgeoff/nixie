@@ -544,7 +544,7 @@ test.each([
     checks: [{ outcome: 'broken', reason: row[3] }],
     health: {
       isReady: false,
-      reason: "the newest backup doesn't open. Last good backup: 3 Mar, 22:00.",
+      reason: "the newest backup doesn't open. Last good backup: 3 Mar 2031, 22:00.",
     },
     waiting: 1,
     asked: ctx.startMs + 24 * 3_600_000,
@@ -598,10 +598,10 @@ test('it reports backups ready within twice the interval of a restart, after an 
   ctx.advanceHours(0.1);
 
   expect({ within, after: await ctx.readHealth() }).toStrictEqual({
-    within: { isReady: true, note: 'Last good backup: 3 Mar, 22:00.' },
+    within: { isReady: true, note: 'Last good backup: 3 Mar 2031, 22:00.' },
     after: {
       isReady: false,
-      reason: 'no backup was received for two intervals. Last good backup: 3 Mar, 22:00.',
+      reason: 'no backup was received for two intervals. Last good backup: 3 Mar 2031, 22:00.',
     },
   });
 });

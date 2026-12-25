@@ -590,6 +590,26 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
   });
 });
 
+test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+  await ctx.run(['start']);
+
+  const [copy] = ctx.readUpgradeCopies();
+
+  invariant(copy !== undefined, 'the upgrade left no copy');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(
+      /; nixie starts held, and runs its work again once you resume it$/u,
+    ),
+  });
+});
+
 test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
   const ctx = setupTest();
 
