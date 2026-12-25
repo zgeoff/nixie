@@ -292,12 +292,12 @@ repeat it names the unconfirmed purchase and when it was made.
 
 ### The other operations
 
-| Operation          | Input                                                                | What it does                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`             | `limit?` 1 to 50, 20 left out; `before?`, and `month?` for you alone | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat      |
-| `cancel`           | `purchaseID`                                                         | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`           |
-| `mark-not-charged` | `purchaseID`                                                         | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused with `not-unconfirmed` for any other |
-| `forget`           | `purchaseID`                                                         | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                     |
+| Operation          | Input                                                                | What it does                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `read`             | `limit?` 1 to 50, 20 left out; `before?`, and `month?` for you alone | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat |
+| `cancel`           | `purchaseID`                                                         | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
+| `mark-not-charged` | `purchaseID`                                                         | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
+| `forget`           | `purchaseID`                                                         | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
 
 For you alone, `read` also gives what the page shows: each shop's total, what the cards you forgot
 spent, how many purchases have no price, and each purchase's page total, action and thread.
