@@ -35,9 +35,8 @@ The commands of the maps work on a preview as they do on `local`, with these dif
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.
 - Each preview may spend $2 on the real model. A push replaces the preview's data and starts a new
-  $2, once someone opens the link. Once the $2 is spent, the preview's model gateway answers 403, so
-  a turn on the real model fails and the assistant says the model provider has no such model. The
-  scripted model still answers.
+  $2, once someone opens the link. Once the $2 is spent, a turn on the real model fails, and nixie
+  says the model provider refused the request for the account. The scripted model still answers.
 - On the real model, wait for a turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
   your message yet, run the command again. Judge the reply by reading it.
