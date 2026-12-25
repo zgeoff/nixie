@@ -8082,6 +8082,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly day: string;
+        readonly dayEndsInMs: number;
         readonly tools: readonly {
           readonly tool: string;
           readonly label: string;
