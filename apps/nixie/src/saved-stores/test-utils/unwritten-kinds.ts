@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
+const NO_SUCH_SEND =
+  'the sends of the coding part go out, fail or are dropped. No part answers a send that asks for more, pauses one, looks one up or restores one';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -23,16 +23,11 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
-  'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
-  'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
-  'kernel.send-restored': NO_SEND,
-  'kernel.send-retry-scheduled': NO_SEND,
-  'kernel.send-unknown': NO_SEND,
-  'kernel.send-working': NO_SEND,
+  'kernel.send-answered': NO_SUCH_SEND,
+  'kernel.send-held': NO_SUCH_SEND,
+  'kernel.send-probed': NO_SUCH_SEND,
+  'kernel.send-restored': NO_SUCH_SEND,
+  'kernel.send-working': NO_SUCH_SEND,
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

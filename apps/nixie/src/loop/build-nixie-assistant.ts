@@ -45,6 +45,7 @@ import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import { makeDescribeRecord } from '../records/make-describe-record.ts';
@@ -266,6 +267,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readSkill: skilling.readFolder,
   });
 
+  const sessions = buildNixieCoding(parts, { wakeLimit, readRecord: threading.readRecord });
+
   const execute = createExecuteSurface({
     process: parts.scripts?.process ?? null,
     words,
@@ -333,6 +336,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner,
     models: needs.modelChoice,
     wakeLimit,
+    otherWork: [sessions.otherWork],
     ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
       offer: (wired, task, grant, cause) =>
@@ -432,6 +436,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       telling.feature,
       reminding.feature,
       coding.feature,
+      sessions.feature,
       execute.feature,
       tasked.feature,
       workingLine.feature,

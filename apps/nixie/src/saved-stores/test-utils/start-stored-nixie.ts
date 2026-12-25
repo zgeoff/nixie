@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import type { CodingService } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
@@ -46,6 +47,9 @@ interface StoredNixiePlan {
 
   // Holds the sandboxes, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The way to the coding service, whose sessions outlive a restart.
+  readonly codingService: CodingService;
 
   // The folder nixie shares with the backup job, which outlives a restart too.
   readonly staging: BackupStaging;
@@ -134,6 +138,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
+      codingService: plan.codingService,
       scripts,
       wakeAfterMs: IDLE_WAKE_MS,
       backups: {

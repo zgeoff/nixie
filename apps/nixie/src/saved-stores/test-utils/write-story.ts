@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createStandInService } from '@heynixie/coding/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
@@ -62,6 +63,7 @@ export async function writeStory(
 
   const dataPath = store.dataPath;
   const boxes = createFakeCodeRuntime(runFakeLines);
+  const coding = createStandInService({ now: clock.now });
   const staging = createTestStaging();
 
   const start = async () => {
@@ -70,6 +72,7 @@ export async function writeStory(
       clock,
       purpose: 'write',
       runtime: boxes.runtime,
+      codingService: coding.service,
       staging,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
@@ -130,6 +133,8 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        finishWrites: () => nixie.finishWrites(),
+        coding,
         backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();

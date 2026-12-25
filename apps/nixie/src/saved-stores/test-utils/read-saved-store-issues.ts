@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
 import { z } from 'zod';
@@ -56,6 +57,7 @@ export async function readSavedStoreIssues(
       clock,
       purpose: 'check',
       runtime: createFakeCodeRuntime(runFakeLines).runtime,
+      codingService: createStandInService().service,
       staging: createTestStaging(),
       log: (event, fields, level) => {
         writeLine(event, fields, level);

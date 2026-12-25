@@ -43,6 +43,10 @@ export interface CodingHost {
 
   // Finds the one session of the service with this name, and joins it.
   readonly join: (threadID: string | null, name: string, input?: object) => Promise<string>;
+
+  // Answers the open question about an operation.
+  readonly answerQuestion: (operation: string, choice: string) => Promise<void>;
+
   readonly runWorker: (name: string) => Promise<number | null>;
   readonly openThread: (id: string, startedBy?: string) => Promise<void>;
   readonly endThread: (id: string) => Promise<void>;
@@ -81,6 +85,14 @@ const HELPER_OPERATIONS = [
 
 const listed = z.object({ codingID: z.string(), name: z.string() });
 const listing = z.object({ sessions: z.array(listed) });
+
+const question = z.object({
+  id: z.string(),
+  operation: z.string(),
+  description: z.object({ version: z.string() }),
+});
+
+const questions = z.array(question);
 const begun = z.object({ codingID: z.string() });
 
 // Starts the feature on the kernel's test host with the stand-in service, one thread named home and a
@@ -227,6 +239,17 @@ export async function startCodingHost(settings: Partial<CodingSettings> = {}): P
         brief: 'Keep an eye on it.',
         session: session?.codingID,
         ...input,
+      });
+    },
+    answerQuestion: async (operation, choice) => {
+      const open = await readAs(null, 'kernel.questions', { state: 'open' });
+
+      const asked = questions.parse(open).find((listedCard) => listedCard.operation === operation);
+
+      await readAs(null, 'kernel.answer', {
+        questionID: asked?.id,
+        choice,
+        seenDescriptionVersion: asked?.description.version,
       });
     },
     runWorker: (name) => running.host.runWorker(name),

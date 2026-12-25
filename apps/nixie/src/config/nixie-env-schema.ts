@@ -1,3 +1,4 @@
+import { WATCHED_EVENTS } from '@heynixie/coding';
 import { LOG_LEVELS } from '@heynixie/logger';
 import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseHomeModels } from './parse-home-models.ts';
 import { parseOrigin } from './parse-origin.ts';
+import { parseWakes } from './parse-wakes.ts';
 
 const text = z.string().optional();
 
@@ -56,6 +58,15 @@ const minutes = buildSetting('must be a whole number of minutes, 1 or more', (va
 
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
+);
+
+const milliseconds = buildSetting('must be a whole number of milliseconds above 0', (value) =>
+  parseWholeNumber(value, 1, 600_000),
+);
+
+const wakes = buildSetting(
+  `must hold any of ${WATCHED_EVENTS.join(', ')}, split on commas or spaces, or be none`,
+  parseWakes,
 );
 
 const share = buildSetting('must be a share above 0 and up to 1, such as 0.8', (value) =>
@@ -219,6 +230,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_CODING_TOOL_WAIT_MS: milliseconds,
+  NIXIE_CODING_WAKE_STARTED: wakes,
+  NIXIE_CODING_WAKE_JOINED: wakes,
   NIXIE_SCREENS_PACKAGE_REGISTRY: registry,
   NIXIE_PROJECTS_PROJECT_BYTES: bytes,
   NIXIE_PROJECTS_TOTAL_BYTES: bytes,

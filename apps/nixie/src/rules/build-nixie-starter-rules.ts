@@ -39,6 +39,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       impact: {
         destinations: [
           { kind: 'host', in: ['@blocked'] },
+          { kind: 'repository-host', in: ['@blocked'] },
           { kind: 'address', in: ['@blocked'] },
           { kind: 'phone-number', in: ['@blocked'] },
         ],
@@ -117,6 +118,19 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       ],
       impact: { destinations: 'none' },
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-coding-starts',
+      ruling: 'allow',
+      effects: ['coding.start'],
+      impact: { destinations: [{ kind: 'repository-host', in: ['@known', '@owner'] }] },
+      note: 'Starting a coding session never asks when you know the host of its repository.',
+    },
+    {
+      name: 'allow-coding-sessions',
+      ruling: 'allow',
+      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      note: 'Working with a session that nixie follows never asks.',
     },
     {
       name: 'allow-skills',

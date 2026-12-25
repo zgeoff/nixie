@@ -51,6 +51,7 @@ type PlanSettings = Pick<
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'codingSettings'
   | 'displayCurrency'
   | 'ratesURL'
   | 'screensPackageRegistry'
@@ -159,6 +160,12 @@ export function pickNixieSettings(
     };
   }
 
+  const codingSettings = toExactOptional({
+    toolWaitMs: settings.NIXIE_CODING_TOOL_WAIT_MS,
+    wakeStarted: settings.NIXIE_CODING_WAKE_STARTED,
+    wakeJoined: settings.NIXIE_CODING_WAKE_JOINED,
+  });
+
   const loop = pickLoopSettings(settings);
 
   if (loop.kind === 'invalid') {
@@ -202,6 +209,7 @@ export function pickNixieSettings(
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(Object.keys(codingSettings).length === 0 ? {} : { codingSettings }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({

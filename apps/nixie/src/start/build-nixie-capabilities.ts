@@ -102,6 +102,21 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...threads],
 
+    'coding.connect': ['you'],
+    'coding.disconnect': ['you'],
+    'coding.read-service': ['you'],
+    'coding.open': ['you'],
+    'coding.close': ['you'],
+    'coding.forget': ['you'],
+    'coding.start': threads,
+    'coding.steer': threads,
+    'coding.watch': threads,
+    'coding.find-sessions': threads,
+    'coding.message': ['you', ...threads],
+    'coding.stop': ['you', ...threads],
+    'coding.read': ['you', ...threads],
+    'coding.list': ['you', ...threads],
+
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
     'scripts.run': scripters,

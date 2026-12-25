@@ -1,0 +1,168 @@
+import { expect, test } from 'bun:test';
+import { createStandInService } from '@heynixie/coding/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+
+async function setupTest() {
+  const outside = createStandInService();
+
+  const testHost = await startAssistantTestHost([], {
+    codingService: outside.service,
+    isStoreInMemory: true,
+  });
+
+  const you = testHost.nixie.you;
+
+  const connected = await you.act('coding.connect', {
+    url: 'https://coding.example',
+    key: 'pear-pear-pear-pear',
+    principal: 'nixie',
+    targets: ['studio/default'],
+  });
+
+  invariant(connected.kind === 'done', JSON.stringify(connected));
+
+  const assistant = testHost.nixie.host.capability(
+    testHost.nixie.actors.assistant,
+    ['coding.start', 'coding.steer', 'coding.stop', 'coding.find-sessions'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const readQuestions = async () => {
+    const listed = await you.act('kernel.questions', { state: 'open' });
+
+    invariant(listed.kind === 'done', JSON.stringify(listed));
+
+    return listed.value;
+  };
+
+  return {
+    outside,
+    you,
+    assistant,
+    readQuestions,
+    start: (url: string) =>
+      assistant.act('coding.start', {
+        name: 'Fix the gate',
+        brief: 'Make the gate close.',
+        repo: { url, ref: 'main' },
+      }),
+    approveOne: async () => {
+      const [question] = await readQuestions();
+
+      invariant(question?.description.kind === 'drawn', 'a readable card waits');
+
+      return you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
+  };
+}
+
+test('it starts a session from a host you know and asks nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'code.example' });
+
+  const started = await ctx.start('https://code.example/garden/gate.git');
+  const questions = await ctx.readQuestions();
+
+  expect({ kind: started.kind, questions }).toStrictEqual({ kind: 'done', questions: [] });
+});
+
+test('it asks once for a start from any other host, and starts one session on your yes', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start('https://code.example/garden/gate.git');
+  const questions = await ctx.readQuestions();
+
+  await ctx.approveOne();
+
+  await waitFor(() => {
+    expect(ctx.outside.listSessions()).toHaveLength(1);
+  });
+
+  const left = await ctx.readQuestions();
+
+  expect({ kind: started.kind, asked: questions.length, left }).toStrictEqual({
+    kind: 'asked',
+    asked: 1,
+    left: [],
+  });
+});
+
+test('it never starts a session from a host you blocked', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.block', { place: 'code.example' });
+
+  const started = await ctx.start('git@code.example:garden/gate.git');
+
+  expect({ kind: started.kind, sessions: ctx.outside.listSessions() }).toStrictEqual({
+    kind: 'denied',
+    sessions: [],
+  });
+});
+
+test('it asks before it joins a session', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.addSession({ sessionID: 'shed', name: 'Paint the shed' });
+
+  const found = await ctx.assistant.act('coding.find-sessions', {});
+
+  invariant(found.kind === 'done' && found.value.sessions[0] !== undefined, 'it found the session');
+
+  const joined = await ctx.assistant.act('coding.start', {
+    name: 'Shed door',
+    brief: 'Say when it is done.',
+    session: found.value.sessions[0].codingID,
+  });
+
+  expect(joined.kind).toBe('asked');
+});
+
+test('it lists a started session beside the tasks', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.start('https://code.example/garden/gate.git');
+
+  const listed = await ctx.you.act('tasks.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      otherWork: [
+        {
+          label: 'Coding sessions',
+          rows: [{ name: 'Fix the gate', how: 'started', state: 'Running', waitsForYou: false }],
+        },
+      ],
+    },
+  });
+});
+
+test('it holds a steer while nixie is paused, and still stops a session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'code.example' });
+
+  const started = await ctx.start('https://code.example/garden/gate.git');
+
+  invariant(started.kind === 'done', JSON.stringify(started));
+
+  await ctx.you.act('kernel.pause', {});
+
+  void ctx.assistant.act('coding.steer', { codingID: started.value.codingID, text: 'Use oak.' });
+
+  const stopped = await ctx.you.act('coding.stop', { codingID: started.value.codingID });
+
+  expect({
+    stopped: stopped.kind,
+    calls: ctx.outside.calls.map((call) => call.call).filter((call) => call !== 'read'),
+  }).toStrictEqual({ stopped: 'done', calls: ['start', 'stop'] });
+});

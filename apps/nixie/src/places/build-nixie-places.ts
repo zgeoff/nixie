@@ -2,9 +2,14 @@ import { createPlaces } from '@heynixie/places';
 import type { Actors } from '../start/types.ts';
 
 // The places you know and block. No feature of the distribution has an account or a number of yours, and
-// none acts in a browser, so nothing here is yours already and nothing closes the page.
+// none acts in a browser, so nothing here is yours already and nothing closes the page. The host of a
+// coding session's repository counts as a host, so a block and your yes cover it.
 export function buildNixiePlaces(actors: Pick<Actors, 'owner'>) {
-  const places = createPlaces({ isYou: (actor) => actor.id === actors.owner.id, own: [] });
+  const places = createPlaces({
+    isYou: (actor) => actor.id === actors.owner.id,
+    own: [],
+    hostKinds: ['host', 'repository-host'],
+  });
 
   return {
     feature: places.feature,
