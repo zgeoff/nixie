@@ -59,6 +59,30 @@ test('it starts one session when the answer to the start was lost', async () => 
   });
 });
 
+test('it starts one session when nixie stops while the start is out', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.loseNextReply('start');
+
+  await ctx.sendAs('home', 'coding.start', {
+    name: 'Fix the gate',
+    brief: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+  });
+
+  await ctx.crash();
+  await ctx.advance(60_000);
+
+  const listed = await ctx.readAs('home', 'coding.list', {});
+
+  expect({ listed, sessions: ctx.outside.listSessions().length }).toMatchObject({
+    listed: { sessions: [{ name: 'Fix the gate', state: 'running' }] },
+    sessions: 1,
+  });
+});
+
 test('it refuses a start on a machine that you did not name', async () => {
   const ctx = await startCodingHost();
 

@@ -1,14 +1,16 @@
 import { expect, test } from 'bun:test';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 
-async function setupTest() {
+async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
 
-  const testHost = await startAssistantTestHost([], {
+  const testHost = await startAssistantTestHost(replies, {
     codingService: outside.service,
     isStoreInMemory: true,
   });
@@ -40,6 +42,7 @@ async function setupTest() {
 
   return {
     outside,
+    requests: testHost.scripted.requests,
     you,
     assistant,
     readQuestions,
@@ -165,4 +168,33 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
     stopped: stopped.kind,
     calls: ctx.outside.calls.map((call) => call.call).filter((call) => call !== 'read'),
   }).toStrictEqual({ stopped: 'done', calls: ['start', 'stop'] });
+});
+
+test('it offers every coding tool once a service is connected, in words that name only tools it offers', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.you.act('conversation.post', { text: 'The gate is broken.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tools = ctx.requests[0]?.tools ?? [];
+
+  expect({
+    coding: tools.map((tool) => tool.name).filter((name) => name.startsWith('coding_')),
+    issues: collectToolTextIssues(tools),
+  }).toStrictEqual({
+    coding: expect.toIncludeSameMembers([
+      'coding_find_sessions',
+      'coding_list',
+      'coding_message',
+      'coding_read',
+      'coding_start',
+      'coding_steer',
+      'coding_stop',
+      'coding_watch',
+    ]),
+    issues: [],
+  });
 });
