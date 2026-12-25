@@ -140,6 +140,7 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   return {
     system: kept.system,
+    persona: now.persona,
     loaded,
     carried: now.carried,
     groups: now.groups.map((group) => ({

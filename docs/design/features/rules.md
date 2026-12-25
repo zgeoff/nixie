@@ -152,7 +152,7 @@ const consent = {
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
 };
 
-// NEW, from rules. The app gives it a label and a page, and hands it to notifications.
+// NEW, from rules. The app hands it to notifications.
 rules.waiting; // { wakesOn: ['kernel.question'], read }
 ```
 
@@ -319,7 +319,13 @@ stands after the cards that wait.
   and after. nixie refuses an answer to the old one, and your next press answers the new one.
 - A field that its feature marks as a list folds under its count when it holds more than 5 items.
   Text that only looks like a list shows in full, because whoever asks could hide a line in it.
-- The card of a rule change opens with the rule in words, the same words as on the rules page.
+- The card of a rule change opens with the rule in words, the same words as on the rules page. The
+  card of a mandate opens with all its rules. A rule's name and a mandate's title stand in quotes
+  beside their label, because whoever asks writes them.
+- A rule with a condition shows it in words and as written. The label of a rule's note shows who
+  wrote the note, you or nixie.
+- The button is named for what your yes does: "Apply the rule change", "Start the mandate", "Allow
+  this rule" or "Let the task run without asking".
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**

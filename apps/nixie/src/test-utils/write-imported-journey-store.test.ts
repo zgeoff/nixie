@@ -234,6 +234,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-host-places',
     'allow-host-tasks',
     'allow-log-export',
+    'allow-notifications',
     'allow-reads',
     'allow-reminder-cancel',
     'allow-sign-in',
@@ -559,7 +560,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
   const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
-  const readJSON: unknown = JSON.parse(resultOf('toolu_read') ?? 'null');
+
+  // the title of each linked note follows the note's own line, in a block for text from outside
+  const readJSON: unknown = JSON.parse(resultOf('toolu_read')?.split('\n')[0] ?? 'null');
   const modelNotes = z.object({ notes: z.array(listedNote) }).parse(notesJSON).notes;
   const modelTasks = z.object({ tasks: z.array(listedTask) }).parse(tasksJSON).tasks;
 

@@ -1,4 +1,4 @@
-import { done, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
@@ -25,8 +25,9 @@ const walkedRecord = z.strictObject({
   subject: subjectSchema,
   hops: z.int(),
 
-  // the title of a note or the first words of another record, or null when it can't be read
-  title: z.string().nullable(),
+  // the title of a note or the first words of another record, or null when it can't be read. A message
+  // can quote anyone, so its words are marked as text from outside.
+  title: field.outsideText().nullable(),
   isRetired: z.boolean(),
   isPrivate: z.boolean(),
 });

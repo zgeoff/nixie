@@ -7,6 +7,10 @@ export interface CreateConversationOptions {
   // The system prompt, read as each step begins.
   readonly renderSystem: (wired: WiredRead) => Promise<string>;
 
+  // The part of that prompt that says who the assistant is, so a restart can say that it changed. Left
+  // out, the assistant hears of no such change.
+  readonly readPersona?: (wired: WiredRead) => Promise<string>;
+
   // The words that ask the model for a summary. Left out, the agent's own.
   readonly renderCompaction?: (
     wired: WiredRead,

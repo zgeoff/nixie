@@ -40,7 +40,11 @@ export function buildGarden(parts: GardenParts) {
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: options.slots ?? 1,
-    renderSystem: () => Promise.resolve(hooks.persona ?? facts.persona),
+    renderSystem: () =>
+      Promise.resolve(
+        [hooks.persona ?? facts.persona, facts.systemRest].filter((part) => part !== '').join('\n'),
+      ),
+    readPersona: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     ...(renderCompaction === undefined

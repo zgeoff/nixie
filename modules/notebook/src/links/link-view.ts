@@ -1,3 +1,4 @@
+import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { LINK_TYPES } from '../constants.ts';
 import { noteIDSchema } from '../notes/to-note-id.ts';
@@ -21,8 +22,9 @@ export const linkView = z.strictObject({
   ...linkFields,
   to: subjectSchema,
 
-  // the title or the first words of what it points at, or null when it is gone or can't be read
-  title: z.string().nullable(),
+  // the title or the first words of what it points at, or null when it is gone or can't be read. A
+  // message can quote anyone, so its words are marked as text from outside.
+  title: field.outsideText().nullable(),
   isGone: z.boolean(),
   isPrivate: z.boolean(),
 });
@@ -31,7 +33,7 @@ export const linkView = z.strictObject({
 export const backlinkView = z.strictObject({
   ...linkFields,
   fromNoteID: noteIDSchema,
-  title: z.string().nullable(),
+  title: field.outsideText().nullable(),
   isPrivate: z.boolean(),
 });
 

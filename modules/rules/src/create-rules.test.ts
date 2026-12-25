@@ -1249,7 +1249,7 @@ test("it closes the assistant's card about a rule once you change that rule, and
   expect(
     open.value.map((card) => card.description.kind === 'drawn' && card.description.value.sentence),
   ).toIncludeSameMembers([
-    'Retire a rule that makes nixie ask you first: "more notes"',
+    'Retire this rule: Ask before notebook.write.',
     'Write the note groceries.',
   ]);
 });
@@ -1278,16 +1278,18 @@ test('it shows the whole rule on a card, before and after an edit', async () => 
   });
 
   expect(description).toStrictEqual({
-    sentence:
-      'Change a rule that makes nixie ask you first into one that stops nixie from acting: "notes"',
+    sentence: 'Change this rule to: Deny notebook.write, when its condition holds.',
     fields: [
+      { label: 'Name', value: '"notes"' },
       { label: 'Before', value: 'Ask before notebook.write.' },
-      { label: 'Before note', value: 'for now' },
-      { label: 'New name', value: 'late notes' },
+      { label: 'Before note by you', value: 'for now' },
+      { label: 'New name', value: '"late notes"' },
       { label: 'After', value: 'Deny notebook.write, when its condition holds.' },
-      { label: 'After condition', value: 'now.getHours("UTC") > 21' },
-      { label: 'After note', value: 'late at night' },
+      { label: 'After condition', value: 'the hour in UTC is after 21' },
+      { label: 'After condition as written', value: 'now.getHours("UTC") > 21' },
+      { label: 'After note by nixie', value: 'late at night' },
     ],
+    approveLabel: 'Apply the rule change',
   });
 });
 
@@ -1531,8 +1533,9 @@ test('it shows the rule as it stands in the description of a retire', async () =
   });
 
   expect(description).toStrictEqual({
-    sentence: 'Retire a rule that stops nixie from acting: "no notes"',
-    fields: [{ label: 'Rule', value: 'Deny notebook.write.' }],
+    sentence: 'Retire this rule: Deny notebook.write.',
+    fields: [{ label: 'Name', value: '"no notes"' }],
+    approveLabel: 'Apply the rule change',
   });
 });
 
