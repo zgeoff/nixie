@@ -1,11 +1,12 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ERASES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { ENDS_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { reminderIDInput } from '../inputs/reminder-id-input.ts';
-import type { ReminderOptions, RemindersScope } from '../types.ts';
+import { readReminderRow } from '../state/read-reminder-row.ts';
+import type { ReminderPorts, RemindersScope } from '../types.ts';
 import { readReminderFields } from './read-reminder-fields.ts';
-import { readVisibleReminder } from './read-visible-reminder.ts';
+import { NOT_FOUND, buildRefusalSchema } from './reminder-refusal.ts';
 
 const forgetReminderOutput = z.object({
   kind: z.literal('forgotten'),
@@ -14,35 +15,40 @@ const forgetReminderOutput = z.object({
   mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
-const notFound = z.object({ kind: z.literal('not-found') });
+const forgetRefusal = buildRefusalSchema(['not-found']);
 
-// Erases every event about the reminder, with each copy that names it, such as the message it
+// Erases every event about the reminder, with each copy that names it, such as the messages it
 // delivered and its timer's events, so a pending timer goes with it.
 export function buildForgetReminder(
-  seesAll: ReminderOptions['seesAll'],
+  ports: ReminderPorts,
 ): Operation<
   RemindersScope,
   z.infer<typeof reminderIDInput>,
   z.infer<typeof forgetReminderOutput>,
-  z.infer<typeof notFound>
+  z.infer<typeof forgetRefusal>
 > {
   return {
     description:
-      'Forgets a reminder: erases its text, its history and the message it delivered. Nothing ' +
+      'Forgets a reminder: erases its words, its history and the messages it delivered. Nothing ' +
       'can bring it back.',
     input: reminderIDInput,
+    content: [],
     output: forgetReminderOutput,
-    refusal: notFound,
-    impact: () => ERASES_REMINDER,
+    refusal: forgetRefusal,
+    describeRefusal: (refusal) => refusal.sentence,
+    impact: (input) => ({
+      ...ENDS_REMINDER,
+      uses: [{ type: REMINDER_SUBJECT_TYPE, id: input.reminderID }],
+    }),
     describe: async (input, tx) => ({
       sentence: 'Forget a reminder',
-      fields: await readReminderFields(tx, input.reminderID),
+      fields: await readReminderFields(tx, ports, input.reminderID),
     }),
     apply: async (tx, input) => {
-      const row = await readVisibleReminder(tx, input.reminderID, seesAll);
+      const row = await readReminderRow(tx, input.reminderID);
 
       if (row === undefined) {
-        return refuse({ kind: 'not-found' } as const);
+        return refuse(NOT_FOUND);
       }
 
       const erased = await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });

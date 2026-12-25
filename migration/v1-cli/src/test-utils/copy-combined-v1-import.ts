@@ -11,7 +11,12 @@ import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
-import { buildV1ReminderContents, buildV1ReminderSource } from '@heynixie/v1-reminders/test-utils';
+import {
+  buildV1ReminderContents,
+  buildV1ReminderSource,
+  buildV1RepeatSource,
+} from '@heynixie/v1-reminders/test-utils';
+import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
 import {
   buildMockV1RuleSource,
   buildV1RuleSQL,
@@ -61,6 +66,9 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // repeating reminders beside the combined source's own
+  readonly repeats?: readonly MockRepeat[];
 }
 
 export interface CombinedImportCopy {
@@ -191,7 +199,18 @@ async function writeCombinedImport(
     11,
   );
 
-  const reminders = buildV1ReminderContents(reminderSource);
+  const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
+  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+
+  const reminders = buildV1ReminderContents({
+    ...reminderSource,
+    reminders: [...reminderSource.reminders, ...repeatSource.reminders],
+    versions: [...reminderSource.versions, ...repeatSource.versions],
+    definitions: [...reminderSource.definitions, ...repeatSource.definitions],
+    sourceKeys: [...reminderSource.sourceKeys, ...repeatSource.sourceKeys],
+    records: [...reminderSource.records, ...repeatSource.records],
+  });
+
   const sentReply = buildV1Record({ sequence: 11, kind: 'model.reply', thread: 'conversation' });
 
   const sends = fixture.files.flatMap((file) =>

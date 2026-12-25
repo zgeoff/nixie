@@ -16,19 +16,18 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
   const reminder: ImportedReminder = {
     reminderID: '00000000-0000-4000-8000-000000000001',
     shortID: 'aa1',
-    text: 'Water the ferns',
+    content: { name: 'Ferns', note: 'Water the ferns', when: { at: 5000 } },
     setAtMs: 1000,
     setSequence: 1,
     setBy: 'assistant',
     updateSequence: null,
-    dueAtMs: 5000,
     sourceSequences: [1],
     occurrence,
   };
 
-  const built = buildReminderEvents(reminder, { ...identity, newID: () => 'o-1' });
+  const built = buildReminderEvents(reminder, { ...identity, newID: () => 'event-1' });
 
-  const toStaged = (record: (typeof built.records)[number], shortID: string | null) => ({
+  const toStaged = (record: (typeof built)[number], shortID: string | null) => ({
     eventID: record.eventID,
     kind: record.kind,
     atMs: record.atMs,
@@ -44,20 +43,21 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
     events: new Map([
       [
         '00000000-0000-4000-8000-000000000001',
-        built.records
+        built
           .filter((record) => record.subject.type === REMINDER_SUBJECT_TYPE)
           .map((record) => toStaged(record, 'aa1')),
       ],
     ]),
     timerEvents: new Map([
       [
-        'reminders/o-1',
-        built.records
+        'reminders/00000000-0000-4000-8000-000000000001',
+        built
           .filter((record) => record.subject.type === timerSubjectType)
           .map((record) => toStaged(record, null)),
       ],
     ]),
-    subjects: built.records.map((record) => ({ kind: record.kind, subject: record.subject })),
+    repeatEvents: new Map(),
+    subjects: built.map((record) => ({ kind: record.kind, subject: record.subject })),
   };
 
   return {
@@ -88,11 +88,15 @@ test.each(['timers.unknown', 'reminders.set'])(
   'it reports %s in place of a timer event that the import writes',
   (kind) => {
     const ctx = setupTest({ kind: 'pending', isOverdue: true });
-    const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+
+    const [event] =
+      ctx.staged.timerEvents.get('reminders/00000000-0000-4000-8000-000000000001') ?? [];
 
     invariant(event, 'a pending reminder has its timer');
 
-    const timerEvents = new Map([['reminders/o-1', [{ ...event, kind }]]]);
+    const timerEvents = new Map([
+      ['reminders/00000000-0000-4000-8000-000000000001', [{ ...event, kind }]],
+    ]);
 
     expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
       {
@@ -105,13 +109,17 @@ test.each(['timers.unknown', 'reminders.set'])(
 
 test('it reports a timer event that the timers feature can not read', () => {
   const ctx = setupTest({ kind: 'pending', isOverdue: true });
-  const [event] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+
+  const [event] =
+    ctx.staged.timerEvents.get('reminders/00000000-0000-4000-8000-000000000001') ?? [];
 
   invariant(event, 'a pending reminder has its timer');
 
   const payload = { ...event.payload, topic: 7 };
 
-  const timerEvents = new Map([['reminders/o-1', [{ ...event, payload }]]]);
+  const timerEvents = new Map([
+    ['reminders/00000000-0000-4000-8000-000000000001', [{ ...event, payload }]],
+  ]);
 
   expect(ctx.collect({ ...ctx.staged, timerEvents })).toStrictEqual([
     {
@@ -137,9 +145,9 @@ test.each([
     edit: { actorID: 'wrong' },
   },
   {
-    fault: 'a delivery with another receipt',
+    fault: 'a delivery that holds something',
     field: 'payload',
-    edit: { payload: { occurrenceID: 'o-1', receipt: 'wrong' } },
+    edit: { payload: { receipt: 'wrong' } },
   },
   {
     fault: 'a delivery with no cause',
@@ -167,7 +175,7 @@ test.each([
   ]);
 });
 
-test('it reports a reminders.set for another owner', () => {
+test('it reports a reminders.set with another note', () => {
   const ctx = setupTest({ kind: 'pending', isOverdue: false });
   const [set] = ctx.staged.events.get('00000000-0000-4000-8000-000000000001') ?? [];
 
@@ -176,7 +184,7 @@ test('it reports a reminders.set for another owner', () => {
     'the arrangement stages a reminders.set',
   );
 
-  const payload = Object.assign(structuredClone(set.payload), { ownerID: 'wrong-owner' });
+  const payload = Object.assign(structuredClone(set.payload), { note: 'Water the moss' });
   const changed = Object.assign(structuredClone(set), { payload });
 
   const staged = {
@@ -229,10 +237,10 @@ test.each([
     field: 'payload',
     edit: {
       payload: {
-        key: 'reminders/o-1',
+        key: 'reminders/00000000-0000-4000-8000-000000000001',
         topic: 'reminders',
         dueAtMs: 9000,
-        payload: { reminderID: '00000000-0000-4000-8000-000000000001', occurrenceID: 'o-1' },
+        payload: {},
       },
     },
   },
@@ -243,13 +251,20 @@ test.each([
   },
 ])('it reports a pending reminder with $fault', (row) => {
   const ctx = setupTest({ kind: 'pending', isOverdue: false });
-  const [timerSet] = ctx.staged.timerEvents.get('reminders/o-1') ?? [];
+
+  const [timerSet] =
+    ctx.staged.timerEvents.get('reminders/00000000-0000-4000-8000-000000000001') ?? [];
 
   invariant(timerSet !== undefined, 'the arrangement stages a timers.set');
 
   const staged = {
     ...ctx.staged,
-    timerEvents: new Map([['reminders/o-1', [Object.assign(structuredClone(timerSet), row.edit)]]]),
+    timerEvents: new Map([
+      [
+        'reminders/00000000-0000-4000-8000-000000000001',
+        [Object.assign(structuredClone(timerSet), row.edit)],
+      ],
+    ]),
   };
 
   expect(ctx.collect(staged)).toStrictEqual([
