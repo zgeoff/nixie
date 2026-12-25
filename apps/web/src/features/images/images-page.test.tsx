@@ -354,14 +354,19 @@ test('it shows nothing it read before of an image that you open again, until it 
   gate.resolve();
 });
 
-test('it takes a forgotten image off the page when the read after the forget fails', async () => {
+test('it takes a forgotten image and its tile off the page before it has read either again', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
-  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
-  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: false });
+  ctx.updateValue('images.list', {
+    images: [ctx.buildListed('storm', 'Storm'), ctx.buildListed('pond', 'Pond')],
+    next: null,
+  });
 
-  const rendered = ctx.show('/images?image=pond');
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: true });
+
+  const rendered = ctx.show('/images?all=true&image=pond');
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
@@ -373,16 +378,48 @@ test('it takes a forgotten image off the page when the read after the forget fai
     expect(confirm).toBeEnabled();
   });
 
+  const reads = [ctx.hold('images.read'), ctx.hold('images.list')];
+
+  await user.click(confirm);
+  await rendered.findByText('Loading the image…');
+
+  const tiles = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+  expect(tiles).toStrictEqual(['Storm']);
+
+  for (const read of reads) {
+    read.resolve();
+  }
+});
+
+test('it shows nothing it read before of an image when a later read of it fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('storm', 'Storm', { fromImageID: 'pond' }));
+
+  const rendered = ctx.show('/images?image=storm');
+
+  await rendered.findByRole('heading', { name: 'Storm' });
+
   ctx.updateResult('images.read', {
     kind: 'failed',
     actionID: 'action-1',
     reason: 'the store is full',
   });
 
-  await user.click(confirm);
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // A browser that comes back online reads the open image again.
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+
   await rendered.findByText(/^The image did not load\./u);
 
-  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+  expect(rendered.queryByRole('heading', { name: 'Storm' })).toBeNull();
+  expect(rendered.queryByText(/^Edited from/u)).toBeNull();
 });
 
 test('it keeps the image when you press Keep', async () => {

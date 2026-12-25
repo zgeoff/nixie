@@ -9,7 +9,9 @@ export interface ImagesSearch {
   readonly image?: string;
 }
 
-export type ListedImage = OutputOf<'images.list'>['images'][number];
+export type ImageList = OutputOf<'images.list'>;
+
+export type ListedImage = ImageList['images'][number];
 
 export type ShownImage = OutputOf<'images.read'>;
 

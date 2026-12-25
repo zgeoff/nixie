@@ -1,3 +1,4 @@
+import type { InfiniteData } from '@tanstack/react-query';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { EditSource } from './edit-source.tsx';
 import { nameImage } from './name-image.ts';
-import type { ImagesSearch, ShownImage } from './types.ts';
+import type { ImageList, ImagesSearch, ShownImage } from './types.ts';
 
 export interface ImageDetailsProps {
   readonly image: ShownImage;
@@ -53,7 +54,15 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
           }}
           onForgotten={(mayLeaveQuotes) => {
             props.onForgotten(mayLeaveQuotes);
-            void queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read') });
+
+            // The words go at once, because the reads after the forget can be slow or fail.
+            void queryClient.resetQueries({ queryKey: buildOperationKey('images.read') });
+
+            queryClient.setQueriesData<InfiniteData<ImageList>>(
+              { queryKey: [...buildOperationKey('images.list'), 'pages'] },
+              (listed) => listed && removeImage(listed, image.imageID),
+            );
+
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('images.list') });
           }}
           question="Forget this picture? It leaves the images page and the assistant's image tools. A photo or file you sent stays in the conversation."
@@ -127,4 +136,14 @@ function FullPicture(props: FullPictureProps): ReactNode {
   ) : (
     <img alt={props.alt} className={picture} src={url} />
   );
+}
+
+function removeImage(listed: InfiniteData<ImageList>, imageID: string): InfiniteData<ImageList> {
+  return {
+    ...listed,
+    pages: listed.pages.map((part) => ({
+      ...part,
+      images: part.images.filter((image) => image.imageID !== imageID),
+    })),
+  };
 }
