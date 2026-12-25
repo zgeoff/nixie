@@ -2,8 +2,8 @@
 // time reaches it.
 export const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
 
-// The operations whose tools the model holds from the start of a transcript. It finds the rest with
-// a search.
+// The operations that the model has from the start of a transcript, as tools and as functions of a
+// script. It finds the rest with a search, or with a script's help.
 export const STARTS_LOADED = [
   'memory.edit',
   'memory.recall',

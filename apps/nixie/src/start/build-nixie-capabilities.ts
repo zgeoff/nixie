@@ -126,7 +126,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.suggest': [],
 
     // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant-task': ['you', 'conversation'],
+    'rules.grant': ['you', 'conversation'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
