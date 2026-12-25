@@ -48,8 +48,9 @@ export function SetupSteps(props: SetupStepsProps): ReactNode {
       </Step>
       <Step title="Publish the app">
         <p>
-          Choose External, then publish the app. While it's in testing, Google ends each sign-in
-          after 7 days.
+          Choose External, then publish the app with no test users. While it's in testing, Google
+          ends each sign-in after 7 days. nixie asks for all of Drive, so connect Google again after
+          you publish.
         </p>
         <ConsoleLinks links={[{ label: 'Audience', path: '/auth/audience' }]} />
       </Step>

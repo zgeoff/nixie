@@ -74,6 +74,7 @@ test('it lists the steps in the console until a client is set, and connects no a
     steps: within(steps)
       .getAllByRole('listitem')
       .map((step) => step.getAttribute('aria-label')),
+    publishing: within(steps).getByRole('listitem', { name: 'Publish the app' }).textContent,
     warning: within(steps).getByText(/Google may first say that it hasn't verified the app/u),
     connect: within(steps).getByRole('button', { name: 'Connect a Google account' }),
     accounts: page.getByText('No account is connected yet.'),
@@ -86,6 +87,8 @@ test('it lists the steps in the console until a client is set, and connects no a
       'Create a web client',
       'Connect an account',
     ],
+    publishing:
+      "Publish the appChoose External, then publish the app with no test users. While it's in testing, Google ends each sign-in after 7 days. nixie asks for all of Drive, so connect Google again after you publish.Audience",
     warning: expect.anything(),
     connect: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
     accounts: expect.anything(),
