@@ -5,10 +5,6 @@ import type { ToolRequest, ToolText } from '../types.ts';
 import { parseToolInput } from './parse-tool-input.ts';
 import type { Given } from './types.ts';
 
-// The speech service takes text alone, so its model would describe a picture that it never got.
-const NO_PICTURES =
-  "You can't see pictures on a call, so never say what one shows. A task that you create can look at it.";
-
 interface RequestOptions {
   readonly tools: ToolSurface;
   readonly threadID: string;
@@ -75,12 +71,7 @@ export async function runToolRequests(
           text: 'The result is too long for a call. Ask for a smaller result.',
         });
       } else {
-        const hasPictures = (outcome.pictures ?? []).length > 0;
-
-        texts.push({
-          id: request.id,
-          text: hasPictures ? `${outcome.text}\n\n${NO_PICTURES}` : outcome.text,
-        });
+        texts.push({ id: request.id, text: outcome.text });
 
         if (outcome.sources === 'untraced') {
           isUntraced = true;

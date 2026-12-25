@@ -213,7 +213,7 @@ const tasked = createTasks({
 });
 
 // Who may call what
-'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // NEW: 'tasks', for one that was given it by name, and 'calls' once calls are there
+'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // NEW: 'tasks', for one that was given it by name
 'tasks.change': ['you', 'conversation'], // NEW
 'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // NEW: 'tasks', in the same way, and 'host'
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'

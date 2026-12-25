@@ -165,7 +165,7 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   page shows less than the service billed.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
-- A call charges each minute before the minute starts.
+- A call charges each minute as the minute starts.
 - A total that holds an unknown price reads "at least".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can charge under the wrong name.

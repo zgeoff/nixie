@@ -1,3 +1,4 @@
+import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
@@ -56,8 +57,10 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    // No task has a grant for the assistant's own notes yet.
-    readOwnNotesGrant: (_wired, threadID) => Promise.resolve(threadID === CONVERSATION_THREAD_ID),
+    // No task has a grant for the assistant's own notes yet. On a call the assistant talks with you,
+    // as it does in the conversation.
+    readOwnNotesGrant: (_wired, threadID) =>
+      Promise.resolve(threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)),
   });
 }
 

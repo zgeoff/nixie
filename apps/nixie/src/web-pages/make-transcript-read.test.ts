@@ -65,7 +65,7 @@ test('it searches on a call, opens a hit by its link ID, and reads another part 
   });
 });
 
-test('it tells a call that it can show no picture that it fetched', async () => {
+test('it tells a call that it sees no picture, before a fetch of one that you approve while you talk', async () => {
   const ctx = await setupTest();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
 
@@ -74,20 +74,31 @@ test('it tells a call that it can show no picture that it fetched', async () => 
     () => new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }),
   );
 
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about pages', ruling: 'ask', effects: ['web.fetch'] },
+  });
+
   ctx.speech.script(
     { use: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/chart.png') } }] },
-    { say: 'I found a chart, and I can not see it here.' },
+    { say: 'A card waits for you.' },
   );
 
   await ctx.phone.startCall();
 
   ctx.speech.hear('What does the chart show?');
 
-  const result = await ctx.waitForCallResult(1);
+  await ctx.waitForCallResult(1);
+  await ctx.approve();
 
-  expect(result).toEndWith(
-    "You can't see pictures on a call, so never say what one shows. A task that you create can look at it.",
-  );
+  const told = await ctx.waitForTold('is done');
+
+  expect({ told, instructions: ctx.speech.sessions[0]?.instructions }).toStrictEqual({
+    told: expect.stringContaining('chart.png'),
+    instructions: expect.stringContaining(
+      'You can not see pictures on a call, so never say what one shows.',
+    ),
+  });
 });
 
 test('it marks what a call finds and reads on the web as text from outside', async () => {
