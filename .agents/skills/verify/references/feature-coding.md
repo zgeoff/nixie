@@ -1,0 +1,90 @@
+# coding
+
+The user connects one coding service, and the assistant starts coding sessions there or joins one.
+The sessions run outside nixie. nixie follows each one, and tells the assistant when it waits, ends
+or writes a note.
+
+## Sub-features
+
+- connect: `/coding` takes the address, the key and the machines, then shows what is connected. It
+  asks for a new key once the service refuses the old one, and disconnects.
+- start: the assistant starts a session from a repository. A start from a known host runs at once,
+  and any other start asks on a card, which also offers to mark the host known.
+- join: the assistant finds a session that nixie did not start, and joins it after a card.
+- region: `/tasks` lists the open sessions under "Coding sessions", with the ones that wait for the
+  user first. A joined session shows no state.
+- session: `/coding/<id>` shows the brief, the question that the session waits on and its history.
+  The user can write to the session there, pause it, stop it, close it and forget it.
+- told: the assistant hears of each event it watches for, and of each answer to a message.
+- service: a real coding service. Can't be driven: the build under test talks to the stand-in alone.
+
+## How a user reaches it
+
+- Open "Coding" in the main navigation.
+- Open "Tasks", then a session under "Coding sessions".
+- Ask the assistant in the conversation to start, join, steer or stop a session.
+- Open "Approvals" for a start from an unknown host, or a join.
+
+## How to drive it
+
+Connect the stand-in, with any key of 8 characters or more:
+
+```wringer
+bun verify browser goto /coding
+bun verify browser type --role textbox --name 'Address' --value 'https://coding.example'
+bun verify browser type --label 'Key' --value 'pear-pear-pear'
+bun verify browser type --role textbox --name 'Machines, the usual one first' --value 'studio/default'
+bun verify browser click --role button --name 'Save'
+```
+
+Queue a start, then send a message as the [chat map](feature-chat.md) says. Mark `code.example`
+known first, as the [places map](feature-places.md) says, for a start with no card:
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_start","input":{"name":"Fix the gate","brief":"Make the gate close.","repo":{"url":"https://code.example/garden/gate.git","ref":"main"}}}]}' --text 'It is started.'
+```
+
+Say what the session does next, with a reply queued for the turn that nixie wakes the assistant for.
+Read what reached the service with `coding sessions`:
+
+```wringer
+bun verify action script-reply --text 'It asks about the wood.'
+bun verify action coding-session --name 'Fix the gate' --state waiting --question 'Oak or pine?'
+bun verify action coding-session --name 'Fix the gate' --note '{"label":"blocked","text":"The hinge is gone."}'
+bun verify action coding-session --name 'Fix the gate' --state ended --reply 'The gate closes.'
+bun verify coding sessions
+```
+
+Write to the session on its page, then answer from the service with
+`bun verify action coding-session --name 'Fix the gate' --answer 'Pine.'`.
+
+To join a session, put one in the service, then queue the search and the join. Answer the card in
+`/approvals`:
+
+```wringer
+bun verify action coding-session --name 'Paint the shed' --add
+bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_find_sessions","input":{}},{"name":"coding_start","input":{"name":"Paint the shed","brief":"Say when it is done.","session":{"from":"coding_find_sessions","where":{"name":"Paint the shed"},"field":"codingID"}}}]}' --text 'I asked to join it.'
+```
+
+Steer or stop it the same way, with `coding_steer` or `coding_stop` and the `codingID` that
+`coding_list` gives. A session that nixie joined keeps running in `coding sessions` after the stop.
+
+To restart nixie while a start is out, hold the start, send the message, and restart once
+`coding sessions` lists the session:
+
+```wringer
+bun verify action coding-service --hold-start
+bun verify action advance-clock --minutes 1 --off
+```
+
+To have the service refuse the key, run `bun verify action coding-service --key refused`, and
+`--key taken` once the page asks for a new one.
+
+## Gotchas
+
+- A session does nothing by itself: each event comes from `action coding-session`.
+- nixie asks for the state of a session only after an event of the session, so give the event before
+  you look for the state on the page.
+- Pause nixie as the [pause map](feature-pause.md) says to see a message to a session wait. A stop
+  still goes out, and a note still arrives.
+- Two sessions can have the same name. `--name` picks the newest.

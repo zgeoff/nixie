@@ -23,8 +23,8 @@ for the places they know.
   no feature of nixie has an account or a number yet.
 - reach: a known site opens to both a fetch and the assistant's browser, and a blocked one to
   neither. Can't be driven: nixie fetches no page and drives no browser yet.
-- card-choice: a card about one place offers to mark it known. Can't be driven: no feature of nixie
-  reaches a place outside it yet.
+- card-choice: a card about one place offers to mark it known, such as the start of a coding session
+  that the [coding map](feature-coding.md) shows.
 - closed: while the assistant acts in a browser, the page says so and takes no change. Can't be
   driven: nixie drives no browser yet.
 

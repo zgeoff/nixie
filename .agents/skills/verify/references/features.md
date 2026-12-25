@@ -28,6 +28,8 @@
 
 - [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another, hold at
   its limit and report
+- [coding](feature-coding.md): Connect a coding service, start or join a session, and hear what it
+  says
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
