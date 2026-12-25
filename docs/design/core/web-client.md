@@ -285,7 +285,8 @@ type UnsentState =
 
 - The confirmation asks every module, and shows each one's lines in turn.
 - When a module fails or takes over 5 seconds, the confirmation says that it couldn't check that
-  feature, and still offers the forget.
+  feature, and still offers the forget. An opened fact on the memory page can't be forgotten until
+  every module answers.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the one described
