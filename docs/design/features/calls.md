@@ -184,7 +184,6 @@ createScreens({
   // …
   readCallSession: calls.readCallSession, // so the assistant can show a thing on the browser you call from
 });
-// buildNixieFiles: opensUploads takes a call's thread too, by isCallThreadID, which this feature exports
 serveWeb(nixie, { connections: [calls.sound], origin }); // today the app passes [] and null
 modelChoice.buildAgentModel({
   // …
@@ -251,8 +250,9 @@ conversation, those that read a thread or a calendar, the one that starts a task
 turn has put away. A call has no turns, so none of its results is put away. A call hands longer work
 to a task.
 
-A call opens the files that you uploaded, as the conversation does, so you can ask about a recording
-you sent. A task that a call starts reports to the conversation, as every task does.
+A call opens none of the files that you uploaded, and it can't ask about a recording. v1's list
+leaves out the tool that listens to one, because that tool doesn't start loaded. A task that a call
+starts reports to the conversation, as every task does.
 
 ### From start to end
 

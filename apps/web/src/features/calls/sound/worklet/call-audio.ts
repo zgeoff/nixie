@@ -11,9 +11,6 @@ declare const sampleRate: number;
 
 declare function registerProcessor(name: string, processor: unknown): void;
 
-// The browser reads the answer as true, which keeps the processor alive while nothing plays.
-const KEEP_ALIVE = 1;
-
 const mixers = new WeakMap<object, SoundMixer>();
 
 // The browser makes one with new, and calls process on its prototype for each block of sound.
@@ -47,21 +44,24 @@ function makeCallAudio(): object {
   return processor;
 }
 
-function mixBlock(
+// Mixes one block, and answers whether the browser should keep the processor. Chrome drops it for good
+// when a block has no sound yet and the answer isn't exactly true. A number that counts as true
+// doesn't keep it.
+function shouldStayAlive(
   this: object,
   inputs: readonly (readonly Float32Array[])[],
   outputs: readonly (readonly Float32Array[])[],
-): number {
+): boolean {
   const output = outputs[0]?.[0];
 
   if (output !== undefined) {
     mixers.get(this)?.mix(inputs[0]?.[0], output);
   }
 
-  return KEEP_ALIVE;
+  return true;
 }
 
 Object.setPrototypeOf(makeCallAudio.prototype, AudioWorkletProcessor.prototype);
-Object.assign(makeCallAudio.prototype, { process: mixBlock });
+Object.assign(makeCallAudio.prototype, { process: shouldStayAlive });
 
 registerProcessor('call-audio', makeCallAudio);
