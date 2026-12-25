@@ -3,15 +3,11 @@ import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import { collectPartsForSameValue } from './collect-parts-for-same-value.ts';
 import type { FormNodes } from './types.ts';
 
-// Each step checks one value against one part, in less than half a microsecond. An answer as large as
-// nixie reads takes about 1 million against an ordinary form.
-const MAX_STEPS = 10_000_000;
-
-// Whether checking a value against a form ends within a few seconds. A short form can ask for years of
-// work, such as one that holds itself twice, so this walks the way of the check and counts, and stops
-// at the limit. It throws for a value too deep to walk.
-export function isQuickCheck(form: FormNodes, value: JsonValue): boolean {
-  return isWalkable(form.root, value, { form, known: new Map(), left: MAX_STEPS });
+// Whether checking a value takes no more than the steps given, each less than half a microsecond. A
+// short form can ask for years of work, such as one that holds itself twice, so this walks the way of
+// the check, counts, and stops at the limit. It throws for a value too deep to walk.
+export function isQuickCheck(form: FormNodes, value: JsonValue, maxSteps: number): boolean {
+  return isWalkable(form.root, value, { form, known: new Map(), left: maxSteps });
 }
 
 interface KnownPart {

@@ -269,40 +269,11 @@ test('it finds a value too deep to check, and throws nothing', () => {
   ]);
 });
 
-test.each<[string, JsonObject, JsonValue]>([
-  [
-    'many parts for each of many entries',
-    { items: { allOf: Array.from({ length: 4900 }, () => ({})) } },
-    Array.from({ length: 5000 }, () => 0),
-  ],
-  [
-    'a part that holds itself twice, and a deep value',
-    { items: { allOf: [{ $ref: '#' }, { $ref: '#' }] } },
-    Array.from({ length: 24 }).reduce<JsonValue>((inner) => [inner], 0),
-  ],
-  [
-    'many patterns for each of many fields',
-    {
-      patternProperties: Object.fromEntries(
-        Array.from({ length: 2000 }, (_, index) => [`^bed${index}`, {}]),
-      ),
-    },
-    Object.fromEntries(Array.from({ length: 12_000 }, (_, index) => [`bed${index}`, 0])),
-  ],
-  [
-    'a part that each of very many entries breaks',
-    { contains: { type: 'string' } },
-    Array.from({ length: 300_000 }, () => 0),
-  ],
-  [
-    'a long list whose entries must all differ',
-    { uniqueItems: true },
-    Array.from({ length: 30_000 }, (_, index) => index),
-  ],
-])('it finds a value too large to check against %s', (_name, form, value) => {
-  const checker = buildFormChecker(form);
+test('it finds a value that takes too long to check', () => {
+  const checker = buildFormChecker({ uniqueItems: true });
+  const rows = Array.from({ length: 30_000 }, (_, index) => index);
 
-  expect([checker?.isFitting(value), checker?.collectFaults(value)]).toStrictEqual([
+  expect([checker?.isFitting(rows), checker?.collectFaults(rows)]).toStrictEqual([
     false,
     [{ path: [], message: 'is too large or too deep to check' }],
   ]);

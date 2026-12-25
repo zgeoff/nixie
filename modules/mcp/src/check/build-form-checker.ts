@@ -85,6 +85,10 @@ function buildCheckedForm(form: JsonObject): CheckedForm | null {
   }
 }
 
+// A check of this many steps ends within a few seconds. An answer as large as nixie reads takes about 1
+// million against an ordinary form.
+const MAX_STEPS = 10_000_000;
+
 // Null for a value that takes too long to check, and for one so deep that the check runs out of room
 // on the stack.
 function checkValue(
@@ -93,7 +97,7 @@ function checkValue(
   isShort: boolean,
 ): ReturnType<typeof validate> | null {
   try {
-    return isQuickCheck(form, value)
+    return isQuickCheck(form, value, MAX_STEPS)
       ? validate(value, form.root, '2020-12', form.lookup, isShort)
       : null;
   } catch {
