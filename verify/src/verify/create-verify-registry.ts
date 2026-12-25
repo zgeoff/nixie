@@ -292,6 +292,33 @@ export function createVerifyRegistry(env: Env): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
     .action({
+      name: 'deliver-mail',
+      summary:
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in for the mail service. With --attachment it carries a file of that name with those words, and with --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds. Only `local` has the stand-in",
+      effect: 'write',
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
+    })
+    .action({
+      name: 'answer-sends',
+      summary:
+        'Say how the stand-in for the mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and never answers, and with lost-in-silence it loses the mail and never answers. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read the address and the token that connect the mailbox of the stand-in for the mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
+    })
+    .action({
       name: 'connect-google',
       summary:
         'Connect the account --account of the stand-in for Google on the page of nixie, as the user does: set a client when none is set, add a passkey when the page asks for one, and allow the account. Run `sign-in` first',
