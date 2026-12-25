@@ -9,7 +9,7 @@ import { BrowserRow } from './browser-row.tsx';
 import { buildSessionNames } from './build-session-names.ts';
 import { describeSignedOut } from './describe-sign-out.ts';
 
-// The browsers signed in to nixie, the one in use first.
+// The browsers signed in to nixie, oldest first.
 export function BrowserList(): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'devices.list', {}));
@@ -37,10 +37,7 @@ export function BrowserList(): ReactNode {
         </p>
       ) : null}
       <ul aria-label="Browsers" className={pageStyles.list}>
-        {[
-          ...sessions.filter((session) => session.isThisOne),
-          ...sessions.filter((session) => !session.isThisOne),
-        ].map((session) => (
+        {sessions.map((session) => (
           <BrowserRow
             key={session.sessionID}
             names={names}

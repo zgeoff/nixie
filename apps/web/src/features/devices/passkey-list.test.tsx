@@ -160,46 +160,31 @@ test('it says what needs a passkey in place of the button once nixie refuses to 
   expect(rendered.queryByRole('button', { name: /Remove/u })).toBeNull();
 });
 
-test('it opens the dialog that adds a passkey, and lists the new one', async () => {
-  const user = userEvent.setup();
-  const stub = buildStubNixie({ 'devices.list-passkeys': [] });
-
-  const request = mock(() => {
-    stub.updateValue('devices.list-passkeys', [buildMockPasskey({ label: 'Phone' })]);
-
-    return Promise.resolve('added' as const);
-  });
-
-  const nixie = { ...stub.nixie, passkeys: { ...stub.nixie.passkeys, request } };
-  const rendered = renderWithRouter(<PasskeyList />, { nixie });
-
-  await rendered.findByText('You have no passkey yet.');
-  await user.click(rendered.getByRole('button', { name: 'Add a passkey' }));
-
-  await expect(rendered.findByRole('listitem', { name: 'Phone' })).resolves.toBeInTheDocument();
-});
-
-test('it links to the page of locked secrets when the session may set up locks', async () => {
-  const user = userEvent.setup();
-  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
-
-  const rendered = renderWithRouter(<PasskeyList />, {
-    nixie: stub.nixie,
-    modules: [{ name: 'vault', needs: ['vault.set-up-lock'] }],
-  });
-
-  const link = await rendered.findByRole('link', { name: 'Add one with a passkey you have' });
-
-  await user.click(link);
-
-  expect(rendered.router.state.location.pathname).toBe('/locked-secrets');
-});
-
-test('it hides that link in a nixie with no vault', async () => {
-  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
+test('it shows the form that adds a passkey only once the list is there, so its button stays put', async () => {
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey({ label: 'Phone' })] });
+  const gate = stub.hold('devices.list-passkeys');
   const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
 
-  await rendered.findByRole('list', { name: 'Passkeys' });
+  await rendered.findByText('Loading the passkeys…');
 
-  expect(rendered.queryByRole('link')).toBeNull();
+  const before = rendered.queryByRole('form', { name: 'Add a passkey' });
+
+  gate.resolve();
+
+  await rendered.findByRole('listitem', { name: 'Phone' });
+
+  expect(before).toBeNull();
+  expect(rendered.getByRole('button', { name: 'Add with a passkey' })).toBeEnabled();
+});
+
+test('it counts no removed passkey as one that can allow another', async () => {
+  const stub = buildStubNixie({
+    'devices.list-passkeys': [buildMockPasskey({ endedAtMs: 1_800_000_000_000 })],
+  });
+
+  const rendered = renderWithRouter(<PasskeyList />, { nixie: stub.nixie });
+
+  await expect(
+    rendered.findByRole('button', { name: 'Add with a passkey' }),
+  ).resolves.toBeDisabled();
 });

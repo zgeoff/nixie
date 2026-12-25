@@ -1366,7 +1366,7 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/devices`);
+  await page.view.navigate(`${served.url}/passkeys`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
@@ -1395,7 +1395,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/devices`);
+  await page.view.navigate(`${served.url}/passkeys`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '5');
   await page.clickButton('Save');
@@ -1427,32 +1427,77 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   expect(offline).not.toInclude('Pause nixie');
 });
 
-test('it lifts the cover and offers to add a passkey when a browser with none locked offline and is back', async () => {
+test('it adds a passkey with a code from the host on the Passkeys page, and lists it', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
 
-  // The page can't tell whether you have a passkey, so it offers the lock.
-  await page.failRequests('devices.list-passkeys');
+  const code = await served.issueCode();
+
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(1) input', 'Phone');
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(2) input', code);
+  await page.clickButton('Add with the code');
+  await page.waitForSelector('li[aria-label="Phone"]');
+
+  const shown = await page.waitForText('The passkey was added.');
+
+  expect(shown).toInclude('with a code from the host');
+});
+
+test('it says that a code from the host is wrong, and adds no passkey', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
+
+  await page.writeField(
+    'form[aria-label="Add a passkey"] label:nth-of-type(2) input',
+    'WRONG-CODE1',
+  );
+
+  await page.clickButton('Add with the code');
+
+  const shown = await page.waitForText('That code is unknown or lapsed.');
+
+  expect(shown).toInclude('You have no passkey yet.');
+});
+
+test('it brings a browser to the enrolment form once another browser signs it out', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
   await page.view.navigate(`${served.url}/devices`);
-  await page.waitForText('Lock now');
-  await page.setOffline(true);
-  await page.clickButton('Lock now');
+  await page.waitForText('This browser');
 
-  const offline = await page.waitForText('nixie has not heard of this lock yet.');
+  const device = await served.enrol('Potting shed');
 
-  await page.setOffline(false);
-  await page.waitForSelector('[role=dialog][aria-label="Add a passkey"]');
+  const shed = served.client(device.token);
 
-  const back = await page.waitForText('Sign in another browser');
+  const listed = await shed.act('devices.list', {});
 
-  expect({
-    showsPageOffline: offline.includes('Sign in another browser'),
-    isLockedOnceBack: back.includes('This browser is locked'),
-  }).toStrictEqual({ showsPageOffline: false, isLockedOnceBack: false });
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const other = listed.value.find((session) => !session.isThisOne);
+
+  const ended = await shed.act('devices.revoke', { sessionID: other?.sessionID ?? '' });
+
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+
+  expect(ended).toMatchObject({ kind: 'done', value: { ended: [other?.deviceName] } });
 });
 
 test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {

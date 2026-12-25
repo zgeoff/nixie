@@ -6,33 +6,43 @@ import { render } from '../../system/test-utils/render.tsx';
 import { BrowserList } from './browser-list.tsx';
 import { buildMockSession } from './test-utils/build-mock-session.ts';
 
-test('it puts the browser in use first, offers no sign-out for it, and says what it knows of each other', async () => {
+test('it shows the kind of each browser, and on your own row what ends when you sign it out', async () => {
   const stub = buildStubNixie({
     'devices.list': [
-      buildMockSession({ sessionID: 'porch', deviceName: 'Porch tablet', issuedOn: 'laptop' }),
+      buildMockSession({ sessionID: 'phone', deviceName: 'Phone', createdAtMs: 1 }),
+      buildMockSession({
+        sessionID: 'laptop',
+        deviceName: 'Laptop',
+        isThisOne: true,
+        createdAtMs: 2,
+      }),
+      buildMockSession({
+        sessionID: 'porch',
+        deviceName: 'Porch tablet',
+        issuedOn: 'laptop',
+        createdAtMs: 3,
+      }),
       buildMockSession({
         sessionID: 'screen',
         deviceName: 'Hall screen',
         sessionKind: 'screen',
         issuedOn: 'gone',
-        lock: 'idle',
+        createdAtMs: 4,
       }),
-      buildMockSession({ sessionID: 'laptop', deviceName: 'Laptop', isThisOne: true }),
     ],
   });
 
   const rendered = render(<BrowserList />, { nixie: stub.nixie });
 
-  await rendered.findByRole('list', { name: 'Browsers' });
+  await rendered.findByRole('listitem', { name: 'Laptop' });
 
   const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
 
   expect(rows).toStrictEqual([
-    expect.stringMatching(/^LaptopThis browser · Last used .*stay signed in\.Rename$/u),
-    expect.stringMatching(/^Porch tabletLast used [^·]* · Signed in from LaptopRenameSign out$/u),
-    expect.stringMatching(
-      /^Hall screenscreen · Locked · Last used [^·]* · Signed in from a browser that is signed out nowRenameSign out$/u,
-    ),
+    'PhoneBrowserSign out',
+    'LaptopThis browserTo sign it out, press Sign out at the top. This also signs out “Porch tablet”, signed in from it. It may also sign out “Hall screen”, because the browser that signed it in is gone.',
+    'Porch tabletBrowserSign out',
+    'Hall screenScreenSign out',
   ]);
 });
 
@@ -51,42 +61,7 @@ test('it tells two browsers with one name apart in the row and on its buttons', 
   expect(rendered.getByRole('listitem', { name: 'Shelf (z2mw10tk)' })).toBeInTheDocument();
 });
 
-test('it renames a browser in place', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'devices.list': [buildMockSession({ sessionID: 'laptop', deviceName: 'Laptop' })],
-    'devices.rename': null,
-  });
-
-  const rendered = render(<BrowserList />, { nixie: stub.nixie });
-
-  const rename = await rendered.findByRole('button', { name: 'Rename Laptop' });
-
-  await user.click(rename);
-
-  const field = rendered.getByRole('textbox', { name: 'New name' });
-
-  await user.clear(field);
-  await user.type(field, '  Porch laptop ');
-
-  stub.updateValue('devices.list', [
-    buildMockSession({ sessionID: 'laptop', deviceName: 'Porch laptop' }),
-  ]);
-
-  await user.click(rendered.getByRole('button', { name: 'Save' }));
-  await rendered.findByRole('listitem', { name: 'Porch laptop' });
-
-  expect(stub.calls).toContainEqual({
-    operation: 'devices.rename',
-    input: { sessionID: 'laptop', deviceName: 'Porch laptop' },
-    clientActionID: expect.any(String),
-  });
-
-  expect(rendered.queryByRole('textbox')).toBeNull();
-});
-
-test('it changes nothing when you cancel a rename or a sign-out', async () => {
+test('it signs nothing out when you keep the browser signed in', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -95,18 +70,16 @@ test('it changes nothing when you cancel a rename or a sign-out', async () => {
 
   const rendered = render(<BrowserList />, { nixie: stub.nixie });
 
-  const rename = await rendered.findByRole('button', { name: 'Rename Phone' });
+  const signOut = await rendered.findByRole('button', { name: 'Sign out Phone' });
 
-  await user.click(rename);
-  await user.click(rendered.getByRole('button', { name: 'Cancel' }));
-  await user.click(rendered.getByRole('button', { name: 'Sign out Phone' }));
+  await user.click(signOut);
   await user.click(rendered.getByRole('button', { name: 'Keep it signed in' }));
 
   expect(rendered.getByRole('button', { name: 'Sign out Phone' })).toBeInTheDocument();
   expect(stub.calls).toStrictEqual([{ operation: 'devices.list', input: {} }]);
 });
 
-test('it drops the row of a browser that ended while you renamed it', async () => {
+test('it drops the row of a browser that ended while you confirmed its sign-out', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie(
@@ -117,7 +90,7 @@ test('it drops the row of a browser that ended while you renamed it', async () =
       ],
     },
     {
-      'devices.rename': {
+      'devices.revoke': {
         kind: 'refused',
         actionID: 'action-1',
         refusal: { kind: 'not-found' },
@@ -128,20 +101,21 @@ test('it drops the row of a browser that ended while you renamed it', async () =
 
   const rendered = render(<BrowserList />, { nixie: stub.nixie });
 
-  const rename = await rendered.findByRole('button', { name: 'Rename Phone' });
+  const signOut = await rendered.findByRole('button', { name: 'Sign out Phone' });
 
-  await user.click(rename);
+  await user.click(signOut);
 
   stub.updateValue('devices.list', [
     buildMockSession({ sessionID: 'laptop', deviceName: 'Laptop', isThisOne: true }),
   ]);
 
-  await user.click(rendered.getByRole('button', { name: 'Save' }));
-  await rendered.findByRole('button', { name: 'Rename Laptop' });
+  await user.click(rendered.getByRole('button', { name: 'Sign it out' }));
 
   await waitFor(() => {
     expect(rendered.queryByRole('listitem', { name: 'Phone' })).toBeNull();
   });
+
+  expect(rendered.getByRole('listitem', { name: 'Laptop' })).toBeInTheDocument();
 });
 
 test('it names every browser that ends before you confirm, your own too, and what nixie ended after', async () => {

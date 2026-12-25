@@ -208,8 +208,8 @@ type UnsentState =
   names no operation of any feature: its `Operations` interface is empty until a distribution, or
   the verify tool, fills it.
 - The questions, activity and limits pages belong to the system half, so a new feature shows up in
-  them with no page of its own. The devices module owns the page of browsers, passkeys and the
-  automatic lock.
+  them with no page of its own. The devices module owns the page of browsers, and the page of
+  passkeys with the automatic lock.
 - A module's page that the session can't use never shows, and its address says so.
 - A new open card shows above whatever page you are on, and closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.

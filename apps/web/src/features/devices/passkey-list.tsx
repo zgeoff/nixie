@@ -1,37 +1,17 @@
-import type { OutputOf } from '@heynixie/contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { PasskeyAddForm } from './passkey-add-form.tsx';
 import { PasskeyRow } from './passkey-row.tsx';
 
-type Passkey = OutputOf<'devices.list-passkeys'>[number];
-
-// The page of locked secrets, which also adds a passkey with a tap of one you have.
-const LOCKS_PATH = '/locked-secrets';
-
-// Your passkeys, the removed ones last, and the way to add one.
+// Your passkeys, the removed ones last, and the form that adds one. The form waits for the list, so
+// its button never moves under your finger.
 export function PasskeyList(): ReactNode {
   const nixie = useNixieClient();
-  const queryClient = useQueryClient();
-  const modules = useWebModules();
   const listed = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
-
-  const hasLocksPage = modules.some(
-    (module) => module.needs?.includes('vault.set-up-lock') === true,
-  );
-
-  // the dialog says what goes wrong, so only its end counts here
-  const add = useMutation({
-    mutationFn: () => nixie.passkeys.request(),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: buildOperationKey('devices.list-passkeys') }),
-  });
-
   const passkeys = listed.data ?? [];
   const live = passkeys.filter((passkey) => passkey.endedAtMs === null);
   const removed = passkeys.filter((passkey) => passkey.endedAtMs !== null);
@@ -62,28 +42,17 @@ export function PasskeyList(): ReactNode {
       ) : null}
       {passkeys.length === 0 ? null : (
         <ul aria-label="Passkeys" className={pageStyles.list}>
-          {[...live, ...removed].map((passkey: Passkey) => (
-            <PasskeyRow hasLocksPage={hasLocksPage} key={passkey.passkeyID} passkey={passkey} />
+          {[...live, ...removed].map((passkey) => (
+            <PasskeyRow key={passkey.passkeyID} passkey={passkey} />
           ))}
         </ul>
       )}
-      <div className={pageStyles.actions}>
-        <button
-          className={pageStyles.button}
-          disabled={add.isPending}
-          onClick={() => {
-            add.mutate();
-          }}
-          type="button"
-        >
-          Add a passkey
-        </button>
-        {hasLocksPage && live.length > 0 ? (
-          <Link className={pageStyles.link} to={LOCKS_PATH}>
-            Add one with a passkey you have
-          </Link>
-        ) : null}
-      </div>
+      {listed.isPending ? null : (
+        <>
+          <h2 className={pageStyles.subheading}>Add a passkey</h2>
+          <PasskeyAddForm hasLivePasskey={live.length > 0} />
+        </>
+      )}
     </>
   );
 }

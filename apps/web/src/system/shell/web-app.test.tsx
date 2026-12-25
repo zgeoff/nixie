@@ -7,6 +7,7 @@ import { createBrowserLock } from '../lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from '../lock/subscribe-to-browser-events.ts';
 import type { SignInReturn } from '../sign-in/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -110,7 +111,7 @@ test('it shows the cover and none of the page when you go back to it after the d
   ctx.comeBack();
 
   expect(rendered.container.textContent).toBe(
-    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code. The browsers you signed in from here stay signed in.',
+    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code.',
   );
 
   expect(field).not.toBeInTheDocument();
@@ -162,6 +163,9 @@ test('it asks nothing but its session when it opens in a locked browser', async 
 
 test('it starts the pages afresh once the lock opens', async () => {
   const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
   const rendered = ctx.show();
 
   const link = await rendered.findByRole('link', { name: 'Garden' });

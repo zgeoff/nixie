@@ -44,15 +44,10 @@ export interface SignedInAppProps {
   // whether you signed in on this page just now, so nixie offers to add a passkey
   readonly isNewlySignedIn?: boolean;
 
-  // runs when nixie refuses the session, and when you sign out, each with a notice for the enrol form
-  readonly onSignedOut: (notice: string) => void;
+  // runs when nixie refuses the session, with a notice for the enrol form, or when the owner
+  // signs out, with none
+  readonly onSignedOut: (notice: string | null) => void;
 }
-
-// Someone who used this browser may have signed in one of their own from it.
-const SIGNED_OUT_NOTICE =
-  'You signed out. The browsers you signed in from here stay signed in, and you can sign them out on the Devices page of a browser you trust.';
-
-const SESSION_ENDED_NOTICE = describeCallError(new ORPCError('UNAUTHORIZED'));
 
 // Everything the pages need, built once per enrolment and once more after each unlock: the query cache, the live stream, each
 // module's own state, and the router. A refused session anywhere signs the owner out; a stopping
@@ -63,7 +58,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
 
     // The one way out of the signed-in page. Several calls can be refused at once, and only the first
     // clears it, so none can clear the page of a later enrolment.
-    const clearPage = (notice: string): void => {
+    const clearPage = (notice: string | null): void => {
       if (page.isCleared) {
         return;
       }
@@ -79,7 +74,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page.hasEnded = true;
 
       if (!page.isSigningOut) {
-        clearPage(SESSION_ENDED_NOTICE);
+        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
       }
     };
 
@@ -132,8 +127,6 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
     const signOut = async (): Promise<void> => {
       page.isSigningOut = true;
 
-      let notice = SIGNED_OUT_NOTICE;
-
       try {
         await props.client.session.signOut({});
       } catch (error) {
@@ -141,9 +134,6 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
           page.isSigningOut = false;
           throw error;
         }
-
-        // another browser may have ended the session first, and with it those signed in from here
-        notice = SESSION_ENDED_NOTICE;
       }
 
       // the words you wrote leave this browser with the session
@@ -153,7 +143,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
         globalThis.reportError(error);
       }
 
-      clearPage(notice);
+      clearPage(null);
     };
 
     return {

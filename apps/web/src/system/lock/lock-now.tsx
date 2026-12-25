@@ -14,8 +14,7 @@ export interface LockNowProps {
 }
 
 // Locks this browser, and asks first when the lock would end something, such as a call. Only a passkey
-// opens the lock, so it shows once you have one. It also shows when nixie can't say, because a lock
-// matters more than a press that nixie then refuses.
+// opens the lock, so it shows only while the page knows of one.
 export function LockNow(props: LockNowProps): ReactNode {
   const nixie = useNixieClient();
   const lock = useBrowserLock();
@@ -46,12 +45,7 @@ export function LockNow(props: LockNowProps): ReactNode {
     }
   };
 
-  const hasPasskey = passkeys.data?.some((passkey) => passkey.endedAtMs === null) === true;
-
-  // a read that failed or waits for the network may miss a passkey you just added
-  const isUnknown = passkeys.failureCount > 0 || passkeys.isPaused;
-
-  if (!hasPasskey && !isUnknown) {
+  if (passkeys.data?.some((passkey) => passkey.endedAtMs === null) !== true) {
     return null;
   }
 

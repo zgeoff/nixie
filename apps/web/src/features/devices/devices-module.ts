@@ -3,14 +3,19 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { DevicesPage } from './devices-page.tsx';
 import { nameSessionSubject } from './name-session-subject.ts';
+import { PasskeysPage } from './passkeys-page.tsx';
 
-// The browsers signed in to nixie, which a card and an activity row name, with your passkeys.
+// The browsers signed in to nixie, which a card and an activity row name, and your passkeys.
 export const devicesModule: WebModule = {
   name: 'devices',
-  nav: [{ label: 'Devices', to: '/devices' }],
+  nav: [
+    { label: 'Devices', to: '/devices' },
+    { label: 'Passkeys', to: '/passkeys' },
+  ],
   needs: ['devices.list'],
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/devices', component: DevicesPage }),
+    createRoute({ getParentRoute: () => root, path: '/passkeys', component: PasskeysPage }),
   ],
   watches: [
     {

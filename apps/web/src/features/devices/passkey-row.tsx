@@ -14,9 +14,6 @@ import { formatList } from './format-list.ts';
 
 export interface PasskeyRowProps {
   readonly passkey: OutputOf<'devices.list-passkeys'>[number];
-
-  // Whether this session has the page of locked secrets, where another passkey gets a copy of the key.
-  readonly hasLocksPage: boolean;
 }
 
 // One passkey, which you can remove unless something locked still needs it.
@@ -71,10 +68,7 @@ export function PasskeyRow(props: PasskeyRowProps): ReactNode {
         )}
       </span>
       {neededFor.length === 0 ? null : (
-        <span>
-          Only this passkey opens {formatList(neededFor)}, so you can’t remove it yet.
-          {props.hasLocksPage ? ' Give another passkey a copy of the key on Locked secrets.' : null}
-        </span>
+        <span>Only this passkey opens {formatList(neededFor)}, so you can’t remove it yet.</span>
       )}
       {neededFor.length === 0 && !isOpen ? (
         <div className={pageStyles.actions}>
