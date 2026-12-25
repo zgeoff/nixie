@@ -1,4 +1,7 @@
-import { z } from 'zod';
+import { startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
+import type { FakeATCGateway, FakeATCSession } from '@heynixie/coding-atc/test-utils';
+import { match } from 'ts-pattern';
+import type { z } from 'zod';
 import type { controlRoutes } from './control-routes.ts';
 
 type ServiceChange = z.output<typeof controlRoutes.updateCodingService.input>;
@@ -23,317 +26,137 @@ export interface CodingAPI {
   readonly stop: () => Promise<void>;
 }
 
-// A stand-in for the coding service that the user connects, which speaks as the test build's way to
-// one does. No agent works in its sessions: each one does what a check says.
+// A stand-in for the coding service that the user connects: a gateway that speaks as a real one does.
+// No agent works in its sessions, so each one does what a check says.
 export function startCodingAPI(readNowMs: () => number): CodingAPI {
-  const current = { service: buildServiceState() };
-
-  const answerCall = async (request: Request): Promise<Response> => {
-    const service = current.service;
-
-    if (!service.isKeyTaken || !request.headers.has('authorization')) {
-      return new Response(null, { status: 401 });
-    }
-
-    const call = new URL(request.url).pathname.slice(1);
-
-    const body: unknown = await request.json();
-
-    const reply = readReply({ service, name: call, body, nowMs: readNowMs() });
-
-    if (call === 'start' && service.isStartHeld) {
-      service.isStartHeld = false;
-
-      await waitForAbort(request.signal);
-    }
-
-    return reply === null ? new Response(null, { status: 404 }) : Response.json(reply);
-  };
-
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answerCall });
+  const gateway = startFakeATCGateway({ now: readNowMs, daemons: ['studio', 'cloud'] });
 
   return {
-    url: server.url.href,
+    url: gateway.url,
     update: (change) => {
-      const service = current.service;
+      if (change.key !== undefined) {
+        gateway.setTokenTaken(change.key === 'taken');
+      }
 
-      service.isKeyTaken = change.key === undefined ? service.isKeyTaken : change.key === 'taken';
-      service.isStartHeld ||= change.holdStart === true;
+      if (change.holdStart === true) {
+        gateway.failNext('session.spawn', { kind: 'held' });
+      }
     },
     updateSession: (change) => {
-      writeSessionChange(current.service, change, readNowMs());
+      writeSessionChange(gateway, change, readNowMs());
     },
     list: () =>
-      [...current.service.sessions.values()].map((session) => ({
+      [...gateway.sessions.values()].map((session) => ({
         name: session.name,
-        state: session.state,
-        machine: session.target,
-        prompt: session.prompt,
-        received: [...session.received],
+        state: toShownState(session),
+        machine: `${session.daemon}/${session.targetID}`,
+        prompt: session.prompt ?? '',
+        received: collectReceived(gateway, session.id),
       })),
-    reset: () => {
-      current.service = buildServiceState();
-    },
-    stop: () => server.stop(true),
+    reset: gateway.reset,
+    stop: gateway.stop,
   };
 }
 
-interface CodingSession {
-  readonly sessionID: string;
-  readonly name: string;
-  readonly target: string;
-  readonly prompt: string;
-  state: NonNullable<SessionChange['state']>;
-  question: string | null;
-  lastReply: string | null;
-
-  // the newest message that waits for an answer
-  messageRef: string | null;
-  readonly received: { readonly kind: string; readonly text: string }[];
-}
-
-interface ServiceState {
-  isKeyTaken: boolean;
-  isStartHeld: boolean;
-  readonly sessions: Map<string, CodingSession>;
-
-  // the session or the message that each key made, so a repeat makes no other
-  readonly made: Map<string, string>;
-  readonly trail: object[];
-}
-
-function buildServiceState(): ServiceState {
-  return {
-    isKeyTaken: true,
-    isStartHeld: false,
-    sessions: new Map(),
-    made: new Map(),
-    trail: [],
-  };
-}
-
-interface AskedCall {
-  readonly service: ServiceState;
-  readonly name: string;
-  readonly body: unknown;
-  readonly nowMs: number;
-}
-
-const MISSING = { kind: 'missing' };
-const eventsSchema = z.object({ cursor: z.string() });
-const listSchema = z.object({ targets: z.array(z.string()) });
-
-const startSchema = z.object({
-  key: z.string(),
-  brief: z.object({ name: z.string(), prompt: z.string(), target: z.string() }),
-});
-
-const sessionSchema = z.object({ sessionID: z.string() });
-
-// What the service answers a call, or null for a call that it doesn't have.
-function readReply(asked: AskedCall): object | null {
-  const service = asked.service;
-  const call = asked.name;
-  const body = asked.body;
-
-  if (call === 'readCursor') {
-    return buildReply(String(service.trail.length));
-  }
-
-  if (call === 'readEvents') {
-    const from = Number(eventsSchema.parse(body).cursor);
-
-    return buildReply({ cursor: String(service.trail.length), events: service.trail.slice(from) });
-  }
-
-  if (call === 'list') {
-    const targets = listSchema.parse(body).targets;
-
-    return buildReply(
-      [...service.sessions.values()]
-        .filter((session) => targets.includes(session.target))
-        .map((session) => ({
-          sessionID: session.sessionID,
-          target: session.target,
-          name: session.name,
-          folder: '/work/shed',
-          state: session.state,
-        })),
-    );
-  }
-
-  if (call === 'start') {
-    return buildStartReply(service, startSchema.parse(body), asked.nowMs);
-  }
-
-  const session = service.sessions.get(sessionSchema.parse(body).sessionID);
-
-  return session === undefined ? MISSING : readSessionReply(asked, session);
-}
-
-function buildReply(value: unknown): object {
-  return { kind: 'ok', value };
-}
-
-function buildStartReply(
-  service: ServiceState,
-  start: z.output<typeof startSchema>,
-  nowMs: number,
-): object {
-  const madeID = service.made.get(start.key);
-
-  if (madeID !== undefined) {
-    return buildReply({ sessionID: madeID, state: service.sessions.get(madeID)?.state ?? 'gone' });
-  }
-
-  const session = addSession(service, start.brief);
-
-  service.made.set(start.key, session.sessionID);
-
-  addTouched(service, session, nowMs);
-
-  return buildReply({ sessionID: session.sessionID, state: session.state });
-}
-
-function addSession(
-  service: ServiceState,
-  brief: Pick<CodingSession, 'name' | 'prompt' | 'target'>,
-): CodingSession {
-  const session: CodingSession = {
-    sessionID: `session-${String(service.sessions.size + 1)}`,
-    name: brief.name,
-    prompt: brief.prompt,
-    target: brief.target,
-    state: 'running',
-    question: null,
-    lastReply: null,
-    messageRef: null,
-    received: [],
-  };
-
-  service.sessions.set(session.sessionID, session);
-
-  return session;
-}
-
-function addTouched(service: ServiceState, session: CodingSession, nowMs: number): void {
-  addEvent(service, session, nowMs, { kind: 'touched' });
-}
-
-function addEvent(
-  service: ServiceState,
-  session: CodingSession,
-  nowMs: number,
-  said: object,
-): void {
-  const key = `event-${String(service.trail.length + 1)}`;
-
-  service.trail.push({ key, sessionID: session.sessionID, atMs: nowMs, ...said });
-}
-
-const readOptionsSchema = z.object({ prompt: z.boolean() });
-const readSchema = z.object({ options: readOptionsSchema });
-const textSchema = z.object({ text: z.string() });
-const messageSchema = textSchema.extend({ key: z.string() });
-
-function readSessionReply(asked: AskedCall, session: CodingSession): object | null {
-  const service = asked.service;
-  const call = asked.name;
-  const body = asked.body;
-
-  if (call === 'read') {
-    const options = readSchema.parse(body).options;
-
-    return buildReply({
-      target: session.target,
-      name: session.name,
-      state: session.state,
-      question: session.question,
-      lastReply: session.lastReply,
-      prompt: options.prompt ? session.prompt : null,
-      turns: [],
-    });
-  }
-
-  if (call === 'steer') {
-    session.received.push({ kind: call, text: textSchema.parse(body).text });
-
-    return buildReply(null);
-  }
-
-  if (call === 'message') {
-    const message = messageSchema.parse(body);
-    const messageRef = service.made.get(message.key) ?? `message-${String(service.made.size + 1)}`;
-
-    if (!service.made.has(message.key)) {
-      service.made.set(message.key, messageRef);
-      session.received.push({ kind: call, text: message.text });
-
-      session.messageRef = messageRef;
-    }
-
-    return buildReply({ messageRef });
-  }
-
-  if (call === 'stop') {
-    session.state = 'ended';
-
-    addTouched(service, session, asked.nowMs);
-
-    return buildReply(null);
-  }
-
-  return null;
-}
-
-async function waitForAbort(signal: AbortSignal): Promise<void> {
-  const aborted = Promise.withResolvers<void>();
-
-  signal.addEventListener('abort', () => {
-    aborted.resolve();
-  });
-
-  if (!signal.aborted) {
-    await aborted.promise;
-  }
-}
-
-function writeSessionChange(service: ServiceState, change: SessionChange, nowMs: number): void {
+function writeSessionChange(gateway: FakeATCGateway, change: SessionChange, nowMs: number): void {
   if (change.add === true) {
-    addSession(service, {
+    gateway.addSession({
+      id: `studio.3f9a1c2e.added-${String(gateway.sessions.size + 1)}`,
       name: change.name,
+      cwd: '/work/shed',
       prompt: 'Paint the shed green.',
-      target: 'studio/default',
+      daemon: 'studio',
+      targetID: 'default',
     });
   }
 
-  const session = [...service.sessions.values()].findLast((one) => one.name === change.name);
+  const session = [...gateway.sessions.values()].findLast((one) => one.name === change.name);
 
   if (session === undefined) {
     throw new Error(`the coding service has no session named ${change.name}`);
   }
 
+  const facts = { session: session.id, at: nowMs };
+
   if (change.note !== undefined) {
-    addEvent(service, session, nowMs, { kind: 'note', ...change.note });
+    const note = change.note;
+
+    gateway.emit({ ...facts, kind: 'note', detail: note.text, label: note.label, text: note.text });
   }
 
   if (change.answer !== undefined) {
-    if (session.messageRef === null) {
+    const message = gateway.findNewestMessage(session.id);
+
+    if (message === null) {
       throw new Error(`no message reached ${change.name}, so it has nothing to answer`);
     }
 
-    addEvent(service, session, nowMs, {
-      kind: 'answered',
-      messageRef: session.messageRef,
+    gateway.emit({
+      ...facts,
+      kind: 'message-answered',
+      detail: change.answer,
+      message,
       text: change.answer,
     });
   }
 
   if (change.state !== undefined) {
-    session.state = change.state;
-    session.question = change.question ?? null;
-    session.lastReply = change.reply ?? session.lastReply;
+    const state = toGatewayState(change.state);
 
-    addTouched(service, session, nowMs);
+    session.state = state.state;
+    session.harness = state.harness;
+    session.pending = change.question ?? null;
+    session.result = change.reply ?? session.result;
+
+    gateway.emit({ ...facts, kind: 'state-changed', detail: null });
   }
+}
+
+type GatewayState = Pick<FakeATCSession, 'state' | 'harness'>;
+
+function toGatewayState(state: NonNullable<SessionChange['state']>): GatewayState {
+  return match(state)
+    .returnType<GatewayState>()
+    .with('running', () => ({ state: 'working', harness: 'running' }))
+    .with('waiting', () => ({ state: 'blocked', harness: 'running' }))
+    .with('idle', () => ({ state: 'idle', harness: 'running' }))
+    .with('ended', () => ({ state: 'exited', harness: 'exited' }))
+    .with('gone', () => ({ state: 'exited', harness: 'suspended' }))
+    .exhaustive();
+}
+
+function toShownState(session: GatewayState): string {
+  return match(session)
+    .with({ state: 'working' }, () => 'running')
+    .with({ state: 'blocked' }, () => 'waiting')
+    .with({ state: 'exited', harness: 'suspended' }, () => 'gone')
+    .with({ state: 'exited' }, () => 'ended')
+    .otherwise(() => 'idle');
+}
+
+// Each text once, though nixie may send a message again under its key.
+function collectReceived(gateway: FakeATCGateway, sessionID: string): ListedSession['received'] {
+  const keys = new Set<unknown>();
+
+  return gateway.calls.flatMap((call) => {
+    const text = call.args['text'];
+    const key = call.args['idempotencyKey'];
+    const kind = call.procedure === 'session.submit' ? 'steer' : 'message';
+    const isText = call.procedure === 'session.submit' || call.procedure === 'session.message';
+
+    if (
+      !isText ||
+      call.args['session'] !== sessionID ||
+      typeof text !== 'string' ||
+      keys.has(key)
+    ) {
+      return [];
+    }
+
+    if (key !== undefined) {
+      keys.add(key);
+    }
+
+    return [{ kind, text }];
+  });
 }

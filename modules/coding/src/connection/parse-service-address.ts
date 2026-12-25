@@ -33,7 +33,8 @@ export function parseServiceAddress(text: string): ParsedServiceAddress {
     };
   }
 
-  const path = url.pathname.replace(/\/+$/u, '');
+  // The page of a service can show its tools' address, which has mcp at the end.
+  const path = url.pathname.replace(/\/+$/u, '').replace(/\/mcp$/u, '');
 
   return {
     kind: 'parsed',

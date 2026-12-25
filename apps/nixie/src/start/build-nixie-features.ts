@@ -1,4 +1,5 @@
 import { createBackups } from '@heynixie/backups';
+import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
@@ -162,31 +163,37 @@ export function buildNixieFeatures(
           },
   });
 
-  const assistant = buildNixieAssistant(actors, parts, {
-    files,
-    secretsService,
-    ruling,
-    modelChoice,
-    onRequestPriced: spending.recordRequest,
+  const codingService = parts.codingService ?? createATCCoding({ clock: parts.clock });
 
-    // A thread's first transcript ends none.
-    onTranscriptOpened: async (wired, opened) => {
-      if (opened.endedID !== null) {
-        await web.endTranscript(wired, opened.endedID);
-      }
+  const assistant = buildNixieAssistant(
+    actors,
+    { ...parts, codingService },
+    {
+      files,
+      secretsService,
+      ruling,
+      modelChoice,
+      onRequestPriced: spending.recordRequest,
+
+      // A thread's first transcript ends none.
+      onTranscriptOpened: async (wired, opened) => {
+        if (opened.endedID !== null) {
+          await web.endTranscript(wired, opened.endedID);
+        }
+      },
+      pages: {
+        subjectType: 'web.page',
+        read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
+      },
+      readDeviceName: devices.readDeviceName,
+      readWaitingQuestions: ports.readWaitingQuestions,
+      readSandboxHost: own.readHost,
+      log,
+      onCodeFailure: sandboxLog.logCodeFailure,
+      reach,
+      listSurfaces,
     },
-    pages: {
-      subjectType: 'web.page',
-      read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
-    },
-    readDeviceName: devices.readDeviceName,
-    readWaitingQuestions: ports.readWaitingQuestions,
-    readSandboxHost: own.readHost,
-    log,
-    onCodeFailure: sandboxLog.logCodeFailure,
-    reach,
-    listSurfaces,
-  });
+  );
 
   const web = buildNixieWeb(parts, {
     search: createKagiSearch(parts.web?.search),

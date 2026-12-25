@@ -127,7 +127,7 @@ export interface NixieHostDeps {
   // draws none and takes none.
   readonly render?: NixieRenderer;
 
-  // The way to the coding service that you connect. Left out, none can be connected.
+  // The way to the coding service that you connect. Left out, an atc gateway.
   readonly codingService?: CodingService;
 
   // The page that draws a preview, as the web build makes it, or null when the build has none.

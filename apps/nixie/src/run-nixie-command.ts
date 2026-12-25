@@ -67,9 +67,6 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 
   // Makes the network of a start, for the test build alone. Left out, it reaches every public address.
   readonly openNetwork?: NixieStartDeps['openNetwork'];
-
-  // The way to a coding service. Left out, none can be connected.
-  readonly codingService?: NixieStartDeps['codingService'];
   readonly print: (line: string) => void;
 
   // Resolves when the operator asks the running host to stop, such as on SIGTERM.

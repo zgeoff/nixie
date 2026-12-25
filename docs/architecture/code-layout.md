@@ -81,6 +81,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `libs/script-replay`         | lib          | runs a script from its start against what it already heard, and says what it wants next                                                                                | `./pick-used-functions`, `./test-utils` |
 | `libs/text-edit`             | lib          | applies one edit to a text: a new text, changes to its passages, or an addition at its end; and finds a character that hides text                                      |                                         |
 | `libs/wire`                  | lib          | the frames that carry a guest's requests                                                                                                                               |                                         |
+| `adapters/coding-atc`        | adapter      | coding sessions through an atc gateway                                                                                                                                 | `./test-utils`                          |
 | `adapters/draw-chromium`     | adapter      | the program that draws a screen in Chromium and unpacks a package, inside a sandbox with no network                                                                    |                                         |
 | `adapters/encoder-onnx`      | adapter      | the text encoder on the ONNX runtime                                                                                                                                   |                                         |
 | `adapters/local-server`      | adapter      | the listener on this machine: the web server's port, the web client's files, and the socket for host commands                                                          |                                         |
@@ -214,8 +215,9 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
-  `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
-  library outside `modules/rules`, and `re2js` outside the scan in `modules/secrets`;
+  `adapters/sandbox-imp`, atc's client outside `adapters/coding-atc`, the provider package outside
+  `adapters/model-provider/src/guest/`, the CEL library outside `modules/rules`, and `re2js` outside
+  the scan in `modules/secrets`;
 - an import of a `test-utils` file, or of another package's `./test-utils` subpath, from any file
   but a test or another test helper;
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in

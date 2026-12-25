@@ -254,7 +254,6 @@ async function openHost(
     ...deps,
     networkSettings: settings.network,
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
-    ...(io.codingService === undefined ? {} : { codingService: io.codingService }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     live,

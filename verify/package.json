@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@heynixie/coding-atc": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
@@ -21,9 +22,11 @@
     "@zgeoff/std": "catalog:",
     "playwright-core": "catalog:",
     "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

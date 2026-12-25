@@ -1,27 +1,33 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { createATCCoding } from '@heynixie/coding-atc';
+import { sealedSecretMark } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import { startCodingAPI } from './start-coding-api.ts';
 
 function setupTest() {
-  const api = startCodingAPI(() => 1_800_000_000_000);
+  const clock = { atMs: 1_800_000_000_000 };
+  const api = startCodingAPI(() => clock.atMs);
 
   onTestFinished(api.stop);
 
-  return {
-    api,
-    call: async (name: string, body: object, signal?: AbortSignal) => {
-      const response = await fetch(new URL(name, api.url), {
-        method: 'POST',
-        headers: { authorization: 'Bearer pear-pear-pear', 'x-principal': 'nixie' },
-        body: JSON.stringify(body),
-        ...(signal === undefined ? {} : { signal }),
-      });
+  const work = new AbortController();
 
-      const text = await response.text();
+  const line = {
+    url: api.url,
+    key: { [sealedSecretMark]: true } as const,
+    signal: work.signal,
+    network: {
+      fetch: (url: string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
 
-      return { status: response.status, text };
+        headers.set('authorization', 'Bearer pear-pear-pear');
+
+        return fetch(url, { ...init, headers });
+      },
     },
   };
+
+  return { api, work, line, service: createATCCoding({ clock: { now: () => clock.atMs } }) };
 }
 
 test('it lists each session with what nixie sent it', async () => {
@@ -29,7 +35,11 @@ test('it lists each session with what nixie sent it', async () => {
 
   ctx.api.updateSession({ name: 'Paint the shed', add: true });
 
-  await ctx.call('steer', { sessionID: 'session-1', text: 'Use green.' });
+  const sessionID = 'studio.3f9a1c2e.added-1';
+
+  await ctx.service.steer(ctx.line, sessionID, 'Use green.');
+  await ctx.service.message(ctx.line, sessionID, 'Which brush?', 'message-1');
+  await ctx.service.message(ctx.line, sessionID, 'Which brush?', 'message-1');
 
   expect(ctx.api.list()).toStrictEqual([
     {
@@ -37,17 +47,21 @@ test('it lists each session with what nixie sent it', async () => {
       state: 'running',
       machine: 'studio/default',
       prompt: 'Paint the shed green.',
-      received: [{ kind: 'steer', text: 'Use green.' }],
+      received: [
+        { kind: 'steer', text: 'Use green.' },
+        { kind: 'message', text: 'Which brush?' },
+      ],
     },
   ]);
 });
 
 test('it writes what a session does into the trail that nixie reads', async () => {
   const ctx = setupTest();
+  const sessionID = 'studio.3f9a1c2e.added-1';
 
   ctx.api.updateSession({ name: 'Paint the shed', add: true });
 
-  await ctx.call('message', { sessionID: 'session-1', text: 'Which brush?', key: 'message-key' });
+  await ctx.service.message(ctx.line, sessionID, 'Which brush?', 'message-1');
 
   ctx.api.updateSession({
     name: 'Paint the shed',
@@ -57,24 +71,15 @@ test('it writes what a session does into the trail that nixie reads', async () =
     question: 'Shall I buy paint?',
   });
 
-  const trail = await ctx.call('readEvents', { cursor: '0', waitMs: 0 });
+  const trail = await ctx.service.readEvents(ctx.line, { cursor: 'g0', waitMs: 0 });
+  const read = await ctx.service.read(ctx.line, sessionID, { prompt: false, turns: 0 });
 
-  const read = await ctx.call('read', {
-    sessionID: 'session-1',
-    options: { prompt: false, turns: 0 },
-  });
-
-  const answers: Record<string, unknown> = {
-    trail: JSON.parse(trail.text),
-    read: JSON.parse(read.text),
-  };
-
-  expect(answers).toMatchObject({
+  expect({ trail, read }).toMatchObject({
     trail: {
       value: {
         events: [
           { kind: 'note', label: 'blocked', text: 'The tin is empty.' },
-          { kind: 'answered', text: 'The wide one.' },
+          { kind: 'answered', messageRef: 'm1', text: 'The wide one.' },
           { kind: 'touched' },
         ],
       },
@@ -97,14 +102,14 @@ test('it starts empty again, and takes the key again, after a reset', async () =
   ctx.api.updateSession({ name: 'Paint the shed', add: true });
   ctx.api.update({ key: 'refused' });
 
-  const refused = await ctx.call('readCursor', {});
+  const refused = await ctx.service.readCursor(ctx.line);
 
   ctx.api.reset();
 
-  const taken = await ctx.call('readCursor', {});
+  const taken = await ctx.service.readCursor(ctx.line);
 
-  expect({ statuses: [refused.status, taken.status], sessions: ctx.api.list() }).toStrictEqual({
-    statuses: [401, 200],
+  expect({ kinds: [refused.kind, taken.kind], sessions: ctx.api.list() }).toStrictEqual({
+    kinds: ['key-refused', 'ok'],
     sessions: [],
   });
 });
@@ -112,32 +117,34 @@ test('it starts empty again, and takes the key again, after a reset', async () =
 test('it makes the session of a start that it holds, and no other for the same start later', async () => {
   const ctx = setupTest();
 
-  const caller = new AbortController();
-
-  const start = {
-    key: 'start-1',
-    brief: { name: 'Fix the gate', prompt: 'Make the gate close.', target: 'studio/default' },
+  const brief = {
+    name: 'Fix the gate',
+    prompt: 'Make the gate close.',
+    repo: { url: 'https://code.example/garden/gate.git', ref: 'main' },
+    target: 'studio/default',
+    agent: null,
+    model: null,
   };
 
   ctx.api.update({ holdStart: true });
 
-  const held = ctx.call('start', start, caller.signal);
+  const held = ctx.service.start(ctx.line, brief, 'start-1');
 
   await waitFor(() => {
     expect(ctx.api.list()).toHaveLength(1);
   });
 
-  caller.abort();
+  ctx.work.abort();
 
-  await expect(held).rejects.toThrow();
+  const lost = await held;
 
-  const again = await ctx.call('start', start);
+  const line = { ...ctx.line, signal: new AbortController().signal };
 
-  expect({ again, sessions: ctx.api.list().length }).toStrictEqual({
-    again: {
-      status: 200,
-      text: '{"kind":"ok","value":{"sessionID":"session-1","state":"running"}}',
-    },
+  const again = await ctx.service.start(line, brief, 'start-1');
+
+  expect({ lost, again, sessions: ctx.api.list().length }).toMatchObject({
+    lost: { kind: 'unknown' },
+    again: { kind: 'ok', value: { state: 'running' } },
     sessions: 1,
   });
 });

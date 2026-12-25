@@ -42,8 +42,8 @@ type Said =
       readonly text: string;
     };
 
-// What the stand-in reads of a line, so a call can also reach it from another process.
-export type StandInLine = Pick<ServiceLine, 'principal' | 'signal'>;
+// What the stand-in reads of a line.
+type StandInLine = Pick<ServiceLine, 'principal' | 'signal'>;
 
 type StandInCalls = {
   readonly [Name in CallName]: CodingService[Name] extends (

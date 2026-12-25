@@ -37,6 +37,8 @@ minimumReleaseAgeExcludes = [
   "bun-types",
   # @types/bun 1.5.0 (published 2026-12-19) ages past the gate ~2026-12-26 — remove then (audit-fix)
   "@types/bun",
+  "@atcx/client",
+  "@atcx/contract",
   "@earendil-works/pi-ai",
   "@earendil-works/pi-schema",
   "@earendil-works/pi-telemetry",

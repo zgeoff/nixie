@@ -28,6 +28,20 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/coding-atc": {
+      "name": "@heynixie/coding-atc",
+      "version": "0.0.0",
+      "dependencies": {
+        "@atcx/client": "catalog:",
+        "@atcx/contract": "catalog:",
+        "@heynixie/kernel": "workspace:*",
+        "@orpc/server": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/draw-chromium": {
       "name": "@heynixie/draw-chromium",
       "version": "0.0.0",
@@ -229,6 +243,7 @@
         "@heynixie/backups": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/coding": "workspace:*",
+        "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/devices": "workspace:*",
@@ -1422,6 +1437,7 @@
       "name": "@heynixie/verify",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
@@ -1435,14 +1451,18 @@
         "@zgeoff/std": "catalog:",
         "playwright-core": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/kernel": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
   },
   "catalog": {
+    "@atcx/client": "10.0.0-rc.4",
+    "@atcx/contract": "10.0.0-rc.4",
     "@babel/core": "8.1.5",
     "@earendil-works/pi-ai": "1.11.0",
     "@huggingface/tokenizers": "0.2.0",
@@ -1503,6 +1523,10 @@
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
 
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
+
+    "@atcx/client": ["@atcx/client@10.0.0-rc.4", "", { "dependencies": { "@atcx/contract": "^10.0.0-rc.4", "@orpc/client": "2.0.0-beta.55", "@standard-server/peer": "0.16.0" } }, "sha512-dWWidXOBBLmP2oeOxJqAjmbPmdCXd7m5PgVOLXHdpMzex8T4LsdlJLDylWufKKidFaUFy/FNPYLtkcf4JmtWEg=="],
+
+    "@atcx/contract": ["@atcx/contract@10.0.0-rc.4", "", { "dependencies": { "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-i+iU4LWXYANSZD1cOhvktFwYN+GUs/HNsd33XImdBlab3PsjraNvJTf+M1Uu9m/uF/F81haOAJ32arJUDGDmxg=="],
 
     "@aws-sdk/client-bedrock-runtime": ["@aws-sdk/client-bedrock-runtime@3.1127.0", "", { "dependencies": { "@aws-sdk/core": "^3.977.9", "@aws-sdk/credential-provider-node": "^3.972.82", "@aws-sdk/eventstream-handler-node": "^3.972.34", "@aws-sdk/middleware-eventstream": "^3.972.29", "@aws-sdk/middleware-websocket": "^3.972.52", "@aws-sdk/token-providers": "3.1127.0", "@aws-sdk/types": "^3.974.5", "@smithy/core": "^3.33.3", "@smithy/fetch-http-handler": "^5.7.2", "@smithy/node-http-handler": "^4.11.3", "@smithy/types": "^4.17.2", "tslib": "^2.6.2" } }, "sha512-IDl/lrPb90aH+pZFHGNDmgH9nAUQj5PlZH1sJ3w7RikctyjHSnY3oNjZhrLoaBoQn/rNK0zsP6OHEqEhj2tdLA=="],
 
@@ -1691,6 +1715,8 @@
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
     "@heynixie/coding": ["@heynixie/coding@workspace:modules/coding"],
+
+    "@heynixie/coding-atc": ["@heynixie/coding-atc@workspace:adapters/coding-atc"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
