@@ -231,6 +231,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'log.export': { path: '/orchard.db' },
     'places.mark': { place: 'seeds.example' },
     'places.remove': { placeID: 'place-1' },
+    'memory.forget': { all: true },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
@@ -277,6 +278,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'google.calendar-cancel-event': { eventID: 'event-1' },
     'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
     'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
+    'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
   };
 
   const impacts = await ctx.readImpacts(inputs);

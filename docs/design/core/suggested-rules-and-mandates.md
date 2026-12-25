@@ -148,8 +148,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
   used things and the first words of a command are the same, in any order, and either both have a
-  price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
-  does an answer to another command between two approvals.
+  known price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and
+  neither does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument gets no check when its value differs
   between them, when it is free text, or when `pins` leaves it open, and the card names it as "any".

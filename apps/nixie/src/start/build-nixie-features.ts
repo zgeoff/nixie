@@ -9,6 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
@@ -35,6 +36,7 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
+  NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
   READER_KIND,
@@ -69,7 +71,10 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-    onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+    ],
     ...(parts.passkeyWindowMinutes === undefined
       ? {}
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
@@ -241,6 +246,18 @@ export function buildNixieFeatures(
     readZone,
   });
 
+  const notifications = createNotifications({
+    sources: [ruling.waiting],
+    origin,
+    readZone,
+    batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
+    presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
+  });
+
   const health = createHealth({
     checks: [
       ...(parts.checks ?? []),
@@ -256,7 +273,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
@@ -288,6 +308,7 @@ export function buildNixieFeatures(
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       ...assistant.features,
       screens.feature,
     ] as const,

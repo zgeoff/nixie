@@ -20,6 +20,11 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+
+  // the push services of the story's browsers
+  ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
+  ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
+
   [
     '/api/v1/search',
     (sent) => {
@@ -90,9 +95,9 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/silent', () => Promise.reject(new Error('the line is down'))],
 ]);
 
-// The sign-in service of the story's secrets, the search provider, the pages it finds and Google, which
-// stand in for the network. Each path says how it answers there, whatever it is sent, and only a search for
-// leeks finds its key refused.
+// The sign-in service of the story's secrets, its push services, the search provider, the pages it finds
+// and Google, which stand in for the network. Each path says how it answers there, whatever it is sent,
+// and only a search for leeks finds its key refused.
 export function answerStoryRequest(url: string, sent?: unknown): Promise<Response> {
   const answer = ANSWERS.get(new URL(url).pathname);
 

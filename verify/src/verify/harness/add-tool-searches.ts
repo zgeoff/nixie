@@ -11,6 +11,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'gmail_reply',
   'gmail_search',
   'google_list_accounts',
+  'memory_list_unused',
+  'memory_move_topic',
   'instructions_edit',
   'instructions_read',
   'notebook_forget',

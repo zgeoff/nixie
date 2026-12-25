@@ -89,6 +89,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
+      name: 'allow-host-memory',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['memory.forget'],
+      note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
+    },
+    {
       name: 'allow-host-tasks',
       ruling: 'allow',
       actors: [actors.host.id],
@@ -101,6 +108,12 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors.host.id],
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
     },
   ];
 }

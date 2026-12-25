@@ -518,6 +518,8 @@ test.each([
   ['a rejection with an empty reason', ['proposals', 'reject', 'qst_beans', '--reason', '']],
   ['an end that names no mandate', ['mandates', 'end']],
   ['an approval of a mandate', ['mandates', 'approve', 'man_beans']],
+  ['a forget that names no version', ['memory-forget', 'mem_beans']],
+  ['a reset of everything', ['reset', '--yes']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
   const ctx = setupTest();
 
@@ -829,9 +831,29 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-stop <id>, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-stop <id>, /u,
     ),
   ]);
+});
+
+test('it forgets every fact of a running nixie, and says that it can read none with an ID it does not have', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const codes = [
+    await ctx.run(['reset', '--only', 'memories', '--yes']),
+    await ctx.run(['memory-show', 'mem_none']),
+  ];
+
+  expect({ codes, lines: ctx.lines.slice(1) }).toStrictEqual({
+    codes: [0, 1],
+    lines: [
+      "nixie forgot 0 facts. Backups you've already made keep them until you delete them.",
+      expect.stringMatching(/^refused \S+: .*mem_none/u),
+    ],
+  });
 });
 
 test('it prints the rules, the cards and the mandates of a running nixie', async () => {
@@ -1067,7 +1089,11 @@ test('it exports the log of a running nixie to a new file', async () => {
     lines: [
       `nixie wrote ${readTableRows(path, 'events').length} events to ${path}, with each text decrypted.`,
       '0 texts are gaps, because their keys are gone or their events are damaged.',
-      '0 texts are left out, because they hold a secret or may hold one.',
+
+      // one more once nixie has made its key for notifications, as it starts
+      expect.stringMatching(
+        /^[01] texts are left out, because they hold a secret or may hold one\.$/u,
+      ),
       'The file holds your whole log in clear text and is readable by its owner only.',
     ],
   });
