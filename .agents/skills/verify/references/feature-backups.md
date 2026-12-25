@@ -47,6 +47,9 @@ the clock an hour for the next copy, ship again, and read that the notice goes:
 bun verify action ship-backup --storage broken
 bun verify browser goto /tasks
 bun verify browser snapshot --until-text 'nixie found a failed backup'
+bun verify action advance-clock --minutes 61
+bun verify action ship-backup
+bun verify browser snapshot --until-no-text 'nixie found a failed backup'
 ```
 
 To see the notice of a late backup, move the clock past the hour twice and ship nothing. nixie makes
@@ -54,6 +57,7 @@ a copy after the first hour, and the copy is late after the second. An open page
 minute, so give the notice that long:
 
 ```wringer
+bun verify browser goto /tasks
 bun verify action advance-clock --minutes 61
 bun verify action advance-clock --minutes 61
 bun verify browser snapshot --until-text 'had not uploaded within the backup interval' --wait-ms 70000
@@ -63,9 +67,11 @@ To see both lines of a forget, send a message, then press its "Forget" and read 
 Press "Forget for good", and read that the key backups are pending. Then ship the copy, and read
 that they are complete, with no reload.
 
-To have the assistant ask for a backup and read how they are, queue its calls, then send a message:
+To have the assistant ask for a backup and read how they are, ship the copy that waits, queue the
+assistant's calls, then send a message. The log then holds a `backups.asked` event:
 
 ```wringer
+bun verify action ship-backup
 bun verify action script-reply --text 'A copy is on its way.' --backup
 ```
 
@@ -85,8 +91,8 @@ you add `--set-store-aside` to the command.
 - The first copy holds no message, because nixie makes it before you write one.
 - `ship-backup` moves nixie's clock a minute, so nixie can make the next copy right after it.
 - The job runs on this machine's clock, which `advance-clock` never moves. Tell two backups apart by
-  their `set`, because their times are close. Of the backups shipped within one real hour, storage
-  keeps only the oldest and the newest.
+  their `set`, because their times are close. The job keeps one backup of the data for each hour, so
+  of those shipped within one real hour, storage keeps only the oldest and the newest.
 - After a restore, the page can show the notice of a backup that failed before the restored copy was
   made.
 - A preview makes no backup, and neither does `local` without `NIXIE_VERIFY_BACKUPS=1`. The line
