@@ -96,8 +96,8 @@ const codeRuns = code({
   pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
-// NEW: code() returns { feature, isDrawnByCode }, where it returns the feature alone today
-createImages({ isDrawnByCode: codeRuns.isDrawnByCode, … });
+// NEW: code() returns { feature, isCodeFile }, where it returns the feature alone today
+createImages({ isCodeFile: codeRuns.isCodeFile, … });
 
 // Who may ask
 'code.run': ['you', ...coders], // the conversation and tasks, when there is a code image
@@ -256,10 +256,10 @@ Run a python program in a sandbox with no network
 
 ## What is stored
 
-| Event                 | In clear                                                                 | Sealed  | References                                                                           |
-| --------------------- | ------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------ |
-| `code.ran`            | `files`, the IDs of the files it wrote, and NEW `streams` and `hadFiles` | nothing | `quotes` each file, note, page and skill it read                                     |
-| `code.file-sent`, NEW | the file's ID                                                            | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
+| Event                 | In clear                                                   | Sealed  | References                                                                           |
+| --------------------- | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `code.ran`            | `files`, the IDs of the files it wrote, and `streams`, NEW | nothing | `quotes` each file, note, page and skill it read                                     |
+| `code.file-sent`, NEW | the file's ID                                              | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
 
 The result of the action holds what the program printed, and `code.ran` keeps no copy of it. No page
 shows that event, so a copy there would stay after a forget of the action alone.
@@ -312,12 +312,10 @@ column, and share a new version of the projection.
 files from last to first, and the import does the same with v1's. The result keeps them in the order
 of their paths.
 
-**Whether a program made a file from no other file.** `isDrawnByCode` is a
-`WiredReadPort<[fileID: string], boolean>`, made with `kit.readPort`. It is true when `code_outputs`
-has a row for the file and that code run was given no file. `code.ran` says in clear whether it was
-given one, and `code_outputs` keeps that in a new column. When a code run from v1 doesn't say, it
-counts as given one. The answer stays the same after a forget. [Images](images.md) asks it to tell a
-photo of yours from a picture that a program drew.
+**Whether a code run wrote a file.** `isCodeFile` is a `WiredReadPort<[fileID: string], boolean>`,
+made with `kit.readPort`. It is true when `code_outputs` has a row for the file, so it covers kept
+streams and the files of v1's code runs, and stays true after a forget. [Images](images.md) asks it
+to tell a photo of yours from a picture that a program drew.
 
 There is no page for code runs. The activity page shows the program and its output, under the plain
 names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
@@ -383,8 +381,8 @@ The rest of this page asks nothing of the core:
 
 1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
    record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
-   above, let threads send files without a code image, and return `isDrawnByCode` beside the
-   feature. This waits for nothing, and images waits for `isDrawnByCode`.
+   above, let threads send files without a code image, and return `isCodeFile` beside the feature.
+   This waits for nothing, and images waits for `isCodeFile`.
 2. **Notes and skills.** Add `notes`, `readSkill`, `isPrivate` and the card's lines, once the
    notebook has `readText` and skills has `readFolder`.
 3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
@@ -407,8 +405,7 @@ Bring these v1 tests across, from `modules/connectors/src/code/`:
 Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and
 after a code run, for each of the two faults, for a sent file in a nixie with no code image, for the
 mark of a sent file before and after a forget, for a kept stream that the import brings, and for
-`isDrawnByCode` on a file that a code run made from nothing, one that it made from your photo, an
-imported one and one that you uploaded.
+`isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
 
 Write two more for a kept stream. In one, you forget a note that a code run printed past 32 KiB. In
 the other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and

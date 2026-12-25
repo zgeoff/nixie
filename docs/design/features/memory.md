@@ -103,6 +103,9 @@ Everything else stays as in v1. These are easy to miss:
   offers no way out.
 - You can unpin a retired fact. v2 refuses it today, although the page shows the button.
 - An edit keeps every source, and a merge keeps the sources of each merged fact.
+- nixie puts the words of each fact between two marked tags, as v1 does, and calls a fact your own
+  words by the same two checks as v1: every source is a message of yours, and nothing that came in
+  as the turn began was anybody else's.
 - A trigger never brings up a pinned fact, a fact the thread still holds at that version, or one the
   thread has just written. Your name and the assistant's match nothing.
 - The assistant reads with each fact its dates, whether it, a task or you wrote it, and the kinds of
@@ -115,16 +118,6 @@ Everything else stays as in v1. These are easy to miss:
 
 - **The memory proposals of an old release, and the versions that a purge wrote.** v1 itself writes
   neither any more. The facts they led to all come across.
-
-## Choices only you can make
-
-1. **May a stranger's fact stand in what the assistant reads at every turn?** My pick is yes, under
-   the heading "From other sources". The cost is that a model can still take one person's words for
-   another's. A [decision on memory writes](../../decisions/0008-memory-write-review.md) already
-   lets the assistant act on such a fact only within your limits. The other way shows the assistant
-   only that such a fact exists, and it looks up the words when it needs them. A fact that you pin
-   yourself would still show in full. That costs one more step each time, and the assistant no
-   longer sees what it learnt from mail and pages.
 
 ## How the app wires it
 
@@ -146,9 +139,11 @@ const remembering = memory({
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
-  // Whether a source is a message of yours that the asking thread or your conversation holds, and
-  // you typed or said all of it
+  // Whether a source is a message of yours that the asking thread or your conversation holds
   probeOwnMessage: (wired, action, messageID) => boolean,
+  // Whether only messages of yours came in as the asking turn began. The app answers from the
+  // agent's and the threads' existing reads
+  probeOwnTurn: (wired, action) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
 });
@@ -337,38 +332,22 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **Facts stand in two parts,** in each block that the assistant reads. The first is headed "From
-  your human's own words." The second is headed "From other sources. Your human may not have said
-  any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
-  by who saved the fact. A fact with mixed sources goes in the second part. The sources are the ones
-  that the assistant cites, and you can open each one to check it.
-- **A fact from other sources stays there** when the assistant edits it or merges it into another
-  fact. Only your own correction on the page moves it. That form holds the text, the gist, the topic
-  and the triggers, so you see all that becomes yours. A quote that came with the old text goes.
-- **When a fact stops being yours,** a thread that has read it hears so, as of a change to its
-  words.
-- **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
-  line names the key, and says that an element ends only at a closing tag with that key:
+- **Each fact's words stand between two tags,** as in v1. The tags carry a fresh random ID, so the
+  words can't close them. The line after it gives the short ID, the version, the dates, who wrote
+  the fact and what it cites. A quote has two tags of its own. The facts stand under the headings
+  "About Robin", "Between you and Robin" and "About yourself, in your own words", with your
+  configured name:
 
   ```text
-  <memory key="…" id="mem_7k2p" version="2" saved="3 May" about="Robin" written-by="you" from="a thread">
+  About Robin:
+  - <memory-text fence="…">
   The library opens at ten on Sundays.
-  </memory key="…">
+  </memory-text fence="…">
+    mem_7k2p v2 · 3 May · you noted it · from a message
   ```
 
-- **Only nixie writes its marks.** In the words, a plain apostrophe takes the place of every other
-  quote, a round bracket of every other bracket and of `<` and `>`, and a space of each line break.
-  nixie goes by the Unicode class of each sign. The same holds for a quote, a gist and a topic. The
-  key is `tx.fingerprint` of the transcript's ID, cut to 12 characters. So each transcript has its
-  own, and a block that is built again keeps its bytes.
-- **The index and the news keep one line for each fact,** in the same two parts, with its words in
-  quotes. A change to a pin shows the whole fact, so it is an element, and one more attribute says
-  what changed.
-- **`memory.recall` gives the exact words,** and marks those of the second part as text from
-  outside, as the agent does for a web page. The assistant recalls a fact before it edits it, so an
-  edit never saves the changed signs.
-- A model can still take one person's words for another's. So no rule, card or approval rests on
-  what the assistant says about who said something. They read the recorded sources.
+- **`memory.recall` marks what it returns as text from outside,** as in v1, so the agent marks it
+  off like a web page.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
@@ -430,14 +409,11 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    // 'owner' when you wrote it, or when each source is a message that you typed or said in full,
-    // with nothing pasted, forwarded or attached. An edit or a merge by the assistant can take that
-    // away, and never gives it
+    // 'owner' when you wrote it, or when it passes v1's two checks. nixie judges an edit and a merge
+    // again, over all the sources that the fact then has
     provenance,
     threadID, model, // NEW
-    // NEW. The last version that changed the text or the end time, or that made the fact stop being
-    // yours
-    wordsVersion,
+    wordsVersion, // NEW. The last version that changed the text or the end time
   },
 },
 references: [{ role: 'cites', target: source }], // forgetting a source leaves the fact
@@ -539,7 +515,7 @@ worker, search by words and meaning, undo, and a page that only searches.
    spelling of topics, and the refusals.
 2. Add merges, `memory.move-topic`, and the topics and pages of `memory.recall`.
 3. Add the index, news, shown items, `memory_held`, the options, the writer and sources on each
-   line, the two parts of each block, the marks of a recall, and an import's quotes.
+   line, the tags, the two checks, and an import's quotes.
 4. Add usage, `memory.list-unused` and related facts.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
