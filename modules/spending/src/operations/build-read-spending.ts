@@ -1,4 +1,4 @@
-import { done, field } from '@heynixie/kernel';
+import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { readUsed } from '../charge/read-used.ts';
@@ -44,8 +44,9 @@ const readShownOutput = z.strictObject({
 const readOutput = z.strictObject({
   day: z.string(),
 
-  // When the day ends in your zone, after which a page has to read again.
-  dayEndsAtMs: field.time(),
+  // How long the day still lasts in your zone. No event tells of its end, so a page reads again then. A
+  // length holds on a browser whose clock is wrong, where an instant doesn't.
+  dayEndsInMs: z.int(),
   tools: z.array(readTool),
   models: z.array(readModel),
   shown: readShownOutput.nullable(),
@@ -95,7 +96,7 @@ export function buildReadSpending(
 
       return done({
         day: today,
-        dayEndsAtMs: pickDayEnd(tx.nowMs, zone),
+        dayEndsInMs: pickDayEnd(tx.nowMs, zone) - tx.nowMs,
         tools,
         models: await readModelCosts(tx, today),
         shown:

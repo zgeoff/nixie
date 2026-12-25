@@ -137,16 +137,16 @@ test('it charges the day, the week and the month at once', async () => {
   ]);
 });
 
-test('it says when the day ends where you are', async () => {
+test('it says how long the day still lasts where you are', async () => {
   const ctx = await setupTest();
 
   ctx.user.zone = 'Asia/Kathmandu';
 
   const read = await ctx.read();
 
-  expect({ day: read.day, ends: new Date(read.dayEndsAtMs).toISOString() }).toStrictEqual({
+  expect({ day: read.day, dayEndsInMs: read.dayEndsInMs }).toStrictEqual({
     day: '2026-11-04',
-    ends: '2026-11-04T18:15:00.000Z',
+    dayEndsInMs: 29_700_000,
   });
 });
 

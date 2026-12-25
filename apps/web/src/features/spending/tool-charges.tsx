@@ -14,8 +14,6 @@ import type { Period, Shown } from './types.ts';
 export interface ToolChargesProps {
   readonly tool: string;
   readonly label: string;
-
-  // the date that today is
   readonly day: string;
   readonly shown: Shown;
 }

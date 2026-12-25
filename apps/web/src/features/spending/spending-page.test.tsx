@@ -9,7 +9,7 @@ import type { SpendingRead } from './types.ts';
 function setupTest(read: Partial<SpendingRead> = {}) {
   const spending: SpendingRead = {
     day: '2026-11-04',
-    dayEndsAtMs: Date.now() + 86_400_000,
+    dayEndsInMs: 50_400_000,
     tools: [
       {
         tool: 'web.search',
@@ -177,7 +177,7 @@ test('it shows the new day once midnight passes, in the open charges of a tool t
     jest.useRealTimers();
   });
 
-  const ctx = setupTest({ dayEndsAtMs: Date.now() + 60_000 });
+  const ctx = setupTest({ dayEndsInMs: 60_000 });
 
   const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
 
@@ -190,7 +190,7 @@ test('it shows the new day once midnight passes, in the open charges of a tool t
 
   ctx.stub.updateValue('spending.read', {
     day: '2026-11-05',
-    dayEndsAtMs: Date.now() + 86_460_000,
+    dayEndsInMs: 86_399_000,
     tools: [
       {
         tool: 'web.search',

@@ -5,6 +5,7 @@ test.each([
   ['a day in UTC', '2026-11-04T10:00:00Z', 'UTC', '2026-11-05T00:00:00.000Z'],
   ['a day that just began', '2026-11-04T00:00:00Z', 'UTC', '2026-11-05T00:00:00.000Z'],
   ['a day about to end', '2026-11-04T23:59:59Z', 'UTC', '2026-11-05T00:00:00.000Z'],
+  ['a zone a minute ahead of UTC', '2026-11-04T10:00:00Z', '+00:01', '2026-11-04T23:59:00.000Z'],
   ['a zone ahead of UTC', '2026-11-04T15:00:00Z', 'Asia/Kathmandu', '2026-11-04T18:15:00.000Z'],
   [
     'a day of 25 hours, from its start',

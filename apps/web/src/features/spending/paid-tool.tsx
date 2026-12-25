@@ -9,8 +9,6 @@ import type { Shown, ShownTool } from './types.ts';
 
 export interface PaidToolProps {
   readonly tool: ShownTool;
-
-  // the date that today is
   readonly day: string;
   readonly shown: Shown;
 }

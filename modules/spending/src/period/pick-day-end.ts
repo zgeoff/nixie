@@ -1,27 +1,27 @@
 import { toZonedDate } from './to-zoned-date.ts';
 
-const QUARTER_MS = 15 * 60_000;
+const MINUTE_MS = 60_000;
 
 // No day is longer, even when the clocks go back in it.
-const LONGEST_DAY_QUARTERS = 26 * 4;
+const LONGEST_DAY_MINUTES = 26 * 60;
 
-// The instant that the day at an instant ends in an IANA zone. Every zone is a whole number of quarter
-// hours from UTC, so a day ends on one.
+// The instant that the day at an instant ends in an IANA zone. Every zone is a whole number of minutes
+// from UTC, so a day ends on one.
 export function pickDayEnd(atMs: number, zone: string): number {
   const today = toZonedDate(atMs, zone);
-  const quarter = Math.floor(atMs / QUARTER_MS);
-  let last = quarter;
-  let next = quarter + LONGEST_DAY_QUARTERS;
+  const minute = Math.floor(atMs / MINUTE_MS);
+  let last = minute;
+  let next = minute + LONGEST_DAY_MINUTES;
 
   while (next - last > 1) {
     const middle = Math.floor((last + next) / 2);
 
-    if (toZonedDate(middle * QUARTER_MS, zone) === today) {
+    if (toZonedDate(middle * MINUTE_MS, zone) === today) {
       last = middle;
     } else {
       next = middle;
     }
   }
 
-  return next * QUARTER_MS;
+  return next * MINUTE_MS;
 }

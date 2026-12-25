@@ -7539,9 +7539,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly day: string;
-
-        // field: time
-        readonly dayEndsAtMs: number;
+        readonly dayEndsInMs: number;
         readonly tools: readonly {
           readonly tool: string;
           readonly label: string;

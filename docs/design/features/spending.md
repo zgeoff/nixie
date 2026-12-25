@@ -104,7 +104,7 @@ interface Charge {
 ```ts
 {
   day: '2026-11-03',
-  dayEndsAtMs: 1793750400000, // the midnight in your zone that ends the day
+  dayEndsInMs: 50400000, // how long the day still lasts in your zone
   tools: [
     {
       tool: 'web.search',
@@ -167,8 +167,8 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts.
-- A total that holds an unknown price reads "at least". When it holds nothing else, it reads
-  "unknown".
+- A total that holds an unknown price reads "at least". When the prices that nixie knows come to
+  zero, it reads "unknown".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can charge under the wrong name.
 
@@ -183,7 +183,8 @@ count model requests alone.
   On a plan you pay up front, the figure is what the same work would have cost.
 - A request that models marks with `isFree` costs 0, such as one that the provider refused before it
   began. One that reported no use, or whose model has no price, counts as unpriced.
-- A total with unpriced requests reads "at least", or "unknown" when no other request cost anything.
+- A total with unpriced requests reads "at least", or "unknown" when the other requests cost
+  nothing.
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.
 
@@ -221,14 +222,15 @@ The page is `/spending`.
   of the rate. With no rate yet, it shows dollars alone.
 
 The page opens with one read, and reads again after any `spending.` event: a charge, a model request
-or a new rate. It reads again just after midnight in your zone too, because no event tells of a new
-day. The charges that are open under a tool then follow. When `issues` has a sentence, the page
-shows it above the figures, because a total may then be too low.
+or a new rate. It reads again just after midnight in your zone too, because nixie writes no event
+when a new day starts. It then reloads the charges that are open under a tool. When `issues` has a
+sentence, the page shows it above the figures, because a total may then be too low.
 
 ## What comes across from v1
 
-Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
-says that a cap belongs at the provider, and gives a line to each limit that it drops:
+Nothing does. Each period starts from nothing, and what v1 charged stays behind. Set each cap at
+your provider, as the import's report tells you. The report has a line for each limit that the
+import drops:
 
 - each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
 - the limit on searches in a day;
