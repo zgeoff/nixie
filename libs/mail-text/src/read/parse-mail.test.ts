@@ -383,7 +383,31 @@ test('#parseMail reads a mail whose part names a boundary longer than any mail n
   expect(parsed.text).toBe('See the board.');
 });
 
-test('#parseMail leaves out the parts after the first 1,000', () => {
+test('#parseMail counts the parts of every level together, up to 1,000', () => {
+  const ctx = setupTest();
+
+  const levels = Array.from({ length: 3 }, (_level, depth) => [
+    `Content-Type: multipart/mixed; boundary="b${String(depth)}"`,
+    '',
+    ...Array.from({ length: 600 }, () => [
+      `--b${String(depth)}`,
+      'Content-Type: text/csv',
+      '',
+      'beans',
+    ]).flat(),
+    `--b${String(depth)}`,
+  ]).flat();
+
+  const parsed = parseMail(ctx.buildRaw(['From: a@x.example.org', ...levels, '', 'Hidden.']));
+
+  // One of the 1,000 is the second level itself.
+  expect({ attachments: parsed.attachments.length, isCut: parsed.isCut }).toStrictEqual({
+    attachments: 999,
+    isCut: true,
+  });
+});
+
+test('#parseMail leaves out the parts after the first 1,000, and says so', () => {
   const ctx = setupTest();
 
   const parts = Array.from({ length: 1001 }, (_, index) => [
@@ -404,10 +428,11 @@ test('#parseMail leaves out the parts after the first 1,000', () => {
     ]),
   );
 
-  expect([parsed.attachments.length, parsed.attachments.at(-1)?.name]).toStrictEqual([
-    1000,
-    '999.csv',
-  ]);
+  expect({
+    attachments: parsed.attachments.length,
+    last: parsed.attachments.at(-1)?.name,
+    isCut: parsed.isCut,
+  }).toStrictEqual({ attachments: 1000, last: '999.csv', isCut: true });
 });
 
 test('#parseMail reads no more of a sender line than an address needs', () => {
