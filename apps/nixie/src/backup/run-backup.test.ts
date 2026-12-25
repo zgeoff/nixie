@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostContract } from '@heynixie/contract/host';
 import { requestBackup } from '@heynixie/local-server';
-import { checkDataFile, openSqliteStore, writeBackup } from '@heynixie/store-sqlite';
+import { checkDataFile, isLockError, openSqliteStore, writeBackup } from '@heynixie/store-sqlite';
+import { openLockHolder } from '@heynixie/store-sqlite/test-utils';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import invariant from 'tiny-invariant';
@@ -50,8 +51,9 @@ async function setupTest() {
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
         ids: systemIDs,
         checkFile: checkDataFile,
-        openStore: (path) => openSqliteStore(path, { log: () => {} }),
+        openStore: (path) => openSqliteStore(path, { log: () => {}, busyTimeoutMs: 20 }),
         writeBackup,
+        isLockError,
       }),
     readHasFile: (name: string) => existsSync(join(folder, name)),
   };
@@ -74,6 +76,31 @@ test('it refuses to back up a stopped store with a second hard link, and says to
     hasBackup: false,
   });
 });
+
+test.each([{ locks: 'whole-store' }, { locks: 'writes' }] as const)(
+  'it refuses as store-locked while another program locks the $locks, and says what may hold it',
+  async (row) => {
+    const ctx = await setupTest();
+
+    onTestFinished(openLockHolder(ctx.dataPath, row.locks).close);
+
+    const code = await ctx.backup('saved', 50);
+
+    expect({
+      code,
+      lines: ctx.lines,
+      hasBackup: ctx.readHasFile('saved'),
+      hasPartial: ctx.readHasFile('saved.partial'),
+    }).toStrictEqual({
+      code: 1,
+      lines: [
+        `refused store-locked: ${ctx.dataPath} is locked by a nixie that did not answer at ${ctx.socketPath}, by a restore, or by another program, such as a database tool; try again once it has ended`,
+      ],
+      hasBackup: false,
+      hasPartial: false,
+    });
+  },
+);
 
 test('it refuses a backup that a running nixie took on and did not finish within the deadline, and writes nothing', async () => {
   const ctx = await setupTest();
