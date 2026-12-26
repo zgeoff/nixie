@@ -85,8 +85,8 @@ export function buildConnectMailbox(
 
       const same = known.find((mailbox) => mailbox.address === asked.address);
 
-      // What waited on this mailbox goes on. A mail that waited on another one ends unsent, and its card
-      // goes, because a yes to it would send the mail from this address.
+      // What waited on this mailbox goes on. A mail that waited on another one never goes from here, and its
+      // card goes, because a yes to it would send the mail from this address.
       if (connected === null) {
         for (const mailbox of known) {
           const waitedOn = { type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID } as const;

@@ -346,11 +346,11 @@ names the origins in `contacts` and sends nothing, so a wrong token shows at the
 then wait. Connecting the same address again releases them, and the poll goes on from its cursor. A
 mail that is past its 24 hours by then is dropped.
 
-Another address is a new mailbox. When you connect it, nixie releases the old one too, and refuses
-each mail queued for the old one, because an attempt sends only from the mailbox its mail was
-written for. nixie also withdraws each card that asks for your yes to a mail from the old one, even
-a card that you approved while the old one was disconnected. Connecting the old one again brings
-none of them back.
+Another address is a new mailbox. Connecting it releases the old one too, and each mail that the old
+one had queued is refused, because an attempt sends only from the mailbox its mail was written for.
+nixie also withdraws each card that asks for your yes to a mail from the old one, even a card that
+you approved while the old one was disconnected. Connecting the old one again brings none of them
+back, except a mail that was already tried once.
 
 ### What is stored
 
