@@ -17,6 +17,7 @@ import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { createTestStack } from './create-test-stack.ts';
@@ -242,7 +243,7 @@ async function setupTest() {
       });
     },
 
-    startOnDisk: async (model: JourneyModel) => {
+    startOnDisk: async (model: JourneyModel, deviceName: string) => {
       const started = await startNixieHost(
         { ...store, homeZone: 'UTC' },
         { clock, ids: systemIDs, log: () => {}, model: model.direct },
@@ -254,7 +255,9 @@ async function setupTest() {
 
       stack.defer(stop);
 
-      return { you: started.nixie.you, stop };
+      const device = await signInDevice(started.nixie, deviceName);
+
+      return { you: started.nixie.youOn(device.sessionID), stop };
     },
 
     // Waits until the conversation holds as many messages.
@@ -1215,7 +1218,7 @@ test('it tells the assistant once that nixie was restored, at your next message,
       expect(model.requests).toHaveLength(count);
     });
 
-  const first = await ctx.startOnDisk(model);
+  const first = await ctx.startOnDisk(model, 'Laptop');
 
   const before = first.you;
 
@@ -1224,7 +1227,7 @@ test('it tells the assistant once that nixie was restored, at your next message,
   await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.startOnDisk(model);
+  const second = await ctx.startOnDisk(model, 'Tablet');
 
   const you = second.you;
 
@@ -1238,9 +1241,21 @@ test('it tells the assistant once that nixie was restored, at your next message,
 
   await waitForRequests(3);
 
+  await ctx.waitForMessages(you, 6);
+
   const told = model.requests.map(
     (request) => JSON.stringify(request).split('nixie was restored from a backup').length - 1,
   );
 
-  expect({ asked, told }).toStrictEqual({ asked: 1, told: [0, 1, 1] });
+  const messages = model.requests.map((request) => readModelRequestTexts(request).join('\n'));
+
+  expect({ asked, told, messages }).toStrictEqual({
+    asked: 1,
+    told: [0, 1, 1],
+    messages: [
+      expect.stringMatching(/session="Laptop"[^]*When do I sow the peas/u),
+      expect.stringMatching(/session="Tablet"[^]*Where were we/u),
+      expect.stringMatching(/session="Tablet"[^]*Thanks/u),
+    ],
+  });
 });
