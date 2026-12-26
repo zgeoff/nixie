@@ -131,18 +131,8 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const acts: Act[] = [];
 
-  // What the models, skills and Google features answer, which this host doesn't hold.
+  // What the models and skills features answer, which this host doesn't hold.
   const reads = new Map<string, unknown>([
-    [
-      'google.list-accounts',
-      {
-        accounts: [
-          { accountID: 'conn-work', isOn: true },
-          { accountID: 'conn-home', isOn: true },
-          { accountID: 'conn-off', isOn: false },
-        ],
-      },
-    ],
     ['models.read', { taskModels: { heron: { about: 'A quick one.' } } }],
     ['skills.list', { skills: [{ name: 'tides' }, { name: 'screens:widgets' }] }],
   ]);
@@ -346,7 +336,7 @@ test('it brings a task over with its model, skills, accounts and report', async 
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
-      connections: [{ short_id: 'k7', connection_id: 'conn-work' }],
+      connections: [{ short_id: 'k7', connection_id: 'conn-work', is_on: true }],
       versions: [buildMockV1VersionRow({ form })],
       triggers: [buildMockV1TaskTriggerRow({ after })],
     }),
@@ -1428,8 +1418,8 @@ test('it brings a task over paused when one of its accounts is off, so it starts
 
   const source = buildMockV1TaskSource({
     connections: [
-      { short_id: 'k7', connection_id: 'conn-work' },
-      { short_id: 'q4', connection_id: 'conn-off' },
+      { short_id: 'k7', connection_id: 'conn-work', is_on: true },
+      { short_id: 'q4', connection_id: 'conn-off', is_on: false },
     ],
     versions: [buildMockV1VersionRow({ form })],
     triggers: [trigger],

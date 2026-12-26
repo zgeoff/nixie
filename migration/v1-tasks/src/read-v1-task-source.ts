@@ -107,13 +107,22 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
   };
 }
 
-// A v1 from before it connected to accounts has no table of them.
+// A v1 from before it connected to accounts has no table of them. nixie takes only the accounts of Google,
+// and none that you forgot or never finished signing in to.
 function readConnections(source: V1Source): V1TaskSource['connections'] {
   return readHasTable(source, 'connections')
-    ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
-        short_id: readText(row, 'short_id'),
-        connection_id: readText(row, 'connection_id'),
-      }))
+    ? source
+        .all(
+          `SELECT short_id, connection_id, connector_id = 'google' AND status <> 'forgotten'
+              AND binding = 'enabled' AND token_fingerprint IS NOT NULL
+              AND turned_off_at IS NULL AS is_on
+            FROM connections`,
+        )
+        .map((row) => ({
+          short_id: readText(row, 'short_id'),
+          connection_id: readText(row, 'connection_id'),
+          is_on: readInteger(row, 'is_on') === 1,
+        }))
     : [];
 }
 

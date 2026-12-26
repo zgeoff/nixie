@@ -251,6 +251,10 @@ async function runConversion(
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
+  const accountIDs = new Set(
+    (read.data?.connections ?? []).filter((row) => row.is_on).map((row) => row.connection_id),
+  );
+
   for (const setting of await writeTaskSettings(session, options.v1ConfigFile)) {
     lists[setting.list].push(setting.item);
   }
@@ -290,7 +294,7 @@ async function runConversion(
 
     const givable = await readGivable(session, task);
 
-    const given = pickGivenSettings(task, givable);
+    const given = pickGivenSettings(task, { ...givable, accountIDs });
 
     const v1TaskID =
       task.v1TaskID !== null && soleTaskIDs.has(task.v1TaskID) ? task.v1TaskID : null;

@@ -34,7 +34,18 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
   const rows: (readonly [string, readonly SQLValue[]])[] = [
     ...data.connections.map(
       (row) =>
-        ['connections (short_id, connection_id)', [row.short_id, row.connection_id]] as const,
+        [
+          'connections (short_id, connection_id, connector_id, status, binding, token_fingerprint, turned_off_at)',
+          [
+            row.short_id,
+            row.connection_id,
+            'google',
+            'active',
+            'enabled',
+            'fingerprint',
+            row.is_on ? null : data.headAtMs,
+          ],
+        ] as const,
     ),
     ...data.tasks.map(
       (row) =>
@@ -168,7 +179,10 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
   const connectionTables =
     data.connections.length === 0
       ? []
-      : ['CREATE TABLE connections (short_id TEXT, connection_id TEXT)'];
+      : [
+          `CREATE TABLE connections (short_id TEXT, connection_id TEXT, connector_id TEXT, status TEXT,
+            binding TEXT, token_fingerprint TEXT, turned_off_at INTEGER)`,
+        ];
 
   return { extraSQL: [...v1Tables, ...codingTables, ...connectionTables, ...inserts] };
 }
