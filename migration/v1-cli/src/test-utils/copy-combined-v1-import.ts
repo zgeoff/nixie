@@ -296,7 +296,7 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
 
   const wallet = buildV1WalletContents(fixture.purchases, 400);
   const moment = buildCombinedMomentContents(fixture.moment);
-  const idle = own.idleTask ? buildIdleTask() : null;
+  const idle = own.idleTask === true ? buildIdleTask() : null;
 
   const files = await createV1Source(folder, {
     deploymentKeyText,

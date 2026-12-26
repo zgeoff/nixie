@@ -5,7 +5,7 @@ import type { V1StartedTaskRow, V1TaskSource } from './types';
 export function collectKeptTasks(source: V1TaskSource): readonly V1StartedTaskRow[] {
   const busyIDs = new Set([
     ...source.runs
-      .filter((run) => run.ended_sequence === null && !run.isIdle)
+      .filter((run) => run.ended_sequence === null && run.isIdle !== true)
       .map((run) => run.task_id),
     ...source.waits.filter((wait) => wait.wait_state === 'open').map((wait) => wait.task_id),
     ...source.timers
