@@ -67,6 +67,7 @@ test('it lists no rule that v1 removed, or whose time ran out before v1 stopped'
     {
       inForce: [
         { id: 'ended', outcome: 'allow', expires: '2026-12-01T00:00:00.500Z' },
+        { id: 'ended-within', outcome: 'allow', expires: '2026-12-01T00:00:00.5009Z' },
         { id: 'still-on', outcome: 'allow', expires: '2026-12-01T00:00:00.501Z' },
       ],
       removed: ['gone'],

@@ -39,7 +39,11 @@ interface RowCount {
   readonly reason: string;
 }
 
-const ruleRowSchema = z.object({ rule_id: z.string(), updated_at: z.number().int() });
+const ruleRowSchema = z.object({
+  rule_id: z.string(),
+  updated_at: z.number().int(),
+  expires: z.string().nullable(),
+});
 
 type RuleRow = z.infer<typeof ruleRowSchema>;
 
@@ -75,17 +79,16 @@ function readRowCounts(source: V1Source): readonly RowCount[] {
 }
 
 // A rule with no version is a removed one. A rule whose time ran out before v1 stopped held nothing.
-// v1 compares the time to the millisecond, and round takes off what a float adds to it.
+// v1 reads the time with Date.parse, and SQLite rounds a part of a millisecond another way.
 function readRulesInForce(source: V1Source): readonly RuleRow[] {
   return source
     .all(
-      `SELECT rules.rule_id, rules.updated_at
+      `SELECT rules.rule_id, rules.updated_at,
+          json_extract(rule_versions.rule, '$.expires') AS expires
         FROM rules LEFT JOIN rule_versions ON rule_versions.rule_hash = rules.rule_hash
         WHERE rules.rule_hash IS NOT NULL
-          AND coalesce(
-            round(unixepoch(json_extract(rule_versions.rule, '$.expires'), 'subsec') * 1000) > ?, 1)
         ORDER BY rules.rule_id`,
-      source.head.recordedAtMs,
     )
-    .map((row) => ruleRowSchema.parse(row));
+    .map((row) => ruleRowSchema.parse(row))
+    .filter((rule) => rule.expires === null || Date.parse(rule.expires) > source.head.recordedAtMs);
 }
