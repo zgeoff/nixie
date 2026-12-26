@@ -5,6 +5,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Log } from '@heynixie/logger';
+import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -66,6 +67,7 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
     const url = `http://localhost:${String(listening.port)}`;
 
     const started = await startTestNixie({
+      guestProxies: createFakeProxies().guestProxies,
       config: { ...plan.store, homeZone: 'UTC' },
       deps: {
         ...io,
@@ -80,6 +82,9 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
     const nixie = started.nixie;
 
     stack.defer(async () => {
+      // The guest releases its sandbox through the store while the host is still up.
+      desktop.end();
+
       await nixie.stop({ graceMs: 0 });
     });
 
