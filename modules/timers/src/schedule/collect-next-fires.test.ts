@@ -182,17 +182,15 @@ test.each([
     fire.dedupeKey,
   ]);
 
-  const successive = row.expected.map((_, index) =>
-    pickNextFire(
-      'bell',
-      timing,
-      Date.parse(row.expected[index - 1]?.[0] ?? row.after),
-      row.schedule.zone,
-    ),
-  );
+  const first = pickNextFire('bell', timing, Date.parse(row.after), row.schedule.zone);
 
+  const successive = row.expected
+    .slice(0, -1)
+    .map(([instant]) => pickNextFire('bell', timing, Date.parse(instant), row.schedule.zone));
+
+  expect(first).toStrictEqual(fires[0] ?? null);
   expect(slots).toStrictEqual(row.expected);
-  expect(successive).toStrictEqual(fires);
+  expect(successive).toStrictEqual(fires.slice(1));
 });
 
 test('it fires hourly only from 09:00 to 17:00 on weekdays, across a night and a weekend', () => {
