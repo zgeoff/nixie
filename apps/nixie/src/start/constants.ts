@@ -78,7 +78,14 @@ export const TRIGGER_DESCRIPTIONS = {
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
 // Each kind of place that a task may list, for your one yes to cover what its tools change there.
-export const TASK_PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame', 'server'] as const;
+export const TASK_PLACE_KINDS = [
+  'address',
+  'host',
+  'origin',
+  'payment-frame',
+  'repository-host',
+  'server',
+] as const;
 
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.

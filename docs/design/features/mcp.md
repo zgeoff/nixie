@@ -101,7 +101,10 @@ const mcp = createMCP({
 mcp.readPlaceKinds(wired, 'garden.dig');
 
 // Rules takes the kinds of place that a task may list, and server is one of them
-createRules({ /* … */ placeKinds: ['address', 'host', 'origin', 'payment-frame', 'server'] });
+createRules({
+  /* … */
+  placeKinds: ['address', 'host', 'origin', 'payment-frame', 'repository-host', 'server'],
+});
 
 // The capabilities table. A server's tools need no row, because usableBy covers them.
 'mcp.connect': ['you'],

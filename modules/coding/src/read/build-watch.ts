@@ -7,6 +7,7 @@ import {
   CODING_KINDS,
   SESSION_SUBJECT_TYPE,
   WATCHED_EVENTS,
+  WATCHED_EVENTS_TEXT,
 } from '../constants.ts';
 import { readSessionName } from '../input/read-session-name.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
@@ -23,7 +24,7 @@ import type { CodingScope } from '../types.ts';
 const watchInput = z.strictObject({
   codingID: codingIDField,
   events: watchField.describe(
-    'The whole set of events that wake you, such as ["waiting", "blocked"], or [] for only those that always do: waiting when it needs an answer, idle when it stops for now, gone when it is out of reach, progress, blocked and decision for its notes, and ended, whose last reply otherwise waits for your next turn. An answer to coding_message always wakes you.',
+    `The whole set of events that wake you, such as ["waiting", "blocked"], or [] for none of them: ${WATCHED_EVENTS_TEXT}`,
   ),
 });
 

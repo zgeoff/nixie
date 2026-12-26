@@ -64,6 +64,10 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
   const session = await ort.InferenceSession.create(join(modelDir, 'onnx/model_quantized.onnx'), {
     executionProviders: ['cpu'],
     interOpNumThreads: 1,
+
+    // The runtime takes a thread per core by default. While every core was busy, a text took 17 ms
+    // on all 16 and 4.5 ms on 2, and the index build at each start left the host's other work none.
+    intraOpNumThreads: 2,
   });
 
   // The int8 graph quantizes each run by its largest values, so a text batched with others encodes

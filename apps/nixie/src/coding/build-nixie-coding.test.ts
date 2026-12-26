@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
+import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -40,6 +43,23 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     return listed.value;
   };
 
+  const taskName = 'Mend the fences';
+
+  const isOfTask = (request: ModelRequest) =>
+    request.system.includes(`You are "${taskName}", a task`);
+
+  const approveOne = async () => {
+    const [question] = await readQuestions();
+
+    invariant(question?.description.kind === 'drawn', 'a readable card waits');
+
+    return you.act('kernel.answer', {
+      questionID: question.id,
+      choice: 'approve',
+      seenDescriptionVersion: question.description.version,
+    });
+  };
+
   return {
     outside,
     requests: testHost.scripted.requests,
@@ -63,17 +83,65 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         brief: 'Make the gate close.',
         repo: { url, ref: 'main' },
       }),
-    approveOne: async () => {
-      const [question] = await readQuestions();
 
-      invariant(question?.description.kind === 'drawn', 'a readable card waits');
-
-      return you.act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
+    // Makes a task that waits for messages and may start sessions, and says yes to its one card.
+    createApprovedTask: async (places: readonly string[]) => {
+      const created = await you.act('tasks.create', {
+        name: taskName,
+        brief: 'Start a session for each fence.',
+        ongoing: true,
+        actions: ['coding_start'],
+        places: [...places],
       });
+
+      invariant(created.kind === 'done', JSON.stringify(created));
+
+      await waitFor(async () => {
+        const questions = await readQuestions();
+
+        expect(questions).toHaveLength(1);
+      });
+
+      const card = await approveOne();
+
+      invariant(card.kind === 'done', JSON.stringify(card));
+
+      return created.value.taskID;
     },
+
+    // Has the task start a session, and waits until its model has read how that went.
+    startInTask: async (taskID: InputOf<NixieOperations['tasks.post']>['to'], url: string) => {
+      const readRequests = () => testHost.scripted.requests.filter((request) => isOfTask(request));
+
+      testHost.scripted.push(
+        {
+          toolUses: [
+            {
+              name: 'coding_start',
+              input: {
+                name: 'Mend a fence',
+                brief: 'Make the fence stand.',
+                repo: { url, ref: 'main' },
+              },
+            },
+          ],
+          stop: 'tool_uses',
+          when: isOfTask,
+        },
+        { text: 'I looked after the fence.', when: isOfTask },
+      );
+
+      const posted = await you.act('tasks.post', { to: taskID, text: 'The next fence, please.' });
+
+      invariant(posted.kind === 'done', JSON.stringify(posted));
+
+      await waitFor(() => {
+        expect(readRequests()).toHaveLength(2);
+      });
+
+      return readRequests().at(-1)?.messages.at(-1);
+    },
+    approveOne,
   };
 }
 
@@ -117,6 +185,51 @@ test('it never starts a session from a host you blocked', async () => {
 
   expect({ kind: started.kind, sessions: ctx.outside.listSessions() }).toStrictEqual({
     kind: 'denied',
+    sessions: [],
+  });
+});
+
+test('it starts a session of a task with no second card from a host among the places you said yes to', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createApprovedTask(['repository-host Far.example']);
+
+  await ctx.startInTask(taskID, 'https://far.example/garden/fence.git');
+
+  expect({
+    questions: await ctx.readQuestions(),
+    sessions: ctx.outside.listSessions().length,
+  }).toStrictEqual({ questions: [], sessions: 1 });
+});
+
+test('it asks for a start of a task from a host that its places leave out', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createApprovedTask(['repository-host far.example']);
+
+  await ctx.startInTask(taskID, 'https://stranger.example/garden/fence.git');
+
+  const questions = await ctx.readQuestions();
+
+  expect({
+    asked: questions.map((question) => question.operation),
+    sessions: ctx.outside.listSessions(),
+  }).toStrictEqual({ asked: ['coding.start'], sessions: [] });
+});
+
+test('it never starts a session of a task from a host you blocked since your yes to it', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createApprovedTask(['repository-host far.example']);
+
+  await ctx.you.act('places.block', { place: 'far.example' });
+
+  const result = await ctx.startInTask(taskID, 'https://far.example/garden/fence.git');
+
+  expect({
+    result,
+    questions: await ctx.readQuestions(),
+    sessions: ctx.outside.listSessions(),
+  }).toStrictEqual({
+    result: expect.objectContaining({ role: 'result', isError: true }),
+    questions: [],
     sessions: [],
   });
 });
@@ -241,6 +354,22 @@ test('it offers every coding tool once a service is connected, in words that nam
     ]),
     issues: [],
   });
+});
+
+test('it tells the assistant how a task names the host its sessions start from', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.you.act('conversation.post', { text: 'The gate is broken.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tool = ctx.requests[0]?.tools?.find((offered) => offered.name === 'coding_start');
+
+  expect(tool?.description).toInclude(
+    'in the places of tasks_create, such as "repository-host code.example"',
+  );
 });
 
 test('it brings the memories that bear on a start before the next request', async () => {

@@ -7,7 +7,7 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ConnectForm } from './connect-form.tsx';
 
-test('it drops a key that got no answer once the form is gone', async () => {
+function setupTest() {
   const user = userEvent.setup();
   const stub = buildStubNixie({}, { 'coding.connect': { kind: 'stopped', hasBegun: false } });
 
@@ -20,18 +20,43 @@ test('it drops a key that got no answer once the form is gone', async () => {
     { nixie: stub.nixie },
   );
 
-  await user.type(page.getByLabelText('Address'), 'https://coding.example');
-  await user.type(page.getByLabelText('Key'), 'pear-pear-pear');
-  await user.type(page.getByLabelText('Machines, the usual one first'), 'studio/default');
-  await user.click(page.getByRole('button', { name: 'Save' }));
-  await page.findByRole('alert');
+  return { user, stub, queryClient, page };
+}
 
-  page.unmount();
+test('it drops a key that got no answer once the form is gone', async () => {
+  const ctx = setupTest();
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
+  await ctx.user.type(ctx.page.getByLabelText('Machines, the usual one first'), 'studio/default');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
+  await ctx.page.findByRole('alert');
+
+  ctx.page.unmount();
 
   await waitFor(() => {
     expect({
-      saves: queryClient.getMutationCache().getAll().length,
-      presses: openPresses.get(stub.nixie),
+      saves: ctx.queryClient.getMutationCache().getAll().length,
+      presses: openPresses.get(ctx.stub.nixie),
     }).toStrictEqual({ saves: 0, presses: undefined });
+  });
+});
+
+test('it drops the previous save from the cache when a machine has no target', async () => {
+  const ctx = setupTest();
+  const machines = ctx.page.getByLabelText('Machines, the usual one first');
+  const save = ctx.page.getByRole('button', { name: 'Save' });
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
+  await ctx.user.type(machines, 'studio/default');
+  await ctx.user.click(save);
+  await ctx.page.findByRole('alert');
+  await ctx.user.clear(machines);
+  await ctx.user.type(machines, 'studio');
+  await ctx.user.click(save);
+
+  await waitFor(() => {
+    expect(ctx.queryClient.getMutationCache().getAll()).toHaveLength(0);
   });
 });

@@ -4,6 +4,7 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { describeWrongTargets } from './describe-wrong-targets.ts';
 import { parseTargets } from './parse-targets.ts';
 import type { ConnectedService } from './types.ts';
 import { useCodingRefresh } from './use-coding-refresh.ts';
@@ -36,7 +37,9 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   const refresh = useCodingRefresh();
   const [draft, setDraft] = useState<Draft>(() => buildDraft(props.service));
   const [isSaved, setSaved] = useState(false);
+  const [isHeldBack, setHeldBack] = useState(false);
   const targets = parseTargets(draft.targets);
+  const wrongTargets = describeWrongTargets(targets);
   const agent = draft.agent.trim();
   const within = draft.within.trim();
 
@@ -60,6 +63,13 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         event.preventDefault();
 
         setSaved(false);
+        setHeldBack(wrongTargets !== null);
+
+        if (wrongTargets !== null) {
+          connect.reset();
+
+          return;
+        }
 
         connect.mutate({
           url: draft.url.trim(),
@@ -98,6 +108,9 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         {connect.isPending ? 'Connecting…' : 'Save'}
       </button>
       <PressWait press={connect.press} />
+      {isHeldBack && wrongTargets !== null ? (
+        <p role="alert">The coding service was not connected. {wrongTargets}</p>
+      ) : null}
       {isSaved && !connect.isPending ? <p role="status">Saved.</p> : null}
       {connect.error === null ? null : (
         <p role="alert">

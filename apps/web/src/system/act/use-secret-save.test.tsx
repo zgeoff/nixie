@@ -99,6 +99,29 @@ test('it sends a secret again under its ID after no answer', async () => {
   expect(ids).toStrictEqual([expect.toBeString(), ids[0]]);
 });
 
+test('it keeps an unanswered press ID when the form resets a failed save', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('web.connect', { kind: 'stopped', hasBegun: false });
+  ctx.press('pear-pear-pear');
+
+  await ctx.waitForFailure();
+
+  act(() => {
+    ctx.hook.result.current.reset();
+  });
+
+  ctx.press('pear-pear-pear');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(2);
+  });
+
+  const ids = ctx.readIDs();
+
+  expect(ids).toStrictEqual([expect.toBeString(), ids[0]]);
+});
+
 test('it forgets a press that got no answer once the form drops it', async () => {
   const ctx = setupTest();
 

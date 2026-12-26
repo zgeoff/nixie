@@ -9,6 +9,10 @@ export const workRow = z.object({
   // Whether nixie started it, or somebody else did and nixie follows it.
   how: z.enum(['started', 'joined']),
 
+  // let-go: nixie no longer follows it, and it may still run. unsure: nixie never learned whether it
+  // started.
+  standing: z.enum(['open', 'let-go', 'ended', 'unsure']),
+
   // In words, such as Waiting for you, or null when nixie can't tell.
   state: z.string().nullable(),
   waitsForYou: z.boolean(),

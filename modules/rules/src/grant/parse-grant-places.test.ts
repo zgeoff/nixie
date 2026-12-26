@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { parseGrantPlaces } from './parse-grant-places.ts';
 
 function setupTest() {
-  return { kinds: new Set(['address', 'host', 'origin', 'payment-frame', 'room']) };
+  return {
+    kinds: new Set(['address', 'host', 'origin', 'payment-frame', 'repository-host', 'room']),
+  };
 }
 
 test.each([
@@ -10,6 +12,7 @@ test.each([
   [' address  *@BÜCHER.example ', 'address *@bücher.example'],
   ['host Shop.example.', 'host shop.example'],
   ['host bücher.example', 'host xn--bcher-kva.example'],
+  ['repository-host Code.example.', 'repository-host code.example'],
   ['origin HTTPS://Shop.example:443', 'origin https://shop.example'],
   ['payment-frame https://sh\u{43E}p.example', 'payment-frame https://xn--shp-ted.example'],
   [
@@ -57,10 +60,11 @@ test.each([
   ['room Kit\u{200D}chen', /isn't a place/u],
   ['except bank.test', /no action reaches a place of that kind/u],
   ['read only', /no action reaches a place of that kind/u],
-  ['none', /The kinds are address, host, origin, payment-frame, room/u],
+  ['none', /The kinds are address, host, origin, payment-frame, repository-host, room/u],
   ['Nowhere', /Leave places out/u],
   ['address @known', /No list of places is called @known\./u],
   ['host https://shop.example', /a host has no scheme/u],
+  ['repository-host https://code.example/garden/gate.git', /a host has no scheme/u],
   ['origin shop.example', /an origin is a scheme/u],
 ])('it refuses %j, and says why', (line, reason) => {
   const ctx = setupTest();

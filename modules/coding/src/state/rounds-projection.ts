@@ -12,7 +12,7 @@ const KINDS = [CODING_KINDS.steered, CODING_KINDS.answerDue, CODING_KINDS.told] 
 // each count again.
 export const roundsProjection: Projection<CodingTables> = {
   name: 'rounds',
-  version: 1,
+  version: 2,
   kinds: KINDS,
   reset: async (db) => {
     await db.deleteFrom('coding_rounds').execute();

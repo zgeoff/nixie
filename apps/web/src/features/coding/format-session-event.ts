@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { SessionEvent } from './types.ts';
 
-// What happened, ahead of the session's own words.
+// What happened, ahead of the session's words or yours.
 export function formatSessionEvent(what: SessionEvent['what']): string {
   return match(what)
     .with('running', () => 'It went to work')
@@ -15,5 +15,12 @@ export function formatSessionEvent(what: SessionEvent['what']): string {
     .with('answered', () => 'It answered a message')
     .with('unanswered', () => 'A message got no answer')
     .with('lost', () => 'nixie never learned whether it started')
+    .with(
+      'message-waiting',
+      () => 'You wrote a message, and nixie has not heard yet that it arrived',
+    )
+    .with('message-sent', () => 'You wrote a message')
+    .with('message-failed', () => 'You wrote a message, which did not arrive')
+    .with('message-unsure', () => 'You wrote a message, and nixie never learned whether it arrived')
     .exhaustive();
 }

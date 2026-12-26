@@ -50,6 +50,9 @@ export function useSecretSave<Name extends OperationName>(
       save.mutate(input, { onSuccess: drop });
     },
     drop,
+
+    // Clear the last save without losing the ID of a press that got no answer.
+    reset: save.reset,
     isPending: save.isPending,
     error: save.isError ? save.error : null,
   };
