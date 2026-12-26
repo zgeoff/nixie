@@ -1,13 +1,12 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { createNetworkPass } from '@heynixie/kernel/test-utils';
-import { registerTestCleanup } from '@zgeoff/testing';
 import { GOOGLE, PERMISSION_SCOPES, TOKEN_ORIGIN } from '../constants.ts';
 import { startStandInGoogle } from './start-stand-in-google.ts';
 
 function setupTest() {
   const google = startStandInGoogle();
 
-  registerTestCleanup(google.stop);
+  onTestFinished(google.stop);
 
   const gmailURL = 'https://gmail.googleapis.com/gmail/v1/users/me/labels';
 

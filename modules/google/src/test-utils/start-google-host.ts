@@ -1,3 +1,4 @@
+import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type {
@@ -23,7 +24,6 @@ import { threads } from '@heynixie/threads';
 import type { OverLimit } from '@heynixie/threads';
 import { buildBench, buildChores } from '@heynixie/threads/test-utils';
 import { timers } from '@heynixie/timers';
-import { registerTestCleanup } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeAccountNews } from '../accounts/make-account-news.ts';
@@ -82,7 +82,7 @@ const storedNews = z.object({ value: z.unknown() });
 export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const google = startStandInGoogle();
 
-  registerTestCleanup(google.stop);
+  onTestFinished(google.stop);
 
   const gmail: GmailState = { readsHTML: true, isInConversation: true };
   const runtime = createFakeRuntime();

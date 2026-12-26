@@ -5,7 +5,7 @@ import { buildGoogleHandlers } from './build-google-handlers.ts';
 function setupTest() {
   const google = startStandInGoogle();
 
-  onTestFinished(() => google.stop());
+  onTestFinished(google.stop);
 
   return { google, handlers: buildGoogleHandlers({ google }) };
 }
