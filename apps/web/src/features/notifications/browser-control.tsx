@@ -44,12 +44,10 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
   // You unblock nixie in the browser's settings: in another tab, which hides this one, or in a popover
   // beside the page, which only takes the focus.
   useEffect(() => {
-    if (!isBlocked) {
-      return;
-    }
-
     const readState = (): void => {
-      void refetch();
+      if (isBlocked) {
+        void refetch({ cancelRefetch: false });
+      }
     };
 
     globalThis.addEventListener('focus', readState);

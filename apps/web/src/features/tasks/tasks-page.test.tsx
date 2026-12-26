@@ -452,7 +452,7 @@ test('it shows the work beside the tasks after those at work, with what waits fo
   }).toStrictEqual({
     regions: ['At work', 'Greenhouse visits', 'Waiting or held'],
     rows: [
-      'Count the potswaits for you · runs outside nixie, which follows it and did not start it',
+      'Count the potswaits for you · runs outside nixie, which follows it and did not start it · no event yet',
       expect.stringMatching(
         /^Check the ventsat work · runs outside nixie, which started it · last event /u,
       ),

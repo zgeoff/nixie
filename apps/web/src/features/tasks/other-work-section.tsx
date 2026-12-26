@@ -53,7 +53,9 @@ function OtherWorkRow(props: OtherWorkRowProps): ReactNode {
         {row.how === 'started'
           ? 'runs outside nixie, which started it'
           : 'runs outside nixie, which follows it and did not start it'}
-        {row.lastEventAtMs === null ? null : (
+        {row.lastEventAtMs === null ? (
+          ' · no event yet'
+        ) : (
           <>
             {' '}
             · last event <ShownTime atMs={row.lastEventAtMs} />
