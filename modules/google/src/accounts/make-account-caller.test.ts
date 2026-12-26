@@ -22,7 +22,7 @@ async function setupTest() {
 
   const callAccount = makeAccountCaller({
     signIns: { seal: () => ({ [sealedSecretMark]: true }) },
-    memory: { lastWorkedAtMs },
+    memory: { lastWorkedAtMs, refused: new Map() },
   });
 
   return {
@@ -107,7 +107,7 @@ test('it says that only a new sign-in helps, and sends nothing, once Google ende
 
   const reply = await ctx.call({ url: 'https://www.googleapis.com/drive/v3/files' });
 
-  expect(reply).toStrictEqual({ kind: 'unauthorised' });
+  expect(reply).toStrictEqual({ kind: 'ended' });
   expect(ctx.sent).toStrictEqual([]);
 });
 
@@ -120,7 +120,7 @@ test('it hears from the sign-in itself that Google just ended it', async () => {
 
   const reply = await ctx.call({ url: 'https://www.googleapis.com/drive/v3/files' });
 
-  expect(reply).toStrictEqual({ kind: 'unauthorised' });
+  expect(reply).toStrictEqual({ kind: 'ended' });
   expect([...ctx.lastWorkedAtMs]).toStrictEqual([]);
 });
 

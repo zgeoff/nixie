@@ -1421,10 +1421,11 @@ declare module '@heynixie/contract' {
           readonly address: string;
           readonly isOn: boolean;
           readonly state: 'working' | 'failing' | 'ended';
-          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | null;
+          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | 'unauthorised' | null;
           readonly brokenSinceMs: number | null;
           readonly lastWorkedAtMs: number | null;
           readonly endsAtMs: number | null;
+          readonly shortID: string;
           readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
         }[];
         readonly forgotten: readonly {

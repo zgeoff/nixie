@@ -6,7 +6,6 @@ import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts'
 const WORDS = {
   gone: 'Gmail no longer has this mail.',
   'no-part': 'The text has no such part. parts says how many it has.',
-  unreadable: "nixie couldn't read this mail: it has HTML alone, and its HTML could not be read.",
   'no-conversation': 'A mail can only be read from a conversation or a task.',
   'no-attachment': 'The mail has no attachment with this ID. gmail_read lists the ones it has.',
   'too-big': 'The attachment is over 25 MiB, which is the most that nixie reads.',
@@ -27,7 +26,6 @@ export const gmailRefusal = z.discriminatedUnion('kind', [
     kind: z.enum([
       'gone',
       'no-part',
-      'unreadable',
       'no-conversation',
       'no-attachment',
       'too-big',

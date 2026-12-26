@@ -93,6 +93,19 @@ test('it says that an account is off, and that a sign-in ends soon', async () =>
   );
 });
 
+test('it asks for a new sign-in as soon as the end of the last one is past', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect(ctx.robin, { lastsMs: 30 * 60_000 });
+  await ctx.advance(30 * 60_000);
+
+  const [block] = await ctx.read({ opening: 'fresh' });
+
+  expect(block?.text).toStartWith(
+    'The Google account robin@library.example needs a new sign-in, because its last one ended at Mon 1 Mar 2027, 09:30, UTC. Wren can sign in to it again on the Google page, at /google.',
+  );
+});
+
 test('it tells a stretch of background work of each account once, as an ordinary block', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);

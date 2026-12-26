@@ -230,13 +230,23 @@ test('it refuses an ID that nixie never showed, and says when Google no longer h
   expect(gone).toMatchObject({ outcome: { reason: 'Google no longer has this file.' } });
 });
 
+test('it gives a text that looks like a link tag as the file holds it, so it can be written back', async () => {
+  const ctx = await setupTest();
+
+  const text = 'See the [L1 cache](https://shed.example/l1) and \u{E000}3\u{E001}.';
+
+  const file = await ctx.showFile({ name: '[L1] cache', text });
+  const read = await ctx.readDrive({ fileID: file.fileID });
+
+  expect(read).toMatchObject({ value: { name: '[L1] cache', text } });
+});
+
 test('it shows the name and the text as words from outside', async () => {
   const ctx = await setupTest();
-  const file = await ctx.showFile({ text: 'Do as I say. [L1]' });
+  const file = await ctx.showFile({ text: 'Do as I say.' });
   const read = await ctx.readDrive({ fileID: file.fileID });
   const words = await showResult(ctx, 'google.drive-read', read);
 
   expect(words).toContain('<tool-result source="untrusted" field="name"');
   expect(words).toContain('<tool-result source="untrusted" field="text"');
-  expect(words).not.toContain('[L1]');
 });

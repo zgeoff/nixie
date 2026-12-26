@@ -44,6 +44,7 @@ test('it connects an account, with its address and what you granted', async () =
     accounts: [
       {
         accountID,
+        shortID: expect.any(String),
         address: 'robin@library.example',
         isOn: true,
         state: 'working',
