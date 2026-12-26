@@ -162,6 +162,14 @@ async function setupTest(own: OwnV1Contents | null = null) {
 
       return shown.result;
     },
+    readWallet: async () => {
+      const read = await nixie.you.act('wallet.read', { month: '2026-03' });
+
+      invariant(read.kind === 'done', () => `the read of the wallet ended ${read.kind}`);
+
+      return read.value;
+    },
+    forgetPurchase: (purchaseID: string) => nixie.you.actByName('wallet.forget', { purchaseID }),
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.owner, ['reminders.set'], {
@@ -243,6 +251,15 @@ async function setupTest(own: OwnV1Contents | null = null) {
       const read = await nixie.files.readOpened(subject.id);
 
       return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
+    },
+    readMoment: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      invariant(subject !== null, `no imported moment ${shortID}`);
+
+      return nixie.host
+        .capability(nixie.actors.owner, ['moments.read'])
+        .actByName('moments.read', { momentID: subject.id, include: 'all' });
     },
     readConversation: () =>
       nixie.host
@@ -586,6 +603,41 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
   ]);
 });
 
+test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
+  const ctx = await setupTest();
+
+  const kept = ctx.fixture.moment;
+
+  const read = await ctx.readMoment(kept.shortID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      momentID: kept.momentID,
+      title: kept.title,
+      isTitleYours: false,
+      version: 3,
+      state: 'active',
+      threadID: 'conversation',
+      note: { text: kept.note },
+      reflections: [kept.reflection],
+      recordCount: 4,
+      entries: [
+        { who: 'user', text: 'SYNTH-alpha' },
+        { who: 'user', text: null },
+        {
+          name: kept.toolUse.tool,
+          outcome: 'done',
+          input: JSON.stringify(kept.toolUse.input),
+          result: JSON.stringify(kept.toolUse.result),
+        },
+        { who: 'assistant', text: 'Here is the meter log.' },
+      ],
+      next: null,
+    },
+  });
+});
+
 test('it opens no card for a task it brings over', async () => {
   const ctx = await setupTest();
 
@@ -887,6 +939,36 @@ test('it signs a device in with that code, unasked, on an imported store', async
   });
 });
 
+test('it lists what v1 bought, and a forget there takes the item and leaves the amounts', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readWallet();
+  const forgotten = await ctx.forgetPurchase('p7k2m9x4qd');
+  const after = await ctx.readWallet();
+
+  const kept = {
+    purchaseID: 'p7k2m9x4qd',
+    atMs: ctx.fixture.startsAtMs - 3_600_000,
+    shop: 'shop.example',
+    amount: '8.00 USD',
+    charged: '8.00 USD',
+    status: 'unconfirmed',
+    allowedBy: 'rule',
+    repeats: null,
+  } as const;
+
+  expect({
+    before: before.purchases,
+    forgotten: forgotten.kind,
+    after: after.purchases,
+    gone: after.page?.forgottenCards,
+  }).toStrictEqual({
+    before: [{ ...kept, item: 'Two trays of seedlings' }],
+    forgotten: 'done',
+    after: [{ ...kept, item: null }],
+    gone: '8.00 USD',
+  });
+});
+
 test('it lists a v1 passkey under its ID, with its name and its times', async () => {
   const ctx = await setupTest();
   const listed = await ctx.listPasskeys();
@@ -1100,7 +1182,7 @@ test('it lets the assistant read the time unasked, as the starter rules allow', 
   expect(read).toMatchObject({ kind: 'done' });
 });
 
-test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
+test("it maps v1's note history and listening tools, by their v1 names and their SDK names, to the task tools of this release", () => {
   const renames = collectToolRenames(
     V1_TOOL_NAMES,
     buildListedNixie().built.assistant.listTaskTools(),
@@ -1109,7 +1191,12 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   expect({
     v1Name: renames['notebook.read_history'],
     sdkName: renames['notebook_read_history'],
-  }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
+    listening: [renames['audio.listen'], renames['audio_listen']],
+  }).toStrictEqual({
+    v1Name: 'notebook_versions',
+    sdkName: 'notebook_versions',
+    listening: ['recordings_ask', 'recordings_ask'],
+  });
 });
 
 test("it keeps each of v1's Google tools in a task, under the name of the task tool that does its work", () => {

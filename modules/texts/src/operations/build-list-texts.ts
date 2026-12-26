@@ -10,8 +10,9 @@ import { readTextRow } from '../state/read-text-row.ts';
 import { readTexts } from '../state/read-texts.ts';
 import type { OpenedText } from '../state/read-texts.ts';
 import type { TextRow, TextsScope } from '../types.ts';
+import { describeTextRefusal, textRefusal } from './describe-text-refusal.ts';
+import { readNumberRefusal } from './read-number-refusal.ts';
 import { toTextID } from './to-text-id.ts';
-import { UNKNOWN_TEXT_WORDS, unknownText } from './unknown-text.ts';
 
 const listInput = z.strictObject({
   from: z
@@ -43,7 +44,7 @@ const listedText = z.object({
 });
 
 const listOutput = z.object({
-  number: z.string().nullable(),
+  number: z.string(),
   texts: z.array(listedText),
   next: field.id(TEXT_SUBJECT_TYPE).nullable(),
 });
@@ -52,26 +53,31 @@ export function buildListTexts(): Operation<
   TextsScope,
   z.infer<typeof listInput>,
   z.infer<typeof listOutput>,
-  z.infer<typeof unknownText>
+  z.infer<typeof textRefusal>
 > {
   return {
     description:
       'Lists the texts that arrived at your own phone number, newest first, each with its ID, sender, words and time, and returns that number. Use it to find a text, or to learn your number. When a sign-up asks for a phone number, set a wait for texts.arrived with triggers_set first, with a short window, then give the site your number, type the code from the text that wakes you, and forget the text with texts_forget. When the site refuses the number, ask {{ owner.name }} to take over. When next is not null, more texts are left.',
     input: listInput,
     output: listOutput,
-    refusal: unknownText,
-    describeRefusal: () => UNKNOWN_TEXT_WORDS,
+    refusal: textRefusal,
+    describeRefusal: describeTextRefusal,
     isOffered: readHasNumber,
+    check: (_input, tx) => readNumberRefusal(tx),
     impact: () => READS_TEXTS,
     describe: () => ({ sentence: 'List the texts that arrived', fields: [] }),
     apply: async (tx, input) => {
+      const number = await readNumber(tx);
+
+      if (number === null) {
+        return refuse({ kind: 'no-number' as const });
+      }
+
       const before = input.before === undefined ? null : await readTextRow(tx, input.before);
 
       if (before === undefined) {
         return refuse({ kind: 'unknown-text' as const });
       }
-
-      const number = await readNumber(tx);
 
       const page = await readPage(tx, {
         ...input,
@@ -80,7 +86,7 @@ export function buildListTexts(): Operation<
       });
 
       return done({
-        number: number?.number ?? null,
+        number: number.number,
         texts: page.texts.map((text) => ({
           ...text,
           textID: toTextID(text.textID),

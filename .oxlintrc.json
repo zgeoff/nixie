@@ -28,7 +28,15 @@
       {
         // resolves a workspace import to the package's folder, so an edge sees another package's
         // test-utils subpath and the SQLite store
-        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "migration/*", "verify"],
+        "workspaces": [
+          "modules/*",
+          "libs/*",
+          "adapters/*",
+          "apps/*",
+          "migration/*",
+          "testing/*",
+          "verify"
+        ],
         "zones": {
           "sqlite-adapter": ["adapters/store-sqlite/**"],
           // storage's test helper opens in-memory copies of a migrated template
@@ -73,6 +81,8 @@
           // the guest half of the model adapter runs inside the sandbox
           "provider-package": ["adapters/model-provider/src/guest/**"],
           "test-utils": ["**/test-utils", "**/test-utils/**"],
+          // private packages that only tests import
+          "testing": ["testing/*{,/**}"],
           // product code: every workspace file but a test or a test helper
           "product": [
             "modules/**",
@@ -114,7 +124,10 @@
           "stand-in-google": ["modules/google/test-utils/stand-in-google"],
           "deployment": ["deploy/**"],
           // only a relative import resolves to a file under src/ or web/
-          "package-files": ["{modules,libs,adapters,apps,migration}/*/src/**", "apps/*/web/**"]
+          "package-files": [
+            "{modules,libs,adapters,apps,migration,testing}/*/src/**",
+            "apps/*/web/**"
+          ]
         },
         "edges": [
           {
@@ -153,9 +166,29 @@
             "reason": "the job holds the storage's credentials, so it is a program apart from nixie, and shares only the files of the folder between them"
           },
           {
+            "name": "test-only",
+            "from": ["product"],
+            "to": ["testing"],
+            "ignore": ["**/*.test.ts", "**/*.test.tsx", "**/test-utils/**"],
+            "reason": "production code never imports a package under testing/; move the code it needs to the package that owns it, or import the package only from a test"
+          },
+          {
+            "name": "testing",
+            "from": ["testing"],
+            "allow": ["core", "lib", "sqlite-store"],
+            "allowWithin": "*/*",
+            "reason": "a test helper serves every feature, so it names none; import a core package, a lib or the SQLite store, whose keyword index core search runs on, and let the test pass in the rest"
+          },
+          {
+            "name": "feature-distribution",
+            "from": ["module"],
+            "to": ["distribution"],
+            "reason": "a feature's test starts it with startTestDistribution from @heynixie/test-distribution, never with a distribution or its test helpers"
+          },
+          {
             "name": "module",
             "from": ["module"],
-            "allow": ["core", "lib"],
+            "allow": ["core", "lib", "testing"],
             "allowWithin": "*/*",
             "reason": "a module never depends on a feature or an adapter, so a distribution can leave any feature out; declare a port, and wire it in the distribution"
           },
@@ -274,7 +307,7 @@
           },
           {
             "name": "by-path",
-            "from": ["product", "verify"],
+            "from": ["product", "testing", "verify"],
             "to": ["package-files"],
             "allowWithin": "*/*",
             "reason": "a relative import never leaves its package; import the other package by its name"
@@ -433,7 +466,7 @@
   "overrides": [
     {
       // v2 is unaware of v1: everything that knows v1 lives in migration/, which the rule leaves out
-      "files": ["modules/**", "libs/**", "adapters/**", "apps/**"],
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "nixie/no-v1-names": "error" }
     },
     {
@@ -448,7 +481,7 @@
     },
     {
       // A package writes each line to the log it is given, which holds no words and no secret.
-      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**", "testing/**"],
       "rules": { "no-console": "error" }
     },
     {

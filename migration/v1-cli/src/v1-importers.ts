@@ -11,6 +11,7 @@ import { v1Mail } from '@heynixie/v1-mail';
 import { v1MCP } from '@heynixie/v1-mcp';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
+import { v1Moments } from '@heynixie/v1-moments';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
@@ -20,6 +21,7 @@ import { v1Spending } from '@heynixie/v1-spending';
 import { V1_TOOL_NAMES, v1Tasks } from '@heynixie/v1-tasks';
 import { v1Texts } from '@heynixie/v1-texts';
 import { v1Vault } from '@heynixie/v1-vault';
+import { v1Wallet } from '@heynixie/v1-wallet';
 import { collectToolRenames } from './collect-tool-renames.ts';
 import type { V1Importer } from './types.ts';
 
@@ -50,7 +52,9 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
   },
   { features: ['devices'], build: () => v1Devices() },
   { features: ['vault'], build: () => v1Vault() },
+  { features: ['wallet'], build: () => v1Wallet() },
   { features: ['memory'], build: () => v1Memory() },
+  { features: ['moments'], build: () => v1Moments() },
   { features: ['notebook'], build: () => v1Notebook() },
   {
     features: ['reminders'],

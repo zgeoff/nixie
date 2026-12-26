@@ -44,6 +44,7 @@ test('it reads what each currency costs in dollars on the newest day, and asks f
 
 test.each([
   ['a page', () => new Response('<html></html>')],
+  ['a day with no currency', () => Response.json({ date: '2026-11-25', rates: {} })],
   ['another shape', () => Response.json({ date: 'today', rates: { EUR: 'one' } })],
   ['an error status', () => Response.json({ message: 'not found' }, { status: 404 })],
 ])('it gives no rates for %s', async (_name, answer) => {

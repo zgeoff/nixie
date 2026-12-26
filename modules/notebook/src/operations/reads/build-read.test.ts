@@ -31,6 +31,67 @@ test('it shows when the assistant last read a note, and counts no read of the us
   });
 });
 
+test.each([1, 11, 21])(
+  'it scrubs a note before it cuts the text around a match, %i characters into a secret',
+  async (shown) => {
+    const ctx = await startNotebookTestHost();
+
+    const gap = 'a'.repeat(48 - shown);
+
+    const written = await ctx.asAssistant('notebook.write', {
+      title: 'Beds',
+      body: `parsnips ${gap} marrow-bean-51-trellis by the old shed`,
+    });
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const read = await ctx.asAssistant('notebook.read', {
+      noteID: written.noteID,
+      find: 'parsnips',
+    });
+
+    expect(read).toMatchObject({
+      body: `parsnips ${gap} [secret removed] by the old shed`,
+      matches: [
+        {
+          part: 1,
+          text: `parsnips ${gap} ${'[secret removed] by the old shed'.slice(0, shown)}…`,
+        },
+      ],
+    });
+  },
+);
+
+test.each([
+  [1, '[', 'secret removed]'],
+  [11, '[secret ', 'removed]'],
+  [21, '[secret ', 'removed]'],
+])(
+  'it scrubs a long note before it splits it into parts, %i characters into a secret',
+  async (shown, before, after) => {
+    const ctx = await startNotebookTestHost();
+
+    const start = 'a'.repeat(20_000 - shown);
+
+    const written = await ctx.asAssistant('notebook.write', {
+      title: 'Beds',
+      body: `${start}marrow-bean-51-trellis${'b'.repeat(100)}`,
+    });
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const noteID = written.noteID;
+
+    const first = await ctx.asAssistant('notebook.read', { noteID, part: 1 });
+    const second = await ctx.asAssistant('notebook.read', { noteID, part: 2 });
+
+    expect([first, second]).toMatchObject([
+      { body: `${start}${before}`, parts: 2 },
+      { body: `${after}${'b'.repeat(100)}`, parts: 2 },
+    ]);
+  },
+);
+
 test.each([
   [{ version: 9 }, { kind: 'no-version', version: 1 }],
   [{ find: 'peas' }, { kind: 'no-match', parts: 1 }],

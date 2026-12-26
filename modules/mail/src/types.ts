@@ -27,6 +27,10 @@ export interface MailOptions {
   // link then shows its address.
   readonly tagLinks: TagLinks | null;
 
+  // Takes every known secret out of a text. A read scrubs a mail's words before it searches, splits or
+  // shortens them.
+  readonly scrubText: (text: string) => string;
+
   // Whether an address is one of yours, for a wait on @owner.
   readonly isYours: WiredReadPort<[place: MailPlace], object | null>;
   readonly settings: MailSettings;

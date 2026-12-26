@@ -12,6 +12,7 @@ export interface NixieNotebookNeeds extends Pick<
   | 'readShortID'
   | 'readThreadModel'
   | 'readZone'
+  | 'scrubText'
 > {
   readonly maxNotes: number | undefined;
   readonly noteChars: number | undefined;

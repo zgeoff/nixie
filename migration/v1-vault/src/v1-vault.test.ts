@@ -174,69 +174,81 @@ test('it brings over a password, a card, a group and a forgotten entry under the
         isPending: false,
         version: 1,
         values: [
-          { value: '4000111122223333', key: null },
-          { value: '11/31', key: null },
-          { value: '907', key: null },
+          {
+            value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
+            key: null,
+          },
         ],
       },
     },
   });
 });
 
-test('it brings over a locked password, still closed, with the copy of each live passkey', async () => {
-  const ctx = await setupTest();
+test.each([
+  { kind: 'password', sites: ['https://shop.test'] },
+  { kind: 'card', sites: [] },
+] as const)(
+  'it brings over a locked $kind, still closed, with the copy of each live passkey',
+  async (row) => {
+    const ctx = await setupTest();
 
-  const earlier = buildEarlierLock();
+    const earlier = buildEarlierLock();
 
-  const source = ctx.openSource(
-    {
-      lock: earlier.lock,
-      entries: [
+    const source = ctx.openSource(
+      {
+        lock: earlier.lock,
+        entries: [
+          {
+            entryID: earlier.sealed.boundTo,
+            account: 'a7q2m9x4kd',
+            kind: row.kind,
+            label: 'Tide shop',
+            secret: earlier.sealed.value,
+            sites: row.sites,
+            lockedWith: earlier.sealed.key,
+          },
+        ],
+        copies: [
+          { credentialID: 'shed-key', copy: 'A'.repeat(88) },
+          { credentialID: 'lost-key', copy: 'B'.repeat(88) },
+        ],
+      },
+      [
+        "insert into passkeys values ('passkey-1', 'shed-key', null)",
+        "insert into passkeys values ('passkey-2', 'lost-key', 4000)",
+      ],
+    );
+
+    const refusals = await ctx.importer.check(source);
+    const report = await ctx.importer.run(source, ctx.target);
+    const mismatches = await ctx.importer.verify(source, ctx.target);
+    const staged = await readStagedVault(ctx.target);
+
+    expect({ refusals, mismatches, excluded: report.excluded }).toStrictEqual({
+      refusals: [],
+      mismatches: [],
+      excluded: [
         {
-          entryID: earlier.sealed.boundTo,
-          account: 'a7q2m9x4kd',
-          label: 'Tide shop',
-          secret: earlier.sealed.value,
-          sites: ['https://shop.test'],
-          lockedWith: earlier.sealed.key,
+          table: 'vault_lock_copies',
+          rows: 1,
+          reason: 'the passkey was removed, so its copy opens nothing',
         },
       ],
-      copies: [
-        { credentialID: 'shed-key', copy: 'A'.repeat(88) },
-        { credentialID: 'lost-key', copy: 'B'.repeat(88) },
-      ],
-    },
-    [
-      "insert into passkeys values ('passkey-1', 'shed-key', null)",
-      "insert into passkeys values ('passkey-2', 'lost-key', 4000)",
-    ],
-  );
+    });
 
-  const refusals = await ctx.importer.check(source);
-  const report = await ctx.importer.run(source, ctx.target);
-  const mismatches = await ctx.importer.verify(source, ctx.target);
-  const staged = await readStagedVault(ctx.target);
+    const entry = staged.entries.get(earlier.sealed.boundTo);
 
-  expect({ refusals, mismatches, excluded: report.excluded }).toStrictEqual({
-    refusals: [],
-    mismatches: [],
-    excluded: [
-      {
-        table: 'vault_lock_copies',
-        rows: 1,
-        reason: 'the passkey was removed, so its copy opens nothing',
-      },
-    ],
-  });
-
-  expect({
-    copies: staged.lock.copies,
-    values: staged.entries.get(earlier.sealed.boundTo)?.live?.values,
-  }).toStrictEqual({
-    copies: new Map([['passkey-1', 'A'.repeat(88)]]),
-    values: [{ value: earlier.sealed.value.replace(/=+$/u, ''), key: earlier.sealed.key }],
-  });
-});
+    expect({
+      copies: staged.lock.copies,
+      kind: entry?.kind,
+      values: entry?.live?.values,
+    }).toStrictEqual({
+      copies: new Map([['passkey-1', 'A'.repeat(88)]]),
+      kind: row.kind,
+      values: [{ value: earlier.sealed.value.replace(/=+$/u, ''), key: earlier.sealed.key }],
+    });
+  },
+);
 
 test('it leaves out a copy that is gone or broken, because the recovery code still opens the lock', async () => {
   const ctx = await setupTest();
@@ -363,38 +375,36 @@ test('it ties each old record of an entry to it, but for one that v1 forgot', as
   ]);
 });
 
-test.each([
-  [
-    'a locked card',
-    { kind: 'card', lockedWith: 'any' } as const,
-    'vault-card-locked',
-    /^The card “Tide shop” is locked/u,
-  ],
-  [
-    'an entry that v1 locked for each passkey apart',
-    { lockedWith: null },
-    'vault-entry-locked',
-    /^“Tide shop” can’t come in, because no recovery code opens its lock/u,
-  ],
-])('it refuses %s, and names it', async (_case, given, code, detail) => {
-  const ctx = await setupTest();
+test.each(['password', 'card'] as const)(
+  'it refuses a %s that v1 locked for each passkey apart, and names it',
+  async (kind) => {
+    const ctx = await setupTest();
 
-  const source = ctx.openSource({
-    entries: [
+    const source = ctx.openSource({
+      entries: [
+        {
+          entryID: 'aaaaaaaa-0000-4000-8000-0000000000e1',
+          account: 'a7q2m9x4kd',
+          label: 'Tide shop',
+          secret: 'sealed',
+          kind,
+          lockedWith: null,
+        },
+      ],
+    });
+
+    const refusals = await ctx.importer.check(source);
+
+    expect(refusals).toStrictEqual([
       {
-        entryID: 'aaaaaaaa-0000-4000-8000-0000000000e1',
-        account: 'a7q2m9x4kd',
-        label: 'Tide shop',
-        secret: 'sealed',
-        ...given,
+        code: 'vault-entry-locked',
+        detail: expect.stringMatching(
+          /^“Tide shop” can’t come in, because no recovery code opens its lock/u,
+        ),
       },
-    ],
-  });
-
-  const refusals = await ctx.importer.check(source);
-
-  expect(refusals).toStrictEqual([{ code, detail: expect.stringMatching(detail) }]);
-});
+    ]);
+  },
+);
 
 test('it refuses a source whose keys.db lost a password, without a word of what the vault keeps', async () => {
   const ctx = await setupTest();

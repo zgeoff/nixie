@@ -33,7 +33,7 @@ under its own titles.
 | Reads a recording's type and length from its bytes                                          | kept          | `#conversation.send reads the type from the bytes, whatever type the client claims`, `#conversation.send stores an MP3 under the message, and the thread lists its type, length and name` |
 | Shrinks your photo to 1568 pixels on the device and drops its location                      | changed       | The server does it, so every client gets it, and the original leaves the device                                                                                                           |
 | Keeps a file name with no path and no control character, cut to 100 characters              | changed       | The limit is 255                                                                                                                                                                          |
-| Refuses a recording while nothing can listen to it                                          | built in part | `#conversation.send refuses audio when the listen feature is off`. The switch `isOn` is built, and [voice](../features/voice.md) is to set it. Until then nixie takes recordings          |
+| Refuses a recording while nothing can listen to it                                          | kept          | `#conversation.send refuses audio when the listen feature is off`. [Voice](../features/voice.md) sets `isOn`                                                                              |
 | Decodes and encodes each picture a tool shows, so a broken one can't stall the conversation | kept          | `it returns a JPEG cut off halfway as a whole JPEG the model can read`, `it returns a PNG whose header reads cleanly but whose pixels never arrive as unreadable`                         |
 | Scrubs each known secret from the files a tool makes                                        | changed       | `it cuts a value from each attachment and keeps an attachment that holds none`. A picture stays whole, because a cut breaks it                                                            |
 | Opens a file only to the thread that made it                                                | kept          | `it refuses a file of another thread`                                                                                                                                                     |
@@ -393,8 +393,6 @@ No part of this service calls an outside service.
 
 ## Not built yet
 
-- **The switch for recordings.** The standard distribution sets no `isOn`, so nixie takes a
-  recording that nothing can listen to. [Voice](../features/voice.md) is to set it.
 - **A picture library.** No feature draws a picture, so the drawn picture in the sketches and in the
   second case is an example. [Images](../features/images.md) is to add one.
 - No Compose or Kubernetes recipe for a deployment exists. The

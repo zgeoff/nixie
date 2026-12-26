@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -9,32 +8,36 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LoadFailure } from './load-failure.tsx';
 import { OtherWorkSection } from './other-work-section.tsx';
 import { TaskRow } from './task-row.tsx';
-import type { Task } from './types.ts';
+import type { OpenState, Task } from './types.ts';
 import { WakeLimitSetting } from './wake-limit-setting.tsx';
 
 const picked = css({ '&[aria-pressed=true]': { fontWeight: 'bold' } });
 
-type ShownState = 'all' | 'running' | 'waiting' | 'paused';
-
-const FILTERS: readonly { readonly state: ShownState; readonly label: string }[] = [
-  { state: 'all', label: 'All' },
+const FILTERS: readonly { readonly state: OpenState | undefined; readonly label: string }[] = [
+  { state: undefined, label: 'All' },
   { state: 'running', label: 'At work' },
   { state: 'waiting', label: 'Waiting' },
   { state: 'paused', label: 'Paused' },
 ];
 
+export interface TasksPageProps {
+  // the state that the address picks, or undefined for every open task
+  readonly state: OpenState | undefined;
+  readonly onState: (state: OpenState | undefined) => void;
+}
+
 // The conversation and the tasks that have not ended: first those at work, then the work beside them,
 // then the tasks that wait or are held. The shell draws the button that pauses all of nixie above every
 // page, so this one opens with it.
-export function TasksPage(): ReactNode {
+export function TasksPage(props: TasksPageProps): ReactNode {
   const nixie = useNixieClient();
-  const [shown, setShown] = useState<ShownState>('all');
+  const shown = props.state;
   const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'open' }));
   const open = listed.data?.tasks ?? [];
-  const tasks = shown === 'all' ? open : open.filter((task) => task.state === shown);
+  const tasks = shown === undefined ? open : open.filter((task) => task.state === shown);
 
   // Other work has states of its own, so a picked state of tasks leaves it out.
-  const otherWork = shown === 'all' ? (listed.data?.otherWork ?? []) : [];
+  const otherWork = shown === undefined ? (listed.data?.otherWork ?? []) : [];
 
   return (
     <main className={pageStyles.page}>
@@ -52,9 +55,9 @@ export function TasksPage(): ReactNode {
           <button
             aria-pressed={shown === filter.state}
             className={cx(pageStyles.button, picked)}
-            key={filter.state}
+            key={filter.label}
             onClick={() => {
-              setShown(filter.state);
+              props.onState(filter.state);
             }}
             type="button"
           >

@@ -77,6 +77,7 @@ export async function readTaskView(
       isRunning: isAtWork && isWorking,
     }),
     isAsking: turn === 'asking' || turn === 'summing-up',
+    isPausedByNixie: task.state === 'open' && state.held?.scope === 'all',
     tools: pickGivenTools(tools, choice).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     startsWhen:
@@ -108,6 +109,7 @@ export async function readTaskView(
 function toOpenRunView(run: TaskRunRow): NonNullable<TaskView['run']> {
   return {
     runID: toSubjectID(run.run_id, RUN_SUBJECT_TYPE),
+    threadID: run.thread_id,
     openedAtMs: run.opened_at_ms,
     startedBy: toStartedByView(run),
     used: toUsedView(run),

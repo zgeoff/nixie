@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
+import { formatWorkStanding } from './format-work-standing.ts';
 import type { OtherWork } from './types.ts';
 
 export interface OtherWorkSectionProps {
@@ -50,10 +51,10 @@ function OtherWorkRow(props: OtherWorkRowProps): ReactNode {
       </Link>
       <span className={pageStyles.muted}>
         {state === null ? null : `${state} · `}
-        {row.how === 'started'
-          ? 'runs outside nixie, which started it'
-          : 'runs outside nixie, which follows it and did not start it'}
-        {row.lastEventAtMs === null ? null : (
+        {formatWorkStanding(row)}
+        {row.lastEventAtMs === null ? (
+          ' · no event yet'
+        ) : (
           <>
             {' '}
             · last event <ShownTime atMs={row.lastEventAtMs} />

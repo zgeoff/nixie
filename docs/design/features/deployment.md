@@ -53,10 +53,12 @@ and the assistant can do none of it.
   the name of one setting, so every setting also works as a variable, which is how the image sets
   its own defaults.
 - **Secrets are mounted files.** The files are the root key, the sandbox host's token, a first model
-  key, the tokens that may only read, and the key of the captcha solver, at
-  `captcha_solver_key_path`, which the [computer](computer.md#challenges) uses. Both recipes mount
-  each one that you give. You paste every other key in the app, and nixie seals it. With five files
-  left, nixie decrypts no SOPS file. With Compose, you decrypt yours before the start.
+  key, the key of each [model at home](models.md#the-settings-file), the tokens that may only read,
+  and the key of the captcha solver, at `captcha_solver_key_path`, which the
+  [computer](computer.md#challenges) uses. Both recipes mount each one that you give. In the
+  component, name a home model's file by the ID of its entry, as `home_models.attic.key_path`. You
+  paste every other key in the app, and nixie seals it. With so few files left, nixie decrypts no
+  SOPS file. With Compose, you decrypt yours before the start.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
   comes up as an empty nixie that looks well.
 - **The image names its own sandbox images.** v1 carried a list in the image and checked the

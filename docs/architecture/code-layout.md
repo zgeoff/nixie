@@ -1,9 +1,10 @@
 # Code layout
 
-nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
-package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. To change
-the package and edge tables below, edit a package's `package.json` or the edges in
-[`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which writes the tables.
+nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`, and a
+package under `testing/` takes `@heynixie/test-<folder>`. Every package is consumed as source
+through an `exports` map whose `.` points at `src/index.ts`. To change the package and edge tables
+below, edit a package's `package.json` or the edges in [`.oxlintrc.json`](../../.oxlintrc.json),
+then run `bun run package-map`, which writes the tables.
 
 ## Folders
 
@@ -14,6 +15,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `adapters/`  | one outside system each, such as SQLite or a model API                                    |
 | `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
 | `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
+| `testing/`   | private packages that only tests import                                                   |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build     |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
 | `preview/`   | the throwaway test build of one pull request, outside the workspace                       |
@@ -62,9 +64,11 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/mcp`                | feature      | the MCP servers the user connects, each a feature whose tools are nixie's actions                                                                                      | `./import`, `./test-utils`                                 |
 | `modules/memory`             | feature      | what the assistant remembers, and the context it reads from it                                                                                                         | `./test-utils`                                             |
 | `modules/models`             | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                                            |
+| `modules/moments`            | feature      | the stretches of a conversation that the assistant keeps under a title, with a note and reflections                                                                    | `./import`                                                 |
 | `modules/notebook`           | feature      | the assistant's notebook: notes, checklists, versions, links, privacy and forgetting                                                                                   | `./import`                                                 |
 | `modules/notifications`      | feature      | notifications, which tell each browser that you turned on how many things wait, and never what they are                                                                | `./test-utils`                                             |
 | `modules/places`             | feature      | the sites, addresses and numbers you know or block, and the lists of them that rules name                                                                              |                                                            |
+| `modules/recordings`         | feature      | questions about a recording: a second model listens to the file and answers, with the user's key                                                                       |                                                            |
 | `modules/reminders`          | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                                            |
 | `modules/rules`              | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                                            |
 | `modules/screens`            | feature      | the wall screens: what each one shows, the widgets the assistant writes for them with their files and revisions, and the taps that come back                           | `./import`, `./test-utils`                                 |
@@ -75,6 +79,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/texts`              | feature      | the assistant's own phone number: the texts it sends, the ones that arrive, and waits for one                                                                          |                                                            |
 | `modules/time`               | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                                                  |                                                            |
 | `modules/vault`              | feature      | your passwords and cards, how nixie signs in, signs up and changes a password with them, and the passkey locks on the ones that matter most                            | `./import`, `./test-utils`                                 |
+| `modules/wallet`             | feature      | how nixie pays at a checkout with one of your cards, and what it bought                                                                                                | `./import`                                                 |
 | `modules/web-pages`          | feature      | web search and pages: what the assistant finds, reads and follows links on                                                                                             |                                                            |
 | `modules/working-line`       | feature      | the working line: one short phrase about what the assistant is doing now, which a small model writes while a long turn goes on and somebody watches                    |                                                            |
 | `libs/backup-set`            | lib          | the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data                                             | `./test-utils`                                             |
@@ -96,6 +101,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `adapters/encoder-onnx`      | adapter      | the text encoder on the ONNX runtime                                                                                                                                   |                                                            |
 | `adapters/image-gemini`      | adapter      | draws and edits pictures with Google's Gemini API                                                                                                                      |                                                            |
 | `adapters/image-openai`      | adapter      | draws and edits pictures with OpenAI's images API                                                                                                                      |                                                            |
+| `adapters/listener-gemini`   | adapter      | asks Gemini about a recording, with the user's key, and deletes a file it had to upload                                                                                | `./test-utils`                                             |
 | `adapters/local-server`      | adapter      | the listener on this machine: the web server's port, the web client's files, and the socket for host commands                                                          |                                                            |
 | `adapters/mailhost-fastmail` | adapter      | one mailbox at Fastmail, over JMAP                                                                                                                                     | `./test-utils`                                             |
 | `adapters/model-provider`    | adapter      | the model APIs, the program that calls them from a sandbox, and the one place each credential may go                                                                   | `./test-utils`, `./guest-main`                             |
@@ -130,6 +136,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-mcp`           | migration    | the import extension for v1's MCP servers                                                                                                                              | `./test-utils`                                             |
 | `migration/v1-memory`        | migration    | the import extension for v1's memory                                                                                                                                   | `./test-utils`                                             |
 | `migration/v1-models`        | migration    | the import extension for v1's model profiles and roles                                                                                                                 |                                                            |
+| `migration/v1-moments`       | migration    | the import extension for v1's moments                                                                                                                                  | `./test-utils`                                             |
 | `migration/v1-notebook`      | migration    | the import extension for v1's notebook                                                                                                                                 |                                                            |
 | `migration/v1-places`        | migration    | the import extension for v1's places and the places you blocked                                                                                                        |                                                            |
 | `migration/v1-reminders`     | migration    | the import extension for v1's reminders                                                                                                                                | `./test-utils`                                             |
@@ -139,7 +146,9 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-tasks`         | migration    | the import extension for v1's tasks                                                                                                                                    | `./test-utils`                                             |
 | `migration/v1-texts`         | migration    | the import extension for the texts that v1's phone number received                                                                                                     |                                                            |
 | `migration/v1-vault`         | migration    | the import extension for v1's passwords, cards and their locks                                                                                                         | `./test-utils`                                             |
+| `migration/v1-wallet`        | migration    | the import extension for what v1 bought with your cards                                                                                                                | `./test-utils`                                             |
 | `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                                            |
+| `testing/distribution`       | testing      | starts features in a test beside every core service they can use, for real, with fakes for what is outside nixie                                                       |                                                            |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                                            |
 
 <!-- end generated:packages -->
@@ -157,7 +166,8 @@ tests included.
 | `lib`           | `libs/`                                                                                  | lib                                           |
 | `client`        | `apps/web`                                                                               | lib                                           |
 | `backup-job`    | `apps/backup-job`                                                                        | lib                                           |
-| `module`        | `modules/`                                                                               | core, lib                                     |
+| `testing`       | `testing/*`                                                                              | core, lib, sqlite-store                       |
+| `module`        | `modules/`                                                                               | core, lib, testing                            |
 | `storage`       | `modules/storage`                                                                        | lib                                           |
 | `events`        | `modules/events`                                                                         | storage, lib                                  |
 | `kernel`        | `modules/kernel`                                                                         | events, storage, lib                          |
@@ -189,13 +199,15 @@ which `web-entry` covers. The entry in that folder starts the web client with th
 pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
-adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of
-a kind of its own. A package has another kind only when
-[`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the core
-tier and the agent layer are core, and web is a client. A new feature needs no change to the lint
-config. A new core package needs an entry in that file, and a place in the `core` zone and in one of
-the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
-needs an entry in `reserved-kinds.ts` too.
+adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package with
+a kind of its own, and each package under `testing/` is of the kind testing. A testing package
+imports only core packages, libs and `adapters/store-sqlite`, which holds the keyword index that
+core search runs on. It names no feature, and only tests import it. A package has another kind only
+when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the
+core tier and the agent layer are core, and web is a client. A new feature needs no change to the
+lint config. A new core package needs an entry in that file, and a place in the `core` zone and in
+one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new
+client needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
@@ -264,7 +276,8 @@ config for a whole file, or in a disable comment above a single line.
 
 `bun run check:name-leaks` refuses:
 
-- the folder name of a feature package in the `src/` of a core package;
+- the folder name of a feature package in the `src/` of a core package or a package under
+  `testing/`;
 - the key of a service, such as `timers` or `search`, in any core package other than the one that
   owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
   the kernel's one plug-in point.

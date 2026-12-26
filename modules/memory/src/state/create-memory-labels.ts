@@ -8,6 +8,8 @@ interface ItemLabels {
 }
 
 interface HeldLabels extends ItemLabels {
+  // The whole text of an item without a gist, which each read scrubs before it cuts it.
+  readonly text: string;
   readonly eventID: string;
   readonly seq: number;
 }
@@ -24,11 +26,20 @@ const GIST_FROM_TEXT = 80;
 
 // Each item's gist and topic, held in memory after each commit and rebuilt by the replay at start,
 // because no table may hold words. An imported item without a gist goes by the start of its text.
-export function createMemoryLabels(): MemoryLabels {
+export function createMemoryLabels(scrubText: (text: string) => string): MemoryLabels {
   const held = new Map<string, HeldLabels>();
 
   return {
-    find: (itemID) => held.get(itemID) ?? null,
+    find: (itemID) => {
+      const labels = held.get(itemID);
+
+      return labels === undefined
+        ? null
+        : {
+            gist: labels.gist || scrubText(labels.text).slice(0, GIST_FROM_TEXT),
+            topic: labels.topic,
+          };
+    },
     listTopics: () => [...held.values()].map((labels) => labels.topic),
     projection: {
       name: 'memory.labels',
@@ -44,7 +55,8 @@ export function createMemoryLabels(): MemoryLabels {
           held.delete(event.subject.id);
         } else {
           held.set(event.subject.id, {
-            gist: body.gist === '' ? body.text.slice(0, GIST_FROM_TEXT) : body.gist,
+            gist: body.gist,
+            text: body.gist === '' ? body.text : '',
             topic: body.topic,
             eventID: event.eventID,
             seq: event.seq,

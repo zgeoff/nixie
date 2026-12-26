@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { $ } from 'bun';
 import { buildShopPage } from './build-shop-page.ts';
 import { createShopAccounts } from './create-shop-accounts.ts';
+import { createShopTill } from './create-shop-till.ts';
 
 export interface Shop {
   readonly port: number;
@@ -12,8 +13,8 @@ export interface Shop {
 }
 
 // The site that the computer opens in a check: an order whose second step wants a person, a file to
-// download, and accounts. It keeps the accounts of this run, and an order only in the page's own
-// fields. Its certificate goes into folder.
+// download, accounts, and a checkout. It keeps the accounts and the payments of this run, and an order
+// only in the page's own fields. Its certificate goes into folder.
 export async function startShop(folder: string): Promise<Shop> {
   const key = join(folder, 'shop-key.pem');
   const cert = join(folder, 'shop-cert.pem');
@@ -21,8 +22,21 @@ export async function startShop(folder: string): Promise<Shop> {
   await $`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ${key} -out ${cert} -days 30 -subj /CN=tide-shop.example`.quiet();
 
   const accounts = createShopAccounts();
+  const till = createShopTill();
 
-  const answer = async (request: Request): Promise<Response> => {
+  const answer = async (
+    request: Request,
+    server: Pick<Bun.Server<undefined>, 'timeout'>,
+  ): Promise<Response> => {
+    // a payment that the shop never answers stays open
+    server.timeout(request, 0);
+
+    const paid = await till.answer(request);
+
+    if (paid !== null) {
+      return paid;
+    }
+
     const account = await accounts.answer(request);
 
     return account ?? answerShopper(request);

@@ -26,6 +26,7 @@ import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
+import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -45,6 +46,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
 import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
+import { buildNixieRecordings } from './build-nixie-recordings.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { buildNixieTexts } from './build-nixie-texts.ts';
@@ -58,6 +60,7 @@ import {
   READER_KIND,
   RULE_SETTINGS,
   TASK_PLACE_KINDS,
+  WALLET_CONVERSION_MARGIN,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
@@ -130,6 +133,7 @@ export function buildNixieFeatures(
     },
     isWider: (wired, from, to) => ruling.isWider(wired, from, to),
     takesCards: true,
+    opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
     failedPagesKept: parts.vaultSettings?.failedPagesKept ?? FAILED_PAGES_KEPT,
@@ -147,7 +151,10 @@ export function buildNixieFeatures(
 
   const log = scrubLog(parts.log, secretsService.scrubText);
   const sandboxLog = makeSandboxLog(log);
-  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes);
+
+  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes, {
+    isListening: (wired) => recordings.isListening(wired),
+  });
 
   // The threads service reads the zone from your messages.
   const readZone = (wired: WiredRead): Promise<string> => assistant.threads.readZone(wired);
@@ -174,11 +181,11 @@ export function buildNixieFeatures(
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
 
-  const places = buildNixiePlaces(
-    actors,
-    [texts.readOwnPlaces, google.readOwnPlaces],
+  const places = buildNixiePlaces(actors, {
+    own: [texts.readOwnPlaces, google.readOwnPlaces],
+    scrubText: secretsService.scrubText,
     readIsActing,
-  );
+  });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
@@ -218,6 +225,7 @@ export function buildNixieFeatures(
       : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+  const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const mcp = createMCP({
     usableBy: ['you', 'conversation', 'tasks'],
@@ -239,9 +247,11 @@ export function buildNixieFeatures(
         ? null
         : {
             currency: parts.displayCurrency,
-            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+            rates,
           },
   });
+
+  const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));
 
   const assistant = buildNixieAssistant(actors, parts, {
     codingService: parts.codingService ?? createATCCoding({ clock: parts.clock }),
@@ -284,6 +294,30 @@ export function buildNixieFeatures(
     timeZone: () => parts.homeZone,
   });
 
+  const wallet = createWallet({
+    checkout: {
+      viewType: 'computer.view',
+      readView: computer.readView,
+      fill: (request, view) =>
+        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      readLanding: computer.readLanding,
+      readPageCopy: computer.readPageCopy,
+    },
+    cards: {
+      entryType: 'vault.entry',
+      groupType: 'vault.group',
+      readCard: vault.readCard,
+      listCards: vault.listCards,
+      seal: vault.sealCard,
+    },
+    isOwner: (actor) => actor.id === actors.owner.id,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+
+    // nothing pays without a computer, so nothing asks for the rates
+    rates: parts.computer === undefined ? null : rates,
+    conversionMargin: parts.walletConversionMargin ?? WALLET_CONVERSION_MARGIN,
+  });
+
   const imaging = buildNixieImages({
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
@@ -307,6 +341,7 @@ export function buildNixieFeatures(
   const mail = buildNixieMail(actors, parts, {
     isYours: places.lists['@owner'],
     tagLinks: web.tagLinks,
+    scrubText: secretsService.scrubText,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -417,6 +452,7 @@ export function buildNixieFeatures(
     calls,
     assistant,
     computer,
+    wallet,
     screens,
     health,
     backups,
@@ -427,6 +463,7 @@ export function buildNixieFeatures(
       modelChoice.feature,
       mcp.feature,
       spending.feature,
+      recordings.feature,
       imaging.feature,
       web.feature,
       mail.feature,
@@ -437,6 +474,7 @@ export function buildNixieFeatures(
       vault.feature,
       notifications.feature,
       computer.feature,
+      wallet.feature,
       calls.feature,
       ...assistant.features,
       screens.feature,

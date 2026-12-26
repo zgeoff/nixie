@@ -146,6 +146,14 @@ interface LinkedNotes {
   readonly supersedes: number;
 }
 
+interface LinkedMoments {
+  // The first of them, each with its title, or null when it can't be read.
+  readonly moments: readonly { readonly moment: SubjectRef; readonly title: string | null }[];
+
+  // How many link to it.
+  readonly total: number;
+}
+
 export interface MemoryOptions {
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
@@ -157,6 +165,9 @@ export interface MemoryOptions {
   readonly pinnedCoreTokens?: number;
   readonly index?: Partial<IndexSettings>;
   readonly triggers?: Partial<TriggerSettings>;
+
+  // Takes every known secret out of a text. A read scrubs the text of an item before it shortens it.
+  readonly scrubText: (text: string) => string;
 
   // The model of a thread, which each version keeps with who wrote it.
   readonly readThreadModel: (
@@ -185,6 +196,14 @@ export interface MemoryOptions {
     action: ActionOrigin,
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkedNotes>>;
+
+  // The moments that link to each item, by the item's ID, for an action that may read them. Left out:
+  // a recall shows none.
+  readonly readMomentsOf?: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    items: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, LinkedMoments>>;
 
   // Whether a message is the owner's own, for an action that cites it.
   readonly probeOwnMessage: (

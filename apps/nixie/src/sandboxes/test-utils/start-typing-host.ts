@@ -54,7 +54,7 @@ export async function startTypingHost(alsoKnown: readonly string[]) {
             origin: 'https://shop.test',
             controls: [{ control: 'E4', origin: 'https://shop.test', depth: 0 }],
             left: stays.promise,
-            cardGone: stays.promise,
+            secretGone: stays.promise,
           });
 
           if (opening.kind === 'stopped') {

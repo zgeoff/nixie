@@ -161,9 +161,9 @@ you start v2, because the log can't take an old event later.
 - A table with rows has no importer and no written reason, or an importer's counts don't add up to
   the table's rows.
 - The target exists already, or the files folder holds something.
-- A locked entry of the vault has no recovery copy, or is a card, as
-  [the vault's locks](vault-locks.md#bringing-in-a-lock) says. The refusal names the entry, and you
-  unlock it in v1 first.
+- A locked password or card in the vault has no key that a recovery code opens, as
+  [the vault's locks](vault-locks.md#bringing-in-a-lock) says. v1 left such an entry when it locked
+  it for each passkey apart. The refusal names the entry, and you unlock it in v1 first.
 - What an importer reads back from the new store differs from v1.
 
 A record whose key is gone, with no forget that explains it, doesn't stop the import. It comes over
@@ -197,7 +197,7 @@ doesn't know stays in the history, and the report lists it too.
 | Images                                                        | the same, with bytes in the files folder                                                                                                                            | built                                              |
 | Moments, projects, coding sessions                            | the same                                                                                                                                                            | with their features                                |
 | The budgets of paid tools                                     | nothing. The report gives a line to each one, as [spending](spending.md#what-comes-across-from-v1) says                                                             | with spending                                      |
-| Places, wallet                                                | the same                                                                                                                                                            | with their features                                |
+| Places, and what your cards bought                            | old events of the v2 feature. A purchase keeps its v1 ID, and one that a lifted budget allowed is marked as allowed by a rule                                       | built                                              |
 | Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built                                              |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 

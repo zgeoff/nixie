@@ -10,7 +10,7 @@ test.each([
     { class: 'derived', reason: 'an index of record sequences per thread, rebuilt from history' },
   ],
   ['notebook_notes', 0, { class: 'empty' }],
-  ['moments', 3, { class: 'no-feature-yet', feature: 'moments' }],
+  ['stored_credentials', 3, { class: 'no-feature-yet', feature: 'stored credentials' }],
   [
     'identities',
     2,
@@ -40,14 +40,7 @@ test('it leaves a table waiting only for a feature that v2 has not ported', () =
     home.kind === 'no-feature-yet' ? [table] : [],
   );
 
-  expect(waiting.toSorted()).toStrictEqual([
-    'moment_links',
-    'moment_reflections',
-    'moment_texts',
-    'moments',
-    'stored_credentials',
-    'wallet_purchases',
-  ]);
+  expect(waiting.toSorted()).toStrictEqual(['stored_credentials']);
 });
 
 test('it lists every table of the source once, in name order', () => {

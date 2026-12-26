@@ -82,7 +82,10 @@ export function buildMailDraft(
     tx: ReadTx<GoogleScope> & { readonly action: ActionOrigin },
     input: DraftInput,
   ): Promise<OutgoingRead> => {
-    const found = await readOutgoing(tx, toAsk(input), tx.action.onlyUses);
+    const found = await readOutgoing(tx, toAsk(input), {
+      isChange: true,
+      onlyUses: tx.action.onlyUses,
+    });
 
     if (found.kind === 'refused') {
       return found;

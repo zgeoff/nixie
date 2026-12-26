@@ -58,7 +58,11 @@ function setupTest() {
   const kernel = createKernelTestTarget({
     policy,
     build: (actors) => {
-      held.places = createPlaces({ isYou: (actor) => actor.id === actors.owner.id, own: [] });
+      held.places = createPlaces({
+        isYou: (actor) => actor.id === actors.owner.id,
+        own: [],
+        scrubText: (text) => text,
+      });
 
       return { features: [held.places.feature], services: [] };
     },

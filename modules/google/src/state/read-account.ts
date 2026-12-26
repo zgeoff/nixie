@@ -4,7 +4,7 @@ import { readAccounts } from './read-accounts.ts';
 
 // The account, or null for an ID that names none or one that you forgot.
 export async function readAccount(
-  tx: Pick<ReadTx<GoogleScope>, 'db' | 'readPayloads'>,
+  tx: Pick<ReadTx<GoogleScope>, 'db' | 'nowMs' | 'readPayloads'>,
   accountID: string,
 ): Promise<Account | null> {
   const accounts = await readAccounts(tx);

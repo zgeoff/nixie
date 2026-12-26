@@ -69,6 +69,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     isOwner: (actor) => actor.id === owner.id,
     threadID: 'home',
     ownerName: 'robin',
+    scrubText: (text) => text,
     describeRecord: () => Promise.resolve(null),
     readIsRetired: () => Promise.resolve(false),
     readShortID: () => Promise.resolve(null),

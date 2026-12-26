@@ -65,8 +65,8 @@ export interface FoundPage {
   // ends when the tab leaves the page or closes
   readonly left: Promise<void>;
 
-  // ends when no field of the page names a card part and holds a value, in any frame
-  readonly cardGone: Promise<void>;
+  // ends when the browser finds that no field of the page, in any frame, still holds such a value
+  readonly secretGone: Promise<void>;
 }
 
 interface PlainValue {
@@ -245,6 +245,9 @@ export interface SecretUse {
 // A secret whose sites are read once its use is known, so a change in between cuts the use off.
 export interface HeldUse {
   readonly ref: SecretRef;
+
+  // the one part of the value that a fill types, as its feature named it
+  readonly part?: string | undefined;
   readonly readUse: () => Promise<SecretUse>;
 }
 

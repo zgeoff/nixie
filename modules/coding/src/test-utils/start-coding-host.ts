@@ -1,3 +1,4 @@
+import type { ReadTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -6,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SEND_WAIT_MS } from '../constants.ts';
 import { createCoding } from '../create-coding.ts';
+import type { CodingScope } from '../types.ts';
 import { createStandInService } from './create-stand-in-service.ts';
 import type { StandInService } from './create-stand-in-service.ts';
 
@@ -99,7 +101,16 @@ const begun = z.object({ codingID: z.string() });
 
 // Starts the feature on the kernel's test host with the stand-in service, one thread named home and a
 // wake limit of 2.
-export async function startCodingHost(): Promise<CodingHost> {
+export function startCodingHost(): Promise<CodingHost> {
+  return startCodingHostWithRows();
+}
+
+interface CodingHostWithRows extends CodingHost {
+  readonly readCoding: <T>(work: (tx: ReadTx<CodingScope>) => Promise<T>) => Promise<T>;
+  readonly rebuild: () => Promise<void>;
+}
+
+export async function startCodingHostWithRows(): Promise<CodingHostWithRows> {
   const outside = createStandInService();
   const limit = { rounds: 2 };
 
@@ -195,11 +206,23 @@ export async function startCodingHost(): Promise<CodingHost> {
     return begun.parse(value).codingID;
   };
 
-  const startNext = async (how: 'restart' | 'crash') => {
+  const startNext = async (how: 'restart' | 'crash' | 'rebuild') => {
     const next = createParts();
+    const feature = next.coding.feature;
 
-    const host = await running.host[how](
-      [next.coding.feature, next.bench.feature],
+    const coding =
+      how === 'rebuild'
+        ? {
+            ...feature,
+            projections: feature.projections.map((projection) => ({
+              ...projection,
+              version: projection.version + 1,
+            })),
+          }
+        : feature;
+
+    const host = await running.host[how === 'crash' ? 'crash' : 'restart'](
+      [coding, next.bench.feature],
       [next.secretsService, next.threading],
     );
 
@@ -284,6 +307,8 @@ export async function startCodingHost(): Promise<CodingHost> {
         .filter((message) => message.sender === 'coding')
         .map((message) => ({ value: message.value, isWaking: message.wakesAtMs !== null }));
     },
+    readCoding: (work) => running.host.read(running.coding.feature, work),
+    rebuild: () => startNext('rebuild'),
     readWork: () =>
       running.host.read(running.bench.feature, (tx) => running.coding.readWork(tx.wired)),
     readLoggedText: async () => {

@@ -222,6 +222,10 @@ settles the account in this order, and `apply` does it again after a card:
 | `unknown-item`   | nixie never showed it, dropped its copy, or you forgot it. The assistant searches again   |
 | `mixed-accounts` | the items belong to two accounts                                                          |
 
+A grant counts as ended from its end on, though Google may go on renewing it. When Google refuses a
+sign-in that still renews, the call fails and says to try again later, because a new sign-in may not
+help.
+
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
@@ -237,13 +241,21 @@ that. Every send here gives `price: 0`.
 | `mail-read` (`gmail_read`)                       | `messageID` or `draftID`, `part`                                                                 | Text in parts, with links as link IDs. HTML is turned into text in the sandbox when the mail has no plain text. Lists up to 50 attachments            |
 | `mail-read-attachment` (`gmail_read_attachment`) | `messageID`, `attachmentID`, `part`                                                              | Text in parts, or a picture in `field.file({ isShown: true })`. Up to 25 MiB. Another type returns its name, type and size, with `unsupported`        |
 | `mail-label` (`gmail_label`)                     | `threadIDs` 1 to 50, `add` and `remove` up to 20 each                                            | Undoable                                                                                                                                              |
-| `mail-draft` (`gmail_draft`)                     | as `mail-send`                                                                                   | Returns `draftID`                                                                                                                                     |
+| `mail-draft` (`gmail_draft`)                     | as `mail-send`, with no `replyWake`                                                              | Returns `draftID`                                                                                                                                     |
 | `mail-send` (`gmail_send`)                       | `to`, `cc`, `bcc` (20 in all), `subject` to 989, `text` to 100,000, `html`, `files`, `replyWake` | Up to 10 files and 25 MiB in all. `replyWake` is a time from `1m` to `3650d`, or `off`                                                                |
 | `mail-reply` (`gmail_reply`)                     | `messageID`, `replyAll`, `text`, `html`, `files`, `replyWake`                                    | Goes to Reply-To, or else From. An answer to your own mail goes to its To. Your own address is left out, and nobody left is refused                   |
 | `mail-send-draft` (`gmail_send_draft`)           | `draftID`                                                                                        | Its card shows the whole draft as nixie last read it. nixie removes the draft when Gmail says that it went. When that answer is lost, the draft stays |
 
-The last three share one body and one effect, `google.mail-send`, so one rule covers them. Only the
-first two take `replyWake`:
+These hold for `gmail_draft`, `gmail_send` and `gmail_reply`, where the tool has the field:
+
+- The subject and the text can be only spaces, but neither can be empty. A line break in the subject
+  goes out as a space.
+- `html` holds up to 500,000 characters. When it is left out, empty or null, the mail goes as plain
+  text.
+- Write `replyWake` in days, hours, minutes, seconds or milliseconds, such as `90s`.
+
+`gmail_send`, `gmail_reply` and `gmail_send_draft` share one body and one effect,
+`google.mail-send`, so one rule covers them. Only the first two take `replyWake`:
 
 ```ts
 const mailSend = {
@@ -284,7 +296,8 @@ const mailSend = {
 ```
 
 - You can edit the subject and the text of a new mail, and the text of a reply. Changing the text
-  drops the HTML, by `clears`. A stored draft can't be edited on its card.
+  drops the HTML, by `clears`, and the card hides it until you put the old text back. A stored draft
+  can't be edited on its card.
 - **`mail-read` calls `tagLinks` in its `record`,** with the text and the link targets that the HTML
   reader returns, or with `links: []` for plain text. When it answers null, the transcript ended, so
   the read fails and says so. The plain text of a draft comes as the draft holds it, because the
@@ -368,6 +381,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `calendar-respond` (`calendar_respond`)           | `eventID`, `answer`: accepted, declined or tentative                                                             | The organizer is the destination                                                                             |
 
 - A time is RFC 3339 with an offset, or a date for a whole day.
+- In a change, null counts as left out for the title, the times, the place and the notes. Your rules
+  judge it as left out too. A `start` with a null `end` is refused, because the two go together.
 - The guests are destinations, both the saved ones and those added or removed. Your own address is
   left out. An action that emails somebody has the one effect `google.calendar-invite`. With no
   guests, Google emails nobody, and the action keeps its own name as its effect. Creating, changing
@@ -375,6 +390,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
   counts as both. `calendar-respond` declares and reports only `google.calendar-invite`.
 - `not-organizer`, `cancelled`, `not-invited`, `other-calendar` and `no-organizer` refuse before a
   card.
+- An answer to an event that you organize emails nobody.
 - nixie answers an invitation only on the account's own calendar. On any other calendar, the answer
   would go as the person whose calendar it is, so nixie refuses with `other-calendar`.
 - An attempt reads the event first, and compares its guests with `context.destinations`. It refuses
@@ -396,6 +412,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `drive-create` (`drive_create`) | `name` to 255, `text` to 1,000,000, `as`: `google_doc` or `text` | A file at the top of My Drive, shared with nobody. Returns its link                                                                                                                                                                                                                                                  |
 | `drive-change` (`drive_change`) | `fileID`, `name`, `text`                                         | Replaces the whole text. Refuses a file that is shared, in the trash or of another type, and looks again just before the upload                                                                                                                                                                                      |
 | `drive-trash` (`drive_trash`)   | `fileID`                                                         | One private file of yours, and no folder. Refused when its name, folder, type or version differs from the card. `undoable: false`, so it asks, because Google empties the trash                                                                                                                                      |
+
+A null `name` in `drive-change` keeps the file's name, as leaving it out does.
 
 A change to a file is looked for after 5 minutes by the mark that the action left on it, and goes
 again when the mark isn't there. A move to the trash whose answer is lost has no probe, so nixie
@@ -501,7 +519,8 @@ account was removed, and not which.
   request needs it or you ask; tell you once about a long break, when the news says so; mention an
   ending grant only when it matters to the request or you ask; and say each once in a session.
 - **Once a day, and right after a sign-in,** `checkAccounts` makes one cheap read for each
-  permission of each account that is on. A quota or server error keeps the last result.
+  permission of each account that is on. A quota or server error keeps the last result. It also
+  writes down each grant that reaches its end, at that time or at the next start.
 - **The last success** of an account is kept in memory, and written with the event that says it
   broke. After a restart, it starts from the last daily check.
 

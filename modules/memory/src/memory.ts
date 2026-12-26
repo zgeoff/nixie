@@ -42,7 +42,7 @@ import { buildLapseWorker } from './workers/build-lapse-worker.ts';
 // topics in memory too. Each call builds its own kit, so every host installs a fresh memory feature.
 export function memory(options: MemoryOptions) {
   const items = buildMemoryItems();
-  const labels = createMemoryLabels();
+  const labels = createMemoryLabels(options.scrubText);
 
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',

@@ -8,12 +8,14 @@ type MemoryPorts = Pick<
   | 'probeOwnMessage'
   | 'probeOwnTurn'
   | 'readOwnNotesGrant'
+  | 'scrubText'
 >;
 
 // Memory's ports for a test that runs no model: no thread has a model or a transcript, no record has
-// words, and every thread may write the assistant's own notes.
+// words, no secret is known, and every thread may write the assistant's own notes.
 export function buildTestPorts(): MemoryPorts {
   return {
+    scrubText: (text) => text,
     readThreadModel: () => Promise.resolve(null),
     readTranscript: () => Promise.resolve(null),
     describeRecord: () => Promise.resolve(null),
