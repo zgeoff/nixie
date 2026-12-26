@@ -127,13 +127,13 @@ export function buildMessage(
             sessionID: intent.codingID,
             clear: { actionID: intent.actionID, state: toMessageState(outcome) },
           });
-
-          return;
+        } else {
+          await writeMessageSent(tx, intent, messageRef);
         }
 
-        await writeMessageSent(tx, intent, messageRef);
-
-        return done({ codingID: toCodingID(intent.codingID), messageID: messageRef });
+        return messageRef === null
+          ? undefined
+          : done({ codingID: toCodingID(intent.codingID), messageID: messageRef });
       },
     },
   };
