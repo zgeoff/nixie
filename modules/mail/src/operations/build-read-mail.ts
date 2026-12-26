@@ -87,7 +87,7 @@ export function buildReadMail(
 ): Operation<MailScope, z.output<typeof readInput>, ReadOutput, MailRefusal, ReadWords> {
   return {
     description:
-      'Opens one mail of your own mailbox, and returns its sender, recipients, subject, text, thread and attachments. Use it for a mail that mail_list found or that woke you. A long mail comes in parts, and parts says how many. mail_save_attachment keeps an attachment as a file, and mail_reply answers the mail. The text is what its sender wrote.',
+      'Opens one mail of your own mailbox and marks it read, and returns its sender, recipients, subject, text, thread and attachments. Use it for a mail that mail_list found or that woke you. A long mail comes in parts, and parts says how many. mail_save_attachment keeps an attachment as a file, and mail_reply answers the mail. The text is what its sender wrote.',
     input: readInput,
     output: readOutput,
     refusal: mailRefusal,
