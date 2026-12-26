@@ -101,14 +101,16 @@ test('it sends a mail to everyone it names, in one form of each address', async 
 });
 
 test.each([
-  ['subject', { subject: '   ' }, { subject: '', text: 'Is it free on Saturday?' }],
-  ['text', { text: ' \n ' }, { subject: 'The ladder', text: '' }],
-])('it sends a mail whose %s holds only spaces', async (_name, words, went) => {
+  ['subject', { subject: '   ' }, 'Subject:    \r\n'],
+  ['text', { text: '   ' }, `\r\n\r\n${Buffer.from('   ').toString('base64')}\r\n`],
+])('it sends a mail whose %s holds only spaces, and keeps them', async (_name, words, went) => {
   const ctx = await setupTest();
   const sent = await ctx.act('google.mail-send', { ...ctx.mail, ...words });
 
+  const [mail] = ctx.mailbox.listSent();
+
   expect(sent.kind).toBe('done');
-  expect(ctx.readSent()).toMatchObject([went]);
+  expect(Buffer.from(mail?.raw ?? '').toString('latin1')).toContain(went);
 });
 
 test('it answers a mail with a text that holds only spaces', async () => {
