@@ -711,6 +711,175 @@ test('it ends a waiting mail unsent once you connect another address', async () 
   });
 });
 
+test('it holds your yes to a card while the mailbox is disconnected, and sends the mail once after the same address is back', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+
+  const first = await ctx.approveCard();
+  const second = await ctx.approveCard();
+
+  await ctx.advance(5000);
+
+  const during = ctx.service.sent.length;
+
+  await ctx.connect();
+  await ctx.advance(5000);
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect();
+  await ctx.advance(5000);
+
+  const cards = await ctx.readCards();
+
+  expect({
+    answers: [first.kind, second.kind],
+    during,
+    cards,
+    sent: ctx.service.sent.map((taken) => taken.mail.to),
+  }).toStrictEqual({
+    answers: ['held', 'held'],
+    during: 0,
+    cards: [],
+    sent: [['sam@example.org']],
+  });
+});
+
+test('it sends a mail with your edits when you approve its card after the same address is back', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect();
+  await ctx.approveCard([{ path: ['text'], value: 'Hello Sam' }]);
+  await ctx.advance(5000);
+
+  expect(ctx.service.sent.map((taken) => taken.mail)).toMatchObject([{ text: 'Hello Sam' }]);
+});
+
+test('it drops a mail that you approved more than 24 hours before the same address came back', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.approveCard();
+  await ctx.advance(24 * 3_600_000 + 60_000, 3_600_000);
+  await ctx.connect();
+  await ctx.advance(5000);
+
+  expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
+    notices: [{ kind: 'sent', outcome: { kind: 'failed', tooLate: true } }],
+    sent: [],
+  });
+});
+
+test('it drops a queued mail that waited more than 24 hours for the same address', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('kernel.pause', {});
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(24 * 3_600_000 + 60_000, 3_600_000);
+  await ctx.connect();
+  await ctx.advance(5000);
+
+  expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
+    notices: [{ kind: 'sent', outcome: { kind: 'failed', tooLate: true } }],
+    sent: [],
+  });
+});
+
+test('it withdraws a card that you approved while disconnected once you connect another address', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.approveCard();
+  await ctx.connect('other@mail.example');
+  await ctx.advance(5000);
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect();
+  await ctx.advance(5000);
+
+  const cards = await ctx.readCards();
+
+  expect({ notices: ctx.listNotices(), cards, sent: ctx.service.sent }).toMatchObject({
+    notices: [{ kind: 'withdrawn', by: { kind: 'changed' } }],
+    cards: [],
+    sent: [],
+  });
+});
+
+test('it withdraws a card that still waits for you once you connect another address', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+
+  const [before] = await ctx.readCards();
+
+  await ctx.connect('other@mail.example');
+
+  invariant(before !== undefined, 'the card stays through the disconnect');
+
+  const answer = await ctx.act('kernel.answer', {
+    questionID: before.id,
+    choice: 'approve',
+    seenDescriptionVersion: before.description.kind === 'drawn' ? before.description.version : null,
+  });
+
+  await ctx.advance(5000);
+
+  expect({ answer, sent: ctx.service.sent }).toMatchObject({
+    answer: { kind: 'done', value: { kind: 'closed', state: { kind: 'withdrawn' } } },
+    sent: [],
+  });
+});
+
+test('it refuses a new mail, before any card, while the mailbox is disconnected', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('mail.disconnect', {});
+
+  ctx.state.asksFirst = true;
+
+  const refused = await ctx.act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday',
+    text: 'Hi',
+  });
+
+  const cards = await ctx.readCards();
+
+  expect({ refused, cards }).toMatchObject({
+    refused: { kind: 'refused', refusal: { kind: 'no-mailbox' } },
+    cards: [],
+  });
+});
+
 test('it answers a mail in its thread, to the address in its From line alone', async () => {
   const ctx = await startMailHost();
 

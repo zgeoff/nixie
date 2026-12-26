@@ -85,13 +85,17 @@ export function buildConnectMailbox(
 
       const same = known.find((mailbox) => mailbox.address === asked.address);
 
-      // What waited on a mailbox that you disconnected goes on. From another mailbox, it is refused.
+      // What waited on this mailbox goes on. A mail that waited on another one ends unsent, and its card
+      // goes, because a yes to it would send the mail from this address.
       if (connected === null) {
         for (const mailbox of known) {
-          await tx.release(
-            { type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID },
-            DISCONNECTED_HOLD,
-          );
+          const waitedOn = { type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID } as const;
+
+          if (mailbox !== same) {
+            await tx.withdrawQuestions(waitedOn);
+          }
+
+          await tx.release(waitedOn, DISCONNECTED_HOLD);
         }
       }
 

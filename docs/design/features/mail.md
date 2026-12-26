@@ -199,7 +199,7 @@ impact: async (input, tx) => ({
   widensAccess: false,
   destinations: input.to.map((id) => ({ kind: 'address', id: id.toLowerCase() })),
   contacts: await readOrigins(tx), // the service's own, and each it reported later
-  uses: [await readMailbox(tx)], // so a disconnected mailbox holds the mail
+  uses: [await readMailboxToSendFrom(tx)], // the one you disconnected last when none is connected, so its hold keeps the mail
   price: 0,
   effects: ['mail.send'], // for a reply too, so one rule covers both
 }),
@@ -348,6 +348,8 @@ mail that is past its 24 hours by then is dropped.
 
 Another address is a new mailbox. Connecting it releases the old one too, and each mail that the old
 one had queued is refused, because an attempt sends only from the mailbox its mail was written for.
+Each open card for a mail from the old one is withdrawn, also one that you approved while it was
+disconnected.
 
 ### What is stored
 

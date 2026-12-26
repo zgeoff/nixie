@@ -1,6 +1,7 @@
 import type { ActionID, ReadTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import { z } from 'zod';
+import { MAILBOX_SUBJECT_TYPE } from '../constants.ts';
 import type { ConnectedMailbox, MailScope } from '../types.ts';
 import { parseMailEvent } from './parse-mail-event.ts';
 
@@ -32,6 +33,43 @@ export async function readMailbox(tx: MailboxTx): Promise<ConnectedMailbox | nul
     cursor: row.cursor === null ? null : z.json().parse(JSON.parse(row.cursor)),
     foundOrigins: origins.parse(JSON.parse(row.found_origins)),
   };
+}
+
+type SendingMailbox = Pick<ConnectedMailbox, 'mailboxID' | 'foundOrigins'>;
+
+// The mailbox that a mail goes from: the connected one, or else the one that you disconnected last, so
+// its hold keeps the mail waiting. Null before you connect any.
+export async function readMailboxToSendFrom(
+  tx: MailboxTx & Pick<ReadTx<MailScope>, 'readHolds'>,
+): Promise<SendingMailbox | null> {
+  const connected = await readMailbox(tx);
+
+  if (connected !== null) {
+    return connected;
+  }
+
+  const holds = await tx.readHolds();
+
+  // Connecting any mailbox releases every such hold, so at most one stands.
+  const held = holds.find(
+    (hold) => hold.subject.type === MAILBOX_SUBJECT_TYPE && hold.reason.kind === 'feature',
+  );
+
+  const row =
+    held === undefined
+      ? undefined
+      : await tx.db
+          .selectFrom('mail_mailboxes')
+          .select(['mailbox_id', 'found_origins'])
+          .where('mailbox_id', '=', held.subject.id)
+          .executeTakeFirst();
+
+  return row === undefined
+    ? null
+    : {
+        mailboxID: row.mailbox_id,
+        foundOrigins: origins.parse(JSON.parse(row.found_origins)),
+      };
 }
 
 export async function readHasMailbox(tx: Pick<MailboxTx, 'db'>): Promise<boolean> {

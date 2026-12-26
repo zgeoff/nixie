@@ -16,7 +16,7 @@ import {
   WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
 import type { QueuedPayload } from '../state/parse-mail-event.ts';
-import { readHasMailbox, readMailbox } from '../state/read-mailbox.ts';
+import { readHasMailbox, readMailbox, readMailboxToSendFrom } from '../state/read-mailbox.ts';
 import { readMail } from '../state/read-mails.ts';
 import { toMailID } from '../state/to-mail-id.ts';
 import { toMessageDigest } from '../state/to-message-digest.ts';
@@ -191,7 +191,7 @@ export function buildSendOperation<Input extends SharedInput>(
       return refusal === null ? undefined : refuseMail(refusal);
     },
     impact: async (input, tx) => {
-      const mailbox = await readMailbox(tx);
+      const mailbox = await readMailboxToSendFrom(tx);
       const draft = await shape.readDraft(tx, input);
 
       return {
