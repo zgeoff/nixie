@@ -31,11 +31,11 @@ test('it keeps what you typed, and says why, when nixie refuses the code', async
   expect({
     alert: alert.textContent,
     fields: [code, name].map((field) => field.getAttribute('value')),
-    canPress: rendered.getByRole('button', { name: 'Enrol' }).hasAttribute('disabled') === false,
+    isDisabled: rendered.getByRole('button', { name: 'Enrol' }).hasAttribute('disabled'),
   }).toStrictEqual({
     alert: 'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
     fields: ['fern-1234', 'Shed tablet'],
-    canPress: true,
+    isDisabled: false,
   });
 });
 
