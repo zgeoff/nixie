@@ -3,6 +3,7 @@ import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
 import { QuestionPopup } from '../../system/questions/question-popup.tsx';
@@ -1088,7 +1089,7 @@ test('it opens only the approval from the task thread on screen and keeps its dr
   const ctx = setupTest(buildMockWholeTask());
   const timer = buildStubTimer();
 
-  ctx.stub.updateValue('kernel.questions', [
+  const questions = [
     buildMockQuestion({
       id: 'question-1',
       cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
@@ -1102,7 +1103,9 @@ test('it opens only the approval from the task thread on screen and keeps its dr
       id: 'question-2',
       cause: [{ type: 'threads.thread', id: 'tasks/task-2' }],
     }),
-  ]);
+  ];
+
+  ctx.stub.updateValue('kernel.questions', questions);
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
@@ -1168,6 +1171,39 @@ test('it opens only the approval from the task thread on screen and keeps its dr
   await rendered.findByText('Water each fern.');
 
   expect(rendered.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Not today');
+
+  for (const operation of ['tasks.read', 'kernel.questions'] as const) {
+    ctx.stub.updateResult(operation, {
+      kind: 'failed',
+      actionID: 'action-2',
+      reason: 'the store is full',
+    });
+  }
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 2, eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    act(() => {
+      timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.getByText(/^The task did not load/u)).toBeInTheDocument();
+    expect(rendered.queryByText('Mist the ferns')).toBeNull();
+  });
+
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask());
+  ctx.stub.updateValue('kernel.questions', questions);
+
+  await waitFor(() => {
+    act(() => {
+      timer.advance(1000);
+    });
+
+    expect(rendered.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Not today');
+  });
 });
 
 test('it adds a line with Shift+Enter and sends with Enter', async () => {

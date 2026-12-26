@@ -59,6 +59,7 @@ import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
   readonly question: Question;
+  readonly isReadFailed?: boolean;
 
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
@@ -326,6 +327,11 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answeredDrafts = collectAnsweredDrafts(lists.answered, drafts, schemaDrafts);
   const noteField = <NoteField note={note} onNote={setNote} />;
+
+  // Keep the draft mounted without showing a cached question that an erase may have changed.
+  if (isCatchingUp && props.isReadFailed === true) {
+    return null;
+  }
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
