@@ -1,0 +1,31 @@
+# Put nixie on a wall screen
+
+The assistant can show things on a tablet or a monitor that stays on, such as a list, a photo or a
+small page that it writes. The browser there signs in as a screen. It shows what the assistant puts
+on it and passes on a tap, and it never opens your other pages.
+
+## Prepare the tablet
+
+1. Set the tablet so that its display never turns off, and keep it on power.
+2. Lock it to one app, with the kiosk mode or the pinned app that its system has. Anybody in the
+   room can touch it.
+3. Check that its browser opens nixie's address.
+
+## Add the screen
+
+1. On your own device, open nixie's "Screens" page and press "Get a code". The code works once, for
+   15 minutes.
+2. On the tablet, open nixie. Type the code in "Enrolment code" and a name such as `Kitchen wall` in
+   "Device name", then press "Enrol".
+3. Press "Switch on screen".
+4. Touch the screen and press "Full screen". The buttons show for a few seconds after each touch.
+5. Ask the assistant to show something, such as "Put 'Tea is ready' on the kitchen wall for 10
+   minutes."
+
+A screen that is switched off, or whose tablet has lost its connection, can't show anything new.
+When the tablet has been away for 30 days, sign it in again.
+
+To take the screen away, find it on the "Screens" page and press "Remove", then "Remove it".
+
+To have the assistant write a page for the screen, turn on the skill `screens:widgets` on the
+"Skills" page first, then ask. Copy the example in [Things to ask for](examples/requests.md).

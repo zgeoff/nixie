@@ -70,6 +70,12 @@ follow [Run nixie with Compose](compose.md).
 
    Expect: a code. Open the origin in your browser, and type it.
 
+6. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+   the [other features](connect-services.md) need.
+
+Set `impd_url` to the address of your [sandbox host](sandbox-host.md), and `sandboxToken` to its
+token.
+
 When `nixie-install` fails, read `kubectl --namespace nixie logs job/nixie-install` and fix the
 cause. The component never changes that job once it exists, so delete it with `kubectl`, then run
 `pulumi up --refresh`.
