@@ -118,7 +118,7 @@ test('it imports the v1 journey source with its conversation, memory, notes and 
         'notebook.forgotten': 1,
         pending: 4,
         overdue: 1,
-        'tasks.planned': 1,
+        'tasks.planned': 3,
       },
     },
   });
@@ -521,7 +521,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
     const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
-    expect(names).toStrictEqual([reachable.job.name]);
+    expect(names).toContain(reachable.job.name);
   });
 
   await you.act('conversation.post', { text: question });
@@ -587,10 +587,10 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     held: held.description.value.fields.map((field) => ('value' in field ? field.value : null))[0],
     tasksBeforeApproval:
       tasksBeforeApproval.kind === 'done'
-        ? tasksBeforeApproval.value.tasks
+        ? tasksBeforeApproval.value.tasks.map((task) => task.name).toSorted()
         : tasksBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
-    modelTasks: modelTasks.map((task) => task.name),
+    modelTasks: modelTasks.map((task) => task.name).toSorted(),
     modelReminders: modelReminders.map((reminder) => [reminder.name, reminder.state]),
     modelReadLength: modelBody?.length ?? null,
     isReadAsYouRead: modelBody !== null && modelBody === ownerBody,
@@ -599,12 +599,12 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     conversation,
   }).toStrictEqual({
     held: reachable.job.name,
-    tasksBeforeApproval: [],
+    tasksBeforeApproval: [reachable.tasks.held, reachable.tasks.open],
     modelNotes: [
       [reachable.notes.private, true],
       [reachable.notes.active, false],
     ],
-    modelTasks: [reachable.job.name],
+    modelTasks: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
     modelReminders: [
       ['Chimney', 'scheduled'],
       ['Plumber', 'delivered'],
@@ -679,7 +679,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
 
     const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
-    expect(names).toStrictEqual([reachable.job.name]);
+    expect(names).toContain(reachable.job.name);
   });
 
   const beforeRestart = await readTexts(first);
@@ -711,7 +711,8 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
             .filter((asked) => asked.operation === 'tasks.create')
             .map((asked) => [asked.id, asked.state.kind])
         : questions.kind,
-    taskNames: tasks.kind === 'done' ? tasks.value.tasks.map((task) => task.name) : tasks.kind,
+    taskNames:
+      tasks.kind === 'done' ? tasks.value.tasks.map((task) => task.name).toSorted() : tasks.kind,
     reminders:
       reminders.kind === 'done'
         ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
@@ -720,7 +721,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
     afterRestart,
   }).toStrictEqual({
     scheduleQuestions: [[held.id, 'answered']],
-    taskNames: [reachable.job.name],
+    taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
     reminders: [
       ['Chimney', 'scheduled'],
       ['Plumber', 'delivered'],
@@ -739,6 +740,69 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
+  });
+});
+
+test('it holds a v1 task to its account on the imported store, and wakes the task that v1 kept open for your message', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+
+  const question = 'How many seed jars are left?';
+
+  const model = await ctx.writeModel(
+    Array.from({ length: 8 }, (): JourneyTurn => (body) => ({
+      blocks: [{ type: 'text', text: body.includes(question) ? 'Nine jars.' : 'Noted.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const journey = await ctx.startInMemory(imported.store, model);
+
+  const you = journey.you;
+
+  const readTask = async (name: string) => {
+    const listed = await you.act('tasks.list', {});
+
+    const task =
+      listed.kind === 'done' ? listed.value.tasks.find((one) => one.name === name) : undefined;
+
+    invariant(task !== undefined, `you see no task ${name}`);
+
+    const read = await you.act('tasks.read', { taskID: task.taskID });
+
+    invariant(read.kind === 'done', `${name} reads: ${read.kind}`);
+
+    return read.value;
+  };
+
+  const held = await readTask(reachable.tasks.held);
+  const resting = await readTask(reachable.tasks.open);
+
+  await you.act('tasks.post', { to: resting.taskID, text: question });
+
+  const request = await waitFor(() => {
+    const found = model.requests.find((body) => body.includes(question));
+
+    expect(found).toBeString();
+
+    return found;
+  });
+
+  await waitFor(async () => {
+    const task = await readTask(reachable.tasks.open);
+
+    expect([task.state, task.report]).toStrictEqual(['waiting', 'Nine jars.']);
+  });
+
+  expect({
+    held: { state: held.state, accounts: held.accounts },
+    resting: { state: resting.state, isOngoing: resting.isOngoing, report: resting.report },
+    hasBrief: request?.includes('Keep the count of the seed jars.') ?? false,
+  }).toStrictEqual({
+    held: { state: 'waiting', accounts: [reachable.tasks.account] },
+    resting: { state: 'waiting', isOngoing: true, report: null },
+    hasBrief: true,
   });
 });
 

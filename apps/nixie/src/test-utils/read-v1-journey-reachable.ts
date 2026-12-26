@@ -33,6 +33,9 @@ const remindersSchema = z.strictObject({
 
 const jobSchema = z.strictObject({ name: z.string(), schedule: z.string() });
 
+// The task that v1 kept open, and the one that it held to its only account.
+const tasksSchema = z.strictObject({ open: z.string(), held: z.string(), account: z.string() });
+
 const reachableSchema = z.strictObject({
   variant: z.literal('with-schedule-declined'),
   messages: messagesSchema,
@@ -41,6 +44,7 @@ const reachableSchema = z.strictObject({
   notes: notesSchema,
   reminders: remindersSchema,
   job: jobSchema,
+  tasks: tasksSchema,
   sentinels: texts.min(1),
 });
 

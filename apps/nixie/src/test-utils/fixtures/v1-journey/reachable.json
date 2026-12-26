@@ -34,6 +34,11 @@
     "name": "Weekly seed check",
     "schedule": "every Saturday at 09:00, Europe/London, catch-up once, from 2026-12-19"
   },
+  "tasks": {
+    "open": "Seed ledger",
+    "held": "Nursery post",
+    "account": "allotment@bothy.example"
+  },
   "sentinels": [
     "SENTINEL-ERASED-GATE-7Q2W",
     "SENTINEL-ERASED-ATTACH-K9V3",
