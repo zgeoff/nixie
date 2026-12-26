@@ -1,12 +1,16 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { countTaskRequests } from './count-task-requests.ts';
-import { readTaskInputs } from './read-task-inputs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test('it starts a one-off now, reports to the conversation and ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') },
@@ -16,7 +20,7 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
   const taskID = await ctx.createTask({ name: 'Compare kettles', brief: 'Compare two kettles.' });
 
   expect({
-    brief: readTaskInputs(ctx, 'Compare kettles'),
+    brief: collectTaskInputs(ctx, 'Compare kettles'),
     heard: ctx.readConversationInput(),
     task: await readTask(ctx, taskID),
   }).toStrictEqual({
@@ -31,7 +35,7 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
 });
 
 test('it gives each firing of a one-off a clean thread, with its brief first', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isSow = ctx.isFor('Sow');
 
@@ -52,7 +56,7 @@ test('it gives each firing of a one-off a clean thread, with its brief first', a
   await ctx.pass(3_600_000);
   await ctx.pass(86_400_000);
 
-  const inputs = readTaskInputs(ctx, 'Sow');
+  const inputs = collectTaskInputs(ctx, 'Sow');
 
   expect({
     requests: countTaskRequests(ctx, 'Sow'),
@@ -76,7 +80,7 @@ test('it gives each firing of a one-off a clean thread, with its brief first', a
 });
 
 test('it keeps the time that comes while a run of a one-off waits for your answer, and gives it a clean thread after', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const isSow = ctx.isFor('Sow');
 
@@ -107,7 +111,7 @@ test('it keeps the time that comes while a run of a one-off waits for your answe
   expect({
     during,
     after: countTaskRequests(ctx, 'Sow'),
-    inputs: readTaskInputs(ctx, 'Sow'),
+    inputs: collectTaskInputs(ctx, 'Sow'),
     task: await readTask(ctx, taskID),
   }).toStrictEqual({
     during: 2,
@@ -122,7 +126,7 @@ test('it keeps the time that comes while a run of a one-off waits for your answe
 });
 
 test('it keeps a run open while its question waits, and goes on with the answer', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
@@ -141,7 +145,7 @@ test('it keeps a run open while its question waits, and goes on with the answer'
 
   expect({
     waiting: waiting.state,
-    told: readTaskInputs(ctx, 'Sow').at(-1),
+    told: collectTaskInputs(ctx, 'Sow').at(-1),
     after: await readTask(ctx, taskID),
   }).toStrictEqual({
     waiting: 'waiting',
@@ -153,7 +157,7 @@ test('it keeps a run open while its question waits, and goes on with the answer'
 });
 
 test("it starts a task without a server's tool that has gone, and says so", async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const garden = { name: 'garden', words: ['dig', 'weed'] };
 
@@ -182,7 +186,7 @@ test("it starts a task without a server's tool that has gone, and says so", asyn
   const back = await readTask(ctx, taskID);
 
   expect({
-    inputs: readTaskInputs(ctx, 'Dig'),
+    inputs: collectTaskInputs(ctx, 'Dig'),
     problem: task.problem,
     back: back.problem,
   }).toStrictEqual({
@@ -198,7 +202,7 @@ test("it starts a task without a server's tool that has gone, and says so", asyn
 });
 
 test('it starts an ongoing task whose tool nixie no longer has, and says so', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.createTask({
     name: 'Peas',
@@ -222,7 +226,7 @@ test('it starts an ongoing task whose tool nixie no longer has, and says so', as
 
   await ctx.pass(3_600_000);
 
-  expect(readTaskInputs(ctx, 'Peas')).toStrictEqual([
+  expect(collectTaskInputs(ctx, 'Peas')).toStrictEqual([
     expect.stringContaining('yard.plant is gone: nixie no longer has it.'),
     expect.stringContaining('Count peas.'),
     expect.stringContaining('This is the first start'),
@@ -231,7 +235,7 @@ test('it starts an ongoing task whose tool nixie no longer has, and says so', as
 });
 
 test('it holds a task that asks the conversation until the answer comes, and shows whom it waits for', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -256,7 +260,7 @@ test('it holds a task that asks the conversation until the answer comes, and sho
 
   expect({
     waiting: { state: waiting.state, waitsFor: waiting.waitsFor, report: waiting.report },
-    heard: readTaskInputs(ctx, 'Sow').at(-1),
+    heard: collectTaskInputs(ctx, 'Sow').at(-1),
     after: { state: after.state, waitsFor: after.waitsFor, report: after.report },
   }).toStrictEqual({
     waiting: {
@@ -275,7 +279,7 @@ test.each([
 ])(
   'it leaves a question open when an ongoing task ends its run %s, until a message',
   async (_title, reply) => {
-    const ctx = await startTaskHost();
+    const ctx = await setupTest();
 
     const keeper = await ctx.createTask({
       name: 'Keeper',
@@ -322,7 +326,7 @@ test.each([
       asker: { state: asker.state, waitsFor: asker.waitsFor },
       asked: { state: asked.state, waitedForBy: asked.waitedForBy },
       requests,
-      heard: readTaskInputs(ctx, 'Sow').slice(1),
+      heard: collectTaskInputs(ctx, 'Sow').slice(1),
       after: { state: after.state, waitsFor: after.waitsFor, report: after.report },
     }).toStrictEqual({
       asker: {
@@ -338,7 +342,7 @@ test.each([
 );
 
 test('it tells a task that asked a one-off once that one is done without a message to it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -365,7 +369,7 @@ test('it tells a task that asked a one-off once that one is done without a messa
 
   const after = await readTask(ctx, sow);
 
-  expect({ heard: readTaskInputs(ctx, 'Sow').slice(1), report: after.report }).toStrictEqual({
+  expect({ heard: collectTaskInputs(ctx, 'Sow').slice(1), report: after.report }).toStrictEqual({
     heard: [
       expect.stringContaining(
         'The task "Count" that you asked finished without answering, so no answer will come.',
@@ -376,7 +380,7 @@ test('it tells a task that asked a one-off once that one is done without a messa
 });
 
 test('it tells a task that asked once the one it asked ends itself, and wakes it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -407,7 +411,7 @@ test('it tells a task that asked once the one it asked ends itself, and wakes it
   const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const after = await readTask(ctx, sow);
 
-  expect({ heard: readTaskInputs(ctx, 'Sow').slice(1), report: after.report }).toStrictEqual({
+  expect({ heard: collectTaskInputs(ctx, 'Sow').slice(1), report: after.report }).toStrictEqual({
     heard: [
       expect.stringContaining(
         'The task "Keeper" that you asked ended itself, so no answer will come.',
@@ -429,7 +433,7 @@ test.each([
     heard: 'A task that you asked was removed, so no answer will come.',
   },
 ])('it tells a task that the one it asked $title, and wakes it', async (row) => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -463,7 +467,7 @@ test.each([
   const after = await readTask(ctx, sow);
 
   expect({
-    heard: readTaskInputs(ctx, 'Sow').at(-1),
+    heard: collectTaskInputs(ctx, 'Sow').at(-1),
     state: after.state,
     report: after.report,
   }).toStrictEqual({
@@ -474,7 +478,7 @@ test.each([
 });
 
 test('it tells a task that asked a repeating one-off once the run that heard it fails', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -513,7 +517,7 @@ test('it tells a task that asked a repeating one-off once the run that heard it 
 
   const after = await readTask(ctx, sow);
 
-  expect({ heard: readTaskInputs(ctx, 'Sow').at(-1), state: after.state }).toStrictEqual({
+  expect({ heard: collectTaskInputs(ctx, 'Sow').at(-1), state: after.state }).toStrictEqual({
     heard: expect.stringContaining(
       'The task "Count" that you asked failed, so no answer will come. Go on without it.',
     ),
@@ -522,7 +526,7 @@ test('it tells a task that asked a repeating one-off once the run that heard it 
 });
 
 test('it tells a task that asked an ongoing one whose run fails', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -552,7 +556,7 @@ test('it tells a task that asked an ongoing one whose run fails', async () => {
   const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const after = await readTask(ctx, sow);
 
-  expect({ heard: readTaskInputs(ctx, 'Sow').at(-1), report: after.report }).toStrictEqual({
+  expect({ heard: collectTaskInputs(ctx, 'Sow').at(-1), report: after.report }).toStrictEqual({
     heard: expect.stringContaining(
       'The task "Keeper" that you asked failed, so no answer will come.',
     ),
@@ -561,7 +565,7 @@ test('it tells a task that asked an ongoing one whose run fails', async () => {
 });
 
 test('it tells a task that asked once its question was forgotten before the asked run read it', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const gate = Promise.withResolvers<void>();
 
@@ -614,7 +618,7 @@ test('it tells a task that asked once its question was forgotten before the aske
 
   const after = await readTask(ctx, sow);
 
-  expect({ heard: readTaskInputs(ctx, 'Sow').at(-1), report: after.report }).toStrictEqual({
+  expect({ heard: collectTaskInputs(ctx, 'Sow').at(-1), report: after.report }).toStrictEqual({
     heard: expect.stringContaining(
       'The task "Keeper" that you asked finished without answering, so no answer will come.',
     ),
@@ -623,7 +627,7 @@ test('it tells a task that asked once its question was forgotten before the aske
 });
 
 test('it starts a task for a letter it names, and lets a one-off wait for the next one partway', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Tiles',
@@ -667,7 +671,7 @@ test('it starts a task for a letter it names, and lets a one-off wait for the ne
       waitsFor: waiting.waitsFor,
       words: waiting.startsWhen,
     },
-    heard: readTaskInputs(ctx, 'Tiles').at(-1),
+    heard: collectTaskInputs(ctx, 'Tiles').at(-1),
     threads: await ctx.listTaskThreadIDs(),
   }).toStrictEqual({
     blue: 0,
@@ -687,7 +691,7 @@ test('it starts a task for a letter it names, and lets a one-off wait for the ne
 });
 
 test('it tells the task that started a one-off once the wait of the one-off lapses', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -734,7 +738,7 @@ test('it tells the task that started a one-off once the wait of the one-off laps
   expect({
     before,
     after: countTaskRequests(ctx, 'Garden'),
-    heard: readTaskInputs(ctx, 'Garden').at(-1),
+    heard: collectTaskInputs(ctx, 'Garden').at(-1),
   }).toStrictEqual({
     before: 2,
     after: 3,
@@ -743,7 +747,7 @@ test('it tells the task that started a one-off once the wait of the one-off laps
 });
 
 test('it stops the wait with no end of a one-off you write to, tells it so, and ends it with its answer', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -764,7 +768,7 @@ test('it stops the wait with no end of a one-off you write to, tells it so, and 
 
   const after = await readTask(ctx, taskID);
 
-  const read = readTaskInputs(ctx, 'Tiles').join('\n');
+  const read = collectTaskInputs(ctx, 'Tiles').join('\n');
 
   expect({
     waiting: waiting.state,
@@ -783,7 +787,7 @@ test('it stops the wait with no end of a one-off you write to, tells it so, and 
 });
 
 test('it leaves a one-off waiting after your message for a time and for a letter until a time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -810,7 +814,7 @@ test('it leaves a one-off waiting after your message for a time and for a letter
   const task = await readTask(ctx, taskID);
   const waits = await ctx.act('threads.list-waits', {});
 
-  const wasTold = readTaskInputs(ctx, 'Tiles').some((text) => text.includes('nixie stopped'));
+  const wasTold = collectTaskInputs(ctx, 'Tiles').some((text) => text.includes('nixie stopped'));
 
   expect({ state: task.state, waits, wasTold }).toStrictEqual({
     state: 'waiting',
@@ -823,7 +827,7 @@ test('it leaves a one-off waiting after your message for a time and for a letter
 });
 
 test('it gives a message to a one-off between its starts to the next start, after its brief', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Sown green.', when: ctx.isFor('Sow') },
@@ -841,11 +845,11 @@ test('it gives a message to a one-off between its starts to the next start, afte
 
   await ctx.pass(3_600_000);
 
-  const first = readTaskInputs(ctx, 'Sow');
+  const first = collectTaskInputs(ctx, 'Sow');
 
   await ctx.pass(86_400_000);
 
-  const second = readTaskInputs(ctx, 'Sow');
+  const second = collectTaskInputs(ctx, 'Sow');
 
   expect({ sent, first, second }).toStrictEqual({
     sent: {
@@ -869,7 +873,7 @@ test('it gives a message to a one-off between its starts to the next start, afte
 });
 
 test('it changes a task in place: a new brief as a message, and a new time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -895,7 +899,7 @@ test('it changes a task in place: a new brief as a message, and a new time', asy
 
   const read = await ctx.act('tasks.read', { taskID });
 
-  expect({ changed, early, inputs: readTaskInputs(ctx, 'Peas'), read }).toStrictEqual({
+  expect({ changed, early, inputs: collectTaskInputs(ctx, 'Peas'), read }).toStrictEqual({
     changed: { kind: 'changed', firstAtMs: ctx.startMs + 7_200_000, rules: null },
     early: 0,
     inputs: [
@@ -915,7 +919,7 @@ test('it changes a task in place: a new brief as a message, and a new time', asy
 });
 
 test('it gives a one-off that works its old brief to the end, and its next start the new one', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -938,11 +942,11 @@ test('it gives a one-off that works its old brief to the end, and its next start
 
   await ctx.settle();
 
-  const [first] = readTaskInputs(ctx, 'Sow');
+  const [first] = collectTaskInputs(ctx, 'Sow');
 
   await ctx.pass(86_400_000);
 
-  const [second] = readTaskInputs(ctx, 'Sow');
+  const [second] = collectTaskInputs(ctx, 'Sow');
 
   expect({ first, second }).toStrictEqual({
     first: expect.stringContaining('Sow peas.'),
@@ -951,7 +955,7 @@ test('it gives a one-off that works its old brief to the end, and its next start
 });
 
 test('it hands the next letter that would start a one-off to the run that waits for another', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isTiles = ctx.isFor('Tiles');
 
@@ -977,7 +981,7 @@ test('it hands the next letter that would start a one-off to the run that waits 
   await ctx.takeInLetter('red', 'wren');
 
   expect({
-    heard: readTaskInputs(ctx, 'Tiles').at(-1),
+    heard: collectTaskInputs(ctx, 'Tiles').at(-1),
     requests: countTaskRequests(ctx, 'Tiles'),
     threads: await ctx.listTaskThreadIDs(),
   }).toStrictEqual({
@@ -988,7 +992,7 @@ test('it hands the next letter that would start a one-off to the run that waits 
 });
 
 test('it wakes the asker once for an answer that the asked run sends in its last turn', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1034,7 +1038,7 @@ test('it wakes the asker once for an answer that the asked run sends in its last
   expect({
     state: after.state,
     requests: countTaskRequests(ctx, 'Sow'),
-    heard: readTaskInputs(ctx, 'Sow').slice(1),
+    heard: collectTaskInputs(ctx, 'Sow').slice(1),
   }).toStrictEqual({
     state: 'done',
     requests: 3,
@@ -1043,7 +1047,7 @@ test('it wakes the asker once for an answer that the asked run sends in its last
 });
 
 test('it brings the report of a task to the task that started it, which goes on from there', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1073,7 +1077,7 @@ test('it brings the report of a task to the task that started it, which goes on 
   expect({
     sow,
     garden: await readTask(ctx, garden),
-    gardenHeard: readTaskInputs(ctx, 'Garden').at(-1),
+    gardenHeard: collectTaskInputs(ctx, 'Garden').at(-1),
     isTold: ctx.readConversationInput()?.includes('Sown in two rows.'),
   }).toStrictEqual({
     sow: expect.objectContaining({
@@ -1090,7 +1094,7 @@ test('it brings the report of a task to the task that started it, which goes on 
 });
 
 test('it ends a one-off with its own work though a task that it started still works, and lets it wait for that one by asking', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sowGate = Promise.withResolvers<void>();
   const askGate = Promise.withResolvers<void>();
@@ -1157,7 +1161,7 @@ test('it ends a one-off with its own work though a task that it started still wo
 
   const after = await readTask(ctx, garden);
 
-  expect({ during, alone, after, heard: readTaskInputs(ctx, 'Garden').at(-1) }).toStrictEqual({
+  expect({ during, alone, after, heard: collectTaskInputs(ctx, 'Garden').at(-1) }).toStrictEqual({
     during: expect.objectContaining({
       state: 'waiting',
       waitsFor: [{ kind: 'answer', what: 'Sow', sinceMs: ctx.startMs }],
@@ -1180,7 +1184,7 @@ test.each([
     heard: 'The task "Sow", which you started, finished and said nothing.',
   },
 ] as const)('it tells the task that started another once that one $title', async (row) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1204,7 +1208,7 @@ test.each([
 
   expect({
     garden: await readTask(ctx, garden),
-    heard: readTaskInputs(ctx, 'Garden').at(-1),
+    heard: collectTaskInputs(ctx, 'Garden').at(-1),
   }).toStrictEqual({
     garden: expect.objectContaining({ state: 'waiting', report: 'The garden is done.' }),
     heard: expect.stringContaining(row.heard),
@@ -1215,7 +1219,7 @@ test.each([
   { title: 'stop', operation: 'tasks.stop', heard: 'stopped' },
   { title: 'forget', operation: 'tasks.forget', heard: 'removed' },
 ])('it tells the task that started another once you $title that one', async (row) => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     {
@@ -1247,7 +1251,7 @@ test.each([
 
   expect({
     garden: await readTask(ctx, garden),
-    heard: readTaskInputs(ctx, 'Garden').at(-1),
+    heard: collectTaskInputs(ctx, 'Garden').at(-1),
   }).toStrictEqual({
     garden: expect.objectContaining({ state: 'waiting', report: 'The garden is done.' }),
     heard: expect.stringContaining(row.heard),
@@ -1255,7 +1259,7 @@ test.each([
 });
 
 test('it tells the task that started others how each ended though their reports stay with them, and wakes it for none', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1303,7 +1307,7 @@ test('it tells the task that started others how each ended though their reports 
 
   await ctx.act('tasks.post', { to: garden, text: 'How is it going?' });
 
-  const heard = readTaskInputs(ctx, 'Garden').join('\n');
+  const heard = collectTaskInputs(ctx, 'Garden').join('\n');
 
   expect({
     unwoken,
@@ -1325,7 +1329,7 @@ test('it tells the task that started others how each ended though their reports 
 });
 
 test('it gives a task the brief of its starter as words of that task, and your own brief as yours', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1354,13 +1358,13 @@ test('it gives a task the brief of its starter as words of that task, and your o
 
   await ctx.act('tasks.post', { to: sow, text: 'Start.' });
 
-  const [first] = readTaskInputs(ctx, 'Sow');
+  const [first] = collectTaskInputs(ctx, 'Sow');
 
   await ctx.act('tasks.change', { taskID: sow, brief: 'Sow beans.' });
   await ctx.act('tasks.post', { to: sow, text: 'Go on.' });
 
-  const changed = readTaskInputs(ctx, 'Sow').at(-2);
-  const [own] = readTaskInputs(ctx, 'Garden');
+  const changed = collectTaskInputs(ctx, 'Sow').at(-2);
+  const [own] = collectTaskInputs(ctx, 'Garden');
 
   expect({ first, changed, own }).toStrictEqual({
     first: expect.stringMatching(
@@ -1377,7 +1381,7 @@ test('it gives a task the brief of its starter as words of that task, and your o
 });
 
 test('it tells a task that whoever it asked has ended in the element of the messages of tasks', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -1402,13 +1406,13 @@ test('it tells a task that whoever it asked has ended in the element of the mess
 
   await ctx.createTask({ name: 'Asker', brief: 'Ask.' });
 
-  expect(readTaskInputs(ctx, 'Asker').at(-1)).toMatch(
+  expect(collectTaskInputs(ctx, 'Asker').at(-1)).toMatch(
     /^<system-message type="task-messages"[^>]*>\nThe task "Keeper" that you asked/u,
   );
 });
 
 test('it keeps the brief of a task that another one started once the starter is forgotten', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1434,11 +1438,11 @@ test('it keeps the brief of a task that another one started once the starter is 
 
   await ctx.act('tasks.post', { to: sow?.taskID, text: 'Start.' });
 
-  expect(readTaskInputs(ctx, 'Sow').join('\n')).toContain('Sow peas.');
+  expect(collectTaskInputs(ctx, 'Sow').join('\n')).toContain('Sow peas.');
 });
 
 test('it answers a question that a task put to the one that started it with the next message of that one', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1494,7 +1498,7 @@ test('it answers a question that a task put to the one that started it with the 
   await ctx.settle();
 
   expect({
-    sowHeard: readTaskInputs(ctx, 'Sow').at(-1),
+    sowHeard: collectTaskInputs(ctx, 'Sow').at(-1),
     sow: await readTask(ctx, sow),
     garden: await readTask(ctx, garden),
   }).toStrictEqual({
@@ -1505,7 +1509,7 @@ test('it answers a question that a task put to the one that started it with the 
 });
 
 test('it keeps the news of a task for the next start of the one that started it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1547,7 +1551,7 @@ test('it keeps the news of a task for the next start of the one that started it'
   expect({
     between,
     after: countTaskRequests(ctx, 'Garden'),
-    heard: readTaskInputs(ctx, 'Garden').join(' '),
+    heard: collectTaskInputs(ctx, 'Garden').join(' '),
     garden: await readTask(ctx, garden),
   }).toStrictEqual({
     between: 2,
@@ -1558,7 +1562,7 @@ test('it keeps the news of a task for the next start of the one that started it'
 });
 
 test('it says nothing more of a question that you closed with a message, once the task it went to ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
   const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
 
   const keeper = await ctx.createTask({
@@ -1592,7 +1596,7 @@ test('it says nothing more of a question that you closed with a message, once th
   expect({
     waitsFor: before.waitsFor,
     requests: countTaskRequests(ctx, 'Sow'),
-    heard: readTaskInputs(ctx, 'Sow').at(-1),
+    heard: collectTaskInputs(ctx, 'Sow').at(-1),
   }).toStrictEqual({
     waitsFor: [],
     requests: 3,
@@ -1601,7 +1605,7 @@ test('it says nothing more of a question that you closed with a message, once th
 });
 
 test('it lets the turn of a task that you pause end, and reads what comes next only once you resume it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1643,7 +1647,7 @@ test('it lets the turn of a task that you pause end, and reads what comes next o
   expect({
     paused: { state: paused.state, report: paused.report, requests: during },
     after: { state: after.state, report: after.report, requests: countTaskRequests(ctx, 'Sow') },
-    heard: readTaskInputs(ctx, 'Sow').at(-1),
+    heard: collectTaskInputs(ctx, 'Sow').at(-1),
   }).toStrictEqual({
     paused: { state: 'paused', report: 'Sown green ones.', requests: 2 },
     after: { state: 'waiting', report: 'Sown blue ones.', requests: 3 },
@@ -1652,7 +1656,7 @@ test('it lets the turn of a task that you pause end, and reads what comes next o
 });
 
 test('it tells a start when the run before it opened, though that one ended later', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1680,11 +1684,11 @@ test('it tells a start when the run before it opened, though that one ended late
 
   await ctx.settle();
 
-  const first = readTaskInputs(ctx, 'Sow');
+  const first = collectTaskInputs(ctx, 'Sow');
 
   await ctx.pass(86_340_000);
 
-  const next = readTaskInputs(ctx, 'Sow');
+  const next = collectTaskInputs(ctx, 'Sow');
 
   expect({ first, next }).toStrictEqual({
     first: expect.arrayContaining([
@@ -1697,7 +1701,7 @@ test('it tells a start when the run before it opened, though that one ended late
 });
 
 test('it tells the first start when the task was made, though you changed the task since', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1712,7 +1716,7 @@ test('it tells the first start when the task was made, though you changed the ta
   await ctx.act('tasks.change', { taskID, brief: 'Sow beans.' });
   await ctx.pass(1_800_000);
 
-  expect(readTaskInputs(ctx, 'Sow')).toStrictEqual([
+  expect(collectTaskInputs(ctx, 'Sow')).toStrictEqual([
     expect.stringContaining('Sow beans.'),
     expect.stringContaining('the task was made at 2027-03-02T18:00:00+00:00'),
     expect.any(String),
@@ -1720,7 +1724,7 @@ test('it tells the first start when the task was made, though you changed the ta
 });
 
 test('it counts no time that a pause skipped as the start before this one', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1742,7 +1746,7 @@ test('it counts no time that a pause skipped as the start before this one', asyn
   await ctx.act('kernel.resume', { only });
   await ctx.pass(86_400_000);
 
-  expect(readTaskInputs(ctx, 'Sow')).toStrictEqual([
+  expect(collectTaskInputs(ctx, 'Sow')).toStrictEqual([
     expect.stringContaining('Sow peas.'),
     expect.stringContaining('The start before this one was at 2027-03-02T19:00:00+00:00'),
     expect.stringContaining('2027-03-04T19:00:00+00:00'),

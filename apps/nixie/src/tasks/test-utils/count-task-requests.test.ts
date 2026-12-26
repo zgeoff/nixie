@@ -1,13 +1,17 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { countTaskRequests } from './count-task-requests.ts';
-import { readTaskInputs } from './read-task-inputs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 import type { TaskHost } from './types.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', actions: [] };
   const gate = Promise.withResolvers<void>();
@@ -47,7 +51,7 @@ test('it hands the time of a one-off that still works to the run it has, and ope
 });
 
 test('it ends itself after its turn, keeps the result of that call, and starts no more', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -85,7 +89,7 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
 });
 
 test('it starts an ongoing task at its next time after you forgot the message that had woken it while its model was gone', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.taskModels.push({ name: 'Quick', about: 'short work' });
 
@@ -132,7 +136,7 @@ test('it starts an ongoing task at its next time after you forgot the message th
 });
 
 test('it skips the time of a task you paused, and starts at the next one once you resume it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -167,7 +171,7 @@ test('it skips the time of a task you paused, and starts at the next one once yo
 });
 
 test('it keeps the time that came in a pause of all nixie, and starts once that ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] });
   await ctx.act('kernel.pause', {});
@@ -187,7 +191,7 @@ test('it keeps the time that came in a pause of all nixie, and starts once that 
 });
 
 test('it asks nothing more in one run for a call you declined in it', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const call = { name: 'yard_plant', input: { seed: 'peas' } };
 
@@ -211,7 +215,7 @@ test('it asks nothing more in one run for a call you declined in it', async () =
 });
 
 test('it finishes a task that meets three passing errors with answers in between', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const when = ctx.isFor('Count beds');
   const busy = { fail: { error: 'overloaded', detail: 'the queue is long' }, when } as const;
@@ -247,7 +251,7 @@ test('it finishes a task that meets three passing errors with answers in between
 });
 
 test('it runs a fourth task once you stop two of three whose model requests hang', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -290,7 +294,7 @@ test.each([
 ])(
   'it tells a task that $cause woke how many messages came past the wake limit, and that a reply wakes their sender',
   async (row) => {
-    const ctx = await startTaskHost({ wakeLimit: 1 });
+    const ctx = await setupTest({ wakeLimit: 1 });
 
     const isPeas = ctx.isFor('Peas');
 
@@ -332,7 +336,7 @@ test.each([
     await row.wake(ctx, taskID);
 
     // A start on the clock says when it is, which a message from you doesn't.
-    const inputs: unknown = readTaskInputs(ctx, 'Peas')
+    const inputs: unknown = collectTaskInputs(ctx, 'Peas')
       .filter((input) => !input.includes('This start is at'))
       .slice(-3);
 
@@ -350,7 +354,7 @@ test.each([
 );
 
 test('it keeps an interrupted task waiting, and goes on with your next message', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -391,7 +395,7 @@ test('it keeps an interrupted task waiting, and goes on with your next message',
 });
 
 test('it goes on with an interrupted task when its next time comes', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -421,7 +425,7 @@ test('it goes on with an interrupted task when its next time comes', async () =>
 });
 
 test('it ends a one-off whose only time came while you had it paused, and tells you once, across a restart', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -455,7 +459,7 @@ test('it ends a one-off whose only time came while you had it paused, and tells 
 });
 
 test('it erases what the model read of each ended run of a one-off, and keeps its report', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isSow = ctx.isFor('Sow');
 
@@ -504,7 +508,7 @@ test('it erases what the model read of each ended run of a one-off, and keeps it
 });
 
 test('it stops two tasks that wake each other through questions that fail at the limit on wakes, and says so', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 3 });
+  const ctx = await setupTest({ wakeLimit: 3 });
 
   const ongoing = { ongoing: true, actions: [] };
 
@@ -564,7 +568,7 @@ test('it stops two tasks that wake each other through questions that fail at the
 });
 
 test('it counts a stop by another task towards the limit on wakes, so the news of it wakes no asker past that', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const ongoing = { ongoing: true, actions: [] };
 
@@ -626,7 +630,7 @@ test('it counts a stop by another task towards the limit on wakes, so the news o
 });
 
 test('it goes on in the run when one of its waits fires, and ends once the other lapses', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -674,7 +678,7 @@ test('it goes on in the run when one of its waits fires, and ends once the other
 });
 
 test('it wakes a one-off for a second reply while it waits for another', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -705,7 +709,7 @@ test('it wakes a one-off for a second reply while it waits for another', async (
 });
 
 test('it keeps a one-off open for a wait it set itself, after a letter came for it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -732,7 +736,7 @@ test('it keeps a one-off open for a wait it set itself, after a letter came for 
 });
 
 test('it leaves the wait with no end of a one-off standing after a message from the assistant', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -756,7 +760,7 @@ test('it leaves the wait with no end of a one-off standing after a message from 
 });
 
 test('it leaves the wait with no end of a one-off standing after a message from another task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -789,7 +793,7 @@ test('it leaves the wait with no end of a one-off standing after a message from 
 });
 
 test('it goes on waiting for the reply to a letter still on its way when you write to the one-off', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -815,7 +819,7 @@ test('it goes on waiting for the reply to a letter still on its way when you wri
 });
 
 test('it holds a task to the accounts it was given, whatever comes to another', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.accounts.push(
     { type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 },
@@ -856,7 +860,7 @@ test('it holds a task to the accounts it was given, whatever comes to another', 
 });
 
 test('it follows the wake limit that you change while nixie runs from the next message', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -908,7 +912,7 @@ test.each([
   { title: 'a one-off', ongoing: false },
   { title: 'an ongoing task', ongoing: true },
 ])('it lets $title go on at once with a new model once its own is gone', async (row) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.taskModels.push({ name: 'Quick', about: 'short work' }, { name: 'Plain', about: 'any work' });
 
@@ -941,7 +945,7 @@ test.each([
 });
 
 test('it lets a task go on when the one that started it is stopped, and brings its report to nobody', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -984,7 +988,7 @@ test('it lets a task go on when the one that started it is stopped, and brings i
 });
 
 test('it starts no work when you resume a resting task that nothing came to', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1014,7 +1018,7 @@ test('it starts no work when you resume a resting task that nothing came to', as
 });
 
 test('it goes on as if nothing happened when you resume a task before its turn ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1053,7 +1057,7 @@ test('it goes on as if nothing happened when you resume a task before its turn e
 });
 
 test('it changes nothing when you interrupt a task that rests or one that you paused', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1084,7 +1088,7 @@ test('it changes nothing when you interrupt a task that rests or one that you pa
 });
 
 test('it drops the time that a task set itself to wait for once you stop the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const when = { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } };
 
@@ -1118,7 +1122,7 @@ test('it drops the time that a task set itself to wait for once you stop the tas
 });
 
 test('it starts the one task that you resume in a pause of all nixie at its time, and no other', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const daily = { brief: 'Do it.', when: ctx.daily, actions: [] };
 
@@ -1141,7 +1145,7 @@ test('it starts the one task that you resume in a pause of all nixie at its time
 });
 
 test('it holds a task that names no accounts to those of that moment, and starts it for none that comes later', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.accounts.push(
     { type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 },
@@ -1183,7 +1187,7 @@ test('it holds a task that names no accounts to those of that moment, and starts
 });
 
 test('it gives a task no account that you connect while the card for the task is open', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 });
 
@@ -1215,7 +1219,7 @@ test('it gives a task no account that you connect while the card for the task is
 });
 
 test('it gives a task no other account once the only one it has is gone', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.accounts.push(
     { type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 },

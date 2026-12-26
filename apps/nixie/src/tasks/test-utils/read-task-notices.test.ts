@@ -1,11 +1,15 @@
 import { expect, test } from 'bun:test';
-import { readTaskInputs } from './read-task-inputs.ts';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { readTaskNotices } from './read-task-notices.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test('it puts back the places that a change took from a task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -33,7 +37,7 @@ test('it puts back the places that a change took from a task', async () => {
 });
 
 test('it tells you what the assistant changed about a task on a trigger, and puts the old schedule back', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.haveAssistantCall('tasks_create', {
     name: 'Peas',
@@ -86,7 +90,7 @@ test('it tells you what the assistant changed about a task on a trigger, and put
 });
 
 test('it undoes a new schedule by stopping the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.haveAssistantCall('tasks_create', {
     name: 'Sow',
@@ -109,7 +113,7 @@ test('it undoes a new schedule by stopping the task', async () => {
 });
 
 test('it ends a one-off that has done its work when an undo takes away the times it was given meanwhile', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -149,7 +153,7 @@ test('it ends a one-off that has done its work when an undo takes away the times
 });
 
 test('it brings back an ongoing task that the assistant stopped, on a new thread, at its next time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -180,7 +184,7 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
   const threads = await ctx.listTaskThreadIDs();
 
   // What it learned went with the old thread, so the new one opens with the brief alone.
-  const [brief, ...rest] = readTaskInputs(ctx, 'Peas');
+  const [brief, ...rest] = collectTaskInputs(ctx, 'Peas');
 
   expect({
     kind: notice?.kind,
@@ -200,7 +204,7 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
 });
 
 test('it refuses to bring a stopped task back while another has its name', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
@@ -217,7 +221,7 @@ test('it refuses to bring a stopped task back while another has its name', async
 });
 
 test('it changes and brings back an ongoing task whose only start time has come', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.haveAssistantCall('tasks_create', {
     name: 'Peas',
@@ -253,7 +257,7 @@ test('it changes and brings back an ongoing task whose only start time has come'
 });
 
 test('it undoes a change of an ongoing task whose earlier start time has passed', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -278,7 +282,7 @@ test('it undoes a change of an ongoing task whose earlier start time has passed'
 });
 
 test('it gives a task the brief of its starter as words of that task again once you undo a new one', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -316,7 +320,7 @@ test('it gives a task the brief of its starter as words of that task again once 
 
   await ctx.act('tasks.post', { to: sow, text: 'Start.' });
 
-  expect(readTaskInputs(ctx, 'Sow').join('\n')).toMatch(
+  expect(collectTaskInputs(ctx, 'Sow').join('\n')).toMatch(
     new RegExp(
       `<system-message type="task-messages"[^>]*>\\nYour brief changed back to the one from the task ${gardenID}, which started you:\\n\\nSow peas\\.`,
       'u',
@@ -325,7 +329,7 @@ test('it gives a task the brief of its starter as words of that task again once 
 });
 
 test('it asks about a task again once you take back its stop', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -368,7 +372,7 @@ test('it asks about a task again once you take back its stop', async () => {
 });
 
 test('it still tells you of a change whose words are damaged, and says that it cannot read them', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.haveAssistantCall('tasks_create', {
     name: 'Sow',
@@ -393,7 +397,7 @@ test('it still tells you of a change whose words are damaged, and says that it c
 });
 
 test('it names the task that the assistant stopped in what it tells you, with nothing that starts it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',

@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test.each<{ ruling: string; uses: boolean; asked: string[] }>([
   { ruling: 'deny', uses: false, asked: [] },
   { ruling: 'ask', uses: false, asked: ['tasks.create'] },
@@ -11,7 +15,7 @@ test.each<{ ruling: string; uses: boolean; asked: string[] }>([
 ])(
   'it holds a repeat that gives a task another trigger to a rule that says $ruling, which names the task: $uses',
   async (row) => {
-    const ctx = await startTaskHost({ isRuled: true });
+    const ctx = await setupTest({ isRuled: true });
 
     await ctx.act('rules.change', {
       kind: 'write',
@@ -71,7 +75,7 @@ test.each<{ ruling: string; uses: boolean; asked: string[] }>([
 );
 
 test('it leaves the question of a task that ends itself open, and tells the conversation what your yes did', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     {
@@ -114,7 +118,7 @@ test('it leaves the question of a task that ends itself open, and tells the conv
 });
 
 test('it shows a task as paused by nixie in a pause of all nixie, until you resume that task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -146,7 +150,7 @@ test('it shows a task as paused by nixie in a pause of all nixie, until you resu
 });
 
 test('it tells the conversation the last error of a task that failed', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -168,7 +172,7 @@ test('it tells the conversation the last error of a task that failed', async () 
 });
 
 test('it leaves the open questions of a run that failed for you to answer', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
@@ -190,7 +194,7 @@ test('it leaves the open questions of a run that failed for you to answer', asyn
 });
 
 test('it brings the conversation a picture that came after the run ended, which the user and the conversation can open', async () => {
-  const ctx = await startTaskHost({ asks: ['shed.order'] });
+  const ctx = await setupTest({ asks: ['shed.order'] });
 
   ctx.columns.set('conversation', ['shed.look']);
 
@@ -262,7 +266,7 @@ test('it brings the conversation a picture that came after the run ended, which 
 });
 
 test('it gives the card of a task that another one started a cause of its own task alone', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -304,7 +308,7 @@ test('it gives the card of a task that another one started a cause of its own ta
 });
 
 test('it takes your yes for a task that another one started while the starter is paused, and shows the card as nothing the starter waits for', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const gate = Promise.withResolvers<void>();
 
@@ -356,7 +360,7 @@ test('it takes your yes for a task that another one started while the starter is
 });
 
 test('it tells the conversation when the task can no longer start on its own', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -382,7 +386,7 @@ test('it tells the conversation when the task can no longer start on its own', a
 });
 
 test('it starts again once the conversation sets a broken wait again, with the same name and brief', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', actions: [] };
   const may = ctx.columns.get('tasks') ?? [];
@@ -423,7 +427,7 @@ test('it starts again once the conversation sets a broken wait again, with the s
 });
 
 test('it shows an interrupted task at work again as soon as it reads your next message', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -449,7 +453,7 @@ test('it shows an interrupted task at work again as soon as it reads your next m
 });
 
 test('it tells you once that an ongoing task missed its only start while you had it paused, across a restart', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -487,7 +491,7 @@ test('it tells you once that an ongoing task missed its only start while you had
 });
 
 test('it starts an ongoing task that missed its only start with a message, which clears the problem', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -520,7 +524,7 @@ test('it starts an ongoing task that missed its only start with a message, which
 });
 
 test('it keeps the problem of a missed start through a message that wakes nothing', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -544,7 +548,7 @@ test('it keeps the problem of a missed start through a message that wakes nothin
 });
 
 test('it drops the problem of a missed start for a new time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] };
 
@@ -569,7 +573,7 @@ test('it drops the problem of a missed start for a new time', async () => {
 });
 
 test('it says nothing of a missed start when a message that starts the task already waits', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -592,7 +596,7 @@ test('it says nothing of a missed start when a message that starts the task alre
 });
 
 test('it drops the problem of a missed start once you stop the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -622,7 +626,7 @@ test.each([
 ])(
   'it leaves no event with the name or the brief of %s you forgot while it worked',
   async (_case, kind) => {
-    const ctx = await startTaskHost();
+    const ctx = await setupTest();
 
     const gate = Promise.withResolvers<void>();
 
@@ -658,7 +662,7 @@ test.each([
 );
 
 test('it erases what the model read of an ongoing task only once the task ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Two seedlings.', when: ctx.isFor('Peas') },
@@ -693,7 +697,7 @@ test('it erases what the model read of an ongoing task only once the task ends',
 });
 
 test('it lets one task ask another, and shows each who waits', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -750,7 +754,7 @@ test('it lets one task ask another, and shows each who waits', async () => {
 });
 
 test('it leaves a question open for the next run of an ongoing task when this one never read it', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const gate = Promise.withResolvers<void>();
 
@@ -811,7 +815,7 @@ test('it leaves a question open for the next run of an ongoing task when this on
 });
 
 test('it refuses a question that wakes nobody, and one to a task between its starts', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const count = await ctx.createTask({
     name: 'Count',
@@ -854,7 +858,7 @@ test('it refuses a question that wakes nobody, and one to a task between its sta
 });
 
 test('it says that an answer did not wake the task past the limit on wakes, until you write to it', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -907,7 +911,7 @@ test('it says that an answer did not wake the task past the limit on wakes, unti
 });
 
 test('it ends a one-off only once both of its waits are over, as soon as you stop the last', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -962,7 +966,7 @@ test('it ends a one-off only once both of its waits are over, as soon as you sto
 });
 
 test('it holds the end of a one-off whose wait lapsed until you resume the task, across a restart', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1004,7 +1008,7 @@ test('it holds the end of a one-off whose wait lapsed until you resume the task,
 });
 
 test('it leaves a one-off open whose wait lapsed while an answer that it has not read came past the limit on wakes', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Tiles',
@@ -1050,7 +1054,7 @@ test('it leaves a one-off open whose wait lapsed while an answer that it has not
 });
 
 test('it keeps a one-off that wrote three letters open until each was answered or ran out', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -1097,7 +1101,7 @@ test('it keeps a one-off that wrote three letters open until each was answered o
 });
 
 test('it waits again once a one-off answers the reply, and ends with the next one', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -1136,7 +1140,7 @@ test('it waits again once a one-off answers the reply, and ends with the next on
 });
 
 test('it refuses a wait partway for a trigger that the tools of the task do not name, and names those it has', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1167,7 +1171,7 @@ test('it refuses a wait partway for a trigger that the tools of the task do not 
 });
 
 test('it ends the run of an ongoing task that set itself a wait with no end, and starts it at its next time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -1211,7 +1215,7 @@ test.each([
   { report: 'next-turn', requests: 0, given: 1 },
   { report: 'none', requests: 0, given: 0 },
 ])('it gives the conversation a report that says $report', async (row) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Sown.', when: ctx.isFor('Sow') },
@@ -1240,7 +1244,7 @@ test.each([
 });
 
 test('it starts a task while the wake limit that you set cannot be read, and says so until you set it again', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 9 });
+  const ctx = await setupTest({ wakeLimit: 9 });
 
   await ctx.damageClear('tasks.settings-changed');
   await ctx.sleep(1000);
@@ -1267,7 +1271,7 @@ test('it starts a task while the wake limit that you set cannot be read, and say
 });
 
 test('it gives a one-off that waits for a model that is gone the new one at once', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.taskModels.push({ name: 'Quick', about: 'short work' }, { name: 'Plain', about: 'any work' });
 
@@ -1320,7 +1324,7 @@ test('it gives a one-off that waits for a model that is gone the new one at once
 });
 
 test('it gives a one-off whose model goes the one that its task was changed to before', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1365,7 +1369,7 @@ test('it gives a one-off whose model goes the one that its task was changed to b
 });
 
 test("it shows the trigger's description for times whose words would leave out a start date", async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const repeat = { frequency: 'daily', at: ['09:00'], starts: '2027-04-05' };
 
@@ -1395,7 +1399,7 @@ test("it shows the trigger's description for times whose words would leave out a
 });
 
 test('it starts a task while its card is open and asks about each action, and your yes counts from the next one in that run', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const plant = { name: 'yard_plant', input: { seed: 'peas' } };
 
@@ -1448,7 +1452,7 @@ test('it starts a task while its card is open and asks about each action, and yo
 });
 
 test('it starts a task that you said no to, and asks you about each use of a tool', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1476,7 +1480,7 @@ test('it starts a task that you said no to, and asks you about each use of a too
 });
 
 test('it shows nobody waiting on a task once the task that asked it is stopped', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -1512,7 +1516,7 @@ test('it shows nobody waiting on a task once the task that asked it is stopped',
 });
 
 test('it refuses the ID of a run that still works or that nobody had, and a cursor it never gave', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 

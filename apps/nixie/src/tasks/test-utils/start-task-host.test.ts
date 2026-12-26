@@ -4,8 +4,12 @@ import { z } from 'zod';
 import { startTaskHost } from './start-task-host.ts';
 import type { TaskHost } from './types.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test('it names the thread of the task that a report in the conversation came from', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') },
@@ -28,7 +32,7 @@ test('it names the thread of the task that a report in the conversation came fro
 });
 
 test("it names a task's thread on what nixie itself says of the task", async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { fail: { error: 'invalid_request', detail: 'the shed is locked' }, when: ctx.isFor('Sow') },
@@ -52,7 +56,7 @@ test("it names a task's thread on what nixie itself says of the task", async () 
 });
 
 test('it returns the same task for the same name and brief, and refuses the name with another brief until it ends', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
@@ -75,7 +79,7 @@ test('it returns the same task for the same name and brief, and refuses the name
 });
 
 test('it names each part of a repeat that it did not change, and sets the time all the same', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.' };
 
@@ -104,7 +108,7 @@ test('it names each part of a repeat that it did not change, and sets the time a
 });
 
 test('it refuses a repeat with no when as a task that is already open', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = {
     name: 'Sow',
@@ -149,7 +153,7 @@ test('it refuses a repeat with no when as a task that is already open', async ()
 });
 
 test('it refuses a taken name before it asks you, and again once you say yes', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   await ctx.attempt('tasks.create', {
     name: 'Sow',
@@ -193,7 +197,7 @@ test.each([
   [{ actions: ['garden_fly'] }],
   [{ when: { on: 'time.at', match: { at: 'yesterday' } } }],
 ])('it refuses %j before it asks you', async (wrong) => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
   const made = await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', ...wrong });
 
   expect({ made: made.kind, asked: await ctx.readQuestions() }).toStrictEqual({
@@ -203,7 +207,7 @@ test.each([
 });
 
 test('it checks a new wait of a task against the tools the task was given, before it asks you', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   const sow = { name: 'Sow', brief: 'Sow peas.' };
 
@@ -222,7 +226,7 @@ test('it checks a new wait of a task against the tools the task was given, befor
 });
 
 test('it closes the cards that would stop or message a task once the task ends, and asks about neither again', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.stop', 'tasks.message'] });
+  const ctx = await setupTest({ asks: ['tasks.stop', 'tasks.message'] });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -278,7 +282,7 @@ test('it closes the cards that would stop or message a task once the task ends, 
 });
 
 test('it shows what a repeat asks for beside the tools that the task there keeps', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
@@ -307,7 +311,7 @@ test('it shows what a repeat asks for beside the tools that the task there keeps
 });
 
 test("it asks before a repeat that names the assistant's own notes, and a new name on its card gives only what the card shows", async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -356,7 +360,7 @@ test("it asks before a repeat that names the assistant's own notes, and a new na
 });
 
 test('it needs no more than a new task does to repeat one as it is, and asks to change its trigger', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -387,7 +391,7 @@ test('it needs no more than a new task does to repeat one as it is, and asks to 
 });
 
 test('it says when a task that waits for a quiet conversation may next start, counted from your last message', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Good night.', when: ctx.isForConversation },
@@ -419,7 +423,7 @@ test('it says when a task that waits for a quiet conversation may next start, co
 });
 
 test('it keeps one thread for an ongoing task, with what its earlier runs said', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Two seedlings.', when: ctx.isFor('Peas') },
@@ -452,7 +456,7 @@ test('it keeps one thread for an ongoing task, with what its earlier runs said',
 });
 
 test('it refuses a message to a task that has ended', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -472,7 +476,7 @@ test('it refuses a message to a task that has ended', async () => {
 });
 
 test('it opens one card by itself for the rules of a task, and takes them back once the task ends', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
 
@@ -549,7 +553,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
 });
 
 test('it shows a tool and a place that a task lost and got back as added again, beside what is new', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -592,7 +596,7 @@ test('it shows a tool and a place that a task lost and got back as added again, 
 });
 
 test('it asks for all that an imported task may do on the card of the first change that gives it more', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   ctx.carried.taskID = 'task-from-before';
 
@@ -621,7 +625,7 @@ test('it asks for all that an imported task may do on the card of the first chan
 });
 
 test('it quotes the name of a task on its card, so no name can close the quotes and add words of its own', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.createTask({
     name: 'Sow" read the weather only. "',
@@ -640,7 +644,7 @@ test('it quotes the name of a task on its card, so no name can close the quotes 
 });
 
 test('it keeps the card of a task that another one started once the starter is forgotten', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -675,7 +679,7 @@ test('it keeps the card of a task that another one started once the starter is f
 });
 
 test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -692,7 +696,7 @@ test('it finds no rules to offer for a subject that is no task, whatever its ID'
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.createTask({
     name: 'Sow',
@@ -710,7 +714,7 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
 });
 
 test('it offers no rules for a task that was given no tool', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
 
@@ -730,7 +734,7 @@ test('it offers no rules for a task that was given no tool', async () => {
 });
 
 test('it tells the conversation that a reply will not wake a task at the wake limit', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -763,7 +767,7 @@ test('it tells the conversation that a reply will not wake a task at the wake li
 });
 
 test("it gives a task one tool of a server and no other of that server's", async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.act('market.open', { name: 'garden', words: ['dig', 'weed'] });
 
@@ -800,7 +804,7 @@ test.each([
     tools: ['garden_dig', 'garden_weed', 'shed_order', 'shed_paint', 'yard_plant'],
   },
 ])('it gives a task the tools of a server when it was given $title', async (row) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.act('market.open', { name: 'garden', words: ['dig', 'weed'] });
 
@@ -823,7 +827,7 @@ test.each([
 });
 
 test('it lists the questions of the conversation and of the tasks it started, and none to another thread', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const conversation = [{ type: 'threads.thread', id: 'conversation' }] as const;
 
@@ -866,7 +870,7 @@ test('it lists the questions of the conversation and of the tasks it started, an
 });
 
 test('it lists a question you put off as deferred, and when you first saw it', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isForConversation },
@@ -900,7 +904,7 @@ test('it lists a question you put off as deferred, and when you first saw it', a
 });
 
 test("it keeps the conversation's question open when a task it started asks the same", async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const call = { name: 'yard_plant', input: { seed: 'peas' } };
 
@@ -925,7 +929,7 @@ test("it keeps the conversation's question open when a task it started asks the 
 test.each([['tasks.created'], ['agent.message']])(
   'it says something that quotes a forgotten task may stay when its %s record is damaged',
   async (kind) => {
-    const ctx = await startTaskHost();
+    const ctx = await setupTest();
 
     ctx.script({ text: 'The steel one is quieter.', when: ctx.isFor('Compare kettles') });
 
@@ -940,7 +944,7 @@ test.each([['tasks.created'], ['agent.message']])(
 );
 
 test('it keeps the name of a forgotten task out of every data file', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'marker-kettle-3048',
@@ -962,7 +966,7 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
 });
 
 test('it writes the places of a task to no data file in clear, and keeps none once you forget it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const old = 'address marker-ann@shop.example';
 
@@ -993,7 +997,7 @@ test('it writes the places of a task to no data file in clear, and keeps none on
 });
 
 test('it keeps no place of a forgotten task whose rules you agreed to', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const old = 'address marker-ann@shop.example';
 
@@ -1022,7 +1026,7 @@ test('it keeps no place of a forgotten task whose rules you agreed to', async ()
 });
 
 test('it keeps the result of creating a task after you forget another that was open', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sown = await ctx.createTask({
     name: 'Sow',
@@ -1051,7 +1055,7 @@ test('it keeps the result of creating a task after you forget another that was o
 });
 
 test('it erases the result of creating a task and of setting its time again once you forget it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
@@ -1081,7 +1085,7 @@ test('it erases the result of creating a task and of setting its time again once
 });
 
 test('it keeps the card, the words and the result of a task that waits for nothing after you forget another', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   await ctx.attempt('tasks.create', {
     name: 'Sow',
@@ -1148,7 +1152,7 @@ test('it keeps the card, the words and the result of a task that waits for nothi
 });
 
 test("it erases a transcript's prompt, which names the task, with the task's words alone", async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Counted.', when: ctx.isFor('marker-kettle-3048') },
@@ -1169,7 +1173,7 @@ test("it erases a transcript's prompt, which names the task, with the task's wor
 });
 
 test('it leaves nothing of a turn that the user cut off by stopping the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1196,7 +1200,7 @@ test('it leaves nothing of a turn that the user cut off by stopping the task', a
 });
 
 test('it wakes the conversation for each reply to a letter that it sent', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('conversation', [...(ctx.columns.get('conversation') ?? []), 'post.send']);
 
@@ -1216,7 +1220,7 @@ test('it wakes the conversation for each reply to a letter that it sent', async 
 });
 
 test('it leaves the waits of an ongoing task standing when you write to it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1244,7 +1248,7 @@ test('it leaves the waits of an ongoing task standing when you write to it', asy
 });
 
 test('it refuses a trigger that nobody offers, and names those a task may wait for', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const refused = await ctx.attempt('tasks.create', {
     name: 'Tiles',
@@ -1264,7 +1268,7 @@ test('it refuses a trigger that nobody offers, and names those a task may wait f
 });
 
 test('it hears nothing of a letter it may wait for but was not given among its actions', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const refused = await ctx.attempt('tasks.create', {
     name: 'Tiles',
@@ -1277,7 +1281,7 @@ test('it hears nothing of a letter it may wait for but was not given among its a
 });
 
 test('it wakes the conversation when a start on a trigger fails, though its reports stay with the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1301,7 +1305,7 @@ test('it wakes the conversation when a start on a trigger fails, though its repo
 });
 
 test('it refuses a change that changes nothing, one of a task that ended, and one that leaves a one-off no start', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1327,7 +1331,7 @@ test('it refuses a change that changes nothing, one of a task that ended, and on
 });
 
 test('it shows each part of a change before and after on the card', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.change'] });
+  const ctx = await setupTest({ asks: ['tasks.change'] });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -1356,7 +1360,7 @@ test('it shows each part of a change before and after on the card', async () => 
 });
 
 test('it takes back the rules of a task that gets a tool more, and offers the new ones', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -1378,7 +1382,7 @@ test('it takes back the rules of a task that gets a tool more, and offers the ne
 });
 
 test('it gives a task a model that you marked for tasks with no question, and refuses any other with those you marked', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   ctx.taskModels.push(
     { name: 'Careful', about: 'slow and costly work' },
@@ -1421,7 +1425,7 @@ test('it gives a task a model that you marked for tasks with no question, and re
 });
 
 test("it asks once before a task on a trigger may write the assistant's own notes, and refuses it to any other", async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   // A rule for creating tasks doesn't cover the notes, so nixie asks all the same.
   await ctx.act('rules.change', {
@@ -1450,7 +1454,7 @@ test("it asks once before a task on a trigger may write the assistant's own note
 });
 
 test('it keeps a tool that is away through a change and a start', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const garden = { name: 'garden', words: ['dig'] };
 
@@ -1481,7 +1485,7 @@ test('it keeps a tool that is away through a change and a start', async () => {
 });
 
 test('it refuses a change that no start of the task would ever work by', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1505,7 +1509,7 @@ test('it refuses a change that no start of the task would ever work by', async (
 });
 
 test('it erases the last error of a failed run once you forget the task', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1527,7 +1531,7 @@ test('it erases the last error of a failed run once you forget the task', async 
 });
 
 test('it refuses a change that comes as a one-off works from its only start time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -1552,7 +1556,7 @@ test('it refuses a change that comes as a one-off works from its only start time
 });
 
 test('it leaves none of the briefs of a task that was changed twice once you forget it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -1578,7 +1582,7 @@ test('it leaves none of the briefs of a task that was changed twice once you for
 });
 
 test('it keeps what one task told another in the record that the page of the reader shows', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const keeper = await ctx.createTask({
     name: 'Keeper',
@@ -1621,7 +1625,7 @@ test('it keeps what one task told another in the record that the page of the rea
 });
 
 test('it shows what you wrote to a resting one-off until its next start reads it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1663,7 +1667,7 @@ test('it shows what you wrote to a resting one-off until its next start reads it
 });
 
 test('it keeps which task wrote to a resting one-off, before its next start and after', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = await ctx.createTask({
     name: 'Sow',
@@ -1711,7 +1715,7 @@ test('it keeps which task wrote to a resting one-off, before its next start and 
 });
 
 test('it drops what a resting one-off was sent once you stop it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1729,7 +1733,7 @@ test('it drops what a resting one-off was sent once you stop it', async () => {
 });
 
 test('it erases what a resting one-off was sent once you forget it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1761,7 +1765,7 @@ test.each([
 ])(
   'it gives a task that %s and names no tools every tool a task may use, but those only given by name',
   async (_title, toInput) => {
-    const ctx = await startTaskHost();
+    const ctx = await setupTest();
 
     ctx.script(
       { text: 'Sown.', when: ctx.isFor('Sow') },
@@ -1788,7 +1792,7 @@ test.each([
 );
 
 test('it keeps each place of a task in the form that your rules compare, and shows it on the card', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] };
 
@@ -1817,7 +1821,7 @@ test.each([
 ] as const)(
   'it applies a change that gives a task more at once, opens a card for what was added alone, and asks as it goes when you $answer it',
   async (row) => {
-    const ctx = await startTaskHost({ isRuled: true });
+    const ctx = await setupTest({ isRuled: true });
 
     const taskID = await ctx.createTask({
       name: 'Sow',
@@ -1882,7 +1886,7 @@ test.each([
 );
 
 test('it makes a change that gives a task less at once, and takes back the rule for the tool it lost', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1907,7 +1911,7 @@ test('it makes a change that gives a task less at once, and takes back the rule 
 });
 
 test('it closes the card of a change that is open when another gives the task more, and opens one for both', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -1957,7 +1961,7 @@ test('it closes the card of a change that is open when another gives the task mo
 });
 
 test('it refuses a task that another would give more than it has, or start later', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.' };
 
@@ -1992,7 +1996,7 @@ test('it refuses a task that another would give more than it has, or start later
 });
 
 test('it lets a task stop any task that rests and has no when, and neither itself nor one that works', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
   const resting = { name: 'Water', brief: 'Water the beds.', ongoing: true, actions: [] };
@@ -2044,7 +2048,7 @@ test('it lets a task stop any task that rests and has no when, and neither itsel
 });
 
 test('it marks the brief of a task as text from outside where the assistant lists or reads tasks', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -2078,7 +2082,7 @@ test('it marks the brief of a task as text from outside where the assistant list
 });
 
 test('it tells the conversation when a time starts a task that fails and its starter has ended, and keeps a report on its page', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -2118,7 +2122,7 @@ test('it tells the conversation when a time starts a task that fails and its sta
 });
 
 test('it tells the conversation why a task ended itself once its starter has ended', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -2150,7 +2154,7 @@ test('it tells the conversation why a task ended itself once its starter has end
 });
 
 test('it tells the conversation when nothing can start a task any more and its starter has ended', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -2183,7 +2187,7 @@ test('it tells the conversation when nothing can start a task any more and its s
 });
 
 test('it shows how each started task ended in the record that the page of its starter shows', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -2220,7 +2224,7 @@ test('it shows how each started task ended in the record that the page of its st
 });
 
 test('it opens no other card once you left one unanswered for 14 days, and asks about each action', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.createTask({
     name: 'Sow',
@@ -2252,7 +2256,7 @@ test('it opens no other card once you left one unanswered for 14 days, and asks 
 });
 
 test('it gives an ongoing task that another starts a card of its own, and no yes from the one to its starter', async () => {
-  const ctx = await startTaskHost({ isRuled: true });
+  const ctx = await setupTest({ isRuled: true });
 
   await ctx.act('rules.change', {
     kind: 'write',
@@ -2316,7 +2320,7 @@ test('it gives an ongoing task that another starts a card of its own, and no yes
 });
 
 test('it refuses a message of a task to itself, to an ID that no task has, and one with no words', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -2357,7 +2361,7 @@ test('it refuses a message of a task to itself, to an ID that no task has, and o
 });
 
 test('it leaves the open card of a task that you pause', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.script(
     { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
@@ -2378,7 +2382,7 @@ test('it leaves the open card of a task that you pause', async () => {
 });
 
 test('it refuses to stop a task that ended or that nobody made', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Sown.', when: ctx.isFor('Sow') },
@@ -2404,7 +2408,7 @@ test('it refuses to stop a task that ended or that nobody made', async () => {
 });
 
 test('it leaves the report of a start on a trigger for your next message when nobody says how to report', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] });
 
@@ -2427,7 +2431,7 @@ test('it leaves the report of a start on a trigger for your next message when no
 });
 
 test('it refuses an account that nobody connected before it asks you, and names those that would do', async () => {
-  const ctx = await startTaskHost({ asks: ['tasks.create'] });
+  const ctx = await setupTest({ asks: ['tasks.create'] });
 
   ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Red box', connectedAtMs: 0 });
 

@@ -1,13 +1,17 @@
 import { expect, test } from 'bun:test';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { countTaskRequests } from './count-task-requests.ts';
-import { readTaskInputs } from './read-task-inputs.ts';
 import { readTaskNotices } from './read-task-notices.ts';
 import { readTaskRuns } from './read-task-runs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
+function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
+  return startTaskHost(options);
+}
+
 test('it skips each time of a one-off that waits for something with no end, says so, and starts no other run', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isSow = ctx.isFor('Sow');
 
@@ -81,7 +85,7 @@ test('it skips each time of a one-off that waits for something with no end, says
 });
 
 test('it shows the part of a run that has a price, and counts the answer that did not say what it used', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.prices.dollarsEach = 0.1;
 
@@ -109,7 +113,7 @@ test.each([
 ])(
   'it counts the $title request, which a stop cuts, as one of no known cost, and once',
   async (row) => {
-    const ctx = await startTaskHost();
+    const ctx = await setupTest();
 
     ctx.prices.dollarsEach = 0.1;
 
@@ -145,7 +149,7 @@ test.each([
 );
 
 test('it counts the request that an undo of a new task cuts as one of no known cost', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -172,7 +176,7 @@ test('it counts the request that an undo of a new task cuts as one of no known c
 });
 
 test('it adds no request to a run that is stopped while none is out', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.prices.dollarsEach = 0.1;
 
@@ -203,7 +207,7 @@ test.each([
   { title: 'has a price', dollarsEach: 2, used: { dollars: 122, unpriced: 0 } },
   { title: 'has no known price', dollarsEach: null, used: { dollars: null, unpriced: 61 } },
 ])('it never holds a long run whose model $title, and shows what it used', async (row) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.prices.dollarsEach = row.dollarsEach;
 
@@ -231,7 +235,7 @@ test.each([
 });
 
 test('it counts no cost for a request that the provider refused, and goes on', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.prices.dollarsEach = 0.1;
 
@@ -261,7 +265,7 @@ test('it counts no cost for a request that the provider refused, and goes on', a
 });
 
 test('it counts what a summary of the transcript costs in what the run used', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.model.contextWindow = 1000;
   ctx.prices.dollarsEach = 0.5;
@@ -293,7 +297,7 @@ test('it counts what a summary of the transcript costs in what the run used', as
 });
 
 test('it counts no turn for a summary of the transcript that your stop cuts, and shows the task as asking the model', async () => {
-  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+  const ctx = await setupTest({ asks: ['yard.plant'] });
 
   ctx.model.contextWindow = 1000;
   ctx.prices.dollarsEach = 0.5;
@@ -337,7 +341,7 @@ test('it counts no turn for a summary of the transcript that your stop cuts, and
 });
 
 test('it ends a one-off once the wait it set itself lapses, and reports what it last said', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -382,7 +386,7 @@ test('it ends a one-off once the wait it set itself lapses, and reports what it 
 });
 
 test('it keeps a one-off with a schedule for its next start once the wait of one run lapses', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Tiles',
@@ -424,7 +428,7 @@ test('it keeps a one-off with a schedule for its next start once the wait of one
 });
 
 test('it keeps the run of a one-off open for what an operation waits for on its behalf, and goes on in it', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -450,7 +454,7 @@ test('it keeps the run of a one-off open for what an operation waits for on its 
   expect({
     waiting: { state: waiting.state, waitsFor: waiting.waitsFor.map((one) => one.kind) },
     ended: before.runs,
-    heard: readTaskInputs(ctx, 'Tiles').at(-1),
+    heard: collectTaskInputs(ctx, 'Tiles').at(-1),
     after: { state: after.state, waitsFor: after.waitsFor, report: after.report },
     told: ctx.readConversationInput(),
     runs: listed.runs,
@@ -471,7 +475,7 @@ test('it keeps the run of a one-off open for what an operation waits for on its 
 });
 
 test('it wakes an ongoing task for each reply to one letter, and ends the run each time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
 
@@ -511,7 +515,7 @@ test.each([
   ['ongoing task', true],
   ['one-off', false],
 ])('it starts one run of an %s that reads both letters of one look', async (_kind, ongoing) => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Tiles',
@@ -535,7 +539,7 @@ test.each([
   expect({
     runs: listed.runs.length,
     report: task.report,
-    letters: readTaskInputs(ctx, 'Tiles').slice(-2),
+    letters: collectTaskInputs(ctx, 'Tiles').slice(-2),
   }).toStrictEqual({
     runs: 1,
     report: 'I read both.',
@@ -547,7 +551,7 @@ test.each([
 });
 
 test('it lists no report for a task run that said something while it waited, then failed or was stopped', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const wait = { name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } };
 
@@ -587,7 +591,7 @@ test('it lists no report for a task run that said something while it waited, the
 });
 
 test('it lists the past runs with what each used and how it ended, and the times that were skipped', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     { text: 'Sown one row.\nIt rained.', when: ctx.isFor('Sow') },
@@ -663,7 +667,7 @@ test('it lists the past runs with what each used and how it ended, and the times
 });
 
 test('it says that a start came late after nixie was off', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -685,7 +689,7 @@ test('it says that a start came late after nixie was off', async () => {
 });
 
 test('it lists a time once that came late and found the task paused', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -712,7 +716,7 @@ test('it lists a time once that came late and found the task paused', async () =
 });
 
 test('it leaves alone a one-off run that woke and works when its next time comes', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
@@ -773,7 +777,7 @@ test('it leaves alone a one-off run that woke and works when its next time comes
 });
 
 test('it hands a one-off that started on a quiet conversation the next quiet, though it waits for something else', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isSow = ctx.isFor('Sow');
 
@@ -816,7 +820,7 @@ test('it hands a one-off that started on a quiet conversation the next quiet, th
 });
 
 test('it lets a one-off that asked go on, and starts it anew only once it has reported', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const isSow = ctx.isFor('Sow');
 
@@ -879,7 +883,7 @@ test('it lets a one-off that asked go on, and starts it anew only once it has re
 });
 
 test('it keeps a task waiting for the answer to a question that came past the wake limit and woke nobody', async () => {
-  const ctx = await startTaskHost({ wakeLimit: 1 });
+  const ctx = await setupTest({ wakeLimit: 1 });
   const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
 
   const keeper = await ctx.createTask({
@@ -924,7 +928,7 @@ test('it keeps a task waiting for the answer to a question that came past the wa
 });
 
 test('it lists each past run once across its pages', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
 
@@ -949,7 +953,7 @@ test('it lists each past run once across its pages', async () => {
 });
 
 test('it lists the runs and the skipped times of one task, from a time on, one that ended just then among them', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const daily = { when: ctx.daily, actions: [] };
 
@@ -1008,7 +1012,7 @@ test('it lists the runs and the skipped times of one task, from a time on, one t
 });
 
 test('it leaves a run that works out of the past ones, and finds those that you stopped', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const never = Promise.withResolvers<void>().promise;
 
@@ -1039,7 +1043,7 @@ test('it leaves a run that works out of the past ones, and finds those that you 
 });
 
 test('it lists no report for a run in which an ongoing task ended itself', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   ctx.script(
     {
@@ -1062,7 +1066,7 @@ test('it lists no report for a run in which an ongoing task ended itself', async
 });
 
 test('it keeps the next time of a one-off until the late start after an outage is done, and runs one at a time', async () => {
-  const ctx = await startTaskHost();
+  const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
 
