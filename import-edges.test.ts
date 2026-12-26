@@ -163,6 +163,11 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: ['threads-tests'],
   },
   {
+    from: 'modules/timers/src/a.test.ts',
+    specifier: '@heynixie/test-distribution',
+    names: ['core-service'],
+  },
+  {
     from: 'libs/wire/src/a.test.ts',
     specifier: '@heynixie/test-distribution',
     names: ['lib'],
