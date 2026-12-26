@@ -284,6 +284,16 @@ test.each(['restart', 'crash'] as const)(
   },
 );
 
+test('it takes a queued failure as a reply, whatever its detail says', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  await ctx.model.reply({ fail: { error: 'unknown', detail: 'the script has no reply left' } });
+
+  const advice = await ctx.owner.act('garden.advise', { bed: 'peas' });
+
+  expect(advice).toBe('failed');
+});
+
 test('it fails a test whose model is asked for more replies than were queued', async () => {
   const ctx = await startTestDistribution(buildGarden);
 

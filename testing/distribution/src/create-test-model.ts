@@ -1,4 +1,4 @@
-import type { ChosenModel, Harness, ModelEvent, ModelWait } from '@heynixie/agent';
+import type { ChosenModel, Harness, ModelWait } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 
@@ -6,14 +6,8 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 // queues a reply, so a thread keeps its messages and waits.
 export function createTestModel() {
   const scripted = buildScriptedProvider();
-  const state = { isChosen: false, hasRunDry: false, isReported: false };
-
-  const harness: Harness<unknown> = () => ({
-    stream: (request, signal) =>
-      streamNoted(scripted.provider.stream(request, signal), () => {
-        state.hasRunDry = true;
-      }),
-  });
+  const state = { isChosen: false, queued: 0, isReported: false };
+  const harness: Harness<unknown> = () => scripted.provider;
 
   const chosen: ChosenModel<unknown> = {
     kind: 'ready',
@@ -48,28 +42,19 @@ export function createTestModel() {
     queueReplies: (replies: readonly ScriptedReply[]) => {
       scripted.push(...replies);
 
+      state.queued += replies.length;
       state.isChosen = true;
     },
 
     // Throws the first time it is called after a request found no reply left.
     checkReplies: () => {
-      if (state.hasRunDry && !state.isReported) {
+      // Each request takes one reply, so more requests than replies taken means one found none.
+      const taken = state.queued - scripted.countLeft();
+
+      if (scripted.requests.length > taken && !state.isReported) {
         state.isReported = true;
         throw new Error('a model request found no reply left; queue one with model.reply');
       }
     },
   };
-}
-
-const RAN_DRY = 'the script has no reply left';
-
-// Passes the answer on, and says when it was that no reply was left.
-async function* streamNoted(events: AsyncIterable<ModelEvent>, noteRunDry: () => void) {
-  for await (const event of events) {
-    if (event.kind === 'failed' && event.detail === RAN_DRY) {
-      noteRunDry();
-    }
-
-    yield event;
-  }
 }
