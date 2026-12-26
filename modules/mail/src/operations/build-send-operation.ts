@@ -16,7 +16,12 @@ import {
   WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
 import type { QueuedPayload } from '../state/parse-mail-event.ts';
-import { readHasMailbox, readMailbox } from '../state/read-mailbox.ts';
+import {
+  readHasMailbox,
+  readHasSwitchedSince,
+  readMailbox,
+  readMailboxToSendFrom,
+} from '../state/read-mailbox.ts';
 import { readMail } from '../state/read-mails.ts';
 import { toMailID } from '../state/to-mail-id.ts';
 import { toMessageDigest } from '../state/to-message-digest.ts';
@@ -191,7 +196,7 @@ export function buildSendOperation<Input extends SharedInput>(
       return refusal === null ? undefined : refuseMail(refusal);
     },
     impact: async (input, tx) => {
-      const mailbox = await readMailbox(tx);
+      const mailbox = await readMailboxToSendFrom(tx);
       const draft = await shape.readDraft(tx, input);
 
       return {
@@ -313,7 +318,7 @@ export function buildSendOperation<Input extends SharedInput>(
       waitMs: WAIT_MS,
       startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + SEND_WITHIN_MS,
       attempt: async (intent, context) => {
-        const mailbox = await context.read((tx) => readSendingMailbox(tx, intent));
+        const mailbox = await context.read((tx) => readSendingMailbox(tx, intent, context.attempt));
         const raw = await readRawMail(deps, intent, { context, address: mailbox.address });
 
         const requests = watchRequests(context.network);
@@ -428,6 +433,7 @@ function buildCard(draft: Draft | null, input: SharedInput, parts: CardParts): D
 async function readSendingMailbox(
   tx: ReadTx<MailScope>,
   intent: SendIntent,
+  attempt: number,
 ): Promise<ConnectedMailbox> {
   const mailbox = await readMailbox(tx);
 
@@ -435,6 +441,18 @@ async function readSendingMailbox(
     throw new SendRefusedError('the mailbox that it was to go from is no longer connected', {
       changed: 'nothing',
     });
+  }
+
+  // Connecting another mailbox ends what waited on this one, also once this one is back. A later attempt
+  // can be your own "Send it again", which goes from here.
+  if (attempt === 1) {
+    const hasSwitched = await readHasSwitchedSince(tx, intent.mailboxID, intent.writtenAtMs);
+
+    if (hasSwitched) {
+      throw new SendRefusedError('another mailbox was connected since it was written', {
+        changed: 'nothing',
+      });
+    }
   }
 
   const answered = intent.answersID === null ? undefined : await readMail(tx, intent.answersID);

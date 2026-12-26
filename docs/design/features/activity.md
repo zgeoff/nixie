@@ -132,6 +132,11 @@ No rule or grant names the working line, because nobody calls it.
 
 ### A row
 
+- An open row shows the lines that the action's card would have, such as the site that a send
+  contacts, above what the action was given. It leaves out a line whose value is in the row's
+  sentence, or is a value that the action was given or returned. A number counts only when the
+  line's label ends with the name of its field, because two unrelated numbers are often equal. It
+  shows no such line once the action is forgotten.
 - The conversation opens a tool with the same part of the page that shows a row's contents here. In
   the conversation alone, a forget sits below the result. An approval card shows the input alone,
   and offers no forget.
@@ -200,7 +205,7 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
   that opens later or comes back, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
   spinner alone when no line comes. A task's page draws it with the same hook,
-  `useWorkingLine(threadID)`, once the [tasks](./tasks.md) feature builds that page.
+  `useWorkingLine(threadID)`, in place of "At work…".
 
 The instructions to the model:
 
@@ -224,8 +229,8 @@ The instructions to the model:
 
 ## How it's built
 
-Everything is built except the working line on a task's page. The [tasks](./tasks.md) feature draws
-that line, and tells nixie when a task's page is on screen.
+Everything is built. The [tasks](./tasks.md) feature draws the working line on a task's page, and
+tells nixie when that page is on screen.
 
 These v1 tests say what must still hold:
 

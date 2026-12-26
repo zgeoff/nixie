@@ -31,7 +31,7 @@ test.each([
   ['a number in wide digits', { to: '+１５５５０１００００１', body: 'Hi' }],
   ['a number with a hidden sign', { to: '+1555010\u{200B}0001', body: 'Hi' }],
   ['a body of 641 characters', { to: '+15550100001', body: 'a'.repeat(641) }],
-  ['a body with no word in it', { to: '+15550100001', body: ' \n' }],
+  ['an empty body', { to: '+15550100001', body: '' }],
 ])('it refuses %s before any card, and sends nothing', async (_name, input) => {
   const ctx = await startTextsHost();
 
@@ -57,6 +57,32 @@ test('it takes 640 characters, and counts an emoji of several code points as one
   const sent = await ctx.act('texts.send', { to: '+15550100001', body: '👍🏽'.repeat(640) });
 
   expect(sent.kind).toBe('done');
+});
+
+test('it sends a text of spaces alone as it is', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.act('texts.send', { to: '+15550100001', body: ' \n' });
+
+  expect({ kind: sent.kind, bodies: ctx.provider.sent.map((text) => text.body) }).toStrictEqual({
+    kind: 'done',
+    bodies: [' \n'],
+  });
+});
+
+test('it sends a text whose words you cut to a space on its card', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.rules.asksFirst = true;
+
+  await ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+  await ctx.approveCard([{ path: ['body'], value: ' ' }]);
+
+  expect(ctx.provider.sent.map((text) => text.body)).toStrictEqual([' ']);
 });
 
 test('it refuses to send, before any card, while no number is connected', async () => {
@@ -892,6 +918,95 @@ test('it offers what sends, reads and forgets a text only while a number is conn
     before: always.toSorted(),
     connected: [...always, ...texting].toSorted(),
     after: always.toSorted(),
+  });
+});
+
+test.each([
+  ['texts.list', 'before'],
+  ['texts.read', 'textID'],
+  ['texts.forget', 'textID'],
+])(
+  'it refuses %s before any card once you disconnect the number, and says why',
+  async (operation, field) => {
+    const ctx = await startTextsHost();
+
+    await ctx.connect();
+
+    ctx.deliver({ providerID: 'SM1' });
+
+    await ctx.advance(20_000);
+
+    const listed = await ctx.listTexts();
+
+    await ctx.act('texts.disconnect', {});
+
+    ctx.rules.asksFirst = true;
+
+    const refused = await ctx.act(operation, { [field]: listed.texts[0]?.textID });
+    const cards = await ctx.readCards();
+
+    expect({ refused, cards }).toMatchObject({
+      refused: {
+        kind: 'refused',
+        refusal: { kind: 'no-number' },
+        sentence: 'No phone number is connected. The Texts page is where one is connected.',
+      },
+      cards: [],
+    });
+  },
+);
+
+test.each([
+  ['texts.list', 'before'],
+  ['texts.read', 'textID'],
+  ['texts.forget', 'textID'],
+])(
+  'it refuses %s when you approve its card after you disconnect the number',
+  async (operation, field) => {
+    const ctx = await startTextsHost();
+
+    await ctx.connect();
+
+    ctx.deliver({ providerID: 'SM1' });
+
+    await ctx.advance(20_000);
+
+    const listed = await ctx.listTexts();
+
+    ctx.rules.asksFirst = true;
+
+    await ctx.act(operation, { [field]: listed.texts[0]?.textID });
+    await ctx.act('texts.disconnect', {});
+    await ctx.approveCard();
+
+    expect(ctx.listNotices()).toMatchObject([{ kind: 'refused', refusal: { kind: 'no-number' } }]);
+  },
+);
+
+test('it lets you forget a text after you disconnect the number', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.deliver({ providerID: 'SM1' });
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listTexts();
+
+  await ctx.act('texts.disconnect', {});
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'texts.text', id: listed.texts[0]?.textID },
+  });
+
+  await ctx.connect();
+
+  const after = await ctx.listTexts();
+
+  expect({ forgotten: forgotten.kind, texts: after.texts }).toStrictEqual({
+    forgotten: 'done',
+    texts: [],
   });
 });
 

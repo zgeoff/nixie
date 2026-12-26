@@ -9,7 +9,6 @@ import { foldCatalog } from './list/fold-catalog.ts';
 import { isStartingLoaded } from './list/is-starting-loaded.ts';
 import { readOffered } from './list/read-offered.ts';
 import { makeMessageWording } from './messages/make-message-wording.ts';
-import { rememberOffered } from './remember-offered.ts';
 import { renderListingForm } from './render/render-listing-form.ts';
 import { buildInvalidOutcome } from './results/build-invalid-outcome.ts';
 import { readInstructions } from './results/read-instructions.ts';
@@ -80,12 +79,10 @@ export function openSurfaces(
   return {
     wordMessage: makeMessageWording(parts),
     forStep: (step, listOptions) => {
-      const remembering = rememberOffered(step);
-
       const tools = joinTools(
         opened.map((one) =>
           one.surface.forStep(
-            buildSurfaceStep(parts, hideOperations(remembering, one.hidden), listOptions),
+            buildSurfaceStep(parts, hideOperations(step, one.hidden), listOptions),
             listOptions,
           ),
         ),

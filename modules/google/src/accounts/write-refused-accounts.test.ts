@@ -79,6 +79,52 @@ test('it hears of the refusal from a call of a tool too', async () => {
   expect(accounts).toStrictEqual([{ state: 'failing', why: 'unauthorised' }]);
 });
 
+test.each([
+  [
+    'google.mail-search',
+    { query: 'pears' },
+    'https://gmail.googleapis.com/gmail/v1/users/me/messages',
+  ],
+  [
+    'google.mail-send',
+    { to: ['sam@example.org'], subject: 'Pears', text: 'Ripe.' },
+    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+  ],
+  [
+    'google.calendar-list-events',
+    { from: '2027-03-01T00:00:00Z', to: '2027-03-02T00:00:00Z' },
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events',
+  ],
+  [
+    'google.calendar-create-event',
+    { title: 'Fair', start: '2027-03-04T10:00:00Z', end: '2027-03-04T11:00:00Z' },
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events',
+  ],
+  ['google.drive-search', { query: 'pears' }, 'https://www.googleapis.com/drive/v3/files'],
+  [
+    'google.drive-create',
+    { name: 'Pears', text: 'Prune them.', as: 'text' },
+    'https://www.googleapis.com/upload/drive/v3/files',
+  ],
+])(
+  'it asks to try %s again later while Google refuses a sign-in that renews',
+  async (operation, input, address) => {
+    const ctx = await setupTest();
+
+    ctx.refuse([address]);
+
+    const heard = await ctx.actOverTime(operation, input);
+
+    expect(heard.result).toMatchObject({
+      outcome: {
+        kind: 'failed',
+        reason:
+          'Google refuses the sign-in of this account for now. nixie keeps trying, so try again later.',
+      },
+    });
+  },
+);
+
 test('it tells of no break when Google takes the sign-in again by the next call', async () => {
   const ctx = await setupTest();
 

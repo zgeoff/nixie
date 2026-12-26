@@ -126,6 +126,26 @@ export const TOOL_WORDING = {
       'kernel.activity': 'To find the ID of a tool call, use actions_list.',
     },
   },
+  'mail.read': {
+    alongside: {
+      'web.fetch':
+        'Each link in the text shows as an ID, such as [L12 · example.org/…]. To open it, pass that ID as linkID to web_fetch.',
+    },
+  },
+
+  // The Gmail tools show only while an account may use them, and google_list_accounts always shows.
+  'mail.list': {
+    alongside: {
+      'google.list-accounts':
+        'For the mail of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
+  'mail.send': {
+    alongside: {
+      'google.list-accounts':
+        'To write from an address of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
   'moments.keep': {
     alongside: {
       'threads.read':
