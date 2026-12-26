@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { createTestPassNetwork } from '@heynixie/kernel/test-utils';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { createSpending } from '../create-spending.ts';
 import type { DayRates } from '../types.ts';
 
@@ -12,54 +13,51 @@ async function setupTest() {
     rates: { dollars: { EUR: '1.084' }, date: '2026-11-03' },
   };
 
-  const spending = createSpending({
-    tools: {},
-    findPrice: () => Promise.resolve(null),
-    readZone: () => Promise.resolve('UTC'),
-    show: {
-      currency: 'EUR',
-      rates: {
-        origin: 'https://rates.example.test',
-        readRates: async (asked) => {
-          await asked.network.fetch('https://rates.example.test/latest', { signal: asked.signal });
+  const ctx = await startTestDistribution(
+    () => {
+      const spending = createSpending({
+        tools: {},
+        findPrice: () => Promise.resolve(null),
+        readZone: () => Promise.resolve('UTC'),
+        show: {
+          currency: 'EUR',
+          rates: {
+            origin: 'https://rates.example.test',
+            readRates: async (asked) => {
+              await asked.network.fetch('https://rates.example.test/latest', {
+                signal: asked.signal,
+              });
 
-          if (site.rates === null) {
-            throw new Error('the site is gone');
-          }
+              if (site.rates === null) {
+                throw new Error('the site is gone');
+              }
 
-          return site.rates;
+              return site.rates;
+            },
+          },
         },
+      });
+
+      return { features: [spending.feature] as const };
+    },
+    {
+      startsAt: '2026-11-04T10:00:00Z',
+      network: net.network,
+      log: (event) => {
+        logged.push(event);
       },
     },
-  });
-
-  const testHost = await startTestHost({
-    features: [spending.feature],
-    startMs: Date.parse('2026-11-04T10:00:00Z'),
-    network: net.network,
-    workers: 'running',
-    log: (event) => {
-      logged.push(event);
-    },
-  });
-
-  const you = testHost.capability();
-
-  await waitForQuiet();
+  );
 
   return {
     net,
     logged,
     site,
-    advanceHours: async (hours: number) => {
-      testHost.clock.advance(hours * 60 * 60_000);
-
-      await waitForQuiet();
-    },
+    advanceHours: (hours: number) => ctx.advanceTo(ctx.kernel.clock.now() + hours * 60 * 60_000),
     readShown: async () => {
-      const read = await you.act('spending.read', {});
+      const read = await ctx.owner.act('spending.read', {});
 
-      return read.kind === 'done' ? read.value.shown : read.kind;
+      return read.shown;
     },
   };
 }
