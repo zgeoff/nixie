@@ -74,6 +74,9 @@ export interface SignInAccess {
   // The reference of its token, or null until you have signed in. It stays after the site ended the
   // sign-in, so that signing in again renews it.
   readonly tokenRef: string | null;
+
+  // The user was signed in before and has to sign in again, because the site or a change of the server
+  // ended the sign-in.
   readonly isEnded: boolean;
 }
 
