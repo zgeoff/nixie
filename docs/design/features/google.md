@@ -518,8 +518,8 @@ failing.
 
 ## How it's built
 
-The accounts, Gmail, Calendar, Drive and the page are built. The last step is to pass `readAccounts`
-to [tasks](tasks.md) as `accounts`, once tasks take that option.
+The accounts, Gmail, Calendar, Drive and the page are built. The distribution passes `readAccounts`
+to [tasks](tasks.md) as `accounts`.
 
 The requests to Google live in the package, under `wire/`, as those of the MCP feature do. The
 package has no adapter, because there is no second Google. A raw mail and its header words come from

@@ -12,7 +12,7 @@ const WORKING = { state: 'working', why: null, broken_since_ms: null, failed_cal
 // the page can say what Google answered.
 export const accountsProjection: Projection<GoogleTables> = {
   name: 'accounts',
-  version: 1,
+  version: 2,
   kinds: [...Object.values(ACCOUNT_KINDS), RUN_TOLD_KIND],
   reset: async (db) => {
     await db.deleteFrom('google_accounts').execute();
@@ -114,7 +114,13 @@ async function writeSignedIn(
 
   await db
     .insertInto('google_accounts')
-    .values({ ...latest, ...fresh, account_id: event.subject.id, since_seq: event.seq })
+    .values({
+      ...latest,
+      ...fresh,
+      account_id: event.subject.id,
+      since_seq: event.seq,
+      connected_at_ms: event.atMs,
+    })
     .onConflict((conflict) => conflict.column('account_id').doUpdateSet(changed))
     .execute();
 }

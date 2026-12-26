@@ -67,6 +67,7 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
+import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
@@ -114,6 +115,9 @@ export interface NixieAssistantNeeds {
 
   // The status lines of the Google accounts.
   readonly googleStatus: ContextSource;
+
+  // The accounts of yours that a task is held to.
+  readonly taskAccounts: NonNullable<NixieTasksOptions['accounts']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -381,6 +385,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     listTriggers,
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
+    accounts: needs.taskAccounts,
     toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>

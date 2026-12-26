@@ -203,7 +203,14 @@ test('it turns an account off and on with the sign-in it has, and tells of each 
     off: { accounts: [{ accountID, isOn: false, state: 'working' }] },
     usableWhileOff: [],
     on: { accounts: [{ accountID, isOn: true, state: 'working' }] },
-    usable: [{ type: 'google.account', id: accountID }],
+    usable: [
+      {
+        type: 'google.account',
+        id: accountID,
+        name: 'robin@library.example',
+        connectedAtMs: Date.parse('2027-03-01T09:00:00Z'),
+      },
+    ],
   });
 
   expect(news).toStrictEqual([

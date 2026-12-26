@@ -318,6 +318,24 @@ test('it turns an account off with no tap, and on again only with one', async ()
   expect([off, untapped, tapped]).toMatchObject([{ kind: 'done' }, ctx.untapped, { kind: 'done' }]);
 });
 
+test('it holds a new task to the accounts that are on', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const made = await ctx.browser.act('tasks.create', {
+    name: 'Seed post',
+    brief: 'Look for seed catalogues.',
+    actions: ['google.mail-search'],
+  });
+
+  invariant(made.kind === 'done', `the task ended ${made.kind}`);
+
+  const read = await ctx.browser.act('tasks.read', { taskID: made.value.taskID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { accounts: ['wren@example.org'] } });
+});
+
 test('it shows your browser the setup and the accounts while no client is set', async () => {
   const ctx = await setupTest();
   const offered = await ctx.listOffered();

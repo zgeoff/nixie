@@ -80,6 +80,9 @@ export interface Account {
   // The seq of its latest sign-in, and of its first.
   readonly signedInSeq: number;
   readonly sinceSeq: number;
+
+  // When you first signed it in.
+  readonly connectedAtMs: number;
   readonly isOn: boolean;
   readonly state: AccountState;
   readonly why: FailingReason | null;
@@ -128,6 +131,7 @@ interface AccountsTable {
   scopes: string;
   ends_at_ms: number | null;
   since_seq: number;
+  connected_at_ms: number;
   signed_in_seq: number;
   is_off: 0 | 1;
   state: AccountState;

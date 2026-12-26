@@ -74,6 +74,7 @@ test('it brings in an account whose sign-in has to be made again', async () => {
     last_worked_at_ms: 4000,
     checked: null,
     checked_at_ms: null,
+    connected_at_ms: 1000,
   };
 
   expect(rows).toStrictEqual({ live: [expected], rebuilt: [expected] });
