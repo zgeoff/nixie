@@ -29,6 +29,9 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   model has no tool that makes one.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
+- plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
+  A code such as `12*34*56` keeps its stars, and a link shows its address. The assistant's replies
+  are formatted.
 - reminder: a reminder that came due shows as plain text, with its name and its time on lines of
   their own. Set one as the [reminders map](feature-reminders.md) says.
 - task-message: a task's message shows as one line that links to `/tasks/<task ID>`.

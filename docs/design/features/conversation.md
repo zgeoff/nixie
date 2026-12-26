@@ -408,6 +408,9 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }
   ```
 
+- The page formats only words that the model wrote: a reply, and what a task says of its work. Any
+  other message shows as it came, so a code such as `12*34*56` keeps its stars, and a link shows its
+  address. So does a task's message that quotes something from outside, such as a provider's error.
 - A line from any other feature, such as a saved memory, stands at the end of the turn it happened
   in.
 - The switch "Show what the model was sent" draws the records of `agent.transcript` in their places.
