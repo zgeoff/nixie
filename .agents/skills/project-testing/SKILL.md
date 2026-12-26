@@ -115,6 +115,10 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   beside the code. Test the kernel or a core service with `startTestHost` from
   `@heynixie/kernel/test-utils`. Both run the migrations on the test's own store, with a manual
   clock and repeatable IDs.
+- With `startTestDistribution`, work that waits off the event loop, such as compressing bytes, can
+  still be running when `advanceTo`, `act` or `attempt` returns. Wait for its outcome with `waitFor`
+  from `@zgeoff/testing`. To test that nothing happened, first wait for an outcome that comes after
+  the work, then assert.
 - Test the rows a projection builds, live and after a rebuild, with `createProjectionStore` from
   `@heynixie/kernel/test-utils`.
 - Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
