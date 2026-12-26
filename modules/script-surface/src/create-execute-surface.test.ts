@@ -556,7 +556,6 @@ test('it runs a script that reads and acts, and gives its result in the same tur
     outcome: {
       kind: 'done',
       actionID: expect.any(String),
-      isPrivate: false,
       isError: false,
       text: expect.stringContaining('"became":"done","times":2'),
       sources: [expect.anything(), expect.anything()],
@@ -667,7 +666,6 @@ test('it leaves the turn while a card waits, and tells of the end once, over a r
         result: 'planted oak',
         actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
         pictures: [],
-        isPrivate: false,
       },
     },
     count: 1,
@@ -1073,11 +1071,11 @@ test('it stops at once when an answer that it heard is forgotten', async () => {
   });
 });
 
-test('it leaves the words out of the message when the script read something private', async () => {
+test('it gives no word of a page in the result of an ended script once the page is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
-    "const letter = await nixie.shed.readLetter({}); await nixie.yard.plant({ seed: 'oak' }); return letter;",
+    "const page = await nixie.yard.fetch({ page: 'diary' }); await nixie.yard.plant({ seed: 'oak' }); return page;",
   ]);
 
   await ctx.waitForOutcome();
@@ -1085,17 +1083,29 @@ test('it leaves the words out of the message when the script read something priv
   ctx.turns.uses = [];
 
   await ctx.answer('approve');
+  await ctx.waitForMessage();
 
-  const message = await ctx.waitForMessage();
+  const [script] = await ctx.readScripts();
+  const before = await ctx.act('scripts.result', { scriptID: script?.script_id });
 
-  expect(message.value).toStrictEqual({
-    state: 'returned',
-    isPrivate: true,
-    actions: [
-      { operation: 'shed.read-letter', became: 'done', times: 1 },
-      { operation: 'yard.plant', became: 'done', times: 1 },
-    ],
-    pictures: [],
+  await ctx.act('yard.forget', { page: 'diary' });
+  await ctx.settle();
+
+  const after = await ctx.act('scripts.result', { scriptID: script?.script_id });
+
+  expect({
+    isShown: JSON.stringify(before).includes('the page diary'),
+    after,
+  }).toStrictEqual({
+    isShown: true,
+    after: expect.objectContaining({
+      value: {
+        state: 'returned',
+        why: 'what it said was forgotten',
+        actions: [],
+        pictures: [],
+      },
+    }),
   });
 });
 
@@ -1137,7 +1147,6 @@ test.each([
       text: expect.stringMatching(said),
       isError: true,
       sources: [],
-      isPrivate: false,
     },
     scripts: [],
   });
@@ -1217,7 +1226,6 @@ test('it gives the instructions of what the script names, and does nothing until
       text: 'Nothing of this script ran. Read this, then send it again.\n\nPlant in spring.',
       isError: true,
       sources: [],
-      isPrivate: false,
       shownItems: ['skills:plant@1'],
     },
     scripts: [],
@@ -1475,7 +1483,6 @@ test('it tells of an action that ran when you stop the script before it hears', 
     why: 'it was stopped',
     actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
     pictures: [],
-    isPrivate: false,
   });
 });
 
@@ -1523,7 +1530,6 @@ test('it tells of no unheard action that was forgotten before the script stopped
     why: 'it was stopped',
     actions: [],
     pictures: [],
-    isPrivate: false,
   });
 });
 
@@ -1699,7 +1705,6 @@ test('it keeps nothing of an ended script once the action that asked for it is f
         why: 'what it said was forgotten',
         actions: [],
         pictures: [],
-        isPrivate: false,
       },
     }),
     isTold: false,
@@ -2053,7 +2058,6 @@ test('it ends a script that a restore cut, sends nothing again, and tells its ca
       type: 'scripts.ended',
       value: {
         state: 'stopped',
-        isPrivate: false,
         why: 'nixie was restored from a backup, and part of this may have happened. Check before you do it again',
         actions: [],
         pictures: [],
@@ -2099,7 +2103,7 @@ test('it ends a script that a restore cut when the user resumes before nixie sta
   });
 });
 
-test('it says why a restore ended a script that had read something private', async () => {
+test('it says why a restore ended a script that had read something', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
@@ -2115,7 +2119,6 @@ test('it says why a restore ended a script that had read something private', asy
 
   expect(message.value).toMatchObject({
     state: 'stopped',
-    isPrivate: true,
     why: expect.stringContaining('nixie was restored from a backup'),
   });
 });

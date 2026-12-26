@@ -120,7 +120,7 @@ interface WebModule<Feature extends string> {
 }
 
 // Two more, for a module that keeps something only a passkey opens. In the standard app that is the
-// vault, which also brings the page "Locked secrets".
+// vault, whose page has a section for the locks.
 interface WebModule<Feature extends string> {
   // Which passkeys a press may offer, and the key to send beside its tap. One module at most.
   tapOpener?: TapOpener;

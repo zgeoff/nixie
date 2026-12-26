@@ -34,7 +34,7 @@ function setupTest() {
       recorded: ActionRecord['result'],
       sends: ActionRecord['sends'],
     ) => {
-      stub.updateValue('kernel.result', { result, input: { kind: 'forgotten' }, card: null });
+      stub.updateValue('kernel.result', { result, input: { kind: 'forgotten' } });
 
       stub.updateValue('kernel.activity', {
         records: [buildMockActionRecord({ result: recorded, sends })],
@@ -214,15 +214,14 @@ test('it shows an end that came while the live connection was cut', async () => 
   ).resolves.toBeInTheDocument();
 });
 
-test('it says that a private send went through, though nixie keeps its result to itself', async () => {
+test('it says that a send went through, though its result is gone', async () => {
   const ctx = setupTest();
 
   ctx.updateAction(
     {
       kind: 'failed',
       actionID: 'action-1',
-      reason: 'only whoever asked for this may read it',
-      isPrivate: true,
+      reason: 'the result of this action expired',
     },
     'sent',
     [{ sendID: 'send-1', outcome: 'done', sources: [] }],
@@ -248,10 +247,6 @@ test('it says that a private send went through, though nixie keeps its result to
   );
 
   await expect(rendered.findByText('Approved. nixie sent it.')).resolves.toBeInTheDocument();
-
-  expect(ctx.stub.calls.map((call) => call.input)).not.toContainEqual(
-    expect.objectContaining({ showPrivate: true }),
-  );
 });
 
 test('it takes the reason of a failed send off the card once you forget the action', async () => {

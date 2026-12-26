@@ -44,21 +44,16 @@ export interface ActivityPage {
   readonly isStoppedEarly: boolean;
 }
 
-// A line's words, or the label alone of a private one.
-type SummaryField =
-  | { readonly label: string; readonly value: string }
-  | { readonly label: string; readonly isPrivate: true };
-
 export interface ActionRecord {
   readonly id: ActionID;
   readonly shortID: string;
   readonly operation: string;
 
   // What the action does, in the words its feature described it with as it ran. Null when none were
-  // kept, when a forget erased them, or when only the actor who asked may read them.
+  // kept, or when a forget erased them.
   readonly summary: {
     readonly sentence: string;
-    readonly fields: readonly SummaryField[];
+    readonly fields: readonly { readonly label: string; readonly value: string }[];
   } | null;
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];

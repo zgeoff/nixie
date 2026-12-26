@@ -10,7 +10,7 @@ export async function readPasskeyNote(nixie: NixieClient): Promise<ReactNode> {
   return read.lock === null ? null : (
     <p>
       This passkey opens no locked secret yet. Give it a copy of the key with your recovery code on
-      the page <a href="/locked-secrets">Locked secrets</a>.
+      the page <a href="/vault">Vault</a>.
     </p>
   );
 }

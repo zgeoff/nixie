@@ -1,0 +1,567 @@
+import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { PromptEnd } from '../../system/passkeys/types.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
+import type { VaultEntry } from './types.ts';
+import { vaultModule } from './vault-module.ts';
+import { VaultPage } from './vault-page.tsx';
+
+function setupTest() {
+  const vault = {
+    entries: [],
+    groups: [
+      { groupID: 'group-1', name: 'default', isDefault: true },
+      { groupID: 'group-2', name: 'market', isDefault: false },
+    ],
+    takesCards: true,
+  };
+
+  const stub = buildStubNixie({
+    'devices.list-passkeys': [],
+    'vault.read-lock': { lock: null },
+    'vault.read-entries': vault,
+  });
+
+  const sheets: PromptEnd[] = [];
+
+  const nixie = {
+    ...stub.nixie,
+    passkeys: {
+      ...stub.nixie.passkeys,
+      prompts: {
+        tap: () => Promise.resolve(sheets.shift() ?? ({ kind: 'cancelled' } as const)),
+        makePasskey: () => Promise.resolve({ kind: 'cancelled' } as const),
+      },
+    },
+  };
+
+  return {
+    stub,
+    sheets,
+    vault,
+    show: () => render(<VaultPage />, { nixie, modules: [vaultModule] }),
+    showEntries: async (...entries: readonly VaultEntry[]) => {
+      stub.updateValue('vault.read-entries', { ...vault, entries });
+
+      const rendered = render(<VaultPage />, { nixie, modules: [vaultModule] });
+
+      const rows = await rendered.findByRole('list', { name: 'Entries' });
+
+      return { rendered, rows: within(rows) };
+    },
+    buildEntry: (entry: Partial<VaultEntry> = {}): VaultEntry => ({
+      entryID: 'entry-1',
+      kind: 'password',
+      groupID: 'group-1',
+      label: 'Tide shop',
+      username: 'marlow',
+      sites: ['https://tide.example'],
+      isAssistantOwned: false,
+      isPending: false,
+      isLocked: false,
+      isForgotten: false,
+      refs: ['secret-1'],
+      warning: null,
+      ...entry,
+    }),
+    listCalls: (operation: string) =>
+      stub.calls.filter((call) => call.operation === operation).map((call) => call.input),
+  };
+}
+
+test('it says so when the vault holds no entry', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  const line = await rendered.findByText('The vault holds no entry yet.');
+
+  expect(line).toBeInTheDocument();
+});
+
+test('it shows the locks only once the entries above them have loaded, so no button moves', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('vault.read-entries');
+  const rendered = ctx.show();
+
+  await rendered.findByText('Loading the vault…');
+
+  const early = rendered.queryByRole('heading', { name: 'Locked secrets' });
+
+  gate.resolve();
+
+  await rendered.findByRole('heading', { name: 'Locked secrets' });
+
+  expect({ early, entries: rendered.queryByText('The vault holds no entry yet.') }).toStrictEqual({
+    early: null,
+    entries: expect.any(HTMLElement),
+  });
+});
+
+test('it still shows the locks when the entries did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.read-entries', { kind: 'invalid', issues: [] });
+
+  const rendered = ctx.show();
+
+  await rendered.findByText(/^The vault did not load\./u);
+
+  expect(rendered.getByRole('heading', { name: 'Locked secrets' })).toBeInTheDocument();
+});
+
+test('it shows each entry with its group and its marks, and a forgotten one with its ID alone', async () => {
+  const ctx = setupTest();
+
+  const shown = await ctx.showEntries(
+    ctx.buildEntry({ isLocked: true, isPending: true }),
+    ctx.buildEntry({
+      entryID: 'entry-2',
+      kind: 'card',
+      groupID: 'group-2',
+      label: 'Garden card',
+      username: null,
+      sites: [],
+      refs: ['number-1', 'expiry-1', 'code-1'],
+    }),
+    ctx.buildEntry({
+      entryID: 'entry-3',
+      label: null,
+      username: null,
+      sites: [],
+      isForgotten: true,
+      refs: [],
+    }),
+  );
+
+  const facts = shown.rows
+    .getAllByRole('listitem')
+    .map((row) => [row.getAttribute('aria-label'), row.querySelector('span')?.textContent]);
+
+  expect(facts).toStrictEqual([
+    [
+      'Tide shop',
+      'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
+    ],
+    ['Garden card', 'Group market · Card'],
+    ['Forgotten entry entry-3', 'entry-3'],
+  ]);
+});
+
+test('it shows a password until you hide it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('secrets.reveal', { value: 'fern-and-moss' });
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal password' }));
+
+  const value = await shown.rows.findByLabelText('Password');
+
+  expect(value).toHaveTextContent('fern-and-moss');
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Hide password' }));
+
+  expect(shown.rendered.container).not.toHaveTextContent('fern-and-moss');
+});
+
+test('it reveals the three parts of a card as one line', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('secrets.reveal', { value: '123' });
+
+  const shown = await ctx.showEntries(
+    ctx.buildEntry({ kind: 'card', refs: ['number-1', 'expiry-1', 'code-1'] }),
+  );
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal card' }));
+
+  const value = await shown.rows.findByLabelText('Card');
+
+  expect({ text: value.textContent, asked: ctx.listCalls('secrets.reveal') }).toStrictEqual({
+    text: '123 · 123 · 123',
+    asked: [{ ref: 'number-1' }, { ref: 'expiry-1' }, { ref: 'code-1' }],
+  });
+});
+
+test('it shows nothing of an entry when you close the passkey sheet', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('secrets.reveal', {
+    kind: 'needs-tap',
+    level: 'every-time',
+    hasPasskey: true,
+  });
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ isLocked: true }));
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal password' }));
+
+  const alert = await shown.rows.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'Nothing is shown. You closed the passkey sheet, so nothing changed.',
+  );
+});
+
+test('it moves an entry and replaces its password in one change, and hides the old password', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('secrets.reveal', { value: 'fern-and-moss' });
+  ctx.stub.updateValue('vault.edit', {});
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal password' }));
+  await shown.rows.findByLabelText('Password');
+  await userEvent.selectOptions(shown.rows.getByLabelText('Group'), 'market');
+
+  const field = shown.rows.getByLabelText('New password');
+
+  await userEvent.type(field, 'heron-and-reed');
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Save changes' }));
+  await shown.rows.findByRole('button', { name: 'Reveal password' });
+
+  expect(field).toHaveValue('');
+
+  expect(ctx.listCalls('vault.edit')).toStrictEqual([
+    { entryID: 'entry-1', groupID: 'group-2', password: 'heron-and-reed' },
+  ]);
+});
+
+test('it sends no change when you changed nothing', async () => {
+  const ctx = setupTest();
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Save changes' }));
+
+  expect(ctx.listCalls('vault.edit')).toStrictEqual([]);
+});
+
+test('it takes no new password for a card', async () => {
+  const ctx = setupTest();
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card' }));
+
+  expect(shown.rows.queryByLabelText('New password')).toBeNull();
+});
+
+test('it unlocks a locked entry', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.unlock', {});
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ isLocked: true }));
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Unlock' }));
+
+  await waitFor(() => {
+    expect(ctx.listCalls('vault.unlock')).toStrictEqual([{ entryID: 'entry-1' }]);
+  });
+});
+
+test('it sets up your locks at the first lock, shows the recovery code, and then locks the entry', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [
+    {
+      passkeyID: 'passkey-1',
+      label: 'Shed laptop',
+      isSynced: false,
+      allowedBy: 'host-code',
+      addedAtMs: 1_800_000_000_000,
+      lastUsedAtMs: null,
+      endedAtMs: null,
+      neededFor: [],
+    },
+  ]);
+
+  ctx.stub.updateValue('vault.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
+
+  ctx.stub.updateResult('vault.lock', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'no-lock', message: 'No locks are set up yet.' },
+  });
+
+  ctx.stub.updateAskedTap({
+    kind: 'asked',
+    options: {
+      challenge: 'challenge-1',
+      rpId: 'nixie.example',
+      timeout: 300_000,
+      allowCredentials: [{ id: 'fern', type: 'public-key' }],
+      userVerification: 'required',
+    },
+    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
+    tapKey: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [] },
+  });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: new Uint8Array(32).fill(7),
+  });
+
+  const gate = ctx.stub.hold('vault.set-up-lock');
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Lock' }));
+
+  const sent = await waitFor(
+    () => {
+      const [input] = ctx.listCalls('vault.set-up-lock');
+
+      expect(input).toBeDefined();
+
+      return input;
+    },
+    { timeout: 4000 },
+  );
+
+  // nixie now has locks, and holds the copy that the page made for the code
+  ctx.stub.updateValue('vault.lock', {});
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: {
+      salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+      publicKey: 'cHVibGlj',
+      publicKeyDigest: 'digest-1',
+      copies: [{ passkeyID: 'passkey-1', copy: 'Y29weQ' }],
+      recoveryCopy: String(pickField(sent, 'recoveryCopy')),
+      recoveryVersion: 1,
+      locked: 1,
+    },
+  });
+
+  gate.resolve();
+
+  const code = await shown.rows.findByLabelText('Recovery code');
+
+  expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
+
+  await waitFor(() => {
+    expect(ctx.listCalls('vault.lock')).toStrictEqual([
+      { entryID: 'entry-1' },
+      { entryID: 'entry-1' },
+    ]);
+  });
+});
+
+test('it forgets an entry only once you confirm', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.forget', {});
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Forget' }));
+
+  const confirm = await shown.rows.findByRole('button', { name: 'Forget for good' });
+
+  expect(ctx.listCalls('vault.forget')).toStrictEqual([]);
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await userEvent.click(confirm);
+
+  await waitFor(() => {
+    expect(ctx.listCalls('vault.forget')).toStrictEqual([{ entryID: 'entry-1' }]);
+  });
+});
+
+test('it adds an account with the origin of its site, and empties the form', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.add', { entryID: 'entry-1' });
+
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+
+  const fields = within(form);
+
+  await userEvent.type(fields.getByLabelText('Label'), 'Tide shop');
+  await userEvent.type(fields.getByLabelText(/^Site/u), 'https://tide.example/sign-in?from=home');
+  await userEvent.type(fields.getByLabelText('Username'), 'marlow');
+  await userEvent.type(fields.getByLabelText('Password'), 'fern-and-moss');
+  await userEvent.selectOptions(fields.getByLabelText('Group'), 'market');
+  await userEvent.click(fields.getByLabelText('The assistant made this account'));
+  await userEvent.click(fields.getByRole('button', { name: 'Add entry' }));
+  await fields.findByText('The entry is added.');
+
+  expect(ctx.listCalls('vault.add')).toStrictEqual([
+    {
+      kind: 'password',
+      label: 'Tide shop',
+      sites: ['https://tide.example'],
+      username: 'marlow',
+      password: 'fern-and-moss',
+      isAssistantOwned: true,
+      groupID: 'group-2',
+    },
+  ]);
+
+  expect(fields.getByLabelText('Password')).toHaveValue('');
+});
+
+test('it warns about a password that is too short to keep out of what nixie writes down', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.add', { entryID: 'entry-1', warning: 'The password is short.' });
+
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+
+  const fields = within(form);
+
+  await userEvent.type(fields.getByLabelText('Label'), 'Tide shop');
+  await userEvent.type(fields.getByLabelText(/^Site/u), 'https://tide.example');
+  await userEvent.type(fields.getByLabelText('Password'), 'fern');
+  await userEvent.click(fields.getByRole('button', { name: 'Add entry' }));
+
+  const alert = await fields.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Warning: The password is short.');
+});
+
+test('it keeps what you typed when nixie refuses the entry, and says why', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.add', {
+    kind: 'invalid',
+    issues: [{ path: ['sites', 0], message: 'write each site as https:// and its host' }],
+  });
+
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+
+  const fields = within(form);
+
+  await userEvent.type(fields.getByLabelText('Label'), 'Tide shop');
+  await userEvent.type(fields.getByLabelText(/^Site/u), 'tide');
+  await userEvent.type(fields.getByLabelText('Password'), 'fern-and-moss');
+  await userEvent.click(fields.getByRole('button', { name: 'Add entry' }));
+
+  const alert = await fields.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The entry was not added. nixie refused it: write each site as https:// and its host.',
+  );
+
+  expect(fields.getByLabelText('Password')).toHaveValue('fern-and-moss');
+});
+
+test('it adds a card', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.add', { entryID: 'entry-1' });
+
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add a card' });
+
+  const fields = within(form);
+
+  await userEvent.type(fields.getByLabelText('Card label'), 'Garden card');
+  await userEvent.type(fields.getByLabelText('Card number'), '4000000000000002');
+  await userEvent.type(fields.getByLabelText(/^Expiry/u), '09/31');
+  await userEvent.type(fields.getByLabelText('Security code'), '123');
+  await userEvent.click(fields.getByRole('button', { name: 'Add card' }));
+  await fields.findByText('The card is added.');
+
+  expect(ctx.listCalls('vault.add')).toStrictEqual([
+    {
+      kind: 'card',
+      label: 'Garden card',
+      number: '4000000000000002',
+      expiry: '09/31',
+      code: '123',
+    },
+  ]);
+});
+
+test('it offers no card form while nixie takes no cards', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, takesCards: false });
+
+  const rendered = ctx.show();
+
+  await rendered.findByRole('form', { name: 'Add an entry' });
+
+  expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
+});
+
+test('it counts the entries of each group, and removes no default group', async () => {
+  const ctx = setupTest();
+
+  const shown = await ctx.showEntries(
+    ctx.buildEntry(),
+    ctx.buildEntry({ entryID: 'entry-2', isForgotten: true, label: null }),
+    ctx.buildEntry({ entryID: 'entry-3', groupID: 'group-2' }),
+  );
+
+  const groups = within(shown.rendered.getByRole('list', { name: 'Groups' }))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent);
+
+  expect(groups).toStrictEqual(['defaultDefault · 2 entries', 'market1 entryMake defaultRemove']);
+});
+
+test('it adds a group, makes one the default and removes one', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.add-group', { groupID: 'group-3' });
+  ctx.stub.updateValue('vault.set-default-group', {});
+
+  ctx.stub.updateResult('vault.remove-group', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'group-holds-entries', message: 'An entry still sits in that group.' },
+    sentence: 'An entry still sits in that group.',
+  });
+
+  const rendered = ctx.show();
+
+  const name = await rendered.findByLabelText('Name of the new group');
+
+  await userEvent.type(name, 'attic');
+  await userEvent.click(rendered.getByRole('button', { name: 'Add group' }));
+
+  await waitFor(() => {
+    expect(name).toHaveValue('');
+  });
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Make default' }));
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Remove' })).toBeEnabled();
+  });
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Remove' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Nothing changed. An entry still sits in that group.');
+
+  expect({
+    added: ctx.listCalls('vault.add-group'),
+    made: ctx.listCalls('vault.set-default-group'),
+    removed: ctx.listCalls('vault.remove-group'),
+  }).toStrictEqual({
+    added: [{ name: 'attic' }],
+    made: [{ groupID: 'group-2' }],
+    removed: [{ groupID: 'group-2' }],
+  });
+});

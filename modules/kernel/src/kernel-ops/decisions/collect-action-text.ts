@@ -1,4 +1,4 @@
-import { isMatching, match } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { collectStrings } from '../../act/collect-strings.ts';
 import { ACTION_SETTLED } from '../../act/constants.ts';
 import { parseActionPayload } from '../../act/parse-action-payload.ts';
@@ -6,20 +6,13 @@ import { parseOrNull } from '../../act/parse-or-null.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import type { PayloadRead } from '../../core-tier/types.ts';
 import type { ActionResult } from '../../types.ts';
-import { isPrivateResult } from './is-private-result.ts';
 
 export interface ActionTextFacts {
   // The settled payload, or null when the log no longer holds the result.
   readonly settled: PayloadRead | null;
 
-  // The described payload, or null when the action kept no words or this reader may not see them.
+  // The described payload, or null when the action kept no words.
   readonly described: PayloadRead | null;
-  readonly isSummaryPrivate: boolean;
-
-  // True when the operation may keep a result private. A read keeps no summary to mark its refusal
-  // or failure private, so this marks them.
-  readonly mayBePrivate: boolean;
-  readonly isAsker: boolean;
 }
 
 // The string values of the scrubbed result and the summary's sentence and field values. The input
@@ -29,18 +22,9 @@ export function collectActionText(facts: ActionTextFacts): string[] {
 }
 
 function collectSummaryText(facts: ActionTextFacts): string[] {
-  if (facts.isSummaryPrivate && !facts.isAsker) {
-    return [];
-  }
-
   const summary = parseSummary(facts.described);
 
-  return summary === null
-    ? []
-    : [
-        summary.sentence,
-        ...summary.fields.flatMap((line) => ('value' in line ? [line.value] : [])),
-      ];
+  return summary === null ? [] : [summary.sentence, ...summary.fields.map((line) => line.value)];
 }
 
 // A routine read or a kind-only result keeps no result, so its payload parses as none.
@@ -58,19 +42,7 @@ function collectResultText(facts: ActionTextFacts): string[] {
     return [];
   }
 
-  const result = stored.result;
-  const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
-
-  const isPrivateFailure =
-    isMatching({ kind: 'failed', isPrivate: true }, result) ||
-    isMatching({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, result);
-
-  // Why a private action failed can quote a private line, which no search finds.
-  if (isPrivateFailure || (isPrivate && !facts.isAsker)) {
-    return [];
-  }
-
-  return collectScrubbedText(result);
+  return collectScrubbedText(stored.result);
 }
 
 // Only the parts the kernel scrubs as they come from a feature, an outside service or the user.

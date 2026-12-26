@@ -1,6 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
-import { collectPrivateRecords } from '../operations/collect-private-records.ts';
 import { dropErasedTranscript } from '../state/drop-erased-transcript.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
@@ -45,10 +44,7 @@ export async function readThreadToolUses(
     )
     .exhaustive();
 
-  const words = await readCallWords(tx, picked, {
-    hidden: collectPrivateRecords(records),
-    scrubText,
-  });
+  const words = await readCallWords(tx, picked, scrubText);
 
   return {
     turn:
@@ -62,7 +58,6 @@ export async function readThreadToolUses(
       name: call.name,
       actionID: call.ended?.actionID ?? null,
       outcome: call.ended?.outcome ?? null,
-      isPrivate: call.ended?.isPrivate ?? false,
       input: words[index]?.input ?? null,
       result: words[index]?.result ?? null,
     })),

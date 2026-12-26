@@ -7,14 +7,16 @@ import { UnwordableError } from '../unwordable-error.ts';
 type UserEdit = UserEdits[number];
 
 // What the user changed on the card of a call, each value as a model reads the field of the input that
-// it is for. A value that no words can show stays as the user gave it.
+// it is for. A value that no words can show stays as the user gave it. A message kept before every
+// edit had a value can hold one with none, which has nothing to show.
 export async function resolveUserEdits(
   words: Pick<ModelWords, 'resolveOutput'>,
   inputSchema: unknown,
   result: ActionResult,
   reader: WordsReader,
 ): Promise<UserEdits> {
-  const edits = 'edits' in result ? (result.edits ?? []) : [];
+  const kept = 'edits' in result ? (result.edits ?? []) : [];
+  const edits = kept.filter((edit) => 'value' in edit);
   const shown: UserEdit[] = [];
 
   for (const edit of edits) {
@@ -32,10 +34,6 @@ async function resolveUserEdit(
   edit: UserEdit,
   reader: WordsReader,
 ): Promise<UserEdit> {
-  if (edit.value === undefined) {
-    return edit;
-  }
-
   try {
     const input = buildInput(edit.path, edit.value);
 

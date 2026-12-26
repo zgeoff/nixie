@@ -3,7 +3,7 @@ import { formatQuestionReason } from './format-question-reason.ts';
 
 test.each([
   ['watering waits for the owner', 'watering waits for the owner'],
-  ['The reason was erased with the action.', 'The reason was erased with the action'],
+  ['It opens with a passkey.', 'It opens with a passkey'],
   ['', 'A rule asks you first'],
 ])('it gives the reason of a rule that said %p', (text, expected) => {
   expect(

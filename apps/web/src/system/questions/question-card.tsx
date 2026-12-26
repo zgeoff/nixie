@@ -10,8 +10,6 @@ import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
-import { usePrivateWords } from '../private-words/use-private-words.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { buildErasedDescription } from './build-erased-description.ts';
@@ -55,6 +53,7 @@ import { useFollowedFields } from './use-followed-fields.ts';
 import { useForgottenCard } from './use-forgotten-card.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
+import { useQuestionDrawing } from './use-question-drawing.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
@@ -189,13 +188,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // what the card said as it first showed, to set beside a new drawing
   const [first] = useState(question);
   const version = pickDrawingVersion(question);
-  const words = usePrivateWords(question.actionID, version);
-  const drawn = question.description.kind === 'drawn' ? question.description.value : null;
-  const hasPrivate = drawn?.fields.some((field) => field.isPrivate === true) === true;
-
-  // The version the answer names is still the one on the card, so nixie refuses the answer when the
-  // words it opened are of a later drawing.
-  const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
+  const drawing = useQuestionDrawing(question);
+  const drawn = drawing.value;
+  const fields = drawn?.fields ?? [];
   const isWhole = props.fold === undefined || props.fold.isOpen;
 
   const lists = useListTicks({
@@ -207,13 +202,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const hasTicksOff = lists.offCount > 0;
   const edits = [...collectEdits(fields, drafts, schemaDrafts), ...lists.edits];
   const outcomeEdits = props.outcome === null || isApprovedOutcome(props.outcome) ? edits : [];
-
-  const followed = useFollowedFields({
-    question,
-    fields,
-    edits: outcomeEdits,
-    opened: words.opened,
-  });
+  const followed = useFollowedFields({ question, fields, edits: outcomeEdits });
 
   const isUnsendable =
     followed.isBehind ||
@@ -291,6 +280,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const areChoicesOff =
     isCatchingUp ||
     answer.isPending ||
+    drawing.isLoading ||
     !props.areNamesSettled ||
     props.isRedrawDue === true ||
     props.isBeingAnswered === true;
@@ -315,18 +305,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // A rule that nixie suggests asks for nothing, so leaving it is one press with nothing to say.
   const isSuggestion = question.operation === ruleParts?.suggestOperation;
+  const isPutOffOffered = question.description.kind === 'drawn';
 
   // Rejecting is the only answer to an action whose details are gone.
   const choices = question.choices.filter(
-    (choice) =>
-      choice.choice !== 'later' &&
-      (question.description.kind === 'drawn' || choice.choice === 'reject'),
+    (choice) => choice.choice !== 'later' && (isPutOffOffered || choice.choice === 'reject'),
   );
 
   const rejectLabel =
     question.choices.find((choice) => choice.choice === 'reject')?.label ?? 'Reject';
 
-  const isPutOffOffered = question.description.kind === 'drawn';
   const answeredDrafts = collectAnsweredDrafts(lists.answered, drafts, schemaDrafts);
   const noteField = <NoteField note={note} onNote={setNote} />;
 
@@ -386,18 +374,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               />
             )}
           />
-          {hasPrivate && (outcome === null || words.opened !== null) ? (
-            <PrivateWordsControl
-              areChanged={
-                outcome === null &&
-                collectEdits(
-                  fields.filter((field) => field.isPrivate === true),
-                  drafts,
-                ).length > 0
-              }
-              words={words}
-            />
-          ) : null}
           {isProgram ? <ProgramPart actionID={question.actionID} /> : null}
           {outcome === null && isErasing ? (
             <p className={meta}>{BACKUPS_KEEP_FORGOTTEN_TEXT}</p>

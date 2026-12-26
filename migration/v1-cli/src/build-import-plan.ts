@@ -28,6 +28,7 @@ import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
 import { v1Texts } from '@heynixie/v1-texts';
+import { v1Vault } from '@heynixie/v1-vault';
 import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
@@ -127,6 +128,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Conversation(),
         v1Loop(),
         v1Devices(),
+        v1Vault(),
         v1Memory(),
         v1Notebook(),
         v1Reminders({

@@ -517,6 +517,14 @@ interface BrowserView {
   readonly desktop: SubjectRef; // for uses and the lane
   readonly picture: FileRef | null;
 
+  // Each control, so a card can mark the one that an act presses, and a fill stays in its form.
+  readonly controls: readonly {
+    control: string;
+    depth: number; // as for a field
+    form: number; // the place of its form in that page or frame, or -1 in none
+    point: { x: number; y: number } | null; // null out of view
+  }[];
+
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.
   readonly fields: readonly {
     readonly control: string;
@@ -524,6 +532,7 @@ interface BrowserView {
     readonly origin: string; // of the frame that holds it
     readonly depth: number; // 0 in the page, 1 in a frame directly in it
     readonly postsTo: string | null;
+    readonly form: number; // as for a control
     readonly skipped: string | null; // why it takes no role
   }[];
   readonly total: { control: string; text: string; amount: string; currency: string | null } | null;
@@ -646,8 +655,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
 guest, its page with the banner, and the solver are built. [Notifications](notifications.md) count
 the open ask to take over, and the [places](places.md) page asks whether the assistant acts in the
-browser. The step left is to hand [the ports](#what-other-features-get) to the [vault](vault.md) and
-the [wallet](wallet.md), which wait for it.
+browser. The [vault](vault.md) has [its ports](#what-other-features-get). The step left is to hand
+the [wallet](wallet.md) its own.
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).

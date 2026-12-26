@@ -3,14 +3,14 @@ import { toTagged } from '@zgeoff/std';
 import type { ActionID, ActionResult } from '../types.ts';
 import { addEdits } from './add-edits.ts';
 
-test('it names each private edit with no value, and cuts a secret out of the others', () => {
+test('it names each edit with its value, and cuts a secret out of each', () => {
   const shown = addEdits(
     { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: null },
     [
       { path: ['text'], label: 'Text', value: 'use violet-key' },
-      { path: ['why'], label: 'Why', value: 'a surprise', isPrivate: true },
+      { path: ['tags'], label: 'Tags', value: ['roses', 'violet-key'] },
     ],
-    { mayBePrivate: false, scrubText: (text) => text.replace('violet-key', '[cut]') },
+    (text) => text.replace('violet-key', '[cut]'),
   );
 
   expect(shown).toStrictEqual({
@@ -19,44 +19,22 @@ test('it names each private edit with no value, and cuts a secret out of the oth
     value: null,
     edits: [
       { path: ['text'], label: 'Text', value: 'use [cut]' },
-      { path: ['why'], label: 'Why', isPrivate: true },
+      { path: ['tags'], label: 'Tags', value: ['roses', '[cut]'] },
     ],
   });
 });
 
-test.each<{ name: string; result: ActionResult; mayBePrivate: boolean }>([
-  {
-    name: 'a private result',
-    result: { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: null, isPrivate: true },
-    mayBePrivate: true,
-  },
-  {
-    name: 'a denial of an operation that may be private',
-    result: {
-      kind: 'denied',
-      actionID: toTagged<ActionID>('a-1'),
-      reason: { text: 'no', credits: [] },
-    },
-    mayBePrivate: true,
-  },
-])('it gives no value of an edit beside $name', (row) => {
-  const shown = addEdits(row.result, [{ path: ['text'], label: 'Text', value: 'a surprise' }], {
-    mayBePrivate: row.mayBePrivate,
-    scrubText: (text) => text,
-  });
+test('it gives the value of an edit beside a denial', () => {
+  const denied: ActionResult = {
+    kind: 'denied',
+    actionID: toTagged<ActionID>('a-1'),
+    reason: { text: 'no', credits: [] },
+  };
 
-  expect(shown).toMatchObject({ edits: [{ path: ['text'], label: 'Text', isPrivate: true }] });
-  expect(JSON.stringify(shown)).not.toInclude('a surprise');
-});
+  const edits = [{ path: ['text'], label: 'Text', value: 'a list' }];
+  const shown = addEdits(denied, edits, (text) => text);
 
-test('it gives the value of an edit beside a public result of an operation that may be private', () => {
-  const shown = addEdits(
-    { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: null },
-    [{ path: ['text'], label: 'Text', value: 'a list' }],
-    { mayBePrivate: true, scrubText: (text) => text },
-  );
-
-  expect(shown).toMatchObject({ edits: [{ value: 'a list' }] });
+  expect(shown).toStrictEqual({ ...denied, edits });
 });
 
 test('it adds nothing to a result that no approval came before', () => {
@@ -66,10 +44,11 @@ test('it adds nothing to a result that no approval came before', () => {
     byActorID: 'owner',
   };
 
-  const shown = addEdits(rejected, [{ path: ['text'], label: 'Text', value: 'a list' }], {
-    mayBePrivate: false,
-    scrubText: (text) => text,
-  });
+  const shown = addEdits(
+    rejected,
+    [{ path: ['text'], label: 'Text', value: 'a list' }],
+    (text) => text,
+  );
 
   expect(shown).toStrictEqual(rejected);
 });
