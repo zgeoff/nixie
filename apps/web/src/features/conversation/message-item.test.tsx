@@ -4,7 +4,7 @@ import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
-import { buildConversationModule } from './build-conversation-module.tsx';
+import { conversationModule } from './conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
 
 test('it shows a message from a thread that has a page as one line, without its words', async () => {
@@ -207,6 +207,40 @@ test.each([
   expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
 });
 
+test('it offers no forget of a message when a feature could not say what goes', async () => {
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: buildStubNixie({}).nixie,
+      modules: [
+        { name: 'shed', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+      ],
+    },
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The forget could not read what it removes. Reload the page to try again.',
+  );
+
+  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
+});
+
 test('it says a message that quotes a forgotten one may stay when a record of it was damaged', async () => {
   const user = userEvent.setup();
 
@@ -228,7 +262,7 @@ test('it says a message that quotes a forgotten one may stay when a record of it
       }}
       onForgotten={() => {}}
     />,
-    { nixie: stub.nixie, modules: [buildConversationModule({ useCanListen: () => false })] },
+    { nixie: stub.nixie, modules: [conversationModule] },
   );
 
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
@@ -265,7 +299,7 @@ test("it shows each module's line once a message is forgotten, and not before", 
     {
       nixie: stub.nixie,
       modules: [
-        buildConversationModule({ useCanListen: () => false }),
+        conversationModule,
         { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
       ],
     },
@@ -318,5 +352,50 @@ test('it draws a fresh start as a line that a link can open, with its time and n
     item: `Started fresh at ${time}`,
     line: `Started fresh at ${time}`,
     buttons: [],
+  });
+});
+
+test("it keeps the words of a feature's own message about a thread, with a link to its page", async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1200,
+        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1', isAbout: true },
+        state: 'present',
+        text: 'The bed missed its rain.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'garden',
+          describeThread: (thread) =>
+            Promise.resolve({
+              label: `the bed of ${thread.threadID}`,
+              to: '/beds/bed-1',
+              hash: `at-${String(thread.atMs)}`,
+            }),
+        },
+        { name: 'shed', describeThread: () => Promise.resolve(null) },
+      ],
+    },
+  );
+
+  const link = await rendered.findByRole('link');
+
+  expect({
+    text: link.textContent,
+    to: link.getAttribute('href'),
+    words: rendered.queryByText('The bed missed its rain.')?.textContent,
+  }).toStrictEqual({
+    text: 'the bed of garden/bed-1',
+    to: '/beds/bed-1#at-1200',
+    words: 'The bed missed its rain.',
   });
 });

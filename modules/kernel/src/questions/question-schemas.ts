@@ -20,14 +20,11 @@ const label = z.string();
 const point = z.object({ x: z.number(), y: z.number() }).exactOptional();
 
 // A kept file line holds only the file and its point: its name and type are read in on each list.
-const isPrivate = z.literal(true).exactOptional();
-
 const field = z.union([
-  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional(), isPrivate }),
-  z.object({ label, edit: fieldEdit, isPrivate }),
-  z.object({ label, html: z.string(), isPrivate }),
-  z.object({ label, file: subjectRef, point, isPrivate }),
-  z.object({ label, isPrivate: z.literal(true) }),
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
+  z.object({ label, edit: fieldEdit }),
+  z.object({ label, html: z.string() }),
+  z.object({ label, file: subjectRef, point }),
 ]);
 
 const unknownReason = z.enum([

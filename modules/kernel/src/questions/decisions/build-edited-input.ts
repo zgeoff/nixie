@@ -50,16 +50,7 @@ export function buildEditedInput(
   const changes = changing.flatMap((edit): UserEdit[] => {
     const field = editable.get(buildPathKey(edit.path))?.field;
 
-    return field === undefined
-      ? []
-      : [
-          {
-            path: edit.path,
-            label: field.label,
-            value: edit.value,
-            ...(field.isPrivate === true ? { isPrivate: true } : {}),
-          },
-        ];
+    return field === undefined ? [] : [{ path: edit.path, label: field.label, value: edit.value }];
   });
 
   return {

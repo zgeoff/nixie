@@ -183,8 +183,9 @@ The secrets design owns how a secret is stored, bound and renewed. A request rel
 
 ## Four features against the contract
 
-The [tool server](../features/mcp.md) is built, and the standard distribution leaves it out. Mail,
-calls and payments are not built. Each case shows how the feature uses the contract.
+[Calls](../features/calls.md) and the [tool server](../features/mcp.md) are built, and the standard
+distribution leaves the tool server out. Mail and payments are not built. Each case shows how the
+feature uses the contract.
 
 **Mail** names your correspondent as the destination and the provider as the contact. Its poll, in
 [the network of background work](background-network.md), cites the action that connected the

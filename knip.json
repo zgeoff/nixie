@@ -4,13 +4,15 @@
   // the comparison's v1 recorder imports v1's packages, and runs only inside a v1 checkout
   "ignore": [".claude/**", "migration/v1-comparison/recorder/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
-  "bun": { "entry": ["**/*.test.{ts,tsx}"] },
+  // and runs each benchmark by its path
+  "bun": { "entry": ["**/*.test.{ts,tsx}", "**/*.bench.ts"] },
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
-  // GitHub's Ubuntu runner has it, and only the step that installs restic runs it
+  // GitHub's Ubuntu runner has the first two: only the step that installs restic runs bunzip2, and
+  // only the tests of the computer image run openssl, for a site that they start.
   // The prod target of the verify CLI reads a cluster with the kubectl on the caller's PATH.
-  "ignoreBinaries": ["bunzip2", "kubectl"],
+  "ignoreBinaries": ["bunzip2", "openssl", "kubectl"],
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
     "tsconfig.web.json": ["unlisted"],
@@ -61,6 +63,11 @@
         // the e2e test of a killed send starts this program by its path
         "src/test-utils/recover/run-send-program.ts"
       ]
+    },
+    // the image build runs the bundler by its path, which starts from the two programs, and the image's
+    // tests copy the stand-in for its network into a container
+    "adapters/computer-guest": {
+      "entry": ["src/main.ts!", "src/shell/bridge-main.ts!", "src/test-utils/run-image-network.ts"]
     },
     // each process sandbox preloads this file by its path
     "libs/sandbox": { "entry": ["src/test-utils/route-guest-fetch.ts"] },

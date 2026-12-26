@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { FORGOTTEN_RULING_TEXT } from '../../act/constants.ts';
 import type { ActionState } from '../../act/types.ts';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { SendState } from '../../sends/types.ts';
@@ -55,8 +56,8 @@ export interface ActionRecordFacts {
   readonly sends: readonly SendFact[];
 }
 
-// What nixie did and why. It holds no input and no result value, so a private result shows only its
-// kind. Its summary is what the feature said the action does.
+// What nixie did and why. It holds no input and no result value. Its summary is what the feature said
+// the action does.
 export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
   return {
     id: facts.actionID,
@@ -87,7 +88,7 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
 }
 
 const FORGOTTEN_REASON: RulingReason = {
-  text: 'The reason for this ruling was forgotten.',
+  text: FORGOTTEN_RULING_TEXT,
   credits: [],
 };
 

@@ -21,6 +21,9 @@ import type { FakeGuests } from './create-fake-guests.ts';
 // What a start of the garden may change from the one before it.
 export interface GardenStart {
   readonly persona: string;
+
+  // What the prompt says after the persona, or empty for nothing.
+  readonly systemRest: string;
   readonly appVersion: string;
   readonly outage: Outage | null;
 

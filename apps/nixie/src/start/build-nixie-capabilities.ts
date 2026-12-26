@@ -11,6 +11,9 @@ export interface NixieCapabilitiesOptions {
   // Whether a code runner is set. Without one, no thread may ask for a code run.
   readonly hasCode: boolean;
 
+  // Whether nixie has a computer. Without one, no thread may ask for anything on it.
+  readonly hasComputer: boolean;
+
   // Whether scripts have a place to run. Without one, no thread may start one.
   readonly hasScripts: boolean;
 
@@ -28,47 +31,53 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
+
+  // A call has a fixed list: what the conversation has from the start, the record of a thread, what
+  // reads a calendar, what starts a task, and the goodbye.
+  const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
+  const computing = options.hasComputer ? threads : [];
+  const computingAlone = options.hasComputer ? (['conversation'] as const) : [];
   const scripters = options.hasScripts ? threads : [];
   const packers = options.hasRenderer ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
   )({
-    'notebook.read': ['you', ...threads],
+    'notebook.read': ['you', ...callers],
     'notebook.list': ['you', ...threads],
-    'notebook.find': ['you', ...threads],
+    'notebook.find': ['you', ...callers],
     'notebook.versions': ['you', ...threads],
     'notebook.list-broken-links': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
-    'notebook.write': threads,
-    'notebook.edit': threads,
+    'notebook.write': callers,
+    'notebook.edit': callers,
     'notebook.edit-checklist': threads,
     'notebook.link': threads,
     'notebook.unlink': threads,
     'notebook.retire': threads,
     'notebook.restore': threads,
     'notebook.walk': threads,
-    'skills.read': ['you', ...threads],
+    'skills.read': ['you', ...callers],
     'skills.write': ['you', 'conversation'],
     'skills.edit': ['you', 'conversation'],
     'skills.retire': ['you', 'conversation'],
     'skills.restore': ['you', 'conversation'],
-    'time.now': ['you', ...threads],
+    'time.now': ['you', ...callers],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
     'time.at': threads,
     'time.repeats': threads,
     'conversation.quiet': threads,
-    'reminders.set': ['you', ...threads],
-    'reminders.list': ['you', ...threads],
+    'reminders.set': ['you', ...callers],
+    'reminders.list': ['you', ...callers],
     'reminders.edit': ['you', ...threads],
     'reminders.skip': ['you', ...threads],
     'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
-    'memory.remember': ['you', ...threads],
-    'memory.edit': ['you', ...threads, 'host'],
-    'memory.recall': ['you', ...threads, 'host'],
+    'memory.remember': ['you', ...callers],
+    'memory.edit': ['you', ...callers, 'host'],
+    'memory.recall': ['you', ...callers, 'host'],
     'memory.retire': ['you', ...threads, 'host'],
     'memory.restore': ['you', ...threads, 'host'],
     'memory.pin': ['you', ...threads, 'host'],
@@ -103,30 +112,99 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'screens.changed': threads,
     'code.run': ['you', ...coders],
     'code.send-file': ['you', ...threads],
+    'images.draw': threads,
+    'images.import': threads,
+    'images.name': threads,
+    'images.pin': threads,
+    'images.unpin': threads,
+    'images.list': ['you', ...threads],
+    'images.read': ['you', ...threads],
+    'images.forget': ['you', ...threads],
+    'images.profiles': threads,
+
+    'coding.connect': ['you'],
+    'coding.disconnect': ['you'],
+    'coding.read-service': ['you'],
+    'coding.open': ['you'],
+    'coding.close': ['you'],
+    'coding.forget': ['you'],
+    'coding.start': threads,
+    'coding.steer': threads,
+    'coding.watch': threads,
+    'coding.find-sessions': threads,
+    'coding.message': ['you', ...threads],
+    'coding.stop': ['you', ...threads],
+    'coding.read': ['you', ...threads],
+    'coding.list': ['you', ...threads],
+
+    'computer.browser-open': computing,
+    'computer.browser-navigate': computing,
+    'computer.browser-reload': computing,
+    'computer.browser-read': computing,
+    'computer.browser-screenshot': computing,
+    'computer.browser-scroll': computing,
+    'computer.browser-click': computing,
+    'computer.browser-fill': computing,
+    'computer.browser-download': computing,
+    'computer.browser-close': computing,
+    'computer.screenshot': computing,
+    'computer.screen-click': computing,
+    'computer.screen-type': computing,
+    'computer.screen-scroll': computing,
+    'computer.run': computing,
+    'computer.read-file': computing,
+    'computer.write-file': computing,
+    'computer.export-file': computing,
+
+    // Only the conversation asks you for something at the screen. A task asks through it.
+    'computer.hand-over': computingAlone,
+    'computer.cancel-hand-over': computingAlone,
+    'computer.take-back': computingAlone,
+
+    // The Computer page. It says when nixie has no computer.
+    'computer.watch': ['you'],
+    'computer.take-over': ['you'],
+    'computer.hand-back': ['you'],
+    'computer.read': ['you'],
+
+    // Your accounts, on the pages of the computer.
+    'vault.list': ['you', ...computing],
+    'vault.inspect': ['you', ...computing],
+    'vault.sign-in': ['you', ...computing],
+    'vault.sign-up': ['you', ...computing],
+    'vault.change-password': ['you', ...computing],
+    'vault.add-site': ['you', ...computing],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation', 'reader'],
-    'tasks.stop': ['you', 'conversation', 'host'],
+    'tasks.create': ['you', ...callers],
+    'tasks.change': ['you', 'conversation'],
+    'tasks.list': ['you', ...callers, 'reader'],
+    'tasks.read': ['you', 'conversation', 'host'],
+    'tasks.runs': ['you', 'conversation'],
+    'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
 
-    // Only what starts a task picks its model.
-    'models.list-for-tasks': ['conversation'],
-    'tasks.message': ['conversation'],
+    // Only what starts a task picks its model, so a task gets it with tasks.create alone.
+    'models.list-for-tasks': threads,
+    'tasks.message': ['conversation', 'calls'],
     'tasks.questions': ['you', 'conversation'],
 
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],
     'tasks.post': ['you'],
 
+    // What the assistant changed, and the way back, which the conversation shows you.
+    'tasks.notices': ['you'],
+    'tasks.undo': ['you'],
+
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],
 
     // The record of every thread, with what was said on it.
-    'threads.read': ['you', ...threads],
+    'threads.read': ['you', ...callers],
 
     // What a thread waits for, itself or for another, and every wait of every thread.
     'threads.wait': ['you', ...threads],
@@ -164,6 +242,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The number, its account and its key are yours to give.
+    'texts.connect': ['you'],
+    'texts.disconnect': ['you'],
+    'texts.read-number': ['you'],
+    'texts.send': threads,
+    'texts.list': threads,
+    'texts.read': threads,
+    'texts.forget': threads,
+    'texts.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -171,13 +259,48 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.grant': [],
     'rules.take-back-grant': ['you'],
 
+    // Your Google accounts are yours to connect, turn off and forget. The assistant sees which there are,
+    // and works in them.
+    'google.read-setup': ['you'],
+    'google.set-client': ['you'],
+    'google.remove-client': ['you'],
+    'google.connect': ['you'],
+    'google.turn-off': ['you'],
+    'google.turn-on': ['you'],
+    'google.forget-account': ['you'],
+    'google.list-accounts': ['you', ...threads],
+    'google.mail-arrived': threads,
+    'google.mail-search': threads,
+    'google.mail-read': threads,
+    'google.mail-read-attachment': threads,
+    'google.mail-label': threads,
+    'google.mail-draft': threads,
+    'google.mail-send': threads,
+    'google.mail-reply': threads,
+    'google.mail-send-draft': threads,
+    'google.calendar-list': callers,
+    'google.calendar-list-events': callers,
+    'google.calendar-read-event': callers,
+    'google.calendar-create-event': threads,
+    'google.calendar-change-event': threads,
+    'google.calendar-cancel-event': threads,
+    'google.calendar-respond': threads,
+    'google.drive-search': threads,
+    'google.drive-read': threads,
+    'google.drive-create': threads,
+    'google.drive-change': threads,
+    'google.drive-trash': threads,
+
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
+
+    // Which Google accounts need you, which no model sees as a tool either.
+    'google.read-status': ['context'],
 
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],
 
-    'agent.interrupt': ['you'],
+    'agent.interrupt': ['you', 'host'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
@@ -200,6 +323,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
     'secrets.reveal': ['you'],
+    'vault.read-entries': ['you'],
+    'vault.add': ['you'],
+    'vault.edit': ['you'],
+    'vault.forget': ['you'],
+    'vault.lock': ['you'],
+    'vault.unlock': ['you'],
+    'vault.add-group': ['you'],
+    'vault.remove-group': ['you'],
+    'vault.set-default-group': ['you'],
     'vault.read-lock': ['you'],
     'vault.set-up-lock': ['you'],
     'vault.add-lock-copy': ['you'],
@@ -218,6 +350,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'recordings.connect': ['you'],
     'recordings.change': ['you'],
     'recordings.disconnect': ['you'],
+    'mcp.connect': ['you'],
+    'mcp.find-sign-in': ['you'],
+    'mcp.sign-in': ['you'],
+    'mcp.disconnect': ['you'],
+    'mcp.list-servers': ['you', 'conversation'],
+    'images.read-settings': ['you'],
+    'images.change-settings': ['you'],
+    'images.connect': ['you'],
+    'images.disconnect': ['you'],
     'notifications.read': ['you'],
     'notifications.turn-on': ['you'],
     'notifications.change-settings': ['you'],
@@ -226,12 +367,37 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'spending.set-allowance': ['you'],
-    'web.fetch': threads,
-    'web.search': threads,
+    'calls.start': ['you'],
+    'calls.answer': ['you'],
+    'calls.decline': ['you'],
+    'calls.hang-up': ['you'],
+    'calls.listen': ['you'],
+    'calls.read': ['you'],
+    'calls.change': ['you'],
+    'calls.connect': ['you'],
+    'calls.disconnect': ['you'],
+
+    'calls.ring': threads,
+    'calls.brief': ['conversation'],
+    'calls.list': callers,
+    'calls.goodbye': ['calls'],
+    'web.fetch': callers,
+    'web.search': callers,
     'web.connection': ['you'],
     'web.connect': ['you'],
     'web.disconnect': ['you'],
+
+    // You alone connect the mailbox, and forget a mail.
+    'mail.list': ['you', ...threads],
+    'mail.read': threads,
+    'mail.save-attachment': threads,
+    'mail.send': threads,
+    'mail.reply': threads,
+    'mail.arrived': threads,
+    'mail.forget': ['you'],
+    'mail.connect': ['you'],
+    'mail.disconnect': ['you'],
+    'mail.read-mailbox': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', 'conversation'],
@@ -253,6 +419,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.notices': ['you'],
     'memory.undo': ['you'],
     'instructions.list': ['you', 'conversation'],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', 'conversation'],
     'instructions.versions': ['you'],
 
@@ -262,9 +429,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'code.forget': ['you'],
     'code.read-sent': ['you'],
     'tasks.forget': ['you'],
-    'tasks.raise-limits': ['you'],
-    'tasks.limits': ['you'],
-    'tasks.set-limits': ['you'],
+    'tasks.read-wake-limit': ['you'],
+    'tasks.set-wake-limit': ['you'],
     'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
     'kernel.questions': ['you', 'host'],

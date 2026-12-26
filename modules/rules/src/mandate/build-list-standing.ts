@@ -2,8 +2,11 @@ import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kern
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READ_IMPACT } from '../constants.ts';
+import { isCallerMatch } from '../match/is-caller-match.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
+import type { NoteWriterDeps } from '../tables/read-note-versions.ts';
+import { readNoteWriters } from '../tables/read-note-writers.ts';
 import type { StoredRule } from '../types.ts';
 import {
   MANDATE_LIST_LIMIT,
@@ -16,9 +19,7 @@ import { parseRuleIDs } from './parse-rule-ids.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
-export interface ListStandingDeps {
-  // your actor's ID, which tells your notes from nixie's
-  readonly you: string;
+export interface ListStandingDeps extends NoteWriterDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -42,7 +43,8 @@ export function buildListStanding(
     apply: async (tx) => {
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
-      const caller = tx.action.actor.id;
+      // A rule for the runs of a task names a cause that no call from here has.
+      const caller = { actorID: tx.action.actor.id, cause: tx.action.cause };
 
       const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
         limit: MANDATE_READ_LIMIT,
@@ -88,14 +90,14 @@ export function buildListStanding(
         ),
       );
 
-      const rules = active.flatMap((rule) => {
+      const standing = active.flatMap((rule) => {
         const body = rule.body;
 
         if (
           body === null ||
           body.ruling === 'deny' ||
           (body.expiresAtMs !== undefined && body.expiresAtMs <= tx.nowMs) ||
-          (body.actors !== undefined && !body.actors.includes(caller)) ||
+          !isCallerMatch(body, caller) ||
           listedIDs.has(rule.item.id)
         ) {
           return [];
@@ -103,15 +105,27 @@ export function buildListStanding(
 
         return [
           {
-            rule: rule.shortID,
-            name: body.name,
-            ruling: body.ruling,
+            item: rule.item,
+            shortID: rule.shortID,
             version: rule.version,
+            ruling: body.ruling,
             body,
-            ...toRuleWords(body, { zone, writerID: rule.writerID, you: deps.you }),
           },
         ];
       });
+
+      const noteWriters = await readNoteWriters(tx, standing, deps);
+
+      const rules = standing.flatMap((rule) => [
+        {
+          rule: rule.shortID,
+          name: rule.body.name,
+          ruling: rule.ruling,
+          version: rule.version,
+          body: rule.body,
+          ...toRuleWords(rule.body, { zone, noteBy: noteWriters.get(rule.item.id) }),
+        },
+      ]);
 
       return done({ mandates, rules });
     },
@@ -172,7 +186,10 @@ function collectMandate(
       state,
       expiresAtMs,
       rules: rules.map((rule) =>
-        toRuleWords(rule, { zone: context.zone, writerID: action.actorID, you: context.you }),
+        toRuleWords(rule, {
+          zone: context.zone,
+          noteBy: action.actorID === context.you ? 'you' : 'nixie',
+        }),
       ),
     },
   ];

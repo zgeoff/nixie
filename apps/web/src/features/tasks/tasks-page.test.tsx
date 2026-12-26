@@ -1,98 +1,301 @@
 import { expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { render } from '../../system/test-utils/render.tsx';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { TasksPage } from './tasks-page.tsx';
+import { buildMockTask } from './test-utils/build-mock-task.ts';
+import type { Task } from './types.ts';
 
-test("it shows a failed task's last error as plain text, without the marks for the model", async () => {
+function setupTest(tasks: readonly Task[]) {
   const stub = buildStubNixie({
-    'tasks.list': {
-      tasks: [
-        {
-          taskID: 'task-1',
-          name: 'Compare kettles',
-          state: 'failed',
-          isOngoing: false,
-          tools: [],
-          startsOn: null,
-          nextAtMs: null,
-          triggerID: null,
-          problem: null,
-          report:
-            'nixie could not answer: the model provider refused the request (invalid_request). The last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nthe kettle model refused it\n</tool-result fence="3f9a51c07be2">',
-          createdAtMs: 1_800_000_000_000,
-          endedAtMs: 1_800_000_060_000,
-        },
-      ],
-    },
+    'tasks.list': { otherWork: [], tasks },
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+    'tasks.set-wake-limit': null,
   });
 
-  const rendered = render(<TasksPage />, { nixie: stub.nixie });
+  return { stub, user: userEvent.setup() };
+}
 
-  const report = await rendered.findByText(/The last error:/u);
-
-  expect(report.textContent).toBe(
-    'nixie could not answer: the model provider refused the request (invalid_request). The last error:\nthe kettle model refused it',
-  );
-});
-
-test('it says what keeps a task from working, and when it comes next', async () => {
-  const stub = buildStubNixie({
-    'tasks.list': {
-      tasks: [
-        {
-          taskID: 'task-1',
-          name: 'Water the ferns',
-          isOngoing: true,
-          state: 'waiting',
-          tools: ['shed_dig'],
-          startsOn: 'time.repeats',
-          nextAtMs: 1_800_000_060_000,
-          triggerID: null,
-          report: null,
-          problem: 'shed.paint has gone.',
-          createdAtMs: 1_800_000_000_000,
-          endedAtMs: null,
-        },
+test('it says how a task stands, what starts it next and whom it waits for', async () => {
+  const ctx = setupTest([
+    buildMockTask({
+      name: 'Water the ferns',
+      startsOn: 'time.repeats',
+      startsWhen: 'every day at 09:00',
+      nextAtMs: 1_800_000_060_000,
+      problem: 'shed.paint has gone.',
+      openActions: 2,
+      waitsFor: [
+        { kind: 'answer', what: 'Tide tables', sinceMs: null },
+        { kind: 'card', what: 'Dig a bed', sinceMs: null },
       ],
-    },
-  });
+      waitedForBy: [{ taskID: 'task-2', name: 'Harbour log' }],
+      startedBy: { taskID: 'task-3', name: 'Garden round' },
+      run: {
+        runID: 'run-1',
+        openedAtMs: 1_800_000_000_000,
+        startedBy: { on: 'time.repeats', dueAtMs: 1_799_999_000_000, isLate: true },
+        used: { turns: 3, dollars: 0.25, unpriced: 0 },
+      },
+    }),
+  ]);
 
-  const rendered = render(<TasksPage />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
 
   const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
 
-  expect(row).toHaveTextContent(/waiting · next at .*shed\.paint has gone\./u);
+  expect(row).toHaveTextContent(
+    /waiting · last active .* · 2 actions under way.*Started by Garden round.*Starts: every day at 09:00 · next at .*late: it was due .* · 3 turns · \$0\.25.*Waits for an answer from Tide tables.*Waits for you to answer: Dig a bed.*Harbour log waits for its answer.*shed\.paint has gone\./u,
+  );
 });
 
-test('it offers no stop that you can press while the page catches up', async () => {
-  const stub = buildStubNixie({
-    'tasks.list': {
-      tasks: [
-        {
-          taskID: 'task-1',
-          name: 'Water the ferns',
-          isOngoing: true,
-          state: 'waiting',
-          tools: [],
-          startsOn: null,
-          nextAtMs: null,
-          triggerID: null,
-          report: null,
-          problem: null,
-          createdAtMs: 1_800_000_000_000,
-          endedAtMs: null,
-        },
-      ],
-    },
+test('it shows only the tasks in the state you pick, until you clear it', async () => {
+  const ctx = setupTest([
+    buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),
+    buildMockTask({ taskID: 'task-2', name: 'Turn the compost', state: 'running' }),
+  ]);
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByRole('listitem', { name: 'Water the ferns' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'At work' }));
+
+  const picked = rendered.queryByRole('listitem', { name: 'Water the ferns' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'All' }));
+
+  expect({
+    picked,
+    cleared: rendered.getByRole('listitem', { name: 'Water the ferns' }).tagName,
+  }).toStrictEqual({ picked: null, cleared: 'LI' });
+});
+
+test('it says that the cost of a run is unknown when nixie knows the price of no request', async () => {
+  const ctx = setupTest([
+    buildMockTask({
+      state: 'running',
+      run: {
+        runID: 'run-1',
+        openedAtMs: 1_800_000_000_000,
+        startedBy: null,
+        used: { turns: 3, dollars: null, unpriced: 3 },
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
+
+  expect(row).toHaveTextContent(/This run opened [^$]* · 3 turns · cost unknown/u);
+});
+
+test('it saves how many times in a row tasks may wake each other, then shows the new number', async () => {
+  const ctx = setupTest([]);
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const times = await rendered.findByRole('textbox', {
+    name: 'Times in a row they may wake each other',
   });
 
-  const rendered = render(
+  const before = times.getAttribute('value');
+
+  await ctx.user.clear(times);
+  await ctx.user.type(times, '35');
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 35, isDamaged: false });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved.');
+
+  expect({
+    before,
+    after: times.getAttribute('value'),
+    sent: ctx.stub.calls
+      .filter((call) => call.operation === 'tasks.set-wake-limit')
+      .map((call) => call.input),
+  }).toStrictEqual({ before: '20', after: '35', sent: [{ times: 35 }] });
+});
+
+test.each(['0', '1001', '2.5', 'many'])(
+  'it does not send %s as the times in a row, and says what to write',
+  async (text) => {
+    const ctx = setupTest([]);
+    const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+    const times = await rendered.findByRole('textbox', {
+      name: 'Times in a row they may wake each other',
+    });
+
+    await ctx.user.clear(times);
+    await ctx.user.type(times, `${text}{Enter}`);
+
+    expect({
+      button: rendered.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+      hint: rendered.getByRole('status').textContent,
+      sent: ctx.stub.calls.filter((call) => call.operation === 'tasks.set-wake-limit'),
+    }).toStrictEqual({ button: true, hint: 'Write a whole number from 1 to 1000.', sent: [] });
+  },
+);
+
+test('it keeps the number you wrote, and says so, when the setting does not change', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateResult('tasks.set-wake-limit', {
+    kind: 'unreachable',
+    operation: 'tasks.set-wake-limit',
+  });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const times = await rendered.findByRole('textbox', {
+    name: 'Times in a row they may wake each other',
+  });
+
+  await ctx.user.clear(times);
+  await ctx.user.type(times, '35');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    /^The setting did not change\./u,
+  );
+
+  expect(times).toHaveValue('35');
+});
+
+test('it says that it uses 20 when it cannot read the number you set, and saves 20 again', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 20, isDamaged: true });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const damaged = await rendered.findByText(
+    "nixie can't read the number you set, so it uses 20 until you set it again.",
+  );
+
+  ctx.stub.updateValue('tasks.read-wake-limit', { times: 20, isDamaged: false });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved.');
+
+  expect(damaged).not.toBeInTheDocument();
+
+  expect(ctx.stub.calls).toContainEqual(
+    expect.objectContaining({ operation: 'tasks.set-wake-limit', input: { times: 20 } }),
+  );
+});
+
+test('it offers no pause that you can press while the page catches up', async () => {
+  const ctx = setupTest([buildMockTask()]);
+
+  const rendered = renderWithRouter(
     <CatchUpContext value={{ late: ['tasks.list'], addWait: () => () => {}, isWaiting: true }}>
       <TasksPage />
     </CatchUpContext>,
-    { nixie: stub.nixie },
+    { nixie: ctx.stub.nixie },
   );
 
-  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeDisabled();
+  await expect(rendered.findByRole('button', { name: 'Pause' })).resolves.toBeDisabled();
+});
+
+test('it shows the work beside the tasks after those at work, with what waits for you first', async () => {
+  const ctx = setupTest([
+    buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),
+    buildMockTask({ taskID: 'task-2', name: 'Turn the compost', state: 'running' }),
+  ]);
+
+  ctx.stub.updateValue('tasks.list', {
+    tasks: [
+      buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),
+      buildMockTask({ taskID: 'task-2', name: 'Turn the compost', state: 'running' }),
+    ],
+    otherWork: [
+      {
+        label: 'Greenhouse visits',
+        rows: [
+          {
+            subject: { type: 'visits.visit', id: 'v-1' },
+            name: 'Check the vents',
+            how: 'started',
+            state: 'at work',
+            waitsForYou: false,
+            lastEventAtMs: 1_800_000_000_000,
+            href: '/visits/v-1',
+          },
+          {
+            subject: { type: 'visits.visit', id: 'v-2' },
+            name: 'Count the pots',
+            how: 'joined',
+            state: null,
+            waitsForYou: true,
+            lastEventAtMs: null,
+            href: '/visits/v-2',
+          },
+        ],
+      },
+      { label: 'Orchard visits', rows: [] },
+    ],
+  });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  const region = await rendered.findByRole('region', { name: 'Greenhouse visits' });
+
+  const regions = rendered.getAllByRole('region').map((one) => one.getAttribute('aria-label'));
+
+  expect({
+    regions: regions.slice(0, 3),
+    rows: within(region)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+    href: within(region).getByRole('link', { name: 'Count the pots' }).getAttribute('href'),
+    empty: rendered.queryByRole('region', { name: 'Orchard visits' }),
+  }).toStrictEqual({
+    regions: ['At work', 'Greenhouse visits', 'Waiting or held'],
+    rows: [
+      'Count the potswaits for you · runs outside nixie, which follows it and did not start it',
+      expect.stringMatching(
+        /^Check the ventsat work · runs outside nixie, which started it · last event /u,
+      ),
+    ],
+    href: '/visits/v-2',
+    empty: null,
+  });
+});
+
+test('it leaves the other work out while you pick a state of tasks', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('tasks.list', {
+    tasks: [buildMockTask({ state: 'paused' })],
+    otherWork: [
+      {
+        label: 'Greenhouse visits',
+        rows: [
+          {
+            subject: { type: 'visits.visit', id: 'v-1' },
+            name: 'Check the vents',
+            how: 'started',
+            state: null,
+            waitsForYou: false,
+            lastEventAtMs: null,
+            href: '/visits/v-1',
+          },
+        ],
+      },
+    ],
+  });
+
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByRole('region', { name: 'Greenhouse visits' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Paused' }));
+
+  expect({
+    other: rendered.queryByRole('region', { name: 'Greenhouse visits' }),
+    task: rendered.getByRole('listitem', { name: 'Water the ferns' }).tagName,
+  }).toStrictEqual({ other: null, task: 'LI' });
 });

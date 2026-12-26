@@ -9,6 +9,9 @@ export interface V1TaskRow {
   // ready, running, waiting, paused, stopped, failed, done or closed.
   readonly state: string;
   readonly definition_id: string | null;
+
+  // null once its definition is out of force, such as one that was deleted.
+  readonly definition_hash: string | null;
   readonly created_sequence: number;
   readonly read_cursor: number;
 }
@@ -71,6 +74,14 @@ export interface V1DefinitionChangeRow {
   readonly state: string;
 }
 
+// The task of a coding session, which the coding importer brings in.
+interface V1CodingTaskRow {
+  readonly task_id: string;
+
+  // Whether v1 still works with the session.
+  readonly is_open: boolean;
+}
+
 export interface V1TaskSource {
   readonly tasks: readonly V1TaskRow[];
   readonly runs: readonly V1RunRow[];
@@ -80,12 +91,34 @@ export interface V1TaskSource {
   readonly versions: readonly V1VersionRow[];
   readonly triggers: readonly V1TaskTriggerRow[];
   readonly changes: readonly V1DefinitionChangeRow[];
+  readonly codingTasks: readonly V1CodingTaskRow[];
 
   // The definition each fire key names, one per key, so a one-shot that fired is known as spent.
   readonly keyDefinitionIDs: readonly string[];
+
+  // When v1 last wrote a record.
+  readonly headAtMs: number;
+
+  // The definitions that v1's folder last held, each at its version, or null when no record says.
+  readonly folderTasks: readonly Pick<V1VersionRow, 'definition_id' | 'definition_hash'>[] | null;
 }
 
-// One armed task schedule, as the task it becomes.
+export interface TaskTool {
+  readonly name: string;
+  readonly operation: string;
+}
+
+export interface ToolOptions {
+  // The tools a v2 task may hold, or null when the target has no tasks feature.
+  readonly taskTools: readonly TaskTool[] | null;
+
+  // The v2 tool name of each v1 tool that v2 renamed, by its v1 name without the SDK prefix, such as
+  // reminder.set to reminders_set.
+  readonly toolRenames: Readonly<Record<string, string>>;
+}
+
+// One armed task schedule, or one definition that is turned off or that only a message starts, as the task
+// it becomes.
 export interface PlannedTask {
   readonly definitionID: string;
 
@@ -99,22 +132,33 @@ export interface PlannedTask {
   // memory setting brought.
   readonly tools: readonly string[];
 
+  // The model its definition named, or null for the usual one.
+  readonly model: string | null;
+
+  // The skills its definition listed, by their v1 names.
+  readonly skills: readonly string[];
+
+  // Whether its definition was turned off, so the task arrives paused.
+  readonly isOff: boolean;
+
   // true when v1 kept the task's context from one run to the next.
   readonly isOngoing: boolean;
 
   // Whether v1 gave the task the persona, and the memory its owner pinned.
   readonly context: { readonly persona: boolean; readonly memory: boolean };
 
-  // The limits the v1 definition set. A task takes the owner's default for each one it left out,
-  // which the import sets from v1's task run limits.
-  readonly limits: { readonly turns?: number; readonly dollars?: number };
+  readonly report: 'wake' | 'next-turn' | 'none';
 
-  // What the v1 definition set and v2 has no match for, each as a phrase for the report.
+  // Whether it may write the assistant's own notes about itself.
+  readonly hasOwnNotes: boolean;
+
+  // What the v1 definition set and the import leaves out, each as a phrase for the report.
   readonly dropped: readonly string[];
 
-  // true when the definition left out when its report arrives, which one line of the report tells for
-  // every such task.
-  readonly hasDefaultReport: boolean;
+  // What v1 held it to and v2 can't yet, each as a phrase. A task with any arrives paused.
+  readonly lostHolds: readonly string[];
+
+  // null for one that only a message starts.
   readonly trigger: unknown;
   readonly afterMs: number;
 
@@ -132,4 +176,11 @@ export interface TaskPlan {
   readonly tasks: readonly PlannedTask[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
+}
+
+// What became of one definition in the conversion window.
+export interface ConversionOutcome {
+  readonly list: 'applied' | 'pending' | 'unrepresentable';
+  readonly detail: string;
+  readonly taskID: string | null;
 }

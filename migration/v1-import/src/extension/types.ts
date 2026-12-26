@@ -20,6 +20,10 @@ export interface V1Source {
     sealed: Uint8Array,
     additionalData: string,
   ) => Promise<V1Opened>;
+
+  // Opens a value that v1's vault kept in keys.db itself, such as a password, by its key ID and the
+  // column that v1 packed it for.
+  readonly openKept: (keyID: string, column: string) => Promise<V1Opened>;
 }
 
 // A gone record key is missing when the owner forgot its record, discarded as v1's routine cleanup,
@@ -106,6 +110,10 @@ export interface ImportReport {
   // message that has no words, or what stays there after you forget the item it names. The manifest
   // lists each one, so nothing goes out of sight unsaid.
   readonly unseen?: readonly Unseen[];
+
+  // What the owner has to do before v2 can use what came over, in the order to do it, such as a
+  // client to set. The manifest lists each one among its follow-ups. Name things by ID.
+  readonly byHand?: readonly string[];
 }
 
 export interface Unseen {

@@ -91,7 +91,6 @@ function makeGardenUse(
         text: `You have no tool named ${use.name}.`,
         isError: true,
         sources: [],
-        isPrivate: false,
       };
     }
 
@@ -118,7 +117,6 @@ function toOutcome(result: ActionResult | OverLimit): ToolOutcome {
     isError: result.kind !== 'done',
     sources: result.kind === 'done' ? (result.sources ?? []) : [],
     ...('actionID' in result ? { actionID: result.actionID } : {}),
-    isPrivate: false,
   };
 }
 

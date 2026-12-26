@@ -54,6 +54,9 @@ export interface SentDefinitions {
 // A thread's prompt and tools as they are now.
 export interface Definitions extends ToolList {
   readonly system: string;
+
+  // The part of the prompt that says who the model is, or null for a thread whose feature names none.
+  readonly persona: string | null;
 }
 
 export interface LoopRuntime {

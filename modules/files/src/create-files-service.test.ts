@@ -184,6 +184,19 @@ test("it leaves nothing of an upload's file once the message that brought it is 
   });
 });
 
+test('#readMadeWith gives the message that brought an upload, and null once it is forgotten', async () => {
+  const host = await startFilesHost();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const sent = await host.sendUpload('home', 'fence.png', picture);
+  const before = await host.readMadeWith(sent.file);
+
+  await host.forgetMessage(sent.message);
+
+  const after = await host.readMadeWith(sent.file);
+
+  expect([before, after]).toStrictEqual([{ type: 'shed.sitting', id: sent.message }, null]);
+});
+
 test('it cuts a secret from a file that a feature stages, and records the size that is left', async () => {
   const host = await startFilesHost({
     scrubBytes: (bytes) =>

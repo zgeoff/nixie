@@ -15,6 +15,9 @@ export interface NixieSandboxImages {
   // null when no code image is set, which offers the model no code tools
   readonly code: PinnedImage | null;
 
+  // null when no computer image is set, which gives nixie no computer
+  readonly computer: PinnedImage | null;
+
   // null when no image is set that draws previews
   readonly render: PinnedImage | null;
 }
@@ -44,10 +47,14 @@ export interface NixieModelPorts {
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
-): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'render' | 'scripts' | 'pages'>> {
+): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'computer' | 'render' | 'scripts' | 'pages'>> {
   const images: NixieSandboxImages = {
     model: toPinnedImage('nixie-model-guest', settings.image),
     code: settings.codeImage === null ? null : toPinnedImage('nixie-code', settings.codeImage),
+    computer:
+      settings.computerImage === null
+        ? null
+        : toPinnedImage('nixie-computer', settings.computerImage),
     render:
       settings.renderImage === null ? null : toPinnedImage('nixie-render', settings.renderImage),
   };
@@ -101,6 +108,7 @@ export async function openNixieModel(
       reader: createPageReader({ image: images.model.name, guestScript: pageProgram }),
     },
     ...(images.code === null ? {} : { code: { runtime, image: images.code.name } }),
+    ...(images.computer === null ? {} : { computer: { runtime, image: images.computer.name } }),
     ...(images.render === null ? {} : { render: { runtime, image: images.render.name } }),
   };
 }

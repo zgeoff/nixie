@@ -1,11 +1,11 @@
 import type { Description, DescriptionField } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
 import { PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
 import type { PromptChange } from '../edit/types.ts';
 import type { EditRefusal } from '../schema/constants.ts';
 import type { PromptSafety } from '../types.ts';
 import { describeLostEdit } from './describe-lost-edit.ts';
 import { describePrompt } from './describe-prompt.ts';
+import { describeSafety } from './describe-safety.ts';
 import type { PromptEditDraft } from './to-edit-request.ts';
 
 export interface ChangedText {
@@ -38,6 +38,7 @@ export function describeEdit(shown: ShownEdit): Description {
   const draft = shown.draft;
   const refusal = shown.refusal;
   const target = formatTarget(draft);
+  const safety = describeSafety(shown.safety);
 
   return {
     sentence: formatSentence(draft.change, target, shown.texts),
@@ -48,7 +49,7 @@ export function describeEdit(shown: ShownEdit): Description {
         : [{ label: 'It can no longer be done', value: describeLostEdit(refusal) }]),
       ...collectChangeFields(draft.change),
       ...shown.texts.flatMap((text) => collectTextFields(draft, text)),
-      ...collectSafetyFields(shown.safety),
+      ...(safety === null ? [] : [{ label: 'Safety', value: safety }]),
     ],
     basis: String(shown.version),
   };
@@ -108,11 +109,23 @@ function collectChangeFields(change: PromptChange): readonly DescriptionField[] 
     return [];
   }
 
+  const changes = change.changes ?? [];
+
+  // The assistant hears of a box that the user changed by its label alone.
+  const toPassage = (index: number) => (changes.length > 1 ? ` (passage ${index + 1})` : '');
+
   return [
     ...(change.body === undefined ? [] : [buildTextField('New text', change.body, ['body'])]),
-    ...(change.changes ?? []).flatMap((wanted, index) => [
-      { label: wanted.all === true ? 'Find, everywhere' : 'Find', value: wanted.find },
-      buildTextField('Replace it with', wanted.replace, ['changes', index, 'replace']),
+    ...changes.flatMap((wanted, index) => [
+      {
+        label: `${wanted.all === true ? 'Find, everywhere' : 'Find'}${toPassage(index)}`,
+        value: wanted.find,
+      },
+      buildTextField(`Replace it with${toPassage(index)}`, wanted.replace, [
+        'changes',
+        index,
+        'replace',
+      ]),
     ]),
     ...(change.append === undefined
       ? []
@@ -142,16 +155,4 @@ function collectTextFields(draft: PromptEditDraft, text: ChangedText): readonly 
       ? [{ label: `Built-in text that comes back${place}`, value: text.builtIn }]
       : []),
   ];
-}
-
-function collectSafetyFields(safety: PromptSafety | null): readonly DescriptionField[] {
-  return match(safety)
-    .with('left-out', () => [
-      { label: 'Safety', value: 'With this change, the prompt leaves out the safety part.' },
-    ])
-    .with('replaced', () => [
-      { label: 'Safety', value: 'With this change, other words stand in for the safety part.' },
-    ])
-    .with('built-in', null, () => [])
-    .exhaustive();
 }

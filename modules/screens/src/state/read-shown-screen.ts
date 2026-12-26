@@ -1,8 +1,8 @@
 import { gridPayload, idlePayload, pictureKeptPayload, shownPayload } from '../events/constants.ts';
 import type { Block, GridPayload, GridRegion } from '../events/constants.ts';
 import type { ScreensRead } from '../types.ts';
+import { listRegionContents } from './list-region-contents.ts';
 import type { RegionContent } from './list-region-contents.ts';
-import { pickRegionContent } from './pick-region-content.ts';
 import { readInstances } from './read-instances.ts';
 import type { Instance } from './read-instances.ts';
 import type { ScreenRow } from './read-screen-row.ts';
@@ -10,6 +10,9 @@ import { readWords } from './read-words.ts';
 
 export interface RegionPage extends RegionContent {
   readonly instance: Instance;
+
+  // what shows again once the page has ended, the next one first
+  readonly covered: readonly RegionContent[];
 }
 
 export interface ShownRegion extends GridRegion {
@@ -22,10 +25,10 @@ interface ShownLayout extends Pick<GridPayload, 'columns' | 'rows'> {
 
 type PictureBlock = Extract<Block, { readonly kind: 'picture' }>;
 
-// A picture with the file that it was copied from.
+// A picture with the file that it was copied from, and whether it counts as a photo.
 export type ShownBlock =
   | Exclude<Block, PictureBlock>
-  | (PictureBlock & { readonly originalID: string });
+  | (PictureBlock & { readonly originalID: string; readonly isPhoto: boolean });
 
 export interface ShownScreen {
   readonly row: ScreenRow;
@@ -92,7 +95,7 @@ async function readBlocks(
     const words = await readWords(tx, pictureKeptPayload, block.keptID);
 
     if (words !== null) {
-      kept.push({ ...block, originalID: words.originalID });
+      kept.push({ ...block, ...words });
     }
   }
 
@@ -117,19 +120,21 @@ async function readLayout(
     .execute();
 
   const contents = new Map(
-    rows.map((region) => [region.region_id, pickRegionContent(region, nowMs)]),
+    rows.map((region) => [region.region_id, listRegionContents(region, nowMs)]),
   );
 
   const instances = await readInstances(tx, {
-    instanceIDs: [...contents.values()].flatMap((content) => content?.instanceID ?? []),
+    instanceIDs: [...contents.values()].flatMap(([content]) => content?.instanceID ?? []),
   });
 
   const regions: ShownRegion[] = [];
 
   for (const region of grid.regions) {
-    const content = contents.get(region.regionID) ?? null;
+    const [content, ...covered] = contents.get(region.regionID) ?? [];
     const instance = instances.find((entry) => entry.instanceID === content?.instanceID);
-    const page = content === null || instance === undefined ? null : { ...content, instance };
+
+    const page =
+      content === undefined || instance === undefined ? null : { ...content, instance, covered };
 
     regions.push({ ...region, page });
   }

@@ -1,10 +1,9 @@
-import { done, refuse } from '@heynixie/kernel';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
 import { walkInput } from '../../inputs/walk-input.ts';
 import type { WalkInput } from '../../inputs/walk-input.ts';
-import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { linkFields } from '../../links/link-view.ts';
 import { readWalk } from '../../links/read-walk.ts';
 import type { WalkNode } from '../../links/read-walk.ts';
@@ -25,8 +24,9 @@ const walkedRecord = z.strictObject({
   subject: subjectSchema,
   hops: z.int(),
 
-  // the title of a note or the first words of another record, or null when it can't be read
-  title: z.string().nullable(),
+  // the title of a note or the first words of another record, or null when it can't be read. A message
+  // can quote anyone, so its words are marked as text from outside.
+  title: field.outsideText().nullable(),
   isRetired: z.boolean(),
   isPrivate: z.boolean(),
 });
@@ -59,9 +59,6 @@ export function buildWalk(
     describeRefusal: describeNoteRefusal,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'Follow the links of a note', fields: [] }),
-    isPrivate: (_input, output) =>
-      output.records.some((record) => record.isPrivate) ||
-      output.gone.some((gone) => hasPrivateWords({ isPrivate: false, gone })),
     sources: (output, opened) =>
       pickNoteSources(
         opened,
@@ -135,16 +132,18 @@ interface NodeFacts {
 
 async function readWords(
   tx: ReadTx<NotebookScope>,
-  parts: Pick<NotebookParts, 'describeRecord'>,
-  action: Parameters<NotebookParts['describeRecord']>[1],
+  parts: Pick<NotebookParts, 'describeRecord' | 'readIsRetired'>,
+  action: Parameters<NotebookParts['readIsRetired']>[1],
   facts: NodeFacts,
 ) {
   const subject = facts.node.subject;
 
   if (subject.type !== NOTE_SUBJECT_TYPE) {
-    const title = await parts.describeRecord(tx.wired, action, subject);
-
-    return { title, isRetired: false, isPrivate: false };
+    return {
+      title: await parts.describeRecord(tx.wired, action, subject),
+      isRetired: await parts.readIsRetired(tx.wired, action, subject),
+      isPrivate: false,
+    };
   }
 
   const row = facts.rows.get(subject.id);

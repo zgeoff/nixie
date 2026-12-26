@@ -6,7 +6,7 @@ import { undoInput } from '../../inputs/notices-input.ts';
 import type { UndoInput } from '../../inputs/notices-input.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
-import type { MemoryScope } from '../../types.ts';
+import type { MemoryScope, MemorySubject } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import {
@@ -39,9 +39,7 @@ export function buildUndo(
     impact: async (input, tx) => {
       const itemID = await readNoticeItem(tx, input.notice);
 
-      const itemIDs = itemID === null ? [] : [itemID];
-
-      const subjects = await readItemSubjects(tx, itemIDs);
+      const subjects = itemID === null ? [] : await readTouchedSubjects(tx, itemID, input.notice);
 
       return buildChangeImpact(NAME, subjects, []);
     },
@@ -55,7 +53,7 @@ export function buildUndo(
         return refuse({ kind: 'not-found', message: 'No notice that can be undone has that ID.' });
       }
 
-      const subjects = await readItemSubjects(tx, [itemID]);
+      const subjects = await readTouchedSubjects(tx, itemID, input.notice);
       const refusal = await readOwnNotesRefusal(tx, parts, tx.action, subjects);
 
       if (refusal !== null) {
@@ -101,4 +99,25 @@ async function readNoticeItem(tx: ReadTx<MemoryScope>, notice: string): Promise<
     .executeTakeFirst();
 
   return row?.item_id ?? null;
+}
+
+// The subject that the item has now, and the one that the undo of an edit gives it back. Every other
+// undo keeps the item's version, and so its subject. It opens no words, as the impact can't.
+async function readTouchedSubjects(
+  tx: ReadTx<MemoryScope>,
+  itemID: string,
+  notice: string,
+): Promise<readonly MemorySubject[]> {
+  const now = await readItemSubjects(tx, [itemID]);
+
+  const earlier = await tx.db
+    .selectFrom('memory_item_changes as change')
+    .innerJoin('memory_facts as facts', 'facts.item_id', 'change.item_id')
+    .select('facts.subject')
+    .where('change.change_id', '=', notice)
+    .where('change.kind', '=', 'edit')
+    .where((eb) => eb('facts.version', '=', eb('change.version', '-', 1)))
+    .execute();
+
+  return [...now, ...earlier.map((row) => row.subject)];
 }

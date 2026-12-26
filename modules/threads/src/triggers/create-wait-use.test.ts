@@ -1338,6 +1338,76 @@ test('it delivers news inside the window at once and wakes for it once the windo
   });
 });
 
+test('it wakes once for two letters of one look, and at once for a third after the window', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create({
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+    windowMs: 15 * 60_000,
+  });
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' }, { sender: 'robin', subject: 'peas' });
+
+  await ctx.pass();
+
+  const afterLook = await ctx.readChores();
+
+  await ctx.pass(16 * 60_000);
+
+  const afterWindow = await ctx.readChores();
+
+  ctx.letters.push({ sender: 'robin', subject: 'kale' });
+
+  await ctx.pass(3 * 60_000);
+
+  const afterThird = await ctx.readChores();
+  const heard = await ctx.readHeard();
+
+  expect({
+    runs: [afterLook, afterWindow, afterThird].map((chores) => chores[0]?.runs),
+    heard,
+  }).toStrictEqual({
+    runs: [1, 1, 2],
+    heard: [
+      [
+        'Read them.',
+        'letters.arrived {"sender":"robin","subject":"beans"}',
+        'letters.arrived {"sender":"robin","subject":"peas"}',
+        'letters.arrived {"sender":"robin","subject":"kale"}',
+      ],
+    ],
+  });
+});
+
+test('it holds a letter of the next look back until the window of the first look ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create({
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'letters.arrived', match: {} },
+    windowMs: 15 * 60_000,
+  });
+
+  ctx.letters.push({ sender: 'robin', subject: 'beans' }, { sender: 'robin', subject: 'peas' });
+
+  await ctx.pass();
+
+  ctx.letters.push({ sender: 'robin', subject: 'kale' });
+
+  await ctx.pass(14 * 60_000);
+
+  const inWindow = await ctx.readChores();
+
+  await ctx.pass(60_000);
+
+  const afterWindow = await ctx.readChores();
+
+  expect([inWindow, afterWindow].map((chores) => chores[0]?.runs)).toStrictEqual([1, 2]);
+});
+
 test.each([
   ['the held wake', ['threads.chores-1', 'letters.poll', 'threads.chores-1']],
   ['the news', ['letters.poll', 'threads.chores-1']],

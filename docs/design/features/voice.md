@@ -140,7 +140,7 @@ buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListeni
 buildConversationModule({ useCanListen }); // exported beside recordingsModule, over recordings.read
 
 // The capabilities table
-'recordings.ask': threads, // and 'calls', once calls are there
+'recordings.ask': threads, // the conversation and tasks, and never a call
 'recordings.read': ['you'],
 'recordings.connect': ['you'],
 'recordings.change': ['you'],

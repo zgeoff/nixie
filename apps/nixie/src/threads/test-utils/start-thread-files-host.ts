@@ -6,12 +6,11 @@ import {
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
 import { defineFeature, done, field } from '@heynixie/kernel';
-import type { ActionID, ActionResult, Actor, Scope, SubjectRef } from '@heynixie/kernel';
+import type { Actor, Scope, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { BrokenWait } from '@heynixie/threads';
 import { buildDesk, buildScript } from '@heynixie/threads/test-utils';
-import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -85,10 +84,10 @@ export async function startThreadFilesHost() {
     broken,
 
     // Asks in job to collect the pictures, ends job, and approves the question once it has ended.
-    approveLate: async (pictures: readonly string[], isPrivate: boolean) => {
+    approveLate: async (pictures: readonly string[]) => {
       const cause = [{ type: 'threads.thread', id: 'job' }] as const;
 
-      const asked = await act(assistant, cause, 'post.collect', { pictures, isPrivate });
+      const asked = await act(assistant, cause, 'post.collect', { pictures });
 
       invariant(asked.kind === 'asked', `the collection ended ${asked.kind}`);
 
@@ -114,18 +113,6 @@ export async function startThreadFilesHost() {
 
       await testHost.runWorker('kernel.due');
     },
-
-    // Tells job how an action of its own ended, as the kernel does.
-    tellLate: (result: ActionResult) =>
-      host.writePorts((wired) =>
-        service.outbox(wired, {
-          actionID: toTagged<ActionID>('action-1'),
-          operation: 'post.collect',
-          once: null,
-          cause: [{ type: 'threads.thread', id: 'job' }],
-          result,
-        }),
-      ),
 
     // Paints a picture in a thread, and returns its file ID.
     paint: async (threadID: string) => {
@@ -321,7 +308,7 @@ function buildPost(broken: BrokenWait[]) {
   });
 
   const impact = { changesData: true, undoable: true, destinations: [], widensAccess: false };
-  const collectInput = z.object({ pictures: z.array(z.string()), isPrivate: z.boolean() });
+  const collectInput = z.object({ pictures: z.array(z.string()) });
   const collected = z.object({ pictures: z.array(field.file()) });
 
   const feature = post.feature({
@@ -332,7 +319,6 @@ function buildPost(broken: BrokenWait[]) {
         output: collected,
         impact: () => impact,
         describe: () => ({ sentence: 'Collect the pictures', fields: [] }),
-        isPrivate: (input) => input.isPrivate,
         apply: (_tx, input) => {
           if (input.pictures.length === 0) {
             throw new Error('the shelf at the harbour is bare');

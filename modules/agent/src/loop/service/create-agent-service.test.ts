@@ -437,7 +437,6 @@ test.each<{
             text: 'It opened.',
             isError: false,
             sources: [],
-            isPrivate: false,
           };
         },
       },
@@ -1724,6 +1723,79 @@ test('#healthCheck is not ready from the first refused credential, a restart inc
     restarted: notReady,
     after: { isReady: true },
   });
+});
+
+test('#healthCheck is not ready from the third failure in a row of a turn that still tries again, a restart included, until the model answers', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'server_error', detail: 'the reply was a 500' } },
+    { text: 'Hello.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const second = await ctx.checkHealth();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const third = await ctx.checkHealth();
+
+  await ctx.restart();
+
+  const restarted = await ctx.checkHealth();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const notReady = {
+    isReady: false,
+    reason: "The conversation's last 3 model requests failed, the last with server_error.",
+  };
+
+  expect({ second, third, restarted, after: await ctx.checkHealth() }).toStrictEqual({
+    second: { isReady: true },
+    third: notReady,
+    restarted: notReady,
+    after: { isReady: true },
+  });
+});
+
+test('#healthCheck stays ready when a task gives up after its failures', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+  );
+
+  await ctx.plant('prices');
+  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  expect({
+    ends: ctx.turnEnds.map((end) => end.outcome),
+    health: await ctx.checkHealth(),
+  }).toStrictEqual({ ends: ['failed'], health: { isReady: true } });
 });
 
 test('it reads context for a message that joins the turn, from the words of that message alone', async () => {

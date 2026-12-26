@@ -4,8 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
+import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
 import type { WebModule } from '../../system/modules/types.ts';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { filesModule } from './files-module.tsx';
@@ -16,6 +21,8 @@ type FileFacts = OutputOf<'files.list'>['files'][number];
 
 function setupTest() {
   const view = registerStubIntersectionObserver();
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'files.list': { files: [], next: null },
@@ -69,7 +76,30 @@ function setupTest() {
   return {
     ...stub,
     view,
+    timer,
     openFile,
+
+    // Tells the page of so many erases.
+    pushErases: (count: number) => {
+      for (let index = 0; index < count; index += 1) {
+        streams.opened[0]?.push({
+          kind: 'event',
+          event: buildMockWireEvent({ eventKind: 'events.erased' }),
+        });
+      }
+    },
+
+    // Tells the page that the bytes of a forgotten file went.
+    pushRemoval: () => {
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({ eventKind: 'files.removed' }),
+      });
+    },
+    countLists: () => stub.calls.filter((call) => call.operation === 'files.list').length,
+
+    listTiles: (rendered: ReturnType<typeof renderWithRouter>) =>
+      rendered.queryAllByRole('listitem').map((tile) => tile.getAttribute('aria-label')),
     openThumbnail,
     onKind,
 
@@ -97,17 +127,24 @@ function setupTest() {
       kind?: FileKind,
       modules: readonly WebModule<string>[] = [gardenModule, filesModule, runsModule],
     ) =>
-      renderWithRouter(<FilesPage kind={kind} onKind={onKind} />, {
-        nixie: {
-          ...stub.nixie,
-          client: {
-            ...stub.nixie.client,
-            openFile: (file, options) =>
-              options?.size === 'thumbnail' ? openThumbnail(file) : openFile(file),
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <FilesPage kind={kind} onKind={onKind} />
+        </LiveProvider>,
+        {
+          nixie: {
+            ...stub.nixie,
+            startTimer: timer.startTimer,
+            client: {
+              ...stub.nixie.client,
+              follow: streams.clientFollow,
+              openFile: (file, options) =>
+                options?.size === 'thumbnail' ? openThumbnail(file) : openFile(file),
+            },
           },
+          modules,
         },
-        modules,
-      }),
+      ),
   };
 }
 
@@ -682,4 +719,251 @@ test('it says when a forget may have left a quote of the file behind', async () 
   const status = await rendered.findByRole('status');
 
   expect(status).toHaveTextContent(DAMAGED_MAY_LEAVE_QUOTES_TEXT);
+});
+
+test('it takes every tile of a forgotten code run away at once, and reads the list once for the burst of erases', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const madeWith = { type: 'code.run', id: 'run-2' };
+
+  const files = [
+    ctx.buildFile('plan'),
+    ctx.buildFile('costs'),
+    ctx.buildFile('beds', { madeWith }),
+  ];
+
+  ctx.updateValue('files.list', { files, next: null });
+
+  const rendered = ctx.renderPage();
+
+  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await user.click(forget);
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  const before = ctx.countLists();
+
+  // The list still answers as before the forget, so only the page itself can take the tiles away.
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+  });
+
+  const readsBeforeBurst = ctx.countLists() - before;
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('seeds', { madeWith }), ctx.buildFile('beds', { madeWith })],
+    next: null,
+  });
+
+  ctx.pushErases(145);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.listTiles(rendered)).toStrictEqual(['seeds.csv', 'beds.csv']);
+  });
+
+  expect({ readsBeforeBurst, reads: ctx.countLists() - before }).toStrictEqual({
+    readsBeforeBurst: 0,
+    reads: 1,
+  });
+});
+
+test('it reads the list once for a forget elsewhere, however slowly the bytes of each file go, and keeps your other files meanwhile', async () => {
+  const ctx = setupTest();
+  const madeWith = { type: 'code.run', id: 'run-2' };
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs'), ctx.buildFile('beds', { madeWith })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('button', { name: 'Forget' })[0]).toBeEnabled();
+  });
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
+  ctx.pushErases(2);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  const meanwhile = ctx.listTiles(rendered);
+
+  for (let count = 0; count < 10; count += 1) {
+    ctx.pushRemoval();
+    ctx.timer.advance(burstQuietMs);
+  }
+
+  late.resolve();
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+  });
+
+  expect({ meanwhile, reads: ctx.countLists() - before }).toStrictEqual({
+    meanwhile: ['plan.csv', 'costs.csv', 'beds.csv'],
+    reads: 1,
+  });
+});
+
+test('it reads the list again when a forget ends while the list is on its way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await user.click(forget);
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  // The erases reach the page before the answer to the forget, so the read after them is on its way
+  // when the forget ends.
+  ctx.pushErases(3);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  ctx.release('files.list');
+  ctx.updateValue('files.list', { files: [ctx.buildFile('seeds')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['seeds.csv']);
+  });
+
+  late.resolve();
+});
+
+test('it keeps a forgotten file away when the list cannot be read again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const madeWith = { type: 'code.run', id: 'run-2' };
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('beds', { madeWith })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await user.click(forget);
+  await rendered.findByText(/nixie forgets the whole run/u);
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+  });
+
+  ctx.pushErases(3);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(rendered.queryByText('The files did not load.', { exact: false })).not.toBeNull();
+  });
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+});
+
+test('it takes the forgotten file alone away when no module forgets more with it', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const madeWith = { type: 'garden.order', id: 'order-1' };
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan', { madeWith }), ctx.buildFile('costs', { madeWith })],
+    next: null,
+  });
+
+  ctx.updateValue('kernel.forget', {
+    erasedEvents: 1,
+    erasedResults: 0,
+    withdrawnQuestions: 0,
+    abandonedSends: 0,
+  });
+
+  const rendered = ctx.renderPage(undefined, [filesModule]);
+
+  const [forget] = await rendered.findAllByRole('button', { name: 'Forget' });
+
+  invariant(forget !== undefined, 'each file has a forget button');
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await user.click(forget);
+
+  const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await user.click(confirm);
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['costs.csv']);
+  });
+
+  expect(ctx.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
+    {
+      operation: 'kernel.forget',
+      input: { subject: { type: 'files.file', id: 'plan' } },
+      clientActionID: expect.any(String),
+    },
+  ]);
 });

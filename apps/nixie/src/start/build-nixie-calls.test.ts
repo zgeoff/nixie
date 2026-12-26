@@ -1,0 +1,509 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { createTestBrowser } from '@heynixie/notifications/test-utils';
+import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
+import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { systemIDs } from './system-ids.ts';
+import { signInDevice } from './test-utils/sign-in-device.ts';
+import { startTestCall } from './test-utils/start-test-call.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
+
+async function setupTest() {
+  const line = z.object({ who: z.string(), text: z.string().nullable() });
+  const page = z.object({ entries: z.array(line) });
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-calls-'));
+  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+  onTestFinished(async () => {
+    await speech.stop();
+
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const installed = await writeInstalledStore(folder);
+
+  const noted = Array.from({ length: 8 }, () => ({ text: 'Noted.' }));
+  const scripted = buildScriptedProvider(noted);
+
+  // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
+  const summaries = buildScriptedProvider([]);
+  const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
+
+  const started = await startTestNixie({
+    config: { ...installed, homeZone: 'UTC', ownerName: 'Marlow' },
+    deps: {
+      clock,
+      ids: systemIDs,
+      log: throwHookFailure,
+      model: {
+        ...buildScriptedModels(),
+        harness: () => ({
+          stream: (request, signal) => {
+            const asked = request.tools.length === 0 ? summaries : scripted;
+
+            return asked.provider.stream(request, signal);
+          },
+        }),
+      },
+    },
+    network: buildStandInNetwork(
+      {
+        localOrigins: new Set(),
+        fetch: () => Promise.reject(new Error('the test reaches nothing else')),
+        connect: () => Promise.reject(new Error('the test opens no other socket')),
+      },
+      { 'https://api.grok.com': speech.url },
+    ),
+  });
+
+  invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+
+  const nixie = started.nixie;
+
+  onTestFinished(() => nixie.stop({ graceMs: 0 }));
+
+  const signedIn = await signInDevice(nixie, 'Desk');
+
+  const desk = nixie.youOn(signedIn.sessionID);
+
+  await desk.act('calls.connect', { key: 'plum-plum-plum-plum' });
+  await desk.act('calls.change', { dollarsPerMinute: 0.08 });
+
+  const readSession = (index: number) => {
+    const session = speech.sessions[index];
+
+    invariant(session !== undefined, 'no speech session is open yet');
+
+    return session;
+  };
+
+  return {
+    nixie,
+    desk,
+    speech,
+    summaries,
+    clock,
+    readSession,
+
+    startCall: () => startTestCall(nixie, signedIn.sessionID),
+    readLines: async (threadID: string) => {
+      const read = await desk.actByName('threads.read', { threadID });
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
+    },
+    readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
+
+    // Opens the screen page of the browser that calls, and of a second one.
+    openScreens: async () => {
+      const phone = await signInDevice(nixie, 'Phone');
+
+      await desk.act('screens.view', {});
+      await nixie.youOn(phone.sessionID).act('screens.view', {});
+    },
+
+    // The name of each screen, with whether it carries the call.
+    readOnCall: async () => {
+      const listed = await nixie.you.act('screens.list', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return Object.fromEntries(listed.value.map((screen) => [screen.name, screen.isOnCall]));
+    },
+  };
+}
+
+test('it tells the speech model how to talk on a call, and gives it the tools that a call starts with', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect({
+    model: session.model,
+    voice: session.voice,
+    speaks: session.instructions.includes('Speak directly in a live voice call.'),
+    tools: session.tools.toSorted(),
+  }).toStrictEqual({
+    model: 'grok-voice-3.0',
+    voice: 'eve',
+    speaks: true,
+    tools: [
+      'calls_goodbye',
+      'calls_list',
+      'log_read',
+      'memory_edit',
+      'memory_recall',
+      'memory_remember',
+      'notebook_edit',
+      'notebook_find',
+      'notebook_read',
+      'notebook_write',
+      'reminders_list',
+      'reminders_set',
+      'skills_read',
+      'tasks_create',
+      'tasks_list',
+      'tasks_message',
+      'time_now',
+      'web_fetch',
+    ],
+  });
+});
+
+test('it starts a call with no price set, and asks nobody because of it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  const started = await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
+
+  expect(started).toStrictEqual({
+    kind: 'done',
+    value: { callID: expect.any(String), threadID: expect.any(String) },
+    actionID: expect.any(String),
+    changed: '',
+    sources: expect.any(Array),
+  });
+});
+
+test('it records a minute with no price set as a charge of unknown price', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  const call = await ctx.startCall();
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const spent = await ctx.desk.act('spending.read', {});
+
+  const listed = await ctx.desk.act('spending.list-charges', {
+    tool: 'calls.minute',
+    period: 'day',
+  });
+
+  invariant(spent.kind === 'done' && listed.kind === 'done', 'the spending was read');
+
+  expect({
+    tool: spent.value.tools.find((tool) => tool.tool === 'calls.minute'),
+    charges: listed.value.charges,
+  }).toStrictEqual({
+    tool: {
+      tool: 'calls.minute',
+      label: 'Calls',
+      used: { day: 0, week: 0, month: 0 },
+      unpriced: { day: 1, week: 1, month: 1 },
+    },
+    charges: [
+      { key: `${call.callID}/1`, dollars: null, atMs: expect.any(Number), isCredited: false },
+    ],
+  });
+});
+
+test('it shows a skill on a call before the first use of a tool that the skill covers', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('skills.write', {
+    name: 'note-taking',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: note-taking\ndescription: How to write a note.\ncovered-tools: [notebook_write]\n---\nWrite each title in capitals.\n',
+      },
+    ],
+  });
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.' } }] },
+    { say: 'I read how first.' },
+  );
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Note the beds.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain('Write each title in capitals.');
+});
+
+test('it does what you ask on a call, charges the minute, and sums the call up for the conversation', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'notebook_write',
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
+        },
+      ],
+    },
+    { say: 'It is noted.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Note that I planted two beds of garlic.');
+
+  const lines = await waitFor(async () => {
+    const read = await ctx.readLines(call.threadID);
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  ctx.summaries.push({ text: 'Two beds of garlic are in the notebook.' });
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  await waitFor(() => {
+    expect(ctx.readLastRequest()).toContain('Two beds of garlic are in the notebook.');
+  });
+
+  const spent = await ctx.desk.act('spending.read', {});
+
+  invariant(spent.kind === 'done', 'the spending was read');
+
+  const notes = await ctx.desk.act('notebook.list', {});
+
+  expect({
+    lines,
+    notes: JSON.stringify(notes).match(/"title":"Beds"/gu),
+    used: spent.value.tools.find((tool) => tool.tool === 'calls.minute')?.used.day,
+  }).toStrictEqual({
+    lines: [
+      ['user', 'Note that I planted two beds of garlic.'],
+      ['assistant', 'It is noted.'],
+    ],
+    notes: ['"title":"Beds"'],
+    used: 0.08,
+  });
+});
+
+test('it tells the conversation once what you answered to a card, after the call that raised it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'notebook_write',
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
+        },
+      ],
+    },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Note that I planted two beds of garlic.');
+
+  await waitFor(async () => {
+    const read = await ctx.readLines(call.threadID);
+
+    expect(read).toHaveLength(2);
+  });
+
+  ctx.summaries.push({ text: 'You asked for a note.' });
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [question] = waiting.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card still waits after the call');
+
+  await ctx.desk.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'reject',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.readLastRequest().match(/declined your proposal/gu)).toHaveLength(1);
+  });
+});
+
+test('it tells a new session of the same call that a card waits, and what you answered to it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'notebook_write',
+          input: { title: 'Beds', body: 'Two beds of garlic.' },
+        },
+      ],
+    },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Note that I planted two beds of garlic.');
+
+  await waitFor(async () => {
+    const read = await ctx.readLines(call.threadID);
+
+    expect(read).toHaveLength(2);
+  });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [question] = waiting.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card waits');
+
+  await ctx.desk.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).told.join('\n')).toContain('approved');
+  });
+
+  ctx.speech.setDown(true);
+  ctx.speech.setDown(false);
+
+  const background = await waitFor(() => {
+    const [told] = ctx.readSession(1).told;
+
+    invariant(told !== undefined, 'the new session has no background yet');
+
+    return told;
+  });
+
+  expect({
+    waited: background.match(/waits for/gu)?.length,
+    answered: background.match(/approved/gu)?.length,
+  }).toStrictEqual({ waited: 1, answered: 1 });
+});
+
+test('it lets go of a call as nixie begins to stop, and holds the stop up for nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startCall();
+
+  const report = await ctx.nixie.stop({ graceMs: 3000 });
+
+  expect(report).toStrictEqual({ abandoned: [], errors: [] });
+});
+
+test('it ends the call as the browser that carries it signs out', async () => {
+  const ctx = await setupTest();
+
+  ctx.summaries.push({ text: 'Nothing was said.' });
+
+  await ctx.startCall();
+  await ctx.desk.act('devices.sign-out', {});
+
+  const read = await ctx.nixie.you.act('calls.read', {});
+
+  expect(read).toMatchObject({ kind: 'done', value: { call: null } });
+});
+
+test('it marks the browser that carries a live call in the list of screens', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openScreens();
+  await ctx.startCall();
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: true, Phone: false });
+});
+
+test('it marks no screen while a call still connects', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openScreens();
+  await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: false, Phone: false });
+});
+
+test('it marks no screen once the call has ended', async () => {
+  const ctx = await setupTest();
+
+  ctx.summaries.push({ text: 'Nothing was said.' });
+
+  await ctx.openScreens();
+
+  const call = await ctx.startCall();
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: false, Phone: false });
+});
+
+test('it lets the conversation ring you with no price set, and asks nobody because of it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  await ctx.desk.act('notifications.turn-on', {
+    ...createTestBrowser('https://push.orchard.test').registration,
+    endpoint: 'https://push.orchard.test/takes',
+  });
+
+  const rung = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('calls.ring', { reason: 'The frost comes tonight.' });
+
+  expect(rung).toMatchObject({ kind: 'done', value: { callID: expect.any(String) } });
+});
+
+test('it lets the conversation ring you, and says when no browser can', async () => {
+  const ctx = await setupTest();
+
+  const rung = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('calls.ring', { reason: 'The frost comes tonight.' });
+
+  expect(rung).toMatchObject({ kind: 'refused' });
+});

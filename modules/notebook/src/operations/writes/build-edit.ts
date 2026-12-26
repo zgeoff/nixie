@@ -21,12 +21,7 @@ import type { EditRefusal } from '../../refusals/note-refusals.ts';
 import { readRetireDate } from '../../retire/read-retire-date.ts';
 import type { NoteContent, NoteRow, NotebookParts, NotebookScope } from '../../types.ts';
 
-const editOutput = z.strictObject({
-  version: z.int(),
-
-  // whether the note was private before the edit or is now, so the words of the edit stay folded
-  isPrivate: z.boolean(),
-});
+const editOutput = z.strictObject({ version: z.int() });
 
 export function buildEdit(
   parts: NotebookParts,
@@ -63,15 +58,15 @@ export function buildEdit(
         { label: 'Note', value: note?.title ?? 'gone' },
         ...collectEditLines(input),
         ...(await readRetireLine(tx.wired, parts, input)),
+        ...collectPrivacyLines(input),
       ];
 
       return {
         sentence: isPrivate ? 'Change a private note' : 'Change a note',
-        fields: [...buildNoteLines(lines, isPrivate), ...collectPrivacyLines(input)],
+        fields: buildNoteLines(lines),
         approveLabel: 'Change note',
       };
     },
-    isPrivate: (_input, output) => output.isPrivate,
     apply: async (tx, input) => {
       const edited = await readEdited(tx, parts, input);
 
@@ -90,10 +85,7 @@ export function buildEdit(
 
       invariant(written.kind === 'applied', () => `a checked edit lands, got ${written.kind}`);
 
-      return done({
-        version: written.item.version,
-        isPrivate: edited.row.isPrivate || edited.content.isPrivate,
-      });
+      return done({ version: written.item.version });
     },
   };
 }
@@ -153,8 +145,7 @@ function collectEditLines(input: EditInput): readonly NoteLine[] {
   ];
 }
 
-// Whether a note becomes private is no word of the note, so the line always shows.
-function collectPrivacyLines(input: EditInput) {
+function collectPrivacyLines(input: EditInput): readonly NoteLine[] {
   return input.isPrivate === undefined
     ? []
     : [{ label: 'Private from now on', value: input.isPrivate ? 'yes' : 'no' }];

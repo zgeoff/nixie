@@ -53,8 +53,13 @@ export function pickFailureKind(error: APIError): FailureKind {
     return 'auth';
   }
 
-  // a key that works can still be refused one model
   if (error.status === 403) {
+    // a model gateway's spending limit, which the next send meets again
+    if (error.code === 'limit_reached') {
+      return 'quota';
+    }
+
+    // a key that works can still be refused one model
     return error.code !== null && credentialCodePattern.test(error.code)
       ? 'auth'
       : 'model_not_found';

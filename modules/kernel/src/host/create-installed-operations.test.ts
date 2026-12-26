@@ -95,6 +95,38 @@ test('it stops offering a brought feature from the commit that takes it away', a
   });
 });
 
+test('it finds a brought operation by its tool name only while the feature is there', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.owner.findListing('stall_wave');
+
+  await ctx.open({ name: 'stall', words: ['wave'] });
+
+  const during = ctx.owner.findListing('stall_wave');
+
+  const offered = await ctx.listOffered(ctx.owner);
+
+  await ctx.close({ name: 'stall', words: ['wave'] });
+
+  const after = ctx.owner.findListing('stall_wave');
+
+  expect([before, during, after]).toStrictEqual([
+    null,
+    ...offered.filter((entry) => entry.operation === 'stall.wave'),
+    null,
+  ]);
+});
+
+test('it finds a fixed operation by its tool name', async () => {
+  const ctx = await setupTest();
+
+  const found = ctx.owner.findListing('kiosk_greet');
+
+  const offered = await ctx.listOffered(ctx.owner);
+
+  expect([found]).toStrictEqual(offered.filter((entry) => entry.operation === 'kiosk.greet'));
+});
+
 test('it gives the rules the effects of a brought operation from the commit that brings it', async () => {
   const ctx = await setupTest();
 

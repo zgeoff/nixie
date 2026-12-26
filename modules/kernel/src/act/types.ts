@@ -17,6 +17,7 @@ import type {
   Issue,
   JudgedImpact,
   Presence,
+  Ruling,
 } from '../types.ts';
 
 // What a card says of where an action's requests go. A change in the contacts makes an open card
@@ -27,6 +28,13 @@ export interface CardContacts {
 
   // The subjects the contacts were read from, so a forget of one erases what copied them.
   readonly reads: readonly SubjectRef[];
+}
+
+// What the rules said of an action before its prepare, which goes into the log with its start or with
+// the claim of its approval.
+export interface FirstRuling {
+  readonly ruling: Ruling;
+  readonly cardContacts: CardContacts;
 }
 
 // The newest actions of one of a feature's own operations first, at most limit of them, each with
@@ -237,13 +245,6 @@ export type StoredInput =
 
   // Held but unable to run, such as a damaged input.
   | { readonly kind: 'unreadable'; readonly detail: string };
-
-export interface StoredResult {
-  readonly result: ActionResult;
-
-  // The result with the private words it leaves out, or null when it leaves out none.
-  readonly opened: ActionResult | null;
-}
 
 export type EditedCheck = Extract<
   ActionResult,

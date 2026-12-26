@@ -18,7 +18,8 @@ await act('health.read', {});
 GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
 GET /health/ready   200 ready       every part that counts is well
                     200 degraded    something nixie depends on is down, and the page still opens
-                    503 unready     the store can't be used, or nixie is still starting
+                    503 unready     the store can't be used, is damaged or is not checked yet, or
+                                    nixie is still starting
 
 nixie health        the whole report on the host, with exit 0 only when it is ready
 ```
@@ -31,6 +32,8 @@ nixie health        the whole report on the host, with exit 0 only when it is re
   The core already works that way.
 - **An answer older than three of its intervals counts as not ready.** v1 keeps the last answer. The
   core already works that way.
+- **nixie serves while it looks for damage in the whole store after a start.** `/health/ready`
+  answers 503 until that check ends. v1 checks before it listens.
 - **Health watches every sandbox that nixie keeps.** v1 watches the conversation's. The core already
   works that way.
 - **The checks of the model gateway and the definitions sync go**, because v2 has neither.
@@ -64,9 +67,9 @@ const health = createHealth({
     createDiskCheck({ paths, fullPercent: 90 }),
     createFilesCheck(keptFolder), // files that are gone from their folder
     boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps
-    backups.check, // NEW: its note says when the last good backup was
+    backups.check, // its note says when the last good backup was
     assistant.agent.healthCheck, // turns that keep failing
-    modelChoice.check, // a key file that is missing or empty. NEW: its note says how each plan stands
+    modelChoice.check, // a key file that is missing or empty; its note says how each plan stands
     createWorkCheck(ports.readStatus), // background work that keeps failing
   ],
 });
@@ -77,7 +80,7 @@ const health = createHealth({
 ```
 
 ```ts
-// NEW: the web module
+// The web module
 export const healthModule: WebModule<'health'> = {
   name: 'health',
   nav: [{ label: 'Health', to: '/health' }],
@@ -115,23 +118,22 @@ again."
 - **The sandbox host goes silent at night, while nixie is paused.** Its check ends after two
   seconds. The log gets one line, the address answers `degraded` with a 200, and the page names the
   host. No second line follows while the reason stays the same. One line says when it is back.
-- **nixie restarts.** Each part shows as not checked yet, until its first check ends.
+- **nixie restarts.** Each part shows as not checked yet, until its first check ends. The store, the
+  backups and the models each wait for work outside their check, such as the read of the whole
+  store, so each stays not checked until that work ends too.
 - **The store's thread ends.** nixie logs `store.ended` and exits, and the deployment starts it
   again.
 
 ## How it's built
 
-The checks, the operation, both addresses, the host command and the log lines are built, with their
-tests. Two steps are left: the lines that the checks of models and backups write, and the web module
-with its page.
+The feature is built, with its tests. v1's `apps/web/src/admin/format-health.test.ts` is ported as
+the tests of the plan line and the backup line, each beside the check that writes the line.
 
-Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
+An action of `bun verify` makes nixie read its disk as 93% full, with no real disk filled. A test
+build with backups on ships a backup only when `bun verify` asks for it. To make a backup late,
+`bun verify` ships nothing and moves the clock.
 
-Give `bun verify` an action that makes nixie read its disk as 93% full, with no real disk filled.
-Let it also start nixie with a backup folder and no backup job, so that a backup is late once the
-clock moves.
-
-Prove it with these `bun verify` journeys:
+These `bun verify` journeys prove it:
 
 - `bun verify` fills the disk, and the page names the disk and how full it is.
 - nixie keeps backups, and none is received for two intervals. The page says so.

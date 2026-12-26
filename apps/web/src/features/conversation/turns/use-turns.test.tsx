@@ -57,7 +57,6 @@ function setupTest() {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },
       input: { kind: 'present', value: { bed: 'north' } },
-      card: null,
     },
     'kernel.actors': [],
     'kernel.questions': [],
@@ -592,7 +591,6 @@ test('it drops the words of a tool that you forget in the conversation, with no 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
     input: { kind: 'forgotten' },
-    card: null,
   });
 
   await ctx.user.click(confirm);

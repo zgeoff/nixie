@@ -9,7 +9,8 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
-import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
+import { useCanListen } from '../../system/modules/use-can-listen.ts';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
@@ -60,9 +61,6 @@ const notice = css({
 });
 
 export interface ConversationProps {
-  // whether anything can listen to a recording. Left out: nothing can.
-  readonly canListen?: boolean;
-
   // the message that a link opens the page at
   readonly linkedMessageID?: string | undefined;
 }
@@ -78,6 +76,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const outbox = useSharedOutbox();
   const actors = useActors();
   const line = useWorkingLine(CONVERSATION_THREAD_ID);
+  const canListen = useCanListen();
 
   const turns = useTurns(
     collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
@@ -98,6 +97,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const [sends, setSends] = useState(0);
 
   useShownThread(CONVERSATION_THREAD_ID);
+  usePopupThread(CONVERSATION_THREAD_ID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
@@ -248,7 +248,6 @@ export function Conversation(props: ConversationProps): ReactNode {
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
-      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={interrupt.press} />
       {interrupt.error === null ? null : (
         <p className={notice} role="alert">
@@ -257,7 +256,7 @@ export function Conversation(props: ConversationProps): ReactNode {
       )}
       <div className={composerBar}>
         <Composer
-          canListen={props.canListen === true}
+          canListen={canListen}
           draft={outbox.draft}
           onDraftChange={outbox.updateDraft}
           onSend={(message) => {

@@ -35,11 +35,11 @@ test('it makes one version of a batch, gives the numbers it added, and hides che
   const allRead = all.kind === 'note' ? { body: all.body } : null;
 
   expect({
-    changed: { version: changed.version, added: changed.added, isPrivate: changed.isPrivate },
+    changed,
     open: openRead,
     all: allRead,
   }).toStrictEqual({
-    changed: { version: 2, added: [3], isPrivate: false },
+    changed: { version: 2, added: [3] },
     open: { body: '- [ ] 2. Weed\n- [ ] 3. Prune', checkedCount: 1, isChecklist: true },
     all: { body: '- [x] 1. Sow\n- [ ] 2. Weed\n- [ ] 3. Prune' },
   });
@@ -79,6 +79,26 @@ test('it gives each field of a new item a line of its own on the card, so an edi
       edit: { path: ['changes', 0, 'section'], kind: 'text' },
     },
   ]);
+});
+
+test('it takes more than 50 changes in one version', async () => {
+  const ctx = await startNotebookTestHost();
+
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'Jobs',
+    checklist: [{ text: 'Sow' }],
+  });
+
+  const changed = await ctx.asAssistant('notebook.edit-checklist', {
+    noteID: list.noteID,
+    version: 1,
+    changes: Array.from({ length: 51 }, (_, index) => ({ add: `Row ${String(index)}` })),
+  });
+
+  expect({ version: changed.version, added: changed.added.length }).toStrictEqual({
+    version: 2,
+    added: 51,
+  });
 });
 
 test('it counts an emoji as one character of the limit', async () => {

@@ -24,7 +24,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
 
   // The evidence of a tap that the test's own transport took.
   const presence = { transport: 'test', evidence: 'tapped' };
-  const places = buildNixiePlaces(actors);
+  const places = buildNixiePlaces(actors, [], () => Promise.resolve(false));
 
   const consent = buildNixieConsent(actors, {
     canTap: true,

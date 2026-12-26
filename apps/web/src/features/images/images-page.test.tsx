@@ -1,0 +1,931 @@
+import { expect, mock, onTestFinished, test } from 'bun:test';
+import type { InputOf, OperationName } from '@heynixie/contract';
+import { onlineManager } from '@tanstack/react-query';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { waitFor } from '@zgeoff/testing';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
+import { imagesModule } from './images-module.tsx';
+import type { ImagesSettings, ListedImage, ShownImage } from './types.ts';
+
+function setupTest() {
+  const view = registerStubIntersectionObserver();
+  const dollars = { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.05 };
+
+  const settings: ImagesSettings = {
+    defaultProfile: 'first',
+    profiles: {
+      first: { provider: 'orchard', model: 'orchard-paint', dollars },
+      second: { provider: 'meadow', model: 'meadow-paint', dollars },
+    },
+    providers: [
+      { id: 'orchard', name: 'Orchard', isConnected: true },
+      { id: 'meadow', name: 'Meadow', isConnected: false },
+    ],
+  };
+
+  const stub = buildStubNixie({
+    'images.list': { images: [], next: null },
+    'images.read-settings': settings,
+    'images.connect': null,
+    'images.disconnect': true,
+    'images.change-settings': null,
+  });
+
+  const openFile = mock<typeof stub.nixie.client.openFile>(() =>
+    Promise.resolve({ kind: 'opened', file: new File(['x'], 'picture.png') }),
+  );
+
+  const facts = {
+    shortID: 'img_4d2s',
+    fromImageID: null,
+    origin: 'drawn' as const,
+    size: '1024x1024',
+    prompt: null,
+    isPinned: false,
+    madeAtMs: 0,
+  };
+
+  return {
+    ...stub,
+    view,
+    openFile,
+    settings,
+    buildListed: (
+      imageID: string,
+      name: string | null,
+      more: Partial<ListedImage> = {},
+    ): ListedImage => ({
+      ...facts,
+      imageID,
+      name,
+      fileID: `file-${imageID}`,
+      isForgotten: false,
+      ...more,
+    }),
+    buildShown: (
+      imageID: string,
+      name: string | null,
+      more: Partial<ShownImage> = {},
+    ): ShownImage => ({
+      ...facts,
+      imageID,
+      name,
+      picture: { fileID: `file-${imageID}` },
+      ...more,
+    }),
+    updateForgotten: (imageID: string, fromImageID: string | null) => {
+      stub.updateResult('images.read', {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'forgotten', imageID, fromImageID },
+        sentence: 'The picture was forgotten.',
+      });
+    },
+    readInputs: (name: OperationName): readonly unknown[] =>
+      stub.calls.filter((call) => call.operation === name).map((call) => call.input),
+    show: (address: string) => {
+      const root = createRootRoute();
+
+      const router = createRouter({
+        history: createMemoryHistory({ initialEntries: [address] }),
+        routeTree: root.addChildren([...(imagesModule.routes?.(root) ?? [])]),
+      });
+
+      const rendered = render(<RouterProvider router={router} />, {
+        nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } },
+        modules: [imagesModule],
+      });
+
+      return { ...rendered, router };
+    },
+  };
+}
+
+test('it asks for the pinned images alone until you tick Show all, which the address keeps', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  await rendered.findByText(
+    'No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see every image.',
+  );
+
+  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+
+  await rendered.findByText(
+    'No images yet. Images appear here when the assistant draws or imports one.',
+  );
+
+  const all = rendered.router.state.location.href;
+
+  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+  await rendered.findByText(/^No image is pinned/u);
+
+  expect({
+    all,
+    pinned: rendered.router.state.location.href,
+    asked: ctx.readInputs('images.list').slice(0, 2),
+  }).toStrictEqual({
+    all: '/images?all=true',
+    pinned: '/images',
+    asked: [
+      { isForgotten: false, limit: 30, isPinned: true },
+      { isForgotten: false, limit: 30 },
+    ],
+  });
+});
+
+test('it shows each image by its name or else its ID, with how it came and whether it is pinned', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', {
+    images: [
+      ctx.buildListed('pond', 'Pond', { isPinned: true }),
+      ctx.buildListed('storm', null, {
+        shortID: 'img_7s1m',
+        prompt: 'a stormy pond',
+        fromImageID: 'pond',
+      }),
+      ctx.buildListed('fence', 'Fence', { origin: 'photo' }),
+      ctx.buildListed('chart', null, { shortID: 'img_9c3t', origin: 'file' }),
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.show('/images?all=true');
+
+  await rendered.findByRole('listitem', { name: 'Pond' });
+
+  const marks = within(rendered.getByRole('list', { name: 'Images' }))
+    .getAllByRole('listitem')
+    .map((tile) => [tile.getAttribute('aria-label'), tile.lastElementChild?.textContent]);
+
+  expect(marks).toStrictEqual([
+    ['Pond', 'Pinned'],
+    ['img_7s1m', 'Edit'],
+    ['Fence', 'Imported photo'],
+    ['img_9c3t', 'Imported file'],
+  ]);
+});
+
+test('it loads the thumbnail of a tile once you see it, and never the full image', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  const rendered = ctx.show('/images?all=true');
+
+  const waiting = await rendered.findByText('Loading…');
+
+  const before = ctx.openFile.mock.calls.length;
+
+  ctx.view.setIntersecting(waiting, true);
+
+  await rendered.findByRole('img', { name: 'Pond' });
+
+  expect({ before, calls: ctx.openFile.mock.calls }).toStrictEqual({
+    before: 0,
+    calls: [['file-pond', { size: 'thumbnail' }]],
+  });
+});
+
+test('it opens an image in full size with its name, its prompt and what it was edited from', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond', { prompt: 'a heron in a pond' }));
+
+  const rendered = ctx.show('/images?all=true');
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  await user.click(tile);
+
+  const dialog = await rendered.findByRole('dialog', { name: 'Image' });
+
+  await within(dialog).findByRole('img', { name: 'Pond' });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true&image=pond');
+  expect(within(dialog).getByRole('heading', { name: 'Pond' })).toBeVisible();
+  expect(within(dialog).getByText('a heron in a pond')).toBeVisible();
+  expect(ctx.openFile).toHaveBeenLastCalledWith('file-pond');
+});
+
+test('it shows the ID of an image with no name, and of the one it was edited from', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'storm'
+      ? ctx.buildShown('storm', null, {
+          shortID: 'img_7s1m',
+          prompt: 'a stormy pond',
+          fromImageID: 'pond',
+        })
+      : ctx.buildShown('pond', null, { prompt: 'a heron in a pond' }),
+  );
+
+  const rendered = ctx.show('/images?image=storm');
+
+  await rendered.findByRole('heading', { name: 'img_7s1m' });
+
+  await expect(rendered.findByRole('link', { name: 'img_4d2s' })).resolves.toBeVisible();
+});
+
+test('it opens an image from a link that holds the ID the assistant uses, and keeps its whole ID', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?all=true&image=img_4d2s');
+
+  await rendered.findByRole('heading', { name: 'Pond' });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true&image=pond');
+  expect(rendered.router.history.length).toBe(1);
+});
+
+test('it closes an image on a press, and keeps the list as it was', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?all=true&image=pond');
+
+  const close = await rendered.findByRole('button', { name: 'Close' });
+
+  await user.click(close);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('dialog')).toBeNull();
+  });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true');
+});
+
+test('it follows the chain of edits back through the link', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('storm', 'Storm', { fromImageID: 'pond' }));
+
+  const rendered = ctx.show('/images?image=storm');
+
+  const link = await rendered.findByRole('link', { name: 'Storm' });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  await user.click(link);
+
+  await waitFor(() => {
+    expect(rendered.router.state.location.href).toBe('/images?image=pond');
+  });
+});
+
+test.each([
+  ['file', 'Imported from a file'],
+  ['photo', 'Imported from a photo'],
+] as const)('it says of an image that came from a %s: %s', async (origin, line) => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('fence', 'Fence', { origin }));
+
+  const rendered = ctx.show('/images?image=fence');
+
+  await rendered.findByText(line);
+
+  expect(rendered.queryByText(/^Edited from/u)).toBeNull();
+});
+
+test('it says Forgotten of a forgotten image, keeps its link back, and offers no forget', async () => {
+  const ctx = setupTest();
+
+  ctx.updateForgotten('storm', 'pond');
+
+  const rendered = ctx.show('/images?image=storm');
+
+  await rendered.findByRole('heading', { name: 'Forgotten' });
+  await rendered.findByRole('link', { name: 'Forgotten' });
+
+  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+  expect(ctx.openFile).not.toHaveBeenCalled();
+});
+
+test('it forgets an image on a second press, and then shows it as forgotten', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: true });
+
+  const rendered = ctx.show('/images?all=true&image=pond');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const question = rendered.getByRole('group', { name: 'Forget this picture' });
+  const confirm = within(question).getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  const before = ctx.readInputs('images.forget').length;
+
+  ctx.updateValue('images.list', { images: [], next: null });
+  ctx.updateForgotten('pond', null);
+
+  await user.click(confirm);
+  await rendered.findByRole('heading', { name: 'Forgotten' });
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('listitem', { name: 'Pond' })).toBeNull();
+  });
+
+  expect(question).toHaveTextContent(
+    "Forget this picture? It leaves the images page and the assistant's image tools. A photo or file you sent stays in the conversation.",
+  );
+
+  expect({ before, after: ctx.readInputs('images.forget') }).toStrictEqual({
+    before: 0,
+    after: [{ imageID: 'pond' }],
+  });
+
+  expect(rendered.getByText(/a message that quotes it may stay/u)).toBeInTheDocument();
+});
+
+test('it shows nothing it read before of an image that you open again, until it has read it again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', null)], next: null });
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?all=true&image=pond');
+
+  await rendered.findByRole('heading', { name: 'Pond' });
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  const tile = await rendered.findByRole('link', { name: 'Open img_4d2s' });
+
+  const gate = ctx.hold('images.read');
+
+  await user.click(tile);
+  await rendered.findByText('Loading the image…');
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+
+  gate.resolve();
+});
+
+test('it takes a forgotten image and its tile off the page before it has read either again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', {
+    images: [ctx.buildListed('storm', 'Storm'), ctx.buildListed('pond', 'Pond')],
+    next: null,
+  });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: true });
+
+  const rendered = ctx.show('/images?all=true&image=pond');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const confirm = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  const reads = [ctx.hold('images.read'), ctx.hold('images.list')];
+
+  await user.click(confirm);
+  await rendered.findByText('Loading the image…');
+
+  const tiles = rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label'));
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+  expect(tiles).toStrictEqual(['Storm']);
+
+  for (const read of reads) {
+    read.resolve();
+  }
+});
+
+test('it shows nothing it read before of an image when a later read of it fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('storm', 'Storm', { fromImageID: 'pond' }));
+
+  const rendered = ctx.show('/images?image=storm');
+
+  await rendered.findByRole('heading', { name: 'Storm' });
+
+  ctx.updateResult('images.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // A browser that comes back online reads the open image again.
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+
+  await rendered.findByText(/^The image did not load\./u);
+
+  expect(rendered.queryByRole('heading', { name: 'Storm' })).toBeNull();
+  expect(rendered.queryByText(/^Edited from/u)).toBeNull();
+});
+
+test('it keeps the image when you press Keep', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+  await user.click(rendered.getByRole('button', { name: 'Keep' }));
+
+  expect(rendered.getByRole('button', { name: 'Forget' })).toBeVisible();
+  expect(ctx.readInputs('images.forget')).toStrictEqual([]);
+});
+
+test('it opens an image again on a press after it did not open', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.openFile.mockRejectedValueOnce(new Error('the network dropped'));
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const again = await rendered.findByRole('button', { name: 'Open it again' });
+
+  await user.click(again);
+
+  await expect(rendered.findByRole('img', { name: 'Pond' })).resolves.toBeVisible();
+});
+
+test('it says that an image did not load when nixie has none under that ID', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('images.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'no-image', imageID: 'pond' },
+    sentence: 'No picture in the library has that ID.',
+  });
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The image did not load. No picture in the library has that ID.');
+});
+
+test('it loads the older images after the last one on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: 'pond' });
+
+  const rendered = ctx.show('/images?all=true');
+
+  const older = await rendered.findByRole('button', { name: 'Show older images' });
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('fence', 'Fence')], next: null });
+
+  await user.click(older);
+  await rendered.findByRole('listitem', { name: 'Fence' });
+
+  expect(rendered.getByRole('listitem', { name: 'Pond' })).toBeInTheDocument();
+
+  expect(ctx.readInputs('images.list')).toStrictEqual([
+    { isForgotten: false, limit: 30 },
+    { isForgotten: false, limit: 30, after: 'pond' },
+  ]);
+});
+
+test('it loads the list again on a press after it did not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('images.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.show('/images?all=true');
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
+
+  await user.click(again);
+
+  await expect(rendered.findByRole('listitem', { name: 'Pond' })).resolves.toBeVisible();
+});
+
+test('it opens the settings by itself while no provider is connected', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
+  });
+
+  const rendered = ctx.show('/images');
+
+  const invitation = await rendered.findByText(
+    'The assistant can draw once you connect a provider with its API key. Each picture costs money there.',
+  );
+
+  expect(invitation.closest('details')).toHaveAttribute('open');
+});
+
+test('it leaves the settings open after the first key, for a second one', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
+  });
+
+  const rendered = ctx.show('/images');
+
+  const form = await rendered.findByRole('form', { name: 'Orchard' });
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.type(within(form).getByLabelText('API key'), 'pear-pear-pear-pear');
+  await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+  const connected = await rendered.findByText('Orchard: connected');
+
+  expect(connected.closest('details')).toHaveAttribute('open');
+});
+
+test('it keeps the settings closed once a provider is connected, until you open them', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  const details = summary.closest('details');
+  const before = details?.open;
+
+  await user.click(summary);
+
+  const opened = details?.open;
+
+  await user.click(summary);
+
+  expect([before, opened, details?.open]).toStrictEqual([false, true, false]);
+});
+
+test('it sends a pasted key without the space around it, and then drops it from the page', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Meadow' }));
+  const field = form.getByLabelText('API key');
+
+  await user.type(field, ' pear-pear-pear-pear ');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(field).toHaveValue('');
+  });
+
+  const expected: InputOf<'images.connect'> = { provider: 'meadow', key: 'pear-pear-pear-pear' };
+
+  expect(ctx.readInputs('images.connect')).toStrictEqual([expected]);
+});
+
+test('it disconnects a provider, and says to end its key there too', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Orchard' }));
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: ctx.settings.providers.map((provider) => ({ ...provider, isConnected: false })),
+  });
+
+  await user.click(form.getByRole('button', { name: 'Disconnect' }));
+
+  const said = await rendered.findByText(
+    'nixie no longer has the key. It still works at Orchard, so end it there too.',
+  );
+
+  expect(said).toBeVisible();
+  expect(ctx.readInputs('images.disconnect')).toStrictEqual([{ provider: 'orchard' }]);
+});
+
+test('it says so when nixie does not take a key', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('images.connect', {
+    kind: 'invalid',
+    issues: [{ path: ['key'], message: 'paste the whole key' }],
+  });
+
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Meadow' }));
+
+  await user.type(form.getByLabelText('API key'), 'pear');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  const alert = await form.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The key was not saved.');
+  expect(form.getByLabelText('API key')).toHaveValue('pear');
+});
+
+test('it saves a changed profile with the others as they were', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  await user.selectOptions(form.getByLabelText('Provider'), 'Orchard');
+  await user.clear(form.getByLabelText('Model'));
+  await user.type(form.getByLabelText('Model'), 'orchard-ink');
+  await user.clear(form.getByLabelText('Tall, dollars'));
+  await user.type(form.getByLabelText('Tall, dollars'), '0.09');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      {
+        profiles: {
+          first: ctx.settings.profiles['first'],
+          second: {
+            provider: 'orchard',
+            model: 'orchard-ink',
+            dollars: { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.09 },
+          },
+        },
+      },
+    ]);
+  });
+});
+
+test('it sends nothing for a text that is no price, and says what to write', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Profile first' }));
+
+  await user.clear(form.getByLabelText('Square, dollars'));
+  await user.type(form.getByLabelText('Square, dollars'), 'cheap');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  expect(form.getByRole('alert')).toHaveTextContent(
+    "Write a model, and a price in dollars for each size, such as 0.04. Leave a price empty when you don't know it.",
+  );
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+});
+
+test('it saves an empty price as an unknown one, and shows it as an empty field', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = ctx.settings.profiles['first'];
+  const dollars = { '1024x1024': null, '1536x1024': 0.05, '1024x1536': 0.05 };
+  const changed = { provider: 'orchard', model: 'orchard-paint', dollars };
+  const form = within(rendered.getByRole('form', { name: 'Profile first' }));
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    profiles: { ...ctx.settings.profiles, first: changed },
+  });
+
+  await user.clear(form.getByLabelText('Square, dollars'));
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    const shown = within(rendered.getByRole('form', { name: 'Profile first' }));
+
+    expect(shown.getByLabelText('Square, dollars')).toHaveValue('');
+    expect(shown.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect(first?.dollars['1024x1024']).toBe(0.06);
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+    { profiles: { ...ctx.settings.profiles, first: changed } },
+  ]);
+});
+
+test('it makes another profile the default on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  ctx.updateValue('images.read-settings', { ...ctx.settings, defaultProfile: 'second' });
+
+  await user.click(form.getByRole('button', { name: 'Make it the default' }));
+  await rendered.findByText('second, the default');
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([{ defaultProfile: 'second' }]);
+});
+
+test('it loads one image again on a press after it did not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('images.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const again = await rendered.findByRole('button', { name: 'Load it again' });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  await user.click(again);
+
+  await expect(rendered.findByRole('heading', { name: 'Pond' })).resolves.toBeVisible();
+});
+
+test('it keeps what you typed when the settings fail to load again, and loads them on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const field = within(rendered.getByRole('form', { name: 'Meadow' })).getByLabelText('API key');
+
+  await user.type(field, 'pear');
+
+  ctx.updateResult('images.read-settings', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const other = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  await user.click(other.getByRole('button', { name: 'Make it the default' }));
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  // The forms can hold an old setting, so none of them saves until the settings load.
+  expect(other.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.click(again);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Load them again' })).toBeNull();
+  });
+
+  expect(field).toHaveValue('pear');
+});
+
+test('it holds every Save while one change of the settings is under way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
+  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
+  const answer = ctx.hold('images.change-settings');
+
+  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+
+  expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+});
+
+test('it saves no setting while the read after a change waits or is under way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
+  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // The change reaches nixie, and the browser then holds the read back.
+  onlineManager.setOnline(false);
+
+  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toHaveLength(1);
+  });
+
+  const whileOffline = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+  const reading = ctx.hold('images.read-settings');
+
+  onlineManager.setOnline(true);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.read-settings')).toHaveLength(2);
+  });
+
+  const whileReading = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+
+  reading.resolve();
+
+  await waitFor(() => {
+    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
+});

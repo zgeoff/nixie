@@ -399,6 +399,7 @@ async function writeMessageRow(
       from_kind: facts.from.kind,
       from_id: facts.from.id,
       from_action_id: facts.from.actionID,
+      about_thread_id: facts.about ?? null,
       wakes: facts.wakes ? 1 : 0,
       wakes_at_ms: facts.wakesAtMs,
       wakes_in_row: facts.wakesInRow,

@@ -76,6 +76,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   let facts: GardenStart = {
     persona: options.persona ?? 'You tend a garden.',
+    systemRest: options.systemRest ?? '',
     appVersion: options.appVersion ?? '2.0.0',
     outage: options.outage ?? null,
     hasPlanting: options.hasPlanting ?? false,
@@ -102,12 +103,9 @@ export async function startGarden(options: GardenOptions = {}) {
       wakeLimit: { times: 20, tells: 'bed' },
     });
 
-    const provider = options.provider ?? scripted.provider;
-    const guests = options.guests;
-
     const running = createAgentService<unknown>({
-      harness: pickGardenHarness(options, provider),
-      ...(guests === undefined ? {} : { guest: guests.guest }),
+      harness: pickGardenHarness(options, options.provider ?? scripted.provider),
+      ...(options.guests === undefined ? {} : { guest: options.guests.guest }),
       model: {
         readModel: async (_wired, asked) => {
           await hooks.choosing?.();
@@ -214,7 +212,7 @@ export async function startGarden(options: GardenOptions = {}) {
       ...garden,
       running,
       outbox: service.outbox,
-      services: [service, running, ...(guests === undefined ? [] : [guests.service])],
+      services: [service, running, ...(options.guests ? [options.guests.service] : [])],
     };
   };
 
@@ -379,6 +377,8 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.read(parts.feature, (tx) => parts.running.wordForUser(tx.wired, message, 'bed')),
     readThreadModel: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
+    readTurnState: (threadID: string) =>
+      testHost.read(parts.feature, (tx) => parts.work.readTurnState(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>
       testHost.read(parts.feature, (tx) =>
         parts.running.readTranscript(tx.wired, {

@@ -325,7 +325,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 | --------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------- |
 | `401`                                         | `auth`                | The turn waits and counts no try. A sign-in was renewed and tried once more before this |
 | `403` whose code names the key or the account | `auth`                | the same                                                                                |
-| any other `403`, `404`                        | `model_not_found`     | The conversation's turn ends with the reason. A task tries again, then stops            |
+| `403` with the code `limit_reached`           | `quota`               | The conversation's turn ends with the reason. A task tries again, then stops            |
+| any other `403`, `404`                        | `model_not_found`     | the same                                                                                |
 | no credit left, or the plan is used up        | `billing`, `quota`    | the same                                                                                |
 | `429`, `529`, `5xx` or no answer              | the agent's own kinds | The agent tries again, after the later of its own wait and the provider's `retryAtMs`   |
 

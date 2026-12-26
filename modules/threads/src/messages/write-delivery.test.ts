@@ -55,6 +55,8 @@ async function setupTest() {
     restartWithoutFiles: async () => {
       running.host = await running.host.restart([desk.feature], [buildService({})]);
     },
+    readSent: () =>
+      running.host.read(desk.feature, (tx) => desk.work.readRecord(tx.wired, 'job', { limit: 10 })),
     sendText: (delivery: Delivery<Text>) =>
       running.host.write(desk.feature, (tx) =>
         desk.messages.deliver(tx.wired, 'job', 'text', delivery),
@@ -115,6 +117,22 @@ test('it gives the files of a text as the thread that sends it', async () => {
 
   expect(ctx.given.map((request) => request.from)).toStrictEqual([
     { kind: 'thread', threadID: 'home' },
+  ]);
+});
+
+test('it keeps the thread a message tells of, and takes it for no sender', async () => {
+  const ctx = await setupTest();
+
+  const plain = { value: { text: 'look' }, copies: [], wake: true };
+
+  await ctx.sendText({ ...plain, key: 'none' });
+  await ctx.sendText({ ...plain, key: 'about', about: 'shed' });
+
+  const messages = await ctx.readSent();
+
+  expect(messages.map((message) => [message.from, message.about])).toStrictEqual([
+    [{ kind: 'feature', name: 'desk' }, undefined],
+    [{ kind: 'feature', name: 'desk' }, 'shed'],
   ]);
 });
 

@@ -11,6 +11,7 @@ import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
+import { MessageSource } from './message-source.tsx';
 import { ThreadMessageItem } from './thread-message-item.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
@@ -24,8 +25,9 @@ export interface MessageItemProps {
 export function MessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
+  const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
 
-  return threadID === undefined ? (
+  return threadID === undefined || isAbout ? (
     <WholeMessageItem {...props} />
   ) : (
     <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
@@ -55,6 +57,9 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   return (
     <li id={toMessageAnchor(message.messageID)}>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
+      {message.author.kind === 'sender' && message.author.threadID !== undefined ? (
+        <MessageSource atMs={message.atMs} threadID={message.author.threadID} />
+      ) : null}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
         .with({ state: 'damaged' }, () => (

@@ -1,3 +1,4 @@
+import { isPublicHost } from '@heynixie/network';
 import { parseImportedManifest, parsePackageSpec } from '@heynixie/screens/import';
 import type {
   ImportedInstance,
@@ -8,21 +9,28 @@ import type {
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type {
+  HeldPicture,
   LeftOut,
   OpenedPackage,
   OpenedRevision,
   OpenedWidget,
   PickPackageIDs,
+  PickPictureID,
   PlannedPublish,
   ScreensPlan,
   V1ScreensSource,
 } from './types.ts';
+import { parseWidgetSettings } from './widgets/parse-widget-settings.ts';
 
 export interface PlanInputs {
   readonly source: Omit<V1ScreensSource, 'widgets' | 'readBlob' | 'packages'>;
   readonly widgets: readonly OpenedWidget[];
   readonly packages: readonly OpenedPackage[];
   readonly pickPackageIDs: PickPackageIDs;
+
+  // the pictures that came in with v1's images, by their v1 IDs
+  readonly pictures: ReadonlyMap<string, HeldPicture>;
+  readonly pickPictureID: PickPictureID;
 
   // when v1 stopped
   readonly endedAtMs: number;
@@ -33,7 +41,7 @@ export interface PlanInputs {
 // revision opens, with every revision and instance of it. The report names a widget by its ID alone,
 // because v1 sealed its name.
 export function collectScreensPlan(inputs: PlanInputs): ScreensPlan {
-  const planned = inputs.widgets.map((opened) => ({ opened, ...pickWidget(opened) }));
+  const planned = inputs.widgets.map((opened) => ({ opened, ...pickWidget(opened, inputs) }));
   const packages = inputs.packages.map((found) => pickPackage(found, inputs.pickPackageIDs));
 
   const kept = planned.flatMap((one) =>
@@ -86,9 +94,15 @@ interface PlannedWidget {
   readonly leftOut: readonly LeftOut[];
 }
 
-function pickWidget(opened: OpenedWidget): PlannedWidget {
+type PictureInputs = Pick<PlanInputs, 'pictures' | 'pickPictureID'>;
+
+function pickWidget(opened: OpenedWidget, inputs: PictureInputs): PlannedWidget {
   const what = `the widget ${opened.widgetID}`;
-  const picked = opened.revisions.map((revision) => pickRevision(revision));
+
+  const picked = opened.revisions.map((revision) =>
+    pickRevision(opened.widgetID, revision, inputs),
+  );
+
   const lost = picked.map((one) => one.lost);
   const [first, ...later] = picked.map((one) => one.revision);
   const newest = later.at(-1) ?? first;
@@ -102,7 +116,9 @@ function pickWidget(opened: OpenedWidget): PlannedWidget {
   const revisions = [first, ...later] as const;
   const instances = opened.instances.map((instance) => pickInstance(instance));
   const kept = instances.filter((instance) => instance !== null);
-  const pictures = countPictures(opened.revisions.at(-1));
+
+  const gone = new Set(picked.flatMap((one) => one.gone));
+
   const empty = revisions.filter((revision) => revision.body === null).length;
   const newestLost = lost.at(-1) ?? [];
   const olderLost = lost.slice(0, -1).filter((names) => names.length > 0).length;
@@ -112,10 +128,20 @@ function pickWidget(opened: OpenedWidget): PlannedWidget {
     revisions.flatMap((revision) => (revision.body?.files ?? []).map((file) => file.fileID)),
   );
 
+  const copies = new Map(
+    revisions.flatMap((revision) =>
+      (revision.body?.images ?? []).flatMap((image) => {
+        const held = inputs.pictures.get(image.earlierID);
+
+        return held === undefined ? [] : [[image.fileID, held.bytes] as const];
+      }),
+    ),
+  );
+
   const details = [
-    pictures === 0
+    gone.size === 0
       ? null
-      : `it drew ${String(pictures)} of v1's pictures, which stayed out. Give them to it again.`,
+      : `v1 no longer holds these pictures that it drew: ${[...gone].join(', ')}. Give it others in their place.`,
     empty === 0
       ? null
       : `${String(empty)} of its older revisions came in empty, because they don't open or have no name`,
@@ -134,30 +160,57 @@ function pickWidget(opened: OpenedWidget): PlannedWidget {
       revisions,
       isRetired: opened.isRetired,
       instances: kept,
-      contents: new Map([...opened.contents].filter(([fileID]) => fileIDs.has(fileID))),
+      contents: new Map([
+        ...[...opened.contents].filter(([fileID]) => fileIDs.has(fileID)),
+        ...copies,
+      ]),
     },
     lost,
     leftOut: details.flatMap((detail) => (detail === null ? [] : [{ what, detail }])),
   };
 }
 
-const named = z.looseObject({ name: z.string(), images: z.array(z.string()).optional() });
-
 interface PlannedRevision {
   readonly revision: ImportedRevision;
   readonly lost: readonly string[];
+
+  // the pictures it drew that v1 no longer holds
+  readonly gone: readonly string[];
 }
 
-function pickRevision(opened: OpenedRevision): PlannedRevision {
+function pickRevision(
+  widgetID: string,
+  opened: OpenedRevision,
+  inputs: PictureInputs,
+): PlannedRevision {
   const atMs = opened.atMs;
-  const manifest = named.safeParse(opened.body?.manifest);
+  const settings = parseWidgetSettings(opened);
 
-  if (opened.body === null || !manifest.success) {
-    return { revision: { atMs, body: null }, lost: [] };
+  if (opened.body === null || settings === null) {
+    return { revision: { atMs, body: null }, lost: [], gone: [] };
   }
 
-  const { name, ...settings } = manifest.data;
-  const imported = parseImportedManifest(settings);
+  const name = settings.name;
+
+  const imported = parseImportedManifest(settings.others, (origin) =>
+    isPublicHost(new URL(origin).hostname),
+  );
+
+  const images = settings.pictureIDs.flatMap((pictureID) => {
+    const held = inputs.pictures.get(pictureID);
+
+    return held === undefined
+      ? []
+      : [
+          {
+            earlierID: pictureID,
+            originalID: held.fileID,
+            lineage: held.lineage,
+            fileID: inputs.pickPictureID(widgetID, pictureID),
+            isPhoto: held.hasPhoto,
+          },
+        ];
+  });
 
   const files = opened.body.files.map((file) => ({
     path: file.path,
@@ -166,8 +219,9 @@ function pickRevision(opened: OpenedRevision): PlannedRevision {
   }));
 
   return {
-    revision: { atMs, body: { name, manifest: imported.manifest, files } },
+    revision: { atMs, body: { name, manifest: imported.manifest, files, images } },
     lost: imported.lost,
+    gone: settings.pictureIDs.filter((pictureID) => !inputs.pictures.has(pictureID)),
   };
 }
 
@@ -182,12 +236,6 @@ function pickInstance(instance: OpenedWidget['instances'][number]): ImportedInst
   return state.success
     ? { ...state.data, instanceID: instance.instanceID, isRetired: instance.isRetired }
     : null;
-}
-
-function countPictures(revision: OpenedRevision | undefined): number {
-  const manifest = named.safeParse(revision?.body?.manifest);
-
-  return manifest.success ? (manifest.data.images ?? []).length : 0;
 }
 
 interface PlannedPackage {
@@ -279,5 +327,8 @@ function countBlobs(kept: KeptWidget): number {
       : [revision.body.manifestBlobID],
   );
 
-  return new Set([...settings, ...kept.widget.contents.keys()]).size;
+  // v1 kept a widget's pictures among its images, and never in these tables.
+  const files = [...kept.widget.contents.keys()].filter((id) => kept.opened.contents.has(id));
+
+  return new Set([...settings, ...files]).size;
 }

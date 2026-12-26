@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/v1-coding",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's coding sessions",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/coding": "workspace:*",
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

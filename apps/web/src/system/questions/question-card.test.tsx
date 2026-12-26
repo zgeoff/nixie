@@ -4,11 +4,9 @@ import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import invariant from 'tiny-invariant';
 import { CatchUpContext } from '../live/catch-up-context.ts';
-import { LiveProvider } from '../live/live-provider.tsx';
-import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
-import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
@@ -39,7 +37,6 @@ function setupTest() {
       stub.updateValue('kernel.result', {
         result: null,
         input: { kind: 'present', value: { name: 'Kiln', when: { at: atMs } } },
-        card: null,
       });
 
       const question = buildMockQuestion({
@@ -464,83 +461,87 @@ test('it says why nixie lost track of a send, and what each check found when', (
   );
 });
 
-test('it keeps a private line closed until you press, then lets you change it', async () => {
-  const ctx = setupTest();
+test.each(['instructions.edit', 'skills.edit'])(
+  'it keeps what you type in each box of a %s card with two passages to that box',
+  async (operation) => {
+    const ctx = setupTest();
 
-  ctx.updateValue('kernel.result', {
-    result: null,
-    input: { kind: 'present', value: { body: 'a surprise party' } },
-    card: {
-      sentence: 'Write a private note',
-      fields: [
+    const question = buildMockQuestion({
+      operation,
+      choices: [{ choice: 'approve', label: 'Approve', takesEdits: true }],
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Replace 2 passages in the text',
+          fields: [
+            { label: 'Find', value: 'rain' },
+            {
+              label: 'Replace it with',
+              value: 'mist',
+              edit: { path: ['changes', 0, 'replace'], kind: 'text' },
+            },
+            { label: 'Find', value: 'sun' },
+            {
+              label: 'Replace it with',
+              value: 'shade',
+              edit: { path: ['changes', 1, 'replace'], kind: 'text' },
+            },
+          ],
+        },
+        version: 'version-1',
+      },
+    });
+
+    const Card = (): ReactNode => {
+      const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+      return (
+        <QuestionCard
+          areNamesSettled
+          onSettled={(_question, answer) => {
+            if (answer.kind === 'answered') {
+              setOutcome(answer);
+            }
+          }}
+          outcome={outcome}
+          question={question}
+        />
+      );
+    };
+
+    const rendered = render(<Card />, { nixie: ctx.nixie });
+
+    await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+    const [first] = rendered.getAllByRole('textbox', { name: 'Replace it with' });
+
+    invariant(first, 'the card has a box for each passage');
+
+    await ctx.user.type(first, 'y dew');
+
+    const boxes = rendered
+      .getAllByRole('textbox', { name: 'Replace it with' })
+      .map((box) => box.textContent);
+
+    await ctx.user.click(rendered.getByRole('button', { name: 'Approve' }));
+    await rendered.findByText('Approved. nixie ran it.');
+
+    const shown = rendered.getAllByRole('definition').map((line) => line.textContent);
+
+    expect({ boxes, answers: ctx.readAnswers(), shown }).toStrictEqual({
+      boxes: ['misty dew', 'shade'],
+      answers: [
         {
-          label: 'Text',
-          value: 'a surprise party',
-          edit: { path: ['body'], kind: 'text' },
-          isPrivate: true,
+          questionID: 'question-1',
+          choice: 'approve',
+          seenDescriptionVersion: 'version-1',
+          edits: [{ path: ['changes', 0, 'replace'], value: 'misty dew' }],
         },
       ],
-    },
-  });
-
-  const rendered = render(
-    <QuestionCard
-      areNamesSettled
-      onSettled={() => {}}
-      outcome={null}
-      question={buildMockQuestion({
-        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
-        description: {
-          kind: 'drawn',
-          value: { sentence: 'Write a private note', fields: [{ label: 'Text', isPrivate: true }] },
-          version: 'version-1',
-        },
-      })}
-    />,
-    { nixie: ctx.nixie },
-  );
-
-  const readsBefore = ctx.calls.filter((call) => call.operation === 'kernel.result');
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
-  await rendered.findByText('a surprise party');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
-
-  const form = rendered.getByRole('textbox', { name: 'Text' });
-
-  await ctx.user.clear(form);
-  await ctx.user.type(form, 'a quiet dinner');
-
-  const hide = rendered.getByRole('button', { name: 'Hide private' });
-  const isKeptOpen = hide.hasAttribute('disabled');
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
-
-  await waitFor(() => {
-    expect(ctx.calls.map((call) => call.operation)).toContain('kernel.answer');
-  });
-
-  expect({
-    isKeptOpen,
-    readsBefore,
-    reads: ctx.calls.filter((call) => call.operation === 'kernel.result').map((call) => call.input),
-    answers: ctx.calls
-      .filter((call) => call.operation === 'kernel.answer')
-      .map((call) => call.input),
-  }).toStrictEqual({
-    isKeptOpen: true,
-    readsBefore: [],
-    reads: [{ actionID: 'action-1', showPrivate: true }],
-    answers: [
-      {
-        questionID: 'question-1',
-        choice: 'approve',
-        seenDescriptionVersion: 'version-1',
-        edits: [{ path: ['body'], value: 'a quiet dinner' }],
-      },
-    ],
-  });
-});
+      shown: ['rain', 'misty dew', 'sun', 'shade'],
+    });
+  },
+);
 
 test('it lets you change a single time in the zone nixie is set to, sends it, and then shows it', async () => {
   const ctx = setupTest();
@@ -611,65 +612,6 @@ test('it still shows the time you picked after you fold the card and open it aga
   const reopened = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
 
   expect(reopened.getAttribute('value')).toBe('2031-05-10T18:30');
-});
-
-test('it closes the private words again on a press, and once a forget erases something', async () => {
-  const ctx = setupTest();
-  const streams = buildLiveStreams();
-
-  ctx.updateValue('kernel.result', {
-    result: null,
-    input: { kind: 'present', value: { body: 'a surprise party' } },
-    card: {
-      sentence: 'Write a private note',
-      fields: [{ label: 'Text', value: 'a surprise party', isPrivate: true }],
-    },
-  });
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <QuestionCard
-        areNamesSettled
-        onSettled={() => {}}
-        outcome={null}
-        question={buildMockQuestion({
-          description: {
-            kind: 'drawn',
-            value: {
-              sentence: 'Write a private note',
-              fields: [{ label: 'Text', isPrivate: true }],
-            },
-            version: 'version-1',
-          },
-        })}
-      />
-    </LiveProvider>,
-    { nixie: { ...ctx.nixie, client: { ...ctx.nixie.client, follow: streams.clientFollow } } },
-  );
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
-
-  const hide = await rendered.findByRole('button', { name: 'Hide private' });
-
-  await ctx.user.click(hide);
-
-  const afterPress = rendered.queryByText('a surprise party');
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
-  await rendered.findByText('a surprise party');
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
-  });
-
-  await waitFor(() => {
-    expect(rendered.queryByText('a surprise party')).not.toBeInTheDocument();
-  });
-
-  const reads = ctx.calls.filter((call) => call.operation === 'kernel.result');
-
-  expect({ afterPress, reads: reads.length }).toStrictEqual({ afterPress: null, reads: 2 });
 });
 
 test('it names the browser in which you answered a card that left the list', async () => {
@@ -950,4 +892,46 @@ test('it keeps the card open and says why when nixie refuses what the card offer
     answers: [],
     canApprove: false,
   });
+});
+
+test('it takes the words off a card whose action you forget while the card follows its send', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'the record was forgotten' },
+    input: { kind: 'forgotten' },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+        },
+      }}
+      question={buildMockQuestion({
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Send the seed order to Ola',
+            approveLabel: 'Order the beans',
+            fields: [{ label: 'Order', value: 'two bags of beans' }],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(rendered.container).not.toHaveTextContent(/Ola|beans/u);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Approved. nixie is sending it.');
 });

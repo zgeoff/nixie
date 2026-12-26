@@ -3,6 +3,7 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, QuestionID, Ruling } from '../../types.ts';
@@ -77,8 +78,8 @@ async function setupTest() {
 
       return questions.value.map((question) => [question.actionID, question.state.kind]);
     },
-    askToPlant: async (name: string, secret = false) => {
-      const asked = await capability.act('garden.plant', { name, secret });
+    askToPlant: async (name: string) => {
+      const asked = await capability.act('garden.plant', { name });
 
       invariant(asked.kind === 'asked', `the policy asks before planting, got ${asked.kind}`);
 
@@ -293,9 +294,9 @@ test('#kernel.answer rejects without asking the policy about the held action', a
   });
 });
 
-test('#kernel.answer withholds the value of a private result from the answer', async () => {
+test('#kernel.answer returns what the action it ran gave back', async () => {
   const ctx = await setupTest();
-  const held = await ctx.askToPlant('herbs', true);
+  const held = await ctx.askToPlant('herbs');
 
   const answered = await ctx.capability.act('kernel.answer', {
     questionID: held.question.id,
@@ -310,12 +311,90 @@ test('#kernel.answer withholds the value of a private result from the answer', a
     result: {
       kind: 'done',
       actionID: held.asked.actionID,
-      value: null,
+      value: { bedID: expect.any(String), name: 'herbs' },
       sources: expect.any(Array),
-      isPrivate: true,
     },
   });
 });
+
+test.each([
+  {
+    name: 'the action it ran',
+    pick: (actionID: string) => ({ type: 'kernel.action', id: actionID }),
+  },
+  {
+    name: 'what the action wrote',
+    pick: (_actionID: string, bedID: string) => ({ type: 'garden.bed', id: bedID }),
+  },
+])('#kernel.answer keeps no copy of the result once $name is forgotten', async (row) => {
+  const ctx = await setupTest();
+  const held = await ctx.askToPlant('herbs');
+
+  const answered = await ctx.capability.act('kernel.answer', {
+    questionID: held.question.id,
+    choice: 'approve',
+    seenDescriptionVersion: held.version,
+  });
+
+  invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  invariant(answered.value.kind === 'answered', `the plant ran, got ${answered.value.kind}`);
+  invariant(answered.value.result.kind === 'done', 'the plant is done');
+
+  const planted = z.object({ bedID: z.string() }).parse(answered.value.result.value);
+
+  await ctx.capability.act('kernel.forget', {
+    subject: row.pick(held.asked.actionID, planted.bedID),
+  });
+
+  const kept = await ctx.host.readActionPayloads(answered.actionID);
+
+  expect(kept.settled).toStrictEqual({
+    kind: 'erased',
+    erasedAtMs: expect.any(Number),
+    why: 'forget',
+  });
+});
+
+test.each([
+  { name: 'the answer is judged', check: 'new' },
+  { name: 'an answer to paused work is kept', check: 'answer' },
+])(
+  "#kernel.answer forgets, with the action it answers, why that action's impact failed as $name",
+  async (row) => {
+    const ctx = await setupTest();
+    const held = await ctx.askToPlant('herbs');
+
+    await ctx.capability.act('kernel.pause', {});
+
+    // The impact fails once the rules have judged the plant with this check.
+    ctx.view.onImpact = (name) => {
+      const isJudged = ctx.judged.some(
+        (input) => input.operation === 'garden.plant' && input.check.kind === row.check,
+      );
+
+      invariant(!isJudged, `no room for ${name}`);
+    };
+
+    const answered = await ctx.capability.act('kernel.answer', {
+      questionID: held.question.id,
+      choice: 'approve',
+      seenDescriptionVersion: held.version,
+    });
+
+    invariant(answered.kind === 'failed', `the impact fails the answer, got ${answered.kind}`);
+
+    await ctx.capability.act('kernel.forget', {
+      subject: { type: 'kernel.action', id: held.asked.actionID },
+    });
+
+    const kept = await ctx.host.readActionPayloads(answered.actionID);
+
+    expect({ reason: answered.reason, settled: kept.settled }).toStrictEqual({
+      reason: expect.stringMatching(/^the impact of kernel\.answer failed: .*no room for herbs$/u),
+      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    });
+  },
+);
 
 test('#kernel.answer returns unknown for a question nixie does not hold', async () => {
   const ctx = await setupTest();

@@ -7,6 +7,10 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with({ kind: 'no-screen' }, () => 'There is no such screen. Pick one from the list.')
     .with({ kind: 'screen-off' }, () => 'The screen is off. Only somebody at it can switch it on.')
     .with({ kind: 'offline' }, () => 'The screen is offline. Try again once it is back.')
+    .with(
+      { kind: 'images-off' },
+      () => 'This nixie keeps no images. Draw the preview without save.',
+    )
     .with({ kind: 'no-picture' }, (it) => `The file ${it.fileID} is no picture that you can open.`)
     .with({ kind: 'bad-grid' }, (it) => it.reason)
     .with({ kind: 'no-region' }, (it) =>
@@ -22,6 +26,11 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with(
       { kind: 'has-secret' },
       (it) => `An address at ${it.site} holds a secret, so no page may fetch it.`,
+    )
+    .with(
+      { kind: 'private-site' },
+      (it) =>
+        `A page can't fetch from ${it.site}, because it may read only sites on the internet. Take the source out of the manifest.`,
     )
     .with(
       { kind: 'stale' },
@@ -46,7 +55,8 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     )
     .with(
       { kind: 'in-use' },
-      () => 'It is still on a screen or in a saved layout. Take it out of each place first.',
+      () =>
+        'It is still in use. Take each instance off its screens and out of its saved layouts, then retire it, before you retire or forget the widget.',
     )
     .with({ kind: 'list-changed' }, () => 'The widget changed since you looked. Look again.')
     .with({ kind: 'not-shown-now' }, () => 'The screen shows something else by now.')

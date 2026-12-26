@@ -2,35 +2,31 @@ import { expect, test } from 'bun:test';
 import { runRead } from '../../system/act/run-read.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeTaskThread } from './describe-task-thread.ts';
+import { buildMockTask } from './test-utils/build-mock-task.ts';
 
 test.each([
-  ['tasks/task-1', { label: 'the task “Seed order”', to: '/tasks/task-1' }],
-  ['tasks/task-1/run-4', { label: 'the task “Seed order”', to: '/tasks/task-1' }],
-  ['tasks/task-2', { label: 'a task that was since forgotten', to: '/tasks/task-2' }],
-  ['conversation', null],
-])('it names the task that the thread %s works for, with its page', async (threadID, origin) => {
-  const stub = buildStubNixie({
-    'tasks.list': {
-      tasks: [
-        {
-          taskID: 'task-1',
-          name: 'Seed order',
-          isOngoing: false,
-          state: 'done',
-          tools: [],
-          startsOn: null,
-          nextAtMs: null,
-          triggerID: null,
-          report: null,
-          problem: null,
-          createdAtMs: 0,
-          endedAtMs: 0,
-        },
-      ],
+  [
+    'tasks/task-1',
+    1200,
+    {
+      label: 'the task “Seed order”',
+      to: '/tasks/task-1?thread=tasks%2Ftask-1',
+      hash: 'at-1200',
     },
+  ],
+  [
+    'tasks/task-1/run-4',
+    null,
+    { label: 'the task “Seed order”', to: '/tasks/task-1?thread=tasks%2Ftask-1%2Frun-4' },
+  ],
+  ['tasks/task-2', 1200, null],
+  ['conversation', 1200, null],
+])('it links %s at %p to that thread on the page of its task', async (threadID, atMs, origin) => {
+  const stub = buildStubNixie({
+    'tasks.list': { otherWork: [], tasks: [buildMockTask({ name: 'Seed order' })] },
   });
 
-  const described = await describeTaskThread({ threadID }, (name, input) =>
+  const described = await describeTaskThread({ threadID, atMs }, (name, input) =>
     runRead(stub.nixie, name, input),
   );
 

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 async function setupTest() {
@@ -19,7 +19,7 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const started = await startNixieHost(
+  const started = await startInlineNixie(
     { ...installed, homeZone: 'UTC' },
     {
       clock: createFakeClock({ startMs: Date.UTC(2031, 2, 3) }),

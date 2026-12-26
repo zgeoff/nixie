@@ -236,7 +236,7 @@ export function createGrants(deps: GrantsDeps): Grants {
 
       return {
         changes: proposed.changes.map((change) => renderGrantChange(change, reader)),
-        mayStillAsk: proposed.mayStillAsk,
+        mayStillAsk: proposed.mayStillAsk.map((asking) => asking.operation),
         refused: proposed.refused,
         refusedPlaces: proposed.refusedPlaces,
         elsewhere:

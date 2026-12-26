@@ -1,5 +1,5 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
-import { LAYOUT_LIMITS } from '@heynixie/screen-page';
+import { BACKGROUND_NAMES, LAYOUT_LIMITS } from '@heynixie/screen-page';
 import { z } from 'zod';
 import { CHANGE_IMPACT, SCREEN_KINDS, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
@@ -21,7 +21,13 @@ const regionInput = z.strictObject({
   row: place.describe('The first row it covers, from 1.'),
   columnSpan: place.describe('How many columns it covers. 1 when left out.').optional(),
   rowSpan: place.describe('How many rows it covers. 1 when left out.').optional(),
-  background: z.string().max(32).describe('A colour, such as navy or #0a1b2c.').optional(),
+  background: z
+    .string()
+    .max(32)
+    .describe(
+      `The colour behind what it shows: ${BACKGROUND_NAMES.join(', ')}, or #rrggbb, such as #0a1b2c. None when left out.`,
+    )
+    .optional(),
 });
 
 const input = z.strictObject({
@@ -50,7 +56,7 @@ const output = z.object({ emptied: z.array(z.string()) });
 export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.',
+      "Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
     input,
     output,
     refusal: z.discriminatedUnion('kind', [

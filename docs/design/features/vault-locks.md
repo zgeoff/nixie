@@ -219,12 +219,14 @@ types nothing, and the card asks for your passkey again.
 
 ### Bringing in a lock
 
-- The vault's `importLocks` brings in the public key, the salt and the recovery copy of an earlier
-  nixie, with the key of each locked secret, sealed to the public half. The salt is the one that the
-  earlier nixie used with the recovery code.
-- NEW: it also takes the copy of the private half for each passkey that came along, under the
-  passkey's new ID, so that passkey still opens your locked entries. The passkeys come in first, as
-  [the import from v1](import-from-v1.md) says. `LocksImport` gains a field for the copies.
+- The vault's `importVault`, which also brings the entries, brings in the public key, the salt and
+  the recovery copy of an earlier nixie, with the key of each locked secret, sealed to the public
+  half. The salt is the one that the earlier nixie used with the recovery code.
+- It takes the copy of the private half for each passkey that came along, under the passkey's ID, so
+  that passkey still opens your locked entries. The passkeys come in first, as
+  [the import from v1](import-from-v1.md) says.
+- It refuses a locked card of v1, names the card, and says to unlock it in the earlier nixie first.
+  v1 sealed the number, expiry and code as one value, and nixie can't split it without your passkey.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
 - A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it
@@ -329,12 +331,6 @@ types nothing, and the card asks for your passkey again.
   the first lock. You reset those passwords at their sites.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
-
-## Not built yet
-
-- `importLocks` doesn't take the passkeys' copies of the private half.
-- nixie can't type a locked value into a page yet. [The computer](computer.md) is to drive the
-  browser for it.
 
 ## Builder decides
 

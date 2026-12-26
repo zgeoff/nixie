@@ -2,6 +2,7 @@ import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
 import { readImportedFile, writeImportedBytes } from '@heynixie/files/import';
+import { readImportedImage } from '@heynixie/images/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { WIDGET_TYPE, buildScreensImport } from '@heynixie/screens/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -24,21 +25,34 @@ import { collectScreensPlan } from './collect-screens-plan.ts';
 import { V1_SCREEN_TABLES } from './constants.ts';
 import { pickPublishOutcome } from './pick-publish-outcome.ts';
 import type { PublishOutcome } from './pick-publish-outcome.ts';
-import { readOpenedWidgets } from './read-opened-widgets.ts';
 import { readV1Packages } from './read-v1-packages.ts';
 import { readV1ScreensSource } from './read-v1-screens-source.ts';
-import type { PickPackageIDs, PlannedPublish, ScreensPlan, V1ScreensSource } from './types.ts';
+import type {
+  HeldPicture,
+  OpenedWidget,
+  PickPackageIDs,
+  PickPictureID,
+  PlannedPublish,
+  ScreensPlan,
+  V1ScreensSource,
+} from './types.ts';
+import { parseWidgetSettings } from './widgets/parse-widget-settings.ts';
+import { readOpenedWidgets } from './widgets/read-opened-widgets.ts';
 
 export interface V1ScreensOptions {
   // the stopped v1's data folder, which holds the files of its packages
   readonly sourceDir: string;
 }
 
-// Imports v1's packages, and its widgets with every revision, file and instance. Each widget keeps its
-// ID. It comes in as a draft, and the conversion publishes it again under v2's rules. The report lists
-// each screen and each saved layout, which stay out.
+// It must run after the import of images, because a widget gets its own copy of each picture that it
+// draws. A widget comes in as a draft under its v1 ID, and the conversion publishes it again under
+// v2's rules. The report lists each screen and each saved layout, which stay out.
 export function v1Screens(options: V1ScreensOptions): FeatureImporter {
-  const importer = { sourceDir: options.sourceDir, pickPackageIDs: createPackageIDs() };
+  const importer = {
+    sourceDir: options.sourceDir,
+    pickPackageIDs: createPackageIDs(),
+    pickPictureID: createPictureIDs(),
+  };
 
   return {
     name: 'screens',
@@ -67,9 +81,24 @@ function createPackageIDs(): PickPackageIDs {
   };
 }
 
+// The same for a widget's own copy of a picture.
+function createPictureIDs(): PickPictureID {
+  const picked = new Map<string, string>();
+
+  return (widgetID, pictureID) => {
+    const key = JSON.stringify([widgetID, pictureID]);
+    const fileID = picked.get(key) ?? crypto.randomUUID();
+
+    picked.set(key, fileID);
+
+    return fileID;
+  };
+}
+
 interface ScreensImporter {
   readonly sourceDir: string;
   readonly pickPackageIDs: PickPackageIDs;
+  readonly pickPictureID: PickPictureID;
 }
 
 function readRefusals(importer: ScreensImporter, source: V1Source): readonly Refusal[] {
@@ -81,6 +110,8 @@ function readRefusals(importer: ScreensImporter, source: V1Source): readonly Ref
       widgets: [],
       packages: [],
       pickPackageIDs: importer.pickPackageIDs,
+      pictures: new Map(),
+      pickPictureID: importer.pickPictureID,
       endedAtMs: 0,
       actorID: '',
     });
@@ -104,7 +135,7 @@ async function readHistoryReferences(
   importer: ScreensImporter,
   source: V1Source,
 ): ReturnType<NonNullable<FeatureImporter['historyReferences']>> {
-  const read = await readPlan(importer, source, '');
+  const read = await readPlan(importer, source);
 
   const widgetIDs = new Set(read.plan.data.widgets.map((widget) => widget.widgetID));
 
@@ -133,26 +164,59 @@ interface ReadPlan {
   readonly plan: ScreensPlan;
 }
 
+// Without a target it plans no picture, for a caller that asks only which widgets come in.
 async function readPlan(
   importer: ScreensImporter,
   source: V1Source,
-  actorID: string,
+  target: StagedStore | null = null,
 ): Promise<ReadPlan> {
   const data = readV1ScreensSource(source);
 
   const widgets = await readOpenedWidgets(data, source.openSealed);
   const packages = await readV1Packages(importer.sourceDir, data.packages);
 
+  const pictures =
+    target === null
+      ? new Map<string, HeldPicture>()
+      : await target.read((tx, log) => readHeldPictures(tx, log, widgets));
+
   const plan = collectScreensPlan({
     source: data,
     widgets,
     packages,
     pickPackageIDs: importer.pickPackageIDs,
+    pictures,
+    pickPictureID: importer.pickPictureID,
     endedAtMs: source.head.recordedAtMs,
-    actorID,
+    actorID: target?.actors.assistantID ?? '',
   });
 
   return { data, plan };
+}
+
+// Each picture that a widget draws, as the import of images brought it.
+async function readHeldPictures(
+  tx: ReadTransaction,
+  log: EventLog,
+  widgets: readonly OpenedWidget[],
+): Promise<ReadonlyMap<string, HeldPicture>> {
+  const pictureIDs = new Set(
+    widgets
+      .flatMap((widget) => widget.revisions)
+      .flatMap((revision) => parseWidgetSettings(revision)?.pictureIDs ?? []),
+  );
+
+  const pictures = new Map<string, HeldPicture>();
+
+  for (const pictureID of pictureIDs) {
+    const held = await readImportedImage(tx, log, pictureID);
+
+    if (held !== null) {
+      pictures.set(pictureID, held);
+    }
+  }
+
+  return pictures;
 }
 
 async function runScreensImport(
@@ -160,7 +224,7 @@ async function runScreensImport(
   source: V1Source,
   target: StagedStore,
 ): Promise<ImportReport> {
-  const read = await readPlan(importer, source, target.actors.assistantID);
+  const read = await readPlan(importer, source, target);
 
   const plan = read.plan;
 
@@ -226,7 +290,7 @@ async function runPublishes(
   source: V1Source,
   session: ConversionSession,
 ): Promise<ConversionReport> {
-  const read = await readPlan(importer, source, '');
+  const read = await readPlan(importer, source);
 
   const outcomes: PublishOutcome[] = [];
 
@@ -289,7 +353,7 @@ async function readMismatches(
   source: V1Source,
   target: StagedStore,
 ): Promise<readonly Mismatch[]> {
-  const read = await readPlan(importer, source, target.actors.assistantID);
+  const read = await readPlan(importer, source, target);
 
   const expected = buildScreensImport(read.plan.data, {
     newID: () => 'verify',

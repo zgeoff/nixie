@@ -1,7 +1,7 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
@@ -9,7 +9,9 @@ import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { createAccountSite } from '../../computer/test-utils/create-account-site.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
@@ -23,14 +25,12 @@ interface PostedPush {
   readonly atMs: number;
 }
 
-// The standard distribution with no model, a page that says it is on screen when the test says so, and
-// a push service that records each push in place of the network.
+// The standard distribution with no model, a desktop in memory, a page that says it is on screen when
+// the test says so, and a push service that records each push in place of the network.
 export async function startNotifiedNixie() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-notified-'));
 
-  const stack = new AsyncDisposableStack();
-
-  onTestFinished(() => stack.disposeAsync());
+  const stack = createTestStack();
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
@@ -56,6 +56,8 @@ export async function startNotifiedNixie() {
     connect: () => Promise.reject(new Error('the test opens no socket')),
   };
 
+  const desktop = await createFakeDesktop();
+
   const started = await startTestNixie({
     config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
     network,
@@ -65,6 +67,7 @@ export async function startNotifiedNixie() {
       log: throwHookFailure,
       origin: 'https://nixie.example',
       readLastShownAtMs: () => page.shownAtMs,
+      computer: { runtime: desktop.runtime, image: 'computer:1' },
     },
   });
 
@@ -76,9 +79,16 @@ export async function startNotifiedNixie() {
     await nixie.stop({ graceMs: 0 });
   });
 
-  const conversation = nixie.host.capability(nixie.actors.assistant, ['rules.propose-mandate'], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-  });
+  const conversation = nixie.host.capability(
+    nixie.actors.assistant,
+    [
+      'rules.propose-mandate',
+      'computer.browser-open',
+      'computer.hand-over',
+      'computer.cancel-hand-over',
+    ],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
 
   return {
     nixie,
@@ -139,6 +149,55 @@ export async function startNotifiedNixie() {
       invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
 
       return asked;
+    },
+
+    // Signs up at a site whose form stays where it is, so the entry stays unfinished.
+    leaveSignUp: async () => {
+      createAccountSite(desktop);
+
+      const opened = await conversation.act('computer.browser-open', {
+        url: 'https://library.example/join-full',
+      });
+
+      invariant(opened.kind === 'done', () => `the page ended ${JSON.stringify(opened)}`);
+
+      const signedUp = await nixie.you.act('vault.sign-up', {
+        viewID: opened.value.viewID,
+        submit: 'E3',
+        label: 'Library card',
+        username: 'marlow',
+      });
+
+      invariant(
+        signedUp.kind === 'done' && signedUp.value.isPending,
+        () => `the sign-up ended ${JSON.stringify(signedUp)}`,
+      );
+    },
+
+    // Has the conversation open a page, and ask you to take the desktop over.
+    askToTakeOver: async () => {
+      desktop.web.set('https://tide.example/', {});
+
+      const opened = await conversation.act('computer.browser-open', {
+        url: 'https://tide.example/',
+      });
+
+      const asked = await conversation.act('computer.hand-over', {
+        reason: 'The shop asks a word',
+      });
+
+      invariant(opened.kind === 'done', () => `the page ended ${JSON.stringify(opened)}`);
+      invariant(asked.kind === 'done', () => `the ask ended ${JSON.stringify(asked)}`);
+    },
+
+    // Has the conversation take back its ask.
+    withdrawAsk: async () => {
+      const withdrawn = await conversation.act('computer.cancel-hand-over', {});
+
+      invariant(
+        withdrawn.kind === 'done',
+        () => `the withdrawal ended ${JSON.stringify(withdrawn)}`,
+      );
     },
   };
 }

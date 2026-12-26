@@ -3,13 +3,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import type { TestAuthenticator } from '@heynixie/devices/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
+import { buildV1DoNotDisturbSQL } from '@heynixie/v1-calls/test-utils';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
+import { createV1GoogleContents } from '@heynixie/v1-google/test-utils';
+import type { V1ConnectionSeed } from '@heynixie/v1-google/test-utils';
+import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
+import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
-import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import {
   buildV1ReminderContents,
@@ -24,7 +31,7 @@ import {
 } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
-import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
@@ -33,6 +40,8 @@ import {
   buildMockV1VersionRow,
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
+import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
+import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
 
@@ -42,6 +51,7 @@ interface CombinedV1Fixture {
   readonly startsAtMs: number;
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
+  readonly hopLimit: number;
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
   readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
@@ -56,6 +66,7 @@ interface CombinedV1Fixture {
     readonly tools: readonly string[];
     readonly schedule: Readonly<Record<string, unknown>>;
   }[];
+  readonly servers: readonly { readonly name: string; readonly about: string }[];
   readonly files: readonly {
     readonly fileID: string;
     readonly taskID: string;
@@ -64,6 +75,9 @@ interface CombinedV1Fixture {
     readonly sentTo: string | null;
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+
+  // a photo that the newest revision of the widget draws
+  readonly image: V1ImageRow;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -72,6 +86,10 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // v1's connected accounts, which the combined source has none of, because a nixie that starts on
+  // one asks Google about it
+  readonly connections?: readonly V1ConnectionSeed[];
 
   // repeating reminders beside the combined source's own
   readonly repeats?: readonly MockRepeat[];
@@ -227,6 +245,11 @@ async function writeCombinedImport(
 
   const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
+  const google = await createV1GoogleContents({
+    deploymentKeyText,
+    connections: v1Rules?.connections ?? [],
+  });
+
   const screens = await createV1ScreensContents({
     ...fixture.screens,
     deploymentKeyText,
@@ -246,11 +269,18 @@ async function writeCombinedImport(
     }),
   ]);
 
+  const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
+
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
-    extraRecords: [...reminders.records, ...screens.records],
-    extraKeys: screens.keys,
+    extraRecords: [
+      ...reminders.records,
+      ...screens.records,
+      ...vault.records,
+      buildV1Record({ sequence: fixture.image.sequence - 1, kind: 'tool_called' }),
+    ],
+    extraKeys: [...google.extraKeys, ...screens.keys, ...vault.keys],
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -263,6 +293,16 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      {
+        record: buildV1Record({
+          sequence: fixture.image.sequence,
+          kind: 'tool_result',
+          parent: fixture.image.sequence - 1,
+        }),
+        keyID: 'c0de0000-0000-4000-8000-000000000003',
+        content: '{"result":{}}',
+        attachments: [await encodeTestPicture({ width: 8, height: 8 }, 'png')],
+      },
     ],
     extraSQL: [
       ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
@@ -271,10 +311,16 @@ async function writeCombinedImport(
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
       ...meterFiles.sql,
+      ...buildV1ImageSQL([fixture.image]),
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1DoNotDisturbSQL(1),
+      ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
+      ...google.extraSQL,
       ...sends,
       ...screens.sql,
+      ...vault.extraSQL,
     ],
   });
 
@@ -285,7 +331,19 @@ async function writeCombinedImport(
 
   writeFileSync(
     v1ConfigFile,
-    ['models:', '  limits:', '    taskRun:', `      default: ${limits}`, ''].join('\n'),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      `      default: ${limits}`,
+      'mcp:',
+      '  servers:',
+      ...fixture.servers.map((server) => `    ${server.name}: { description: ${server.about} }`),
+      'tasks:',
+      '  messaging:',
+      `    hopLimit: ${fixture.hopLimit}`,
+      '',
+    ].join('\n'),
   );
 
   // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
@@ -331,11 +389,12 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
     startsAtMs,
     ownerZone: 'Australia/Sydney',
     limits: { turns: 40, dollars: 2 },
+    hopLimit: 8,
     rules: [
       { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
       { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },
       { id: 'ask-schedules', outcome: 'ask', effects: ['schedule'] },
-      { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+      { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
       { id: 'reads', outcome: 'allow', effects: ['read'] },
       { id: 'no-health', outcome: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
       {
@@ -346,6 +405,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       },
     ],
     budgets: [
+      { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
       { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
@@ -376,6 +436,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         },
       },
     ],
+    servers: [{ name: 'orchard', about: 'Counts the trees.' }],
     files: [
       {
         fileID: 'meterlog01',
@@ -407,6 +468,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
               name: 'Tide board',
               description: 'The next high tide.',
               packages: ['leaflet@1.9.4'],
+
+              // the photo, and one that v1 holds no more
+              images: ['img_heron1', 'img_eel1'],
             },
             files: { 'index.html': '<p>High tide</p>' },
           },
@@ -417,7 +481,60 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
       added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
     },
+    image: {
+      imageID: 'img_heron1',
+      uuid: 'd0de0000-0000-4000-8000-000000000001',
+      sequence: 231,
+      source: 'photo',
+
+      // the message that v1 still holds
+      sourceSequence: 2,
+      size: '8x8',
+    },
   };
+}
+
+// A vault with one locked entry, whose lock the source's passkey opens. The passkey's ID stands for
+// what a tap of it derives.
+async function createLockedVault(deploymentKeyText: string, credentialID: string, nowMs: number) {
+  const earlier = buildEarlierLock();
+  const client = createTestLockClient();
+  const recoveryCopy = earlier.lock.recoveryCopy;
+
+  invariant(recoveryCopy !== null, 'the earlier lock has a recovery copy');
+
+  const recovery = { kind: 'recovery', code: earlier.code } as const;
+  const privateKey = client.openCopy(recoveryCopy, recovery, earlier.lock.salt);
+
+  invariant(privateKey, 'the code opens the recovery copy');
+
+  const passkey = { kind: 'passkey', passkeyID: credentialID } as const;
+
+  const contents = buildV1VaultContents({
+    entries: [
+      {
+        entryID: earlier.sealed.boundTo,
+        account: 'a7q2m9x4kd',
+        label: 'Seed merchant',
+        username: 'marlow',
+        secret: earlier.sealed.value,
+        lockedWith: earlier.sealed.key,
+      },
+    ],
+    lock: earlier.lock,
+    copies: [{ credentialID, copy: client.sealCopy(privateKey, passkey, earlier.lock.salt) }],
+    fromSequence: 300,
+    atMs: nowMs - 86_400_000,
+  });
+
+  const keys = await Promise.all(
+    [...contents.kept].map(async ([keyID, kept]) => ({
+      keyID,
+      wrapped: await createV1Kept({ deploymentKeyText, keyID, ...kept }),
+    })),
+  );
+
+  return { ...contents, keys };
 }
 
 function freezeDeep<T>(value: T): T {

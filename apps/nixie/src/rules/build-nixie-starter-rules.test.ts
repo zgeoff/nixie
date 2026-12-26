@@ -14,6 +14,9 @@ import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface RulingRow {
   readonly operation: string;
+
+  // Which of the operation's effects the action has. Left out, all of them.
+  readonly effects?: readonly string[];
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly kind: 'allow' | 'ask';
@@ -70,6 +73,19 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       return nixie.you.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
     writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
+
+    // The fields of the card that waits.
+    readCardFields: async () => {
+      const asked = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(asked.kind === 'done', `the questions read ended ${asked.kind}`);
+
+      const description = asked.value[0]?.description;
+
+      invariant(description?.kind === 'drawn', 'a card waits');
+
+      return description.value.fields;
+    },
     writeNote: (title: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['notebook.write'], { cause })
@@ -105,6 +121,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'reminders.snooze'
         | 'skills.retire'
         | 'memory.forget'
+        | 'rules.change'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
         | 'rules.grant',
@@ -171,7 +188,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (
-      row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
+      row: Pick<RulingRow, 'operation' | 'effects' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
       },
     ) =>
@@ -185,9 +202,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
           impact: {
             changesData: row.changesData,
             undoable: row.undoable,
+            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
+            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
           },
         },
       }),
@@ -596,6 +615,24 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
+test("it says on the card of a change to a starter rule that the rule's note is nixie's", async () => {
+  const ctx = await setupTest();
+  const rules = await ctx.readRules();
+
+  await ctx.actAsAssistant('rules.change', {
+    kind: 'retire',
+    rule: rules.readID('deny-blocked'),
+    base: 1,
+  });
+
+  const fields = await ctx.readCardFields();
+
+  expect(fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+  });
+});
+
 test('it gives a task the rules it needs at once under your rule that names it, and opens no card', async () => {
   const ctx = await setupTest();
 
@@ -618,7 +655,10 @@ test('it gives a task the rules it needs at once under your rule that names it, 
     const bodies = await ctx.readRuleBodies();
 
     expect(bodies).toContainEqual(
-      expect.objectContaining({ ruling: 'allow', effects: ['notebook.forget'] }),
+      expect.objectContaining({
+        ruling: 'allow',
+        effects: ['notebook.forget', 'memory.recall'],
+      }),
     );
   });
 
@@ -650,6 +690,7 @@ test('it asks you once by itself for the rules that a task needs', async () => {
       changes: [expect.stringContaining('notebook.forget')],
       mayStillAsk: [],
       refused: [],
+      refusedPlaces: [],
       elsewhere: expect.stringContaining('a place outside nixie'),
     },
     questions: [expect.objectContaining({ operation: 'rules.grant', actorID: 'system/rules' })],
@@ -727,11 +768,39 @@ test('it lets the assistant create a task, write a skill and retire a note in a 
 test.each<RulingRow>([
   {
     operation: 'tasks.create',
+    effects: ['tasks.create'],
     changesData: true,
     undoable: false,
     kind: 'allow',
     text: 'the rule allow-tasks allows tasks.create (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
     credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.create',
+    effects: ['tasks.create', 'tasks.give-own-note'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'tasks.give-own-note always asks',
+    credits: [],
+  },
+  {
+    operation: 'tasks.change',
+    effects: ['tasks.change'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-tasks allows tasks.change (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
+    credits: ['allow-tasks'],
+  },
+  {
+    operation: 'tasks.change',
+    effects: ['tasks.change', 'tasks.give-own-note'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'tasks.give-own-note always asks',
+    credits: [],
   },
   {
     operation: 'tasks.message',
@@ -907,6 +976,90 @@ test.each<RulingRow>([
     undoable: false,
     kind: 'ask',
     text: 'no rule allows reminders.forget',
+    credits: [],
+  },
+  {
+    operation: 'google.mail-label',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.mail-label (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.mail-draft',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.mail-draft (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-create-event',
+    effects: ['google.calendar-create-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-create-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-change-event',
+    effects: ['google.calendar-change-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-change-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-cancel-event',
+    effects: ['google.calendar-cancel-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-cancel-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.drive-create',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.drive-create (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.drive-change',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.drive-change (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-create-event',
+    effects: ['google.calendar-invite'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.calendar-create-event',
+    credits: [],
+  },
+  {
+    operation: 'google.mail-send',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.mail-send',
+    credits: [],
+  },
+  {
+    operation: 'google.drive-trash',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.drive-trash',
     credits: [],
   },
 ])('it rules $operation $kind under the starter rules', async (row) => {
@@ -1282,4 +1435,104 @@ test('it lets the assistant read a site outside nixie with no question, and asks
   };
 
   expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
+});
+
+test('it lets the assistant run commands on its computer with no question, and asks before it acts on a site nobody named', async () => {
+  const ctx = await setupTest();
+
+  const testAct = async (effect: string, hosts: readonly string[]) => {
+    const tested = await ctx.testRuling({
+      operation: effect,
+      changesData: true,
+      undoable: false,
+      effects: [effect],
+      destinations: hosts.map((id) => ({ kind: 'host', id })),
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    command: await testAct('computer.run', []),
+    click: await testAct('computer.send', ['shop.example']),
+  }).toStrictEqual({ command: 'allow', click: 'ask' });
+});
+
+test.each([
+  { title: 'signs in', effects: ['vault.sign-in'], kind: 'allow' },
+  {
+    title: 'changes the password of an account that it made',
+    effects: ['vault.change-password'],
+    kind: 'allow',
+  },
+  {
+    title: 'changes the password of an account of yours',
+    effects: ['vault.change-password', 'vault.change-yours'],
+    kind: 'ask',
+  },
+  { title: 'signs up on a site nobody named', effects: ['vault.sign-up'], kind: 'ask' },
+  {
+    title: 'opens a locked password',
+    effects: ['vault.sign-in', 'vault.open-locked'],
+    kind: 'ask',
+  },
+])('it answers $kind when the assistant $title', async (row) => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: row.effects[0] ?? '',
+    changesData: true,
+    undoable: false,
+    effects: [...row.effects],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test('it lets the assistant keep a copy of a page that it looks at with no question', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.inspect',
+    changesData: true,
+    undoable: true,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
+});
+
+test('it asks before the assistant adds a site to an account, also under your rule that allows all of the vault', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'accounts', ruling: 'allow', effects: ['vault.*'] });
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.add-site',
+    changesData: true,
+    undoable: false,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'ask' } } });
+});
+
+test('it lets the assistant send a challenge to the solver with no question, and only to its own site', async () => {
+  const ctx = await setupTest();
+
+  const testSend = async (host: string) => {
+    const tested = await ctx.testRuling({
+      operation: 'computer.send',
+      changesData: true,
+      undoable: false,
+      effects: ['computer.send'],
+      destinations: [{ kind: 'host', id: host }],
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    solver: await testSend('api.capsolver.com'),
+    other: await testSend('other.capsolver.com'),
+  }).toStrictEqual({ solver: 'allow', other: 'ask' });
 });

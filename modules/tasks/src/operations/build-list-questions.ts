@@ -5,13 +5,11 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { pickEventWords } from '../state/pick-event-words.ts';
-import type { QuestionFamily, TasksScope } from '../types.ts';
-import { parseCreatedPayload } from '../work/state/parse-created-payload.ts';
-
-const FAMILIES = ['action', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
+import type { TasksScope } from '../types.ts';
+import { parseDefinitionWords } from '../work/state/parse-definition-words.ts';
 
 const DESCRIPTION = [
-  "Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, kind, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows.",
+  "Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, the tool it would run, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows.",
   'Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw.',
   'Only {{ owner.name }} approves or declines a proposal.',
 ].join(' ');
@@ -23,17 +21,17 @@ const listQuestionsInput = z.strictObject({
     .describe(
       'me for your own proposals, or tasks for those of the tasks you started. Leave it out for both.',
     ),
-  family: z
-    .enum(FAMILIES)
+  tool: z
+    .string()
     .exactOptional()
     .describe(
-      'Only proposals of one kind: action for a call that waits, such as a memory write; skill; rule_change for a mandate; mcp for an outside server or tool; or prompt. Leave it out for every kind.',
+      'Only proposals to run one tool, by its name, such as rules_change. Leave it out for every tool.',
     ),
 });
 
 const pendingQuestion = z.object({
   shortID: z.string(),
-  family: z.enum(FAMILIES),
+  tool: z.string().describe('the tool that runs once {{ owner.name }} approves'),
   task: z.string().nullable().describe('the proposing task; null for yours'),
   state: z.enum(['pending', 'deferred']),
   lapsesAt: z.string().nullable(),
@@ -53,8 +51,8 @@ export interface StartedTask {
 }
 
 export interface ListQuestionsOptions {
-  // The family of each operation's question that isn't a plain action.
-  readonly family: Readonly<Record<string, QuestionFamily>>;
+  // The name of the tool that runs an operation, or the operation itself when no tool does.
+  readonly toToolName: (operation: string) => string;
 
   // The tasks a thread started, the oldest first, each with the event that holds its name.
   readonly readStarted: (
@@ -87,8 +85,10 @@ export function buildListQuestions(
       );
 
       const proposals = listed
-        .map((entry) => buildPendingQuestion(entry, options.family, tx.nowMs))
-        .filter((proposal) => input.family === undefined || proposal.family === input.family);
+        .map((entry) =>
+          buildPendingQuestion(entry, options.toToolName(entry.question.operation), tx.nowMs),
+        )
+        .filter((proposal) => input.tool === undefined || proposal.tool === input.tool);
 
       return done({ proposals });
     },
@@ -145,7 +145,7 @@ async function readTaskQuestions(
 
     const opened = await tx.readPayload(one.eventID);
 
-    const task = pickEventWords(opened, parseCreatedPayload)?.name ?? one.taskID;
+    const task = pickEventWords(opened, parseDefinitionWords)?.name ?? one.taskID;
 
     for (const question of questions) {
       listed.push({ question, task });
@@ -157,23 +157,18 @@ async function readTaskQuestions(
 
 type PendingQuestion = z.infer<typeof pendingQuestion>;
 
-function buildPendingQuestion(
-  entry: ListedQuestion,
-  family: Readonly<Record<string, QuestionFamily>>,
-  nowMs: number,
-): PendingQuestion {
+function buildPendingQuestion(entry: ListedQuestion, tool: string, nowMs: number): PendingQuestion {
   const question = entry.question;
-  const questionFamily = family[question.operation] ?? 'action';
   const isDeferred = question.laterUntilMs !== null && question.laterUntilMs > nowMs;
 
   const sentence = match(question.description)
     .with({ kind: 'drawn' }, (drawn) => drawn.value.sentence)
-    .with({ kind: 'failed' }, () => `A ${questionFamily} proposal`)
+    .with({ kind: 'failed' }, () => `A proposal to run ${tool}`)
     .exhaustive();
 
   return {
     shortID: question.shortID,
-    family: questionFamily,
+    tool,
     task: entry.task,
     state: isDeferred ? 'deferred' : 'pending',
     lapsesAt: question.expiry === null ? null : new Date(question.expiry.atMs).toISOString(),

@@ -14,6 +14,9 @@ export interface ModelAPI {
 
   readonly addReplies: (...replies: readonly ScriptedReply[]) => void;
 
+  // While the model is down, each request is refused as overloaded, and takes no reply.
+  readonly setDown: (isDown: boolean) => void;
+
   // Answers from the model from now on, and forgets every request and every reply that waits.
   readonly reset: (model: ModelKind) => void;
 
@@ -35,7 +38,7 @@ interface ModelAPIOptions {
 export function startModelAPI(options: ModelAPIOptions): ModelAPI {
   const requests: ScriptedBody[] = [];
   const script: ScriptedReply[] = [];
-  const answering = { model: options.model };
+  const answering = { model: options.model, isDown: false };
 
   const answerScripted = async (request: Request, text: string, body: ScriptedBody) => {
     // A reply with a `when` answers only a request whose body it accepts, so two threads that ask at
@@ -78,6 +81,13 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
 
     requests.push(body);
 
+    if (answering.isDown) {
+      return Response.json(
+        { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+        { status: 529 },
+      );
+    }
+
     return answering.model === 'real' && options.realURL !== null
       ? sendToReal(request, text, options.realURL)
       : answerScripted(request, text, body);
@@ -100,8 +110,12 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
     addReplies: (...replies) => {
       script.push(...replies);
     },
+    setDown: (isDown) => {
+      answering.isDown = isDown;
+    },
     reset: (model) => {
       answering.model = model;
+      answering.isDown = false;
       requests.length = 0;
       script.length = 0;
     },

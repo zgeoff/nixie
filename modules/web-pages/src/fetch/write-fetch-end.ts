@@ -9,7 +9,7 @@ import { pickPageView } from './pick-page-view.ts';
 import type { FetchResult } from './pick-page-view.ts';
 import type { FetchDeps, FetchEnd } from './types.ts';
 
-// Keeps what came, unless the conversation started afresh while the page was out.
+// Keeps what came, unless the transcript that asked for it ended while the page was out.
 export async function writeFetchEnd(
   deps: Pick<FetchDeps, 'files' | 'readTranscript' | 'settings'>,
   tx: WriteTx<WebScope>,
@@ -22,8 +22,7 @@ export async function writeFetchEnd(
     if (transcript?.id !== intent.transcriptID) {
       return refuse({
         kind: 'failed',
-        reason:
-          'the conversation started afresh while the page was fetched, so fetch the page again by its URL',
+        reason: 'the session ended while the page was fetched, so fetch the page again by its URL',
       });
     }
   }

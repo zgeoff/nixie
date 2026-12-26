@@ -216,9 +216,6 @@ export type LoopRecord = RecordBase &
         // The names of the tools it loaded, which outlive their forms.
         readonly loads: readonly string[];
 
-        // The surface marked the tool use's words as the assistant's alone.
-        readonly isPrivate: boolean;
-
         // The tool use finished, but nixie could not see what its words came from.
         readonly isUntraced: boolean;
 
@@ -288,7 +285,10 @@ export type LoopRecord = RecordBase &
         readonly kind: 'news';
         readonly turnID: string;
         readonly version: string;
-        readonly persona: string;
+
+        // Null for a thread that names no persona, and on a record from before the persona had a
+        // fingerprint of its own.
+        readonly personaFingerprint: string | null;
 
         // When the newest outage told of ended, or null before any was.
         readonly outageToMs: number | null;

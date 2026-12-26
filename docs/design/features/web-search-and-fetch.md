@@ -13,7 +13,7 @@ Reading pages needs no key.
 ## The whole feature in code
 
 ```ts
-// The assistant, in the conversation or a task
+// The assistant, in the conversation, a task or a call
 await act('web.search', { query: 'spring tide times harbour', freshness: 'week' });
 // → { hits: [{ linkID: 'L1', title: 'Tide tables', url: 'https://tides.example/spring', … }] }
 await act('web.fetch', { linkID: 'L1' });
@@ -63,7 +63,8 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
   v1, no number ever comes back, in any transcript. `describe`, which words a card, isn't told which
   conversation asked, so the number alone has to name the URL. An old ID that a summary carries over
-  opens nothing. An ID still opens only in its own transcript.
+  opens nothing. An ID still opens only in its own transcript. A [call](calls.md) has no transcript,
+  so its own ID stands for one, here and in the rest of this page.
 - A page that bot protection answered says so, and is never served from the stored copies. When it
   answered with a 503, the fetch fails as for any 5xx, and the reason names the protection.
 - The assistant never sees what a search costs.
@@ -149,7 +150,7 @@ const web = createWebPages({
   reader, // adapters/page-reader, or null without sandboxes: each fetch then refuses and says why
   search: createKagiSearch(settings.search), // adapters/search-kagi
   wasTyped, // threads
-  readTranscript, // agent
+  readTranscript, // agent, and calls for a call
   scanText: secretsService.scanText,
   scrubText: secretsService.scrubText,
   paid, // from spending
@@ -157,14 +158,15 @@ const web = createWebPages({
 });
 
 // capabilities
-'web.fetch': threads, // the conversation and tasks
-'web.search': threads,
+'web.fetch': [...threads, 'calls'], // the conversation, tasks and calls
+'web.search': [...threads, 'calls'],
 'web.connection': ['you'],
 'web.connect': ['you'],
 'web.disconnect': ['you'],
 
 // STARTS_LOADED gains web.fetch and web.search
-// agent.onTranscriptOpened calls web.endTranscript with the transcript that ended
+// agent.onTranscriptOpened calls web.endTranscript with the transcript that ended, and
+// calls.onCallEnd with the call
 // the code feature takes pages: { subjectType: 'web.page', read: web.readPageText }
 ```
 
@@ -275,8 +277,10 @@ type FetchRefusal =
 - **Stored copy:** `apply` answers from a page fetched in the last 5 minutes, by its first or final
   URL, without a send, even while its host is paused. Only a 2xx page counts.
 - **Secrets:** `check` scans with `scanText(url, { shapes: true, isAddress: true })`, unless
-  `wasTyped` says that you typed the URL. The refusal names the rule and never the URL. `scrubText`
-  cuts known secrets from the text, the URL and the links before nixie splits the page into parts.
+  `wasTyped` says that you typed the URL. The scan reads a user name and a password too, also those
+  of a link, though nixie never sends them. `apply` scans again, because you can save a key while a
+  card waits. The refusal names the rule and never the URL. `scrubText` cuts known secrets from the
+  text, the URL and the links before nixie splits the page into parts.
 - **https first:** the network throws `PlaceRefusedError` when no connection opened, and only then
   does the attempt try http.
 - **Size:** the attempt reads a body as a stream, stops at the limit and sets `isTruncated`. It
@@ -319,8 +323,9 @@ interface SearchProvider {
   price. `content` is `[]`, so a rule can read the query. The charge names its own event in
   `recordsUse`, so a call that changes nothing may write it.
 - **Refusals:** `check` refuses with no key. `record` refuses with `started-afresh` when the thread
-  opened a new transcript during the search. The others are the provider's `rate-limited`,
-  `refused`, `failed` and `no-answer`. The provider's own words are marked as outside text.
+  opened a new transcript, or the call ended, during the search. The others are the provider's
+  `rate-limited`, `refused`, `failed` and `no-answer`. The provider's own words are marked as
+  outside text.
 - **Charge:** `apply` charges the search once under the action's ID, and `record` settles. The
   charge stays when nixie can't tell whether the provider billed.
 - **Send:** the search ends after 15 seconds, and `waitMs` is 20, so the end reaches the assistant.
@@ -376,6 +381,10 @@ gets it. The [code feature](scripts.md) passes the text to a program.
   results readable. The intent carries the cause and the transcript, and `record` reads the
   transcript again. When it differs, nixie stores nothing, and says to fetch the page again by its
   URL.
+- **A call ends.** The same happens to the call's pages and links, in the commit that ends it. A
+  search or a fetch that you approve later works with the conversation's transcript, because the
+  conversation gets the answer. So a fetch by the call's link ID or page ID is refused then, and one
+  by URL works.
 - **You forget a message while a fetch is out.** The new transcript opens before the next request. A
   page that arrives earlier is stored, and goes when that transcript opens.
 - **A transcript passes 20 MiB of pages.** `record` calls `tx.dropWords` on the oldest, and never on

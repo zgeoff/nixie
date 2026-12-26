@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { collectShownItems } from './collect-shown-items.ts';
 import { formatToolsLine } from './format-tools-line.ts';
 import { ToolItem } from './tool-item.tsx';
@@ -53,7 +54,11 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
               aria-label={part.view.formatCount(part.items.length)}
               key={part.view.namespace}
             >
-              <part.view.View items={part.items} />
+              <part.view.View
+                items={part.items}
+                threadID={CONVERSATION_THREAD_ID}
+                untilMs={entry.totals?.endedAtMs ?? null}
+              />
             </section>
           ))}
         </div>

@@ -234,6 +234,26 @@ test('it takes your own placing of a page as your answer, and asks nobody for a 
   ]);
 });
 
+test('it leaves the failure of a source out of the errors of a revision published since', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answers.set('https://tides.example', 'unresolved');
+
+  const shown = await ctx.showSources({ url: 'https://tides.example/a' });
+
+  await ctx.runFetches();
+
+  const widgetID = shown.widgetID;
+  const put = { path: 'index.html', text: '<p>Ebb</p>' };
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes: [{ put }] });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+
+  const read = await ctx.conversation.run('screens.read-widget', { instanceID: shown.instanceID });
+
+  expect(read).toMatchObject({ errors: [] });
+});
+
 test('it tries a source that failed again after its own minutes, and names its site and the failure', async () => {
   const ctx = await setupTest();
 
@@ -319,4 +339,23 @@ test('it sends a large body in parts that add up to it', async () => {
   const read = await shown.readData(url);
 
   expect([read.body === body, read.end]).toMatchObject([true, { kind: 'whole' }]);
+});
+
+test('it stops fetching from a site that is no longer one on the internet', async () => {
+  const ctx = await setupTest();
+
+  const url = 'https://tides.example/a';
+
+  const shown = await ctx.showSources({ url });
+
+  ctx.privateSites.add('https://tides.example');
+
+  await ctx.runFetches();
+
+  const read = await shown.readData(url);
+
+  expect([read.end, ctx.outside.requests]).toStrictEqual([
+    { kind: 'refused', code: 'REFUSED' },
+    [],
+  ]);
 });

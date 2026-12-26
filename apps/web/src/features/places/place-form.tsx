@@ -2,7 +2,7 @@ import type { OutputOf } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
+import { css, cx } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
@@ -50,6 +50,8 @@ const field = css({
   },
 });
 
+// wide enough to show how to write each kind of place
+const wide = css({ flexBasis: 'full' });
 const levels = css({ display: 'flex', gap: '3', minHeight: '9' });
 
 // Adds a place to know or to block.
@@ -89,7 +91,7 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
         }
       }}
     >
-      <label className={field}>
+      <label className={cx(field, wide)}>
         Site, email address or phone number
         <input
           autoCapitalize="none"
@@ -97,7 +99,7 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
           onChange={(event) => {
             setPlace(event.target.value);
           }}
-          placeholder="shop.example"
+          placeholder="example.org, *.example.org, @example.org or sam@example.org"
           spellCheck={false}
           value={place}
         />

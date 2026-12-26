@@ -60,7 +60,8 @@ Everything else stays as in v1. These are easy to overlook:
 - A call keeps playing when the browser locks by itself.
 - A message keeps the name that its browser had when you sent it.
 - Two browsers with the same name also show the start of their session ID, which `nixie sessions`
-  prints whole. v1 shows a short ID, and in v2 a feature never sees one.
+  prints whole. v1 shows a short ID, which a v2 feature
+  [doesn't handle](../../decisions/0074-short-ids-are-global.md).
 
 ## The detail a builder needs
 
@@ -204,8 +205,8 @@ when it was added and when it was last used. Removed ones stay in the list, with
 - With the vault on, a passkey with something in `neededFor` has no "Remove", and says what needs
   it. The host is refused too.
 - "Remove" on a passkey that is synced says that this doesn't delete it from your password manager.
-- The Locked secrets page, which is in the menu, says which passkeys open your locked secrets. This
-  list doesn't repeat it.
+- The [Vault page](vault.md#what-you-see) says which passkeys open your locked entries. This list
+  doesn't repeat it.
 
 **Automatic lock.** The Passkeys page takes a number of minutes, or off, for the browser you are
 using. It shows while you have a passkey, and while a time is set, because a browser still locks

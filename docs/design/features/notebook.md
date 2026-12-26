@@ -6,9 +6,9 @@ The assistant keeps a notebook of its own, for thinking that is too long for mem
 reference pages and checklists. It writes and links notes without asking, and finds them again by
 words or by meaning. Notes never come up by themselves.
 
-You can read the notebook and forget any note in it. When the assistant marks a note private, you
-see nothing of it until you turn on "Show private", and its text stays folded until you press
-"Open".
+You can read the notebook and forget any note in it. When the assistant marks a note private, the
+notebook shows nothing of it until you turn on "Show private", and its text stays folded until you
+press "Open".
 
 ## The whole feature in code
 
@@ -104,6 +104,8 @@ const notes = notebook({
   threadID: CONVERSATION_THREAD_ID, // NEW: who hears that you forgot a note
   ownerName, // NEW: your name, for that line
   describeRecord, // NEW: the app's words for another feature's record. Memory takes the same port
+  readIsRetired, // NEW: whether a memory is retired, for the walk
+  readShortID, // NEW: the ID the assistant reads for a record, forgotten ones too, for an unlink
   readThreadModel: running.readThreadModel, // the model that wrote a version, for the history
   readZone, // NEW: your time zone, for a note that retires on a date
   // NEW: what a link may point at beside a note, by the type of its subject. Only a memory can be
@@ -156,13 +158,13 @@ field.
 | Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `notebook.write`              | `title`, `body` or `checklist`, `tags`, `isPrivate`, `retireAt` or `retireOn` | `noteID`, `shortID`, `version`                                                                     | `too-long`, `full`                                                                                                              |
-| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`, `isPrivate`                                                                             | `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
-| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, `isPrivate`, and `added`, the numbers of the new items                                  | `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
+| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`                                                                                          | `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
+| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, and `added`, the numbers of the new items                                               | `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
 | `notebook.read`               | `noteID`, `version`, `part` or `find`, `includeChecked`                       | the note, one part of its text, and its links                                                      | `no-version`, `no-match`, `no-part`                                                                                             |
 | `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length, and `isPrivate`                   |                                                                                                                                 |
 | `notebook.list`               | `tags`, `order`, `include`, `after`                                           | 20 a page, by last edit. `order` is `newest` or `oldest`                                           |                                                                                                                                 |
 | `notebook.find`               | `query`, `by`, `tags`, `include`, `after`                                     | 20 a page, best first, each with its score and the passage that matched, and how it was searched   |                                                                                                                                 |
-| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`, and `isPrivate`                                               | `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
+| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`                                                                | `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
 | `notebook.unlink`             | `fromNoteID`, `item`, `to`, `type`                                            | `unlinked` or `unchanged`                                                                          |                                                                                                                                 |
 | `notebook.walk`               | `noteID`, `hops` from 1 to 3, `types`                                         | up to 200 records and the links between them, and whether it stopped short                         |                                                                                                                                 |
 | `notebook.list-broken-links`  | nothing                                                                       | the first 50 links whose target is forgotten, the oldest edited note first, and how many there are |                                                                                                                                 |
@@ -194,8 +196,9 @@ note as it was, which makes no version.
 - **`after`** is the `next` that the page before gave, or left out for the first page.
 - **`include`** is `current` or `all`. Retired notes come only with `all`.
 - **`notebook.walk`** follows links both ways and never gives the text of a note. It describes a
-  record only when the caller may read that record, and otherwise gives its type and ID. It lists
-  each forgotten record apart, and goes no further from it.
+  record, and says that a memory is retired, only when the caller may read that record. Otherwise it
+  gives the type and ID, with `isRetired: false`. It lists each forgotten record apart, and goes no
+  further from it.
 - **`notebook.forget`** checks `version` only when it is given. The page always sends the one you
   saw.
 
@@ -273,7 +276,9 @@ if ((await tx.readSubjectState(to)) !== 'present') return refuse({ kind: 'no-tar
   `disputes` point at a note or a memory. `cites` and `related` take each type in `linksTo` too.
 - nixie checks for a loop when the assistant asks, and again when you say yes. A link that another
   one made impossible while its card waited is refused then.
-- Unlinking works on a target that is forgotten, so the assistant can clear a broken link.
+- Unlinking works on a target that is forgotten, so the assistant can clear a broken link. A short
+  ID finds nothing once its record is forgotten, so `notebook.unlink` takes `to` as the ID that the
+  assistant read, and compares it with the ID of each target the note links to.
 
 ### Impact and cards
 
@@ -285,12 +290,11 @@ You see a card for a change only when a rule of yours makes it ask.
 
 - A card for a text edit shows each passage beside its replacement, and what is added at the end.
 - A card for a new note shows its title, its text and its tags. You can edit all three.
-- When a note is private, each of those lines has `isPrivate: true`, and the sentence says only
-  "Write a private note". You can open the lines through `kernel.result`, or answer without opening
-  them.
-- A card for a link shows both titles, and the title of a private note is a private line.
+- A card for a private note shows the same lines, and its sentence says that the note is private,
+  such as "Write a private note".
+- A card for a link shows both titles.
 - A card for a forget shows the title, the version, how many versions and links go, and how many
-  links from other notes stay and read as gone. The title of a private note is a private line.
+  links from other notes stay and read as gone.
 
 ## Private notes
 
@@ -308,21 +312,19 @@ await you.act('notebook.open-private', { noteID });
 // => { kind: 'opened', body, openItems, previousBody, openedBeforeAtMs }
 ```
 
+- The flag hides a note on the notebook's pages alone. Your cards, activity and a tool's details
+  show its words, and the flag's description tells the assistant that you can still see them in
+  activity and in a tool's details.
 - Turning on "Show private" records nothing. Opening records `notebook.private-opened`, through
   `recordsUse`, so it stays a read.
 - `body` and `previousBody` are whole texts. For a checklist, `openItems` is its text without the
   checked items, so "Show checked" on the page opens nothing a second time. For a text it is null.
-- The assistant sees `privateOpenedAtMs` when it reads the note. It is the later of that record and
-  `tx.readPrivateOpenedAtMs(note)`, which knows of private lines that you opened on a card.
+- The assistant sees `privateOpenedAtMs` when it reads the note. Only "Open" on the note's page sets
+  it.
 - `notebook.find` finds a private note for you by its words, but shows no passage of it.
 - When the assistant reads any note, `notebook.read` records `notebook.note-read` in the same way.
   The answer's `readAtMs` is the time before this one, or null the first time.
 - A repeat of the same "Open" request, after a lost connection, moves the mark once.
-- An edit, a link and a list of versions say in `isPrivate` whether they touched a private note,
-  because the activity page folds the words of an action by its output. A walk that met a forgotten
-  note is folded too, because the reason of a link to it may be about a private note.
-- An output that holds a private note is private, through `isPrivate(input, output)`, so the
-  activity page folds it too.
 
 ## Events and tables
 
@@ -435,8 +437,7 @@ type DescribeRecord = WiredReadPort<
   note, a memory or a moment opens from its title, and a message shows who wrote it, when, and its
   first words. The notes that link here come below. A link to a forgotten record reads "Gone" and
   says what kind of record it was. Nothing left says whether a forgotten note was private, so the
-  reason of a link to one shows only with "Show private" on. "Check" does the same, and the activity
-  page folds each result that held such a reason.
+  reason of a link to one shows only with "Show private" on. "Check" does the same.
 - **The history** gives the time, the writer, the model and the length of each version, and each one
   opens at an address of its own.
 - **A private note** shows its title, tags, links and counts, with "Open" where the text goes. The

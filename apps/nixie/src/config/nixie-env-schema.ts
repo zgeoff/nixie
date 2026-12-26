@@ -1,3 +1,4 @@
+import { WATCHED_EVENTS } from '@heynixie/coding';
 import { LOG_LEVELS } from '@heynixie/logger';
 import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
@@ -6,10 +7,16 @@ import { parseIPNetwork } from '../start/parse-ip-network.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
+import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseHomeModels } from './parse-home-models.ts';
+import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
+import { parseToolOverrides } from './parse-tool-overrides.ts';
+import { parseWakes } from './parse-wakes.ts';
 
+// The most minutes that a safe integer of milliseconds holds.
+const MAX_MINUTES = Math.floor(Number.MAX_SAFE_INTEGER / 60_000);
 const text = z.string().optional();
 
 const zone = buildSetting('must be an IANA time zone, such as Australia/Sydney', (value) =>
@@ -36,6 +43,11 @@ const origin = buildSetting(
   parseOrigin,
 );
 
+const httpsOrigin = buildSetting(
+  'must be an https address with no path, such as https://api.twilio.com',
+  parseHTTPSOrigin,
+);
+
 const contextWindow = buildSetting(
   "must be the model's context window in tokens, such as 200000",
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
@@ -51,15 +63,44 @@ const noteChars = buildSetting(
 );
 
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
-  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+  parseWholeNumber(value, 1, MAX_MINUTES),
 );
 
 const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const characters = buildSetting('must be a whole number of characters, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// Its message says which part of the mapping is wrong.
+const toolOverrides = z
+  .string()
+  .transform((value, ctx) => {
+    const parsed = parseToolOverrides(value);
+
+    if (parsed.kind === 'invalid') {
+      ctx.issues.push({ code: 'custom', input: value, message: parsed.message });
+
+      return z.NEVER;
+    }
+
+    return parsed.overrides;
+  })
+  .optional();
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
+);
+
+const milliseconds = buildSetting('must be a whole number of milliseconds above 0', (value) =>
+  parseWholeNumber(value, 1, 600_000),
+);
+
+const wakes = buildSetting(
+  `must hold any of ${WATCHED_EVENTS.join(', ')}, split on commas or spaces, or be none`,
+  parseWakes,
 );
 
 const share = buildSetting('must be a share above 0 and up to 1, such as 0.8', (value) =>
@@ -78,7 +119,7 @@ const count = buildSetting('must be a whole number above 0', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
-const days = buildSetting('must be a number of days, or 0', (value) =>
+const warnDays = buildSetting('must be a number of days, or 0', (value) =>
   parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
 );
 
@@ -119,6 +160,18 @@ const ranges = buildSetting(
 );
 
 const network = buildSetting('must be one network, such as 192.168.1.20/32', parseIPNetwork);
+
+const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
+  isLocale(value) ? value : null,
+);
+
+const pageCount = buildSetting('must be a whole number from 1, such as 50', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
+  value === 'capsolver' ? value : null,
+);
 
 const localOrigins = buildSetting(
   'must hold origins, such as http://localhost:11434, split on commas or spaces',
@@ -163,6 +216,12 @@ const searchURL = buildSetting(
   (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
 );
 
+// The token of the mailbox goes with each request, so no other origin may take one.
+const mailSessionURL = buildSetting(
+  'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  (value) => (URL.parse(value)?.origin === 'https://api.fastmail.com' ? value : null),
+);
+
 const registry = buildSetting(
   'must be the https address of an npm registry, such as https://registry.npmjs.org',
   parseRegistry,
@@ -178,7 +237,7 @@ const ratesURL = buildSetting(
   (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
-const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const upToThousand = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
@@ -206,6 +265,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_TASKS_RUNNERS: upToThousand,
   NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
@@ -234,7 +294,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_WITHIN: network,
   NIXIE_MODEL_SEES_PICTURES: yesOrNo,
   NIXIE_HOME_MODELS: homeModels,
-  NIXIE_KEY_WARN_DAYS: days,
+  NIXIE_KEY_WARN_DAYS: warnDays,
   NIXIE_COMPACTION_THRESHOLD: share,
   NIXIE_COMPACTION_HEADS_UP: share,
   NIXIE_COMPACTION_SUMMARY_TOKENS: summaryTokens,
@@ -245,10 +305,20 @@ export const nixieEnvSchema = z.object({
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
+  NIXIE_COMPUTER_IMAGE: text,
+  NIXIE_COMPUTER_LOCALE: locale,
+  NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: minutes,
+  NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: minutes,
+  NIXIE_CAPTCHA_SOLVER: captchaSolver,
+  NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
+  NIXIE_VAULT_PENDING_NOTICE_AFTER: duration,
+  NIXIE_VAULT_DUMPS_KEPT: pageCount,
   NIXIE_RENDER_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_TEXTS_POLL_INTERVAL: duration,
+  NIXIE_TEXTS_PROVIDER_URL: httpsOrigin,
   NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
   NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
   NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
@@ -269,10 +339,15 @@ export const nixieEnvSchema = z.object({
   NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
   NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
   NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
-  NIXIE_SEARCH_DAILY_CALL_CAP: count,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
-  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
+  NIXIE_MAIL_HOST_POLL_INTERVAL: duration,
+  NIXIE_MAIL_SESSION_URL: mailSessionURL,
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
+  NIXIE_GOOGLE_BREAK_NOTICE: duration,
+  NIXIE_WAKE_RULES_WINDOW: duration,
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
+  NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,
@@ -284,6 +359,12 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_MCP_LISTING_TIMEOUT_SECONDS: seconds,
+  NIXIE_MCP_RESULT_TEXT_CHARS: characters,
+  NIXIE_MCP_TOOL_OVERRIDES: toolOverrides,
+  NIXIE_CODING_TOOL_WAIT_MS: milliseconds,
+  NIXIE_CODING_WAKE_STARTED: wakes,
+  NIXIE_CODING_WAKE_JOINED: wakes,
   NIXIE_NOTICE_PRESENCE_SECONDS: seconds,
   NIXIE_NOTICE_BATCH_SECONDS: seconds,
   NIXIE_SCREENS_PACKAGE_REGISTRY: registry,

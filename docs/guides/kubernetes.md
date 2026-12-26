@@ -26,8 +26,15 @@ follow [Run nixie with Compose](compose.md).
    Copy all three somewhere safe, apart from the cluster and from your backups. Without them, nobody
    can open a backup.
 
-3. Call the component. Take the image, with its digest, from the release notes. Choose the storage
-   as [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says:
+3. Set up a [sandbox host](sandbox-host.md), and save its token. Pulumi asks for the token's text:
+
+   ```bash
+   pulumi config set --secret sandboxToken
+   ```
+
+4. Call the component. Set `impd_url` to the address of your sandbox host. Take the image, with its
+   digest, from the release notes. Choose the storage as
+   [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says:
 
    ```ts
    import { createNixie } from '@heynixie/pulumi-k8s';
@@ -60,15 +67,18 @@ follow [Run nixie with Compose](compose.md).
    `config.schema.json`. When a key holds the path of a secret file, put it in `secretFiles`
    instead, with the text of the file.
 
-4. Point your ingress at `nixie.service`, port 8080. Turn on WebSocket upgrades, and HTTP/2 to the
+5. Point your ingress at `nixie.service`, port 8080. Turn on WebSocket upgrades, and HTTP/2 to the
    browser.
-5. Run `pulumi up`, then print the code that signs your browser in:
+6. Run `pulumi up`, then print the code that signs your browser in:
 
    ```bash
    kubectl --namespace nixie exec nixie-0 --container nixie -- nixie enrol-code
    ```
 
    Expect: a code. Open the origin in your browser, and type it.
+
+7. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+   the [other features](connect-services.md) need.
 
 When `nixie-install` fails, read `kubectl --namespace nixie logs job/nixie-install` and fix the
 cause. The component never changes that job once it exists, so delete it with `kubectl`, then run
@@ -96,17 +106,25 @@ nixie copies the store before it upgrades it. When you go back to that copy, you
 wrote since the upgrade.
 
 1. Find the copy's folder. When the log prints a `nixie restore` command, take the folder after its
-   `--from`. Otherwise list the folders, and take the `nixie.db.schema-` folder that ends in the
-   highest number:
+   `--from`. Otherwise list the copies by date, newest first:
 
    ```bash
-   kubectl --namespace nixie exec nixie-0 --container nixie -- ls /data
+   kubectl --namespace nixie exec nixie-0 --container nixie -- \
+     sh -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
    ```
 
-2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
-   `<nixie_image>`, `/data/<copy_folder>` after `--from`, and no `fetch` container.
+   Take the folder on the first line, such as `/data/nixie.db.schema-104-2`, whatever its number. A
+   second copy at one version gets a number of its own at the end, so `nixie.db.schema-104-2` is
+   newer than `nixie.db.schema-104`. Of two copies at one version with the same date, take the
+   higher number. After a restore of older data, the newest copy can have a lower version than the
+   others. When there is no copy, or the first line is older than your upgrade, the upgrade changed
+   nothing in the store. In that case, put the old component version and `image` back, run
+   `pulumi up --refresh`, and skip the steps below.
 
-   Expect: a last line that starts with `restored /data/nixie.db from /data/<copy_folder>`.
+2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
+   `<nixie_image>`, that folder as `<copy_folder>` after `--from`, and no `fetch` container.
+
+   Expect: a last line that starts with `restored /data/nixie.db from <copy_folder>`.
 
 3. In your program, put back the old component version, the old `image`, and each setting that you
    changed for the new release.
@@ -115,16 +133,21 @@ wrote since the upgrade.
 
    ```bash
    kubectl --namespace nixie delete job nixie-restore
-   PULUMI_K8S_ENABLE_PATCH_FORCE=true pulumi up --refresh
-   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   pulumi up --refresh
    ```
-
-   Set the variable so that Pulumi can set the replicas back to 1 along with the old image. Without
-   it, Pulumi refuses with a conflict, because `kubectl scale` set them last.
 
    Expect: the StatefulSet updated, and `nixie-0` ready on the old image.
 
-5. When the restore's last line said `nixie starts held`, do step 7 of the restore. When it said
+   Pulumi may refuse with a field conflict, because `kubectl scale` set the replicas last. Then run
+   `PULUMI_K8S_ENABLE_PATCH_FORCE=true pulumi up --refresh`, which lets Pulumi set them back to 1.
+
+5. Start the backup job again:
+
+   ```bash
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   ```
+
+6. When the restore's last line said `nixie starts held`, do step 7 of the restore. When it said
    `with no new hold`, nixie runs its work again, unless you had paused it.
 
 ## Restore a backup
@@ -259,7 +282,7 @@ the empty store.
    you can
    [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
    until you resume. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
-   step 5 of [Install](#install) runs `nixie enrol-code`.
+   step 6 of [Install](#install) runs `nixie enrol-code`.
 
 ## Remove it
 

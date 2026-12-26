@@ -148,7 +148,8 @@ const remembering = memory({
   // Whether a message of yours began the asking turn, with nobody else's beside it, as below
   probeOwnTurn: (wired, action) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
-  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
+  // built: whether a thread may write a `self` fact. The conversation always may
+  readOwnNotesGrant: tasked.readOwnNotesGrant,
 });
 
 const remember = makeMemoryContext({
@@ -351,7 +352,8 @@ interface Recall {
 - `memory.edit` leaves merged facts active. The assistant retires them after it.
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
-  from the fact. A rule can then allow edits, and still ask about those of the assistant itself.
+  from the fact. A rule can then allow edits, and still ask about those of the assistant itself. The
+  undo of an edit reports the subject that the fact goes back to as well.
 - `sourceIDs` counts as content, like the text, so no rule pins it, because a rule can't pin a list.
 - A write names each source in its `uses`. So "allow from now on" on a card covers later facts from
   the same sources alone, and the card shows those sources beside the offer. To allow more, such as
@@ -580,7 +582,8 @@ this week, and the topics with their counts. The topics come from `memory.recall
 ## How it's built
 
 Built today: the first ten operations, the pinned block with its changes, triggers, the lapse
-worker, search by words and meaning, undo, and a page that only searches.
+worker, search by words and meaning, undo, the refusal of a task's write to a `self` fact through
+`readOwnNotesGrant`, and a page that only searches.
 
 1. Change what is built: the pin that ran out, the restore, the unpin, the limits, the required
    fields, the spelling of topics, and the refusals.
@@ -591,10 +594,7 @@ worker, search by words and meaning, undo, and a page that only searches.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
 6. Add the settings, and the commands on the host.
-7. Refuse a task's write to a `self` fact in the first change that lands, before tasks gives
-   `readOwnNotesGrant`.
-8. Wire the notes, the moments and `readOwnNotesGrant` once the notebook, moments and tasks give
-   their ports.
+7. Wire the notes and the moments once the notebook and moments give their ports.
 
 These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:
 

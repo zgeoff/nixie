@@ -7,7 +7,6 @@ import type {
   Question,
   UnknownSendChoice,
 } from '../../types.ts';
-import { buildShownDescription } from './build-shown-description.ts';
 
 // What answering it moves: the held action, a send's attempt, or a send whose outcome is unknown.
 export type QuestionTarget = 'action' | 'attempt' | 'unknown-send';
@@ -164,7 +163,7 @@ function pickDescriptionStep(
 
   return current.version === answer.seenDescriptionVersion
     ? null
-    : { kind: 'stale', current: buildShownDescription(current.value) };
+    : { kind: 'stale', current: current.value };
 }
 
 // Why the action can't be described now, or null when it can.

@@ -94,6 +94,7 @@ export function buildSuggestRule(
             value: renderCovered(input.approvals, zone),
           },
         ],
+        approveLabel: 'Allow this rule',
       };
     },
     apply: async (tx, input) => {
@@ -103,7 +104,11 @@ export function buildSuggestRule(
         return refuse({ code: 'ended' });
       }
 
-      const written = await deps.writeRule(tx, input.body);
+      // A suggestion comes without a note, so one that your edit of the card brought in is yours.
+      const isYourNote = tx.action.edits.length > 0 && input.body.note !== made.body.note;
+      const noteBy = isYourNote ? 'you' : undefined;
+
+      const written = await deps.writeRule(tx, input.body, noteBy);
 
       await writeSuggestionEnd(tx, {
         suggestionID: input.suggestionID,

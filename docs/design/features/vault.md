@@ -89,6 +89,7 @@ const kit = defineFeature<VaultTables>()({
     entry: { shortIDPrefix: 'acc', forget: 'never' }, // vault.forget takes the tap, the password and the sign-in
     group: { shortIDPrefix: 'grp', forget: 'never' }, // vault.remove-group refuses one that holds entries
     lock: { shortIDPrefix: 'lck', forget: 'never' }, // the key pair, its copies and the key of each lock
+    page: { shortIDPrefix: 'svp', forget: 'plain' }, // the kept page of a failed fill
   },
   migrations: VAULT_MIGRATIONS, // the locks' first, which is built
   uses: {
@@ -106,8 +107,9 @@ export interface VaultOptions extends LockOptions {
 
   // The browser. The computer feature has each of these, and the vault never imports it.
   readonly browser: {
+    readonly viewType: string; // the subject type of a view, so its short ID works in viewID
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
-    readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
+    readonly fillPage: (request: FillRequest, view: BrowserView) => Promise<FillReport>; // secrets checks it, the browser types
     readonly readLanding: (
       view: BrowserView,
       asked: { paymentOrigins: readonly string[]; signal: AbortSignal }, // [] for a password
@@ -120,6 +122,7 @@ export interface VaultOptions extends LockOptions {
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
   readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
+  readonly ownerName: string; // what the assistant calls you, for its messages
   // From the settings file, with v1's defaults
   readonly pendingNoticeAfterMs: number; // vault_pending_notice_after, 7 days
   readonly failedPagesKept: number; // vault_dumps_kept, 50
@@ -134,8 +137,9 @@ The distribution joins it to its neighbours and holds every choice about consent
 const vault = createVault({
   // …the clock and the four ports of the locks, which are wired
   browser: {
+    viewType: 'computer.view',
     readView: computer.readView,
-    fill: (request, view) =>
+    fillPage: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
     readPageCopy: computer.readPageCopy,
@@ -144,6 +148,7 @@ const vault = createVault({
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
   takesCards: true,
+  ownerName: settings.ownerName,
   pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs,
   failedPagesKept: settings.vaultDumpsKept,
 });
@@ -191,11 +196,12 @@ tapLevels: {
 view.tab; // names the tab for a fill
 view.origin; // 'https://tide.example'
 view.desktop; // the subject of the desktop, for uses and the lane
-view.fields; // [{ control: 'E4', role: 'username', origin, depth: 0, skipped: null }, …]
+view.fields; // [{ control: 'E4', role: 'username', origin, depth: 0, form: 0, skipped: null }, …]
 ```
 
 nixie picks the fields, never the assistant. A role is `username`, `password`, `current-password` or
-`new-password`, and `skipped` says why a field takes none, such as "hidden".
+`new-password`, and `skipped` says why a field takes none, such as "hidden". A fill types only into
+the form that `submit` belongs to, and into frames of the page.
 
 ### The operations of the assistant
 
@@ -206,7 +212,7 @@ computer makes the fill wait.
 | Operation         | Input                                                                 | Effects                                                                   | It is refused when                                                                                          |
 | ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `list`            | `groupID?`                                                            | reads                                                                     | the group doesn't exist                                                                                     |
-| `inspect`         | `viewID`, `kind: 'password' or 'card'`, `savePage?`                   | reads                                                                     | the view is gone                                                                                            |
+| `inspect`         | `viewID`, `kind: 'password' or 'card'`, `savePage?`                   | reads, and changes data when it keeps a copy                              | the view is gone                                                                                            |
 | `sign-in`         | `viewID`, `entryID`, `submit`                                         | `vault.sign-in`                                                           | `unknown-entry`, `wrong-kind`, `wrong-site`, `no-field`, `posts-elsewhere`, `page-changed`, `entry-changed` |
 | `sign-up`         | `viewID`, `submit`, `label`, `username`, `passwordRules?`, `groupID?` | `vault.sign-up`                                                           | `unknown-group`, `bad-rules`, `no-field`, `posts-elsewhere`, `page-changed`                                 |
 | `change-password` | `viewID`, `entryID`, `submit`, `passwordRules?`                       | `vault.change-password`, and `vault.change-yours` for an account of yours | as `sign-in`, and `bad-rules`                                                                               |
@@ -242,7 +248,7 @@ send: {
   attempt: async (intent, context) => {
     const ready = await readReadyFill(intent, context); // the entry and the view, as approved
 
-    const report = await browser.fill(
+    const report = await browser.fillPage(
       {
         attempt: context, // names the action, and so the tap of a locked entry
         tab: ready.view.tab,
@@ -291,7 +297,7 @@ send: {
 
 | Operation                                               | Input                                                                                                     | What to know                                                                                                                                           |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included, and whether a backup is due after a change to a lock                                               |
+| `read-entries`                                          | none                                                                                                      | Every entry and group for the page, cards included                                                                                                     |
 | `add`                                                   | a password with 1 to 20 https sites, a username or none, and a value of up to 1,024 characters. Or a card | The value fields are secret input. `groupID` left out means the default group. No tap                                                                  |
 | `edit`                                                  | `entryID`, `groupID?`, `password?`                                                                        | A new password takes no tap, and has the effect `end-locked` when the entry is locked. A move that widens has `widen-group`. A card takes only a group |
 | `forget`                                                | `entryID`                                                                                                 | Adds `end-locked` for a locked entry                                                                                                                   |
@@ -339,12 +345,13 @@ apply: async (tx, { entryID }) => {
 
 ### Events and tables
 
-| Event                                                           | Clear                                             | Sealed                        |
-| --------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
-| `vault.entry-added`, on the entry                               | the kind, the group, whose it is, whether pending | the label, username and sites |
-| `vault.entry-changed`, on the entry                             | the group, whether pending                        | the sites                     |
-| `vault.entry-overdue`, on the entry                             | nothing                                           | nothing                       |
-| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                         | the name                      |
+| Event                                                           | Clear                                                             | Sealed                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
+| `vault.entry-added`, on the entry                               | the kind, the group, whose it is, whether pending                 | the label, username and sites |
+| `vault.entry-changed`, on the entry                             | the group, whether pending, its version, the names of its secrets | the sites                     |
+| `vault.entry-overdue`, on the entry                             | nothing                                                           | nothing                       |
+| `vault.group-added`, `vault.group-removed`, `vault.default-set` | the group                                                         | the name                      |
+| `vault.page-kept`, on the page of a failed fill                 | its file                                                          | the list of fields            |
 
 The locks have [events of their own](vault-locks.md#what-is-stored). The new tables are
 `vault_entries`, `vault_entry_sites`, `vault_groups` and `vault_failed_fills`. An entry's row holds
@@ -380,7 +387,7 @@ its secret refs and its version. No table and no event holds a value.
 | a crash after the first key | It ends as failed, and says that the site may have taken it. A sign-up stays pending, and a password change keeps the old one |
 | a restart while it waits    | The computer slept, which closed the page. The fill is refused with `page-changed`, and the assistant opens the page again    |
 | a silent browser            | The time limit ends it, as a crash after the first key does                                                                   |
-| the same request twice      | The second waits its turn, and finds that the page changed                                                                    |
+| the same request twice      | The second waits its turn, and finds that the page changed. On a page that stayed, it types and submits again                 |
 
 ### What the wallet gets
 
@@ -401,15 +408,11 @@ vault.sealCard; // (card) => its three secrets, still closed. A fill opens them 
 
 ## How it's built
 
-Secrets, page fills and the locks are built. Entries, groups and everything the assistant does
-aren't. The [computer](computer.md) comes first, up to its ports for other features.
+All of it is built, on the ports of the [computer](computer.md). [The wallet](wallet.md) adds its
+own line to `opens`, and [notifications](notifications.md) reads `waiting`. [Mail](mail.md) brings
+the advice to reset a password by mail.
 
-1. Entries, groups and the page, with add, edit, lock, unlock, forget and reveal. `canHoldSecret`
-   narrows to the events of the locks here.
-2. Sign-in, inspect and the page of a failed fill.
-3. Sign-up, password change and add-site, with the pending timer.
-
-These v1 tests come across under their titles:
+These v1 tests come across, each beside the code it tests:
 
 - `modules/vault/src/tool/run-sign-in.heavy.test.ts`, `run-sign-up.heavy.test.ts`,
   `run-rotate.heavy.test.ts`, `create-password.test.ts` and `is-fill-unsent.test.ts`

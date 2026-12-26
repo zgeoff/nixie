@@ -46,6 +46,31 @@ test('it takes an ID from the matching item of a list, and from the matching ear
   });
 });
 
+test('it finds an item in a list that a result holds under a name', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'fields_find',
+      input: {},
+      result:
+        '{"fields":[{"fieldID":"fld_1","name":"North"},{"fieldID":"fld_2","name":"South"}],"next":null}',
+    },
+  ]);
+
+  const replies = buildCallReplies({
+    calls: [
+      {
+        name: 'kites_fly',
+        input: { fieldID: { from: 'fields_find', where: { name: 'North' }, field: 'fieldID' } },
+      },
+    ],
+  });
+
+  expect(getReplyContent(replies[0], body)).toStrictEqual({
+    name: 'kites_fly',
+    input: { fieldID: 'fld_1' },
+  });
+});
+
 test('it finds an item by a name that came from outside nixie', () => {
   const body = buildScriptedBody([
     {

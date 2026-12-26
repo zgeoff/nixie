@@ -15,7 +15,6 @@ function setupTest() {
     return {
       result: { kind: 'done', actionID, value: `result of ${actionID}`, sources: [] },
       input: { kind: 'present', value: `input of ${actionID}` },
-      card: null,
     };
   });
 
@@ -86,7 +85,6 @@ test('it cuts a long input and a long result apart, each with a button of its ow
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: 'r'.repeat(900), sources: [] },
     input: { kind: 'present', value: 'i'.repeat(4812) },
-    card: null,
   });
 
   const rendered = ctx.render();
@@ -111,7 +109,6 @@ test('it says that what a tool was given is forgotten', async () => {
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },
     input: { kind: 'forgotten' },
-    card: null,
   });
 
   const rendered = ctx.render();
@@ -164,7 +161,6 @@ test('it forgets what a tool was given and what came back, and says what stays',
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
     input: { kind: 'forgotten' },
-    card: null,
   });
 
   await ctx.user.click(confirm);
@@ -204,7 +200,6 @@ test('it reads the contents of a tool again on a press when they did not load', 
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: 'dry', sources: [] },
     input: { kind: 'present', value: 'north' },
-    card: null,
   });
 
   await ctx.user.click(retry);

@@ -14,6 +14,7 @@ import type { Period, Shown } from './types.ts';
 export interface ToolChargesProps {
   readonly tool: string;
   readonly label: string;
+  readonly day: string;
   readonly shown: Shown;
 }
 
@@ -22,10 +23,10 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
   const nixie = useNixieClient();
   const headingID = useId();
   const [period, setPeriod] = useState<Period>('day');
+  const charges = buildOperationQuery(nixie, 'spending.list-charges', { tool: props.tool, period });
 
-  const read = useQuery(
-    buildOperationQuery(nixie, 'spending.list-charges', { tool: props.tool, period }),
-  );
+  // Each period runs until a midnight, so a new day reads its own charges.
+  const read = useQuery({ ...charges, queryKey: [...charges.queryKey, props.day] });
 
   return (
     <section aria-labelledby={headingID} className={pageStyles.stack}>
@@ -67,7 +68,10 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
           <ol className={pageStyles.list}>
             {read.data.charges.map((charge) => (
               <li key={charge.key}>
-                <ShownTime atMs={charge.atMs} />: {formatAmount(charge.dollars, props.shown)}
+                <ShownTime atMs={charge.atMs} />:{' '}
+                {charge.dollars === null
+                  ? 'unknown price'
+                  : formatAmount(charge.dollars, props.shown)}
                 {charge.isCredited ? ', given back' : ''}
               </li>
             ))}

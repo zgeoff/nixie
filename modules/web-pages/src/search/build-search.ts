@@ -3,12 +3,12 @@ import type { Operation, SealedSecret, WiredRead, WriteTx } from '@heynixie/kern
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parsePageAddress } from '../address/parse-page-address.ts';
-import { NOTHING_REACHED, SEARCH_SUBJECT_TYPE, WEB_KINDS } from '../constants.ts';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
+import { NOTHING_REACHED } from '../constants.ts';
 import { escapeLinkTags } from '../links/escape-link-tags.ts';
 import { writeLinkNumbers } from '../links/write-link-numbers.ts';
-import type { FoundHit, WebOptions, WebScope, WebSettings } from '../types.ts';
+import type { FoundHit, WebOptions, WebScope } from '../types.ts';
 import { describeSearchRefusal } from './describe-search-refusal.ts';
-import { readSearchDay } from './read-search-day.ts';
 import { readSearchHits } from './read-search-hits.ts';
 import type { SearchEnd } from './read-search-hits.ts';
 import { searchInput } from './search-input.ts';
@@ -26,10 +26,8 @@ interface KeyTx {
 
 export interface SearchOperationDeps extends Pick<
   WebOptions,
-  'clock' | 'paid' | 'readTranscript' | 'readZone' | 'search'
+  'clock' | 'paid' | 'readTranscript' | 'search'
 > {
-  readonly settings: WebSettings;
-
   // the key in use, or null
   readonly readKey: (tx: KeyTx) => Promise<SealedSecret | null>;
 }
@@ -52,7 +50,6 @@ export function buildSearch(
 > {
   const paid = deps.paid;
   const search = deps.search;
-  const settings = deps.settings;
   const place = toProviderPlace(search.address);
 
   const probeHasKey = async (tx: KeyTx): Promise<boolean> => {
@@ -69,24 +66,11 @@ export function buildSearch(
     output: searchOutput,
     refusal: searchRefusal,
     describeRefusal: describeSearchRefusal,
-    recordsUse: [WEB_KINDS.searched],
     isOffered: probeHasKey,
     check: async (_input, tx) => {
       const key = await deps.readKey(tx);
 
-      if (key === null) {
-        return refuse({ kind: 'no-key' as const });
-      }
-
-      const day = await readSearchDay(tx, deps.readZone);
-
-      if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
-      }
-
-      const room = await paid.readRoom(tx.wired, search.dollars);
-
-      return room.kind === 'room' ? undefined : refuse(room);
+      return key === null ? refuse({ kind: 'no-key' as const }) : undefined;
     },
     impact: () => ({
       ...NOTHING_REACHED,
@@ -106,28 +90,12 @@ export function buildSearch(
     }),
     apply: async (tx, input) => {
       const transcript = await deps.readTranscript(tx.wired, tx.action);
-      const day = await readSearchDay(tx, deps.readZone);
 
       if (transcript === null) {
         return refuse({ kind: 'started-afresh' as const });
       }
 
-      // Another search can have taken the last one of the day since the check.
-      if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
-      }
-
-      const room = await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
-
-      if (room.kind === 'no-room') {
-        return refuse(room);
-      }
-
-      await tx.append({
-        kind: WEB_KINDS.searched,
-        subject: tx.newSubject(SEARCH_SUBJECT_TYPE),
-        clear: { date: day.date },
-      });
+      await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
 
       return tx.send({
         query: input.query,
@@ -174,8 +142,18 @@ function toProviderPlace(address: string): { readonly host: string; readonly ori
     throw new Error(`the address of the search provider can't be used: ${parsed.reason}`);
   }
 
+  // The provider sends to the address as it is set, so the rules have to judge that very form.
+  if (parsed.address.href !== new URL(address).href) {
+    throw new Error(
+      "the address of the search provider can't be used: it holds a user name or a password, or its host ends in a dot",
+    );
+  }
+
   return { host: parsed.address.host, origin: new URL(parsed.address.href).origin };
 }
+
+// A provider that asks for a longer pause than a day is asked again after one.
+const LONGEST_PAUSE_MS = 86_400_000;
 
 async function writeSearchEnd(
   deps: Pick<SearchOperationDeps, 'readTranscript'>,
@@ -189,7 +167,13 @@ async function writeSearchEnd(
     return refuse(
       match(reply)
         .returnType<SearchRefusal>()
-        .with({ kind: 'rate-limited' }, (told) => ({ kind: told.kind, detail: told.detail }))
+        .with({ kind: 'rate-limited' }, (told) => ({
+          kind: told.kind,
+          ...(told.retryAfterMs === null
+            ? {}
+            : { retryAfterMs: tx.nowMs + Math.min(told.retryAfterMs, LONGEST_PAUSE_MS) }),
+          detail: told.detail,
+        }))
         .with({ kind: 'unreadable' }, (told) => ({ kind: 'failed', detail: told.detail }))
         .otherwise((told) => told),
     );
@@ -221,7 +205,7 @@ function buildHit(hit: FoundHit, number: number | undefined): SearchOutput['hits
         {
           linkID: `L${String(number)}`,
           title: escapeLinkTags(hit.title),
-          url: hit.url,
+          url: toLoginFreeText(hit.url),
           snippet: hit.snippet === null ? null : escapeLinkTags(hit.snippet),
           ...(date.success ? { date: date.data } : {}),
         },

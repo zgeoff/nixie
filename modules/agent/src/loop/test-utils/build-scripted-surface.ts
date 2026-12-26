@@ -41,7 +41,6 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
             text: `You have no tool named ${use.name}.`,
             isError: true,
             sources: [],
-            isPrivate: false,
           });
         }
 
@@ -101,7 +100,6 @@ export function buildNoteTool(): ScriptedTool {
       text: `Saved note n1: ${JSON.stringify(use.input)}`,
       isError: false,
       sources: [{ type: 'notes.item', id: 'n1' }],
-      isPrivate: false,
     }),
   };
 }

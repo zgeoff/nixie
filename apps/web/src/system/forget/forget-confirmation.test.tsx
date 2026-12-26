@@ -22,11 +22,16 @@ function setupTest(modules: readonly WebModule<string>[]) {
   return {
     subject,
     calls: stub.calls,
-    open: (late: readonly OperationName[] = [], ranBy: string | null = null) =>
+    open: (
+      late: readonly OperationName[] = [],
+      ranBy: string | null = null,
+      needsEveryAnswer = false,
+    ) =>
       render(
         <CatchUpContext value={{ late, addWait: () => () => {}, isWaiting: false }}>
           <ForgetConfirmation
             label="Forget this bed"
+            needsEveryAnswer={needsEveryAnswer}
             onClosed={() => {}}
             onForgotten={() => {}}
             question="Forget this bed for good?"
@@ -69,12 +74,28 @@ test('it says what goes and what stays before you can forget, then runs one acti
   });
 });
 
-test('it offers no forget when a feature could not say what goes', async () => {
+test('it says which feature it could not check, and still offers the forget', async () => {
   const ctx = setupTest([
     { name: 'seeds', describeForget: () => Promise.reject(new Error('the shed is locked')) },
   ]);
 
   const rendered = ctx.open();
+
+  const note = await rendered.findByText(/nixie couldn't check seeds/u);
+
+  expect(note).toHaveTextContent(
+    "nixie couldn't check seeds for what else this touches. You can still forget it.",
+  );
+
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
+});
+
+test('it offers no forget where the page needs every answer and a feature could not say what goes', async () => {
+  const ctx = setupTest([
+    { name: 'seeds', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+  ]);
+
+  const rendered = ctx.open([], null, true);
 
   const alert = await rendered.findByRole('alert');
 
@@ -150,7 +171,7 @@ test('it forgets nothing when two features each give a forget, and says so', asy
 
 test('it says that files may stay when the feature that ran the program could not answer', async () => {
   const ctx = setupTest([
-    { name: 'seeds', describeForget: () => Promise.resolve({ lines: [] }) },
+    { name: 'seeds', describeForget: () => Promise.reject(new Error('the shed is locked')) },
     { name: 'tools', describeForget: () => Promise.reject(new Error('the shed is locked')) },
   ]);
 
@@ -164,7 +185,21 @@ test('it says that files may stay when the feature that ran the program could no
 
   expect(notes).toStrictEqual([
     "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+    "nixie couldn't check seeds for what else this touches. You can still forget it.",
   ]);
+
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
+});
+
+test('it still offers the forget where the page needs every answer and only the feature that ran the program could not answer', async () => {
+  const ctx = setupTest([
+    { name: 'seeds', describeForget: () => Promise.resolve({ lines: [] }) },
+    { name: 'tools', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+  ]);
+
+  const rendered = ctx.open([], 'tools', true);
+
+  await rendered.findByText(/nixie couldn't check what this run wrote/u);
 
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
 });

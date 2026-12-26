@@ -50,6 +50,30 @@ test('it returns hits whose link IDs open their pages', async () => {
   ]);
 });
 
+test('it shows a hit with no user name and no password', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push({
+    kind: 'hits',
+    hits: [
+      {
+        title: 'Spring tides',
+        url: 'https://gate:marrow@tides.test/spring',
+        snippet: null,
+        date: null,
+      },
+    ],
+  });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect(found).toMatchObject({
+    value: { hits: [{ linkID: 'L1', url: 'https://tides.test/spring' }] },
+  });
+});
+
 test('it gives a hit the ID that its URL has already, also twice in one search', async () => {
   const ctx = await startWebHost();
 
@@ -121,64 +145,18 @@ test('it offers search only while it has a key', async () => {
   ]);
 });
 
-test('it refuses once the day has used up its searches, and works again on the next day', async () => {
-  const ctx = await startWebHost({ settings: { searchesADay: 1 } });
-
-  await ctx.connect();
-  await ctx.askIndex({ query: 'tides' });
-
-  const refused = await ctx.askIndex({ query: 'moon' });
-
-  await ctx.advance(24 * 60 * 60_000);
-
-  const found = await ctx.askIndex({ query: 'moon' });
-
-  expect([refused, found]).toMatchObject([
-    {
-      refusal: { kind: 'day-used', today: '1970-01-01', startsAgain: '1970-01-02' },
-      sentence:
-        'Web search has made as many searches as it may today. It works again on 2 January.',
-    },
-    { kind: 'done' },
-  ]);
-});
-
-test('it refuses when its allowance has no room, and says when it works again', async () => {
+test('it charges nothing for a search of no thread', async () => {
   const ctx = await startWebHost();
 
   await ctx.connect();
 
-  ctx.state.room = { kind: 'no-room', period: 'day', resetsOn: '1970-01-02' };
+  ctx.state.transcriptID = null;
 
   const found = await ctx.askIndex({ query: 'tides' });
 
-  expect([found, ctx.requests]).toMatchObject([
-    {
-      refusal: { kind: 'no-room' },
-      sentence: 'budget reached: web.search-day. Resets at midnight.',
-    },
+  expect([found, ctx.charges, ctx.requests]).toMatchObject([
+    { refusal: { kind: 'started-afresh' } },
     [],
-  ]);
-});
-
-test('it sends no search when the last room of its allowance goes before the charge', async () => {
-  const ctx = await startWebHost({
-    paid: {
-      readRoom: () => Promise.resolve({ kind: 'room' }),
-      charge: () => Promise.resolve({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' }),
-      settle: () => Promise.resolve(),
-    },
-  });
-
-  await ctx.connect();
-
-  const found = await ctx.askIndex({ query: 'tides' });
-
-  expect([found, ctx.requests]).toMatchObject([
-    {
-      refusal: { kind: 'no-room' },
-      sentence: 'budget reached: web.search-day. Resets at midnight.',
-    },
     [],
   ]);
 });
@@ -317,6 +295,62 @@ test("it returns the provider's own words of a refusal", async () => {
     sentence: 'The search provider refused the search. It says: no such key',
   });
 });
+
+test.each([
+  ['at the time that the provider names', 60_000, 61_000],
+  ['a day later at most', 90_000_000_000_000_000, 86_401_000],
+])('it says to search again %s after a rate limit', async (_, retryAfterMs, untilMs) => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+  await ctx.advance(1000);
+
+  ctx.state.replies.push({ kind: 'rate-limited', retryAfterMs, detail: 'Slow down' });
+
+  const found = await ctx.askIndex({ query: 'tides' });
+
+  expect(found).toHaveProperty('refusal', {
+    kind: 'rate-limited',
+    detail: 'Slow down',
+    retryAfterMs: untilMs,
+  });
+});
+
+test('it names no time to search again when the provider named none', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.connect();
+
+  ctx.state.replies.push(
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+    { kind: 'rate-limited', retryAfterMs: null, detail: null },
+  );
+
+  const searching = ctx.askIndex({ query: 'tides' });
+
+  await ctx.advance(14_000, 500);
+
+  const found = await searching;
+
+  expect(found).toHaveProperty('refusal', { kind: 'rate-limited', detail: null });
+});
+
+test.each(['https://gate:marrow@index.test/search', 'https://index.test./search'])(
+  'it starts with no search provider at %s, which it could not send to',
+  async (address) => {
+    const starting = startWebHost({
+      search: {
+        name: 'Index',
+        address,
+        dollars: 0.012,
+        readHits: () => Promise.resolve({ kind: 'hits', hits: [] }),
+      },
+    });
+
+    await expect(starting).rejects.toThrowWithMessage(Error, /search provider can't be used/u);
+  },
+);
 
 test('it never waits for a provider that asks for a long pause', async () => {
   const ctx = await startWebHost();

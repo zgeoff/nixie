@@ -70,6 +70,7 @@ import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
 import { writeAskerWaitEnd } from '../triggers/write-asker-wait-end.ts';
 import { writeAskerWaitSet } from '../triggers/write-asker-wait-set.ts';
 import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
+import { writeEndlessWaitsStopped } from '../triggers/write-endless-waits-stopped.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
 import { writeHearing } from '../triggers/write-hearing.ts';
 import { writeOwnedWaitsStopped } from '../triggers/write-owned-waits-stopped.ts';
@@ -119,7 +120,7 @@ export function createThreadsService(
 ): ThreadsService<RecordOperations> | ThreadsService {
   const times = options.wakeLimit.times;
 
-  if (!Number.isInteger(times) || times < 1) {
+  if (typeof times === 'number' && (!Number.isInteger(times) || times < 1)) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
   }
 
@@ -239,6 +240,11 @@ export function createThreadsService(
       await readOwnThread(tx, feature, threadID);
 
       return readWaitCount(tx, triggerDeps, threadID);
+    }),
+    stopEndlessWaits: kit.port(async (tx, feature, threadID) => {
+      await readOwnThread(tx, feature, threadID);
+
+      return writeEndlessWaitsStopped(tx, triggerDeps, threadID);
     }),
     readWait: kit.readPort((tx, feature, key) => readWaitView(tx, triggerDeps, feature, key)),
     readThread: kit.readPort(async (tx, threadID) => {
@@ -424,7 +430,7 @@ export function createThreadsService(
         const deps: StepDeps = {
           ...pickRunner(use),
           types: known.types,
-          wakeLimit: options.wakeLimit.times,
+          wakeLimit: options.wakeLimit,
           take,
           say,
           hear,

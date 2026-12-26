@@ -1,9 +1,8 @@
 import type { OutputOf } from '@heynixie/contract';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
@@ -14,7 +13,6 @@ import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { describeMediaType } from './describe-media-type.ts';
 import { FileFailure } from './file-failure.tsx';
 import { FileOrigins } from './file-origins.tsx';
-import { formatFileSize } from './format-file-size.ts';
 import { FullImage } from './full-image.tsx';
 import { isInlineImage } from './is-inline-image.ts';
 import type { NamedFile } from './types.ts';
@@ -26,7 +24,9 @@ export interface FileTileProps {
 
   // what a module says of the file, such as "Sent to you"
   readonly mark: string | null;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+
+  // The second argument is true when every file made with this one went too.
+  readonly onForgotten: (mayLeaveQuotes: boolean, takesAllMadeWith: boolean) => void;
 }
 
 const tile = css({
@@ -48,7 +48,6 @@ export function FileTile(props: FileTileProps): ReactNode {
   const named = { id: file.file, name };
   const asked = useFileOrigins(file);
   const forgetNote = asked.origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
-  const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
@@ -73,9 +72,9 @@ export function FileTile(props: FileTileProps): ReactNode {
           onClosed={() => {
             setForgetting(false);
           }}
-          onForgotten={(mayLeaveQuotes) => {
-            props.onForgotten(mayLeaveQuotes);
-            void queryClient.invalidateQueries({ queryKey: buildOperationKey('files.list') });
+          onForgotten={(mayLeaveQuotes, ran) => {
+            // the plain forget takes one subject, and a module's own takes what made the file
+            props.onForgotten(mayLeaveQuotes, ran.operation !== 'kernel.forget');
           }}
           question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"

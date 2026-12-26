@@ -1,18 +1,28 @@
-import type { AskedThread, ReadAct, ThreadOrigin } from '../../system/modules/types.ts';
-import { nameTaskSubject } from './name-task-subject.ts';
+import type { Origin, ReadAct, SourceThread } from '../../system/modules/types.ts';
+import { formatTaskSubject } from './format-task-subject.ts';
+import { toPlaceHash } from './to-place-hash.ts';
 
-// The task that a thread works for. null for any other thread.
+// The page of the task that runs the thread, opened at that thread, because each start of a one-off has
+// a thread of its own. null for any other thread, and for a forgotten task.
 export async function describeTaskThread(
-  asked: Pick<AskedThread, 'threadID'>,
+  thread: SourceThread,
   read: ReadAct,
-): Promise<ThreadOrigin | null> {
-  const [area, taskID] = asked.threadID.split('/');
+): Promise<Origin | null> {
+  const [area, taskID] = thread.threadID.split('/');
 
   if (area !== 'tasks' || taskID === undefined) {
     return null;
   }
 
-  const label = await nameTaskSubject({ type: 'tasks.task', id: taskID }, read);
+  const listed = await read('tasks.list', { include: 'all' });
 
-  return { label, to: `/tasks/${encodeURIComponent(taskID)}` };
+  const name = listed.tasks.find((task) => task.taskID === taskID)?.name ?? null;
+
+  return name === null
+    ? null
+    : {
+        label: formatTaskSubject(name),
+        to: `/tasks/${taskID}?thread=${encodeURIComponent(thread.threadID)}`,
+        ...(thread.atMs === null ? {} : { hash: toPlaceHash(thread.atMs) }),
+      };
 }

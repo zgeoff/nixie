@@ -16,6 +16,28 @@ function setupTest() {
           ),
   });
 
+  const sockets = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request, serving) =>
+      serving.upgrade(request, {
+        data: {
+          path: new URL(request.url).pathname,
+          key: request.headers.get('authorization') ?? '',
+        },
+      })
+        ? undefined
+        : new Response(null),
+    websocket: {
+      data: { path: '', key: '' },
+      open: (socket) => {
+        socket.send(`${socket.data.path} ${socket.data.key}`);
+        socket.close();
+      },
+    },
+  });
+
+  onTestFinished(() => sockets.stop(true));
   onTestFinished(() => server.stop(true));
 
   const given: Network = {
@@ -24,12 +46,20 @@ function setupTest() {
     connect: () => Promise.reject(new Error('no socket')),
   };
 
-  const network = buildStandInNetwork(given, { 'https://login.orchard.test': server.url.href });
+  const network = buildStandInNetwork(given, {
+    'https://login.orchard.test': server.url.href,
+    'https://mail.orchard.test': new URL('/mail', server.url).href,
+    'https://speech.orchard.test': sockets.url.href,
+  });
 
   const work = new AbortController();
 
   const opened = createNetworkPass(
-    [{ origin: 'https://login.orchard.test', within: null }],
+    [
+      { origin: 'https://login.orchard.test', within: null },
+      { origin: 'https://mail.orchard.test', within: null },
+      { origin: 'https://speech.orchard.test', within: null },
+    ],
     work.signal,
   );
 
@@ -46,6 +76,15 @@ function setupTest() {
     },
     readUnnamed: (url: string) =>
       network.fetch(createNetworkPass([], new AbortController().signal).pass, url),
+    listen: async (url: string) => {
+      const socket = await network.connect(opened.pass, url, {
+        headers: new Headers({ authorization: 'plum-key' }),
+      });
+
+      return Array.fromAsync(socket.messages);
+    },
+    listenUnnamed: (url: string) =>
+      network.connect(createNetworkPass([], new AbortController().signal).pass, url),
     read: async (url: string) => {
       const answer = await network.fetch(opened.pass, url, { method: 'POST', body: 'plum' });
 
@@ -60,6 +99,14 @@ test('it sends a request to the stand-in of its origin, with its path and body',
   const text = await ctx.read('https://login.orchard.test/oauth/token');
 
   expect(text).toBe('POST /oauth/token plum');
+});
+
+test('it keeps the path of a stand-in before the path that the work named', async () => {
+  const ctx = setupTest();
+
+  const text = await ctx.read('https://mail.orchard.test/inbox');
+
+  expect(text).toBe('POST /mail/inbox plum');
 });
 
 test('it sends any other request on', async () => {
@@ -120,4 +167,29 @@ test('it counts no request to a stand-in that is down as one that left', async (
   await expect(ctx.read('https://login.orchard.test/oauth/token')).rejects.toThrow();
 
   expect(ctx.hasLeft()).toBeFalse();
+});
+
+test('it opens a socket to the stand-in of its origin, with its path and headers', async () => {
+  const ctx = setupTest();
+
+  const received = await ctx.listen('wss://speech.orchard.test/live');
+
+  expect({ received, hasLeft: ctx.hasLeft() }).toStrictEqual({
+    received: ['/live plum-key'],
+    hasLeft: true,
+  });
+});
+
+test('it opens any other socket on the network it was given', async () => {
+  const ctx = setupTest();
+
+  await expect(ctx.listen('wss://meadow.test/live')).rejects.toThrow('no socket');
+});
+
+test('it refuses a socket to work that never named the origin of its stand-in', async () => {
+  const ctx = setupTest();
+
+  await expect(ctx.listenUnnamed('wss://speech.orchard.test/live')).rejects.toThrow(
+    PlaceRefusedError,
+  );
 });

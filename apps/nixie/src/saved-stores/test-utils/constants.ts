@@ -17,6 +17,10 @@ export const STORY_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => inde
 // A word that only the story's texts hold, so none of them reaches a line of the log unseen.
 export const STORY_MARK = 'marrowfat-9417';
 export const STORY_START_MS = Date.parse('2026-03-02T09:00:00Z');
+
+// The pages of the made-up web that the assistant's computer opens.
+export const STORY_SITE = 'https://orchard.example/orders';
+export const STORY_SIGN_UP = 'https://orchard.example/join';
 export const HOUR_MS = 60 * 60 * 1000;
 
 // How long the conversation sits idle before nixie wakes the assistant. It is longer than any part

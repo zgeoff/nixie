@@ -39,7 +39,7 @@ covers under that title or one of its own, or gives the reason for a change.
 | Compacts at 0.8 of the window at the start of a turn, warns once at 0.7, and keeps 20,000 tokens of recent words                                                        | kept    | `it gives no heads-up for a turn that ended past the threshold, which compacts at once`                                                                                                                                                                                                                      |
 | Goes on without a summary when the model gives none, and tries again at the next turn                                                                                   | kept    | `it answers on the transcript it has when the compaction at the threshold ends with $title, and compacts again in the next turn`                                                                                                                                                                             |
 | Keeps no summary, and no answer, when words it was made from were forgotten meanwhile                                                                                   | kept    | `it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight`                                                                                                                                                                           |
-| Lets you change the words that ask for a summary                                                                                                                        | kept    | `it frames the instruction in v1's compaction element, with the owner's name and a word target`. Built in part: a feature can pass `renderCompaction`, and none does                                                                                                                                         |
+| Lets you change the words that ask for a summary                                                                                                                        | kept    | `it frames the instruction in v1's compaction element, with the owner's name and a word target`. The conversation and tasks pass `renderCompaction`                                                                                                                                                          |
 | Rebuilds once when a request is too long for the model, then says why it stops                                                                                          | kept    | v2 has its own test                                                                                                                                                                                                                                                                                          |
 | Ends a task's turn after 100 requests, or after 3 in a row with no answer. The conversation has no such limit, and stops only after 3 that a restart or its sandbox cut | kept    | `it ends the turn at the request limit`                                                                                                                                                                                                                                                                      |
 | Takes at most 64 messages in one request, and ends the batch at a task's brief                                                                                          | kept    | `it applies the batch limit to the messages before a brief`, `it cuts the batch after an unread brief, so a message behind it waits for the next turn`                                                                                                                                                       |
@@ -120,7 +120,7 @@ sealed part
 
 ```ts
 const outcome = await surface.use(use);
-// → { kind: 'done', text: 'Set for Friday, 9:00.', isError: false, sources: [], isPrivate: false,
+// → { kind: 'done', text: 'Set for Friday, 9:00.', isError: false, sources: [],
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
@@ -130,7 +130,7 @@ interface ToolOutcome {
   changed?: Changed;
 }
 
-// What an action that ended as done changed, by its content. None for a private one.
+// What an action that ended as done changed, by its content.
 type Changed = { operation: string; text: string };
 
 interface ToolUse {
@@ -287,7 +287,7 @@ sent with.
 - The sources are asked once for each answer whose tool uses changed something, with every change of
   that answer in order.
 - Nothing is asked when the turn has ended, was interrupted or has reached its limit.
-- An action that waits for you, failed, or was private brings no `changed`.
+- An action that waits for you or failed brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
 - Forgetting what an action's result came from also erases each block given for its change, even a
@@ -364,10 +364,10 @@ sent with.
   unknown when its operation may reach outside. nixie doesn't run it, because it may have gone out
   after the copy was taken. The model reads that nixie doesn't know whether it ran. A use that
   changes only the store runs once in the restored store.
-- `healthCheck` isn't ready once the conversation's turn gives up, or at the first refused model
-  credential. Its reason gives the count and the kind of failure. It is read from the log, so a
-  restart keeps it, and the model's next answer clears it. Its weight is `advice`. The distribution
-  names the conversation in `watchedThreadID`.
+- `healthCheck` isn't ready from the conversation's third failed model request in a row, once its
+  turn gives up, or at the first refused model credential. Its reason gives the count and the kind
+  of failure. It is read from the log, so a restart keeps it, and the model's next answer clears it.
+  Its weight is `advice`. The distribution names the conversation in `watchedThreadID`.
 
 ### Words
 
@@ -445,11 +445,8 @@ sent with.
 
 ## Not built yet
 
-- **A conversation that waits in a pause.** Today it answers you while nixie is paused, and its
-  steps end with `isTurnOpen` too, as [thread steps](./thread-steps.md#not-built-yet) says.
 - Memory gives a context source nothing for `changed`, so no related memory follows an action. The
   memory in the sketch and in [one turn, end to end](#one-turn-end-to-end) is an example.
-- No feature passes `renderCompaction`, so nobody can change the words that ask for a summary.
 - Nobody has sent the OpenAI Responses API a tool that loads later, so its row in the table above is
   empty and its `canLoadTools` rests on the other APIs.
 - Nobody has recorded how long each provider stays silent at its highest thinking level, and no test

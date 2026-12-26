@@ -29,6 +29,7 @@ const EXPECTED: Readonly<Record<ConfigSetting['shape'], string>> = {
   integer: 'must be a number',
   number: 'must be a number',
   list: 'must be a list of texts',
+  mapping: 'must be a mapping',
   mappings: 'must be a list of mappings',
 };
 
@@ -96,6 +97,7 @@ function formatValue(value: unknown, shape: ConfigSetting['shape']): string | nu
         ? value.join(',')
         : null,
     )
+    .with('mapping', () => (isRecord(value) ? JSON.stringify(value) : null))
     .with('mappings', () =>
       Array.isArray(value) && value.every((item) => isRecord(item)) ? JSON.stringify(value) : null,
     )

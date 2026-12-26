@@ -36,9 +36,6 @@ async function setupTest() {
     description: 'Marks a book as lent.',
     input: z.object({ title: z.string().min(1) }),
     output: z.object({ bookID: z.string() }),
-
-    // A diary's lending stays between the lender and the shelf.
-    isPrivate: (input) => input.title.startsWith('diary'),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
     apply: async (tx, input) => {
@@ -515,10 +512,34 @@ test.each([
   expect(page.kind).toBe('invalid');
 });
 
-test('it shows a private summary only to the actor who asked for the action', async () => {
+test('it keeps no summary of an action that was denied or only read something, and one of a change', async () => {
   const ctx = await setupTest();
 
-  await ctx.as('owner').act('shelf.lend', { title: 'diary of a year' });
+  await ctx.capability.act('shelf.lend', { title: 'deny Emma' });
+  await ctx.capability.act('shelf.count', { title: 'Dune' });
+  await ctx.capability.act('shelf.lend', { title: 'Dracula' });
+
+  const activity = await ctx.capability.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', 'activity reads');
+
+  const listed = activity.value.records.map((record) => [
+    record.operation,
+    record.result,
+    record.summary?.sentence ?? null,
+  ]);
+
+  expect(listed).toStrictEqual([
+    ['shelf.lend', 'denied', null],
+    ['shelf.count', 'done', null],
+    ['shelf.lend', 'done', 'Lend Dracula.'],
+  ]);
+});
+
+test('it shows a summary to every actor, whoever asked for the action', async () => {
+  const ctx = await setupTest();
+
+  await ctx.as('owner').act('shelf.lend', { title: 'Dracula' });
 
   const read = async (actorID: string) => {
     const activity = await ctx.as(actorID).act('kernel.activity', { limit: 1 });
@@ -529,8 +550,8 @@ test('it shows a private summary only to the actor who asked for the action', as
   const summaries = { owner: await read('owner'), helper: await read('helper') };
 
   expect(summaries).toStrictEqual({
-    owner: [{ sentence: 'Lend diary of a year.', fields: [] }],
-    helper: [null],
+    owner: [{ sentence: 'Lend Dracula.', fields: [] }],
+    helper: [{ sentence: 'Lend Dracula.', fields: [] }],
   });
 });
 

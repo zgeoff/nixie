@@ -1,18 +1,12 @@
 import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
+import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
+import type { PartCheck } from '@heynixie/health';
 import type { LiveFeeds } from '@heynixie/http-surface';
-import type {
-  Actor,
-  AnyScope,
-  Clock,
-  Feature,
-  HealthCheck,
-  IDSource,
-  KeyRing,
-  Log,
-} from '@heynixie/kernel';
+import type { Actor, AnyScope, Clock, Feature, IDSource, KeyRing, Log } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MCPSettings } from '@heynixie/mcp';
 import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
@@ -25,9 +19,12 @@ import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
+import type { NixieMailSettings } from './pick-mail-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
@@ -85,6 +82,14 @@ export interface NixieScripts {
   readonly process: ScriptProcess;
 }
 
+interface NixieVaultSettings {
+  // how long a sign-up stays unfinished before the user is told
+  readonly pendingNoticeAfterMs: number | null;
+
+  // how many pages of failed fills nixie keeps
+  readonly failedPagesKept: number | null;
+}
+
 // What reads the text of a page, and the runtime of its sandbox.
 export interface NixiePages {
   readonly runtime: NixieRuntime;
@@ -106,7 +111,7 @@ export interface NixieHostDeps {
 
   // The health of what the start opened, such as the store and its disk. Left out, health tells of
   // failing work alone.
-  readonly checks?: readonly HealthCheck[];
+  readonly checks?: readonly PartCheck[];
 
   // What backups reach the store and the disk through. Left out, backups are off.
   readonly backups?: BackupSource;
@@ -117,15 +122,32 @@ export interface NixieHostDeps {
   // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
+  // Whether a rule's note that a one-time import writes in your name is not in your words. Each rule
+  // keeps the answer, so a running start leaves it out.
+  readonly isImportedNote?: (note: string) => boolean;
+
   // The time nixie was off before this start. Left out, it was not off for long.
   readonly outage?: Outage;
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
 
+  // Where the assistant's computer runs. Left out, nixie has none.
+  readonly computer?: NixieComputer;
+
+  // What the settings say for the pages of that computer. Left out, no solver, and the browser's own
+  // language.
+  readonly computerSettings?: NixieComputerSettings;
+
+  // What the settings say for the vault. Each one that is null or left out takes nixie's default.
+  readonly vaultSettings?: NixieVaultSettings;
+
   // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
   // draws none and takes none.
   readonly render?: NixieRenderer;
+
+  // The way to the coding service that you connect. Left out, an atc gateway.
+  readonly codingService?: CodingService;
 
   // The page that draws a preview, as the web build makes it, or null when the build has none.
   readonly readDrawingPage?: () => Promise<DrawingPage | null>;
@@ -158,8 +180,15 @@ export interface NixieHostDeps {
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
 
+  // How nixie reaches the phone provider. Left out, each setting has its default.
+  readonly textsSettings?: TextsSettings;
+
   // Makes that network. Left out, it is the one that finds each address as the machine does.
   readonly openNetwork?: (settings: NetworkSettings) => Network;
+
+  // The origins on this machine where a tool server may be, such as the stand-in of the test build.
+  // Left out, nixie refuses each server on its own machine. No setting holds this.
+  readonly toolServerOrigins?: readonly string[];
 
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
@@ -187,9 +216,28 @@ export interface RuleSettings {
   readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
 }
 
+export interface GoogleSettings {
+  // how often nixie looks for new mail in each account
+  readonly gmailPollIntervalMs: number;
+
+  // how long an account stays broken before the assistant hears of it again
+  readonly breakNoticeMs: number;
+}
+
+// How the waits for news from outside behave, whichever feature the news comes from.
+export interface WakeSettings {
+  // the longest that a wait collects news before it wakes
+  readonly windowMs: number;
+
+  // how long an answer still wakes whoever sent the mail
+  readonly replyExpiryMs: number;
+}
+
 export interface NixiePlanOptions {
   // Left out, each setting is at its default.
   readonly ruleSettings?: RuleSettings;
+  readonly google?: Partial<GoogleSettings>;
+  readonly wakes?: Partial<WakeSettings>;
 
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.
@@ -203,6 +251,9 @@ export interface NixiePlanOptions {
 
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
+
+  // What the mailbox runs with. Left out, each setting keeps its usual value.
+  readonly mail?: NixieMailSettings;
 
   // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
   readonly passkeyWindowMinutes?: number;
@@ -220,6 +271,9 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
+  // How many tasks work at once. Left out, the tasks feature's own number.
+  readonly taskRunners?: number;
+
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;
 
@@ -231,6 +285,13 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // What the user set about tool servers. Left out, each has its default.
+  readonly mcp?: MCPSettings;
+
+  // How long a steer waits, and which events of a coding session wake the assistant. Left out, each is
+  // the coding feature's own.
+  readonly codingSettings?: Partial<CodingSettings>;
 
   // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
   readonly noticePresenceSeconds?: number;

@@ -93,7 +93,13 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `bun verify attach`, as [the prod check](references/prod-check.md) says.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
-  containers. You need Docker only for these maps.
+  containers. Set `NIXIE_VERIFY_DRAW=1` in the same way for a map that names it, such as the
+  [screens map](references/feature-screens.md). nixie then draws previews and unpacks npm packages
+  in Docker. Set both when you need both. You need Docker only for these maps and the
+  [computer map](references/feature-computer.md).
+- Leave 1 GB of disk for the first start with `NIXIE_VERIFY_DRAW=1`, which downloads a browser to
+  build the image that draws. On a slow link it takes over 10 minutes. After an edit, the next start
+  installs the image's npm packages again.
 - Find a page element by its role and accessible name, or by its text where a map says so. Wait for
   what a user would see next with `browser snapshot --until-text`. Wait for a fixed time only to
   show that nothing happens, such as a paused task that doesn't start.
@@ -103,7 +109,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   says.
 - A scripted model answers every turn from one queue. Queue each reply with `action script-reply`
   before the message or the event that starts its turn. An approval's answer, a reminder that comes
-  due and a task's report each start a turn of the conversation too.
+  due and a task's report each start a turn of the conversation too. The report of a task that a
+  time started waits for the user's next message instead.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
   record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.

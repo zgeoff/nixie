@@ -1,0 +1,294 @@
+import {
+  CONNECT_ARGV,
+  MAX_FRAME_BYTES,
+  encodeMessage,
+  encodeScreenBytes,
+  fromGuestMessage,
+  parseFrame,
+} from '@heynixie/computer-wire';
+import type {
+  FromGuest,
+  GuestQuestion,
+  GuestReply,
+  Hello,
+  NixieAnswer,
+  ToGuest,
+} from '@heynixie/computer-wire';
+import type { ExecStream, Guest } from '@heynixie/sandbox';
+import { ignoreRejection } from '@zgeoff/std';
+import { match } from 'ts-pattern';
+import type { PageChecks } from '../types.ts';
+import type { AskOptions, GuestConnection, ScreenListener } from './types.ts';
+
+export interface ConnectOptions {
+  readonly hello: Omit<Hello, 'kind'>;
+  readonly pageChecks: Pick<PageChecks, 'findRequestRefusal'>;
+  readonly signal?: AbortSignal;
+}
+
+interface OpenAsk {
+  // the page that the ask acts on, or null for one on no page
+  readonly page: string | null;
+  readonly reply: PromiseWithResolvers<GuestReply>;
+  readonly openFill: AskOptions['openFill'];
+
+  // of the page that a fill typed into
+  readonly left: PromiseWithResolvers<void>;
+  readonly cardGone: PromiseWithResolvers<void>;
+}
+
+interface ConnectionState {
+  readonly stream: ExecStream;
+  readonly options: ConnectOptions;
+  readonly ready: PromiseWithResolvers<Extract<FromGuest, { kind: 'ready' }>>;
+  readonly asks: Map<number, OpenAsk>;
+
+  // by its page, each fill that may still have news after the reply
+  readonly fills: Map<string, OpenAsk>;
+  nextID: number;
+  screen: ScreenListener | null;
+}
+
+// Starts the guest when none runs, and says hello. A lost connection rejects each open ask, so its
+// caller knows that nobody can tell what came of it.
+export async function connectGuest(
+  sandbox: Pick<Guest, 'spawn'>,
+  options: ConnectOptions,
+): Promise<GuestConnection> {
+  options.signal?.throwIfAborted();
+
+  const stream = await sandbox.spawn({ argv: CONNECT_ARGV, maxMessageBytes: MAX_FRAME_BYTES });
+
+  const state: ConnectionState = {
+    stream,
+    options,
+    ready: Promise.withResolvers(),
+    asks: new Map(),
+    fills: new Map(),
+    nextID: 1,
+    screen: null,
+  };
+
+  const ended = readMessages(state);
+  const abort = Promise.withResolvers<never>();
+
+  const onAbort = (): void => {
+    abort.reject(options.signal?.reason);
+  };
+
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    await sendMessage(state, { kind: 'hello', ...options.hello });
+
+    const ready = await Promise.race([state.ready.promise, abort.promise]);
+
+    return {
+      guest: ready.guest,
+      isNewDisk: ready.isNewDisk,
+      ask: (ask, askOptions) => sendAsk(state, ask, askOptions),
+      watch: async (listener) => {
+        state.screen = listener;
+
+        await sendMessage(state, { kind: 'watch' });
+
+        return {
+          send: (bytes) => stream.send(encodeScreenBytes(bytes)),
+          stop: () => {
+            state.screen = null;
+
+            ignoreRejection(
+              sendMessage(state, { kind: 'unwatch' }),
+              'a lost connection watches nothing',
+            );
+          },
+        };
+      },
+      ended,
+      close: async () => {
+        await stream.stop();
+      },
+    };
+  } catch (error) {
+    await stream.stop();
+
+    throw error;
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+const LOST = 'the program on the desktop stopped answering';
+
+// Never rejects. It ends when the connection does.
+async function readMessages(state: ConnectionState): Promise<void> {
+  let cause: unknown = null;
+
+  try {
+    for await (const bytes of state.stream.messages) {
+      const frame = parseFrame(bytes, fromGuestMessage);
+
+      if (frame.kind === 'screen') {
+        state.screen?.onBytes(frame.bytes);
+      } else {
+        hearMessage(state, frame.message);
+      }
+    }
+  } catch (error) {
+    // Nothing more comes from a stream that broke, or from a guest that says what nixie can't read.
+    cause = error;
+
+    await state.stream.stop();
+  }
+
+  const lost = new Error(LOST, { cause });
+
+  state.ready.reject(lost);
+
+  ignoreRejection(state.ready.promise, 'whoever waits for it has it already');
+
+  for (const open of [...state.asks.values(), ...state.fills.values()]) {
+    open.reply.reject(lost);
+
+    // The guest is gone, and its pages with it.
+    open.left.resolve();
+    open.cardGone.resolve();
+  }
+
+  state.asks.clear();
+  state.fills.clear();
+  state.screen?.onEnded();
+  state.screen = null;
+}
+
+function hearMessage(state: ConnectionState, message: FromGuest): void {
+  match(message)
+    .with({ kind: 'ready' }, (ready) => {
+      state.ready.resolve(ready);
+    })
+    .with({ kind: 'reply' }, (replied) => {
+      state.asks.get(replied.id)?.reply.resolve(replied.reply);
+    })
+    .with({ kind: 'question' }, (asked) => {
+      ignoreRejection(
+        sendAnswer(state, asked.id, asked.question),
+        'a lost connection rejects each open ask',
+      );
+    })
+    .with({ kind: 'fill-news' }, (heard) => {
+      const page = nameTabPage(heard);
+      const fill = state.fills.get(page);
+
+      if (heard.news === 'left') {
+        fill?.left.resolve();
+        fill?.cardGone.resolve();
+        state.fills.delete(page);
+      } else {
+        fill?.cardGone.resolve();
+      }
+    })
+    .with({ kind: 'watch-ended' }, () => {
+      state.screen?.onEnded();
+      state.screen = null;
+    })
+    .exhaustive();
+}
+
+async function sendAnswer(
+  state: ConnectionState,
+  id: number,
+  question: GuestQuestion,
+): Promise<void> {
+  const answer: NixieAnswer =
+    question.kind === 'check-request'
+      ? {
+          kind: 'check-request',
+          refusal: state.options.pageChecks.findRequestRefusal({
+            url: question.url,
+            text: question.text,
+          }),
+        }
+      : { kind: 'open-fill', values: await openFill(state, question) };
+
+  await sendMessage(state, { kind: 'answer', id, answer });
+}
+
+// Null for a fill that nobody waits for, and for one whose opening failed.
+async function openFill(
+  state: ConnectionState,
+  question: Extract<GuestQuestion, { kind: 'open-fill' }>,
+): Promise<{ control: string; value: string }[] | null> {
+  const open = state.asks.get(question.ask);
+
+  if (open?.openFill === undefined || open.page === null) {
+    return null;
+  }
+
+  state.fills.set(open.page, open);
+
+  try {
+    const values = await open.openFill({
+      origin: question.origin,
+      controls: question.controls,
+      left: open.left.promise,
+      cardGone: open.cardGone.promise,
+    });
+
+    return values === null ? null : [...values];
+  } catch (error) {
+    open.reply.reject(error);
+
+    return null;
+  }
+}
+
+function sendMessage(state: ConnectionState, message: ToGuest): Promise<void> {
+  return state.stream.send(encodeMessage(message));
+}
+
+interface TabPage {
+  readonly tab: string;
+  readonly page: number;
+}
+
+function nameTabPage(shown: TabPage): string {
+  return `${shown.tab}.${String(shown.page)}`;
+}
+
+async function sendAsk(
+  state: ConnectionState,
+  ask: Extract<ToGuest, { kind: 'ask' }>['ask'],
+  options: AskOptions,
+): Promise<GuestReply> {
+  options.signal.throwIfAborted();
+
+  const id = state.nextID;
+
+  state.nextID += 1;
+
+  const open: OpenAsk = {
+    page: 'page' in ask ? nameTabPage(ask) : null,
+    reply: Promise.withResolvers(),
+    openFill: options.openFill,
+    left: Promise.withResolvers(),
+    cardGone: Promise.withResolvers(),
+  };
+
+  const onAbort = (): void => {
+    open.reply.reject(options.signal.reason);
+
+    ignoreRejection(sendMessage(state, { kind: 'give-up', id }), 'a lost connection asks nothing');
+  };
+
+  state.asks.set(id, open);
+  options.signal.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    await sendMessage(state, { kind: 'ask', id, ask });
+
+    return await open.reply.promise;
+  } finally {
+    options.signal.removeEventListener('abort', onAbort);
+    state.asks.delete(id);
+  }
+}

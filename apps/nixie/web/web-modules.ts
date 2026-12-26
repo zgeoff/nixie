@@ -1,12 +1,20 @@
 import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
-  buildConversationModule,
   buildNotebookModule,
+  callsModule,
   codeModule,
+  codingModule,
+  computerModule,
+  conversationModule,
   devicesModule,
   filesModule,
+  googleModule,
+  healthModule,
+  imagesModule,
   instructionsModule,
+  mailModule,
+  mcpModule,
   memoryModule,
   modelsModule,
   notificationsModule,
@@ -18,49 +26,79 @@ import {
   skillsModule,
   spendingModule,
   tasksModule,
+  textsModule,
   timeModule,
-  useCanListen,
   vaultModule,
   webPagesModule,
 } from '@heynixie/web/modules';
 
-// The list of tasks shows when each wait comes next, and only the feature that keeps that time says
-// when it moves. Neither feature knows the other, so the distribution joins them here.
+const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
+
+// The pages of tasks show when each wait comes next and which times went by, and only the feature that
+// keeps a time says so. Neither feature knows the other, so the distribution joins them here.
 const taskWaits: WebModule<string> = {
   name: 'task-waits',
   watches: [
-    { eventKindPrefix: 'time.', operations: ['tasks.list'] },
-    { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
+    { eventKindPrefix: 'time.', operations: WAIT_READS },
+
+    // a time that came late or was skipped has no event but the end of its timer
+    { eventKindPrefix: 'timers.fired', operations: WAIT_READS },
+    { eventKindPrefix: 'conversation.quiet-', operations: WAIT_READS },
+
+    // a wait on a screen names it, until you remove the screen
+    { eventKindPrefix: 'screens.removed', operations: WAIT_READS },
   ],
+};
+
+// The tasks page shows the coding sessions beside the tasks, and only an event of coding says that one
+// changed.
+const taskSessions: WebModule<string> = {
+  name: 'task-sessions',
+  watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
-  buildConversationModule({ useCanListen }),
+  conversationModule,
+  callsModule,
   devicesModule,
   filesModule,
   codeModule,
+  imagesModule,
   buildNotebookModule({
     linkedRecords: [
-      { type: 'memory.item', words: 'a memory', to: '/memory' },
+      {
+        type: 'memory.item',
+        words: 'a memory',
+        to: '/memory',
+        buildSearch: (id) => ({ item: id }),
+      },
       { type: 'moments.moment', words: 'a moment' },
     ],
   }),
   remindersModule,
   tasksModule,
   taskWaits,
+  codingModule,
+  taskSessions,
   timeModule,
+  computerModule,
   memoryModule,
   screensModule,
   instructionsModule,
   skillsModule,
   rulesModule,
   placesModule,
+  textsModule,
   modelsModule,
+  mcpModule,
   spendingModule,
   recordingsModule,
+  googleModule,
   notificationsModule,
   webPagesModule,
+  mailModule,
   vaultModule,
+  healthModule,
   backupsModule,
 ];

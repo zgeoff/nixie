@@ -1,29 +1,20 @@
 import { settingsFor } from '@heynixie/settings';
 import { z } from 'zod';
+import { DEFAULT_WAKE_LIMIT, MAX_WAKE_LIMIT } from '../constants.ts';
 import type { TasksTables } from '../types.ts';
 
-const meterLimitsSchema = z.object({
-  turns: z.int().positive().nullable(),
-  dollars: z.number().positive().nullable(),
-});
-
 const tasksValuesSchema = z.object({
-  limits: z.object({ default: meterLimitsSchema, max: meterLimitsSchema }),
+  // How many times in a row threads may wake each other.
+  wakeLimit: z.int().min(1).max(MAX_WAKE_LIMIT),
+
+  // Whether the user last set the limit while nixie missed an earlier change. What it holds is then
+  // theirs again, although nixie still can't read that change.
+  isSetAgain: z.boolean(),
 });
 
-// Each meter is unlimited until the owner sets it.
-const defaults: z.output<typeof tasksValuesSchema> = {
-  limits: {
-    default: { turns: null, dollars: null },
-    max: { turns: null, dollars: null },
-  },
-};
-
-// The limits are one key, so a change writes the defaults and maxes together and a default is
-// never checked against a max from another change.
 export const tasksSettings = settingsFor<TasksTables>()({
   owner: 'tasks',
   type: 'settings',
   schema: tasksValuesSchema,
-  defaults,
+  defaults: { wakeLimit: DEFAULT_WAKE_LIMIT, isSetAgain: false },
 });

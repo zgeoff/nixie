@@ -118,6 +118,18 @@ test('it suggests a rule for the first words of a command after three approvals 
   ]);
 });
 
+test('it names what a yes to a suggestion does on its button', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRuns();
+
+  const [card] = await ctx.desk.runSuggestRound();
+
+  invariant(card?.description.kind === 'drawn', 'the suggestion is drawn');
+
+  expect(card.description.value.approveLabel).toBe('Allow this rule');
+});
+
 test('it lets the command run, and no other command, once you approve the suggestion', async () => {
   const ctx = await setupTest();
 
@@ -140,6 +152,36 @@ test('it lets the command run, and no other command, once you approve the sugges
     'asked',
     ['approved'],
   ]);
+});
+
+test('it gives the note that you type on the card of a suggestion as yours', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRuns();
+
+  const [card] = await ctx.desk.runSuggestRound();
+
+  invariant(card !== undefined, 'a rule was suggested');
+
+  const body: RuleBody = {
+    name: 'git by day',
+    ruling: 'allow',
+    effects: ['desk.run'],
+    condition: 'now.getHours("UTC") > 6',
+    note: 'by day',
+  };
+
+  await ctx.desk.answerCard(card.id, {
+    choice: 'approve',
+    edits: [{ path: ['body'], value: body }],
+  });
+
+  const listed = await ctx.desk.you.act('rules.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [{ words: { condition: { note: 'by day', noteBy: 'you' } } }],
+  });
 });
 
 test('it suggests a rule for one account and no other after three approvals from it', async () => {

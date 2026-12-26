@@ -140,7 +140,7 @@ async function runSite(
       continue;
     }
 
-    const run = await runSource(context, parts.options.scanText, target.url);
+    const run = await runSource(context, parts.options, target.url);
     const doneAtMs = await context.read((tx) => Promise.resolve(tx.nowMs));
 
     writeRun(parts, schedules, { target, run, nowMs: doneAtMs });
@@ -170,7 +170,7 @@ function writeRun(parts: ScreensParts, schedules: Schedules, finished: FinishedR
   // The rest of an address may be private, so an error names the site alone.
   const writeError = (code: 'REFUSED' | 'FAILED', reason: string): void => {
     parts.data.write(target.shownID, target.url, { kind: 'refused', code });
-    parts.live.addError(target.shownID, { atMs: nowMs, message: `${site}: ${reason}` });
+    parts.live.addError(target, { atMs: nowMs, message: `${site}: ${reason}` });
   };
 
   const dueAtMs = match(finished.run)

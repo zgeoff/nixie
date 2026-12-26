@@ -35,7 +35,6 @@ test('it approves only the items that stay ticked, in their own order', async ()
       kind: 'present',
       value: { beds: [{ bed: 'beans' }, { bed: 'peas' }, { bed: 'leeks' }] },
     },
-    card: null,
   });
 
   const rendered = render(
@@ -97,7 +96,6 @@ test('it sends no edit when every item is ticked again', async () => {
       kind: 'present',
       value: { beds: [{ bed: 'beans' }, { bed: 'peas' }, { bed: 'leeks' }] },
     },
-    card: null,
   });
 
   const busy: boolean[] = [];
@@ -166,7 +164,6 @@ test('it takes no approval while no item is ticked, and says so', async () => {
       kind: 'present',
       value: { beds: [{ bed: 'beans' }, { bed: 'peas' }, { bed: 'leeks' }] },
     },
-    card: null,
   });
 
   const rendered = render(
@@ -227,7 +224,7 @@ test.each([
 ])('it shows the lines with no ticks when %s', async (_name, input) => {
   const ctx = setupTest();
 
-  ctx.updateValue('kernel.result', { result: null, input, card: null });
+  ctx.updateValue('kernel.result', { result: null, input });
 
   const rendered = render(
     <QuestionCard
@@ -343,7 +340,6 @@ test('it keeps what you took out when nixie draws the card again over the same l
   ctx.updateValue('kernel.result', {
     result: null,
     input: { kind: 'present', value: { beds: [{ bed: 'beans' }, { bed: 'peas' }] } },
-    card: null,
   });
 
   const question = buildMockQuestion({
@@ -434,7 +430,6 @@ test('it folds a long list under its count, and says how many items you kept', a
   ctx.updateValue('kernel.result', {
     result: null,
     input: { kind: 'present', value: { beds: ['a', 'b', 'c', 'd', 'e', 'f'] } },
-    card: null,
   });
 
   const rendered = render(
@@ -482,7 +477,6 @@ test('it shows only the items you approved once the card is answered', async () 
   ctx.updateValue('kernel.result', {
     result: null,
     input: { kind: 'present', value: { beds: [{ bed: 'beans' }, { bed: 'peas' }] } },
-    card: null,
   });
 
   const Board = (): ReactNode => {

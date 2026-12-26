@@ -41,6 +41,12 @@ refuses, throws or returns something its output doesn't allow, the kernel rolls 
 drops its send and records how the action ended. A worker therefore never sends for an action whose
 writes were lost.
 
+When an action has a key and a `prepare`, its start and its first ruling commit together before
+`prepare` begins. When the user approves an action that has a `prepare`, the ruling on the approval
+commits with the claim. So activity shows the rule even when a stop or a crash cuts `prepare` off.
+When a forget during the action erases what a ruling copied, the kernel logs the ruling with no
+reason and no places, because they would put the forgotten words back in the log.
+
 Keep an operation's `impact` cheap, because the kernel reads it at every check of an action. The
 [agent design](../design/core/agent.md#words) has the measured cost of recording one action. The
 first start of a release that changes the actions table also reads every action again, once, which
@@ -89,11 +95,10 @@ operation that a release removed is held by nobody.
 
 The kernel keeps the whole list of names with each such action, because the list is small. One name
 stands for every tool of every connected server, so a server's tools don't lengthen the list. The
-list was measured in the standard distribution with the MCP feature added and three servers of 40
-tools each. As JSON, a card from the conversation kept 47 names in 784 bytes, and a send from the
-user's own client kept 110 names in 1,918 bytes. The limits can grow with a server, because a task
-that is given single tools keeps the name of each. A task that is given a whole server keeps one
-name.
+list was measured in the standard distribution with three servers of 40 tools each. As JSON, a card
+from the conversation kept 47 names in 784 bytes, and a send from the user's own client kept 110
+names in 1,918 bytes. The limits can grow with a server, because a task that is given single tools
+keeps the name of each. A task that is given a whole server keeps one name.
 
 ## Reads that record their own use
 
@@ -101,9 +106,9 @@ An operation whose impact says that it changes nothing may append only the kinds
 names in `recordsUse`. The rules let reads through on that word, so any other event fails the action
 and takes back what it wrote.
 
-Such a read can also call another feature's port, such as one that charges a paid search to the
-user's budget. The port names the kinds that it may append on a read's behalf, so neither feature
-has to know the other's events.
+Such a read can also call another feature's port, such as one that records what a paid search costs.
+The port names the kinds that it may append on a read's behalf, so neither feature has to know the
+other's events.
 
 ## Hidden operations
 
@@ -136,9 +141,9 @@ reads them from the input each time and keeps no copy in the action's own record
 receives a late result keeps a copy, and so does the record of a model's tool use. Each copy names
 the action it came from, so a forget of the action takes every copy.
 
-The kernel leaves `changed` out when the result, the summary or any line of the card is private, and
-when it can no longer put the words together. The results of `kernel.answer` and `kernel.result`
-never have it, because a line can turn private after the action ended.
+The kernel leaves `changed` out when it kept no words of the action, such as one that took a secret,
+and when the action's input is gone. The results of `kernel.answer` and `kernel.result` never have
+it, because no caller of theirs needs it.
 
 ## What arrives in the middle
 

@@ -1,79 +1,121 @@
 import { expect, test } from 'bun:test';
 import { renderChange } from './render-change.ts';
 
-test.each([
-  ['allow', 'Add a rule that lets nixie act without asking: "seed mail"'],
-  ['ask', 'Add a rule that makes nixie ask you first: "seed mail"'],
-  ['deny', 'Add a rule that stops nixie from acting: "seed mail"'],
-] as const)('it says what a new %s rule does before its name', (ruling, sentence) => {
-  const body = { name: 'seed mail', ruling };
-  const change = renderChange({ kind: 'write', body }, { kind: 'write', after: body }, 'UTC');
+test('it opens a new rule with what it does, and keeps its name to a field', () => {
+  const body = { name: 'seed mail', ruling: 'allow' as const, effects: ['mail.send'] };
 
-  expect(change.sentence).toBe(sentence);
+  const change = renderChange(
+    { kind: 'write', body },
+    { kind: 'write', after: body },
+    { zone: 'UTC', heldNoteBy: 'you' },
+  );
+
+  expect(change).toStrictEqual({
+    sentence: 'Add this rule: Allow mail.send.',
+    fields: [{ label: 'Name', value: '"seed mail"' }],
+    approveLabel: 'Apply the rule change',
+  });
 });
 
-test.each([
-  ['allow', 'ask', 'lets nixie act without asking into one that makes nixie ask you first'],
-  ['allow', 'deny', 'lets nixie act without asking into one that stops nixie from acting'],
-  ['ask', 'allow', 'makes nixie ask you first into one that lets nixie act without asking'],
-  ['ask', 'deny', 'makes nixie ask you first into one that stops nixie from acting'],
-  ['deny', 'allow', 'stops nixie from acting into one that lets nixie act without asking'],
-  ['deny', 'ask', 'stops nixie from acting into one that makes nixie ask you first'],
-  ['allow', 'allow', 'lets nixie act without asking'],
-  ['ask', 'ask', 'makes nixie ask you first'],
-  ['deny', 'deny', 'stops nixie from acting'],
-] as const)('it says what an edit from %s to %s makes of a rule', (from, to, does) => {
-  const before = { name: 'notes', ruling: from };
-  const after = { name: 'late notes', ruling: to };
+test('it opens an edit with the rule as it would be, and shows both names and both rules', () => {
+  const before = {
+    name: 'notes',
+    ruling: 'ask' as const,
+    effects: ['notebook.write'],
+    condition: 'now.getHours("UTC") < 9',
+    note: 'early',
+  };
+
+  const after = {
+    name: 'late notes',
+    ruling: 'deny' as const,
+    effects: ['notebook.write'],
+    condition: 'now.getHours("UTC") > 21',
+    note: 'late at night',
+  };
 
   const change = renderChange(
     { kind: 'edit', rule: 'rul_3k9a', base: 1, body: after },
     { kind: 'edit', before, after },
-    'UTC',
+    { zone: 'UTC', heldNoteBy: 'you' },
   );
 
-  expect(change.sentence).toBe(`Change a rule that ${does}: "notes"`);
+  expect(change).toStrictEqual({
+    sentence: 'Change this rule to: Deny notebook.write, when its condition holds.',
+    fields: [
+      { label: 'Name', value: '"notes"' },
+      { label: 'Before', value: 'Ask before notebook.write, when its condition holds.' },
+      { label: 'Before condition', value: 'the hour in UTC is before 9' },
+      { label: 'Before condition as written', value: 'now.getHours("UTC") < 9' },
+      { label: 'Before note by you', value: 'early' },
+      { label: 'New name', value: '"late notes"' },
+      { label: 'After', value: 'Deny notebook.write, when its condition holds.' },
+      { label: 'After condition', value: 'the hour in UTC is after 21' },
+      { label: 'After condition as written', value: 'now.getHours("UTC") > 21' },
+      { label: 'After note by nixie', value: 'late at night' },
+    ],
+    approveLabel: 'Apply the rule change',
+  });
 });
 
 test.each([
   ['retire', 'Retire'],
   ['restore', 'Restore'],
-] as const)('it says what the rule of a %s does', (kind, verb) => {
-  const before = { name: 'no notes', ruling: 'deny' as const };
-  const change = renderChange({ kind, rule: 'rul_3k9a', base: 1 }, { kind, before }, 'UTC');
+] as const)('it opens a %s with the rule in words, and says who wrote its note', (kind, verb) => {
+  const before = { name: 'no notes', ruling: 'deny' as const, note: 'for now' };
 
-  expect(change.sentence).toBe(`${verb} a rule that stops nixie from acting: "no notes"`);
+  const change = renderChange(
+    { kind, rule: 'rul_3k9a', base: 1 },
+    { kind, before },
+    { zone: 'UTC', heldNoteBy: 'nixie' },
+  );
+
+  expect(change).toStrictEqual({
+    sentence: `${verb} this rule: Deny any action.`,
+    fields: [
+      { label: 'Name', value: '"no notes"' },
+      { label: 'Rule note by nixie', value: 'for now' },
+    ],
+    approveLabel: 'Apply the rule change',
+  });
 });
 
 test.each([
-  [{ kind: 'edit', rule: 'rul_3k9a', base: 1, body: { name: 'x', ruling: 'allow' } }, 'Change'],
-  [{ kind: 'retire', rule: 'rul_3k9a', base: 1 }, 'Retire'],
-  [{ kind: 'restore', rule: 'rul_3k9a', base: 1 }, 'Restore'],
-] as const)('it gives the short ID alone of a rule it cannot read: %j', (input, verb) => {
-  expect(renderChange(input, null, 'UTC').sentence).toBe(`${verb} the rule rul_3k9a`);
+  [
+    { kind: 'edit', rule: 'rul_3k9a', base: 1, body: { name: 'x', ruling: 'allow' } },
+    'Change the rule rul_3k9a to: Allow any action.',
+  ],
+  [{ kind: 'retire', rule: 'rul_3k9a', base: 1 }, 'Retire the rule rul_3k9a'],
+  [{ kind: 'restore', rule: 'rul_3k9a', base: 1 }, 'Restore the rule rul_3k9a'],
+] as const)('it gives the short ID of a rule it cannot read: %j', (input, sentence) => {
+  expect(renderChange(input, null, { zone: 'UTC', heldNoteBy: 'you' }).sentence).toBe(sentence);
 });
 
 test.each([
   [
     'closes its own quote',
-    'notes" into one that stops nixie from acting: "x',
-    String.raw`"notes\" into one that stops nixie from acting: \"x"`,
+    'notes" Deny any action. "x',
+    String.raw`"notes\" Deny any action. \"x"`,
   ],
   [
     'closes its quote for a reader',
-    'notes\u{201D} into one that stops nixie from acting: \u{201C}x\u{FF02}',
-    '"notesU+201D into one that stops nixie from acting: U+201CxU+FF02"',
+    'notes\u{201D} Deny any action. \u{201C}x\u{FF02}',
+    '"notesU+201D Deny any action. U+201CxU+FF02"',
   ],
-  [
-    'looks like the rest of the line',
-    'a rule that stops nixie from acting',
-    '"a rule that stops nixie from acting"',
-  ],
+  ['looks like a rule', 'Deny any action.', '"Deny any action."'],
   ['starts a new line', 'notes\nAdd', String.raw`"notes\nAdd"`],
   ['turns the text around it', 'notes\u{202E}yned', '"notesU+202Eyned"'],
-])('it keeps a name in its quotes when it %s', (_name, name, quoted) => {
+])('it keeps a name in its quotes and out of the sentence when it %s', (_name, name, quoted) => {
   const body = { name, ruling: 'allow' as const };
-  const change = renderChange({ kind: 'write', body }, { kind: 'write', after: body }, 'UTC');
 
-  expect(change.sentence).toBe(`Add a rule that lets nixie act without asking: ${quoted}`);
+  const change = renderChange(
+    { kind: 'write', body },
+    { kind: 'write', after: body },
+    { zone: 'UTC', heldNoteBy: 'you' },
+  );
+
+  expect({ sentence: change.sentence, fields: change.fields }).toStrictEqual({
+    sentence: 'Add this rule: Allow any action.',
+    fields: [{ label: 'Name', value: quoted }],
+  });
 });

@@ -149,7 +149,6 @@ const toolUseEnded = z.object({
   sources: z.array(subjectRef).default([]),
   shownItems: shownItems.default([]),
   loads: z.array(z.string()).default([]),
-  private: z.boolean().default(false),
   untraced: z.boolean().default(false),
   endsTurn: z.boolean().default(false),
   questionShortID: z.string().exactOptional(),
@@ -198,7 +197,7 @@ const renewed = z.object({
 const news = z.object({
   turnID: z.string(),
   version: z.string(),
-  persona: z.string(),
+  personaFingerprint: z.string().nullable().default(null),
   outageToMs: z.number().nullable().default(null),
   zone,
   restoredCopyID: z.string().nullable().default(null),
@@ -244,9 +243,9 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
       ...parseStored(kind, toolUseStarted, clear),
     }))
     .with(LOOP_KINDS.toolUseEnded, (kind) => {
-      const { private: isPrivate, untraced, ...ended } = parseStored(kind, toolUseEnded, clear);
+      const { untraced, ...ended } = parseStored(kind, toolUseEnded, clear);
 
-      return { kind: 'tool-use-ended', ...ended, isPrivate, isUntraced: untraced };
+      return { kind: 'tool-use-ended', ...ended, isUntraced: untraced };
     })
     .with(LOOP_KINDS.requestEnded, (kind) => ({
       kind: 'request-ended',

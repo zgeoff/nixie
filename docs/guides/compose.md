@@ -35,7 +35,7 @@ After you copy the recipe, run every command from its folder, which holds `compo
    on this host alone. To open it from another machine,
    [put a proxy that ends HTTPS in front](#put-a-proxy-in-front).
 5. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
-   sandbox host's token in `secrets/impd-token`.
+   token of your [sandbox host](sandbox-host.md) in `secrets/impd-token`.
 6. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
    and the variables that restic needs for them. Put no quotes around a value, because Docker takes
    every character after the `=` as part of it. Choose the storage as
@@ -50,6 +50,9 @@ After you copy the recipe, run every command from its folder, which holds `compo
    ```
 
    Expect: `installed /data/nixie.db`, then a code. Open the origin in your browser, and type it.
+
+8. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+   the [other features](connect-services.md) need.
 
 ## Change a setting or a secret
 
@@ -97,6 +100,14 @@ To go back, stop nixie, then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
 its images back in `compose.yaml`.
+
+To list the copies, newest first, run this command in place of the `ls` there. Take the folder on
+the first line: `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`, also when their dates
+are the same.
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
+```
 
 ## Restore a backup
 

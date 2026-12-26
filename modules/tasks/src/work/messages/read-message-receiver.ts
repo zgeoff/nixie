@@ -3,19 +3,17 @@ import { CONVERSATION_ID } from '../../constants.ts';
 import type { TaskItemRow, TasksScope } from '../../types.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
-import { toTaskThreadID } from '../state/to-task-thread-id.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { buildMessageRefusal } from './build-message-refusal.ts';
 import type { RefusedMessage } from './build-message-refusal.ts';
 
+// home is the thread that reports go to.
 export type MessageReceiver =
-  | {
-      readonly kind: 'thread';
-      readonly threadID: string;
-      readonly task?: TaskItemRow;
+  | { readonly kind: 'home'; readonly threadID: string }
+  | { readonly kind: 'task'; readonly threadID: string; readonly task: TaskItem }
 
-      // The run that hears it, for a task that hears nothing between runs.
-      readonly runID?: string;
-    }
+  // A task that starts fresh each time and doesn't work now, whose next start reads it.
+  | { readonly kind: 'between-starts'; readonly task: TaskItem }
   | RefusedMessage;
 
 interface MessageEnds {
@@ -23,9 +21,10 @@ interface MessageEnds {
   readonly to: string;
 }
 
-// The thread that works for the receiver, or why nothing there would read a message.
+// Who would read the message, or why nobody would.
 export async function readMessageReceiver(
   tx: ReadTx<TasksScope>,
+  parts: Pick<TaskParts, 'options'>,
   message: MessageEnds,
 ): Promise<MessageReceiver> {
   const to = message.to;
@@ -35,7 +34,7 @@ export async function readMessageReceiver(
   }
 
   if (to === CONVERSATION_ID) {
-    return { kind: 'thread', threadID: CONVERSATION_ID };
+    return { kind: 'home', threadID: parts.options.threadID };
   }
 
   const task = await readTask(tx, to);
@@ -46,13 +45,13 @@ export async function readMessageReceiver(
     return buildMessageRefusal(reason);
   }
 
-  if (task.is_ongoing === 1) {
-    return { kind: 'thread', threadID: toTaskThreadID(to, null), task };
+  if (task.thread_id !== null) {
+    return { kind: 'task', threadID: task.thread_id, task };
   }
 
   const [run] = await readOpenRuns(tx, to);
 
   return run === undefined
-    ? buildMessageRefusal('resting')
-    : { kind: 'thread', threadID: run.thread_id, task, runID: run.run_id };
+    ? { kind: 'between-starts', task }
+    : { kind: 'task', threadID: run.thread_id, task };
 }
