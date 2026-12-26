@@ -482,6 +482,7 @@ test("it reports the runs, files, sends and bytes it copied, with each v1 task's
         code_file_sends: { kind: 'rows', imported: 1, skipped: 0, pending: 0, unrepresentable: 0 },
       },
       excluded: [],
+      unseen: [expect.objectContaining({ what: expect.stringContaining('2 code runs from v1') })],
     },
     mismatches: [],
   });
@@ -767,7 +768,17 @@ test('it counts a code run that wrote no file when it read one or its call is go
   expect({
     runs: report.counts['runs'],
     runsWithoutInputs: report.counts['runsWithoutInputs'],
-  }).toStrictEqual({ runs: 1, runsWithoutInputs: 2 });
+    unseen: report.unseen,
+  }).toStrictEqual({
+    runs: 1,
+    runsWithoutInputs: 2,
+    unseen: [
+      {
+        what: '2 code runs from v1 with no record of what they read',
+        detail: expect.stringContaining('stays until you forget that code run too'),
+      },
+    ],
+  });
 });
 
 test("it keeps a task's imported file to that task's thread", async () => {
@@ -964,6 +975,7 @@ test('it leaves out a file and its sends when v1 had forgotten the tool result',
         },
         { table: 'code_file_sends', rows: 1, reason: 'the send showed a file that was left out' },
       ],
+      unseen: [],
     },
     subject: null,
   });
@@ -1132,6 +1144,7 @@ test('it leaves out a file whose key v1 lost, and lists it apart from a forgotte
           "the key of the tool result that held the file is gone, with no forget behind it, so the file can't be read",
       },
     ],
+    unseen: [],
   });
 });
 
@@ -1633,6 +1646,7 @@ test('it imports no mark for a send whose own record v1 had forgotten, and keeps
     excluded: [
       { table: 'code_file_sends', rows: 1, reason: 'v1 had forgotten the record of the send' },
     ],
+    unseen: [expect.objectContaining({ what: expect.stringContaining('1 code run from v1') })],
   });
 });
 
