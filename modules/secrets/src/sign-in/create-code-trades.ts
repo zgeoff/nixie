@@ -10,6 +10,7 @@ import { addTokens } from './add-tokens.ts';
 import type { FoundSignIn, PendingSignIns } from './create-pending-sign-ins.ts';
 import { findReplaceRefusal } from './find-replace-refusal.ts';
 import { isAccountLeaving } from './is-account-leaving.ts';
+import { isSameAccount } from './is-same-account.ts';
 import { logFailure } from './log-failure.ts';
 import { parseTokenAnswer } from './parse-token-answer.ts';
 import type { KeptTokens } from './parse-token-answer.ts';
@@ -141,6 +142,11 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
         signIn,
         actionID: pending.actionID,
         replaces: pending.replaces,
+        old:
+          pending.replaces !== undefined &&
+          isSameAccount(grants.sites.get(pending.replaces), signIn)
+            ? 'dropped'
+            : 'forgotten',
       });
 
       await store.writeEnded(tx.wired, found.signIn, 'signed-in');

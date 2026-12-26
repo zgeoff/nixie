@@ -126,11 +126,33 @@ export function createPlotsFeature(options: PlotsOptions) {
     },
   });
 
+  const list = kit.operation({
+    description: 'Lists plot accounts.',
+    input: z.object({}),
+    output: z.array(z.string()),
+    impact: () => ({
+      changesData: false,
+      widensAccess: false,
+      undoable: true,
+      destinations: [],
+      contacts: [],
+    }),
+    describe: () => ({ sentence: 'List plot accounts.', fields: [] }),
+    apply: async (tx) => {
+      const listed = await accounts.list(tx);
+
+      return done(listed.kept.map((account) => account.ref));
+    },
+  });
+
   return {
     accounts,
     clients: kit.uses.clients,
     feature: kit.feature({
-      operations: { 'garden.connect': connect },
+      operations: {
+        'garden.connect': connect,
+        'garden.list': list,
+      },
       projections: [
         kit.projection({
           name: 'plots',

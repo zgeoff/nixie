@@ -146,7 +146,7 @@ export function createPuts(plan: PutsPlan): Puts {
       checkSeal(holder, keyID !== null, { kind: 'own', ...mergeOwnSites(kept, sites) });
     }
 
-    await plan.values.write(tx.wired, ref, value, key);
+    await plan.values.write(tx.wired, ref, value, { key, old: 'forgotten' });
 
     if (sites !== null) {
       await plan.writeSites(tx.wired, ref, sites);

@@ -665,6 +665,82 @@ test('it answers other-account for a consent again with another account, and kee
   });
 });
 
+test.each([
+  {
+    title: 'keeps activity for the same verified account',
+    before: true,
+    after: true,
+    expected: 'present',
+  },
+  {
+    title: 'forgets activity without a new identity',
+    before: true,
+    after: false,
+    expected: 'erased',
+  },
+  {
+    title: 'forgets activity without a previous identity',
+    before: false,
+    after: true,
+    expected: 'erased',
+  },
+  {
+    title: 'forgets activity when neither sign-in identifies the account',
+    before: false,
+    after: false,
+    expected: 'erased',
+  },
+])('it $title', async (row) => {
+  const ctx = await setupTest();
+  const first = await ctx.connect();
+
+  const initial = row.before
+    ? buildAccountAnswer('fern', 'refresh-fern-1')
+    : Response.json({ access_token: 'access-of-fern', refresh_token: 'refresh-fern-1' });
+
+  ctx.provider.token = () => Promise.resolve(initial);
+
+  await ctx.finish({ state: first.state });
+
+  const signedIn = z.object({ ref: z.string() }).parse(ctx.heard[0]);
+  const history = ctx.now.host.capability();
+
+  const listed = await history.actByName('garden.list', {}, {});
+
+  invariant(listed.kind === 'done');
+
+  const activity = await history.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done');
+
+  const begun = await ctx.connect({ replaces: signedIn.ref });
+
+  const answer = row.after
+    ? buildAccountAnswer('fern', 'refresh-fern-2')
+    : Response.json({ access_token: 'access-of-fern', refresh_token: 'refresh-fern-2' });
+
+  ctx.provider.token = () => Promise.resolve(answer);
+
+  const result = await ctx.finish({ state: begun.state });
+  const action = await ctx.now.host.readActionPayloads(activity.actionID);
+  const list = await ctx.now.host.readActionPayloads(listed.actionID);
+  const tokens = await ctx.now.host.readKindPayloads('secrets.secret-stored');
+
+  expect({
+    result,
+    activity: action.settled?.kind,
+    list: list.settled?.kind,
+    versions: tokens.map((token) => token.kind),
+  }).toStrictEqual({
+    result: { kind: 'finished', to: '/plots' },
+    activity: row.expected,
+    list: row.expected,
+    versions: ['erased', 'present'],
+  });
+
+  expect(JSON.stringify([action, list])).not.toMatch(/refresh-fern|access-of-fern/u);
+});
+
 test('it gives a sign-in made again to the same account its old ref', async () => {
   const ctx = await setupTest();
   const ref = await ctx.signInAs('fern', 'refresh-fern-1');

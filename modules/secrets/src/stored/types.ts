@@ -197,6 +197,7 @@ export interface RenewedAt {
 }
 
 interface SecretReplaceOptions {
+  readonly old?: 'dropped' | 'forgotten';
   readonly base: number;
 }
 

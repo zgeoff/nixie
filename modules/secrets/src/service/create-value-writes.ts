@@ -40,6 +40,11 @@ interface NewValue {
   readonly key?: ValueKey | undefined;
 }
 
+interface ValueWriteOptions {
+  readonly key?: ValueKey | undefined;
+  readonly old: 'dropped' | 'forgotten';
+}
+
 interface KeyPairLabel {
   readonly label: string;
   readonly shortID?: string | null | undefined;
@@ -226,7 +231,9 @@ export function createValueWrites(plan: ValueWritesPlan) {
   });
 
   const writeValue = kit.port(
-    async (tx, ref: SecretRef, value: string | undefined, key?: ValueKey) => {
+    async (tx, ref: SecretRef, value: string | undefined, options: ValueWriteOptions) => {
+      const key = options.key;
+
       const base = await stored.readKeptVersion(tx, ref);
 
       if (base === null) {
@@ -247,7 +254,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
         }
 
         await (key === undefined
-          ? stored.replace(tx, ref, value, { base })
+          ? stored.replace(tx, ref, value, { base, old: options.old })
           : stored.seal(tx, ref, key.keyID, sealValue(key.key, ref, value)));
 
         // A live token came from the value before.
