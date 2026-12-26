@@ -249,6 +249,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
       : {
@@ -499,6 +500,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       await host.writePorts((wired) => chatting.open(wired));
     },
+
+    // What keeps a send that the user stopped from going.
+    guardPolicy: chatting.guardPolicy,
 
     // The tools a task may hold, each with the operation it runs, which an import checks each
     // carried task against.

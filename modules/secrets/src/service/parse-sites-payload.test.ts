@@ -17,7 +17,11 @@ test.each([
     sites: {
       origins: ['https://shed.test'],
       methods: ['GET'],
-      placement: { kind: 'typed', cardPart: 'number' },
+      placement: {
+        kind: 'typed',
+        parts: { serial: { hide: 'as-text' }, pin: { hide: 'as-lone-digits' } },
+        whileTyped: 'hold-tab',
+      },
     },
     signIn: {
       tokenURL: 'https://shed.test/token',

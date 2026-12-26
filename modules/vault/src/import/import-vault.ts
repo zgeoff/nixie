@@ -5,7 +5,8 @@ import type { KeptImport } from '@heynixie/secrets';
 import type { WriteTransaction } from '@heynixie/storage';
 import { match } from 'ts-pattern';
 import { VAULT_FEATURE_NAME } from '../constants.ts';
-import { buildCardValues } from '../entry/build-card-values.ts';
+import { buildCardSites } from '../entry/build-card-sites.ts';
+import { buildCardValue } from '../entry/build-card-value.ts';
 import { buildPasswordSites } from '../entry/build-password-sites.ts';
 import { buildVaultRecords } from './build-vault-records.ts';
 import { importLocks } from './import-locks.ts';
@@ -38,23 +39,12 @@ export async function importVault(
   );
 
   const kept = given.entries.map((entry) =>
-    buildEntrySecrets(entry, keyIDs.get(entry.entryID) ?? ''),
+    buildEntrySecret(entry, keyIDs.get(entry.entryID) ?? ''),
   );
 
-  const stored = await secrets.importKept(tx, log, { ...act, kept: kept.flat() });
+  const stored = await secrets.importKept(tx, log, { ...act, kept });
 
-  // The refs come back in one list, in the order of the entries.
-  let taken = 0;
-
-  const refs = kept.map((own) => {
-    const first = taken;
-
-    taken += own.length;
-
-    return stored.refs.slice(first, taken);
-  });
-
-  const records = buildVaultRecords(given, refs);
+  const records = buildVaultRecords(given, stored.refs);
 
   const result = await importEvents(tx, log, records);
 
@@ -63,7 +53,7 @@ export async function importVault(
   }
 }
 
-function buildEntrySecrets(entry: ImportedEntry, keyID: string): KeptImport['kept'] {
+function buildEntrySecret(entry: ImportedEntry, keyID: string): KeptImport['kept'][number] {
   const home = {
     feature: VAULT_FEATURE_NAME,
     type: 'entry',
@@ -72,19 +62,17 @@ function buildEntrySecrets(entry: ImportedEntry, keyID: string): KeptImport['kep
   };
 
   return match(entry.value)
-    .returnType<KeptImport['kept']>()
-    .with({ kind: 'password' }, (value) => [
-      { ...home, value: value.password, sites: buildPasswordSites(entry.sites) },
-    ])
-    .with({ kind: 'locked' }, (value) => [
-      {
-        ...home,
-        sealed: { keyID, value: value.value, boundTo: value.boundTo },
-        sites: buildPasswordSites(entry.sites),
-      },
-    ])
-    .with({ kind: 'card' }, (value) =>
-      buildCardValues(value).map((part) => Object.assign(part, home)),
-    )
+    .returnType<KeptImport['kept'][number]>()
+    .with({ kind: 'password' }, (value) => ({
+      ...home,
+      value: value.password,
+      sites: buildPasswordSites(entry.sites),
+    }))
+    .with({ kind: 'locked' }, (value) => ({
+      ...home,
+      sealed: { keyID, value: value.value, boundTo: value.boundTo },
+      sites: value.holds === 'card' ? buildCardSites() : buildPasswordSites(entry.sites),
+    }))
+    .with({ kind: 'card' }, (value) => ({ ...home, ...buildCardValue(value) }))
     .exhaustive();
 }

@@ -12,7 +12,7 @@ const PUBLIC_KEY =
 
 const setUp = z.object({ publicKeyDigest: z.string(), recoveryVersion: z.number() });
 
-// A browser that sets up locks, a password and a card part under locks of their own, a second passkey
+// A browser that sets up locks, a password and a card under locks of their own, a second passkey
 // with a copy of the key, and a recovery code that was replaced. nixie can't tell what a copy holds, so
 // each one here is made up.
 export const LOCKED_SECRETS_STORY: StoryPart = {

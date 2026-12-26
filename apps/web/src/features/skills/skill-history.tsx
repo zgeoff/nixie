@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -10,7 +11,6 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
-import { readRefusalKind } from './read-refusal-kind.ts';
 import { SkillFilesList } from './skill-files-list.tsx';
 import type { SkillChange, WrittenSkill } from './types.ts';
 

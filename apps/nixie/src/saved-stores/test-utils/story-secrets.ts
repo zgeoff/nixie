@@ -71,12 +71,15 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
   [
     'gift-card',
     {
-      value: `${STORY_MARK}-gift-card-daisy`,
+      value: JSON.stringify({ number: `${STORY_MARK}-gift-card-daisy`, pin: '4471' }),
       label: `${STORY_MARK} Gift card`,
       sites: {
         origins: [SITE],
         methods: [],
-        placement: { kind: 'typed', cardPart: 'number' },
+        placement: {
+          kind: 'typed',
+          parts: { number: { hide: 'as-text' }, pin: { hide: 'as-lone-digits' } },
+        },
       },
     },
   ],
@@ -167,9 +170,16 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
   [
     'bank-card',
     {
-      value: `${STORY_MARK}-bank-card-teasel`,
+      value: JSON.stringify({ number: `${STORY_MARK}-bank-card-teasel` }),
       label: `${STORY_MARK} Bank card`,
-      sites: { approvedByAction: true, placement: { kind: 'typed', cardPart: 'number' } },
+      sites: {
+        approvedByAction: true,
+        placement: {
+          kind: 'typed',
+          parts: { number: { hide: 'as-text' } },
+          whileTyped: 'hold-tab',
+        },
+      },
     },
   ],
   ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
