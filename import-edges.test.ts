@@ -138,6 +138,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/kernel', names: [] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/wire', names: [] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/agent/test-utils', names: [] },
+  { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/store-sqlite', names: [] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/memory', names: ['testing'] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/network', names: ['testing'] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/nixie', names: ['testing'] },

@@ -160,7 +160,7 @@ tests included.
 | `lib`           | `libs/`                                                                                  | lib                                           |
 | `client`        | `apps/web`                                                                               | lib                                           |
 | `backup-job`    | `apps/backup-job`                                                                        | lib                                           |
-| `testing`       | `testing/*`                                                                              | core, lib                                     |
+| `testing`       | `testing/*`                                                                              | core, lib, sqlite-store                       |
 | `module`        | `modules/`                                                                               | core, lib, testing                            |
 | `storage`       | `modules/storage`                                                                        | lib                                           |
 | `events`        | `modules/events`                                                                         | storage, lib                                  |
@@ -195,12 +195,13 @@ pages.
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of
 a kind of its own, and so is each package under `testing/`, of the kind testing. Such a package
-imports only core packages and libs, so that it names no feature, and only tests import it. A
-package has another kind only when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts)
-names it: the kernel, the core tier and the agent layer are core, and web is a client. A new feature
-needs no change to the lint config. A new core package needs an entry in that file, and a place in
-the `core` zone and in one of the tighter zones. A new app needs a place in the `distribution` or
-`client` zone, and a new client needs an entry in `reserved-kinds.ts` too.
+imports only core packages, libs and `adapters/store-sqlite`, whose keyword index core search runs
+on, so that it names no feature, and only tests import it. A package has another kind only when
+[`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the core
+tier and the agent layer are core, and web is a client. A new feature needs no change to the lint
+config. A new core package needs an entry in that file, and a place in the `core` zone and in one of
+the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
+needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a

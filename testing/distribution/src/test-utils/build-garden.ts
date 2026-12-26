@@ -1,5 +1,7 @@
 import { agent } from '@heynixie/agent';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
+import { search } from '@heynixie/search';
 import { threads } from '@heynixie/threads';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -18,8 +20,8 @@ interface GardenScope {
 const BED = z.object({ bed: z.string().min(1) });
 const NOTE = z.object({ words: z.string() });
 
-// An invented feature: it waters beds, keeps which ones, sends a note to the thread that the
-// distribution gives it, and asks a model about a bed.
+// An invented feature: it waters beds, keeps which ones, searches what was sown, sends a note to the
+// thread that the distribution gives it, and asks a model about a bed.
 export function buildGarden(given: Given) {
   const note = threads.messages.type({ value: NOTE });
   const questions = agent.asks.use<GardenScope>();
@@ -37,7 +39,13 @@ export function buildGarden(given: Given) {
         },
       },
     ],
-    uses: { messages: threads.messages.use({ note }), questions },
+    uses: {
+      messages: threads.messages.use({ note }),
+      questions,
+      sown: search.use({
+        declarations: [{ kind: 'garden.sown', keywords: (_data, clear) => readWords(clear) }],
+      }),
+    },
   });
 
   const water = kit.operation({
@@ -109,6 +117,41 @@ export function buildGarden(given: Given) {
     },
   });
 
+  const sow = kit.operation({
+    description: 'Records what was sown.',
+    input: NOTE,
+    output: z.string(),
+    impact: pickImpact,
+    describe: () => ({ sentence: 'Record what was sown', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.append({
+        kind: 'garden.sown',
+        subject: tx.newSubject('garden.bed'),
+        clear: { words: input.words },
+      });
+
+      return done(input.words);
+    },
+  });
+
+  const find = kit.operation({
+    description: 'Counts the sowings that match the words.',
+    input: NOTE,
+    output: z.number(),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Search what was sown', fields: [] }),
+    apply: (_tx, input) => {
+      const found = kit.uses.sown.readHits({
+        text: input.words,
+        query: { kind: 'none', reason: 'no-encoder' },
+        limit: 10,
+        minSimilarity: 1,
+      });
+
+      return done(found.hits.length);
+    },
+  });
+
   const beds = kit.projection({
     name: 'beds',
     version: 1,
@@ -131,11 +174,19 @@ export function buildGarden(given: Given) {
       'garden.note': send,
       'garden.watered': watered,
       'garden.advise': advise,
+      'garden.sow': sow,
+      'garden.find': find,
     },
     projections: [beds],
   });
 
   return { features: [feature] as const };
+}
+
+function readWords(clear: JsonObject): string | null {
+  const words = clear['words'];
+
+  return typeof words === 'string' ? words : null;
 }
 
 function pickImpact() {

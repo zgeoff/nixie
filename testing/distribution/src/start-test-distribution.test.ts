@@ -102,11 +102,27 @@ test('it gives the value of an act, and any outcome of an attempt', async () => 
 test('it types each caller by the operations of the features alone', async () => {
   const ctx = await startTestDistribution(buildGarden);
 
-  type Named = 'garden.water' | 'garden.note' | 'garden.watered' | 'garden.advise';
+  type Named =
+    | 'garden.water'
+    | 'garden.note'
+    | 'garden.watered'
+    | 'garden.advise'
+    | 'garden.sow'
+    | 'garden.find';
 
   expectTypeOf<Parameters<typeof ctx.owner.act>[0]>().toEqualTypeOf<Named>();
   expectTypeOf<Parameters<typeof ctx.assistant.attempt>[0]>().toEqualTypeOf<Named>();
   expectTypeOf<Parameters<typeof ctx.hold>[0]>().toEqualTypeOf<Named>();
+});
+
+test('it finds "planting" when a test searches for "plant"', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  await ctx.owner.act('garden.sow', { words: 'planting' });
+
+  const found = await ctx.owner.act('garden.find', { words: 'plant' });
+
+  expect(found).toBe(1);
 });
 
 test('it holds an operation on a card, which the user answers', async () => {

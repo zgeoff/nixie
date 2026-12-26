@@ -15,6 +15,7 @@
     "@heynixie/sandboxes": "workspace:*",
     "@heynixie/search": "workspace:*",
     "@heynixie/secrets": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "@heynixie/timers": "workspace:*",
     "@heynixie/tool-surface": "workspace:*",

@@ -175,9 +175,9 @@
           {
             "name": "testing",
             "from": ["testing"],
-            "allow": ["core", "lib"],
+            "allow": ["core", "lib", "sqlite-store"],
             "allowWithin": "*/*",
-            "reason": "a test helper serves every feature, so it names none; import a core package or a lib, and let the test pass in the rest"
+            "reason": "a test helper serves every feature, so it names none; import a core package, a lib or the SQLite store, whose keyword index core search runs on, and let the test pass in the rest"
           },
           {
             "name": "feature-distribution",

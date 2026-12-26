@@ -6,8 +6,9 @@ import type { Actor } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
-import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import { buildFakeEncoderSession } from '@heynixie/search/test-utils';
 import { secrets } from '@heynixie/secrets';
+import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
@@ -82,7 +83,8 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
   const timing = timers.create({ readZone });
 
   const searching = search.create({
-    openKeywordIndex: buildFakeKeywordIndex,
+    // The real index, in memory, because another one would give other answers.
+    openKeywordIndex,
     encoder: {
       id: 'fake',
       open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
