@@ -440,17 +440,17 @@ test('it starts no worker and hands over no host until every service is ready', 
   const garden = ctx.buildGarden(notes.buildUse<GardenScope>(), () => Promise.resolve('reached'));
   const state = { isStarted: false };
 
-  const starting = (async () => {
-    await startTestHost({ features: [garden], services: [notes.service], workers: 'running' });
-
-    state.isStarted = true;
-  })();
-
   onTestFinished(async () => {
     ready.resolve(undefined);
 
     await starting;
   });
+
+  const starting = (async () => {
+    await startTestHost({ features: [garden], services: [notes.service], workers: 'running' });
+
+    state.isStarted = true;
+  })();
 
   await waitForQuiet();
 
