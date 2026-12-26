@@ -83,6 +83,7 @@
   "type": "module",
   "scripts": {
     "audit": "bun audit",
+    "bench": "rig bench",
     "boundaries": "turbo boundaries && bun scripts/boundaries/run-package-check.ts",
     "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run check:name-leaks && bun run test && bun run test:browser && bun run test:docker && bun run test:e2e",
     "check:docs": "chex prose length links readmes skill",
