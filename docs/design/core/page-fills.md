@@ -74,7 +74,7 @@ interface OpenedFill {
     origin: string; // of the tab's top page
     controls: { control: string; origin: string; depth: number }[]; // the frame of each field. The top page has depth 0
     left: Promise<unknown>; // settles when the tab leaves this page or closes
-    cardGone: Promise<unknown>; // settles when no card field holds a typed value
+    secretGone: Promise<unknown>; // settles when no field holds a typed secret
   }): Promise<
     | { kind: 'opened'; values: { control: string; value: string }[] }
     | { kind: 'stopped'; at: FillReport['at'] }
