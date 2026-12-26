@@ -63,8 +63,9 @@ nixie can call a server that speaks Anthropic's Messages API or OpenAI's Respons
    `context_window` is how many tokens the model holds. Leave out `key_path` when the server needs
    no key. Add `sees_pictures: true` when the model reads pictures.
 
-   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install). The
-   component has no setting for the key of one of these servers.
+   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install).
+   Leave `key_path` out of the entry, and put the key in `secretFiles`, named by the server's ID:
+   `secretFiles: { 'home_models.shed.key_path': config.requireSecret('shedKey') }`.
 
 2. When the server's address is private, add `within` with the one network it is in, such as
    `within: 192.0.2.20/32`. When the server is on nixie's own host, list its origin in

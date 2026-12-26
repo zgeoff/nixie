@@ -414,6 +414,10 @@ test('it shows no buttons, takes no more words and names no ending when a questi
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
       description: {
         kind: 'drawn',
         value: {
@@ -744,6 +748,10 @@ test('it leaves a routine card out of the press while you edit it', async () => 
     buildMockQuestion({
       id: 'question-1',
       reason,
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
       description: {
         kind: 'drawn',
         value: {

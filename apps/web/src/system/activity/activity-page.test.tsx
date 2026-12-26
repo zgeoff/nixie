@@ -192,6 +192,87 @@ test('it reads what an action was given and returned only once you open its row,
   });
 });
 
+test('it shows the site that a send contacts once you open its row, and no line that the row shows already', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        summary: {
+          sentence: 'Order bulbs for the north bed',
+          fields: [
+            { label: 'Note', value: 'Leave them by the shed.' },
+            { label: 'Contacts', value: 'https://bulbs.garden.test' },
+          ],
+        },
+        result: 'sent',
+        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-1', value: null },
+    input: { kind: 'present', value: { note: 'Leave them by the shed.' } },
+  });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Order bulbs/u });
+
+  const shownBefore = rendered.queryByText('https://bulbs.garden.test');
+
+  await ctx.user.click(row);
+
+  const contacts = await rendered.findByText('https://bulbs.garden.test');
+
+  expect({
+    shownBefore,
+    line: contacts.closest('dl')?.textContent,
+    notes: rendered.getAllByText('Leave them by the shed.').length,
+  }).toStrictEqual({
+    shownBefore: null,
+    line: 'Contactshttps://bulbs.garden.test',
+    notes: 1,
+  });
+});
+
+test('it shows no line of a forgotten action, even while the list still holds its words', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        summary: {
+          sentence: 'Order bulbs',
+          fields: [{ label: 'Note', value: 'Leave them by the shed.' }],
+        },
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('kernel.result', { result: null, input: { kind: 'forgotten' } });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  const row = await rendered.findByRole('button', { name: /^Order bulbs/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('This was forgotten.');
+
+  expect(rendered.queryByText('Leave them by the shed.')).toBeNull();
+});
+
 test('it drops what a row held once you close it, and reads it again when you open it', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });

@@ -324,6 +324,34 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
   }).toStrictEqual({ paused: true, isBannerGone: true });
 });
 
+test('it offers only the resume of all of nixie in a restored store that was paused before its copy', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const first = await ctx.start(model);
+  const enrolled = await first.enrol('Laptop');
+
+  await first.client(enrolled.token).act('kernel.pause', {});
+  await first.stop();
+
+  const restored = await ctx.restore();
+  const served = await ctx.start(model, restored);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('nixie is paused by a restore');
+
+  const shown = await page.waitForText('\nStop');
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    resumes: shown.split('\n').filter((line) => line.startsWith('Resume')),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ resumes: ['Resume nixie'], isBannerGone: true });
+});
+
 test.each([
   {
     name: 'pause',

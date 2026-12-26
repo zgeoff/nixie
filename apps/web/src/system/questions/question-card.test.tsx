@@ -23,9 +23,54 @@ function setupTest() {
     'rules.change': { rule: 'rule-1', version: 1 },
   });
 
+  const mailQuestion = buildMockQuestion({
+    operation: 'gmail.send',
+    choices: [
+      { choice: 'approve', label: 'Send', takesEdits: true },
+      { choice: 'reject', label: 'Reject' },
+    ],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Send a mail to sam@example.org',
+        fields: [
+          { label: 'As HTML', html: '<p>Does 10 suit you?</p>' },
+          {
+            label: 'Text',
+            value: 'Does 10 suit you?',
+            edit: { path: ['text'], kind: 'text', clears: [['html']] },
+          },
+          { label: 'Note', value: 'Bring gloves', edit: { path: ['note'], kind: 'text' } },
+        ],
+      },
+      version: 'version-1',
+    },
+  });
+
+  const MailCard = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <QuestionCard
+        areNamesSettled
+        onSettled={(_question, answer) => {
+          if (answer.kind === 'answered') {
+            setOutcome(answer);
+          }
+        }}
+        outcome={outcome}
+        question={mailQuestion}
+      />
+    );
+  };
+
   return {
     calls: stub.calls,
     nixie: stub.nixie,
+
+    // a card of a mail with HTML, whose text and note you can edit
+    mailQuestion,
+    renderMailCard: () => render(<MailCard />, { nixie: stub.nixie }),
     updateValue: stub.updateValue,
     updateResult: stub.updateResult,
     user: userEvent.setup(),
@@ -383,7 +428,7 @@ test('it turns every button of the card off while the page catches up', () => {
         outcome={null}
         question={buildMockQuestion({
           choices: [
-            { choice: 'approve', label: 'Water' },
+            { choice: 'approve', label: 'Water', takesEdits: true },
             { choice: 'reject', label: 'Reject' },
             { choice: 'later', label: 'Later' },
           ],
@@ -423,6 +468,148 @@ test('it turns every button of the card off while the page catches up', () => {
     'Edit',
     'Later',
     'Always allow',
+  ]);
+});
+
+test('it hides the HTML of a mail while your text differs, and shows it again when you put the text back', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note' }), '!');
+
+  const isShownAfterNote = rendered.queryByTitle('As HTML') !== null;
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!!');
+
+  const typed = rendered.getByRole('textbox', { name: 'Text' }).textContent;
+  const isShownAfterText = rendered.queryByTitle('As HTML') !== null;
+
+  await ctx.user.keyboard('{Backspace}{Backspace}');
+
+  expect({ typed, isShownAfterNote, isShownAfterText }).toStrictEqual({
+    typed: 'Does 10 suit you?!!',
+    isShownAfterNote: true,
+    isShownAfterText: false,
+  });
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it shows the HTML of a mail again when you cancel the edit', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel edit' }));
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it keeps the HTML of a mail off the card once you approved your own text', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByText('Approved. nixie ran it.');
+
+  expect(rendered.getAllByRole('definition').map((line) => line.textContent)).toStrictEqual([
+    'Does 10 suit you?!',
+    'Bring gloves',
+  ]);
+});
+
+test('it keeps the HTML of a mail off while the card shows your text after another browser answered', async () => {
+  const ctx = setupTest();
+
+  const Card = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <>
+        <QuestionCard
+          areNamesSettled
+          onSettled={() => {}}
+          outcome={outcome}
+          question={ctx.mailQuestion}
+        />
+        <button
+          onClick={() => {
+            setOutcome({ kind: 'gone' });
+          }}
+          type="button"
+        >
+          Answer elsewhere
+        </button>
+      </>
+    );
+  };
+
+  const rendered = renderWithRouter(<Card />, { nixie: ctx.nixie });
+
+  const editButton = await rendered.findByRole('button', { name: 'Edit' });
+
+  await ctx.user.click(editButton);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Answer elsewhere' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Text' })).toHaveTextContent('Does 10 suit you?!');
+  expect(rendered.queryByTitle('As HTML')).toBeNull();
+});
+
+test('it shows the HTML of a mail that you rejected after an edit', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-owner' },
+  });
+
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await rendered.findByText('Rejected. nixie did not run it.');
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it offers no edit on a card that asks whether a send happened, because sending again sends the same words', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={{
+        ...ctx.mailQuestion,
+        reason: {
+          kind: 'unknown-send',
+          sendID: 'send-1',
+          attempts: 1,
+          why: 'refused',
+          probes: [],
+        },
+        choices: [
+          { choice: 'happened', label: 'It went' },
+          { choice: 'retry', label: 'Send it again' },
+          { choice: 'drop', label: 'Drop it' },
+        ],
+      }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'It went',
+    'Send it again',
+    'Drop it',
   ]);
 });
 

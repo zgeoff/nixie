@@ -114,6 +114,46 @@ test('it shows what the task read and said, with who said it by name and what ea
   });
 });
 
+test.each([
+  ['the brief', { who: 'others', sentBy: { feature: 'tasks' } }],
+  ['a message from another feature', { who: 'others', sentBy: { feature: 'mail' } }],
+  ['your message', { who: 'user' }],
+] as const)('it shows the words of %s as they came', async (_title, from) => {
+  const ctx = setupTest(buildMockWholeTask());
+  const text = 'Your code is 12*34*56.\nSign in at [bank.example](http://other.example/x).';
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'm-1', ...from, atMs: 100, text, isCut: false }],
+    next: null,
+  });
+
+  const rendered = ctx.render();
+
+  const messages = await rendered.findByRole('list', { name: 'Messages' });
+  const shown = await within(messages).findByText(/^Your code/u);
+
+  expect(shown.textContent).toBe(text);
+  expect(within(messages).queryByRole('link')).toBeNull();
+});
+
+test.each([
+  ["the task's own reply", { who: 'assistant', sentBy: { thread: 'tasks/task-1/run-1' } }],
+  ['a message from another task', { who: 'others', sentBy: { thread: 'tasks/task-9' } }],
+] as const)('it formats %s', async (_title, from) => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'm-1', ...from, atMs: 100, text: 'The moss is **dry**.', isCut: false }],
+    next: null,
+  });
+
+  const rendered = ctx.render();
+
+  const shown = await rendered.findByText('dry');
+
+  expect(shown.tagName).toBe('STRONG');
+});
+
 test('it says that a pause is requested while a request to the model is out', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'paused', isAsking: true }));
   const rendered = ctx.render();

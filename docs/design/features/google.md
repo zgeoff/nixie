@@ -288,7 +288,8 @@ const mailSend = {
 ```
 
 - You can edit the subject and the text of a new mail, and the text of a reply. Changing the text
-  drops the HTML, by `clears`. A stored draft can't be edited on its card.
+  drops the HTML, by `clears`, and the card hides it until you put the old text back. A stored draft
+  can't be edited on its card.
 - **`mail-read` calls `tagLinks` in its `record`,** with the text and the link targets that the HTML
   reader returns, or with `links: []` for plain text. When it answers null, the transcript ended, so
   the read fails and says so. The plain text of a draft comes as the draft holds it, because the
