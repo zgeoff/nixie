@@ -462,9 +462,9 @@ test('it names no tool for a link or for your own mail to a task that has neithe
 
   const tools = ctx.modelRequests.find(ctx.isTask)?.tools ?? [];
   const mail = tools.filter((tool) => ['mail_list', 'mail_read', 'mail_send'].includes(tool.name));
-  const named = mail.map((tool) => tool.description.match(/web_fetch|google_|Gmail/u));
+  const named = mail.map((tool) => /web_fetch|google_|Gmail/u.test(tool.description));
 
-  expect(named).toStrictEqual([null, null, null]);
+  expect(named).toStrictEqual([false, false, false]);
 });
 
 test('it words a wait for mail on its card', async () => {
