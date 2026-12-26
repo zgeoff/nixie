@@ -4,7 +4,7 @@ import { toBlockID } from '../render/to-block-id.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { collectAnswerText } from './build-model-request.ts';
+import { collectAnswerText } from './collect-answer-text.ts';
 import { probeRequestLost } from './probe-request-lost.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';

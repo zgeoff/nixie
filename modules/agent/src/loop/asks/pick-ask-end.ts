@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { FailureKind, ModelEvent, ModelUsage } from '../../types.ts';
-import { collectAnswerText } from '../turn/build-model-request.ts';
+import { collectAnswerText } from '../turn/collect-answer-text.ts';
 import type { AskCut } from './create-live-ask.ts';
 import type { AskOutcome } from './types.ts';
 
