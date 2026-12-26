@@ -59,6 +59,12 @@ test.each([
     '{"code":"4412"}',
     '{"code":"4412"}',
   ],
+  [
+    'gives nothing of a secret input when the scrub of known secrets renamed a field',
+    'shed_set_lock',
+    '{"door":"north","[secret removed]":"4412"}',
+    null,
+  ],
   ['gives nothing of a secret input that is no JSON', 'shed_set_lock', '{"code":"44', null],
   ['gives nothing of a secret input that has no fields', 'shed_set_lock', '"4412"', null],
 ])('it %s', (_title, toolName, input, picked) => {

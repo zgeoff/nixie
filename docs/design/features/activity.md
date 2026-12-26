@@ -183,8 +183,9 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
   result. Make the cut after `readToolUses` has taken out known secrets.
 - A call that still runs shows its name and its input, without the fields that its operation marks
   as `secret`, because nixie knows a new secret only once the call has kept it. The distribution
-  leaves those fields out, in the `pickRunningInput` that it passes in. A tool of an MCP server
-  marks no field, so its whole input shows.
+  leaves those fields out, in the `pickRunningInput` that it passes in. When a known secret stood in
+  the name of a field, the call shows its name alone. A tool of an MCP server marks no field, so
+  nothing of its input is left out.
 - A call that was refused or failed shows its name and how it ended, and never its input, which may
   hold a secret that nixie doesn't know yet.
 - The working line asks nothing before the turn's first call.

@@ -22,7 +22,9 @@ export function pickRunningInput(
 
   const fields = parseFields(input);
 
-  return fields === null
+  // A field whose own name holds a known secret comes with another name, which no operation gives, so
+  // nothing tells whether it is one to leave out.
+  return fields === null || !Object.keys(fields).every((name) => /^\w+$/u.test(name))
     ? null
     : JSON.stringify(
         Object.fromEntries(Object.entries(fields).filter(([name]) => !secretFields.includes(name))),
