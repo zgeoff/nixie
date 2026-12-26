@@ -28,7 +28,6 @@ import type {
   KernelPorts,
   Log,
   ShortIDs,
-  SubjectRef,
   WiredRead,
   WiredTx,
 } from '@heynixie/kernel';
@@ -251,7 +250,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ...carrying,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
-    readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readDeviceName: (wired, cause) => {
+      const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
+
+      return session === undefined
+        ? Promise.resolve(null)
+        : needs.readDeviceName(wired, session.id);
+    },
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
@@ -525,15 +530,4 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       workingLine.feature,
     ] as const,
   };
-}
-
-// The device the owner writes from: the one their session signed in on.
-function readCauseDevice(
-  readDeviceName: NixieAssistantNeeds['readDeviceName'],
-  wired: WiredRead,
-  cause: readonly SubjectRef[],
-): Promise<string | null> {
-  const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
-
-  return session === undefined ? Promise.resolve(null) : readDeviceName(wired, session.id);
 }
