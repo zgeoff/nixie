@@ -105,6 +105,7 @@ async function setupTest() {
 
   return {
     job,
+    inPump,
     engine,
     outside,
     clock: first.clock,
@@ -119,7 +120,7 @@ async function setupTest() {
       inPump((tx) => tx.release(subject, reason)),
     act: (operation: 'pump.water' | 'pump.sow', bed: string) =>
       running.host.capability(undefined, { cause: [job] }).act(operation, { bed }),
-    actFor: (cause: readonly SubjectRef[], operation: 'pump.water', bed: string) =>
+    actFor: (cause: readonly SubjectRef[], operation: 'pump.water' | 'pump.sow', bed: string) =>
       running.host.capability(undefined, { cause }).act(operation, { bed }),
     pause: (only?: SubjectRef) => {
       const request = only === undefined ? {} : { only };
@@ -629,6 +630,66 @@ test('it gives a question that asked again its own length of time when the user 
   const expiry = await ctx.readExpiry();
 
   expect(expiry).toStrictEqual({ atMs: untilMs + 60_000, source: 'policy' });
+});
+
+test('it rejects only held approvals for the exact cause and leaves unanswered cards open', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.pause();
+  await ctx.act('pump.sow', 'beans');
+  await ctx.answer('approve');
+
+  ctx.clock.advance(1);
+
+  await ctx.actFor([{ ...ctx.job, id: 'job-2' }], 'pump.sow', 'peas');
+  await ctx.answer('approve', 1);
+
+  ctx.clock.advance(1);
+
+  await ctx.actFor([{ type: 'pump.engine', id: ctx.job.id }], 'pump.sow', 'leeks');
+  await ctx.answer('approve', 2);
+
+  ctx.clock.advance(1);
+
+  await ctx.act('pump.sow', 'onions');
+
+  const unanswered = await ctx.readCard(3);
+
+  await ctx.inPump((tx) => tx.rejectHeldApprovals(ctx.job, 'The work ended.'));
+  await ctx.resume();
+
+  await waitForQuiet();
+
+  expect({ sown: ctx.outside.sown.toSorted(), card: await ctx.readCard() }).toStrictEqual({
+    sown: ['leeks', 'peas'],
+    card: unanswered,
+  });
+});
+
+test('it rolls the cancellation back with the write that asked for it', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('pump.sow');
+
+  await ctx.act('pump.sow', 'beans');
+  await ctx.hold(ctx.job, 'limit');
+  await ctx.answer('approve');
+
+  await expect(
+    ctx.inPump(async (tx) => {
+      await tx.rejectHeldApprovals(ctx.job, 'The work ended.');
+
+      throw new Error('the write failed');
+    }),
+  ).rejects.toThrow('the write failed');
+
+  await ctx.release(ctx.job, 'limit');
+
+  await waitForQuiet();
+
+  expect(ctx.outside.sown).toStrictEqual(['beans']);
 });
 
 test('it lets the user reject after approving held work', async () => {

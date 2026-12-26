@@ -2,21 +2,16 @@ import { readRefusalKind } from '../../../system/act/read-refusal-kind.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { runRead } from '../../../system/act/run-read.ts';
 import type { Press } from '../../../system/act/types.ts';
-import { buildAnswerInput } from '../../../system/questions/build-answer-input.ts';
-import type { Question } from '../../../system/questions/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient } from '../../../system/types.ts';
 
 export interface StopPresses {
-  readonly answer: Press<'kernel.answer'>;
   readonly pause: Press<'kernel.pause'>;
   readonly stop: Press<'conversation.stop'>;
   readonly stopWait: Press<'threads.stop-wait'>;
 }
 
 export interface AskedStop {
-  readonly approvals: readonly Question[];
-
   // the queued sends that the question listed
   readonly sendIDs: readonly string[];
 
@@ -34,25 +29,6 @@ export async function runStop(
   await runOperation(presses.pause, {
     only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
   });
-
-  for (const question of asked.approvals) {
-    const answer = await runOperation(
-      presses.answer,
-      buildAnswerInput(question, { choice: 'reject' }, [], 'The conversation was stopped.'),
-    );
-
-    if (answer.kind === 'ran' && answer.value.kind === 'closed') {
-      continue;
-    }
-
-    if (
-      answer.kind !== 'ran' ||
-      answer.value.kind !== 'answered' ||
-      answer.value.result.kind !== 'rejected'
-    ) {
-      throw new Error('The approval could not be cancelled.');
-    }
-  }
 
   await runOperation(presses.stop, { sendIDs: asked.sendIDs });
 

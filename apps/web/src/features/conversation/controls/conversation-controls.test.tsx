@@ -298,92 +298,70 @@ test('it holds the conversation, stops its own sends that it listed, and ends ea
   ]);
 });
 
-test.each(['answered', 'closed'] as const)(
-  'it cancels a held approval and leaves an unanswered card open when the answer is %s',
-  async (ending) => {
-    const ctx = setupTest();
+test('it previews a held approval and leaves cancellation to Stop', async () => {
+  const ctx = setupTest();
 
-    ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
 
-    ctx.stub.updateValueByInput('kernel.activity', (input) => ({
-      records:
-        pickField(pickField(input, 'about'), 'type') === 'kernel.question'
-          ? [
-              buildMockActionRecord({ id: 'invalid', operation: 'kernel.answer', atMs: 4000 }),
-              buildMockActionRecord({ id: 'answer-1', operation: 'kernel.answer', atMs: 3000 }),
-            ].filter(() => pickField(pickField(input, 'about'), 'id') === 'question-1')
-          : ['action-1', 'action-2'].map((id) =>
-              buildMockActionRecord({
-                id,
-                operation: 'web.fetch',
-                cause: [ctx.conversation],
-                result: 'asked',
-              }),
-            ),
-      nextAfterSeq: 9,
-      nextBeforeSeq: null,
-      hasMore: false,
-      isStoppedEarly: false,
-    }));
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      pickField(pickField(input, 'about'), 'type') === 'kernel.question'
+        ? [
+            buildMockActionRecord({ id: 'invalid', operation: 'kernel.answer', atMs: 4000 }),
+            buildMockActionRecord({ id: 'answer-1', operation: 'kernel.answer', atMs: 3000 }),
+          ].filter(() => pickField(pickField(input, 'about'), 'id') === 'question-1')
+        : ['action-1', 'action-2'].map((id) =>
+            buildMockActionRecord({
+              id,
+              operation: 'web.fetch',
+              cause: [ctx.conversation],
+              result: 'asked',
+            }),
+          ),
+    nextAfterSeq: 9,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
 
-    ctx.stub.updateValue('kernel.questions', [
-      buildMockQuestion({ operation: 'web.fetch', askedAtMs: 2000 }),
-      buildMockQuestion({
-        id: 'question-2',
-        actionID: 'action-2',
-        operation: 'web.fetch',
-        askedAtMs: 2000,
-      }),
-    ]);
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ operation: 'web.fetch', askedAtMs: 2000 }),
+    buildMockQuestion({
+      id: 'question-2',
+      actionID: 'action-2',
+      operation: 'web.fetch',
+      askedAtMs: 2000,
+    }),
+  ]);
 
-    ctx.stub.updateValueByInput('kernel.result', (input) => ({
-      result: { kind: 'done', actionID: 'invalid', value: { kind: 'invalid-edit' } },
-      input: { kind: 'present', value: {} },
-      ...(pickField(input, 'actionID') === 'answer-1'
-        ? {
-            result: { kind: 'done', actionID: 'answer-1', value: { kind: 'held', by: [] } },
-            input: { kind: 'present', value: { questionID: 'question-1', choice: 'approve' } },
-          }
-        : {}),
-    }));
+  ctx.stub.updateValueByInput('kernel.result', (input) => ({
+    result: { kind: 'done', actionID: 'invalid', value: { kind: 'invalid-edit' } },
+    input: { kind: 'present', value: {} },
+    ...(pickField(input, 'actionID') === 'answer-1'
+      ? {
+          result: { kind: 'done', actionID: 'answer-1', value: { kind: 'held', by: [] } },
+          input: { kind: 'present', value: { questionID: 'question-1', choice: 'approve' } },
+        }
+      : {}),
+  }));
 
-    const answer: OutputOf<'kernel.answer'> =
-      ending === 'closed'
-        ? { kind: 'closed', state: { kind: 'expired', source: 'policy', atMs: 5000 }, result: null }
-        : {
-            kind: 'answered',
-            result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-you' },
-          };
+  const rendered = ctx.render();
 
-    ctx.stub.updateValue('kernel.answer', answer);
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
 
-    const rendered = ctx.render();
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels 1 action not yet started: web.fetch.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
 
-    const stop = await rendered.findByRole('button', { name: 'Stop' });
+  await waitFor(() => {
+    expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  });
 
-    await ctx.user.click(stop);
-    await rendered.findByText('The stop cancels 1 action not yet started: web.fetch.');
-    await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
-
-    await waitFor(() => {
-      expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
-    });
-
-    expect(ctx.readPresses()).toStrictEqual([
-      { operation: 'kernel.pause', input: { only: ctx.conversation } },
-      {
-        operation: 'kernel.answer',
-        input: {
-          questionID: 'question-1',
-          choice: 'reject',
-          seenDescriptionVersion: 'version-1',
-          note: 'The conversation was stopped.',
-        },
-      },
-      { operation: 'conversation.stop', input: { sendIDs: [] } },
-    ]);
-  },
-);
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'conversation.stop', input: { sendIDs: [] } },
+  ]);
+});
 
 test('it keeps confirmation and dismissal from racing during the last read', async () => {
   const ctx = setupTest();

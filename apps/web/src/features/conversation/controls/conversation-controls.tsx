@@ -13,7 +13,6 @@ import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
-import type { Question } from '../../../system/questions/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { HoldState } from '../../../system/timeline/types.ts';
@@ -32,7 +31,6 @@ export interface ConversationControlsProps {
 
 interface Asked {
   readonly control: ConversationControl;
-  readonly approvals: readonly Question[];
   readonly sendIDs: readonly string[];
 }
 
@@ -72,7 +70,6 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const pause = usePress('kernel.pause', holds);
   const resume = usePress('kernel.resume', holds);
   const stop = usePress('conversation.stop', holds);
-  const answer = usePress('kernel.answer', holds);
   const stopWait = usePress('threads.stop-wait', holds);
 
   const sent = useMutation({
@@ -83,9 +80,8 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
         .with('stop', () =>
           runStop(
             nixie,
-            { pause, stop, stopWait, answer },
+            { pause, stop, stopWait },
             {
-              approvals: asked.approvals,
               sendIDs: asked.sendIDs,
               timerTriggers: modules.flatMap((module) => module.timerTriggers ?? []),
             },
@@ -128,7 +124,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
             if (control === 'stop') {
               setConfirming(true);
             } else {
-              sent.mutate({ control, sendIDs: [], approvals: [] });
+              sent.mutate({ control, sendIDs: [] });
             }
           }}
           type="button"
@@ -139,8 +135,8 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       {isConfirming ? (
         <StopConfirmation
           isPending={sent.isPending}
-          onConfirm={(sendIDs, approvals) => {
-            sent.mutate({ control: 'stop', sendIDs, approvals });
+          onConfirm={(sendIDs) => {
+            sent.mutate({ control: 'stop', sendIDs });
           }}
           onKeep={() => {
             setConfirming(false);
@@ -149,7 +145,6 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       ) : null}
       <PressWait press={pause} />
       <PressWait press={resume} />
-      <PressWait press={answer} />
       <PressWait press={stop} />
       <PressWait press={stopWait} />
       {sent.isError ? (

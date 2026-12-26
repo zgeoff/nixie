@@ -14,7 +14,6 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
-import { isConversationAction } from '../controls/is-conversation-action.ts';
 import { isTurnEvent } from './is-turn-event.ts';
 import { pickActionRange } from './pick-action-range.ts';
 import { readThreadActions } from './read-thread-actions.ts';
@@ -177,6 +176,7 @@ async function readStops(
   sinceMs: number | undefined,
 ): Promise<readonly Stop[]> {
   const stops: Stop[] = [];
+  let approvals: Map<string, string[]> | undefined;
   let beforeSeq: number | undefined;
 
   while (true) {
@@ -199,19 +199,16 @@ async function readStops(
           ? ids.filter((id): id is string => typeof id === 'string')
           : [];
 
-        const names = await readStoppedSends(nixie, sendIDs, record.atMs);
+        approvals ??= await readStoppedApprovals(nixie);
+
+        const names = [
+          ...(await readStoppedSends(nixie, sendIDs, record.atMs)),
+          ...(approvals.get(record.id) ?? []),
+        ];
 
         const text = names.length === 0 ? 'Stopped.' : `Stopped. Cancelled ${names.join(', ')}.`;
 
         stops.push({ id: record.id, atMs: record.atMs, text });
-      }
-
-      if (record.operation === 'kernel.answer' && record.result === 'done') {
-        const name = await readStoppedApproval(nixie, record.id);
-
-        if (name !== null) {
-          stops.push({ id: record.id, atMs: record.atMs, text: `Cancelled ${name}.` });
-        }
       }
     }
 
@@ -221,6 +218,34 @@ async function readStops(
 
     beforeSeq = page.nextBeforeSeq;
   }
+}
+
+// The question names the action that rejected it, even when approval came after the preview.
+async function readStoppedApprovals(nixie: NixieClient): Promise<Map<string, string[]>> {
+  const questions = await runRead(nixie, 'kernel.questions', {
+    cause: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+    state: 'answered',
+  });
+
+  const names = new Map<string, string[]>();
+
+  for (const question of questions) {
+    const state = question.state;
+
+    if (
+      state.kind === 'answered' &&
+      state.choice === 'reject' &&
+      state.answeredFrom?.type === 'kernel.action'
+    ) {
+      const id = state.answeredFrom.id;
+      const list = names.get(id) ?? [];
+
+      list.push(question.operation);
+      names.set(id, list);
+    }
+  }
+
+  return names;
 }
 
 // A send can predate the oldest visible turn. Read back until every listed ID has a name.
@@ -259,30 +284,6 @@ async function readStoppedSends(
   }
 
   return names;
-}
-
-// The rejection carries the stop's note. Keep it at its own time even if the stop failed partway.
-async function readStoppedApproval(nixie: NixieClient, answerID: string): Promise<string | null> {
-  const contents = await runRead(nixie, 'kernel.result', { actionID: answerID });
-
-  const rejected =
-    contents.result?.kind === 'done' ? pickField(contents.result.value, 'result') : null;
-
-  const actionID = pickField(rejected, 'actionID');
-
-  if (
-    typeof actionID !== 'string' ||
-    pickField(rejected, 'kind') !== 'rejected' ||
-    pickField(rejected, 'note') !== 'The conversation was stopped.'
-  ) {
-    return null;
-  }
-
-  const page = await runRead(nixie, 'kernel.activity', { actionID });
-
-  const [record] = page.records;
-
-  return record !== undefined && isConversationAction(record) ? record.operation : null;
 }
 
 const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([

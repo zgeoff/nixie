@@ -361,6 +361,55 @@ test('it leaves a letter that has begun alone when a press names it', async () =
   });
 });
 
+test('it cancels an approval given between the last read and Stop, even across a restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] });
+
+  const cut = ctx.scriptHeld({ text: 'I asked you.' });
+
+  await ctx.post('Mail the seed list to Ana.');
+
+  await cut.entered;
+
+  const only = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
+
+  await ctx.you().act('kernel.pause', { only });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn', 'the card is still unanswered');
+
+  const approved = await ctx.you().act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  invariant(approved.kind === 'done' && approved.value.kind === 'held', 'the approval waits');
+
+  const stopped = await ctx.you().act('conversation.stop', { sendIDs: [] });
+
+  await ctx.settle();
+  await ctx.restart();
+
+  ctx.jobs.get('Ana').finish.resolve();
+  ctx.script({ text: 'No mail sent.' });
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  const result = await ctx.you().act('kernel.result', { actionID: card.actionID });
+
+  expect({
+    stopped: stopped.kind,
+    result: result.kind === 'done' && result.value.result?.kind,
+    posted: ctx.jobs.posted,
+    open: await ctx.readQuestions(),
+  }).toStrictEqual({ stopped: 'done', result: 'rejected', posted: [], open: [] });
+});
+
 test('it leaves a card that waits for you open, and starts what you approve after Restart', async () => {
   const ctx = await setupTest();
 

@@ -3,6 +3,7 @@ import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
@@ -122,7 +123,7 @@ function setupTest() {
   };
 }
 
-test('it names the send that a past stop cancelled outside the visible turns', async () => {
+test('it names only the approvals and sends cancelled by this stop outside the visible turns', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agent.turns', []);
@@ -149,6 +150,24 @@ test('it names the send that a past stop cancelled outside the visible turns', a
     isStoppedEarly: false,
   }));
 
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    isRecord(input) && input['state'] === 'answered'
+      ? ['stop-1', 'stop-2'].map((id) =>
+          buildMockQuestion({
+            operation: id === 'stop-1' ? 'web.fetch' : 'mail.read',
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'reject',
+              atMs: ctx.startMs + 4000,
+              presence: null,
+              answeredFrom: { type: 'kernel.action', id },
+            },
+          }),
+        )
+      : [],
+  );
+
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'stop-1', value: { stopped: ['send-1'] } },
     input: { kind: 'present', value: { sendIDs: ['send-1'] } },
@@ -156,7 +175,7 @@ test('it names the send that a past stop cancelled outside the visible turns', a
 
   const page = renderConversation(ctx.stub);
 
-  const line = await page.rendered.findByText('Stopped. Cancelled mail.send.');
+  const line = await page.rendered.findByText('Stopped. Cancelled mail.send, web.fetch.');
 
   expect(line).toBeVisible();
 });

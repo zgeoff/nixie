@@ -1066,6 +1066,9 @@
 @heynixie/kernel WriteTx.newSubject
 @heynixie/kernel WriteTx.newSubject.id
 @heynixie/kernel WriteTx.newSubject.type
+@heynixie/kernel WriteTx.rejectHeldApprovals
+@heynixie/kernel WriteTx.rejectHeldApprovals.id
+@heynixie/kernel WriteTx.rejectHeldApprovals.type
 @heynixie/kernel WriteTx.release
 @heynixie/kernel WriteTx.release.id
 @heynixie/kernel WriteTx.release.type

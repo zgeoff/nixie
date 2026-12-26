@@ -75,7 +75,11 @@ export async function claimQuestion(
             byActorID: claim.answerer.actor.id,
             presenceJSON: JSON.stringify(claim.answerer.presence),
             ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
-            ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
+
+            // A cancellation rejects now, even when it replaces an older held approval.
+            ...(claim.heldAtMs === null || claim.answer.choice === 'reject'
+              ? {}
+              : { givenAtMs: claim.heldAtMs }),
           },
 
           // The note is the user's own words, so it stays sealed, and a forget of the action

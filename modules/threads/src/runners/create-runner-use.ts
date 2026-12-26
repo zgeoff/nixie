@@ -43,7 +43,8 @@ export function createRunnerUse<S extends Scope>(
 
       return run;
     },
-    interrupt: (wired, threadID) => attachment.getPorts().interrupt(wired, getFeature(), threadID),
+    interrupt: (wired, threadID, interrupt) =>
+      attachment.getPorts().interrupt(wired, getFeature(), threadID, interrupt),
     lookAgain: (wired, threadID) => attachment.getPorts().lookAgain(wired, threadID),
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
     countWaits: (wired, threadID) =>

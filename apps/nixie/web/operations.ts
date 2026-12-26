@@ -1155,7 +1155,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Stops the running turn of the conversation, and the queued sends of the conversation that it names. One that has begun finishes.
+    // Stops the running turn of the conversation, cancels its held approvals and stops the queued sends it names. One that has begun finishes.
     // effects: conversation.stop
     readonly 'conversation.stop': {
       readonly input: {

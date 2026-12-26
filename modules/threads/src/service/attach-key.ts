@@ -4,6 +4,7 @@ import type { DeliveryRequest } from '../messages/write-delivery.ts';
 import type { RecordRead } from '../record/read-record-messages.ts';
 import type { ForgottenMessage, RecordedMessage } from '../record/types.ts';
 import type { MessageForgetting } from '../record/write-message-forgotten.ts';
+import type { InterruptOptions } from '../runs/write-interrupted.ts';
 import type { Beginning } from '../runs/write-run-began.ts';
 import type { Finishing } from '../thread/write-thread-finished.ts';
 import type { Opening } from '../thread/write-thread-opened.ts';
@@ -48,7 +49,12 @@ export interface ThreadsPorts {
   readonly stop: (wired: WiredTx, finishing: Finishing) => Promise<SubjectRef | null>;
 
   // Returns false, and changes nothing, for a thread that the feature didn't open.
-  readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<boolean>;
+  readonly interrupt: (
+    wired: WiredTx,
+    feature: string,
+    threadID: string,
+    options?: InterruptOptions,
+  ) => Promise<boolean>;
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;

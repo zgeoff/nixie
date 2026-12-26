@@ -3,7 +3,12 @@ import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 
+export interface InterruptOptions {
+  readonly rejectHeldApprovals: string;
+}
+
 export interface Interrupting {
+  readonly options?: InterruptOptions | undefined;
   readonly thread: ThreadRow;
 
   // A step of the thread runs in this process now.
@@ -17,6 +22,12 @@ export async function writeInterrupted(
   interrupting: Interrupting,
 ): Promise<boolean> {
   const thread = interrupting.thread;
+  const subject = { type: THREAD_SUBJECT_TYPE, id: thread.thread_id } as const;
+
+  if (interrupting.options !== undefined) {
+    await tx.rejectHeldApprovals(subject, interrupting.options.rejectHeldApprovals);
+  }
+
   const hasTurn = interrupting.isRunning || thread.is_stepping === 1 || thread.next_at_ms !== null;
 
   if (thread.state !== 'open' || !hasTurn) {
@@ -25,7 +36,7 @@ export async function writeInterrupted(
 
   await tx.append({
     kind: THREAD_KINDS.interrupted,
-    subject: { type: THREAD_SUBJECT_TYPE, id: thread.thread_id },
+    subject,
   });
 
   return true;

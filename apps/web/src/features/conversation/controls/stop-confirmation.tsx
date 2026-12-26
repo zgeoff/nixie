@@ -17,7 +17,7 @@ export interface StopConfirmationProps {
   readonly isPending: boolean;
 
   // gets the queued sends that the question listed
-  readonly onConfirm: (sendIDs: readonly string[], approvals: readonly Question[]) => void;
+  readonly onConfirm: (sendIDs: readonly string[]) => void;
   readonly onKeep: () => void;
 }
 
@@ -82,7 +82,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
     );
 
     if (!added && !newApproval) {
-      props.onConfirm(collectQueuedSendIDs(latest.data.records), latest.data.approvals);
+      props.onConfirm(collectQueuedSendIDs(latest.data.records));
     }
   };
 

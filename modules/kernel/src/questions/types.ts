@@ -67,7 +67,9 @@ export type GivenWhen =
 
 export interface ClaimInput {
   readonly answer: Answer;
-  readonly answerer: Answerer;
+  readonly answerer: Pick<Answerer, 'cause' | 'presence'> & {
+    readonly actor: { readonly id: string };
+  };
 
   // The input the action runs with, recorded on the answer when the answer carries edits.
   readonly input: unknown;

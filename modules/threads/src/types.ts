@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import type { typeKey } from './messages/type-key.ts';
 import type { FileRefusal, Text } from './messages/types.ts';
 import type { ForgetMessage, ReadRecord } from './record/types.ts';
+import type { InterruptOptions } from './runs/write-interrupted.ts';
 import type { Step, StepEnd } from './steps/types.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -317,10 +318,13 @@ export interface OwnThreads {
   // that step and finish the thread then.
   readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<SubjectRef | null>;
 
-  // Ends the turn now running, and keeps the run. A thread that neither steps nor waits keeps
-  // nothing of it. Returns true when the feature opened the thread, even if nothing was kept, and
-  // false for any other, so a service that only knows the thread can ask each feature in turn.
-  readonly interrupt: (wired: WiredTx, threadID: string) => Promise<boolean>;
+  // Ends the turn and keeps the run. Returns false for another feature's thread.
+  // Only an explicit stop asks to reject the thread's held approvals with a note.
+  readonly interrupt: (
+    wired: WiredTx,
+    threadID: string,
+    options?: InterruptOptions,
+  ) => Promise<boolean>;
 
   // Steps the thread at once when it only waits for the time that its last step named, such as one
   // whose model came back. Returns false while a step of it runs, which may have looked too early, so
