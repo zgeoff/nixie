@@ -95,6 +95,7 @@ test('it runs the program as a plain account, in a sandbox that is gone afterwar
 
   expect({
     command: ctx.renderer.commands.at(-1),
+    limits: ctx.renderer.specs.at(-1)?.limits,
     held: ctx.renderer.held.size,
   }).toStrictEqual({
     command: [
@@ -107,6 +108,7 @@ test('it runs the program as a plain account, in a sandbox that is gone afterwar
       '/app/draw.js',
       'draw',
     ],
+    limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 4096 },
     held: 0,
   });
 });
