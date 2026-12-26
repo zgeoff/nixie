@@ -20,6 +20,7 @@ test.each([
   { folder: 'apps/web', kind: 'client' },
   { folder: 'apps/nixie', kind: 'distribution' },
   { folder: 'migration/v1-import', kind: 'migration' },
+  { folder: 'testing/distribution', kind: 'testing' },
   { folder: 'verify', kind: 'verify' },
 ])('it reads $folder as a package of the kind $kind', async (row) => {
   const ctx = await setupTest();
@@ -43,7 +44,28 @@ test.each([
       name: '@heynixie/example',
       description: 'an example',
       exportKeys: ['.'],
+      dependencyNames: [],
     },
+  ]);
+});
+
+test('it reads the name of every package that a package.json depends on', async () => {
+  const ctx = await setupTest();
+
+  await Bun.write(
+    join(ctx.root, 'libs/alpha/package.json'),
+    JSON.stringify({
+      dependencies: { '@heynixie/beta': 'workspace:*' },
+      devDependencies: { zod: 'catalog:' },
+      peerDependencies: { '@heynixie/gamma': 'workspace:*' },
+      optionalDependencies: { '@heynixie/delta': 'workspace:*' },
+    }),
+  );
+
+  const packages = await ctx.readWorkspacePackages();
+
+  expect(packages.map((found) => found.dependencyNames)).toStrictEqual([
+    ['@heynixie/beta', 'zod', '@heynixie/gamma', '@heynixie/delta'],
   ]);
 });
 

@@ -39,7 +39,7 @@ interface EntriesTable {
   is_forgotten: number;
   version: number;
 
-  // The secrets it holds, as JSON: the password, or the number, the expiry and the code of a card.
+  // The secret it holds, as a JSON list: the password, or the whole card.
   refs: string;
 
   // The password that a change under way types into the page, until the entry keeps one of the two.
@@ -258,7 +258,7 @@ export interface Card {
   readonly version: number;
   readonly isLocked: boolean;
 
-  // names its number, its expiry and its code, and opens none
+  // names the one secret that holds the whole card, and opens nothing
   readonly refs: readonly string[];
 }
 

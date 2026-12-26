@@ -1,5 +1,5 @@
 import type { Migration, Projection, ReadTx, Scope, WriteTx } from '@heynixie/kernel';
-import type { CardPart, SecretRead, SecretScrub, SecretSource } from '../types.ts';
+import type { SecretParts, SecretRead, SecretScrub, SecretSource } from '../types.ts';
 import type { LastSource, SecretSlot } from '../use/types.ts';
 
 export type SecretRef = string & { readonly __secret: true };
@@ -276,12 +276,12 @@ export interface StoredSecrets<
     ref: SecretRef,
   ) => Promise<number | null>;
 
-  // Adds every value the log holds for this feature to the host's scrub, once at start, each as the
-  // part of a card that its secret is now, and as no card's without findCardPart. Returns no value.
+  // Adds every value the log holds for this feature to the host's scrub, once at start, each whole
+  // and in the parts that its secret has now, and whole alone without findParts. Returns no value.
   // With only, it adds the values of that one secret, as a start would.
   readonly readIntoScrub: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-    findCardPart?: (ref: SecretRef) => CardPart | undefined,
+    findParts?: (ref: SecretRef) => SecretParts | undefined,
     only?: SecretRef,
   ) => Promise<void>;
 
@@ -296,10 +296,10 @@ export interface StoredSecrets<
     ref: string,
   ) => Promise<string | null>;
 
-  // Every present value that nixie can open.
+  // Every present value that nixie can open, by the ref of its secret.
   readonly readValues: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-  ) => Promise<readonly string[]>;
+  ) => Promise<ReadonlyMap<SecretRef, string>>;
 
   // The value of one kept secret that nixie can open.
   readonly readValue: (

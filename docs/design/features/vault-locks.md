@@ -47,8 +47,8 @@ When you lock secrets, nixie makes a new key for them, seals the values under it
 to the public half.
 
 ```ts
-await vault.entries.lock(tx, [numberRef, expiryRef, codeRef]); // → { lockID }. One tap then opens all three
-await vault.entries.unlock(tx, numberRef); // unlocks the three. Needs the key of this action's tap
+await vault.entries.lock(tx, [ref]); // → { lockID }. One tap then opens the password, or the whole card
+await vault.entries.unlock(tx, ref); // needs the key of this action's tap
 
 // Yours alone. Each takes a fresh tap, and copy and recoveryCopy are secret input.
 await act('vault.set-up-lock', { publicKey, passkeyID, copy, recoveryCopy });
@@ -140,8 +140,9 @@ the copy with a fresh tap. The password opens.
 approval takes a fresh tap, and the browser sends the key of the card's lock with it. The attempt
 calls the fill with its own context. The secrets service finds the shop and the frame in the
 approved action, and the browser reports the same two. The vault gives the key of the card's lock,
-and the three values are typed. When nixie restarts before the attempt, the key is gone. The fill
-types nothing, and the card asks for your passkey again.
+and the number, the expiry and the code are each typed into a field of their own. When nixie
+restarts before the attempt, the key is gone. The fill types nothing, and the card asks for your
+passkey again.
 
 ## Constraints
 
@@ -225,8 +226,9 @@ types nothing, and the card asks for your passkey again.
 - It takes the copy of the private half for each passkey that came along, under the passkey's ID, so
   that passkey still opens your locked entries. The passkeys come in first, as
   [the import from v1](import-from-v1.md) says.
-- It refuses a locked card of v1, names the card, and says to unlock it in the earlier nixie first.
-  v1 sealed the number, expiry and code as one value, and nixie can't split it without your passkey.
+- A locked password or card comes over still sealed. nixie can't check what a locked card holds.
+  When it can't be read as a card, you find out when you first reveal it or pay with it: the page
+  shows none of it, and the payment types nothing.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
 - A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it

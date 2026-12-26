@@ -207,7 +207,7 @@ export async function openChromeTab(web: Web) {
         .map((node) => ({ control: node.control, origin: node.origin, depth: node.depth })),
       left: page.left.promise,
 
-      // It never looks for a field that the page emptied, so a card counts as there until the tab leaves.
+      // It never looks for a field that the page emptied, so a value counts as there until the tab leaves.
       cardGone: page.left.promise,
     });
 

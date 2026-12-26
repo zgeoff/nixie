@@ -297,8 +297,8 @@ gone.
 ### What other features get
 
 ```ts
-// The secrets that a payment may open: the three of the card that its input names, or of your only
-// card. Empty when it names none. The app puts it in the vault's `opens`.
+// The secret that a payment may open: the one of the card that its input names, or of your only card.
+// Empty when it names none. The app puts it in the vault's `opens`.
 wallet.readRefsToOpen; // WiredReadPort<[input: unknown], readonly string[]>
 ```
 

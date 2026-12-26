@@ -124,7 +124,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
       label: 'Garden card',
       username: null,
       sites: [],
-      refs: ['number-1', 'expiry-1', 'code-1'],
+      refs: ['card-1'],
     }),
     ctx.buildEntry({
       entryID: 'entry-3',
@@ -168,22 +168,44 @@ test('it shows a password until you hide it', async () => {
   expect(shown.rendered.container).not.toHaveTextContent('fern-and-moss');
 });
 
-test('it reveals the three parts of a card as one line', async () => {
+test.each([
+  ['is no JSON', '4000001234567899'],
+  ['misses a part', '{"number":"4000001234567899","expiry":"11/31"}'],
+  ['has a part that is no text', '{"number":4000001234567899,"expiry":"11/31","code":"907"}'],
+])('it shows nothing of a card whose value %s, and says so', async (_name, value) => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('secrets.reveal', { value: '123' });
+  ctx.stub.updateValue('secrets.reveal', { value });
 
-  const shown = await ctx.showEntries(
-    ctx.buildEntry({ kind: 'card', refs: ['number-1', 'expiry-1', 'code-1'] }),
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card' }));
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal card' }));
+
+  const alert = await shown.rows.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'Nothing is shown. What this entry keeps can’t be read as a card.',
   );
+
+  expect(shown.rendered.container).not.toHaveTextContent('4000001234567899');
+});
+
+test('it reveals a whole card as one line, and asks once', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('secrets.reveal', {
+    value: '{"number":"4000001234567899","expiry":"11/31","code":"907"}',
+  });
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card', refs: ['card-1'] }));
 
   await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal card' }));
 
   const value = await shown.rows.findByLabelText('Card');
 
   expect({ text: value.textContent, asked: ctx.listCalls('secrets.reveal') }).toStrictEqual({
-    text: '123 · 123 · 123',
-    asked: [{ ref: 'number-1' }, { ref: 'expiry-1' }, { ref: 'code-1' }],
+    text: '4000001234567899 · 11/31 · 907',
+    asked: [{ ref: 'card-1' }],
   });
 });
 

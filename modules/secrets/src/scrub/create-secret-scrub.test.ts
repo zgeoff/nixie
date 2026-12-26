@@ -145,10 +145,10 @@ test.each([
       '{"text":"a [secret removed] b","k-[secret removed]":["[secret removed]",{"deep":"[secret removed]"}]}',
   },
   {
-    title: 'cuts a card number and a card code that a tool returns as JSON numbers',
-    content: { number: 4_929_111_122_223_333, code: 581, count: 3, nested: [581] },
+    title: 'cuts a serial and a PIN that a tool returns as JSON numbers',
+    content: { serial: 4_929_111_122_223_333, pin: 581, count: 3, nested: [581] },
     expected:
-      '{"number":[secret removed],"code":[secret removed],"count":3,"nested":[[secret removed]]}',
+      '{"serial":[secret removed],"pin":[secret removed],"count":3,"nested":[[secret removed]]}',
   },
   {
     title: 'leaves a text that holds a value shorter than the minimum as it is',
@@ -161,25 +161,34 @@ test.each([
   scrub.add('fake-own-1');
   scrub.add('4929111122223333');
   scrub.add('pea7');
-  scrub.hold('581', 'security-code');
+  scrub.hold('581', 'as-lone-digits');
 
   expect(scrub.scrubText(JSON.stringify(row.content))).toBe(row.expected);
 });
 
-test('it scrubs a held card code of 3 digits, which no other value of that length is', () => {
+test('it scrubs a held PIN of 3 digits, which no other value of that length is', () => {
   const scrub = createSecretScrub();
 
-  scrub.hold('123', 'security-code');
+  scrub.hold('123', 'as-lone-digits');
 
-  expect(scrub.scrubText('code 123, order 41239')).toBe('code [secret removed], order 41239');
+  expect(scrub.scrubText('PIN 123, order 41239')).toBe('PIN [secret removed], order 41239');
 });
 
-test('it scrubs an added card code of 3 digits only where it stands alone', () => {
+test('it scrubs a held part at any length, and a held value only when it is long enough', () => {
   const scrub = createSecretScrub();
 
-  scrub.add('472', { cardPart: 'security-code' });
+  scrub.hold('7041225', 'as-text');
+  scrub.hold('pea7');
 
-  expect(scrub.scrubText('code 472, order 54721')).toBe('code [secret removed], order 54721');
+  expect(scrub.scrubText('serial 7041225 of pea7')).toBe('serial [secret removed] of pea7');
+});
+
+test('it scrubs an added PIN of 3 digits only where it stands alone', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('472', { hide: 'as-lone-digits' });
+
+  expect(scrub.scrubText('PIN 472, order 54721')).toBe('PIN [secret removed], order 54721');
 });
 
 test('it keeps the mark of a value when one that took its mark is named again', () => {
