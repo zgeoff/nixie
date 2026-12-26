@@ -57,7 +57,6 @@ function setupTest() {
       sources: [],
       shownItems: [],
       loads: [],
-      isPrivate: false,
       isUntraced: false,
       endsTurn: false,
       hasChanged: false,

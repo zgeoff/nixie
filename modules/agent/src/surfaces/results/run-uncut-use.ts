@@ -37,7 +37,6 @@ export async function runUncutUse(
       text: 'This call did not run: it was interrupted.',
       isError: true,
       sources: [],
-      isPrivate: false,
     };
   }
 

@@ -42,7 +42,6 @@ export async function runLoadingSearch(
     text: lines.length === 0 ? NO_MATCH_TEXT : lines.join('\n'),
     isError: false,
     sources: [],
-    isPrivate: false,
     ...(fresh.length === 0 ? {} : { loads: host.buildSpecs(fresh) }),
   };
 }

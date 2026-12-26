@@ -8,7 +8,6 @@ import type { ScriptWatch } from '../watch/create-script-watch.ts';
 export interface ReadScriptOutcome {
   readonly outcome: ScriptOutcome;
   readonly sources: readonly SubjectRef[];
-  readonly isPrivate: boolean;
 
   // The end went, or goes, to the caller as a message.
   readonly isMessage: boolean;

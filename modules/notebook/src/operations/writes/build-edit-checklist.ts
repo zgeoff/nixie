@@ -30,7 +30,6 @@ const editChecklistOutput = z.strictObject({
 
   // the numbers of the new items, in the order they were added
   added: z.array(z.int()),
-  isPrivate: z.boolean(),
 });
 
 const editChecklistRefusal = z.union([
@@ -77,17 +76,13 @@ export function buildEditChecklist(
 
       return {
         sentence: isPrivate ? 'Change a private checklist' : 'Change a checklist',
-        fields: buildNoteLines(
-          [
-            { label: 'Note', value: note?.title ?? 'gone' },
-            ...input.changes.flatMap((change, index) => collectChangeLines(change, index, items)),
-          ],
-          isPrivate,
-        ),
+        fields: buildNoteLines([
+          { label: 'Note', value: note?.title ?? 'gone' },
+          ...input.changes.flatMap((change, index) => collectChangeLines(change, index, items)),
+        ]),
         approveLabel: 'Change checklist',
       };
     },
-    isPrivate: (_input, output) => output.isPrivate,
     apply: async (tx, input) => {
       const changed = await readChanged(tx, parts, input);
 
@@ -106,11 +101,7 @@ export function buildEditChecklist(
 
       invariant(written.kind === 'applied', () => `a checked edit lands, got ${written.kind}`);
 
-      return done({
-        version: written.item.version,
-        added: [...changed.added],
-        isPrivate: changed.row.isPrivate,
-      });
+      return done({ version: written.item.version, added: [...changed.added] });
     },
   };
 }

@@ -41,7 +41,6 @@ export interface ScriptsTables {
 
     // The subjects that the answer copies words from, as JSON.
     sources: string;
-    is_private: number;
   };
 }
 
@@ -96,7 +95,6 @@ export interface HeardCall {
   // Null for an answer that no action gave.
   readonly actionID: string | null;
   readonly sources: readonly SubjectRef[];
-  readonly isPrivate: boolean;
 
   // The picture that it asked nixie to show the model.
   readonly picture?: ShownPicture;

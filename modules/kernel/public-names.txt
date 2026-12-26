@@ -16,7 +16,6 @@
 @heynixie/kernel ActionResult.changed
 @heynixie/kernel ActionResult.earlierShortID
 @heynixie/kernel ActionResult.edits
-@heynixie/kernel ActionResult.edits.isPrivate
 @heynixie/kernel ActionResult.edits.label
 @heynixie/kernel ActionResult.edits.path
 @heynixie/kernel ActionResult.edits.value
@@ -25,7 +24,6 @@
 @heynixie/kernel ActionResult.heldBy.reason
 @heynixie/kernel ActionResult.heldBy.sinceMs
 @heynixie/kernel ActionResult.heldBy.subject
-@heynixie/kernel ActionResult.isPrivate
 @heynixie/kernel ActionResult.issues
 @heynixie/kernel ActionResult.kind
 @heynixie/kernel ActionResult.note
@@ -72,7 +70,6 @@
 @heynixie/kernel ApplyTx.action.approvedBy
 @heynixie/kernel ApplyTx.action.askedAtMs
 @heynixie/kernel ApplyTx.action.edits
-@heynixie/kernel ApplyTx.action.edits.isPrivate
 @heynixie/kernel ApplyTx.action.edits.label
 @heynixie/kernel ApplyTx.action.edits.path
 @heynixie/kernel ApplyTx.action.edits.value
@@ -162,7 +159,6 @@
 @heynixie/kernel DescriptionField.facts.type
 @heynixie/kernel DescriptionField.file
 @heynixie/kernel DescriptionField.html
-@heynixie/kernel DescriptionField.isPrivate
 @heynixie/kernel DescriptionField.label
 @heynixie/kernel DescriptionField.point
 @heynixie/kernel DescriptionField.point.x
@@ -490,7 +486,6 @@
 @heynixie/kernel Operation.impact.action
 @heynixie/kernel Operation.input
 @heynixie/kernel Operation.isOffered
-@heynixie/kernel Operation.isPrivate
 @heynixie/kernel Operation.output
 @heynixie/kernel Operation.pins
 @heynixie/kernel Operation.prepare
@@ -591,7 +586,6 @@
 @heynixie/kernel OperationsOf['kernel.activity'].records.sources
 @heynixie/kernel OperationsOf['kernel.activity'].records.summary
 @heynixie/kernel OperationsOf['kernel.activity'].records.summary.fields
-@heynixie/kernel OperationsOf['kernel.activity'].records.summary.fields.isPrivate
 @heynixie/kernel OperationsOf['kernel.activity'].records.summary.fields.label
 @heynixie/kernel OperationsOf['kernel.activity'].records.summary.fields.value
 @heynixie/kernel OperationsOf['kernel.activity'].records.summary.sentence
@@ -658,13 +652,11 @@
 @heynixie/kernel OperationsOf['kernel.questions'].state.source
 @heynixie/kernel OperationsOf['kernel.result']
 @heynixie/kernel OperationsOf['kernel.result'].actionID
-@heynixie/kernel OperationsOf['kernel.result'].card
 @heynixie/kernel OperationsOf['kernel.result'].code
 @heynixie/kernel OperationsOf['kernel.result'].input
 @heynixie/kernel OperationsOf['kernel.result'].input.kind
 @heynixie/kernel OperationsOf['kernel.result'].input.value
 @heynixie/kernel OperationsOf['kernel.result'].result
-@heynixie/kernel OperationsOf['kernel.result'].showPrivate
 @heynixie/kernel OperationsOf['kernel.resume']
 @heynixie/kernel OperationsOf['kernel.resume'].code
 @heynixie/kernel OperationsOf['kernel.resume'].only
@@ -876,7 +868,6 @@
 @heynixie/kernel ReadTx.readPastHolds
 @heynixie/kernel ReadTx.readPayload
 @heynixie/kernel ReadTx.readPayloads
-@heynixie/kernel ReadTx.readPrivateOpenedAtMs
 @heynixie/kernel ReadTx.readSubjectState
 @heynixie/kernel ReadTx.wired
 @heynixie/kernel RestoredCopy

@@ -36,4 +36,10 @@ export const SCRIPTS_MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (script_id, place)) STRICT`.execute(db);
     },
   },
+  {
+    name: 'drop-is-private',
+    up: async (db) => {
+      await sql`ALTER TABLE scripts_heard DROP COLUMN is_private`.execute(db);
+    },
+  },
 ];

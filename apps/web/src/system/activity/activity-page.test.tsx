@@ -32,7 +32,6 @@ function setupTest() {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine\nten' } },
       input: { kind: 'present', value: { program: 'a = 9\n<b>print</b>(a)' } },
-      card: null,
     },
   });
 
@@ -241,7 +240,6 @@ test('it says that an open row was forgotten as soon as it is', async () => {
       reason: 'the result of this action was forgotten',
     },
     input: { kind: 'forgotten' },
-    card: null,
   });
 
   ctx.pushEvent('events.erased');
@@ -381,7 +379,6 @@ test('it says that an open row has not finished once you approve it', async () =
       reason: { text: 'the rule ask-first asks', credits: [] },
     },
     input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
   });
 
   const rendered = renderWithRouter(
@@ -422,7 +419,6 @@ test('it asks again whether a card waits each time you open a row', async () => 
       reason: { text: 'the rule ask-first asks', credits: [] },
     },
     input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
   });
 
   const rendered = renderWithRouter(

@@ -7,6 +7,5 @@ test('it is an error that copies no words and names no action', () => {
     text: 'Give a query.',
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
