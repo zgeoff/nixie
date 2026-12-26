@@ -256,12 +256,12 @@ interface ListedServer {
   then saw it, when its arguments fit the tool's form. When the server's address changed, or the
   arguments no longer fit, the attempt throws a `SendRefusedError` with `changed: 'nothing'` in
   place of asking. You can only reject an open card whose arguments no longer fit.
-- Each listing names the listing that each unchanged tool dates from, so a yes to a card that waited
-  never counts for a tool that changed meanwhile. A change of the tool leaves the open card as it
-  is, because a stale card would ask you once more without naming the change. A change of the
-  address or of your correction makes the card stale.
-- `mcp.call-asked` holds what an attempt asks you, so your yes counts after a restart too, and nixie
-  asks once about each change.
+- With each listing, nixie records which listing each unchanged tool dates from, so your yes to a
+  card that waited never counts for a tool that changed meanwhile. When the tool changes, nixie
+  leaves the open card as it is, because a stale card would ask you once more without naming the
+  change. When the address or your correction changes, the card goes stale.
+- nixie keeps what an attempt asks you in `mcp.call-asked`, so your yes counts after a restart too,
+  and nixie asks once about each change.
 - An attempt lists the server first when no listing has worked since nixie started and the next try
   is due. So no call goes to a tool that changed while nixie was off.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
@@ -282,11 +282,9 @@ interface ListedServer {
   than the attempt's own, so the attempt ends first.
 - When no answer comes, a tool that only reads fails, and one that changes things asks you once
   whether it happened. The app's `whenUnknown` already says so.
-- When an answer breaks the tool's own output form, the reason says that the tool answered, and
-  quotes nothing of the answer. A read fails with that reason. For a change, the attempt asks you
-  with a `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done. A `check`
-  settles it before you are asked. With a `repeat_key`, nixie sends the call again and asks from the
-  third attempt on.
+- When an answer breaks the tool's own output form, nixie gives as the reason that the tool
+  answered, and quotes nothing of the answer. For a change, the attempt asks you with a
+  `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done.
 
 What the call answers with:
 
@@ -418,7 +416,7 @@ is sealed.
 | `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                                |
 | `mcp.sign-in-ended`                  | nothing                                                                                                                                                                                  |
 | `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form, the names of the dropped tools and the listing that each unchanged tool dates from |
-| `mcp.call-asked`                     | the action's ID, and whether nixie asked about a changed tool, with its version, or about an answer that breaks the form, or nothing once the call ended                                 |
+| `mcp.call-asked`                     | the action's ID, and what nixie asked about: a changed tool, with its version, or an answer that breaks the form. Once the call ended, only the action's ID                              |
 | `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                                                                       |
 | `mcp.disconnected`                   | nothing                                                                                                                                                                                  |
 

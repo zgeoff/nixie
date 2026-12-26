@@ -19,9 +19,9 @@ nixie's own. The page is `/servers`.
 - changed tools: a line in the conversation names the tools that are new, changed or gone. When a
   tool changes while a call of it waits, nixie asks once more after the user approves the call, and
   the second card says what the tool does now.
-- answers that break the tool's own form: a read fails, and a change asks the user whether it
-  happened. Both say that the tool answered. Can't be driven: no tool of the stand-in server lists a
-  form for its answers.
+- answers that break the tool's own form: a read fails, and for a change nixie asks the user whether
+  it happened. In both cases the user reads that the tool answered. Can't be driven: no tool of the
+  stand-in server lists a form for its answers.
 - sign in: "Sign in", or "Sign in again" once the user has signed in to that server before, opens
   the server's sign-in site. Drive it only as far as the button, because the browser trusts no
   sign-in site of the test build.
