@@ -8,6 +8,13 @@ interface UnsentFile {
   readonly uploadedAs: string | null;
 }
 
+// A part of the text that you pasted or dropped, in the units that the browser counts a selection in.
+export interface PastedSpan {
+  readonly start: number;
+  readonly end: number;
+  readonly source: 'pasted' | 'dropped';
+}
+
 // Why a message waits for you, besides its age and the session that wrote it. maybe-sent: nixie may
 // have posted it, so it never goes out again.
 export interface UnsentRefusal {
@@ -28,6 +35,7 @@ export interface UnsentMessage {
   // The ID protects only the session that made it.
   readonly sessionID: string;
   readonly text: string;
+  readonly pasted: readonly PastedSpan[];
   readonly zone: string;
   readonly writtenAtMs: number;
 
@@ -87,6 +95,7 @@ export interface UnsentDraft {
   readonly operation: string;
   readonly about: SubjectRef | null;
   readonly text: string;
+  readonly pasted?: readonly PastedSpan[];
   readonly files?: readonly File[];
 }
 

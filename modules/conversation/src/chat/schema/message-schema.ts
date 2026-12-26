@@ -10,6 +10,9 @@ const senderAuthorSchema = z.object({
 
   // The thread that wrote it or that it tells of, when that isn't the conversation.
   threadID: z.string().exactOptional(),
+
+  // Whether these are a feature's own words that only tell of that thread, such as a missed start.
+  isAbout: z.literal(true).exactOptional(),
 });
 
 const authorSchema = z.discriminatedUnion('kind', [actorAuthorSchema, senderAuthorSchema]);

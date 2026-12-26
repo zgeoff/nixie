@@ -1,5 +1,7 @@
-import type { JsonObject } from '@heynixie/events';
 import type { Unseen } from '@heynixie/v1-import/extension';
+import { collectMessageFiles } from './files/collect-message-files.ts';
+import { pickObject } from './pick-object.ts';
+import { pickPastedSpans } from './pick-pasted-spans.ts';
 import type { ConversationPlan, HistoryEvent, PlannedMessage } from './types.ts';
 
 // The v1 thread of the conversation, the only thread whose turns become conversation messages.
@@ -92,9 +94,10 @@ export function collectConversationPlan(events: readonly HistoryEvent[]): Conver
       .filter((entry) => entry.content === null)
       .map((entry) => describeDamage(entry.turn)),
     unseen: planned.flatMap((entry) => collectUnseen(entry.turn, entry.content)),
-    unseenAttachments: planned
-      .filter((entry) => entry.content?.kind === 'present')
-      .reduce((total, entry) => total + entry.turn.attachments, 0),
+    unseenAttachments: planned.reduce(
+      (total, entry) => total + countUnseen(entry.turn, entry.content),
+      0,
+    ),
   };
 }
 
@@ -111,14 +114,6 @@ function collectVoidedSequences(events: readonly HistoryEvent[]): ReadonlySet<nu
       return typeof replySequence === 'number' ? [replySequence] : [];
     }),
   );
-}
-
-function pickObject(value: unknown): JsonObject | null {
-  return isJsonObject(value) ? value : null;
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // The records of each report, by report ID, as v1's list of report records finds them.
@@ -168,10 +163,23 @@ function pickContent(turn: HistoryEvent): PlannedMessage['content'] | null {
     };
   }
 
-  const field = MESSAGE_KINDS.get(turn.v1Kind)?.textField ?? '';
-  const text = pickObject(turn.content.payload?.['fields'])?.[field];
+  const kind = MESSAGE_KINDS.get(turn.v1Kind);
+  const fields = pickObject(turn.content.payload?.['fields']);
+  const text = fields?.[kind?.textField ?? ''];
 
-  return typeof text === 'string' ? { kind: 'present', text } : null;
+  if (typeof text !== 'string') {
+    return null;
+  }
+
+  // v1 took files and pasted text only in a message from its owner.
+  return kind?.from === 'user'
+    ? {
+        kind: 'present',
+        text,
+        pasted: pickPastedSpans(text, fields?.['spans']),
+        files: collectMessageFiles(turn.content.payload, turn.attachments),
+      }
+    : { kind: 'present', text, pasted: [], files: [] };
 }
 
 function describeDamage(turn: HistoryEvent): string {
@@ -180,23 +188,24 @@ function describeDamage(turn: HistoryEvent): string {
   return `v1 record ${String(turn.v1Sequence)} (${turn.v1Kind}) has no ${field} to import as a message. Restore the v1 data from a backup taken by v1, and import again.`;
 }
 
-// v2's conversation shows no v1 attachment, so each image or recording stays only in history.
 function collectUnseen(turn: HistoryEvent, content: PlannedMessage['content'] | null): Unseen[] {
-  if (content?.kind !== 'present' || turn.attachments === 0) {
+  const count = countUnseen(turn, content);
+
+  if (count === 0) {
     return [];
   }
-
-  const count = turn.attachments === 1 ? '1 attachment' : `${String(turn.attachments)} attachments`;
-
-  const shown =
-    content.text.trim() === ''
-      ? 'it has no words, so the conversation shows it blank'
-      : 'the conversation shows only its words';
 
   return [
     {
       what: `v1 message ${String(turn.v1Sequence)}`,
-      detail: `${shown}, and its ${count}, such as an image or a recording, stay only in imported history, where no read shows them`,
+      detail:
+        count === 1
+          ? 'v1 recorded no known type for 1 attachment and never showed it, so it stays only in imported history, where no read shows it'
+          : `v1 recorded no known type for ${String(count)} attachments and never showed them, so they stay only in imported history, where no read shows them`,
     },
   ];
+}
+
+function countUnseen(turn: HistoryEvent, content: PlannedMessage['content'] | null): number {
+  return content?.kind === 'present' ? turn.attachments - content.files.length : 0;
 }

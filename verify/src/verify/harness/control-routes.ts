@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
+import { conversationControlRoutes } from './conversation-control-routes.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
@@ -91,6 +92,9 @@ const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+const forgottenMessage = z.strictObject({ messageID: z.string().min(1) });
+const forgottenCall = z.strictObject({ actionID: z.string().min(1) });
+const forgottenSchema = z.union([forgottenMessage, forgottenCall]);
 
 const computerStepSchema = z.strictObject({
   use: z.string().min(1),
@@ -224,7 +228,7 @@ export const controlRoutes = {
       // the open task whose turn this answers; absent, any turn takes it
       as: z.string().min(1).optional(),
 
-      // how long the reply waits in real time, which keeps its turn open
+      // how long the model keeps its reply open in real time, once it has sent the words
       holdSeconds: z.int().min(1).max(300).optional(),
 
       // what the small model answers when nixie asks what the turn is doing
@@ -365,6 +369,12 @@ export const controlRoutes = {
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
 
+      // the ID of a message, or of a tool call, that the model asks to forget before its reply
+      forget: forgottenSchema.optional(),
+
+      // what the model writes before its first tool call, in the same answer as the call
+      sayFirst: z.string().min(1).optional(),
+
       // the sender that the model waits for in the connected Google account's mail, as an address or
       // `@domain`
       gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
@@ -399,23 +409,7 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
-  sendUpload: {
-    path: '/control/send-upload',
-
-    // a file the user sends with a message, as its bytes in base64
-    input: z.strictObject({
-      name: z.string().min(1),
-      mediaType: z.string().min(1),
-      bytes: z.base64(),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ file: z.string() }),
-  },
-  postMessage: {
-    path: '/control/post-message',
-    input: z.strictObject({ text: z.string().min(1) }),
-    output: z.strictObject({ messageID: z.string() }),
-  },
+  ...conversationControlRoutes,
   advanceClock: {
     path: '/control/advance-clock',
 

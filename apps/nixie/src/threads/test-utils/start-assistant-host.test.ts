@@ -210,7 +210,7 @@ test('it answers a second forget of a message as already forgotten', async () =>
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'already-forgotten' },
-    sentence: 'The message is forgotten already.',
+    sentence: 'It is forgotten already.',
   });
 });
 
@@ -376,8 +376,8 @@ test('it starts no turn in a pause of nixie for a reminder that came while the m
 
   ctx.script({ text: 'In March.', gate: gate.promise }, { text: 'Time to water.' });
 
-  await ctx.act('kernel.pause', {});
   await ctx.post({ text: 'When do I sow beans?' });
+  await ctx.act('kernel.pause', {});
   await ctx.remind('water the beans');
 
   gate.resolve();
@@ -392,24 +392,61 @@ test('it starts no turn in a pause of nixie for a reminder that came while the m
   expect({ paused, resumed: ctx.requests.length }).toStrictEqual({ paused: 1, resumed: 2 });
 });
 
-test('it tries a turn of the user again in a pause of nixie, while a reminder that comes later waits', async () => {
+test('it holds a message of the user through a pause of nixie until you let the conversation through', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'In March.' });
+  ctx.script({ text: 'In March.' });
 
   await ctx.act('kernel.pause', {});
   await ctx.post({ text: 'When do I sow beans?' });
 
-  const failed = ctx.requests.length;
+  const paused = ctx.requests.length;
 
-  await ctx.pass(3_600_000);
-  await ctx.remind('water the beans');
+  await ctx.act('kernel.resume', { only: { type: 'threads.thread', id: 'conversation' } });
+  await ctx.settle();
 
-  expect({ failed, tried: ctx.requests.length, texts: await ctx.readTexts() }).toStrictEqual({
-    failed: 1,
-    tried: 2,
-    texts: ['When do I sow beans?', 'In March.', expect.stringContaining('water the beans')],
+  expect({ paused, texts: await ctx.readTexts() }).toStrictEqual({
+    paused: 0,
+    texts: ['When do I sow beans?', 'In March.'],
   });
+});
+
+test('it never wakes the conversation for a timer that a stop ended', async () => {
+  const ctx = await setupTest();
+
+  const conversation = { type: 'threads.thread', id: 'conversation' };
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-03-02T19:00' } } },
+        },
+      ],
+    },
+    { text: 'I will look then.' },
+  );
+
+  await ctx.post({ text: 'Look at the oven at seven.' });
+
+  const listed = await ctx.act('threads.list-waits', {});
+
+  const [wait] = z.array(z.object({ triggerID: z.string() })).parse(listed);
+
+  await ctx.act('kernel.pause', { only: conversation });
+  await ctx.act('conversation.stop', { sendIDs: [] });
+  await ctx.act('threads.stop-wait', { triggerID: wait?.triggerID });
+  await ctx.act('kernel.resume', { only: conversation });
+
+  const asked = ctx.requests.length;
+
+  await ctx.pass(2 * 3_600_000);
+
+  expect({
+    asked: ctx.requests.length - asked,
+    waits: await ctx.act('threads.list-waits', {}),
+  }).toStrictEqual({ asked: 0, waits: [] });
 });
 
 test('it goes on, and says so, when nixie can not word a message', async () => {
