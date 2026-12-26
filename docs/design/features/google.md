@@ -376,8 +376,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `calendar-respond` (`calendar_respond`)           | `eventID`, `answer`: accepted, declined or tentative                                                             | The organizer is the destination                                                                             |
 
 - A time is RFC 3339 with an offset, or a date for a whole day.
-- In a change, null counts as left out for the title, the times, the place and the notes, for your
-  rules too. So a `start` with a null `end` is refused.
+- In a change, null counts as left out for the title, the times, the place and the notes. Your rules
+  judge it as left out too. A `start` with a null `end` is refused, because the two go together.
 - The guests are destinations, both the saved ones and those added or removed. Your own address is
   left out. An action that emails somebody has the one effect `google.calendar-invite`. With no
   guests, Google emails nobody, and the action keeps its own name as its effect. Creating, changing

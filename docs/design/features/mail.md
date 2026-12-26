@@ -349,8 +349,9 @@ mail that is past its 24 hours by then is dropped.
 Another address is a new mailbox. Connecting it releases the old one too, and each mail that the old
 one had queued is refused, because an attempt sends only from the mailbox its mail was written for.
 nixie also withdraws each card that asks for your yes to a mail from the old one, even a card that
-you approved while the old one was disconnected. Connecting the old one again brings none of them
-back, except a mail that was already tried once.
+you approved while the old one was disconnected. Connecting the old one again brings back none of
+those mails or cards. Only a mail that was already tried once can still go from it, such as when you
+choose "Send it again".
 
 ### What is stored
 
