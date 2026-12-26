@@ -185,7 +185,7 @@ doesn't know stays in the history, and the report lists it too.
 | Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
 | Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
 | Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | built                                              |
-| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built, but for the transcript                      |
+| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built                                              |
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
@@ -203,21 +203,20 @@ doesn't know stays in the history, and the report lists it too.
 | Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built                                              |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 
-The gaps in the importers that exist:
+What the importers do where v2 holds something in another way than v1:
 
-- The conversation importer leaves pictures and recordings in the history, where nothing shows them.
-  Save each as a file, opened to the conversation, and name it on its message.
-- The tasks importer brings over no accounts. Bring Google and the other accounts over first, then
-  pass `accounts` as every account that the task's tools were held to, by its new ID.
-- The transcript of a task that you keep open starts empty. Its brief, its messages and its last
-  report stay in the history.
+- The conversation importer saves each picture and recording as a file, opened to the conversation,
+  and names it on its message. An attachment that v1 recorded no known type for stays in the
+  history, and the report lists it.
+- Bring Google and the other accounts over before the tasks. A task gets one list of Google
+  accounts. It includes each account that any of its tools could use in v1 and that is still on.
+  Different lists alone cause no pause or warning.
 - v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
   names each one.
-- v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
-  let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
-  report says why. When such a task has one time alone, the report gives it, because a one-off that
-  is still paused then ends without running. When that time has passed, the report says to create
-  the task again.
+- If an account named in the task didn't come over or is off, the task arrives paused and the report
+  says why. When such a task has one time alone, the report gives it, because a one-off that is
+  still paused then ends without running. When that time has passed, the report says to create the
+  task again.
 - When two tasks of v1 share a name, the second one gets a number.
 - Pass every tool that v1's task had as `actions`, and `[]` for one that named none. It then has the
   clock alone, as in v1.
@@ -225,10 +224,9 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The memory importer reads the quote that an older fact was saved with, then drops it. Write it
-  with the fact, as in [memory](memory.md).
-- The notebook importer drops links to memories and moments, and refuses one that starts at an item
-  of a list.
+- When an older fact was saved with a quote, the memory importer writes the quote beside the fact,
+  as in [memory](memory.md).
+- The notebook importer drops links to moments.
 - The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
 - It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. A
   task's skills come over with it, and `devices:widgets` in its list becomes `screens:widgets`,
@@ -298,9 +296,13 @@ hold, what waits for your yes, and what to do by hand. You see things by ID, wit
 content. Each port adds its own lines to what you do by hand:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
-- connect each model provider, sign in on each device, and turn notifications on there;
-- set how long the conversation rests before the clock wakes it, your quiet hours and the sizes of
-  memory, unless a port reads them from `--v1-config`;
+- connect each model provider on the Models page. For a model server of your own, name it in
+  `NIXIE_HOME_MODELS` instead;
+- sign in on each device, and turn notifications on there. The report leaves this step out when v1
+  kept nothing about any device;
+- set how long the conversation rests before the clock wakes it, in `NIXIE_WAKE_AFTER`;
+- when v1's settings file sets the sizes of memory, set them in the `NIXIE_MEMORY_*` settings. When
+  it sets your quiet hours, set them on the Notices page;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
 - add `https://<your nixie>/sign-in/return` to the Google client in Google's console, then sign in
@@ -308,9 +310,11 @@ content. Each port adds its own lines to what you do by hand:
 - add nixie's new return address, `https://<your nixie>/sign-in/return`, to the client that you
   registered on each MCP server, then press "Sign in". Without `--v1-config`, type each server's
   description again too, because v1 keeps it only there;
-- delete the sandboxes that v1 left on the sandbox host, because nixie removes only those that it
-  labelled. The report takes their names from v1's `sandboxes` table and sets the computer's apart.
-  Keep that one until you are happy with the move, because going back to v1 needs it;
+- delete each sandbox of v1's that is still there on the sandbox host, because nixie removes only
+  those that it labelled. The report takes their names from v1's `sandboxes` table and lists the
+  computer's apart: each one that v1 kept for `computer-desktop`, `computer-browser` or
+  `computer-shell`. Keep those until you are happy with the move, because going back to v1 needs its
+  computer. Then delete each one that is still there;
 - keep v1 stopped. Two running copies would both answer your mail and use up each other's sign-ins;
 - delete the v1 folder and its backups once you no longer need them. A forget in v2 doesn't reach
   them.
@@ -364,14 +368,9 @@ The tests of converted v1 rules go with that code. Add these:
 - `it reads an imported file from the files folder after a start`
 - `it removes the files it wrote when the import refuses`
 - `it lists each v1 rule in force and writes none`
-- `it signs in with a v1 passkey, and opens a locked entry with it`
-- `it shows a v1 picture in the message that brought it`
-- `it brings a task over with its model, skills, accounts and report`
 - `it brings over a skill that v1 kept from the conversation, turned off, and a task that names it`
 - `it brings over a repeating reminder with a skipped next time, and it comes at the one after`
 - `it shows the quote of an older fact`
-- `it brings over a task that was turned off as paused`
-- `it brings over a task that was kept open, and starts nothing until a message comes`
 - `it refuses when the distribution gives a task another ID than v1's`
 
 No journey in `bun verify` starts from an imported store. After the last trial, drive the main ones

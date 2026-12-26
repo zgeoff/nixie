@@ -28,7 +28,6 @@ import type {
   KernelPorts,
   Log,
   ShortIDs,
-  SubjectRef,
   WiredRead,
   WiredTx,
 } from '@heynixie/kernel';
@@ -70,6 +69,7 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
+import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
@@ -117,6 +117,9 @@ export interface NixieAssistantNeeds {
 
   // The status lines of the Google accounts.
   readonly googleStatus: ContextSource;
+
+  // The accounts of yours that a task is held to.
+  readonly taskAccounts: NonNullable<NixieTasksOptions['accounts']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -251,7 +254,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ...carrying,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
-    readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readDeviceName: (wired, cause) => {
+      const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
+
+      return session === undefined
+        ? Promise.resolve(null)
+        : needs.readDeviceName(wired, session.id);
+    },
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
@@ -405,6 +414,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     listTriggers,
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
+    accounts: needs.taskAccounts,
     toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
@@ -546,15 +556,4 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       workingLine.feature,
     ] as const,
   };
-}
-
-// The device the owner writes from: the one their session signed in on.
-function readCauseDevice(
-  readDeviceName: NixieAssistantNeeds['readDeviceName'],
-  wired: WiredRead,
-  cause: readonly SubjectRef[],
-): Promise<string | null> {
-  const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
-
-  return session === undefined ? Promise.resolve(null) : readDeviceName(wired, session.id);
 }

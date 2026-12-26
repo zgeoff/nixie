@@ -13,6 +13,9 @@ export interface ConvertedTask {
   readonly context: { readonly persona: boolean; readonly memory: boolean };
   readonly model: string | null;
   readonly skills: readonly string[];
+
+  // The IDs of the accounts it was given, or null for a task given each one that is on.
+  readonly accounts: readonly string[] | null;
   readonly report: PlannedTask['report'];
   readonly hasOwnNotes: boolean;
 
@@ -115,6 +118,13 @@ function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string 
     return 'its task holds other skills than the conversion gave it';
   }
 
+  if (
+    expected.accounts !== null &&
+    !isSameList(collectAccountIDs(definition['accounts']), expected.accounts)
+  ) {
+    return 'its task holds other accounts than the conversion gave it';
+  }
+
   if (definition['report'] !== expected.report) {
     return 'its task reports in another way than in v1';
   }
@@ -147,6 +157,12 @@ function isSameList(stored: readonly unknown[], expected: readonly string[]): bo
 function collectActionNames(actions: unknown): readonly unknown[] {
   return Array.isArray(actions)
     ? actions.map((action: unknown) => (isRecord(action) ? action['name'] : action))
+    : [];
+}
+
+function collectAccountIDs(accounts: unknown): readonly unknown[] {
+  return Array.isArray(accounts)
+    ? accounts.map((account: unknown) => (isRecord(account) ? account['id'] : account))
     : [];
 }
 

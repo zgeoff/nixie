@@ -52,6 +52,9 @@ interface PlanState {
 
   // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
   taskIDs: ReadonlyMap<string, string>;
+
+  // The accounts that came over and are on, for the tasks importer.
+  accountIDs: ReadonlySet<string>;
 }
 
 // The standard distribution's import. In the conversion window the starter rules come first. The models and
@@ -66,6 +69,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     built: null,
     carriedTask: null,
     taskIDs: new Map(),
+    accountIDs: new Set(),
   };
 
   const readActors = () => state.built?.actors ?? null;
@@ -145,7 +149,11 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Places(),
         v1Mail(),
         v1Texts(),
-        v1Google(),
+        v1Google({
+          onAccounts: (accountIDs) => {
+            state.accountIDs = accountIDs;
+          },
+        }),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
         v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Spending(),
@@ -163,6 +171,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           carryTask: (task) => {
             state.carriedTask = task;
           },
+          readAccountIDs: () => state.accountIDs,
           readNowMs: deps.clock.now,
           v1ConfigFile: settings.v1ConfigFile,
         }),

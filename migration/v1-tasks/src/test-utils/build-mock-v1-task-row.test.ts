@@ -10,5 +10,6 @@ test('it builds an ended delegated task with the given fields in place', () => {
     definition_hash: null,
     created_sequence: 2,
     read_cursor: 0,
+    started_by: 'conversation',
   });
 });

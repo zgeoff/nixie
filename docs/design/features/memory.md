@@ -117,8 +117,7 @@ Everything else stays as in v1. These are easy to miss:
   its first 3 sources, such as "from a message and a web_fetch result". v2 gives only the writer.
 - A recalled fact comes with its linked notes and its linked moments, so the assistant can open the
   talk behind a fact. A cited photo can be opened too.
-- An older fact that was saved with a quote keeps showing it until its text changes. The importer
-  drops the quote today.
+- An older fact that was saved with a quote keeps showing it until its text changes.
 
 ### What shouldn't come along
 

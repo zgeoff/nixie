@@ -20,6 +20,8 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '@heynixie/threads/import';
+import type { OpenedClear } from '@heynixie/threads/import';
 import { runImport } from '@heynixie/v1-import';
 import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
 import {
@@ -248,7 +250,8 @@ async function setupTest() {
 
     // Writes each record as the general importer writes v1 history, runs the conversation importer's
     // run and verify, and activates the import, as its last step does.
-    importV1: async (records: readonly HistoryRecord[]) => {
+    // Another importer opens a thread for each task in keptOpenIDs before the verify.
+    importV1: async (records: readonly HistoryRecord[], ...keptOpenIDs: readonly string[]) => {
       await store.withWriteTransaction(async (tx) => {
         await log.bindKeyRing(tx);
 
@@ -293,6 +296,34 @@ async function setupTest() {
       const importer = v1Conversation();
 
       const report = await importer.run(source, target);
+
+      const openedClear = {
+        feature: 'tasks',
+        kind: 'task',
+        cause: [],
+        startedBy: null,
+        withheld: [],
+        inheritedUses: [],
+      } satisfies OpenedClear;
+
+      const opened = await store.withWriteTransaction((tx) =>
+        importEvents(
+          tx,
+          log,
+          keptOpenIDs.map((taskID) => ({
+            eventID: crypto.randomUUID(),
+            atMs: 1_700_000_000_000,
+            actorID: actorIDs.system,
+            kind: THREAD_KINDS.opened,
+            subject: { type: THREAD_SUBJECT_TYPE, id: taskID },
+            clear: openedClear,
+            content: { kind: 'present' as const, payload: {} },
+          })),
+        ),
+      );
+
+      invariant(opened.kind === 'imported', `the tasks open: ${JSON.stringify(opened)}`);
+
       const mismatches = await importer.verify(source, target);
 
       await activateImport(
@@ -613,6 +644,68 @@ test('it counts what it imported and verifies every message against its history'
     },
     mismatches: [],
   });
+});
+
+test("it verifies the conversation's session records with a kept-open task's thread beside it", async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.importV1(
+    [
+      {
+        eventID: '7d2e4b6a-1c3f-4a5b-8d9e-0f1a2b3c4d01',
+        atMs: 1_700_000_000_000,
+        actor: 'assistant',
+        kind: 'model.transcript_opened',
+        thread: 'conversation',
+        content: { kind: 'present', payload: { fields: { messages: [] }, payload: {} } },
+      },
+      {
+        eventID: '7d2e4b6a-1c3f-4a5b-8d9e-0f1a2b3c4d02',
+        atMs: 1_700_000_100_000,
+        actor: 'owner',
+        kind: 'owner_message',
+        thread: 'conversation',
+        content: { kind: 'present', payload: { fields: { text: 'Oil the gate.' }, payload: {} } },
+      },
+    ],
+    'c55pondpnd',
+  );
+
+  expect(imported.mismatches).toStrictEqual([]);
+});
+
+test('it finds a stored conversation thread that names none of its session records', async () => {
+  const ctx = await setupTest();
+
+  // The ID of the conversation's own thread, so the thread is opened again with no reference.
+  const imported = await ctx.importV1(
+    [
+      {
+        eventID: '8e3f5c7b-2d4a-4b6c-9e0f-1a2b3c4d5e01',
+        atMs: 1_700_000_000_000,
+        actor: 'assistant',
+        kind: 'model.transcript_opened',
+        thread: 'conversation',
+        content: { kind: 'present', payload: { fields: { messages: [] }, payload: {} } },
+      },
+      {
+        eventID: '8e3f5c7b-2d4a-4b6c-9e0f-1a2b3c4d5e02',
+        atMs: 1_700_000_100_000,
+        actor: 'owner',
+        kind: 'owner_message',
+        thread: 'conversation',
+        content: { kind: 'present', payload: { fields: { text: 'Prune the vine.' }, payload: {} } },
+      },
+    ],
+    'conversation',
+  );
+
+  expect(imported.mismatches).toStrictEqual([
+    {
+      what: expect.any(String),
+      detail: expect.stringContaining('links 0 session records where v1 held 1'),
+    },
+  ]);
 });
 
 test("it forgets an imported turn with its history record, and keeps the thread's transcripts, summaries and other turns", async () => {

@@ -70,4 +70,11 @@ export const GOOGLE_MIGRATIONS: readonly Migration[] = [
         polled_at_ms INTEGER NOT NULL) STRICT`.execute(db);
     },
   },
+  {
+    name: 'add-connected-time',
+    up: async (db) => {
+      await sql`ALTER TABLE google_accounts
+        ADD COLUMN connected_at_ms INTEGER NOT NULL DEFAULT 0`.execute(db);
+    },
+  },
 ];

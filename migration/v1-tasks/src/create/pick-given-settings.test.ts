@@ -39,9 +39,13 @@ test.each([
   },
 ])('it gives a task what nixie holds of $title', (row) => {
   const given = pickGivenSettings(
-    { model: row.model, skills: row.skills },
-    { models: new Set(['heron']), skills: new Set(['tides', 'screens:widgets']) },
+    { model: row.model, skills: row.skills, accountPins: [] },
+    {
+      models: new Set(['heron']),
+      skills: new Set(['tides', 'screens:widgets']),
+      accountIDs: new Set(),
+    },
   );
 
-  expect(given).toStrictEqual(row.expected);
+  expect(given).toStrictEqual({ ...row.expected, accounts: null, lostHolds: [] });
 });

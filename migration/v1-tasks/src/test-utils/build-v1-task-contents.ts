@@ -8,7 +8,8 @@ export interface V1TaskContents {
 // only when missing, with the same columns, and every insert names its columns.
 const v1Tables = [
   `CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, is_conversation INTEGER, state TEXT,
-    definition_id TEXT, definition_hash TEXT, created_sequence INTEGER, read_cursor INTEGER)`,
+    definition_id TEXT, definition_hash TEXT, created_sequence INTEGER, read_cursor INTEGER,
+    started_by TEXT)`,
   'CREATE TABLE IF NOT EXISTS task_runs (run_id INTEGER PRIMARY KEY, task_id TEXT, ended_sequence INTEGER)',
   `CREATE TABLE IF NOT EXISTS task_messages (message_id INTEGER PRIMARY KEY, to_task TEXT,
     sent_sequence INTEGER)`,
@@ -31,10 +32,14 @@ type SQLValue = string | number | null;
 // reads, then one insert per row. Each fired definition gets one schedule fire key.
 export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
   const rows: (readonly [string, readonly SQLValue[]])[] = [
+    ...data.connections.map(
+      (row) =>
+        ['connections (short_id, connection_id)', [row.short_id, row.connection_id]] as const,
+    ),
     ...data.tasks.map(
       (row) =>
         [
-          'tasks (task_id, is_conversation, state, definition_id, definition_hash, created_sequence, read_cursor)',
+          'tasks (task_id, is_conversation, state, definition_id, definition_hash, created_sequence, read_cursor, started_by)',
           [
             row.task_id,
             row.is_conversation,
@@ -43,9 +48,31 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
             row.definition_hash,
             row.created_sequence,
             row.read_cursor,
+            row.started_by,
           ],
         ] as const,
     ),
+
+    // v1 starts each task as one that it closes, so one that stays open was marked later.
+    ...data.startedTasks.flatMap((row) => {
+      const task = data.tasks.find((one) => one.task_id === row.task_id);
+      const created = `{"disposable":true,"options":${row.options}}`;
+
+      return [
+        [
+          'records (sequence, recorded_at, kind, thread, snapshot_hash, payload)',
+          [task?.created_sequence ?? 0, 0, 'task.created', row.task_id, 'snapshot', created],
+        ] as const,
+        ...(row.is_disposable
+          ? []
+          : [
+              [
+                'records (recorded_at, kind, thread, snapshot_hash, payload)',
+                [0, 'task.mark_set', row.task_id, 'snapshot', '{"disposable":false}'],
+              ] as const,
+            ]),
+      ];
+    }),
     ...data.runs.map(
       (row) => ['task_runs (task_id, ended_sequence)', [row.task_id, row.ended_sequence]] as const,
     ),
@@ -137,7 +164,13 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
       ? []
       : ['CREATE TABLE coding_sessions (task_id TEXT PRIMARY KEY, unbound_at INTEGER)'];
 
-  return { extraSQL: [...v1Tables, ...codingTables, ...inserts] };
+  // The Google importer reads more of this table, so a source with none of its rows leaves it out.
+  const connectionTables =
+    data.connections.length === 0
+      ? []
+      : ['CREATE TABLE connections (short_id TEXT, connection_id TEXT)'];
+
+  return { extraSQL: [...v1Tables, ...codingTables, ...connectionTables, ...inserts] };
 }
 
 function toSeedPayload(tasks: NonNullable<V1TaskSource['folderTasks']>): string {

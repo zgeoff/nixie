@@ -14,6 +14,10 @@ export interface V1TaskRow {
   readonly definition_hash: string | null;
   readonly created_sequence: number;
   readonly read_cursor: number;
+
+  // The conversation or the task that started it. null for one that a definition runs as, and for v1's
+  // own work, which has no definition either.
+  readonly started_by: string | null;
 }
 
 interface V1RunRow {
@@ -82,8 +86,39 @@ interface V1CodingTaskRow {
   readonly is_open: boolean;
 }
 
+// A task that someone started for one piece of work, with no definition.
+export interface V1StartedTaskRow {
+  readonly task_id: string;
+
+  // What it was started with, as JSON text: its model, its tools and how it reports.
+  readonly options: string;
+
+  // Whether v1 closes it when it reports. You can keep one open.
+  readonly is_disposable: boolean;
+}
+
+// What a task heard in v1 and last reported, as far as v1 still holds it.
+export interface TaskStory {
+  // null for a task that a definition runs as, whose form holds both.
+  readonly name: string | null;
+  readonly brief: string | null;
+  readonly entries: readonly {
+    readonly atMs: number;
+    readonly from: string;
+    readonly text: string;
+  }[];
+}
+
+// An account that v1 connected to, which a definition names by its short ID.
+interface V1ConnectionRow {
+  readonly short_id: string;
+  readonly connection_id: string;
+}
+
 export interface V1TaskSource {
+  readonly connections: readonly V1ConnectionRow[];
   readonly tasks: readonly V1TaskRow[];
+  readonly startedTasks: readonly V1StartedTaskRow[];
   readonly runs: readonly V1RunRow[];
   readonly messages: readonly V1MessageRow[];
   readonly waits: readonly V1WaitRow[];
@@ -117,9 +152,21 @@ export interface ToolOptions {
   readonly toolRenames: Readonly<Record<string, string>>;
 }
 
+// The accounts that one tool of a task could use in v1.
+export interface AccountPin {
+  readonly tool: string;
+
+  // null for a tool that could use any. An accountID is null when v1 holds no such account any more.
+  readonly accounts:
+    | readonly { readonly shortID: string; readonly accountID: string | null }[]
+    | null;
+}
+
 // One armed task schedule, or one definition that is turned off or that only a message starts, as the task
 // it becomes.
 export interface PlannedTask {
+  // The task's own ID for one that someone started, which no definition runs as. Its name and its brief
+  // are empty until the conversion reads them from the staged history.
   readonly definitionID: string;
 
   // The newest v1 task the schedule ran as, or null when it never ran. The task keeps its ID when
@@ -155,8 +202,8 @@ export interface PlannedTask {
   // What the v1 definition set and the import leaves out, each as a phrase for the report.
   readonly dropped: readonly string[];
 
-  // What v1 held it to and v2 can't yet, each as a phrase. A task with any arrives paused.
-  readonly lostHolds: readonly string[];
+  // The accounts that v1 held its tools to, or none for a task that v1 held to none.
+  readonly accountPins: readonly AccountPin[];
 
   // null for one that only a message starts.
   readonly trigger: unknown;

@@ -66,6 +66,7 @@ function setupTest() {
               handedTasks.push(taskIDs);
             },
             carryTask: () => {},
+            readAccountIDs: () => new Set(),
             readNowMs: () => 0,
             v1ConfigFile: null,
           }),

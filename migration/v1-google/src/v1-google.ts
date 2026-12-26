@@ -21,14 +21,30 @@ import { CONNECTION_TABLES, GOOGLE_FEATURE } from './constants.ts';
 import { readV1GoogleSource } from './read-v1-google-source.ts';
 import type { GooglePlan } from './types.ts';
 
+export interface V1GoogleOptions {
+  // Called once in the run with the IDs of the accounts that came over and are on, so the tasks importer
+  // gives a task no other.
+  readonly onAccounts: (accountIDs: ReadonlySet<string>) => void;
+}
+
 // Imports the Google accounts that v1 was connected to, each with its sign-in, and leaves out the ones
 // you forgot, never finished or can't be read. Every refusal comes from check, before any write.
-export function v1Google(): FeatureImporter {
+export function v1Google(options: V1GoogleOptions): FeatureImporter {
   return {
     name: GOOGLE_FEATURE,
     tables: CONNECTION_TABLES,
     check: (source) => readRefusals(source),
-    run: (source, target) => runGoogleImport(source, target),
+    run: async (source, target) => {
+      const plan = await readPlan(source);
+
+      await writeAccounts(plan, source, target);
+
+      const on = plan.accounts.filter((account) => account.offAtMs === null);
+
+      options.onAccounts(new Set(on.map((account) => account.accountID)));
+
+      return buildReport(plan);
+    },
     verify: (source, target) => readMismatches(source, target),
   };
 }
@@ -72,9 +88,11 @@ function pickDamage(error: unknown): string | null {
   return error instanceof Error && error.name === 'SQLiteError' ? error.message : null;
 }
 
-async function runGoogleImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
-  const plan = await readPlan(source);
-
+async function writeAccounts(
+  plan: GooglePlan,
+  source: V1Source,
+  target: StagedStore,
+): Promise<void> {
   // One write, so no sign-in is kept without its account.
   const result = await target.write(async (tx, log) => {
     const kept = await secrets.importKept(tx, log, {
@@ -100,8 +118,6 @@ async function runGoogleImport(source: V1Source, target: StagedStore): Promise<I
       `the event log refused an imported Google account (${result.reason}): ${result.detail}`,
     );
   }
-
-  return buildReport(plan);
 }
 
 function buildReport(plan: GooglePlan): ImportReport {
