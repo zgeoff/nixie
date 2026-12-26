@@ -26,13 +26,22 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
   const task = listed.data?.tasks.find((one) => one.taskID === message.taskID);
   const name = listed.data === undefined ? message.taskName : (task?.name ?? null);
 
-  // Each start of a one-off has a thread of its own, and the page opens at the newest. A run that opens
-  // or ends reads again which one the message went to.
+  const whole = useQuery({
+    ...buildOperationQuery(nixie, 'tasks.read', { taskID: message.taskID }),
+    enabled: placeAtMs !== null && task?.isOngoing === true,
+  });
+
+  // The page opens at the newest thread. Each start of a one-off has a thread of its own. An ongoing
+  // task keeps its first one until you undo a stop of it, and most never have another to look for.
+  const latest = whole.data?.threadID ?? null;
+  const isReopened = latest !== null && latest !== `tasks/${message.taskID}`;
+
+  // A run that opens or ends reads again which thread the message went to.
   const thread = useQuery({
-    queryKey: ['sent-message-thread', message.taskID, placeAtMs, task?.run?.runID ?? null],
+    queryKey: ['sent-message-thread', message.taskID, placeAtMs, task?.run?.runID ?? null, latest],
     queryFn: () =>
       placeAtMs === null ? Promise.resolve(null) : readPastThread(nixie, message.taskID, placeAtMs),
-    enabled: placeAtMs !== null && task?.isOngoing === false,
+    enabled: placeAtMs !== null && (task?.isOngoing === false || isReopened),
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
   });

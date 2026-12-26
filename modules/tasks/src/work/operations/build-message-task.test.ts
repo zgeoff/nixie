@@ -91,16 +91,19 @@ test('it leaves a record that names the task, the message and when the message c
   expect({
     result: record.result,
     cause: record.cause,
-    fields: record.summary?.fields,
+    summary: record.summary,
     sources: record.sources,
     ruledAtMs: record.rulings.at(-1)?.atMs,
   }).toStrictEqual({
     result: 'done',
     cause: [{ type: 'threads.thread', id: 'talk' }],
-    fields: [
-      { label: 'Task', value: 'Peas' },
-      { label: 'Message', value: 'Use the long bed.' },
-    ],
+    summary: {
+      sentence: 'Message a task',
+      fields: [
+        { label: 'Task', value: 'Peas' },
+        { label: 'Message', value: 'Use the long bed.' },
+      ],
+    },
     sources: [
       { type: 'threads.message', id: expect.any(String) },
       { type: 'tasks.task', id: created.taskID },

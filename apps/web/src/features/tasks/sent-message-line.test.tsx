@@ -5,6 +5,7 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { SentMessageLine } from './sent-message-line.tsx';
 import { buildMockRun } from './test-utils/build-mock-run.ts';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
+import { buildMockWholeTask } from './test-utils/build-mock-whole-task.ts';
 import type { SentMessage, Task } from './types.ts';
 
 function setupTest() {
@@ -69,6 +70,39 @@ test('it opens the earlier start of a one-off that the message went to', async (
 
   await waitFor(() => {
     expect(link).toHaveAttribute('href', '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-2000');
+  });
+});
+
+test('it opens the earlier thread of an ongoing task whose stop was undone', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask()]);
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask({ threadID: 'tasks/task-1/again-1' }));
+
+  const rendered = ctx.render();
+
+  const link = await rendered.findByRole('link', { name: /^Sent a message/u });
+
+  await waitFor(() => {
+    expect(link).toHaveAttribute('href', '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-2000');
+  });
+});
+
+test('it looks for no earlier thread of an ongoing task that kept its first', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask()]);
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask({ threadID: 'tasks/task-1' }));
+
+  const rendered = ctx.render();
+
+  await rendered.findByRole('link', { name: /^Sent a message/u });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual([
+      'tasks.list',
+      'tasks.read',
+    ]);
   });
 });
 

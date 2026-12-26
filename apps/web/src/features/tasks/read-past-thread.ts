@@ -1,16 +1,17 @@
 import { runRead } from '../../system/act/run-read.ts';
 import type { NixieClient } from '../../system/types.ts';
-import { pickRunAt } from './pick-run-at.ts';
 
-// The thread of the ended run that the task was in at the time, or null when no ended run was open
-// then, such as for the run it is in now. It reads on, the newest run first, until it finds one.
+// The thread that the task had at the time, or null when no run has ended since, as in the thread it
+// has now. A message wakes a task that rests, so the thread is that of the first run to end after it.
 export async function readPastThread(
   nixie: NixieClient,
   taskID: string,
   atMs: number,
 ): Promise<string | null> {
+  let threadID: string | null = null;
   let cursor: string | null | undefined;
 
+  // The runs come newest first.
   while (cursor !== null) {
     const page = await runRead(nixie, 'tasks.runs', {
       taskID,
@@ -18,14 +19,9 @@ export async function readPastThread(
       ...(cursor === undefined ? {} : { cursor }),
     });
 
-    const run = pickRunAt(page.runs, atMs);
-
-    if (run !== null) {
-      return run.threadID;
-    }
-
+    threadID = page.runs.at(-1)?.threadID ?? threadID;
     cursor = page.cursor;
   }
 
-  return null;
+  return threadID;
 }
