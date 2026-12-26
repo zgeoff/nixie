@@ -124,9 +124,8 @@ export interface UserEdit {
   // The card's line.
   readonly label: string;
 
-  // The new value. Left out for a private line, except on tx.action.
-  readonly value?: JsonValue;
-  readonly isPrivate?: true;
+  // The new value.
+  readonly value: JsonValue;
 }
 
 // An approval or a rejection of a card that the rules raised, in the commit that takes it.

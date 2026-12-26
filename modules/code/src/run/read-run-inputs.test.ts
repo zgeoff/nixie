@@ -20,8 +20,6 @@ interface SetupOptions {
 async function setupTest(options: SetupOptions = {}) {
   const fake = createFakeCodeRuntime(runFakeLines);
   const desk = createDesk();
-
-  // The kernel opens private words to the user of the test host alone, who has this ID.
   const user = { id: 'owner', label: 'you' };
   const assistant = { id: 'assistant', label: 'the assistant' };
 
@@ -448,7 +446,7 @@ test('it loses a stream kept whole once the user forgets the note it repeats, an
   }).toStrictEqual({ stream: 'refused', file: 'done', program: 'present', result: 'erased' });
 });
 
-test('it shows you why it refused a code run, with no press for private words', async () => {
+test('it shows you why it refused a code run', async () => {
   const ctx = await setupTest();
 
   const refused = await ctx.conversation.act('code.run', {

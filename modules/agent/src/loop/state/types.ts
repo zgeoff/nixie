@@ -216,9 +216,6 @@ export type LoopRecord = RecordBase &
         // The names of the tools it loaded, which outlive their forms.
         readonly loads: readonly string[];
 
-        // The surface marked the tool use's words as the assistant's alone.
-        readonly isPrivate: boolean;
-
         // The tool use finished, but nixie could not see what its words came from.
         readonly isUntraced: boolean;
 

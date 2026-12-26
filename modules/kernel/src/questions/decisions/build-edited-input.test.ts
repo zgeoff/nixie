@@ -136,23 +136,6 @@ test('#buildEditedInput changes and clears nothing for an edit equal to what is 
   });
 });
 
-test('#buildEditedInput marks what changed on a private line', () => {
-  const description = {
-    sentence: 'Write a private note',
-    fields: [
-      { label: 'Text', value: 'a', edit: { path: ['text'], kind: 'text' }, isPrivate: true },
-    ],
-  } as const;
-
-  expect(
-    buildEditedInput({ text: 'a' }, description, [{ path: ['text'], value: 'b' }]),
-  ).toStrictEqual({
-    kind: 'edited',
-    input: { text: 'b' },
-    changes: [{ path: ['text'], label: 'Text', value: 'b', isPrivate: true }],
-  });
-});
-
 test('#buildEditedInput edits a field that has only a form', () => {
   const description = {
     sentence: 'Sign in',

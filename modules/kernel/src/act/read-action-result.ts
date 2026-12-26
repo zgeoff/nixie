@@ -19,7 +19,7 @@ export async function readActionResult(
 ): Promise<ActionResult> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['operation', 'settled_event_id'])
+    .select('settled_event_id')
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
@@ -30,13 +30,7 @@ export async function readActionResult(
   const read = await deps.context.log.readPayload(ktx.tx, row.settled_event_id);
   const edits = await readKeptEdits(deps, ktx, actionID);
 
-  const installed = deps.context.operations.get(row.operation);
-
-  const result = addEdits(pickSettledResult(actionID, read), edits, {
-    // Nothing says any more what a gone operation keeps private.
-    mayBePrivate: installed === undefined || installed.operation.isPrivate !== undefined,
-    scrubText: deps.context.scrubText,
-  });
+  const result = addEdits(pickSettledResult(actionID, read), edits, deps.context.scrubText);
 
   return result.kind === 'done' ? resolveChanged(deps, ktx, result) : result;
 }

@@ -207,8 +207,7 @@ in the turn or in the message. When the user has forgotten one before the messag
 brings none.
 
 A program can put any answer into any text, so nixie can't tell which words of a result came from
-outside. The model reads the whole result as text from outside. When any answer was private, the
-whole outcome is, and the message gives the state and no words.
+outside. The model reads the whole result as text from outside.
 
 ## Forgetting
 

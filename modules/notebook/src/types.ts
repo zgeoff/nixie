@@ -163,5 +163,4 @@ export type ReadLinksTo = WiredReadPort<
 export interface NoteText {
   readonly subject: SubjectRef;
   readonly text: string;
-  readonly isPrivate: boolean;
 }

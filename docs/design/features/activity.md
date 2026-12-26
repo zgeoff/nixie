@@ -17,7 +17,6 @@ The page adds no operation. It reads the kernel's own:
 await nixie.act('kernel.activity', { newestFirst: true, limit: 200 }); // a page of the list
 
 await nixie.act('kernel.result', { actionID }); // its input and result, once you open it
-await nixie.act('kernel.result', { actionID, showPrivate: true }); // private words, noted
 ```
 
 The working line is a small feature that a distribution can leave out:
@@ -80,8 +79,9 @@ The line is off until you pick the small model on [the models page](./models.md)
 
 - **One page lists every action.** v1 shows what the assistant did in the thread where it did it. In
   v2 every action goes through one record in the kernel, so one list can show them all.
-- **Private words are hidden, and you can open them.** This was asked for. v1 leaves the words of a
-  private note out of the record. nixie notes each time you open them.
+- **You can open the words that an action wrote to a note, even a private one.** The row says only
+  what the action did, and you open the row to see the words. A tool's details show a note's words
+  too. v1 leaves the words of every note out of a tool's details.
 - **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
   send that hasn't left. This was asked for. In v1 you cancel the action first.
 - **One page, "What keeps failing", lists the work in the background that fails again and again.**
@@ -89,8 +89,8 @@ The line is off until you pick the small model on [the models page](./models.md)
 - **The working line uses the model that you pick for all small requests.** In v1 the line has a
   model of its own. In v2 every feature asks the small model through the agent.
 - **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
-  given, so it can say more about a long one. nixie learns whether a call is private only when it
-  ends.
+  given, so it can say more about a long one. In v2 that input may hold a secret that nixie doesn't
+  know yet.
 - **No spending stop silences the line,** because nixie
   [stops nothing because of a price](../../decisions/0012-spending-stop.md).
 
@@ -180,11 +180,10 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ### The working line
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
-  result. `readToolUses` has already taken out known secrets and private words, so cut after it. A
-  call that still runs shows its name alone, because nixie learns whether it is private only when it
-  ends. A call that ended with no result, such as a refused one, shows its name and how it ended.
-  nixie doesn't mark such a call as private, and it may have held private words.
-- It asks nothing before the turn's first call.
+  result. Make the cut after `readToolUses` has taken out known secrets.
+- A call that still runs shows its name alone. A call that was refused or failed shows its name and
+  how it ended. Neither shows its input, which may hold a secret that nixie doesn't know yet.
+- The working line asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
 - `readToolUses` reads every record of the thread, so nixie calls it once to learn when the turn

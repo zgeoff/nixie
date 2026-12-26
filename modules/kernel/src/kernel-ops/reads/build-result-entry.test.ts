@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -18,7 +20,6 @@ async function setupTest() {
     description: 'Counts the books.',
     input: z.object({ shelf: z.string() }),
     output: z.object({ books: z.number() }),
-    isPrivate: (input) => input.shelf === 'diary',
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Count the books.', fields: [] }),
     apply: () => done({ books: 3 }),
@@ -148,6 +149,20 @@ async function setupTest() {
     },
     forget: (actionID: ActionID) =>
       as('owner').act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
+
+    // Damages what the log keeps of an action's input, as a failing disk would.
+    damageInput: async (actionID: ActionID) => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('event_id')
+          .where('kind', '=', 'kernel.action-started')
+          .where('subject_id', '=', actionID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(testHost.store, row.event_id);
+    },
     expireResults: async () => {
       testHost.clock.advance(31_536_000_000);
 
@@ -176,7 +191,6 @@ test('it reads what a past action was given and returned', async () => {
     value: {
       result: counted,
       input: { kind: 'present', value: { shelf: 'attic' } },
-      card: null,
     },
   });
 });
@@ -202,8 +216,7 @@ test('it reads a done result with no value as failed', async () => {
         actionID: counted.actionID,
         reason: 'the record of this action is unreadable',
       },
-      input: { kind: 'private' },
-      card: null,
+      input: { kind: 'present', value: { shelf: 'attic' } },
     },
   });
 });
@@ -216,82 +229,23 @@ test('it reads an action that waits for an answer as asked', async () => {
   expect(read).toMatchObject({ kind: 'done', value: { result: { kind: 'asked' } } });
 });
 
-test('it keeps a private result from anyone but the actor who asked', async () => {
+test('it still reads an input once its result expired', async () => {
   const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
-
-  const reads = {
-    owner: await ctx.readResult('owner', counted.actionID),
-    helper: await ctx.readResult('helper', counted.actionID),
-  };
-
-  expect(reads).toMatchObject({
-    owner: {
-      value: {
-        result: {
-          kind: 'failed',
-          actionID: counted.actionID,
-          reason: 'only whoever asked for this may read it',
-          isPrivate: true,
-        },
-      },
-    },
-    helper: { value: { result: { kind: 'done', value: { books: 3 }, isPrivate: true } } },
-  });
-});
-
-test('it offers nothing private to open once a private result was forgotten', async () => {
-  const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
-
-  await ctx.forget(counted.actionID);
-
-  const read = await ctx.readResult('owner', counted.actionID);
-
-  expect(read).toMatchObject({ kind: 'done', value: { input: { kind: 'forgotten' } } });
-  expect(JSON.stringify(read)).not.toInclude('isPrivate');
-});
-
-test('it keeps a private input from everyone, the actor who asked too', async () => {
-  const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
-
-  const inputs = {
-    owner: await ctx.readInput('owner', counted.actionID),
-    helper: await ctx.readInput('helper', counted.actionID),
-  };
-
-  expect(inputs).toStrictEqual({
-    owner: { kind: 'private' },
-    helper: { kind: 'private' },
-  });
-});
-
-test('it keeps a private input closed once its result expired', async () => {
-  const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
+  const counted = await ctx.count('helper', 'attic');
 
   await ctx.expireResults();
 
   const input = await ctx.readInput('owner', counted.actionID);
 
-  expect(input).toStrictEqual({ kind: 'private' });
+  expect(input).toStrictEqual({ kind: 'present', value: { shelf: 'attic' } });
 });
 
-test('it opens the input of an action that waits only when its operation marks nothing private', async () => {
+test('it reads the input of an action that waits', async () => {
   const ctx = await setupTest();
-  const counting = await ctx.count('helper', 'ask first');
   const labelling = await ctx.label('ask about roses');
+  const input = await ctx.readInput('owner', labelling);
 
-  const inputs = {
-    mayBePrivate: await ctx.readInput('owner', counting.actionID),
-    neverPrivate: await ctx.readInput('owner', labelling),
-  };
-
-  expect(inputs).toStrictEqual({
-    mayBePrivate: { kind: 'private' },
-    neverPrivate: { kind: 'present', value: { text: 'ask about roses' } },
-  });
+  expect(input).toStrictEqual({ kind: 'present', value: { text: 'ask about roses' } });
 });
 
 test('it reads the input the user edited an action to', async () => {
@@ -305,15 +259,26 @@ test('it reads the input the user edited an action to', async () => {
   expect(input).toStrictEqual({ kind: 'present', value: { text: 'Tulips' } });
 });
 
-test('it says that a forgotten input was forgotten, a private one too', async () => {
+test('it says that a forgotten input was forgotten', async () => {
   const ctx = await setupTest();
-  const counted = await ctx.count('helper', 'diary');
+  const counted = await ctx.count('helper', 'attic');
 
   await ctx.forget(counted.actionID);
 
   const input = await ctx.readInput('owner', counted.actionID);
 
   expect(input).toStrictEqual({ kind: 'forgotten' });
+});
+
+test('it says that a damaged input is damaged', async () => {
+  const ctx = await setupTest();
+  const counted = await ctx.count('helper', 'attic');
+
+  await ctx.damageInput(counted.actionID);
+
+  const input = await ctx.readInput('owner', counted.actionID);
+
+  expect(input).toStrictEqual({ kind: 'damaged' });
 });
 
 test('it reads a mark in place of a secret field whose schema takes no space', async () => {

@@ -1,8 +1,9 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
+import type { ScenePage } from '@heynixie/screen-page';
 import { z } from 'zod';
-import { REVISION_IMPACT, SCREEN_TYPE } from '../constants.ts';
+import { PAGE_MEMORY, REVISION_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals, screenIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
@@ -41,8 +42,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
   });
 
   return kit.operation({
-    description:
-      'Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.',
+    description: `Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last ${String(PAGE_MEMORY.errors)} errors of the page in each region, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.`,
     input,
     output,
     refusal: z.discriminatedUnion('kind', [
@@ -164,8 +164,8 @@ async function stageScreen(
     region.page === null
       ? []
       : parts.live
-          .listErrors(region.page.shownID)
-          .map((error) => ({ region: region.region, message: error.message })),
+          .listErrors(region.page)
+          .map((error) => ({ region: region.region, atMs: error.atMs, message: error.message })),
   );
 
   const size = read.isOnline ? parts.live.pickSize(screenID) : null;
@@ -207,16 +207,15 @@ async function stageScreen(
     errors,
     openRegions: new Set(
       (current.layout?.regions ?? []).flatMap((region) =>
-        region.page !== null && parts.live.listViews(region.page.shownID, read.nowMs).length > 0
-          ? [region.region]
-          : [],
+        isPageOpen(parts, region.page, read.nowMs) ? [region.region] : [],
       ),
     ),
+    nowMs: read.nowMs,
     copies: copies.size === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : [...copies.values()],
     library: given.save === true ? parts.options.library : null,
   });
 
-  return { ...staged, hasPhoto };
+  return { ...staged, errors: collectNewestErrors(staged.errors), hasPhoto };
 }
 
 interface ReadTarget {
@@ -267,4 +266,25 @@ async function readTarget(
     ),
     ...shown,
   };
+}
+
+// Whether a tab runs the page in its published revision, so that it tells of the page's own faults.
+function isPageOpen(
+  parts: Pick<ScreensParts, 'live'>,
+  page: ScenePage | null,
+  nowMs: number,
+): boolean {
+  return (
+    page !== null &&
+    parts.live.listViews(page.shownID, nowMs).some((view) => view.revision === page.revision)
+  );
+}
+
+// The newest errors of each region, oldest first.
+function collectNewestErrors(errors: readonly DrawnError[]): DrawnError[] {
+  const regions = Map.groupBy(errors, (one) => one.region);
+
+  return [...regions.values()].flatMap((own) =>
+    own.toSorted((one, other) => one.atMs - other.atMs).slice(-PAGE_MEMORY.errors),
+  );
 }

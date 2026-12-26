@@ -204,7 +204,7 @@ test('it finds an action whose operation a release removed, where nothing brings
 
   invariant(acted.kind === 'done', acted.kind);
 
-  // Nothing says any more which words of its input were private, so what it changed is left out.
+  // Nothing says any more which fields of its input hold its content, so what it changed is left out.
   const { changed: _, ...kept } = acted;
 
   expect({ found, unknown, repeat }).toStrictEqual({ found: kept, unknown: null, repeat: kept });

@@ -49,7 +49,6 @@ function setupTest(
       stub.updateValue('kernel.result', {
         result,
         input: { kind: 'present', value: {} },
-        card: null,
       });
     },
   };

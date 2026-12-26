@@ -15,11 +15,9 @@ const resultInput = z.strictObject({
     .describe('The ID of the script, as execute gave it, such as scr_3k9a.'),
 });
 
-const resultOutput = z.object({ ...outcomeSchema.shape, isPrivate: z.boolean() });
-
 type ResultInput = z.infer<typeof resultInput>;
 
-type ResultOutput = z.infer<typeof resultOutput>;
+type ResultOutput = z.infer<typeof outcomeSchema>;
 
 export function buildReadResult(
   ports: ScriptPorts,
@@ -29,8 +27,7 @@ export function buildReadResult(
       'Reads how a script that you started with execute stands: whether it still runs or waits, what it returned, and what it did. Use it only to look sooner, because a message comes by itself when the script ends. To end a script early, use execute_stop.',
     toolName: 'execute_result',
     input: resultInput,
-    output: resultOutput,
-    isPrivate: (_input, output) => output.isPrivate,
+    output: outcomeSchema,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Read the result of a script', fields: [] }),
     check: async (input, tx) => {
@@ -44,7 +41,7 @@ export function buildReadResult(
       const script = await readScript(tx, input.scriptID);
 
       if (script === null) {
-        return done({ state: 'stopped' as const, actions: [], pictures: [], isPrivate: false });
+        return done({ state: 'stopped' as const, actions: [], pictures: [] });
       }
 
       const outcome = await readOutcome(tx, script, ports.watch.getPhase(input.scriptID));
@@ -53,7 +50,6 @@ export function buildReadResult(
         ...outcome,
         actions: [...outcome.actions],
         pictures: [...outcome.pictures],
-        isPrivate: script.heard.some((call) => call.isPrivate),
       });
     },
   };

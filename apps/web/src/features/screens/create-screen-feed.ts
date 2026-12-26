@@ -217,8 +217,13 @@ export function createScreenFeed(
 
       sendViews();
     },
-    reportError: (shownID, message) => {
-      send({ kind: 'error', shownID, message: message.slice(0, PAGE_ERROR_CHARS) });
+    reportError: (page, message) => {
+      send({
+        kind: 'error',
+        shownID: page.shownID,
+        revision: page.revision,
+        message: message.slice(0, PAGE_ERROR_CHARS),
+      });
     },
     readData: (shownID, url) =>
       new Promise((resolve) => {

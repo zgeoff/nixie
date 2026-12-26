@@ -7,7 +7,6 @@ import {
   ACTION_RULED,
   ACTION_SETTLED,
   ACTION_STARTED,
-  PRIVATE_OPENED,
 } from './constants.ts';
 import { parseActionClear } from './parse-action-clear.ts';
 
@@ -18,20 +17,12 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
 
   // A new version makes the next start read every action again. On a busy machine that took 28
   // seconds for a store of 42,598 events, where a plain start took 1.2.
-  version: 16,
-  kinds: [
-    ACTION_STARTED,
-    ACTION_RULED,
-    ACTION_SETTLED,
-    ACTION_EDITED,
-    ACTION_DESCRIBED,
-    PRIVATE_OPENED,
-  ],
+  version: 17,
+  kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
     await db.deleteFrom('kernel_action_sources').execute();
     await db.deleteFrom('kernel_action_causes').execute();
-    await db.deleteFrom('kernel_private_subjects').execute();
     await db.deleteFrom('kernel_rulings').execute();
     await db.deleteFrom('kernel_actions').execute();
   },
@@ -77,10 +68,7 @@ async function writeActionEvent(
         routine: clear.routine === true ? 1 : 0,
         input_event_id: null,
         described_event_id: null,
-        is_summary_private: 0,
         holds_result: 0,
-        has_private_line: 0,
-        private_opened_at_ms: null,
       })
       .onConflict((conflict) => conflict.column('action_id').doNothing())
       .execute();
@@ -105,12 +93,7 @@ async function writeActionEvent(
   if (event.kind === ACTION_EDITED) {
     await db
       .updateTable('kernel_actions')
-      .set({
-        input_event_id: event.eventID,
-        ...(parseActionClear(ACTION_EDITED, event.clear).hasPrivateLine === true
-          ? { has_private_line: 1 }
-          : {}),
-      })
+      .set({ input_event_id: event.eventID })
       .where('action_id', '=', event.subject.id)
       .execute();
 
@@ -118,39 +101,9 @@ async function writeActionEvent(
   }
 
   if (event.kind === ACTION_DESCRIBED) {
-    const clear = parseActionClear(ACTION_DESCRIBED, event.clear);
-
     await db
       .updateTable('kernel_actions')
-      .set({
-        described_event_id: event.eventID,
-        is_summary_private: clear.isPrivate === true ? 1 : 0,
-        ...(clear.hasPrivateLine === true ? { has_private_line: 1 } : {}),
-      })
-      .where('action_id', '=', event.subject.id)
-      .execute();
-
-    if (clear.touched !== undefined && clear.touched.length > 0) {
-      await db
-        .insertInto('kernel_private_subjects')
-        .values(
-          clear.touched.map((subject) => ({
-            action_id: event.subject.id,
-            subject_type: subject.type,
-            subject_id: subject.id,
-          })),
-        )
-        .onConflict((conflict) => conflict.doNothing())
-        .execute();
-    }
-
-    return;
-  }
-
-  if (event.kind === PRIVATE_OPENED) {
-    await db
-      .updateTable('kernel_actions')
-      .set({ private_opened_at_ms: event.atMs })
+      .set({ described_event_id: event.eventID })
       .where('action_id', '=', event.subject.id)
       .execute();
 

@@ -170,7 +170,6 @@ async function setupTest() {
       name,
       actionID: null,
       outcome: 'done',
-      isPrivate: false,
       input: '{}',
       result: 'fine',
     };

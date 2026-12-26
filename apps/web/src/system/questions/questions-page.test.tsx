@@ -1467,7 +1467,6 @@ test('it says why a send you approved failed, on the open card, once the send en
   ctx.stub.updateValue('kernel.result', {
     result: sending,
     input: { kind: 'present', value: { bed: 'Tomatoes' } },
-    card: null,
   });
 
   const rendered = renderWithRouter(
@@ -1494,7 +1493,6 @@ test('it says why a send you approved failed, on the open card, once the send en
       outcome: { kind: 'failed', reason: 'the pump is offline' },
     },
     input: { kind: 'present', value: { bed: 'Tomatoes' } },
-    card: null,
   });
 
   ctx.pushEvent('kernel.action-settled');
