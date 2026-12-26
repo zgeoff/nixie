@@ -97,11 +97,13 @@ test('it says why a forget did not finish, and lets you press again', async () =
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent(
-    'The forget did not finish. It failed when it ran: the store is full.',
-  );
-
-  expect(button).toBeEnabled();
+  expect({
+    alert: alert.textContent,
+    canPressAgain: !button.hasAttribute('disabled'),
+  }).toStrictEqual({
+    alert: 'The forget did not finish. It failed when it ran: the store is full.',
+    canPressAgain: true,
+  });
 });
 
 test('it says which feature it could not check, and still offers the forget', async () => {

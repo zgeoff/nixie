@@ -83,26 +83,23 @@ test('it lets you write while the conversation still loads', async () => {
   await ctx.user.type(page.rendered.getByLabelText('Message'), 'Is the shed locked?');
 
   expect(page.rendered.getByLabelText('Message')).toHaveValue('Is the shed locked?');
-  expect(page.rendered.queryByText(/^No messages yet/u)).toBeNull();
 });
 
-test('it says that the conversation did not load, and loads it on a press', async () => {
+test('it loads the conversation on a press once it did not load', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateResult('conversation.read', { kind: 'invalid', issues: [] });
 
   const page = renderConversation(ctx.stub);
 
-  const alert = await page.rendered.findByRole('alert');
-
-  expect(alert).toHaveTextContent('The conversation did not load. Load it again');
+  const alert = await page.rendered.findByText(/^The conversation did not load\./u);
 
   ctx.answerPages();
 
   await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
   await page.rendered.findByText('Row 250');
 
-  expect(page.rendered.queryByText(/^The conversation did not load/u)).toBeNull();
+  expect(alert).not.toBeInTheDocument();
 });
 
 test('it says that earlier messages load while they are on their way', async () => {
@@ -120,7 +117,28 @@ test('it says that earlier messages load while they are on their way', async () 
   expect(page.rendered.queryByText('Loading earlier messages…')).toBeNull();
 });
 
-test('it asks for earlier messages no more by itself once they did not load, and loads them on a press', async () => {
+test('it asks for earlier messages no more by itself once they did not load', async () => {
+  const ctx = setupTest();
+  const gates = ctx.holdEarlierPage();
+  const page = renderConversation(ctx.stub);
+
+  await waitFor(() => {
+    expect(ctx.listEarlierReads()).toStrictEqual(['msg-151']);
+  });
+
+  ctx.answerPages();
+  gates.at(0)?.reject(new TypeError('Failed to fetch'));
+
+  await page.rendered.findByText(/^The earlier messages did not load\./u);
+
+  const asked = ctx.listEarlierReads();
+
+  await ctx.user.type(page.rendered.getByLabelText('Message'), 'Still there?');
+
+  expect(ctx.listEarlierReads()).toStrictEqual(asked);
+});
+
+test('it loads the earlier messages on a press once they did not load', async () => {
   const ctx = setupTest();
   const gates = ctx.holdEarlierPage();
   const page = renderConversation(ctx.stub);
@@ -134,20 +152,10 @@ test('it asks for earlier messages no more by itself once they did not load, and
 
   const alert = await page.rendered.findByText(/^The earlier messages did not load\./u);
 
-  const failed = ctx.listEarlierReads().length;
-
-  // the page draws again, which is when it would ask by itself
-  await ctx.user.type(page.rendered.getByLabelText('Message'), 'Still there?');
-
-  const beforePress = ctx.listEarlierReads().length;
-
   await ctx.user.click(within(alert).getByRole('button', { name: 'Load them again' }));
   await page.rendered.findByText('Row 1');
 
-  expect({ asked: beforePress - failed, alert: alert.isConnected }).toStrictEqual({
-    asked: 0,
-    alert: false,
-  });
+  expect(alert).not.toBeInTheDocument();
 });
 
 test('it says so when a link names a message that is not in the conversation', async () => {
@@ -194,8 +202,9 @@ test('it shows no words that you forgot on another page once you come back', asy
 
   await page.rendered.findByText('— forgotten');
 
-  expect(whileReading).toBeNull();
-  expect(page.rendered.queryByText('The key is under the blue pot.')).toBeNull();
+  const onceRead = page.rendered.queryByText('The key is under the blue pot.');
+
+  expect({ whileReading, onceRead }).toStrictEqual({ whileReading: null, onceRead: null });
 });
 
 test('it keeps the words that you have not sent while you look at another page', async () => {

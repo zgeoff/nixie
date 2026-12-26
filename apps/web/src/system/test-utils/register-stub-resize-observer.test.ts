@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { registerStubResizeObserver } from './register-stub-resize-observer.ts';
 
-test('it tells an observer of each target it watches, and of no other', () => {
+test('it tells an observer that a target it watches changed size', () => {
   const resizes = registerStubResizeObserver();
   const onResize = mock<ResizeObserverCallback>();
   const watched = document.createElement('div');
@@ -9,9 +9,19 @@ test('it tells an observer of each target it watches, and of no other', () => {
   new ResizeObserver(onResize).observe(watched);
 
   resizes.resize(watched);
-  resizes.resize(document.createElement('div'));
 
   expect(onResize).toHaveBeenCalledTimes(1);
+});
+
+test('it tells an observer nothing of a target it does not watch', () => {
+  const resizes = registerStubResizeObserver();
+  const onResize = mock<ResizeObserverCallback>();
+
+  new ResizeObserver(onResize).observe(document.createElement('div'));
+
+  resizes.resize(document.createElement('div'));
+
+  expect(onResize).not.toHaveBeenCalled();
 });
 
 test('it tells an observer nothing once it disconnects', () => {

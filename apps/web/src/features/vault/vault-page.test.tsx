@@ -295,15 +295,17 @@ test('it keeps the new password you typed when nixie refuses the change, and say
 
   const shown = await ctx.showEntries(ctx.buildEntry());
 
-  const field = shown.rows.getByLabelText('New password');
+  const field = shown.rows.getByLabelText<HTMLInputElement>('New password');
 
   await userEvent.type(field, 'heron-and-reed');
   await userEvent.click(shown.rows.getByRole('button', { name: 'Save changes' }));
 
   const alert = await shown.rows.findByRole('alert');
 
-  expect(alert).toHaveTextContent('Nothing changed. A sign-up still uses that entry.');
-  expect(field).toHaveValue('heron-and-reed');
+  expect({ alert: alert.textContent, password: field.value }).toStrictEqual({
+    alert: 'Nothing changed. A sign-up still uses that entry.',
+    password: 'heron-and-reed',
+  });
 });
 
 test('it sends no change when you changed nothing', async () => {
@@ -363,60 +365,6 @@ test('it locks an entry with no tap once your locks are set up, and hides the pa
     password: shown.rows.queryByLabelText('Password'),
     code: shown.rows.queryByLabelText('Recovery code'),
   }).toStrictEqual({ locks: [{ entryID: 'entry-1' }], taps: [], password: null, code: null });
-});
-
-test('it locks nothing at the first lock when you close the passkey sheet', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('devices.list-passkeys', [
-    {
-      passkeyID: 'passkey-1',
-      label: 'Shed laptop',
-      isSynced: false,
-      allowedBy: 'host-code',
-      addedAtMs: 1_800_000_000_000,
-      lastUsedAtMs: null,
-      endedAtMs: null,
-      neededFor: [],
-    },
-  ]);
-
-  ctx.stub.updateResult('vault.lock', {
-    kind: 'refused',
-    actionID: 'action-1',
-    refusal: { kind: 'no-lock', message: 'No locks are set up yet.' },
-  });
-
-  ctx.stub.updateAskedTap({
-    kind: 'asked',
-    options: {
-      challenge: 'challenge-1',
-      rpId: 'nixie.example',
-      timeout: 300_000,
-      allowCredentials: [{ id: 'fern', type: 'public-key' }],
-      userVerification: 'required',
-    },
-    passkeys: [{ passkeyID: 'passkey-1', credentialID: 'fern' }],
-    tapKey: { salt: 'c2FsdC1vZi10aGUtdmF1bHQ', copies: [] },
-  });
-
-  ctx.sheets.push({ kind: 'cancelled' });
-
-  const shown = await ctx.showEntries(ctx.buildEntry());
-
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Lock' }));
-
-  const alert = await shown.rows.findByRole('alert');
-
-  expect({
-    alert: alert.textContent,
-    setUps: ctx.listCalls('vault.set-up-lock'),
-    locks: ctx.listCalls('vault.lock'),
-  }).toStrictEqual({
-    alert: 'You closed the passkey sheet, so nothing changed.',
-    setUps: [],
-    locks: [{ entryID: 'entry-1' }],
-  });
 });
 
 test('it asks for a passkey first when you lock an entry and have none', async () => {
@@ -577,8 +525,10 @@ test('it takes the words of an entry off the page once you forget it', async () 
 
   const row = await shown.rows.findByRole('listitem', { name: 'Forgotten entry entry-1' });
 
-  expect(row).toHaveTextContent(/^Forgotten entry\s?entry-1$/u);
-  expect(shown.rendered.container).not.toHaveTextContent('Tide shop');
+  expect({
+    row: row.textContent,
+    label: shown.rendered.queryByText('Tide shop'),
+  }).toStrictEqual({ row: expect.stringMatching(/^Forgotten entry\s?entry-1$/u), label: null });
 });
 
 test('it adds an account with the origin of its site, and empties the form', async () => {

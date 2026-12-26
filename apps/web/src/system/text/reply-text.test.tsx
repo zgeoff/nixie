@@ -59,8 +59,10 @@ test('it never turns the HTML that a reply quotes into a part of the page', () =
     />,
   );
 
-  expect(rendered.container).toHaveTextContent(/^The page says:.*Press.*here/u);
-  expect(rendered.container.querySelector('iframe, button, img, [onclick]')).toBeNull();
+  expect({
+    text: rendered.container.textContent,
+    part: rendered.container.querySelector('iframe, button, img, [onclick]'),
+  }).toStrictEqual({ text: expect.stringMatching(/^The page says:.*Press.*here/su), part: null });
 });
 
 test.each([
@@ -71,19 +73,19 @@ test.each([
 ])('it shows the words of a link to %s, and no link', (address) => {
   const rendered = render(<ReplyText text={`Open [the shed](${address}) now.`} />);
 
-  expect(rendered.getByText('the shed')).toBeInTheDocument();
-  expect(rendered.queryByRole('link')).toBeNull();
+  expect({
+    text: rendered.container.textContent.trim(),
+    link: rendered.queryByRole('link'),
+  }).toStrictEqual({ text: 'Open the shed now.', link: null });
 });
 
 test('it links to an image of a reply, and loads nothing from its address', () => {
   const rendered = render(<ReplyText text="![the north bed](https://pest.example/bed.png)" />);
 
-  expect(rendered.getByRole('link', { name: 'image: the north bed' })).toHaveAttribute(
-    'href',
-    'https://pest.example/bed.png',
-  );
-
-  expect(rendered.container.querySelector('img')).toBeNull();
+  expect({
+    address: rendered.getByRole('link', { name: 'image: the north bed' }).getAttribute('href'),
+    image: rendered.container.querySelector('img'),
+  }).toStrictEqual({ address: 'https://pest.example/bed.png', image: null });
 });
 
 test('it takes you from a footnote mark to its note and back, on the same page', () => {
