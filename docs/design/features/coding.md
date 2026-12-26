@@ -236,11 +236,12 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 - `coding.read` with `notes` names no contact and sends nothing.
 - `coding.read-service` gives the Coding page what is connected and why its key was last refused. It
   never gives the key. `coding.open` gives a session's page the brief, the state and the saved
-  history, 50 entries at a time, and asks the service nothing. Your own messages stand in that
-  history where you wrote them, each as waiting, sent, failed or unsure.
+  history, 50 entries at a time, and asks the service nothing. That history also has your own
+  messages, in the order nixie saved them, each marked waiting, sent, failed or unsure.
 
 - `tasks.list` shows each session through `coding.readWork`, with its `codingID`, name, state, last
-  event, and started or joined. The assistant then uses the `coding` operations on it.
+  event, started or joined, and whether nixie still follows it. The assistant then uses the `coding`
+  operations on it.
 - `coding.list` shows a start as `starting` until it lands. A start that waits for your answer is an
   open question like any other.
 
@@ -399,18 +400,18 @@ A round that finds nothing and moves no cursor writes nothing.
 
 ### When something arrives in the middle
 
-| What arrives                                                                   | What happens                                                                                                  |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| a stop while the start is out                                                  | The start ends as above. When a session exists, `letGo` stops it                                              |
-| a stop that the service doesn't answer                                         | It fails, the session stays on the page, and `letGo` tries again                                              |
-| another service, or a machine taken off, while a start waits                   | The start ends and sends nothing. One that may have gone goes out again, to the same service only             |
-| a stop of the thread that started it                                           | The session goes on. You or the thread above can stop it                                                      |
-| the start's action is stopped or forgotten after an attempt that may have gone | The session becomes `lost`. The page says to look for it in the service, because nixie has no ID to stop      |
-| a forget                                                                       | It is refused while nixie follows the session, so stop the session first. Then its name, notes and answers go |
-| a pause of nixie                                                               | New input waits, a stop goes out, and events are saved                                                        |
-| a refused key                                                                  | The page asks for a new key. Sends wait, and nothing is marked as ended                                       |
-| a message in a session's first minute that the service can't take yet          | It is tried again, because the agent may still be loading                                                     |
-| a copy of the store that was put back                                          | Both workers wait until you resume nixie. The state is then read before any event is told                     |
+| What arrives                                                                   | What happens                                                                                                                 |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| a stop while the start is out                                                  | The start ends as above. When a session exists, `letGo` stops it                                                             |
+| a stop that the service doesn't answer                                         | It fails, the session stays on the page, and `letGo` tries again                                                             |
+| another service, or a machine taken off, while a start waits                   | The start ends and sends nothing. One that may have gone goes out again, to the same service only                            |
+| a stop of the thread that started it                                           | The session goes on. You or the thread above can stop it                                                                     |
+| the start's action is stopped or forgotten after an attempt that may have gone | The session becomes `lost`. The page says to look for it in the service, because nixie has no ID to stop                     |
+| a forget                                                                       | It is refused while nixie follows the session, so stop the session first. Then its name, notes, answers and your messages go |
+| a pause of nixie                                                               | New input waits, a stop goes out, and events are saved                                                                       |
+| a refused key                                                                  | The page asks for a new key. Sends wait, and nothing is marked as ended                                                      |
+| a message in a session's first minute that the service can't take yet          | It is tried again, because the agent may still be loading                                                                    |
+| a copy of the store that was put back                                          | Both workers wait until you resume nixie. The state is then read before any event is told                                    |
 
 `letGo` runs at start, every 10 minutes and on a `coding.stop-wanted` or a `coding.bound`. For each
 started session with a stop wanted and an ID, it calls
@@ -418,13 +419,14 @@ started session with a stop wanted and an ID, it calls
 
 ### The page
 
-The tasks page has a region called "Coding sessions", the ones that wait for you first.
+The tasks page has a region called "Coding sessions", with the ones that wait for you first.
 [Tasks](tasks.md#the-pages) draws it from the rows that `coding.readWork` gives. Each row says
 whether nixie started or joined the session, and the time of its last event. It also says that the
-session runs outside nixie, that it ended, or that nixie let it go and it may still run. For a
-session that nixie started, it gives the state too: Starting, Running, Waiting for you, Idle, Ended
-or Out of reach. The state changes on the open page. A session that ended or was let go stays there
-until you close it, as in v1. Closing takes it off the page and keeps its history.
+session runs outside nixie, that it ended, that nixie let it go and it may still run, or that nixie
+never learned whether it started. For a session that nixie started, it gives the state too:
+Starting, Running, Waiting for you, Idle, Ended or Out of reach. The state updates while the page is
+open. A session that ended or was let go stays there until you close it. Closing takes it off the
+page and keeps its history.
 
 A session has a page like a task's, with its brief, its history and what it waits for. What you
 write there goes to the session as a message. You can also pause, stop or close it, and forget one
