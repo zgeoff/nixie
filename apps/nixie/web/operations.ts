@@ -9806,7 +9806,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. Use it to find the ID that vault_sign_in takes. A locked account needs a tap of the passkey of {{ owner.name }} each time.
+    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. It also lists every group by name, an empty one too. Use it to find the ID that vault_sign_in takes, or the ID of a group for vault_sign_up. A locked account needs a tap of the passkey of {{ owner.name }} each time.
     // effects: vault.list
     readonly 'vault.list': {
       readonly input: {
@@ -9828,6 +9828,11 @@ declare module '@heynixie/contract' {
           readonly isLocked: boolean;
           readonly isPending: boolean;
           readonly warning?: string;
+        }[];
+        readonly groups: readonly {
+          // field: id of vault.group
+          readonly groupID: string;
+          readonly name: string;
         }[];
       };
       readonly refusal: {
