@@ -446,6 +446,8 @@ test('it wakes the conversation on a mail that it waits for', async () => {
     expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
   });
 
+  await ctx.google.waitForAnswers();
+
   ctx.google.gmail
     .open('wren@example.org')
     .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
@@ -610,6 +612,8 @@ test('it shows the model no word of a mail once you forgot its account', async (
     expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
   });
 
+  await ctx.google.waitForAnswers();
+
   ctx.google.gmail
     .open('wren@example.org')
     .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
@@ -646,10 +650,11 @@ test('it tells the conversation of an account whose sign-in ended, and each run 
     { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isTask },
     { text: 'The beds look dry.', when: ctx.isTask },
     { text: 'They still do.', when: ctx.isTask },
-    ...Array.from({ length: 5 }, () => ({
+    {
       text: 'Noted.',
+      gate: Promise.withResolvers<void>().promise,
       when: (request: ModelRequest) => !ctx.isTask(request),
-    })),
+    },
   );
 
   await ctx.connect();
@@ -727,6 +732,8 @@ test.each([
     expect(mailbox.listSent()).toHaveLength(1);
     expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
   });
+
+  await ctx.google.waitForAnswers();
 
   const waiting = await ctx.readTask(taskID);
 
