@@ -1,5 +1,5 @@
-import { onTestFinished } from 'bun:test';
 import type { SandboxRuntime } from '@heynixie/sandbox';
+import { registerTestCleanup } from '@zgeoff/testing';
 import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerRuntime } from '../docker/start-docker-runtime.ts';
 import type { ServeAnswer } from '../docker/start-docker-runtime.ts';
@@ -28,7 +28,7 @@ export async function setupTestRuntime(
 
   const made = new Set<string>();
 
-  onTestFinished(() => destroyTestSandboxes(made, docker.destroy));
+  registerTestCleanup(() => destroyTestSandboxes(made, docker.destroy));
 
   return {
     made,

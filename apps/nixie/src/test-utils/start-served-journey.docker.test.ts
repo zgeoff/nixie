@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import type { Clock } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
-import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
@@ -19,12 +18,14 @@ import { writeJourneyStore } from './write-journey-store.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-code-journey-'));
 
-  const stack = createTestStack();
-
-  stack.defer(() => rm(folder, { recursive: true, force: true }));
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   // as root with writable work folders, as the code image's VM runs it
   const code = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
+
+  const stack = new AsyncDisposableStack();
+
+  registerTestCleanup(() => stack.disposeAsync());
 
   const journey = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
