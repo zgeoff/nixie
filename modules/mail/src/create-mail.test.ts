@@ -507,6 +507,32 @@ test.each([
   },
 );
 
+test('it answers a mail that it sent with a line break in its subject, and adds nobody', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'The ladder\nBcc: kim@example.org',
+    text: 'Hi',
+  });
+
+  const first = z.object({ value: z.object({ mailID: z.string() }) }).parse(sent);
+
+  await ctx.act('mail.reply', { mailID: first.value.mailID, text: 'Ten works.' });
+  await ctx.advance(1000);
+
+  const raw = Buffer.from(ctx.service.sent.at(-1)?.raw ?? '').toString('latin1');
+  const [head = ''] = raw.split('\r\n\r\n');
+  const lines = head.split(/\r\n|\r|\n/u);
+
+  expect(lines.filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line))).toStrictEqual([
+    'To: sam@example.org',
+    'Subject: Re: The ladder Bcc: kim@example.org',
+  ]);
+});
+
 test.each(['subject', 'text'])(
   'it sends nothing, and keeps the card, when you empty the %s on it',
   async (name) => {
