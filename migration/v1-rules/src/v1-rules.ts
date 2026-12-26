@@ -1,168 +1,89 @@
-import type {
-  ConversionReport,
-  FeatureImporter,
-  Refusal,
-  TableAccount,
-  V1Source,
-} from '@heynixie/v1-import/extension';
-import invariant from 'tiny-invariant';
-import { applyV1RuleConversion } from './apply-v1-rule-conversion.ts';
-import { convertV1Rules } from './convert-v1-rules.ts';
-import { readV1RuleSource } from './read-v1-rule-source.ts';
-import type { ConversionContext, V1RuleConversion } from './types.ts';
-import { collectV1PartialEffects } from './v1-tools/collect-v1-partial-effects.ts';
-import { collectV1ToolEffects } from './v1-tools/collect-v1-tool-effects.ts';
-import { V1_CONDITIONAL_EFFECTS } from './v1-tools/v1-conditional-effects.ts';
+import type { FeatureImporter, ImportReport, V1Source } from '@heynixie/v1-import/extension';
+import { z } from 'zod';
 
-export interface V1RulesOptions {
-  // the coarse effects each v1 tool declared in code, such as send, by the tool's v1 name; the
-  // snapshot in force adds the definitions folder's overrides
-  readonly v1ToolEffects: ReadonlyMap<string, readonly string[]>;
+// Each v1 table of rules, with why the import writes nothing from its rows.
+const TABLE_REASONS: Readonly<Record<string, string>> = {
+  rules:
+    "v2's rules are the starter rules of your distribution; the report lists each v1 rule in force",
+  runtime_rules: 'a change to a rule; its records stay in imported history',
+  rule_versions: 'the text of a rule; the records of its changes stay in imported history',
+  definition_rules: "the definitions folder's index of its rules",
+  rule_revisions: 'a revision of a rule; its records stay in imported history',
+  snapshot_rules: "the rules of a snapshot of v1's definitions",
+  seeded_rules: 'the rules that a v1 seed put in force',
+  rule_fires: 'when a rule last decided a call; the counts of v2 start again',
+  closed_rule_proposals:
+    'a proposal of a rule that v1 closed; its records stay in imported history',
+  suggested_rule_answers:
+    'an answer to a rule that v1 suggested; its records stay in imported history',
+  suggested_rule_checks: 'how far v1 had looked for rules to suggest',
+  suggested_rule_groups: 'a group of asks that v1 suggested a rule for',
+};
 
-  // every operation the distribution installs, with the effects it declares
-  readonly effects: ReadonlyMap<string, readonly string[]>;
-
-  // every operation the distribution installs, with the argument paths its input takes
-  readonly arguments: ReadonlyMap<string, ReadonlySet<string>>;
-
-  // the v2 task the import made for each v1 task, by the task's definition ID, once the tasks are
-  // staged
-  readonly readTaskIDs: () => ReadonlyMap<string, string>;
-
-  // the actor of the host's commands, once the conversion window has bound the actors
-  readonly readHostID: () => string;
-}
-
-const V1_RULE_TABLES = [
-  'rules',
-  'runtime_rules',
-  'rule_versions',
-  'definition_rules',
-  'rule_revisions',
-  'snapshot_rules',
-  'seeded_rules',
-  'rule_fires',
-  'closed_rule_proposals',
-  'suggested_rule_answers',
-  'suggested_rule_checks',
-  'suggested_rule_groups',
-];
-
-const STAND_IN_ID = '00000000-0000-4000-8000-000000000000';
-
-// Converts v1's rules in force through rules.change in the conversion window. Run writes nothing:
-// it only takes the assistant's ID, which every converted rule names.
-export function v1Rules(options: V1RulesOptions): FeatureImporter {
-  let assistantID: string | null = null;
-
+// Writes no rule. The report lists each v1 rule in force with its last change, so you can compare
+// the list with the starter rules that you translated from them.
+export function v1Rules(): FeatureImporter {
   return {
     name: 'rules',
-    tables: V1_RULE_TABLES,
-    check: (source) => Promise.resolve(readRefusals(source, options)),
-    run: (source, target) => {
-      assistantID = target.actors.assistantID;
-
-      const conversion = readConversion(source, options, {
-        assistantID,
-        hostID: STAND_IN_ID,
-        taskIDs: new Map(),
-      });
-
-      return Promise.resolve({
-        counts: {},
-        excluded: conversion.excluded,
-        accounted: collectRunAccounts(conversion),
-      });
-    },
-    convert: (source, session) => {
-      invariant(assistantID !== null, 'convert ran before run');
-
-      const conversion = readConversion(source, options, {
-        assistantID,
-        hostID: options.readHostID(),
-        taskIDs: options.readTaskIDs(),
-      });
-
-      return applyV1RuleConversion(conversion, session).then((report): ConversionReport => ({
-        ...report,
-        accounted: { rules: collectRuleAccount(report) },
-      }));
-    },
+    tables: Object.keys(TABLE_REASONS),
+    check: () => Promise.resolve([]),
+    run: (source) =>
+      Promise.resolve(buildRuleReport(readRowCounts(source), readRulesInForce(source))),
     verify: () => Promise.resolve([]),
   };
 }
 
-// Check reads the rules with stand-in IDs, since the actors and tasks get theirs only when staged.
-function readRefusals(source: V1Source, options: V1RulesOptions): readonly Refusal[] {
-  try {
-    return readConversion(source, options, {
-      assistantID: STAND_IN_ID,
-      hostID: STAND_IN_ID,
-      taskIDs: new Map(),
-    }).refusals;
-  } catch (error) {
-    if (
-      !(error instanceof TypeError) &&
-      !(error instanceof Error && error.name === 'SQLiteError')
-    ) {
-      throw error;
-    }
-
-    return [
-      {
-        code: 'source-damaged',
-        detail: `the v1 rule tables can't be read: ${error.message}. Restore the v1 data from a backup taken by v1, and import again.`,
-      },
-    ];
-  }
+interface RowCount {
+  readonly table: string;
+  readonly rows: number;
+  readonly reason: string;
 }
 
-function readConversion(
-  source: V1Source,
-  options: V1RulesOptions,
-  ids: Pick<ConversionContext, 'assistantID' | 'hostID' | 'taskIDs'>,
-): V1RuleConversion {
-  const rules = readV1RuleSource(source);
+const ruleRowSchema = z.object({ rule_id: z.string(), updated_at: z.number().int() });
 
-  return convertV1Rules(rules, {
-    ...ids,
-    effects: options.effects,
-    v1ToolEffects: collectV1ToolEffects(options.v1ToolEffects, rules.toolEffects),
-    arguments: options.arguments,
-    v1PartialEffects: collectV1PartialEffects(
-      V1_CONDITIONAL_EFFECTS,
-      options.v1ToolEffects,
-      rules.toolEffects,
+type RuleRow = z.infer<typeof ruleRowSchema>;
+
+function buildRuleReport(counted: readonly RowCount[], inForce: readonly RuleRow[]): ImportReport {
+  return {
+    counts: { 'rules.inForce': inForce.length },
+    accounted: Object.fromEntries(
+      counted.map((entry) => [
+        entry.table,
+        { kind: 'rows', imported: 0, skipped: entry.rows, pending: 0, unrepresentable: 0 },
+      ]),
     ),
-    nowMs: source.head.recordedAtMs,
+    excluded: counted.filter((entry) => entry.rows > 0),
+    unseen: inForce.map((rule) => ({
+      what: `v1 rule ${rule.rule_id}`,
+      detail: `In force in v1, and last changed at ${new Date(rule.updated_at).toISOString()}. The import wrote no rule from it.`,
+    })),
+    byHand:
+      inForce.length === 0
+        ? []
+        : [
+            'Compare the v1 rules in force, which this report lists, with the starter rules of your distribution. Add each rule that is new or changed since you translated them.',
+          ],
+  };
+}
+
+function readRowCounts(source: V1Source): readonly RowCount[] {
+  return Object.entries(TABLE_REASONS).map(([table, reason]) => {
+    const row = source.get(`SELECT count(*) AS count FROM ${table}`);
+
+    return { table, rows: z.object({ count: z.number().int() }).parse(row).count, reason };
   });
 }
 
-// Every row the run settles: each row of the tables the conversion only reads, and each rule row
-// that is removed or expired. The conversion accounts for every rule in force.
-function collectRunAccounts(conversion: V1RuleConversion): Record<string, TableAccount> {
-  return Object.fromEntries(
-    V1_RULE_TABLES.map((table) => [
-      table,
-      {
-        kind: 'rows',
-        imported: 0,
-        skipped: conversion.excluded
-          .filter((entry) => entry.table === table)
-          .reduce((sum, entry) => sum + entry.rows, 0),
-        pending: 0,
-        unrepresentable: 0,
-      },
-    ]),
-  );
-}
-
-function collectRuleAccount(report: ConversionReport): TableAccount {
-  return {
-    kind: 'rows',
-    imported: report.applied.length,
-    skipped: 0,
-    pending: report.pending.length,
-    unrepresentable: report.unrepresentable.length,
-  };
+// A rule with no version is a removed one. A rule whose time ran out before v1 stopped held nothing.
+function readRulesInForce(source: V1Source): readonly RuleRow[] {
+  return source
+    .all(
+      `SELECT rules.rule_id, rules.updated_at
+        FROM rules LEFT JOIN rule_versions ON rule_versions.rule_hash = rules.rule_hash
+        WHERE rules.rule_hash IS NOT NULL
+          AND coalesce(unixepoch(json_extract(rule_versions.rule, '$.expires')) * 1000 > ?, 1)
+        ORDER BY rules.rule_id`,
+      source.head.recordedAtMs,
+    )
+    .map((row) => ruleRowSchema.parse(row));
 }

@@ -1,35 +1,33 @@
-// v1's tools that v2 names another way, or doesn't have, each with what a rule names instead.
-export type V1ToolNames = Readonly<
-  Record<
-    string,
-    | {
-        readonly kind: 'renamed';
-        readonly operation: string;
+interface RenamedTool {
+  readonly kind: 'renamed';
+  readonly operation: string;
+}
 
-        // The other v1 tools that change something and whose work the operation does too.
-        readonly mergedWith?: readonly string[];
-      }
-    | { readonly kind: 'gone'; readonly fix: string; readonly successor?: string }
-  >
->;
-
-export const V1_TOOL_NAMES: V1ToolNames = {
+// v1's tools that v2 names another way, each with the operation that does its work, so that a task
+// keeps them. A v1 tool that v2 dropped has no entry.
+export const V1_TOOL_NAMES: Readonly<Record<string, RenamedTool>> = {
   'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
   'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
   'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
   'reminder.update': { kind: 'renamed', operation: 'reminders.edit' },
   'reminder.snooze': { kind: 'renamed', operation: 'reminders.snooze' },
   'reminder.skip': { kind: 'renamed', operation: 'reminders.skip' },
+  'moment.keep': { kind: 'renamed', operation: 'moments.keep' },
+  'moment.edit': { kind: 'renamed', operation: 'moments.edit' },
+  'moment.link': { kind: 'renamed', operation: 'moments.link' },
+  'moment.retire': { kind: 'renamed', operation: 'moments.retire' },
+  'moment.find': { kind: 'renamed', operation: 'moments.find' },
+  'moment.read': { kind: 'renamed', operation: 'moments.read' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
   'notebook.check': { kind: 'renamed', operation: 'notebook.list-broken-links' },
   'notebook.edit_checklist': { kind: 'renamed', operation: 'notebook.edit-checklist' },
   'notebook.unretire': { kind: 'renamed', operation: 'notebook.restore' },
-  'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
+  'task.start': { kind: 'renamed', operation: 'tasks.create' },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
-  'task.close': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.undefine'] },
+  'task.close': { kind: 'renamed', operation: 'tasks.stop' },
   'task.message': { kind: 'renamed', operation: 'tasks.message' },
-  'task.define': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.start'] },
-  'task.undefine': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.close'] },
+  'task.define': { kind: 'renamed', operation: 'tasks.create' },
+  'task.undefine': { kind: 'renamed', operation: 'tasks.stop' },
   'task.list_definitions': { kind: 'renamed', operation: 'tasks.list' },
   'proposal.list_pending': { kind: 'renamed', operation: 'tasks.questions' },
   'proposal.withdraw': { kind: 'renamed', operation: 'kernel.withdraw' },
@@ -57,21 +55,6 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'contact.mark_known': { kind: 'renamed', operation: 'places.propose-contact' },
   'place.narrow': { kind: 'renamed', operation: 'places.block' },
   'mail.save_attachment': { kind: 'renamed', operation: 'mail.save-attachment' },
-  'mail.wake_set': {
-    kind: 'gone',
-    fix: 'this release waits for a mail with threads.wait, which waits for anything else too, so name that',
-    successor: 'threads.wait',
-  },
-  'mail.wake_list': {
-    kind: 'gone',
-    fix: 'this release lists every wait with threads.list-waits, so name that',
-    successor: 'threads.list-waits',
-  },
-  'mail.wake_cancel': {
-    kind: 'gone',
-    fix: 'this release ends any wait with threads.stop-wait, so name that',
-    successor: 'threads.stop-wait',
-  },
   'device.list': { kind: 'renamed', operation: 'screens.list' },
   'device.read': { kind: 'renamed', operation: 'screens.read' },
   'device.list_layouts': { kind: 'renamed', operation: 'screens.list-layouts' },
@@ -94,29 +77,6 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'widget.read': { kind: 'renamed', operation: 'screens.read-widget' },
   'widget.preview': { kind: 'renamed', operation: 'screens.preview-widget' },
   'widget.retire': { kind: 'renamed', operation: 'screens.retire' },
-  'device.watch': {
-    kind: 'gone',
-    fix: 'this release waits for a screen with threads.wait, as for anything else, so name that',
-  },
-  'task.list_runs': {
-    kind: 'gone',
-    fix: 'this release lists a task and its schedule with tasks.list, so name that',
-    successor: 'tasks.list',
-  },
-  'task.report': {
-    kind: 'gone',
-    fix: "this release takes a task's final answer as its report, with no tool, so remove the name",
-  },
-  'skill.vendor': {
-    kind: 'gone',
-    fix: 'this release fetches no skills from outside, so remove the name',
-  },
-  'memory.unpin': {
-    kind: 'gone',
-    fix: 'this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
-    successor: 'memory.pin',
-  },
   'memory.retopic': { kind: 'renamed', operation: 'memory.move-topic' },
-  'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
   'memory.list_unused': { kind: 'renamed', operation: 'memory.list-unused' },
 };

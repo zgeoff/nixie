@@ -181,10 +181,7 @@ export function buildNixieFeatures(
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
-    isShippedNote: makeShippedNoteCheck(
-      buildNixieStarterRules(actors, CAPSOLVER_HOST),
-      parts.isImportedNote,
-    ),
+    isShippedNote: makeShippedNoteCheck(buildNixieStarterRules(actors, CAPSOLVER_HOST)),
     placeLists: {
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),

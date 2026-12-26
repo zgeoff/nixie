@@ -41,11 +41,6 @@ export interface CarriedTask {
 }
 
 export interface V1TasksOptions extends PlanOptions {
-  // Called once in the conversion window with the v2 task ID of each converted v1 task schedule, by its
-  // v1 definition ID, so the rules importer can name the tasks. A schedule that did not convert has
-  // no entry.
-  readonly onTasks: (taskIDs: ReadonlyMap<string, string>) => void;
-
   // Called with what the task that the conversion creates next carries over, just before it acts, and
   // with null just after. The conversion build reads it, so the task counts its times from the time v1
   // last handled the schedule and keeps the ID of the newest v1 task it ran as.
@@ -208,7 +203,6 @@ async function runConversion(
 
   const counts = { applied: 0, pending: 0, unrepresentable: 0 };
 
-  const taskIDs = new Map<string, string>();
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
   const plannedNames = new Set(plan.tasks.map((task) => task.name.trim()));
@@ -283,8 +277,6 @@ async function runConversion(
     }
 
     if (outcome.taskID !== null) {
-      taskIDs.set(task.definitionID, outcome.taskID);
-
       if (v1TaskID !== null) {
         keptTaskIDs.add(v1TaskID);
       }
@@ -328,7 +320,6 @@ async function runConversion(
     }
   }
 
-  options.onTasks(taskIDs);
   lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {

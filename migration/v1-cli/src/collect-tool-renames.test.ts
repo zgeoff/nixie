@@ -3,7 +3,7 @@ import { collectToolRenames } from './collect-tool-renames.ts';
 
 test('it names the task tool of a renamed v1 tool, by its v1 name and its SDK name', () => {
   expect(
-    collectToolRenames({ 'reminder.set': { kind: 'renamed', operation: 'reminders.set' } }, [
+    collectToolRenames({ 'reminder.set': { operation: 'reminders.set' } }, [
       { name: 'reminders_set', operation: 'reminders.set' },
       { name: 'time_now', operation: 'time.now' },
     ]),
@@ -12,23 +12,8 @@ test('it names the task tool of a renamed v1 tool, by its v1 name and its SDK na
 
 test('it names no tool for a renamed v1 tool whose operation no task may hold', () => {
   expect(
-    collectToolRenames({ 'task.start': { kind: 'renamed', operation: 'tasks.create' } }, [
+    collectToolRenames({ 'task.start': { operation: 'tasks.create' } }, [
       { name: 'time_now', operation: 'time.now' },
     ]),
-  ).toStrictEqual({});
-});
-
-test('it names no tool for a v1 tool that v2 dropped, even one with a successor', () => {
-  expect(
-    collectToolRenames(
-      {
-        'memory.unpin': {
-          kind: 'gone',
-          fix: 'this release unpins with memory.pin, so name that',
-          successor: 'memory.pin',
-        },
-      },
-      [{ name: 'memory_pin', operation: 'memory.pin' }],
-    ),
   ).toStrictEqual({});
 });

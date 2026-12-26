@@ -24,11 +24,7 @@ import {
   buildV1RepeatSource,
 } from '@heynixie/v1-reminders/test-utils';
 import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
-import {
-  buildMockV1RuleSource,
-  buildV1RuleSQL,
-  buildV1SnapshotSQL,
-} from '@heynixie/v1-rules/test-utils';
+import { buildV1RuleSQL } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
 import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
@@ -80,12 +76,10 @@ interface CombinedV1Fixture {
   readonly image: V1ImageRow;
 }
 
-// What a test's own v1 held in place of the combined source's rules.
-export interface CombinedV1Rules {
-  readonly rules: CombinedV1Fixture['rules'];
-
-  // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
-  readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+// What a test's own v1 held beside the combined source.
+export interface OwnV1Contents {
+  // the rules in force, in place of the combined source's
+  readonly rules?: CombinedV1Fixture['rules'];
 
   // v1's connected accounts, which the combined source has none of, because a nixie that starts on
   // one asks Google about it
@@ -112,12 +106,12 @@ export interface CombinedImportCopy {
 
 // Copies the combined v1 import, which runs once per test process, since it takes most of a test's
 // time limit. Nothing changes the shared one: each test gets its own copies, and the original is
-// frozen. A test that gives its own v1 rules gets an import of its own.
+// frozen. A test that gives its own v1 contents gets an import of its own.
 export async function copyCombinedV1Import(
   folder: string,
-  v1Rules: CombinedV1Rules | null = null,
+  own: OwnV1Contents | null = null,
 ): Promise<CombinedImportCopy> {
-  const combined = await (v1Rules === null ? startSharedImport() : createCombinedImport(v1Rules));
+  const combined = await (own === null ? startSharedImport() : createCombinedImport(own));
 
   const rootKeyPath = join(folder, 'root.key');
   const dataPath = join(folder, 'v2', 'nixie.db');
@@ -146,33 +140,24 @@ interface CombinedImport {
 let imported: Promise<CombinedImport> | null = null;
 
 function startSharedImport(): Promise<CombinedImport> {
-  imported ??= createCombinedImport(null);
+  imported ??= createCombinedImport({});
 
   return imported;
 }
 
-async function createCombinedImport(v1Rules: CombinedV1Rules | null): Promise<CombinedImport> {
+async function createCombinedImport(own: OwnV1Contents): Promise<CombinedImport> {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-combined-'));
 
   try {
-    return await writeCombinedImport(folder, v1Rules);
+    return await writeCombinedImport(folder, own);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-// v1's hash of a definitions folder that holds no file.
-const EMPTY_DEFINITIONS_HASH = new Bun.CryptoHasher('sha256')
-  .update('nixie-definitions-v1\n')
-  .digest('hex');
-
-async function writeCombinedImport(
-  folder: string,
-  v1Rules: CombinedV1Rules | null,
-): Promise<CombinedImport> {
+async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<CombinedImport> {
   const combined = buildCombinedV1Fixture(Date.parse('2026-03-02T12:00:00Z'));
-  const fixture = v1Rules === null ? combined : { ...combined, rules: v1Rules.rules };
-  const toolEffects = v1Rules?.toolEffects ?? null;
+  const fixture = own.rules === undefined ? combined : { ...combined, rules: own.rules };
   const nowMs = fixture.startsAtMs;
   const [task] = fixture.tasks;
 
@@ -224,7 +209,7 @@ async function writeCombinedImport(
   );
 
   const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
-  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+  const repeatSource = buildV1RepeatSource(own.repeats ?? [], lastSequence);
 
   const reminders = buildV1ReminderContents({
     ...reminderSource,
@@ -247,7 +232,7 @@ async function writeCombinedImport(
 
   const google = await createV1GoogleContents({
     deploymentKeyText,
-    connections: v1Rules?.connections ?? [],
+    connections: own.connections ?? [],
   });
 
   const screens = await createV1ScreensContents({
@@ -305,8 +290,7 @@ async function writeCombinedImport(
       },
     ],
     extraSQL: [
-      ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
-      ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
+      ...buildV1RuleSQL({ inForce: fixture.rules }),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
@@ -346,13 +330,6 @@ async function writeCombinedImport(
     ].join('\n'),
   );
 
-  // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
-  const definitionsDir = toolEffects === null ? null : join(folder, 'definitions');
-
-  if (definitionsDir !== null) {
-    mkdirSync(definitionsDir);
-  }
-
   const rootKeyPath = join(folder, 'root.key');
 
   mkdirSync(join(folder, 'v2'));
@@ -366,7 +343,7 @@ async function writeCombinedImport(
     plan.buildImporters({
       sourceDir: files.sourceDir,
       ownerZone: fixture.ownerZone,
-      definitionsDir,
+      definitionsDir: null,
       v1ConfigFile,
     }),
     plan.target,

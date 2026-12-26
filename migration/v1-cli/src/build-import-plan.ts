@@ -1,5 +1,5 @@
 import { createStoreStorage } from '@heynixie/files';
-import { RESERVED_NAMES } from '@heynixie/kernel';
+import { RESERVED_NAMES, listOperations } from '@heynixie/kernel';
 import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
 import type { Store } from '@heynixie/storage';
@@ -22,17 +22,15 @@ import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
-import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, isV1ShippedNote, v1Rules } from '@heynixie/v1-rules';
+import { v1Rules } from '@heynixie/v1-rules';
 import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
-import { v1Tasks } from '@heynixie/v1-tasks';
+import { V1_TOOL_NAMES, v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
 import { v1Texts } from '@heynixie/v1-texts';
 import { v1Vault } from '@heynixie/v1-vault';
 import invariant from 'tiny-invariant';
 import { buildStarterRulesImporter } from './build-starter-rules-importer.ts';
-import { collectInstalledEffects } from './collect-installed-effects.ts';
-import { collectOperationArguments } from './collect-operation-arguments.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 
 type CarriedTask = Parameters<V1TasksOptions['carryTask']>[0];
@@ -47,25 +45,14 @@ interface PlanState {
   // What the task or the repeating reminder that the conversion sets next carries over, which the
   // conversion build reads.
   carriedTask: CarriedTask;
-
-  // The v2 task of each converted v1 task schedule, by v1 definition ID, for the rules importer.
-  taskIDs: ReadonlyMap<string, string>;
 }
 
-// The standard distribution's import. In the conversion window the starter rules come first. The models and
-// the definitions come before the tasks, so a task gets its v1 model and skills, and the tasks before the
-// rules, so a v1 rule on a task schedule names its task.
+// The standard distribution's import. In the conversion window the starter rules come first. The
+// models and the definitions come before the tasks, so a task gets its v1 model and skills.
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = {
-    homeZone: 'UTC',
-    store: null,
-    built: null,
-    carriedTask: null,
-    taskIDs: new Map(),
-  };
-
+  const state: PlanState = { homeZone: 'UTC', store: null, built: null, carriedTask: null };
   const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
@@ -99,7 +86,6 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         // The import reports each step itself, and no worker runs in it.
         log: () => {},
         readCarriedTask: () => state.carriedTask,
-        isImportedNote: isV1ShippedNote,
       });
 
       state.built = { actors, nixie };
@@ -114,11 +100,11 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
       state.homeZone = settings.ownerZone ?? 'UTC';
 
       const listed = buildListedNixie();
-      const effects = collectInstalledEffects(listed.plan);
+      const operations = listOperations(listed.plan.features, listed.plan.services);
 
       const usedNames = new Set([
         ...listed.plan.features.map((feature) => feature.name),
-        ...[...effects.keys()].map((operation) => operation.split('.', 1).join('')),
+        ...operations.map((listing) => listing.operation.split('.', 1).join('')),
       ]);
 
       const taskTools = listed.built.assistant.listTaskTools();
@@ -153,9 +139,6 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           taskTools,
           ownerZone: settings.ownerZone,
           toolRenames: collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools),
-          onTasks: (taskIDs) => {
-            state.taskIDs = taskIDs;
-          },
           carryTask: (task) => {
             state.carriedTask = task;
           },
@@ -163,19 +146,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           v1ConfigFile: settings.v1ConfigFile,
         }),
         v1Coding(),
-        v1Rules({
-          v1ToolEffects: V1_TOOL_EFFECTS,
-          arguments: collectOperationArguments(listed.plan.features),
-          effects,
-          readTaskIDs: () => state.taskIDs,
-          readHostID: () => {
-            const actors = readActors();
-
-            invariant(actors !== null, 'the conversion window bound the actors');
-
-            return actors.host.id;
-          },
-        }),
+        v1Rules(),
         v1MCP({
           v1ConfigFile: settings.v1ConfigFile,
           isUsedName: (name) => RESERVED_NAMES.has(name) || usedNames.has(name),

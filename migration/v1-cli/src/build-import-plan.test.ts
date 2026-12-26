@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
@@ -10,29 +10,27 @@ import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_GOOGLE_TOOL_NAMES } from '@heynixie/v1-google';
-import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
-import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
+import { V1_TOOL_NAMES } from '@heynixie/v1-tasks';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { collectInstalledEffects } from './collect-installed-effects.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
-import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
+import type { OwnV1Contents } from './test-utils/copy-combined-v1-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startInlineNixie>[1]['model']>;
 
-// Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
-// start does, on the test's own clock from the import's time, with a scripted model and no prices.
-// The fixture names the v1 data the source holds, so a test can declare what it uses.
-async function setupTest(v1Rules: CombinedV1Rules | null = null) {
+// Copies the combined v1 import, or runs one with the test's own v1 contents, then starts it as
+// nixie start does, on the test's own clock from the import's time, with a scripted model and no
+// prices. The fixture names the v1 data the source holds, so a test can declare what it uses.
+async function setupTest(own: OwnV1Contents | null = null) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-import-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const copy = await copyCombinedV1Import(folder, v1Rules);
+  const copy = await copyCombinedV1Import(folder, own);
 
   const clock = manualClock(copy.fixture.startsAtMs);
   const outcome = copy.outcome;
@@ -68,14 +66,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   onTestFinished(async () => {
     await nixie.stop({ graceMs: 0 });
   });
-
-  const listAssistantReminders = () =>
-    nixie.host.capability(nixie.actors.assistant, ['reminders.list']).act('reminders.list', {});
-
-  type AssistantReminderID = Extract<
-    Awaited<ReturnType<typeof listAssistantReminders>>,
-    { kind: 'done' }
-  >['value']['reminders'][number]['reminderID'];
 
   return {
     fixture: copy.fixture,
@@ -163,7 +153,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return shown.result;
     },
-    readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.owner, ['reminders.set'], {
@@ -180,6 +169,17 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
     listServers: () =>
       nixie.host.capability(nixie.actors.owner, ['mcp.list-servers']).act('mcp.list-servers', {}),
+
+    // The name of each rule that nixie holds.
+    listRuleNames: async () => {
+      const listed = await nixie.host
+        .capability(nixie.actors.owner, ['rules.list'])
+        .act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      return listed.value.map((rule) => rule.body?.name);
+    },
     readCallsSettings: async () => {
       const read = await nixie.you.act('calls.read', {});
 
@@ -205,8 +205,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.owner, ['kernel.questions'])
         .act('kernel.questions', { state: 'open' }),
     issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
-    exportLog: () =>
-      nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
     enrol: (code: string) =>
       nixie.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
         clientActionID: 'enrol-laptop',
@@ -245,124 +243,14 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .act('conversation.read', {}),
     listReminders: () =>
       nixie.host.capability(nixie.actors.owner, ['reminders.list']).act('reminders.list', {}),
-    listAssistantReminders,
+    listAssistantReminders: () =>
+      nixie.host.capability(nixie.actors.assistant, ['reminders.list']).act('reminders.list', {}),
     post: (text: string) =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.post'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('conversation.post', { text }),
-    editAsAssistant: (reminderID: AssistantReminderID, dueAtMs: number) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['reminders.edit'])
-        .act('reminders.edit', { reminderID, when: { at: dueAtMs } }),
-    approveAsOwner: async (actionID: string) => {
-      const owner = nixie.host.capability(nixie.actors.owner, [
-        'kernel.questions',
-        'kernel.answer',
-      ]);
-
-      const questions = await owner.act('kernel.questions', { state: 'open' });
-
-      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
-
-      const question = questions.value.find((candidate) => candidate.actionID === actionID);
-
-      invariant(question?.description.kind === 'drawn', 'the held call has a question');
-
-      return owner.act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-      });
-    },
-    cancelAsAssistant: (reminderID: AssistantReminderID) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['reminders.cancel'])
-        .act('reminders.cancel', { reminderID }),
-    retireRule: async (name: string) => {
-      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'rules.change']);
-
-      const listed = await owner.act('rules.list', {});
-
-      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
-
-      const rule = listed.value.find((candidate) => candidate.body?.name === name);
-
-      invariant(rule !== undefined, () => `no rule is named ${name}`);
-
-      return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
-    },
-
-    // The label over a rule's note on the card that asks you to retire the rule for the assistant.
-    readNoteLabel: async (name: string) => {
-      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'kernel.questions']);
-
-      const listed = await owner.act('rules.list', {});
-
-      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
-
-      const rule = listed.value.find((candidate) => candidate.body?.name === name);
-
-      invariant(rule !== undefined, () => `no rule is named ${name}`);
-
-      const asked = await nixie.host
-        .capability(nixie.actors.assistant, ['rules.change'])
-        .act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
-
-      invariant(asked.kind === 'asked', () => `the change ended ${asked.kind}`);
-
-      const questions = await owner.act('kernel.questions', { state: 'open' });
-
-      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
-
-      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
-
-      invariant(question?.description.kind === 'drawn', 'the held change has a card');
-
-      return question.description.value.fields.find(
-        (shown) => 'value' in shown && shown.value === rule.body?.note,
-      )?.label;
-    },
-
-    // Approves each converted allow, which waits as a question once the import ends.
-    approveImportedRules: async () => {
-      const owner = nixie.host.capability(nixie.actors.owner, [
-        'kernel.questions',
-        'kernel.answer',
-      ]);
-
-      const questions = await owner.act('kernel.questions', { state: 'open' });
-
-      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
-
-      for (const question of questions.value) {
-        invariant(question.description.kind === 'drawn', 'the held rule has its description');
-
-        const answered = await owner.act('kernel.answer', {
-          questionID: question.id,
-          choice: 'approve',
-          seenDescriptionVersion: question.description.version,
-        });
-
-        invariant(answered.kind === 'done', () => `the approval ended ${answered.kind}`);
-      }
-    },
-    writeNoteAsAssistant: async (title: string) => {
-      const written = await nixie.host
-        .capability(nixie.actors.assistant, ['notebook.write'])
-        .act('notebook.write', { title, body: 'Sow in rows.' });
-
-      invariant(written.kind === 'done', () => `the note write ended ${written.kind}`);
-
-      return written.value;
-    },
-    changeNoteAsAssistant: (operation: 'notebook.retire' | 'notebook.forget', input: unknown) =>
-      nixie.host.capability(nixie.actors.assistant, [operation]).actByName(operation, input),
-    readNewestActivity: () =>
-      nixie.host
-        .capability(nixie.actors.owner, ['kernel.activity'])
-        .act('kernel.activity', { newestFirst: true }),
 
     // The thread that each action of an operation ran in.
     listThreadsOf: async (operation: string) => {
@@ -378,75 +266,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           (record) => record.cause.findLast((one) => one.type === 'threads.thread')?.id ?? [],
         );
     },
-    rememberAsOwner: async (text: string) => {
-      const written = await nixie.host
-        .capability(nixie.actors.owner, ['memory.remember'])
-        .act('memory.remember', {
-          gist: 'a note',
-          topic: 'Misc',
-          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-          text,
-          subject: 'owner',
-        });
-
-      invariant(written.kind === 'done', () => `the memory write ended ${written.kind}`);
-
-      return written.value.itemID;
-    },
-    retireAsOwner: (item: string) =>
-      nixie.host
-        .capability(nixie.actors.owner, ['memory.retire'])
-        .actByName('memory.retire', { itemID: item, version: 1 }),
-    restoreAsAssistant: (item: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['memory.restore'])
-        .actByName('memory.restore', { itemID: item, version: 1 }),
-    retireAsAssistant: (item: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['memory.retire'])
-        .actByName('memory.retire', { itemID: item, version: 1 }),
-    rememberAsAssistant: (text: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'threads.thread', id: 'conversation' }],
-        })
-        .act('memory.remember', {
-          gist: 'a note',
-          topic: 'Misc',
-          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-          text,
-          subject: 'owner',
-        }),
-    rememberTopicAsAssistant: (text: string, topic: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['memory.remember'], {
-          cause: [{ type: 'threads.thread', id: 'conversation' }],
-        })
-        .act('memory.remember', {
-          gist: 'a note',
-          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-          text,
-          subject: 'owner',
-          topic,
-        }),
-    setReminderAsAssistant: (text: string, dueAtMs: number) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['reminders.set'], {
-          cause: [{ type: 'threads.thread', id: 'conversation' }],
-        })
-        .act('reminders.set', { name: 'Garden', note: text, when: { at: dueAtMs } }),
     readTimeAsAssistant: () =>
       nixie.host
         .capability(nixie.actors.assistant, ['time.now'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('time.now', {}),
-    createTaskAsAssistant: (name: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['tasks.create'], {
-          cause: [{ type: 'threads.thread', id: 'conversation' }],
-        })
-        .act('tasks.create', { name, brief: `${name}.` }),
 
     // A picture by the ID v1 gave it.
     readImage: async (v1ImageID: string) => {
@@ -514,26 +339,15 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return result.kind === 'done' ? result.value : result;
     },
-    readRecordAsAssistant: () =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['threads.read'], {
-          cause: [{ type: 'threads.thread', id: 'conversation' }],
-        })
-        .act('threads.read', {}),
-    revokeAsAssistant: (sessionID: string) =>
-      nixie.host
-        .capability(nixie.actors.assistant, ['devices.revoke'])
-        .act('devices.revoke', { sessionID }),
   };
 }
 
-test('it writes the starter rules first, then converts the models and the definitions, the tasks that name them, and the v1 rules that name the tasks', async () => {
+test('it writes the starter rules first, then converts the models and the definitions, and the tasks that name them', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
     limits: { turns: 40, dollars: 2 },
     tasks: [{ definitionID: 'meter' }],
-    rules: expect.arrayContaining([expect.objectContaining({ id: 'no-revoke' })]),
   });
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -547,10 +361,41 @@ test('it writes the starter rules first, then converts the models and the defini
     'calls',
     'tasks',
     'coding',
-    'rules',
     'mcp',
     'screens',
   ]);
+});
+
+test('it lists each v1 rule in force and writes none', async () => {
+  const ctx = await setupTest({
+    rules: [
+      { id: 'zz-no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
+      { id: 'zz-ask-schedules', outcome: 'ask', effects: ['schedule'] },
+    ],
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const names = await ctx.listRuleNames();
+
+  expect({
+    listed: ctx.outcome.manifest.unseen.filter((entry) => entry.importer === 'rules'),
+    written: names.filter((name) => name === undefined || name.startsWith('zz-')),
+  }).toStrictEqual({
+    listed: [
+      {
+        importer: 'rules',
+        what: 'v1 rule zz-ask-schedules',
+        detail: expect.stringContaining('last changed at 2026-12-01T00:00:00.000Z'),
+      },
+      {
+        importer: 'rules',
+        what: 'v1 rule zz-no-revoke',
+        detail: expect.stringContaining('last changed at 2026-12-01T00:00:00.000Z'),
+      },
+    ],
+    written: [],
+  });
 });
 
 test('it brings a v1 tool server with your description of it, which then waits for you to sign in', async () => {
@@ -667,13 +512,12 @@ test('it opens no card for a task it brings over', async () => {
   invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
   invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
 
-  // A converted allow opens a card of its own, which asks to change a rule.
   expect({
     tasks: listed.value.tasks,
     asked: questions.value.map((question) => question.operation),
   }).toStrictEqual({
     tasks: [expect.objectContaining({ taskID: 'meterrun01', state: 'waiting' })],
-    asked: ['rules.change'],
+    asked: [],
   });
 });
 
@@ -753,8 +597,6 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
 
 test('it goes on with a v1 repeat from the last time v1 handled, so the time it missed comes once and says how late', async () => {
   const ctx = await setupTest({
-    rules: [],
-    toolEffects: null,
     repeats: [
       {
         reminderID: 'aaaaaaaa-0000-4000-8000-000000000081',
@@ -916,289 +758,6 @@ test('it lists every imported reminder for both the assistant and the owner, the
   });
 });
 
-test("it asks before the assistant reschedules the reminder v1 moved in, as v1's ask on schedules did, and the owner lists it at the new time once approved", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.reminders).toContainEqual({
-    reminderID: 'aaaaaaaa-0000-4000-8000-000000000072',
-    name: 'Future walk',
-    atMs: ctx.fixture.startsAtMs + 86_400_000,
-    origin: 'migration',
-  });
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'ask-schedules',
-    outcome: 'ask',
-    effects: ['schedule'],
-  });
-
-  const listed = await ctx.listAssistantReminders();
-
-  invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
-
-  const moved = listed.value.reminders.find(
-    (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-  );
-
-  invariant(moved !== undefined, 'the assistant lists the moved reminder');
-
-  const dueAtMs = Date.parse('2026-03-05T08:00:00Z');
-
-  const asked = await ctx.editAsAssistant(moved.reminderID, dueAtMs);
-
-  invariant(asked.kind === 'asked', () => `the reschedule was not asked: ${JSON.stringify(asked)}`);
-
-  await ctx.approveAsOwner(asked.actionID);
-
-  const owner = await ctx.listReminders();
-
-  invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
-
-  expect(
-    owner.value.reminders.find(
-      (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    )?.nextAtMs,
-  ).toBe(dueAtMs);
-});
-
-test("it asks before the assistant cancels the reminder v1 moved in, as v1's ask on schedules did, and the owner no longer lists it once approved", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.reminders).toContainEqual({
-    reminderID: 'aaaaaaaa-0000-4000-8000-000000000072',
-    name: 'Future walk',
-    atMs: ctx.fixture.startsAtMs + 86_400_000,
-    origin: 'migration',
-  });
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'ask-schedules',
-    outcome: 'ask',
-    effects: ['schedule'],
-  });
-
-  const listed = await ctx.listAssistantReminders();
-
-  invariant(listed.kind === 'done', () => `no assistant list: ${JSON.stringify(listed)}`);
-
-  const moved = listed.value.reminders.find(
-    (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-  );
-
-  invariant(moved !== undefined, 'the assistant lists the moved reminder');
-
-  const asked = await ctx.cancelAsAssistant(moved.reminderID);
-
-  invariant(asked.kind === 'asked', () => `the cancel was not asked: ${JSON.stringify(asked)}`);
-
-  await ctx.approveAsOwner(asked.actionID);
-
-  const owner = await ctx.listReminders();
-
-  invariant(owner.kind === 'done', () => `no owner list: ${JSON.stringify(owner)}`);
-
-  expect(
-    owner.value.reminders.find(
-      (reminder) => String(reminder.reminderID) === 'aaaaaaaa-0000-4000-8000-000000000072',
-    ),
-  ).toBeUndefined();
-});
-
-test("it cancels a reminder of the assistant without asking once v1's ask on schedules is retired, and its record says that a cancel cannot be undone", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'ask-schedules',
-    outcome: 'ask',
-    effects: ['schedule'],
-  });
-
-  await ctx.retireRule('ask-schedules');
-
-  const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
-
-  invariant(set.kind === 'done', 'the reminder is set');
-
-  const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
-  const activity = await ctx.readNewestActivity();
-
-  invariant(activity.kind === 'done', () => `the activity read ended ${activity.kind}`);
-
-  const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
-
-  expect({
-    cancelled,
-    reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
-  }).toMatchObject({
-    cancelled: { kind: 'done', value: { reminderID: set.value.reminderID } },
-    reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    ],
-  });
-});
-
-test.each([
-  {
-    case: 'with its phone and letter tools',
-    toolEffects: new Map([
-      ['phone.forget', ['delete']],
-      ['letter.forget', ['delete']],
-    ]),
-    phone: 'phone.forget: v2 has no such operation',
-    letter: 'letter.forget: v2 has no such operation',
-  },
-  {
-    case: 'without phone or letter tools',
-    toolEffects: null,
-    phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
-    letter: "letter.forget: the import doesn't know which coarse effects v1 gave it",
-  },
-])(
-  'it asks before the assistant forgets a note under the imported allows of a v1 $case, retires one under the rest of the same allow, and reports what it left out',
-  async (row) => {
-    const ctx = await setupTest({
-      rules: [
-        {
-          id: 'allow-personal-erasure',
-          outcome: 'allow',
-          tools: ['notebook.forget', 'phone.forget', 'letter.forget'],
-          effects: ['delete'],
-        },
-        {
-          id: 'tidying',
-          outcome: 'allow',
-          tools: ['notebook.forget', 'notebook.retire', 'phone.forget'],
-          effects: ['delete', 'write'],
-        },
-      ],
-      toolEffects: row.toolEffects,
-    });
-
-    invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
-
-    await ctx.approveImportedRules();
-
-    const note = await ctx.writeNoteAsAssistant('Garlic');
-
-    const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
-      noteID: note.noteID,
-      version: note.version,
-    });
-
-    const retired = await ctx.changeNoteAsAssistant('notebook.retire', { noteID: note.noteID });
-
-    expect({
-      report: ctx.outcome.manifest.conversions['rules'],
-      forgotten,
-      retired,
-    }).toMatchObject({
-      report: {
-        applied: [],
-        pending: [
-          {
-            what: 'v1 rule tidying',
-            detail: expect.stringContaining(
-              `left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.phone}.`,
-            ),
-          },
-        ],
-        unrepresentable: [
-          {
-            what: 'v1 rule allow-personal-erasure',
-            detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.letter}.`,
-            ),
-          },
-        ],
-      },
-      forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
-      retired: { kind: 'done', value: { kind: 'retired' } },
-    });
-  },
-);
-
-test('it refuses the assistant the read of earlier messages that an imported v1 deny names', async () => {
-  const ctx = await setupTest({
-    rules: [{ id: 'no-log', outcome: 'deny', tools: ['log.read'] }],
-    toolEffects: null,
-  });
-
-  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
-
-  const read = await ctx.readRecordAsAssistant();
-
-  expect({ report: ctx.outcome.manifest.conversions['rules'], read }).toMatchObject({
-    report: { applied: [{ what: 'v1 rule no-log' }] },
-    read: { kind: 'denied' },
-  });
-});
-
-test.each([
-  ["a starter rule as nixie's", 'deny-blocked', 'Rule note by nixie'],
-  ["a rule that v1 shipped as nixie's", 'ask-delete', 'Rule note by nixie'],
-  ['a rule that you wrote in v1 as yours', 'keep-notes', 'Rule note by you'],
-])('it reads the note of %s after an import', async (_title, name, label) => {
-  const ctx = await setupTest({
-    rules: [
-      {
-        id: 'ask-delete',
-        outcome: 'ask',
-        tools: ['notebook.retire'],
-        note: 'Ask before any other deletion.',
-      },
-      {
-        id: 'keep-notes',
-        outcome: 'deny',
-        tools: ['notebook.forget'],
-        note: 'My notes stay for good.',
-      },
-    ],
-    toolEffects: null,
-  });
-
-  const noteLabel = await ctx.readNoteLabel(name);
-
-  expect(noteLabel).toBe(label);
-});
-
-test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
-  const ctx = await setupTest({
-    rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
-    toolEffects: null,
-  });
-
-  const note = await ctx.writeNoteAsAssistant('Garlic');
-
-  const forgotten = await ctx.changeNoteAsAssistant('notebook.forget', {
-    noteID: note.noteID,
-    version: note.version,
-  });
-
-  expect(forgotten).toMatchObject({ kind: 'denied' });
-});
-
-test.each([
-  { outcome: 'ask', result: 'asked' },
-  { outcome: 'deny', result: 'denied' },
-])(
-  "it answers $result to the assistant's cancel of a reminder that an imported v1 $outcome names",
-  async (row) => {
-    const ctx = await setupTest({
-      rules: [{ id: 'cancels', outcome: row.outcome, tools: ['reminder.cancel'] }],
-      toolEffects: null,
-    });
-
-    const set = await ctx.setReminderAsAssistant('Water the beans', ctx.clock.now() + 3_600_000);
-
-    invariant(set.kind === 'done', 'the reminder is set');
-
-    const cancelled = await ctx.cancelAsAssistant(set.value.reminderID);
-
-    expect(cancelled).toMatchObject({ kind: row.result });
-  },
-);
-
 test('it lets the host issue the first code on an imported store that nobody signed in to', async () => {
   const ctx = await setupTest();
   const issued = await ctx.issueOperatorCode();
@@ -1285,87 +844,6 @@ test('it signs in with a v1 passkey, and opens a locked entry with it', async ()
   const shown = await ctx.showPassword(tapped.passkeyID, tapped.presence);
 
   expect(shown).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn-7' } });
-});
-
-test.each([
-  ['on exports alone', { effects: ['export'] }],
-  ['on exports and memory writes', { effects: ['export', 'memory_write'] }],
-  ['that names the export', { tools: ['log.export'] }],
-  ['on every tool', { tools: ['*'] }],
-])(
-  "it refuses the host's export of the log under a v1 deny %s, and still issues a sign-in code",
-  async (_case, match) => {
-    const ctx = await setupTest({
-      rules: [{ id: 'no-exports', outcome: 'deny', ...match }],
-      toolEffects: null,
-    });
-
-    const exported = await ctx.exportLog();
-    const issued = await ctx.issueOperatorCode();
-
-    expect({ exported, issued: issued.kind }).toMatchObject({
-      exported: { kind: 'denied', reason: { text: expect.stringContaining('no-exports') } },
-      issued: 'done',
-    });
-  },
-);
-
-test("it exports the log unasked under v1's ask on exports, which never held v1's own export", async () => {
-  const ctx = await setupTest({
-    rules: [{ id: 'ask-exports', outcome: 'ask', effects: ['export'] }],
-    toolEffects: null,
-  });
-
-  const exported = await ctx.exportLog();
-
-  expect(exported.kind).toBe('done');
-});
-
-test('it refuses the assistant the action a converted v1 deny names', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'no-revoke',
-    outcome: 'deny',
-    tools: ['devices.revoke'],
-  });
-
-  const revoked = await ctx.revokeAsAssistant('session-unknown');
-
-  expect(revoked).toMatchObject({ kind: 'denied' });
-});
-
-test("it holds every memory retire for v1's deny on one item, since v2 gives each item a new ID, and says so", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'keep-fern',
-    outcome: 'deny',
-    tools: ['memory.retire'],
-    checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
-  });
-
-  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
-
-  const item = await ctx.rememberAsOwner('Feeds the fern on Sundays');
-  const retired = await ctx.retireAsAssistant(item);
-
-  expect({
-    retired,
-    converted: ctx.outcome.manifest.conversions['rules']?.applied.find((applied) =>
-      applied.what.includes('keep-fern'),
-    ),
-  }).toMatchObject({
-    retired: {
-      kind: 'denied',
-      reason: { text: expect.stringContaining('the rule keep-fern refuses memory.retire') },
-    },
-    converted: {
-      detail: expect.stringContaining(
-        "v1's check on itemID names records by their v1 IDs, which v2 does not keep, so the rule now holds every such call",
-      ),
-    },
-  });
 });
 
 test('it says when the converted task runs, and accounts each task, reminder and code row', async () => {
@@ -1507,483 +985,11 @@ test('it runs the converted task to its end before any price is set', async () =
   ).toStrictEqual([{ taskID: 'meterrun01', state: 'waiting', problem: null }]);
 });
 
-test('it refuses the assistant a memory change that a v1 deny on memory writes alone named', async () => {
+test('it lets the assistant read the time unasked, as the starter rules allow', async () => {
   const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'no-memory-writes',
-    outcome: 'deny',
-    effects: ['memory_write'],
-  });
-
-  const remembered = await ctx.rememberAsAssistant('Prefers tea');
-
-  expect(remembered).toMatchObject({ kind: 'denied' });
-});
-
-test('it asks before the assistant sets a reminder that a v1 ask on schedules alone named', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'ask-schedules',
-    outcome: 'ask',
-    effects: ['schedule'],
-  });
-
-  const set = await ctx.setReminderAsAssistant(
-    'Water the ferns',
-    Date.parse('2026-03-03T12:00:00Z'),
-  );
-
-  expect(set).toMatchObject({ kind: 'asked' });
-});
-
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on spending that no ported operation meets', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toIncludeAllMembers([
-    { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-spends', outcome: 'ask', effects: ['spend'] },
-  ]);
-
-  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
-
-  const rules = ctx.outcome.manifest.conversions['rules'];
-
-  expect({
-    pending: rules?.pending.map((item) => item.what),
-    unrepresentable: rules?.unrepresentable.map((item) => item.what),
-  }).toStrictEqual({
-    pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-spends'],
-  });
-});
-
-test('it still lets the assistant read the time unasked, as the starter rules allow', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).not.toContainEqual(
-    expect.objectContaining({ tools: expect.arrayContaining(['time.now']) }),
-  );
-
   const read = await ctx.readTimeAsAssistant();
 
   expect(read).toMatchObject({ kind: 'done' });
-});
-
-test('it asks before the assistant creates a task in an imported nixie, whose v1 rule asked before each schedule', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).not.toContainEqual(
-    expect.objectContaining({ tools: expect.arrayContaining(['tasks.create']) }),
-  );
-
-  const started = await ctx.createTaskAsAssistant('Compare kettles');
-
-  expect(started).toMatchObject({
-    kind: 'asked',
-    reason: {
-      text: 'the rule ask-schedules asks before tasks.create',
-      detail: { held: { by: 'ask-rule', rule: 'ask-schedules', effects: ['tasks.create'] } },
-    },
-  });
-});
-
-test.each([
-  [
-    'an allow on schedules keeps every tool that only schedules, and leaves out the ones that create or stop a task, which do more than schedule',
-    'allow' as const,
-    'schedule',
-    ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
-  ],
-  [
-    'a deny on policy_widen holds a proposal of places, tasks.create and tasks.change',
-    'deny' as const,
-    'policy_widen',
-    ['places.propose-contact', 'places.propose', 'tasks.create', 'tasks.change'],
-  ],
-  [
-    'a deny on memory writes holds every memory change, the gone ones through their successors',
-    'deny' as const,
-    'memory_write',
-    [
-      'memory.edit',
-      'memory.pin',
-      'memory.remember',
-      'memory.retire',
-      'memory.move-topic',
-      'memory.restore',
-    ],
-  ],
-  [
-    'a deny on calls to outside services holds a drawing, and what puts a page on a screen',
-    'deny' as const,
-    'fetch',
-    ['screens.restore-layout', 'screens.place', 'images.draw', 'screens.publish-widget'],
-  ],
-  [
-    'a deny on sends holds a mail, and a drawing, which can send a photo',
-    'deny' as const,
-    'send',
-    ['images.draw', 'mail.send'],
-  ],
-  [
-    'a deny on writes holds a task message from a task too',
-    'deny' as const,
-    'write',
-    [
-      'calls.goodbye',
-      'calls.ring',
-      'screens.set-layout',
-      'screens.restore-layout',
-      'screens.save-layout',
-      'screens.preview',
-      'screens.place',
-      'screens.set-idle',
-      'screens.show',
-      'code.send-file',
-      'images.import',
-      'images.name',
-      'images.pin',
-      'images.unpin',
-      'notebook.edit',
-      'notebook.edit-checklist',
-      'notebook.link',
-      'notebook.retire',
-      'notebook.unlink',
-      'notebook.restore',
-      'notebook.write',
-      'kernel.withdraw',
-      'rules.propose-mandate',
-      'skills.edit',
-      'skills.retire',
-      'skills.write',
-      'tasks.stop',
-      'tasks.message',
-      'tasks.send',
-      'tasks.create',
-      'screens.edit-widget',
-      'screens.add-instance',
-      'screens.publish-widget',
-      'screens.retire',
-      'screens.send-to-page',
-      'screens.set-inputs',
-      'screens.write-widget',
-      'skills.restore',
-      'tasks.change',
-      'screens.restore',
-    ],
-  ],
-  [
-    'a deny on reads holds a notebook listing too, since v1 notebook.find listed notes',
-    'deny' as const,
-    'read',
-    [
-      'screens.list',
-      'screens.list-layouts',
-      'screens.preview',
-      'screens.read',
-      'images.list',
-      'images.read',
-      'threads.read',
-      'files.look',
-      'mail.list',
-      'mail.read',
-      'mail.save-attachment',
-      'threads.list-waits',
-      'memory.list-unused',
-      'memory.recall',
-      'notebook.list-broken-links',
-      'notebook.find',
-      'notebook.read',
-      'notebook.versions',
-      'notebook.walk',
-      'places.list',
-      'tasks.questions',
-      'reminders.list',
-      'rules.list-standing',
-      'skills.read',
-      'tasks.list',
-      'time.now',
-      'screens.list-widgets',
-      'screens.preview-widget',
-      'screens.read-widget',
-      'agent.read-results',
-      'notebook.list',
-      'tasks.read',
-      'tasks.runs',
-    ],
-  ],
-  [
-    'an allow on reads keeps every read',
-    'allow' as const,
-    'read',
-    [
-      'screens.list',
-      'screens.list-layouts',
-      'screens.read',
-      'images.list',
-      'images.read',
-      'threads.read',
-      'files.look',
-      'mail.list',
-      'mail.read',
-      'mail.save-attachment',
-      'memory.list-unused',
-      'memory.recall',
-      'notebook.list-broken-links',
-      'notebook.find',
-      'notebook.read',
-      'notebook.versions',
-      'notebook.walk',
-      'places.list',
-      'tasks.questions',
-      'reminders.list',
-      'rules.list-standing',
-      'skills.read',
-      'tasks.list',
-      'time.now',
-      'screens.list-widgets',
-      'screens.preview-widget',
-      'screens.read-widget',
-    ],
-  ],
-])(
-  '#convertV1Rules %s, under the operations the distribution installs',
-  (_case, outcome, effect, operations) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome, effects: [effect] }]);
-
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
-
-    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-      {
-        kind: 'write',
-        body: { name: 'coarse', ruling: outcome, actors: ['assistant'], effects: operations },
-      },
-    ]);
-  },
-);
-
-test.each([
-  ['an ask', 'ask' as const, ['notebook.find', 'notebook.list']],
-  ['a deny', 'deny' as const, ['notebook.find', 'notebook.list']],
-  ['an allow', 'allow' as const, ['notebook.find']],
-])(
-  '#convertV1Rules gives %s that names v1 notebook.find the operations it holds or keeps',
-  (_case, outcome, operations) => {
-    const source = buildMockV1RuleSource([{ id: 'finding', outcome, tools: ['notebook.find'] }]);
-
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
-
-    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-      {
-        kind: 'write',
-        body: { name: 'finding', ruling: outcome, actors: ['assistant'], effects: operations },
-      },
-    ]);
-  },
-);
-
-test.each(['ask', 'deny', 'allow'] as const)(
-  '#convertV1Rules gives %s that names v1 proposal.list_pending the operation that lists questions',
-  (outcome) => {
-    const source = buildMockV1RuleSource([
-      { id: 'questions', outcome, tools: ['proposal.list_pending'] },
-    ]);
-
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
-
-    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-      {
-        kind: 'write',
-        body: {
-          name: 'questions',
-          ruling: outcome,
-          actors: ['assistant'],
-          effects: ['tasks.questions'],
-        },
-      },
-    ]);
-  },
-);
-
-test.each(['ask', 'deny', 'allow'] as const)(
-  '#convertV1Rules gives %s that names v1 proposal.withdraw the operation that withdraws a question',
-  (outcome) => {
-    const source = buildMockV1RuleSource([
-      { id: 'withdrawing', outcome, tools: ['proposal.withdraw'] },
-    ]);
-
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
-
-    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-      {
-        kind: 'write',
-        body: {
-          name: 'withdrawing',
-          ruling: outcome,
-          actors: ['assistant'],
-          effects: ['kernel.withdraw'],
-        },
-      },
-    ]);
-  },
-);
-
-test.each([
-  [
-    'a pattern that covers notebook.find',
-    { tools: ['notebook.f*'] },
-    ['notebook.find', 'notebook.forget', 'notebook.list'],
-  ],
-  [
-    'notebook.find and memory.remember on memory writes, which v1 met only on memory.remember',
-    { tools: ['notebook.find', 'memory.remember'], effects: ['memory_write'] },
-    ['memory.remember'],
-  ],
-])('#convertV1Rules holds for a v1 deny on %s', (_case, match, operations) => {
-  const source = buildMockV1RuleSource([{ id: 'held', outcome: 'deny', ...match }]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  expect(
-    conversion.changes.map((change) => change.input.kind === 'write' && change.input.body.effects),
-  ).toStrictEqual([operations]);
-});
-
-test('#convertV1Rules lists a v1 deny on notebook.find for writes as matching nothing, as v1 never met it', () => {
-  const source = buildMockV1RuleSource([
-    { id: 'find-writes', outcome: 'deny', tools: ['notebook.find'], effects: ['write'] },
-  ]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  expect(conversion).toMatchObject({
-    changes: [],
-    matchesNothing: [{ v1RuleID: 'find-writes' }],
-    refusals: [],
-  });
-});
-
-test('#convertV1Rules holds no memory restore for a v1 deny that names memory tools beside memory writes', () => {
-  const source = buildMockV1RuleSource([
-    { id: 'no-retire', outcome: 'deny', tools: ['memory.retire'], effects: ['memory_write'] },
-  ]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
-    {
-      kind: 'write',
-      body: {
-        name: 'no-retire',
-        ruling: 'deny',
-        actors: ['assistant'],
-        effects: ['memory.retire'],
-      },
-    },
-  ]);
-});
-
-test.each(['spend'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
-
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
-
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
-
-test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
-  const installed = collectInstalledEffects(buildListedNixie().plan);
-
-  const reached = Object.entries(V1_TOOL_NAMES)
-    .filter(([, entry]) =>
-      entry.kind === 'renamed'
-        ? installed.has(entry.operation)
-        : entry.successor !== undefined && installed.has(entry.successor),
-    )
-    .map(([name]) => name);
-
-  expect([...V1_TOOL_EFFECTS.keys()]).toIncludeAllMembers(reached);
 });
 
 test("it maps v1's note history tool, by its v1 name and its SDK name, to the task tool notebook_versions", () => {
@@ -2037,282 +1043,6 @@ test("it keeps each of v1's Google tools in a task, under the name of the task t
     'drive.change': 'drive_change',
     'drive.trash': 'drive_trash',
   });
-});
-
-test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
-  const installed = collectInstalledEffects(buildListedNixie().plan);
-
-  const unreached = [...V1_TOOL_EFFECTS.keys()].filter((name) => {
-    const entry = V1_TOOL_NAMES[name];
-
-    if (entry === undefined) {
-      return !installed.has(name);
-    }
-
-    return entry.kind === 'renamed'
-      ? !installed.has(entry.operation)
-      : entry.successor === undefined || !installed.has(entry.successor);
-  });
-
-  expect(unreached).toStrictEqual([]);
-});
-
-test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones that no v1 tool in the tables did the work of', () => {
-  const installed = collectInstalledEffects(buildListedNixie().plan);
-  const effects = [...new Set([...V1_TOOL_EFFECTS.values()].flat())];
-  const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
-
-  const conversion = convertV1Rules(source, {
-    taskIDs: new Map(),
-    effects: installed,
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  const held = new Set(
-    conversion.changes.flatMap((change) =>
-      change.input.kind === 'write' ? (change.input.body.effects ?? []) : [],
-    ),
-  );
-
-  expect(
-    [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
-  ).toStrictEqual([
-    'agent.interrupt',
-    'agent.transcript',
-    'agent.turns',
-    'backups.read',
-    'backups.stage',
-    'calls.answer',
-    'calls.brief',
-    'calls.change',
-    'calls.connect',
-    'calls.decline',
-    'calls.disconnect',
-    'calls.hang-up',
-    'calls.list',
-    'calls.listen',
-    'calls.read',
-    'calls.start',
-    'code.forget',
-    'code.read-sent',
-    'coding.close',
-    'coding.connect',
-    'coding.disconnect',
-    'coding.find-sessions',
-    'coding.forget',
-    'coding.list',
-    'coding.message',
-    'coding.open',
-    'coding.read',
-    'coding.read-service',
-    'coding.start',
-    'coding.steer',
-    'coding.stop',
-    'coding.watch',
-    'computer.browser-click',
-    'computer.browser-close',
-    'computer.browser-download',
-    'computer.browser-fill',
-    'computer.browser-navigate',
-    'computer.browser-open',
-    'computer.browser-read',
-    'computer.browser-reload',
-    'computer.browser-screenshot',
-    'computer.browser-scroll',
-    'computer.cancel-hand-over',
-    'computer.export-file',
-    'computer.hand-back',
-    'computer.hand-over',
-    'computer.read',
-    'computer.read-file',
-    'computer.run',
-    'computer.screen-click',
-    'computer.screen-scroll',
-    'computer.screen-type',
-    'computer.screenshot',
-    'computer.take-back',
-    'computer.take-over',
-    'computer.watch',
-    'computer.write-file',
-    'conversation.forget',
-    'conversation.post',
-    'conversation.read',
-    'conversation.retry',
-    'conversation.start-fresh',
-    'devices.enrol',
-    'devices.issue-code',
-    'devices.issue-operator-code',
-    'devices.list',
-    'devices.list-passkeys',
-    'devices.lock',
-    'devices.read-lock',
-    'devices.rename',
-    'devices.revoke',
-    'devices.revoke-passkey',
-    'devices.set-auto-lock',
-    'devices.sign-out',
-    'devices.sign-out-all',
-    'files.list',
-    'files.open',
-    'files.upload',
-    'google.calendar-cancel-event',
-    'google.calendar-change-event',
-    'google.calendar-create-event',
-    'google.calendar-list',
-    'google.calendar-list-events',
-    'google.calendar-read-event',
-    'google.calendar-respond',
-    'google.connect',
-    'google.drive-change',
-    'google.drive-create',
-    'google.drive-read',
-    'google.drive-search',
-    'google.drive-trash',
-    'google.forget-account',
-    'google.list-accounts',
-    'google.mail-draft',
-    'google.mail-label',
-    'google.mail-read',
-    'google.mail-read-attachment',
-    'google.mail-reply',
-    'google.mail-search',
-    'google.mail-send',
-    'google.mail-send-draft',
-    'google.read-setup',
-    'google.read-status',
-    'google.remove-client',
-    'google.set-client',
-    'google.turn-off',
-    'google.turn-on',
-    'health.read',
-    'images.change-settings',
-    'images.connect',
-    'images.disconnect',
-    'images.profiles',
-    'images.read-settings',
-    'instructions.edit',
-    'instructions.list',
-    'instructions.preview',
-    'instructions.read',
-    'instructions.versions',
-    'kernel.activity',
-    'kernel.actors',
-    'kernel.answer',
-    'kernel.forget',
-    'kernel.mark-seen',
-    'kernel.pause',
-    'kernel.questions',
-    'kernel.result',
-    'kernel.resume',
-    'kernel.status',
-    'log.export',
-    'mail.connect',
-    'mail.disconnect',
-    'mail.forget',
-    'mail.read-mailbox',
-    'mail.reply',
-    'mcp.connect',
-    'mcp.disconnect',
-    'mcp.find-sign-in',
-    'mcp.list-servers',
-    'mcp.sign-in',
-    'memory.context',
-    'memory.forget',
-    'memory.list',
-    'memory.list-citing',
-    'memory.notices',
-    'memory.read-versions',
-    'memory.undo',
-    'models.choose',
-    'models.connect',
-    'models.context',
-    'models.disconnect',
-    'models.keep-copies',
-    'models.list-for-tasks',
-    'models.read',
-    'models.read-copies',
-    'models.read-copy',
-    'models.read-sign-in',
-    'models.set-model',
-    'notebook.list-linking',
-    'notebook.open-private',
-    'notifications.change-settings',
-    'notifications.push',
-    'notifications.read',
-    'notifications.turn-on',
-    'places.lift-block',
-    'places.mark',
-    'places.rename',
-    'reminders.forget',
-    'rules.change',
-    'rules.end-mandate',
-    'rules.grant',
-    'rules.history',
-    'rules.list',
-    'rules.read-later-times',
-    'rules.suggest',
-    'rules.take-back-grant',
-    'rules.test',
-    'screens.forget-widget',
-    'screens.remove',
-    'screens.switch',
-    'screens.tap',
-    'screens.view',
-    'scripts.result',
-    'scripts.run',
-    'scripts.stop',
-    'secrets.reveal',
-    'skills.list',
-    'skills.notices',
-    'skills.open',
-    'skills.switch',
-    'spending.list-charges',
-    'spending.read',
-    'tasks.end',
-    'tasks.forget',
-    'tasks.notices',
-    'tasks.post',
-    'tasks.read-wake-limit',
-    'tasks.set-wake-limit',
-    'tasks.undo',
-    'texts.connect',
-    'texts.disconnect',
-    'texts.forget',
-    'texts.list',
-    'texts.read',
-    'texts.read-number',
-    'texts.send',
-    'threads.read-restored',
-    'vault.add',
-    'vault.add-group',
-    'vault.add-lock-copy',
-    'vault.add-site',
-    'vault.change-password',
-    'vault.edit',
-    'vault.forget',
-    'vault.inspect',
-    'vault.list',
-    'vault.lock',
-    'vault.read-entries',
-    'vault.read-lock',
-    'vault.remove-group',
-    'vault.replace-recovery-copy',
-    'vault.set-default-group',
-    'vault.set-up-lock',
-    'vault.sign-in',
-    'vault.sign-up',
-    'vault.unlock',
-    'web.connect',
-    'web.connection',
-    'web.disconnect',
-    'web.fetch',
-    'web.search',
-  ]);
 });
 
 test('it keeps the converted quiet-time task waiting while you talk, and runs it once the conversation has been quiet 30 minutes', async () => {
@@ -2436,83 +1166,6 @@ test("it lets each run of a converted task open the files of the task's v1 runs"
   });
 });
 
-test('it still refuses an imported task the tool that a v1 deny naming its definition refused', async () => {
-  const ctx = await setupTest({
-    rules: [{ id: 'no-meter-clock', outcome: 'deny', tasks: ['meter'], tools: ['time.now'] }],
-    toolEffects: null,
-  });
-
-  await ctx.setPrices();
-
-  ctx.scripted.push(
-    {
-      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-      toolUses: [{ name: 'time_now', input: {} }],
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-    },
-    {
-      when: (request) => JSON.stringify(request.messages).includes('no-meter-clock'),
-      text: 'Meter not read.',
-      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-    },
-  );
-
-  ctx.clock.advance(8 * 3_600_000 + 1000);
-
-  const report = await waitFor(async () => {
-    ctx.clock.advance(1000);
-
-    const result = await ctx.listTasks();
-
-    invariant(result.kind === 'done', () => `no tasks: ${JSON.stringify(result)}`);
-    invariant(result.value.tasks[0]?.report !== null, 'the task has not run yet');
-
-    return result.value.tasks[0]?.report;
-  });
-
-  const inConversation = await ctx.readTimeAsAssistant();
-
-  expect({ report, inConversation: inConversation.kind }).toStrictEqual({
-    report: 'Meter not read.',
-    inConversation: 'done',
-  });
-});
-
-test("it refuses the assistant a memory restore, which v1's deny on memory writes alone held", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'no-memory-writes',
-    outcome: 'deny',
-    effects: ['memory_write'],
-  });
-
-  const item = await ctx.rememberAsOwner('Feeds the fern on Sundays');
-
-  await ctx.retireAsOwner(item);
-
-  const restored = await ctx.restoreAsAssistant(item);
-
-  expect(restored).toMatchObject({ kind: 'denied' });
-});
-
-test("it refuses the assistant a memory on the topic a v1 deny naming no tool checked, though v1 kept the topic's case", async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.fixture.rules).toContainEqual({
-    id: 'no-health',
-    outcome: 'deny',
-    checks: [{ arg: 'topic', op: 'eq', value: 'Health' }],
-  });
-
-  const remembered = await ctx.rememberTopicAsAssistant('Takes iron with breakfast', 'Health');
-
-  expect(remembered).toMatchObject({
-    kind: 'denied',
-    reason: { text: expect.stringContaining('the rule no-health refuses memory.remember') },
-  });
-});
-
 test("it brings in v1's Google accounts, and says what you do by hand", async () => {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-google-'));
 
@@ -2520,9 +1173,9 @@ test("it brings in v1's Google accounts, and says what you do by hand", async ()
     rmSync(folder, { recursive: true, force: true });
   });
 
+  // Nothing starts on this import, because a nixie that starts on an account asks Google about it.
   const copy = await copyCombinedV1Import(folder, {
     rules: [],
-    toolEffects: null,
     connections: [
       { connectionID: 'c-1', shortID: 'plum7orchd' },
       { connectionID: 'c-2', shortID: 'tidetables', connectorID: 'mcp' },
@@ -2557,27 +1210,17 @@ test("it brings in v1's Google accounts, and says what you do by hand", async ()
   });
 });
 
-test('it brings in each place that a v1 rule blocked, and writes no rule that denies everything', async () => {
+test('it brings in each place that a v1 rule blocked', async () => {
   const ctx = await setupTest({
     rules: [
       { id: 'place-blocked', outcome: 'deny', destinations: ['shop.example', '*@ads.example'] },
     ],
-    toolEffects: null,
   });
-
-  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
   const listed = await ctx.listPlaces();
   const marked = await ctx.markPlace('www.shop.example');
-  const readTime = await ctx.readTimeAsAssistant();
 
-  expect({
-    conversion: ctx.outcome.manifest.conversions['rules'],
-    listed,
-    marked,
-    readTime: readTime.kind,
-  }).toMatchObject({
-    conversion: { applied: [], pending: [], unrepresentable: [] },
+  expect({ listed, marked }).toMatchObject({
     listed: {
       kind: 'done',
       value: {
@@ -2588,7 +1231,6 @@ test('it brings in each place that a v1 rule blocked, and writes no rule that de
       },
     },
     marked: { kind: 'refused', refusal: { kind: 'blocked' } },
-    readTime: 'done',
   });
 });
 

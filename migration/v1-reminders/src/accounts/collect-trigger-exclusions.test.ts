@@ -25,7 +25,6 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const handedTasks: ReadonlyMap<string, string>[] = [];
   const keyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
   return {
@@ -62,9 +61,6 @@ function setupTest() {
             taskTools: [],
             ownerZone: 'UTC',
             toolRenames: {},
-            onTasks: (taskIDs) => {
-              handedTasks.push(taskIDs);
-            },
             carryTask: () => {},
             readNowMs: () => 0,
             v1ConfigFile: null,

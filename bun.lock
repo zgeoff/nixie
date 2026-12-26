@@ -961,13 +961,7 @@
       "name": "@heynixie/v1-rules",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/rules": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "tiny-invariant": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/kernel": "workspace:*",
         "zod": "catalog:",
       },
     },

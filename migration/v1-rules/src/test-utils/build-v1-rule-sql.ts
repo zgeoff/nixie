@@ -1,84 +1,59 @@
-import type { V1RuleSource } from '../types.ts';
+export interface V1RuleSeeds {
+  // each rule in force, in the fields of v1's rules file, with its ID
+  readonly inForce?: readonly Readonly<{ id: string } & Record<string, unknown>>[];
 
-// The statements that build v1's rule tables, with only the columns the import reads, and fill
-// them from plain v1 data.
-export function buildV1RuleSQL(source: V1RuleSource): readonly string[] {
+  // the IDs of rules that v1 removed
+  readonly removed?: readonly string[];
+
+  // when each rule last changed, 1 December 2026 unless told
+  readonly updatedAtMs?: number;
+
+  // how many rows each of the tables holds that the import only counts
+  readonly historyRows?: number;
+}
+
+const COUNTED_TABLES = [
+  'definition_rules',
+  'rule_revisions',
+  'snapshot_rules',
+  'seeded_rules',
+  'rule_fires',
+  'closed_rule_proposals',
+  'suggested_rule_answers',
+  'suggested_rule_checks',
+  'suggested_rule_groups',
+] as const;
+
+// The statements that build v1's rule tables, with only the columns that an importer reads, and
+// fill them. You approved each rule in force in one change.
+export function buildV1RuleSQL(seeds: V1RuleSeeds = {}): readonly string[] {
+  const updatedAtMs = String(seeds.updatedAtMs ?? Date.UTC(2026, 11, 1));
+
   return [
-    'CREATE TABLE rules (rule_id TEXT PRIMARY KEY, rule_hash TEXT, origin TEXT)',
+    'CREATE TABLE rules (rule_id TEXT PRIMARY KEY, rule_hash TEXT, updated_at INTEGER)',
     `CREATE TABLE runtime_rules (change_id TEXT PRIMARY KEY, rule_id TEXT, rule_hash TEXT, state TEXT,
-      changed_by TEXT, reason TEXT, changed_at INTEGER)`,
+      changed_at INTEGER)`,
     'CREATE TABLE rule_versions (rule_hash TEXT PRIMARY KEY, rule TEXT)',
-    'CREATE TABLE definition_rules (rule_id TEXT PRIMARY KEY, path TEXT)',
-    'CREATE TABLE rule_revisions (row_id INTEGER PRIMARY KEY)',
-    'CREATE TABLE snapshot_rules (row_id INTEGER PRIMARY KEY)',
-    'CREATE TABLE seeded_rules (row_id INTEGER PRIMARY KEY)',
-    'CREATE TABLE rule_fires (row_id INTEGER PRIMARY KEY)',
-    'CREATE TABLE closed_rule_proposals (proposal_hash TEXT PRIMARY KEY) STRICT',
-    `CREATE TABLE suggested_rule_answers (proposal_id TEXT PRIMARY KEY, group_hash TEXT NOT NULL,
-      answer TEXT NOT NULL CHECK (answer IN ('approved', 'declined')), answered_at INTEGER NOT NULL,
-      answered_sequence INTEGER NOT NULL) STRICT`,
-    'CREATE TABLE suggested_rule_checks (group_hash TEXT PRIMARY KEY, checked_sequence INTEGER NOT NULL) STRICT',
-    `CREATE TABLE suggested_rule_groups (group_hash TEXT PRIMARY KEY, quiet_until INTEGER,
-      proposal_id TEXT, lapsed_at INTEGER) STRICT`,
-    ...source.rules.map(
-      (row) =>
-        `INSERT INTO rules VALUES (${renderText(row.rule_id)}, ${renderText(row.rule_hash)}, ${renderText(row.origin)})`,
-    ),
-    ...source.changes.map(
-      (row) =>
-        `INSERT INTO runtime_rules VALUES (${[row.change_id, row.rule_id, row.rule_hash, row.state, row.changed_by, row.reason].map((value) => renderText(value)).join(', ')}, ${String(row.changed_at)})`,
-    ),
-    ...source.versions.map(
-      (row) =>
-        `INSERT INTO rule_versions VALUES (${renderText(row.rule_hash)}, ${renderText(row.rule)})`,
-    ),
-    ...source.folderRules.map(
-      (row) =>
-        `INSERT INTO definition_rules VALUES (${renderText(row.rule_id)}, ${renderText(row.path)})`,
-    ),
-    ...(['rule_revisions', 'snapshot_rules', 'seeded_rules', 'rule_fires'] as const).flatMap(
-      (table) =>
-        Array.from(
-          { length: source.historyRows[table] },
-          () => `INSERT INTO ${table} DEFAULT VALUES`,
-        ),
-    ),
-    ...collectSuggestionRows(source),
-  ];
-}
+    ...COUNTED_TABLES.map((table) => `CREATE TABLE ${table} (row_id INTEGER PRIMARY KEY)`),
+    ...(seeds.inForce ?? []).flatMap((rule) => {
+      const id = renderText(rule.id);
+      const hash = renderText(`hash-${rule.id}`);
 
-function renderText(value: string | null): string {
-  return value === null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
-}
-
-// Rows shaped as v1 wrote them: each proposal and group by a made-up hash, each answer to a
-// suggestion approved or declined in turn.
-function collectSuggestionRows(source: V1RuleSource): readonly string[] {
-  const rows = source.historyRows;
-
-  return [
-    ...Array.from(
-      { length: rows.closed_rule_proposals },
-      (_, index) => `INSERT INTO closed_rule_proposals VALUES (${renderHash('proposal', index)})`,
+      return [
+        `INSERT INTO rules VALUES (${id}, ${hash}, ${updatedAtMs})`,
+        `INSERT INTO runtime_rules VALUES (${renderText(`change-${rule.id}`)}, ${id}, ${hash}, 'in_force', ${updatedAtMs})`,
+        `INSERT INTO rule_versions VALUES (${hash}, ${renderText(JSON.stringify(rule))})`,
+      ];
+    }),
+    ...(seeds.removed ?? []).map(
+      (id) => `INSERT INTO rules VALUES (${renderText(id)}, NULL, ${updatedAtMs})`,
     ),
-    ...Array.from(
-      { length: rows.suggested_rule_answers },
-      (_, index) =>
-        `INSERT INTO suggested_rule_answers VALUES (${renderHash('suggestion', index)}, ${renderHash('group', index)}, '${index % 2 === 0 ? 'approved' : 'declined'}', ${String(Date.UTC(2026, 10, 2) + index * 60_000)}, ${String(100 + index)})`,
-    ),
-    ...Array.from(
-      { length: rows.suggested_rule_checks },
-      (_, index) =>
-        `INSERT INTO suggested_rule_checks VALUES (${renderHash('group', index)}, ${String(200 + index)})`,
-    ),
-    ...Array.from(
-      { length: rows.suggested_rule_groups },
-      (_, index) =>
-        `INSERT INTO suggested_rule_groups VALUES (${renderHash('group', index)}, NULL, ${renderHash('suggestion', index)}, NULL)`,
+    ...COUNTED_TABLES.filter((table) => table !== 'definition_rules').flatMap((table) =>
+      Array.from({ length: seeds.historyRows ?? 0 }, () => `INSERT INTO ${table} DEFAULT VALUES`),
     ),
   ];
 }
 
-function renderHash(kind: string, index: number): string {
-  return renderText(`${kind}-${String(index + 1).padStart(4, '0')}`);
+function renderText(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
 }
