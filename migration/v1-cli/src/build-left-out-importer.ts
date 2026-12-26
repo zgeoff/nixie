@@ -1,12 +1,13 @@
 import type { FeatureImporter, V1Source } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
+import type { HeldRows } from './types.ts';
 
 export interface LeftOutParts {
   // The features of the area that the distribution has not.
   readonly missing: readonly string[];
 
-  // The v1 tables that hold what the area kept.
-  readonly heldIn: readonly string[];
+  // The rows that hold what the area kept, beside every row of the tables that the importer claims.
+  readonly held: HeldRows;
 }
 
 const NO_ROWS = {
@@ -25,11 +26,18 @@ export function buildLeftOutImporter(
 ): FeatureImporter {
   const missing = parts.missing.join(' and no ');
 
+  const conditions: HeldRows = {
+    ...Object.fromEntries(importer.tables.map((table) => [table, 'TRUE'])),
+    ...parts.held,
+  };
+
   return {
     name: importer.name,
     tables: importer.tables,
     check: (source) => {
-      const held = parts.heldIn.filter((table) => readRowCount(source, table) > 0);
+      const held = Object.entries(conditions).flatMap(([table, condition]) =>
+        readRowCount(source, table, condition) > 0 ? [table] : [],
+      );
 
       if (held.length === 0) {
         return Promise.resolve([]);
@@ -61,7 +69,7 @@ export function buildLeftOutImporter(
 const countRow = z.object({ rows: z.int() });
 
 // A table that this v1 never made holds nothing.
-function readRowCount(source: V1Source, table: string): number {
+function readRowCount(source: V1Source, table: string, condition: string): number {
   const made = source.get(
     `select name from sqlite_master where type = 'table' and name = ?`,
     table,
@@ -71,5 +79,7 @@ function readRowCount(source: V1Source, table: string): number {
     return 0;
   }
 
-  return countRow.parse(source.get(`select count(*) as rows from "${table}"`)).rows;
+  const counted = source.get(`select count(*) as rows from "${table}" where ${condition}`);
+
+  return countRow.parse(counted).rows;
 }

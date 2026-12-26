@@ -1,4 +1,5 @@
 import { createFolderStorage } from '@heynixie/files';
+import type { FileStorage } from '@heynixie/files';
 import { RESERVED_NAMES, listOperations } from '@heynixie/kernel';
 import { LISTED_ACTORS, NIXIE_ROLES } from '@heynixie/nixie';
 import type { NixieParts } from '@heynixie/nixie';
@@ -27,6 +28,14 @@ interface PlanState {
   // What the conversion sets next carries over, which the distribution's build reads.
   carriedTask: CarriedTask;
 }
+
+// The files folder of the build that is only read, which nothing writes to.
+const NO_FILES: FileStorage = {
+  isInStore: false,
+  write: () => Promise.reject(new Error('the build that is only read wrote a file')),
+  read: () => Promise.resolve(null),
+  remove: () => Promise.resolve(),
+};
 
 // The import into one distribution: the target that builds it for the new installation, and an
 // importer for each area of v1, with a stand-in for an area that the distribution leaves out.
@@ -70,10 +79,16 @@ export async function createImportPlan(
     },
   });
 
-  const listed = parts.build(LISTED_ACTORS, { ...nixieParts, readCarriedTask });
+  // With a files folder, as the installation has, because a distribution may leave out a feature that
+  // finds none.
+  const listed = parts.build(LISTED_ACTORS, {
+    ...nixieParts,
+    fileStorage: NO_FILES,
+    readCarriedTask,
+  });
 
-  const features = new Set(listed.plan.features.map((feature) => feature.name));
-
+  const features = listed.plan.features.map((feature) => feature.name);
+  const services = (listed.plan.services ?? []).map((service) => service.key);
   const operations = listOperations(listed.plan.features, listed.plan.services);
 
   const usedNames = new Set([
@@ -93,9 +108,11 @@ export async function createImportPlan(
 
   await listed.close();
 
+  const installed = new Set([...features, ...services]);
+
   return {
     target,
-    importers: parts.importers.map((importer) => buildImporter(importer, context, features)),
+    importers: parts.importers.map((importer) => buildImporter(importer, context, installed)),
   };
 }
 
@@ -134,12 +151,12 @@ function openTargetFiles(options: ImportOptions): OpenedFiles {
 function buildImporter(
   importer: V1Importer,
   context: V1ImporterContext,
-  features: ReadonlySet<string>,
+  installed: ReadonlySet<string>,
 ): FeatureImporter {
   const built = importer.build(context);
-  const missing = importer.features.filter((feature) => !features.has(feature));
+  const missing = importer.features.filter((feature) => !installed.has(feature));
 
   return missing.length === 0
     ? built
-    : buildLeftOutImporter(built, { missing, heldIn: importer.heldIn ?? built.tables });
+    : buildLeftOutImporter(built, { missing, held: importer.held ?? {} });
 }

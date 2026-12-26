@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { runImport } from '@heynixie/v1-import';
 import { createTestTarget, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
+import invariant from 'tiny-invariant';
 import { buildLeftOutImporter } from './build-left-out-importer.ts';
 
 // A v1 folder that holds the servers, and the import of it into a store of a stand-in for the
@@ -37,7 +38,7 @@ test('it refuses a source that holds rows of the area, and names each table that
 
   const importer = buildLeftOutImporter(
     { name: 'mcp', tables: ['mcp_servers'] },
-    { missing: ['mcp'], heldIn: ['mcp_servers', 'phone_texts'] },
+    { missing: ['mcp'], held: { phone_texts: 'TRUE' } },
   );
 
   const outcome = await runImport(ctx.options, [importer], createTestTarget());
@@ -59,21 +60,18 @@ test('it imports a source that holds no row of the area, and says that nothing o
 
   const importer = buildLeftOutImporter(
     { name: 'mcp', tables: ['mcp_servers'] },
-    { missing: ['mcp'], heldIn: ['mcp_servers'] },
+    { missing: ['mcp'], held: {} },
   );
 
   const outcome = await runImport(ctx.options, [importer], createTestTarget());
 
-  expect(outcome).toMatchObject({
-    kind: 'imported',
-    manifest: {
-      unseen: [
-        {
-          importer: 'mcp',
-          what: "v1's mcp",
-          detail: 'your distribution has no mcp, so nothing of it came over',
-        },
-      ],
+  invariant(outcome.kind === 'imported', () => JSON.stringify(outcome));
+
+  expect(outcome.manifest.unseen).toStrictEqual([
+    {
+      importer: 'mcp',
+      what: "v1's mcp",
+      detail: 'your distribution has no mcp, so nothing of it came over',
     },
-  });
+  ]);
 });

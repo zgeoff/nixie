@@ -26,9 +26,16 @@ import type { V1Importer } from './types.ts';
 // Every area's importer, in the order they run. The models and the definitions come before the
 // tasks, so a task gets its v1 model and skills.
 export const V1_IMPORTERS: readonly V1Importer[] = [
-  { features: ['conversation'], heldIn: ['records'], build: () => v1Conversation() },
+  {
+    features: ['conversation'],
+    held: {
+      records:
+        "thread = 'conversation' AND kind IN ('owner_message', 'model.reply', 'task_message')",
+    },
+    build: () => v1Conversation(),
+  },
   { features: [], build: () => v1Loop() },
-  { features: [], build: () => v1Devices() },
+  { features: ['devices'], build: () => v1Devices() },
   { features: ['vault'], build: () => v1Vault() },
   { features: ['memory'], build: () => v1Memory() },
   { features: ['notebook'], build: () => v1Notebook() },
@@ -45,7 +52,15 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
         },
       }),
   },
-  { features: ['places'], build: () => v1Places() },
+  {
+    features: ['places'],
+
+    // A block can stand in these two rules alone.
+    held: {
+      rules: "rule_id IN ('place-blocked', 'place-blocked-personal') AND rule_hash IS NOT NULL",
+    },
+    build: () => v1Places(),
+  },
   { features: ['mail'], build: () => v1Mail() },
   { features: ['texts'], build: () => v1Texts() },
   { features: ['google'], build: () => v1Google() },
@@ -68,6 +83,14 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
   },
   {
     features: ['tasks'],
+
+    // v1 kept its conversation as a task too, which v2's conversation needs nothing of.
+    held: {
+      tasks: "task_id <> 'conversation'",
+      task_runs: "task_id <> 'conversation'",
+      task_waits: "task_id <> 'conversation'",
+      timers: "task_id <> 'conversation'",
+    },
     build: (context) =>
       v1Tasks({
         taskTools: context.taskTools,

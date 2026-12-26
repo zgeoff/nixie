@@ -2,9 +2,13 @@ import type { Clock, Feature, HostPlan, IDSource, Import } from '@heynixie/kerne
 import type { Actors, NixieParts, NixieRole } from '@heynixie/nixie';
 import type { ImportSettings } from '@heynixie/v1-import';
 import type { FeatureImporter } from '@heynixie/v1-import/extension';
-import type { TaskTool } from './collect-tool-renames.ts';
 
 type ReadCarriedTask = NonNullable<NixieParts['readCarriedTask']>;
+
+export interface TaskTool {
+  readonly name: string;
+  readonly operation: string;
+}
 
 // The ID and the last time of the task that the import makes next, or null between two tasks.
 export type CarriedTask = ReturnType<ReadCarriedTask>;
@@ -41,13 +45,17 @@ export interface V1ImporterContext {
   readonly carryTask: (task: CarriedTask) => void;
 }
 
+// The rows that can't stay behind unsaid: an SQL condition on the rows of each table.
+export type HeldRows = Readonly<Record<string, string>>;
+
 // One area of v1: the importer that accounts for its tables, and the features it writes through.
 export interface V1Importer {
-  // A distribution without one of them leaves the area out. Empty for what every distribution has.
+  // The features and services by name. A distribution without one of them leaves the area out. Empty
+  // for an importer that writes through none.
   readonly features: readonly string[];
 
-  // The tables whose rows can't stay behind unsaid, when they aren't the ones the importer claims.
-  readonly heldIn?: readonly string[];
+  // Every row of the tables that the importer claims is held. This adds a table, or narrows one.
+  readonly held?: HeldRows;
   readonly build: (context: V1ImporterContext) => FeatureImporter;
 }
 

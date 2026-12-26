@@ -1,7 +1,4 @@
-export interface TaskTool {
-  readonly name: string;
-  readonly operation: string;
-}
+import type { TaskTool } from './types.ts';
 
 // The v2 task tool of each v1 tool that v2 renamed, by its v1 name and by the name v1's SDK gave it,
 // with underscores for dots. A v1 tool whose operation no task may hold gets no tool, so the tasks
