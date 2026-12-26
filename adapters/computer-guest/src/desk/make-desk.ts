@@ -66,7 +66,7 @@ export function makeDesk(options: DeskOptions): Desk {
     readTerminalText: options.readTerminalText,
   });
 
-  const answerBrowser = async (ask: BrowserAsk, signal: AbortSignal): Promise<TabReply> => {
+  const answerBrowser = async (ask: BrowserAsk, context: AskContext): Promise<TabReply> => {
     // a tab closes with its browser, so only a new one starts it
     const state = ask.kind === 'open' ? await keeper.open() : keeper.getCurrent();
 
@@ -74,9 +74,13 @@ export function makeDesk(options: DeskOptions): Desk {
       return buildStop('gone');
     }
 
-    const answer = makeBrowserAnswerer({ state, writeDownload: options.shell.writeDownload });
+    const answer = makeBrowserAnswerer({
+      state,
+      writeDownload: options.shell.writeDownload,
+      ...context,
+    });
 
-    return answer(ask, signal);
+    return answer(ask, context.signal);
   };
 
   const answerOnTab = (id: string, answer: (tab: Tab) => Promise<TabReply>): Promise<TabReply> => {
@@ -87,8 +91,12 @@ export function makeDesk(options: DeskOptions): Desk {
 
   const answerAsk = (ask: GuestAsk, context: AskContext): Promise<TabReply> =>
     match(ask)
-      .with({ kind: 'run' }, { kind: 'read-file' }, { kind: 'write-file' }, (shell) =>
-        options.shell.answer(shell, context.signal),
+      .with(
+        { kind: 'run' },
+        { kind: 'read-file' },
+        { kind: 'write-file' },
+        { kind: 'discard-download' },
+        (shell) => options.shell.answer(shell, context.signal),
       )
       .with(
         { kind: 'screen' },
@@ -130,7 +138,7 @@ export function makeDesk(options: DeskOptions): Desk {
 
       // the daemon ends at this ask, and replies once it has
       .with({ kind: 'end' }, () => Promise.resolve({ kind: 'done' } as const))
-      .otherwise((act) => answerBrowser(act, context.signal));
+      .otherwise((act) => answerBrowser(act, context));
 
   return {
     answer: async (ask, context) => {
@@ -143,7 +151,12 @@ export function makeDesk(options: DeskOptions): Desk {
   };
 }
 
-const SHELL_ASKS: ReadonlySet<GuestAsk['kind']> = new Set(['run', 'read-file', 'write-file']);
+const SHELL_ASKS: ReadonlySet<GuestAsk['kind']> = new Set([
+  'run',
+  'read-file',
+  'write-file',
+  'discard-download',
+]);
 
 // Adds the window in front to each reply that names one. A command or a file has none to name.
 async function addFront(ask: GuestAsk, reply: TabReply, screen: Screen): Promise<GuestReply> {

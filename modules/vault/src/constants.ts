@@ -28,6 +28,7 @@ const SHORTEST_CUT_LENGTH = 8;
 
 export const TOO_SHORT_WARNING = `The password is shorter than ${String(SHORTEST_CUT_LENGTH)} characters, so nixie can’t cut it out of a text that repeats it.`;
 export const UNKNOWN_LENGTH_WARNING = `The password is locked, so nixie can’t tell its length. One shorter than ${String(SHORTEST_CUT_LENGTH)} characters isn’t cut out of a text that repeats it.`;
+export const CARDS_OFF_MESSAGE = 'A card takes no change while the wallet is off.';
 
 export const CHANGES_VAULT: Impact = {
   changesData: true,

@@ -8,6 +8,7 @@ import { runRead } from '../../system/act/run-read.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { isModelText } from '../../system/text/is-model-text.ts';
@@ -41,6 +42,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   const line = useWorkingLine(threadID);
 
   useShownThread(threadID);
+  usePopupThread(threadID);
 
   const pages = useInfiniteQuery({
     queryKey: [...buildOperationKey('threads.read'), 'pages', threadID],

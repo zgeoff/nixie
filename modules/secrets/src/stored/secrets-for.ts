@@ -250,7 +250,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return withdrawn === undefined ? row.version : null;
       },
-      readIntoScrub: async (tx, findParts, only) => {
+      readIntoScrub: async (tx, findShape, only) => {
         const all = toTableReader<SecretAuditRow>(tx.db)
           .selectFrom(names.audit)
           .select(['event_id', 'ref'])
@@ -264,9 +264,9 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           const value = sealed?.value ?? null;
 
           if (value !== null) {
-            const mark = buildSecretMark(row.ref, sealed?.shortID ?? null);
+            for (const hidden of collectHiddenTexts(value, findShape?.(parseSecretRef(row.ref)))) {
+              const mark = buildSecretMark(row.ref, sealed?.shortID ?? null, hidden.noun);
 
-            for (const hidden of collectHiddenTexts(value, findParts?.(parseSecretRef(row.ref)))) {
               spec.scrub.add(hidden.text, { hide: hidden.hide, mark });
             }
           }

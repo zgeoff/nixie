@@ -8,6 +8,11 @@ import {
   MAX_TRIGGER_LENGTH,
   MEMORY_SUBJECTS,
 } from '../constants.ts';
+import { countCodePoints } from '../utils/count-code-points.ts';
+
+// How a model works out an end time from what was said, wherever it writes one.
+export const UNTIL_CONVENTIONS =
+  'An end time resolves in the zone of the message that states the time limit, from the time that message was sent, never from the time the memory is written. If the original zone is unknown, ask before resolving a relative date. Today or tonight ends at the end of that day; tomorrow at the end of the next day; this week or the weekend at the end of that Sunday; a named day, such as until Friday, at the end of the next such day; a plain date at the end of that date. The end of a day is 23:59:59. A vague span, such as for a while or for now, gives no end time.';
 
 export const sourceField = field.subject();
 
@@ -74,7 +79,9 @@ function oneLine(limit: number, error: string) {
   return z
     .string()
     .transform((text) => text.trim())
-    .refine((text) => text !== '' && text.length <= limit && !/[\n\r]/u.test(text), { error });
+    .refine((text) => text !== '' && countCodePoints(text) <= limit && !/[\n\r]/u.test(text), {
+      error,
+    });
 }
 
 export const itemIDField = field

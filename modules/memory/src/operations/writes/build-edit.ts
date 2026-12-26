@@ -44,7 +44,7 @@ export function buildEdit(
     content: ['text', 'gist', 'topic', 'triggers', 'sourceIDs'],
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const found = await readEditable(tx, parts, input);
+      const found = await readEditable(tx, parts, input, !parts.isOwner(tx.action.actor));
 
       if (found.kind === 'refused') {
         return found;
@@ -68,7 +68,7 @@ export function buildEdit(
       );
     },
     expiresAtMs: async (input, tx) => {
-      const found = await readEditable(tx, parts, input);
+      const found = await readEditable(tx, parts, input, false);
 
       return found.kind === 'found' ? found.next.untilMs : null;
     },
@@ -85,7 +85,7 @@ export function buildEdit(
     }),
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const editable = await readEditable(tx, parts, input);
+      const editable = await readEditable(tx, parts, input, !parts.isOwner(tx.action.actor));
 
       if (editable.kind === 'refused') {
         return editable;
@@ -123,6 +123,7 @@ async function readEditable(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: EditInput,
+  pointsToNote: boolean,
 ): Promise<Editable> {
   const lookup = await readMemoryItem(tx, parts.items, input.itemID);
 
@@ -172,6 +173,7 @@ async function readEditable(
     body: next,
     sources: input.sourceIDs ?? [],
     core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
+    pointsToNote,
   });
 
   return refusal === null ? { kind: 'found', found: lookup, next } : refuse(refusal);

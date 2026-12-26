@@ -8,13 +8,15 @@ import type { VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
 
 const UNKNOWN = refuseVault('unknown-group', 'No group has that ID.');
 
+const accountGroup = z.object({
+  groupID: z.string().meta({ field: 'id', subjectType: GROUP_SUBJECT_TYPE }),
+  name: z.string(),
+});
+
 const account = z.object({
   entryID: z.string().meta({ field: 'id', subjectType: ENTRY_SUBJECT_TYPE }),
   label: z.string(),
-  group: z.object({
-    groupID: z.string().meta({ field: 'id', subjectType: GROUP_SUBJECT_TYPE }),
-    name: z.string(),
-  }),
+  group: accountGroup,
   sites: z.array(z.string()).readonly(),
   username: z.string().nullable(),
 
@@ -30,7 +32,8 @@ export function buildListAccounts(kit: VaultKit, plan: Pick<VaultPlan, 'secrets'
   return kit.operation({
     description: [
       'Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password.',
-      'Use it to find the ID that vault_sign_in takes.',
+      'It also lists every group by name, an empty one too.',
+      'Use it to find the ID that vault_sign_in takes, or the ID of a group for vault_sign_up.',
       'A locked account needs a tap of the passkey of {{ owner.name }} each time.',
     ].join(' '),
     input: z.strictObject({
@@ -39,7 +42,10 @@ export function buildListAccounts(kit: VaultKit, plan: Pick<VaultPlan, 'secrets'
         .exactOptional()
         .describe('Lists only the accounts of this group. Leave it out for every account.'),
     }),
-    output: z.object({ accounts: z.array(account).readonly() }),
+    output: z.object({
+      accounts: z.array(account).readonly(),
+      groups: z.array(accountGroup).readonly(),
+    }),
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     check: async (input, tx) => {
@@ -56,6 +62,7 @@ export function buildListAccounts(kit: VaultKit, plan: Pick<VaultPlan, 'secrets'
       const names = new Map(groups.map((group) => [group.groupID, group.name]));
 
       return done({
+        groups: groups.map((group) => ({ groupID: group.groupID, name: group.name })),
         accounts: listed.flatMap((entry) => {
           const isAsked = input.groupID === undefined || entry.groupID === input.groupID;
 

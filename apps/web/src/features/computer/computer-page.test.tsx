@@ -1,10 +1,19 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ComputerPage } from './computer-page.tsx';
+import { ComputerProvider } from './computer-provider.tsx';
+import { HandOverNotice } from './hand-over-notice.tsx';
 import { MOVING_RETRY_MS } from './start-live-desktop.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
 import { buildStubViewer } from './test-utils/build-stub-viewer.ts';
@@ -91,6 +100,158 @@ test('it says so when your hold ends without your press', () => {
   ctx.tell('nobody');
 
   expect(rendered.getAllByText('Your hold on the computer ended.')).toHaveLength(1);
+});
+
+test('it says why nixie refused the take-over, and offers it again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.take-over', {
+    kind: 'refused',
+    actionID: 'action-2',
+    refusal: { kind: 'held' },
+    sentence: 'Another open page holds the computer. Hand it back there first.',
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  fireEvent.click(rendered.getByRole('button', { name: 'Take over' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not take over the computer. Another open page holds the computer. Hand it back there first.',
+  );
+
+  expect(rendered.getByRole('button', { name: 'Take over' })).toBeEnabled();
+});
+
+test('it says that the assistant is mid-action when its action outlasts the take-over', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.take-over', {
+    kind: 'sent',
+    actionID: 'action-2',
+    outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  fireEvent.click(rendered.getByRole('button', { name: 'Take over' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not take over the computer. The assistant is mid-action. Try again in a moment.',
+  );
+});
+
+test('it says so when a hand-back finds that this page no longer holds the desktop', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.hand-back', {
+    kind: 'refused',
+    actionID: 'action-3',
+    refusal: { kind: 'not-held' },
+    sentence: 'This page does not hold the computer.',
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+  fireEvent.click(rendered.getByRole('button', { name: 'Hand back' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not hand the computer back. This page does not hold the computer.',
+  );
+});
+
+test('it takes over once for a press of the banner, and not again after you hand back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('computer.read', {
+    hold: null,
+    ask: { reason: 'the shop wants a code', askedAtMs: 1, lapsesAtMs: 3_600_001 },
+  });
+
+  const rendered = render(
+    <ComputerProvider>
+      <RouterProvider
+        router={createRouter({
+          routeTree: createRootRoute({
+            component: () => (
+              <>
+                <HandOverNotice />
+                <ComputerPage startViewer={ctx.viewers.startViewer} />
+              </>
+            ),
+          }),
+          history: createMemoryHistory({ initialEntries: ['/computer'] }),
+        })}
+      />
+    </ComputerProvider>,
+    ctx,
+  );
+
+  const reason = await rendered.findByText(/the shop wants a code/u);
+
+  invariant(reason.parentElement !== null, 'the banner holds its reason');
+
+  ctx.showDesktop();
+  fireEvent.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('computer.take-over');
+  });
+
+  ctx.tell('here');
+
+  const handBack = await rendered.findByRole('button', { name: 'Hand back' });
+
+  fireEvent.click(handBack);
+  ctx.tell('nobody');
+
+  const page = rendered.getByRole('main');
+
+  await waitFor(() => {
+    expect(within(page).getByRole('button', { name: 'Take over' })).toBeEnabled();
+  });
+
+  expect(
+    ctx.stub.calls.map((call) => call.operation).filter((name) => name !== 'computer.read'),
+  ).toStrictEqual(['computer.take-over', 'computer.hand-back']);
+});
+
+test('it drops the take-over of the banner when you leave before the desktop shows', async () => {
+  const ctx = setupTest();
+  const cleared = { count: 0 };
+
+  const request = {
+    isAsked: true,
+    ask: () => {},
+    clear: () => {
+      cleared.count += 1;
+    },
+  };
+
+  const rendered = render(
+    <TakeOverRequestContext value={request}>
+      <ComputerPage startViewer={ctx.viewers.startViewer} />
+    </TakeOverRequestContext>,
+    ctx,
+  );
+
+  const before = cleared.count;
+
+  rendered.unmount();
+
+  await waitFor(() => {
+    expect({ before, after: cleared.count }).toStrictEqual({ before: 0, after: 1 });
+  });
 });
 
 test('it says that another page holds the desktop, and offers no take-over', () => {
@@ -184,7 +345,7 @@ test('it opens a new connection when you press Watch again', () => {
   });
 });
 
-test('it puts copied text on your clipboard only right after you pressed copy', async () => {
+test('it puts text that the desktop copied on your clipboard at once, with no key pressed here', async () => {
   const ctx = setupTest();
   const written = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
@@ -194,32 +355,19 @@ test('it puts copied text on your clipboard only right after you pressed copy', 
 
   const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
-  const copy = (text: string) => {
-    act(() => {
-      ctx.viewers.started.at(-1)?.events.onCopy(text);
-    });
-  };
-
   ctx.showDesktop();
   ctx.tell('here');
 
-  copy('text of a page');
+  await act(async () => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
 
-  await rendered.findByRole('button', { name: 'Copy it' });
-
-  const unasked = written.mock.calls.length;
-
-  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
-
-  copy('text you copied');
-  copy('text of a page again');
-
-  await rendered.findByRole('button', { name: 'Copy it' });
-
-  expect({ unasked, written: written.mock.calls }).toStrictEqual({
-    unasked: 0,
-    written: [['text you copied']],
+    await Promise.resolve();
   });
+
+  expect({
+    written: written.mock.calls,
+    offers: rendered.queryAllByRole('button', { name: 'Copy it' }).length,
+  }).toStrictEqual({ written: [['high at six']], offers: 0 });
 });
 
 test('it keeps text that the browser would not copy for a press of Copy it', async () => {
@@ -238,7 +386,6 @@ test('it keeps text that the browser would not copy for a press of Copy it', asy
 
   ctx.showDesktop();
   ctx.tell('here');
-  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
 
   act(() => {
     ctx.viewers.started.at(-1)?.events.onCopy('high at six');
@@ -264,22 +411,32 @@ test('it keeps text that the browser would not copy for a press of Copy it', asy
   expect(written.mock.calls).toStrictEqual([['high at six'], ['high at six'], ['high at six']]);
 });
 
-test('it drops the copied text as your hold ends, and takes none while you only watch', () => {
+test('it drops the copied text as your hold ends, and takes none while you only watch', async () => {
   const ctx = setupTest();
+
+  const written = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+    new Error('the browser refuses'),
+  );
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
   const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
-  const copy = () => {
-    act(() => {
+  const copy = () =>
+    act(async () => {
       ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+
+      await Promise.resolve();
     });
-  };
 
   const countOffers = () => rendered.queryAllByRole('button', { name: 'Copy it' }).length;
 
   ctx.showDesktop();
   ctx.tell('here');
 
-  copy();
+  await copy();
 
   const held = countOffers();
 
@@ -287,10 +444,78 @@ test('it drops the copied text as your hold ends, and takes none while you only 
 
   const released = countOffers();
 
-  copy();
+  await copy();
 
-  expect([held, released, countOffers()]).toStrictEqual([1, 0, 0]);
+  expect({ offers: [held, released, countOffers()], written: written.mock.calls }).toStrictEqual({
+    offers: [1, 0, 0],
+    written: [['high at six']],
+  });
 });
+
+test('it offers no older text whose copy the browser refused after a newer one', async () => {
+  const ctx = setupTest();
+  const older = Promise.withResolvers<undefined>();
+
+  const written = spyOn(navigator.clipboard, 'writeText')
+    .mockReturnValueOnce(older.promise)
+    .mockResolvedValue();
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  await act(async () => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    ctx.viewers.started.at(-1)?.events.onCopy('low at noon');
+    older.reject(new Error('the browser refuses'));
+
+    await older.promise.catch(() => {});
+  });
+
+  expect(rendered.queryAllByRole('button', { name: 'Copy it' })).toStrictEqual([]);
+  expect(written).toHaveBeenCalledTimes(2);
+});
+
+test.each([false, true])(
+  'it offers no text from a hold that ended before the copy failed, new hold %s',
+  async (again) => {
+    const ctx = setupTest();
+    const answer = Promise.withResolvers<undefined>();
+    const written = spyOn(navigator.clipboard, 'writeText').mockReturnValue(answer.promise);
+
+    onTestFinished(() => {
+      written.mockRestore();
+    });
+
+    const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+    ctx.showDesktop();
+    ctx.tell('here');
+
+    act(() => {
+      ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    });
+
+    ctx.tell('nobody');
+
+    if (again) {
+      ctx.tell('here');
+    }
+
+    await act(async () => {
+      answer.reject(new Error('the browser refuses'));
+
+      await answer.promise.catch(() => {});
+    });
+
+    expect(rendered.queryByRole('button', { name: 'Copy it' })).toBeNull();
+  },
+);
 
 test('it says that the computer wakes, and offers no take-over until it shows', () => {
   const ctx = setupTest();

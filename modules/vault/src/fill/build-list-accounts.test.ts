@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { buildPageField } from '../test-utils/build-page-field.ts';
 import { startEntryHost } from '../test-utils/start-entry-host.ts';
 
 function setupTest() {
@@ -30,6 +31,44 @@ test('it lists each account with its sites and username, and leaves out a card a
         isPending: false,
       },
     ],
+    groups: [{ groupID: expect.any(String), name: 'default' }],
+  });
+});
+
+test('it gives the ID of an empty group, which a sign-up then takes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('vault.add-group', { name: 'marina' });
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'username' }),
+      buildPageField({ control: 'E2', role: 'new-password' }),
+    ],
+  });
+
+  const listed = await ctx.you.act('vault.list', {});
+
+  invariant(listed.kind === 'done', listed.kind);
+
+  const group = listed.value.groups.find((one) => one.name === 'marina');
+
+  invariant(group !== undefined, 'the empty group is listed');
+
+  const signedUp = await ctx.you.actByName('vault.sign-up', {
+    viewID: 'vue_1',
+    submit: 'E9',
+    label: 'Tide shop',
+    username: 'moss',
+    groupID: group.groupID,
+  });
+
+  const after = await ctx.you.actByName('vault.list', { groupID: group.groupID });
+
+  expect({ signedUp, after }).toMatchObject({
+    signedUp: { kind: 'done' },
+    after: { kind: 'done', value: { accounts: [{ label: 'Tide shop', group }] } },
   });
 });
 

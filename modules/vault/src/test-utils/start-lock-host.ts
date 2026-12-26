@@ -39,7 +39,9 @@ interface LockHostOptions {
   readonly workers?: 'running';
 
   // How the distribution sets the vault up, where a test needs another way.
-  readonly vault?: Partial<Pick<VaultOptions, 'failedPagesKept' | 'isWider' | 'takesCards'>>;
+  readonly vault?: Partial<
+    Pick<VaultOptions, 'failedPagesKept' | 'isWider' | 'readGetsMail' | 'takesCards'>
+  >;
 }
 
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
@@ -49,6 +51,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
   // The passkeys whose record nixie can't read now, so it can't tell whether they ended.
   const unread = new Set<string>();
   const asks = new Set<string>();
+
+  // The hosts that a rule denies.
+  const deniedHosts = new Set<string>();
   const namedAs = new Map<string, string | null>();
 
   // Runs once, as the service next reads the work behind an action.
@@ -73,7 +78,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
   // The vault reads the clock of the host, which comes up after it.
   const time: { now: () => number } = { now: () => 0 };
 
-  const create = () => {
+  const create = (vaultOptions = options.vault) => {
     const parts = buildVaultParts({
       browser: pages.buildBrowser((request) => fill(request)),
       scrubBytes: (bytes) => {
@@ -87,7 +92,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     const vault = createVault({
       ...parts.options,
-      ...options.vault,
+      ...vaultOptions,
       clock: { now: () => time.now() },
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
       hasPasskeyEnded: (_wired, passkeyID) =>
@@ -167,6 +172,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
     },
     policy: (_wired, input) => {
       ruled.push({ operation: input.operation, effects: input.effects });
+
+      if (input.impact.destinations.some((place) => deniedHosts.has(place.id))) {
+        return Promise.resolve({ kind: 'deny', reason: { text: 'you blocked it', credits: [] } });
+      }
 
       const ruling: Ruling =
         asks.has(input.operation) && input.check.kind === 'new'
@@ -251,6 +260,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     live,
     unread,
     asks,
+    deniedHosts,
 
     // What the distribution calls a ref that a sign-in opens, or null where it names none.
     namedAs,
@@ -259,6 +269,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
     vault,
     testHost,
     readLock,
+    readRevealNeeds: (ref: string) =>
+      read((wired) =>
+        running.vault.readLockNeeds(wired, { operation: 'secrets.reveal', input: { ref } }),
+      ),
     readLockCopies: () => read(vault.readLockCopies),
     runWithTapKey: (
       given: Parameters<Vault['runWithTapKey']>[1],
@@ -491,9 +505,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
       await testHost.host.writePorts((wired) => vault.passkeyHooks.onEnd(wired, passkeyID));
     },
 
-    // Starts nixie again on the same store. What was only in memory is gone.
-    restart: async () => {
-      const next = create();
+    // Starts nixie again on the same store, set up another way where the test says so. What was only
+    // in memory is gone.
+    restart: async (vaultOptions?: LockHostOptions['vault']) => {
+      const next = create(vaultOptions);
 
       running.testHost = await running.testHost.restart(
         [next.safe, next.vault.feature],

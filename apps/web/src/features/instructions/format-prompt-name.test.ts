@@ -5,6 +5,7 @@ test.each([
   ['session', 'The conversation'],
   ['task', 'Tasks'],
   ['compaction', 'Summaries'],
+  ['call', 'Calls'],
   ['label', 'label'],
   ['constructor', 'constructor'],
 ])('it names the prompt %s as %s', (prompt, name) => {

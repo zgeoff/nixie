@@ -532,6 +532,80 @@ test.each([
   },
 );
 
+test('it keeps the message you read in place on a phone while older ones load above it', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'The first bed' });
+
+  await Promise.all(
+    Array.from({ length: 110 }, (_, index) =>
+      you.act('conversation.post', { text: `Bed ${index} ${'x'.repeat(index)}` }),
+    ),
+  );
+
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.holdReplies('beforeMessageID');
+  await page.signIn();
+  await page.waitForSelector('ol[aria-label="Conversation"] li[id^=message-]:nth-of-type(3)');
+
+  const before: unknown = await page.view.evaluate(`(() => {
+    const list = document.querySelector('ol[aria-label="Conversation"]');
+    const read = list.querySelectorAll('li[id^=message-]')[2];
+    const readTop = () => read.getBoundingClientRect().top;
+    list.parentElement.scrollTop += readTop() - list.parentElement.getBoundingClientRect().top - 40;
+    globalThis.readTop = readTop;
+    return Math.round(readTop());
+  })()`);
+
+  await page.waitForText('Loading earlier messages…');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForText('The first bed');
+  await page.waitForPaint();
+
+  const after: unknown = await page.view.evaluate('Math.round(globalThis.readTop())');
+
+  expect(after).toBe(before);
+});
+
+test('it shows the password of a locked account after one tap of the passkey that locked it', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/vault`);
+
+  const form = 'form[aria-label="Add an entry"]';
+
+  await page.waitForSelector(form);
+  await page.writeField(`${form} input[name=label]`, 'Tide shop');
+  await page.writeField(`${form} input[name=site]`, 'https://tide.example');
+  await page.writeField(`${form} input[name=password]`, 'marlow-harbour-47');
+  await page.clickButton('Add entry');
+  await page.clickButton('Lock');
+  await page.waitForButton('Unlock');
+  await page.countSheets();
+  await page.clickButton('Reveal password');
+  await page.waitForText('marlow-harbour-47');
+
+  const taps = await page.readSheetCount();
+
+  expect(taps).toBe(1);
+});
+
 test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
   const ctx = await setupTest();
 
@@ -666,6 +740,88 @@ test('it brings why an approval was refused into view, on a card taller than a p
   })()`);
 
   expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+});
+
+test('it scrolls a show that is longer than a phone to its last line, below the bar', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/my-screen`);
+  await page.waitForSelector('main[aria-label=Screen] [data-screen]');
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const listed = await laptop.act('screens.list', {});
+
+  invariant(listed.kind === 'done', 'nixie lists the screens');
+
+  const own = listed.value.find((screen) => screen.isOnline);
+
+  invariant(own !== undefined, 'the screen of the page is online');
+
+  await laptop.act('screens.show', {
+    screenID: own.screenID,
+    markdown: `${'Low tide at six.\n\n'.repeat(60)}The last line`,
+  });
+
+  await page.waitForText('The last line');
+
+  const shown: unknown = await page.view.evaluate(`(() => {
+    const show = document.querySelector('[data-screen=blocks]');
+    const last = [...show.querySelectorAll('p')].at(-1);
+    const isBelowAtFirst = last.getBoundingClientRect().bottom > innerHeight;
+    show.scrollTop = show.scrollHeight;
+    const main = document.querySelector('main').getBoundingClientRect();
+    return {
+      isBelowAtFirst,
+      isLastInView: last.getBoundingClientRect().bottom <= innerHeight,
+      endsAtWindow: Math.round(main.bottom) === innerHeight,
+      isBelowBar: main.top > 0,
+    };
+  })()`);
+
+  expect(shown).toStrictEqual({
+    isBelowAtFirst: true,
+    isLastInView: true,
+    endsAtWindow: true,
+    isBelowBar: true,
+  });
+});
+
+test('it leaves full screen for the conversation when you close the screen', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/screen`);
+  await page.waitForSelector('main[aria-label=Screen]');
+
+  // shows the buttons of the screen
+  await page.view.click('main[aria-label=Screen]');
+  await page.clickButton('Full screen');
+  await page.waitForButton('Leave full screen');
+  await page.clickButton('Close');
+  await page.waitForSelector('textarea');
+
+  const left: unknown = await page.view.evaluate(
+    '[location.pathname, document.fullscreenElement === null]',
+  );
+
+  expect(left).toStrictEqual(['/', true]);
 });
 
 test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
@@ -1023,6 +1179,11 @@ test.each([
   });
 
   await page.signIn();
+
+  await page.view.evaluate(
+    `document.querySelector('a[href="/memory"]').scrollIntoView({ block: 'nearest', inline: 'center' })`,
+  );
+
   await page.view.click('a[href="/memory"]');
   await page.view.click('input[aria-label="Words"]');
   await page.view.type('spare key');

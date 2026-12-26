@@ -218,6 +218,9 @@ export interface VaultPlan {
 export interface FillPlan<View extends PageView> extends VaultPlan {
   readonly browser: VaultBrowser<View>;
   readonly inputs: FillInputs;
+
+  // Whether the mail of an account with that username reaches the assistant.
+  readonly readGetsMail: WiredReadPort<[username: string | null], boolean>;
 }
 
 export type FillPurpose = 'change-password' | 'sign-in' | 'sign-up';

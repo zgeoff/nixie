@@ -15,11 +15,15 @@ export async function writeWaitBroken(
   >,
   reason: WaitBreak,
 ): Promise<void> {
-  if (row.broken !== null || (row.until_ms !== null && row.until_ms <= tx.nowMs)) {
+  if (row.until_ms !== null && row.until_ms <= tx.nowMs) {
     return;
   }
 
-  if (row.thread_id !== null) {
+  if (row.broken !== null && reason !== 'forgotten') {
+    return;
+  }
+
+  if (row.thread_id !== null && reason !== 'forgotten') {
     await deps.tellBroken(tx.wired, row.thread_id, {
       waitID: row.wait_id,
       on: row.trigger_name,
@@ -36,6 +40,11 @@ export async function writeWaitBroken(
     await waiting
       .getBinding()
       .runPort(tx.wired, (own) => onWaitBroken(own, { key: row.key, waitID: row.wait_id, reason }));
+  }
+
+  // A forget ends the wait in this same commit. Only a wait that remains can carry a mark.
+  if (reason === 'forgotten') {
+    return;
   }
 
   await tx.append({

@@ -3,10 +3,11 @@ import type { Files, StagedFile } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
 import type { Acted } from '../act/build-act-operation.ts';
 import { findHeld } from '../act/find-held.ts';
+import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
-import { toSiteDenied } from '../page/run-page-ask.ts';
+import { readDenied, toSiteDenied } from '../page/judge-page.ts';
 import { stagePicture } from '../page/stage-page.ts';
 import { openDesktop } from '../session/open-desktop.ts';
 import type { DesktopPlan } from '../session/open-desktop.ts';
@@ -75,7 +76,7 @@ export async function runScreenAsk(
     throw new Error(`the desktop answered ${ask.kind} with ${reply.kind}`);
   }
 
-  const denied = await readFrontDenied(context, reply.front);
+  const denied = await readScreenDenied(context, reply);
 
   if (denied !== null) {
     return denied;
@@ -102,26 +103,43 @@ function toExpected(front: SavedScreen['front']): Expected {
   return front.kind === 'other' ? { kind: 'other', window: front.window } : front;
 }
 
-async function readFrontDenied(
-  context: AttemptContext<ComputerScope>,
-  front: Front,
-): Promise<ActRefused | null> {
-  // a popup is no tab, and its window names the address of its page
-  const address = front.kind === 'terminal' ? undefined : front.address;
+type ScreenReply = Extract<GuestReply, { kind: 'screen' }>;
 
-  if (address === undefined || findSiteHost(address) === null) {
-    return null;
+async function readScreenDenied(
+  context: AttemptContext<ComputerScope>,
+  reply: ScreenReply,
+): Promise<ActRefused | null> {
+  const front = reply.front;
+
+  // a popup is no tab, and its window names the address of its page
+  const address = front.kind === 'terminal' ? '' : (front.address ?? '');
+
+  const reason = await readDenied(context, address);
+
+  if (reason !== null) {
+    return toSiteDenied(reason);
   }
 
-  const ruling = await context.checkDestination(address);
+  // a frame, a page behind the window in front and the title of a tab show in the picture too
+  for (const origin of reply.shown) {
+    const shown =
+      findSiteHost(origin) === findSiteHost(address) ? null : await readDenied(context, origin);
 
-  return ruling.kind === 'deny' ? toSiteDenied(ruling.reason) : null;
+    if (shown !== null) {
+      return buildRefused(
+        'site-denied',
+        `The screen shows a page or a tab of a site that a rule denies, so nothing of it was returned: ${shown}`,
+      );
+    }
+  }
+
+  return null;
 }
 
 function stageScreen(
   plan: ScreenPlan,
   context: AttemptContext<ComputerScope>,
-  reply: Extract<GuestReply, { kind: 'screen' }>,
+  reply: ScreenReply,
 ): Promise<StagedFile | null> {
   return reply.picture === null
     ? Promise.resolve(null)

@@ -109,6 +109,30 @@ test('it remembers a skip beside the answers this browser already holds', async 
   expect(ctx.device.texts.get('nixie.moments.answered-offers')).toBe('["moment-7","moment-1"]');
 });
 
+test('it says that your note is added even when the browser cannot store your answer', async () => {
+  const ctx = setupTest();
+
+  ctx.device.refuses.texts = true;
+
+  const rendered = ctx.open();
+
+  const add = await rendered.findByRole('button', { name: 'Add a note' });
+
+  await ctx.user.click(add);
+
+  const field = await rendered.findByRole('textbox');
+
+  await ctx.user.type(field, 'Still true in winter.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the note' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect([rendered.getByRole('status').textContent, alert.textContent]).toStrictEqual([
+    'Note added.',
+    'This browser could not keep your answer, so it may offer a note again.',
+  ]);
+});
+
 test('it closes the offer on a skip that the browser cannot store, and says so', async () => {
   const ctx = setupTest();
 

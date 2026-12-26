@@ -36,6 +36,15 @@ test('it gives the new topic the spelling that an item already has', () => {
   expect(plan).toMatchObject({ kind: 'planned', topic: 'Town' });
 });
 
+test('it counts an emoji as one character of the new topic', () => {
+  const plan = buildMovePlan([buildMockLabelRow({ itemID: 'a', topic: 'Places/🏠' })], {
+    from: { topic: 'Places', subject: 'owner' },
+    to: { topic: '🌧'.repeat(38), subject: 'owner' },
+  });
+
+  expect(plan).toMatchObject({ kind: 'planned', moves: [{ toTopic: `${'🌧'.repeat(38)}/🏠` }] });
+});
+
 test.each([
   [
     'no item has the topic',

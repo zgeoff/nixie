@@ -4,20 +4,18 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { buildDeskSend } from '../act/build-desk-send.ts';
 import { ACT_LIMIT_MS, PAST_LIMIT_MS } from '../constants.ts';
-import { findSiteHost } from '../page/find-site-host.ts';
 import { openDesktop } from '../session/open-desktop.ts';
 import type { DesktopPlan } from '../session/open-desktop.ts';
 import type { GuestConnection } from '../session/types.ts';
 import { readControl } from '../state/read-control.ts';
 import type { ComputerScope } from '../types.ts';
 import { askHandBack } from './ask-hand-back.ts';
-import type { ControlPlan } from './build-take-over.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
 import { writeHandBack } from './write-hand-back.ts';
-import type { HandBackRead } from './write-hand-back.ts';
+import type { HandBackPlan, HandBackRead } from './write-hand-back.ts';
 
-export interface HandBackPlan extends ControlPlan {
+export interface EndingPlan extends HandBackPlan {
   readonly desktop: DesktopPlan;
 }
 
@@ -28,7 +26,7 @@ const NOT_HERE: ControlRefusal = {
 
 const handBackInput = z.strictObject({ connectionID: z.string() });
 
-export function buildHandBack(plan: HandBackPlan) {
+export function buildHandBack(plan: EndingPlan) {
   return buildEnding(plan, {
     how: 'handed-back',
     description: 'Hands the computer back to the assistant, from the page that holds it.',
@@ -45,7 +43,7 @@ export function buildHandBack(plan: HandBackPlan) {
 
 const takeBackInput = z.strictObject({});
 
-export function buildTakeBack(plan: HandBackPlan) {
+export function buildTakeBack(plan: EndingPlan) {
   return buildEnding(plan, {
     how: 'taken-back',
     description:
@@ -89,7 +87,7 @@ const NOT_HELD: ControlRefusal = {
 
 // The desktop comes back whatever the guest says, so a computer that died is never kept.
 function buildEnding<Input>(
-  plan: HandBackPlan,
+  plan: EndingPlan,
   ending: Ending<Input>,
 ): Operation<
   ComputerScope,
@@ -169,7 +167,7 @@ function buildEnding<Input>(
 
 // Stops the page's input first, so nothing lands on the desktop after what the guest says of it.
 async function readHandBack(
-  plan: HandBackPlan,
+  plan: EndingPlan,
   intent: HandBackIntent,
   context: AttemptContext<ComputerScope>,
 ): Promise<HandBackRead> {
@@ -182,22 +180,11 @@ async function readHandBack(
 
   await watch?.releaseInput();
 
-  const read = await readFromGuest(plan, context, watch?.guest ?? null);
-
-  // The words of a page on a denied site stay out of what the assistant hears.
-  const address = read.front.kind === 'browser' ? read.front.address : '';
-
-  if (findSiteHost(address) === null) {
-    return read;
-  }
-
-  const ruling = await context.checkDestination(address);
-
-  return ruling.kind === 'deny' ? { ...read, text: '' } : read;
+  return readFromGuest(plan, context, watch?.guest ?? null);
 }
 
 async function readFromGuest(
-  plan: HandBackPlan,
+  plan: EndingPlan,
   context: AttemptContext<ComputerScope>,
   guest: Pick<GuestConnection, 'ask'> | null,
 ): Promise<HandBackRead> {

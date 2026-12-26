@@ -60,7 +60,7 @@ export async function writeTaskStopped(
         state: told,
         reason: null,
       },
-      run: null,
+      run: task.started_by === null ? (runs[0] ?? null) : null,
       wake: task.definition.report === 'wake',
     });
   }

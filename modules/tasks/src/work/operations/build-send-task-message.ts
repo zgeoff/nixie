@@ -25,7 +25,7 @@ export function buildSendTaskMessage(
 ): Operation<TasksScope, z.infer<typeof sendTaskMessageInput>, MessageSent, MessageRefusal> {
   return {
     description:
-      "Sends a message to another task or to the conversation, and returns the message's ID. Use it for what can't wait for your report, because your final answer reaches the conversation anyway. When you need an answer to go on, set asks to true and end your turn: you wake when the answer comes. The receiver reads it during its turn, or wakes for it. A task that starts fresh each time reads it at its next start, unless it works now. When you have passed many messages with none from {{ owner.name }}, the next one arrives without waking anyone.",
+      "Sends a message to another task or to the conversation, and returns the message's ID. Use it for what cannot wait for your report or must reach someone else. Your report goes to whoever started you unless it stays on your page. When you need an answer to go on, set asks to true and end your turn: you wake when the answer comes. The receiver reads it during its turn, or wakes for it. A task that starts fresh each time reads it at its next start, unless it works now. When you have passed many messages with none from {{ owner.name }}, the next one arrives without waking anyone.",
     toolName: 'tasks_message',
     input: sendTaskMessageInput,
     content: ['text'],

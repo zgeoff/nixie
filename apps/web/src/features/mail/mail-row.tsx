@@ -12,6 +12,7 @@ import type { ListedMail } from './types.ts';
 
 export interface MailRowProps {
   readonly mail: ListedMail;
+  readonly onForgotten: () => void;
 }
 
 // One mail by its people and its subject. Its text stays with the assistant, which opens it.
@@ -37,6 +38,7 @@ export function MailRow(props: MailRowProps): ReactNode {
             setForgetting(false);
           }}
           onForgotten={() => {
+            props.onForgotten();
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.list') });
           }}
           question="Forget this mail for good? nixie erases its people, its words and its files. Your mail service keeps its own copy."

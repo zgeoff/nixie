@@ -5,6 +5,11 @@ import { match } from 'ts-pattern';
 export function renderWaitBreak(reason: WaitBreak): string {
   return match(reason)
     .with(
+      'forgotten',
+      () =>
+        'something it depended on was forgotten. This trigger can no longer start the task. Set a new trigger or stop the task.',
+    )
+    .with(
       'match',
       () =>
         'what it waits for no longer fits. It goes on by itself once that fits again. To start it sooner, set it again.',

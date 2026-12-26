@@ -1,4 +1,5 @@
 import { toSettledResult } from '@zgeoff/std';
+import type { PageAsk } from '../page/read-page.ts';
 import { readPage } from '../page/read-page.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
@@ -72,12 +73,22 @@ async function stopTrip(tab: Tab, reason: unknown): Promise<TabReply> {
     await settleErrorPage(tab);
   }
 
-  return buildStop(tab.gate.takeRefusal(tab.frameID) ?? 'unreachable');
+  const refusal = tab.gate.takeRefusal(tab.frameID);
+
+  return refusal === null
+    ? buildStop('unreachable', { error: findLoadError(reason) })
+    : buildStop(refusal);
 }
 
-export interface ReadFacts {
-  readonly withPicture: boolean;
+// The browser's own name for the failure, which stands at the start of the message. The rest can hold
+// the address, with a login or a key in it, so none of it goes out.
+const LOAD_ERROR = /(?<=^(?:[\w.]+: )?)(?:net::ERR_[A-Z0-9_]+|Timeout \d+ms exceeded)/u;
 
+function findLoadError(reason: unknown): string | null {
+  return reason instanceof Error ? (LOAD_ERROR.exec(reason.message)?.[0] ?? null) : null;
+}
+
+export interface ReadFacts extends PageAsk {
   // whether the ask did something on the page before it read it
   readonly hasActed: boolean;
 
@@ -96,7 +107,7 @@ export async function readTabReply(tab: Tab, facts: ReadFacts): Promise<TabReply
     return buildStop(refusal, stopped);
   }
 
-  const page = await readPage(tab, facts.withPicture);
+  const page = await readPage(tab, facts);
 
   if (page !== null) {
     return { kind: 'page', page, isAtEnd: facts.isAtEnd ?? null };

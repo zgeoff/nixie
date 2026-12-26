@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { NotebookPage } from './notebook-page.tsx';
 import type { NotebookSearch } from './types.ts';
 
@@ -96,6 +98,107 @@ test.each([
     expect(rendered.getByText(row.expected)).toBeVisible();
   },
 );
+
+test('it shows the next notes below the first ones on "Load more"', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  const note = {
+    shortID: 'nte1',
+    version: 1,
+    editedAtMs: 1_800_000_000_000,
+    isPrivate: false,
+    isRetired: false,
+    linkedFromCount: 0,
+    tags: [],
+    isChecklist: false,
+  };
+
+  stub.updateValueByInput('notebook.list', (input) =>
+    pickField(input, 'after') === 'page-2'
+      ? { notes: [{ ...note, noteID: 'note-2', title: 'Shed plan' }], next: null }
+      : { notes: [{ ...note, noteID: 'note-1', title: 'Garden plan' }], next: 'page-2' },
+  );
+
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  await user.click(more);
+  await rendered.findByRole('link', { name: 'Shed plan' });
+
+  const list = within(rendered.getByRole('list', { name: 'Notes' }));
+
+  expect({
+    titles: list.getAllByRole('link').map((link) => link.textContent),
+    more: rendered.queryByRole('button', { name: 'Load more' }),
+  }).toStrictEqual({ titles: ['Garden plan', 'Shed plan'], more: null });
+});
+
+test('it searches for the words and tags you type, without the spaces around them', async () => {
+  const user = userEvent.setup();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{}}
+    />,
+    { nixie: setupTest().nixie },
+  );
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await user.type(words, ' beans ');
+  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), ' garden, beds ');
+  await user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  expect(searches).toStrictEqual([{ query: 'beans', tags: 'garden, beds' }]);
+});
+
+test.each<[string, NotebookSearch, string]>([
+  ['no note', {}, 'No notes to show. A note appears here once nixie writes one.'],
+  ['no note that matches', { query: 'beans' }, 'No note matches.'],
+])('it says so when there is %s', async (_case, search, sentence) => {
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={search} />, {
+    nixie: buildStubNixie({
+      'notebook.list': { notes: [], next: null },
+      'notebook.find': { notes: [], next: null, searchedBy: 'both', isMeaningPartial: false },
+    }).nixie,
+  });
+
+  const said = await rendered.findByText(sentence);
+
+  expect(said).toBeInTheDocument();
+});
+
+test('it says that the notes did not load, and loads them on a press', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const said = { alert: alert.textContent, empty: rendered.queryByText(/^No note/u) };
+
+  stub.updateValue('notebook.list', { notes: [], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await rendered.findByText(/^No notes to show/u);
+
+  expect({ ...said, after: rendered.queryByRole('alert') }).toStrictEqual({
+    alert: expect.toStartWith('The notes did not load.'),
+    empty: null,
+    after: null,
+  });
+});
 
 test('it keeps the words, the tags and the other switch when you turn on a switch', async () => {
   const user = userEvent.setup();

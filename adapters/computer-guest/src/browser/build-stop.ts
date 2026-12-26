@@ -7,8 +7,18 @@ export type TabReply = WithoutFront<GuestReply>;
 
 export interface StopFacts {
   readonly mayHaveActed?: boolean;
+
+  // what the browser called a page that never came
+  readonly error?: string | null;
 }
 
 export function buildStop(reason: StopReason, facts: StopFacts = {}): TabReply {
-  return { kind: 'stopped', reason, mayHaveActed: facts.mayHaveActed ?? false };
+  const error = facts.error ?? null;
+
+  return {
+    kind: 'stopped',
+    reason,
+    mayHaveActed: facts.mayHaveActed ?? false,
+    ...(error === null ? {} : { error }),
+  };
 }

@@ -32,7 +32,7 @@ the card:
 ```wringer
 bun verify browser goto /approvals
 bun verify browser click --role button --name 'Sign up on tide-shop.example'
-bun verify browser click --role button --name Approve
+bun verify browser click --role button --name 'Sign up'
 bun verify model received --text 'Welcome, fern'
 bun verify browser goto /vault
 ```

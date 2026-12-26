@@ -155,4 +155,18 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'add-approval-and-edited-version',
+    up: async (db) => {
+      await db.schema
+        .alterTable('memory_facts')
+        .addColumn('edited_version', 'integer', (column) => column.notNull().defaultTo(0))
+        .execute();
+
+      await db.schema
+        .alterTable('memory_facts')
+        .addColumn('is_approved', 'integer', (column) => column.notNull().defaultTo(0))
+        .execute();
+    },
+  },
 ];

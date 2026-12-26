@@ -1,6 +1,8 @@
+import type { Front } from '@heynixie/computer-wire';
 import type { WriteTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { COMPUTER_KINDS, VIEW_SUBJECT_TYPE } from '../constants.ts';
-import type { ViewPayload } from '../state/view-payload.ts';
+import type { FrontWindow, ViewPayload } from '../state/view-payload.ts';
 import type { ComputerScope } from '../types.ts';
 import type { ScreenPlan, ScreenRead } from './run-screen-ask.ts';
 import type { ScreenView } from './screen-view.ts';
@@ -12,7 +14,7 @@ export async function writeScreen(
   read: ScreenRead,
 ): Promise<ScreenView> {
   const front = read.front;
-  const payload: ViewPayload = { kind: 'screen', front };
+  const payload: ViewPayload = { kind: 'screen', front: toFrontWindow(front) };
   const view = tx.newSubject(VIEW_SUBJECT_TYPE);
 
   await tx.append({
@@ -44,4 +46,17 @@ export async function writeScreen(
     isWatched: plan.isWatched(),
     ...(read.picture === null ? {} : { picture: read.picture.staged }),
   };
+}
+
+function toFrontWindow(front: Front): FrontWindow {
+  return match(front)
+    .with({ kind: 'browser' }, (browser) => ({ ...browser, pageTop: browser.pageTop ?? null }))
+    .with({ kind: 'terminal' }, (terminal) => terminal)
+    .with({ kind: 'other' }, (other) => ({
+      kind: other.kind,
+      window: other.window,
+      title: other.title,
+      isBrowser: other.isBrowser ?? false,
+    }))
+    .exhaustive();
 }

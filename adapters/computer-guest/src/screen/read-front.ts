@@ -1,6 +1,7 @@
 import type { Front } from '@heynixie/computer-wire';
 import type { Page } from 'playwright-core';
 import type { BrowserState, Tab } from '../browser/types.ts';
+import { isWebOrigin } from '../page/read-frame-site.ts';
 import { evaluateIsolated } from './evaluate-isolated.ts';
 import { readFocusedTitle } from './read-focused-title.ts';
 import { resolveScreenTarget } from './resolve-screen-target.ts';
@@ -83,13 +84,19 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
   const binding = target.binding;
   const tab = findTab(screen, target);
 
+  // The address that was read with the title. A page of no web address may have the title of the site
+  // that opened it, and its address doesn't say which.
+  const address = binding.url ?? '';
+  const title = isWebOrigin(address) ? (binding.title ?? '') : '';
+
   if (tab !== null) {
     return {
       kind: 'browser',
       tab: tab.id,
       page: tab.documents,
-      address: tab.page.url(),
-      title: binding.title ?? '',
+      address: binding.url ?? tab.page.url(),
+      title,
+      ...(target.pageTop === null ? {} : { pageTop: target.pageTop }),
     };
   }
 
@@ -106,14 +113,17 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
     return {
       kind: 'other',
       window: binding.windowID,
-      title: binding.title ?? '',
+      title,
+      isBrowser: true,
       ...(binding.url === undefined ? {} : { address: binding.url }),
     };
   }
 
-  const title = await readFocusedTitle(screen.driver);
-
-  return { kind: 'other', window: binding.windowID, title };
+  return {
+    kind: 'other',
+    window: binding.windowID,
+    title: await readFocusedTitle(screen.driver),
+  };
 }
 
 // The tab that a browser window shows, or null for any other window.

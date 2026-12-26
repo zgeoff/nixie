@@ -138,6 +138,9 @@ async function writeEditReversal(
     provenance: facts.provenance,
     writer: toWriter(facts),
     wordsVersion,
+    editedVersion:
+      wordsVersion === found.facts.words_version ? found.facts.edited_version : wordsVersion,
+    isApproved: facts.is_approved === 1,
     maker: await readWriter(tx, parts),
   });
 

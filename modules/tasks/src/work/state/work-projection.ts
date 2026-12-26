@@ -110,7 +110,13 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .execute();
     })
     .with({ kind: TASK_KINDS.woken }, async () => {
-      await setTask(db, id, { wait_break: null });
+      // A message can wake the task but cannot bring back a forgotten trigger.
+      await db
+        .updateTable('tasks_tasks')
+        .set({ wait_break: null })
+        .where('task_id', '=', id)
+        .where('wait_break', '!=', 'forgotten')
+        .execute();
 
       await db
         .updateTable('tasks_runs')

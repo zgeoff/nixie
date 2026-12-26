@@ -42,6 +42,7 @@ export type BrowserAsk = Extract<
 export type AnswerBrowserAsk = (ask: BrowserAsk, signal: AbortSignal) => Promise<TabReply>;
 
 export interface BrowserAnswererOptions {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
   readonly state: BrowserState;
   readonly writeDownload: WriteDownload;
 }
@@ -125,7 +126,11 @@ function runTabAsk(
       goTab(tab, { address: null, withPicture: reload.withPicture }),
     )
     .with({ kind: 'read' }, (read) =>
-      readTabReply(tab, { withPicture: read.withPicture, hasActed: false }),
+      readTabReply(tab, {
+        withPicture: read.withPicture,
+        withheld: read.withheld ?? [],
+        hasActed: false,
+      }),
     )
     .with({ kind: 'picture-control' }, (picture) => pictureControl(tab, picture))
     .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll, context.runAct))

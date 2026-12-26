@@ -11,6 +11,8 @@ const foundControl = z.strictObject({
 
 // What the guest asks of nixie while it works.
 const questionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('check-download'), ask: id, origin: z.string() }),
+
   // Before any request leaves while a tab holds a secret that nixie typed. The answer is why it must
   // not go, or null.
   z.strictObject({ kind: z.literal('check-request'), url: z.string(), text: z.string() }),
@@ -37,6 +39,8 @@ export const fromGuestMessage = z.discriminatedUnion('kind', [
 
     // Whether nothing was ever on this disk. Only the first hello of a guest hears true.
     isNewDisk: z.boolean(),
+    checksDownloads: z.boolean().exactOptional(),
+    readsReceipts: z.boolean().exactOptional(),
   }),
   z.strictObject({ kind: z.literal('reply'), id, reply: guestReply }),
   z.strictObject({ kind: z.literal('question'), id, question: questionSchema }),

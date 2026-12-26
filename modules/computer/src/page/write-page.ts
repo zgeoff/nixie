@@ -45,6 +45,7 @@ export async function writePage(
     controls: page.controls,
     fields: page.fields,
     total: page.total,
+    frames: page.frames,
   };
 
   const view = tx.newSubject(VIEW_SUBJECT_TYPE);
@@ -80,6 +81,7 @@ export async function writePage(
     ...tellNewDisk(tx, write.run),
     ...(page.blocked === null ? {} : { blocked: page.blocked }),
     ...(write.read.challenge === null ? {} : { challenge: write.read.challenge }),
+    ...(write.read.leftOut === null ? {} : { leftOut: write.read.leftOut }),
     ...(write.read.isAtEnd === null ? {} : { isAtEnd: write.read.isAtEnd }),
     ...(write.showsPicture && shown !== null ? { picture: shown.staged } : {}),
     ...(write.read.saved === undefined
