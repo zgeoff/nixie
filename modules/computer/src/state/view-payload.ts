@@ -31,6 +31,8 @@ const total = z.object({
   currency: z.string().nullable(),
 });
 
+const origins = z.array(z.string());
+
 // The window in front of a view of the whole screen.
 const frontWindow = z.discriminatedUnion('kind', [
   z.object({
@@ -39,10 +41,23 @@ const frontWindow = z.discriminatedUnion('kind', [
     page: z.int(),
     address: z.string(),
     title: z.string(),
+
+    // the row where the page begins, below the tabs and the address bar, which an older view
+    // doesn't say
+    pageTop: z.number().nullable().exactOptional(),
   }),
   z.object({ kind: z.literal('terminal') }),
-  z.object({ kind: z.literal('other'), window: z.string(), title: z.string() }),
+  z.object({
+    kind: z.literal('other'),
+    window: z.string(),
+    title: z.string(),
+
+    // whether it is a browser window that shows no tab, which takes no act
+    isBrowser: z.boolean().exactOptional(),
+  }),
 ]);
+
+export type FrontWindow = z.infer<typeof frontWindow>;
 
 // What a view keeps sealed, beside the files with its words and its picture.
 export const viewPayload = z.discriminatedUnion('kind', [
@@ -53,6 +68,9 @@ export const viewPayload = z.discriminatedUnion('kind', [
     controls: z.array(control),
     fields: z.array(pageField),
     total: total.nullable(),
+
+    // the origins of the frames whose words the view holds, which an older view doesn't say
+    frames: origins.exactOptional(),
   }),
   z.object({ kind: z.literal('screen'), front: frontWindow }),
 ]);

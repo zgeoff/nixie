@@ -116,6 +116,7 @@ export function createComputer(options: ComputerOptions) {
     deliver: kit.uses.messages.deliver,
     threadID: options.threadID,
     ownerName: options.ownerName,
+    isSiteDenied: options.isSiteDenied,
     lapsesAfterMs: options.handOverLapsesAfterMs,
     handBackAfterMs: options.handBackAfterMs,
   };

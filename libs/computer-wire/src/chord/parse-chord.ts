@@ -1,4 +1,6 @@
-import type { Chord } from './types.ts';
+// A key chord such as ctrl+shift+n, as lowercase names: the modifiers in the order ctrl, alt, shift,
+// super, then the key
+export type Chord = readonly string[];
 
 const MODIFIER_ORDER = ['ctrl', 'alt', 'shift', 'super'] as const;
 
@@ -44,28 +46,13 @@ export function parseChord(text: string): Chord | null {
   return [...ordered, key];
 }
 
-const NAMED_KEYS = new Set([
-  'enter',
-  'tab',
-  'escape',
-  'space',
-  'backspace',
-  'delete',
-  'insert',
-  'up',
-  'down',
-  'left',
-  'right',
-  'home',
-  'end',
-  'pageup',
-  'pagedown',
-]);
+const NAMED_KEY =
+  /^(?:enter|tab|escape|space|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown)$/u;
 
 const PLAIN_KEY = /^(?:[a-z0-9]|f(?:[1-9]|1\d|2[0-4]))$/u;
 
 function isKey(name: string): boolean {
-  return NAMED_KEYS.has(name) || PLAIN_KEY.test(name);
+  return NAMED_KEY.test(name) || PLAIN_KEY.test(name);
 }
 
 function isModifier(name: string): name is (typeof MODIFIER_ORDER)[number] {

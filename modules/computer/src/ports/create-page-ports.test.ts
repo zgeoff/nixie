@@ -197,26 +197,35 @@ test('it types into no page of another guest', async () => {
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open']);
 });
 
-test('it says where a tab landed with no part of an address that can hold a secret', async () => {
-  const ctx = await setupTest();
+test.each([true, false])(
+  'it strips address secrets and asks for a receipt only from a guest that reads it, earlier guest %s',
+  async (earlier) => {
+    const ctx = await setupTest();
 
-  ctx.desktop.reply = () => ({
-    kind: 'landing',
-    origin: 'https://tide.example',
-    address: 'https://tide.example/welcome?password=a#b',
-    hasMoved: true,
-    hasPasswordField: false,
-    hasCardField: false,
-    bankCheck: 'none',
-  });
+    ctx.desktop.isEarlierGuest = earlier;
 
-  const landing = await ctx.computer.readLanding(ctx.view, {
-    paymentOrigins: [],
-    signal: new AbortController().signal,
-  });
+    ctx.desktop.reply = () => ({
+      kind: 'landing',
+      origin: 'https://tide.example',
+      address: 'https://tide.example/welcome?password=a#b',
+      hasMoved: true,
+      hasPasswordField: false,
+      hasCardField: false,
+      bankCheck: 'none',
+    });
 
-  expect(landing).toMatchObject({ address: 'https://tide.example/welcome', hasMoved: true });
-});
+    const landing = await ctx.computer.readLanding(ctx.view, {
+      paymentOrigins: [],
+      receiptOrigin: ctx.view.origin,
+      signal: new AbortController().signal,
+    });
+
+    const ask = ctx.desktop.asked.at(-1);
+
+    expect(ask?.kind === 'read-landing' && 'receiptOrigin' in ask).toBe(!earlier);
+    expect(landing).toMatchObject({ address: 'https://tide.example/welcome', hasMoved: true });
+  },
+);
 
 test('it gives a page as one file', async () => {
   const ctx = await setupTest();

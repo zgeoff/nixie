@@ -16,6 +16,7 @@ import type {
 import { formatUsage } from '../../usage/format-usage.ts';
 import { readUsage } from '../../usage/read-usage.ts';
 import type { MemoryParts } from '../types.ts';
+import { readStateChanges } from './read-state-changes.ts';
 
 export interface RecallShape {
   readonly action: ActionOrigin;
@@ -141,13 +142,19 @@ async function readRecalledItem(
     isPinned: item.flags.includes(PINNED_FLAG),
     untilMs: body.untilMs,
     createdAtMs: found.createdAtMs,
-    editedAtMs: item.atMs,
+    editedAtMs: found.editedAtMs,
     ...toShownWriter(found.facts),
+    isApproved: found.facts.is_approved === 1,
     usage: formatUsage(extras.usage, tx.nowMs),
     sources: await readSources(body.sources),
     ...(body.quote === undefined ? {} : { quote: body.quote }),
     ...(extras.search === null ? {} : { search: extras.search }),
-    ...(shape.includeHistory ? { history: await readHistory(tx, parts, found, readSources) } : {}),
+    ...(shape.includeHistory
+      ? {
+          history: await readHistory(tx, parts, found, readSources),
+          stateChanges: await readStateChanges(tx, item.item.id),
+        }
+      : {}),
   };
 }
 

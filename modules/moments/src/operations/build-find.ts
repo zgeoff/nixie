@@ -78,7 +78,10 @@ const findOutput = z.strictObject({
   lastForgetSeq: z.int().exactOptional(),
 });
 
-export function buildFind(parts: MomentParts) {
+export function buildFind(
+  parts: MomentParts,
+  rankTexts: (ids: readonly string[], query: string) => readonly string[],
+) {
   return parts.kit.operation({
     description:
       'Finds kept moments, and returns each with its ID, title, state, version and when it was kept. Use it to find the conversation where a rule was set or a case was decided, then read it with moments_read. A search looks through titles, notes and reflections. While isMeaningReady is false it went by words alone, so try other words before you take a moment as missing.',
@@ -120,22 +123,53 @@ export function buildFind(parts: MomentParts) {
         });
       }
 
-      const rows = await selectStretches(tx, input).execute();
+      const rows = await selectStretches(tx, input).orderBy('stretch.kept_seq', 'desc').execute();
 
       const byID = new Map(rows.map((row) => [row.moment_id, row]));
 
+      // Keep five extra candidates on each side so a match in both can rise onto the page.
+      const candidates = limit + 5;
+
       const found = parts.search.readHits({
-        text: input.query?.trim() ?? '',
+        // Only ask the index for meaning. Its word tokenizer loses literal parts of words.
+        text: '',
         query: vector,
-        limit,
+        limit: candidates,
         minSimilarity: MIN_SIMILARITY,
         isVisible: (subject) => byID.has(subject.id),
       });
 
-      const hits = found.hits.flatMap((hit) => byID.get(hit.subject.id) ?? []);
+      const matches = rankTexts([...byID.keys()], input.query ?? '').slice(0, candidates);
+
+      const scores = new Map<string, number>();
+
+      // Fuse the two ranks with the same offset as search. Counts and similarities differ in scale.
+      for (const ranking of [matches, found.hits.map((hit) => hit.subject.id)]) {
+        for (const [rank, id] of ranking.entries()) {
+          scores.set(id, (scores.get(id) ?? 0) + 1 / (61 + rank));
+        }
+      }
+
+      const hits = [...scores]
+        .toSorted((left, right) => right[1] - left[1])
+        .flatMap(([id]) => byID.get(id) ?? []);
+
+      // A body can become unreadable after indexing. Leave it in the unfiltered list only.
+      const moments: z.infer<typeof foundMoment>[] = [];
+      let offset = 0;
+
+      while (offset < hits.length && moments.length < limit) {
+        const batch = hits.slice(offset, offset + limit - moments.length);
+
+        const opened = await readFound(tx, parts, batch);
+
+        moments.push(...opened.filter((moment) => moment.title !== null));
+
+        offset += batch.length;
+      }
 
       return done({
-        moments: await readFound(tx, parts, hits),
+        moments,
         next: null,
         isMeaningReady: found.mode === 'hybrid' && found.fallback === undefined,
         ...forgets,

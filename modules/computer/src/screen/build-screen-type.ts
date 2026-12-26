@@ -1,7 +1,10 @@
+import { isAddressBarChord, parseChord } from '@heynixie/computer-wire';
 import { invalid } from '@heynixie/kernel';
 import { z } from 'zod';
 import { refuseAct } from '../act/refuse-act.ts';
+import { refuseStop } from '../act/refuse-stop.ts';
 import { MAX_TYPED_CHARACTERS } from '../constants.ts';
+import type { FrontWindow } from '../state/view-payload.ts';
 import type { ComputerOptions } from '../types.ts';
 import { buildScreenAct, describeScreen, nameTarget } from './build-screen-act.ts';
 import type { ScreenPlan } from './run-screen-ask.ts';
@@ -31,9 +34,13 @@ export function buildScreenType(plan: ScreenPlan & Pick<ComputerOptions, 'scanTe
     pins: { viewID: 'any', text: 'any', keys: 'any' },
     content: ['text'],
     isLook: false,
-    check: (input) => {
+    check: (input, front) => {
       if ((input.text === undefined) === (input.keys === undefined)) {
         return invalid([], 'pass text or keys, and not both');
+      }
+
+      if (input.keys !== undefined) {
+        return checkKeys(input.keys, front);
       }
 
       return plan.scanText(input.text ?? '', { shapes: true }) === null
@@ -63,4 +70,16 @@ export function buildScreenType(plan: ScreenPlan & Pick<ComputerOptions, 'scanTe
       expect,
     }),
   });
+}
+
+function checkKeys(keys: string, front: FrontWindow) {
+  const chord = parseChord(keys);
+
+  if (chord === null) {
+    return refuseStop('unknown-keys');
+  }
+
+  return front.kind === 'browser' && isAddressBarChord(chord)
+    ? refuseStop('address-bar')
+    : undefined;
 }

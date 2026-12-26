@@ -846,7 +846,7 @@ test('it forgets every fact of a running nixie, and says that it can read none w
   expect({ codes, lines: ctx.lines.slice(1) }).toStrictEqual({
     codes: [0, 1],
     lines: [
-      "nixie forgot 0 facts. Backups you've already made keep them until you delete them.",
+      "nixie forgot 0 facts. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.",
       expect.stringMatching(/^refused \S+: .*mem_none/u),
     ],
   });

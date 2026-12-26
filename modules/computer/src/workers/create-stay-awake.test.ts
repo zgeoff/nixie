@@ -329,6 +329,11 @@ test.each([
     { front: 'browser tab t1' },
   ],
   [
+    'leaves out the words of a blank page',
+    { kind: 'browser', tab: 't1', page: 2, address: 'about:blank', title: '' },
+    { front: 'browser tab t1' },
+  ],
+  [
     'gives the words of the terminal',
     { kind: 'terminal' },
     { front: 'the terminal', text: expect.stringContaining('what the window says') },

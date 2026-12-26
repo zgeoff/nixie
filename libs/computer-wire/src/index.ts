@@ -9,6 +9,8 @@ export {
   SCREEN_WIDTH,
 } from './constants.ts';
 
+export { isAddressBarChord } from './chord/is-address-bar-chord.ts';
+export { parseChord, type Chord } from './chord/parse-chord.ts';
 export { encodeMessage } from './frame/encode-message.ts';
 export { encodeScreenBytes } from './frame/encode-screen-bytes.ts';
 export { fieldRole, type FieldRole } from './page/field-role.ts';

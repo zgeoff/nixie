@@ -109,6 +109,21 @@ test('it follows a plain link without asking, and asks before it presses a butto
   expect([pressed.kind, followed.kind]).toStrictEqual(['asked', 'done']);
 });
 
+test('it sends no download to a guest that writes before checking the site', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  ctx.desktop.isEarlierGuest = true;
+
+  const result = await ctx.assistant.act('computer.browser-download', {
+    viewID: view.viewID,
+    control: 'E7',
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'failed' } });
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).not.toContain('download');
+});
+
 test('it downloads from a button and from a link without asking', async () => {
   const ctx = await setupTest({ policy: askToChange });
   const view = await ctx.open();

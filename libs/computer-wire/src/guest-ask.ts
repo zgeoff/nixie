@@ -23,7 +23,14 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('open'), url: z.string(), withPicture }),
   z.strictObject({ kind: z.literal('navigate'), tab, url: z.string(), withPicture }),
   z.strictObject({ kind: z.literal('reload'), tab, withPicture }),
-  z.strictObject({ kind: z.literal('read'), tab, withPicture }),
+  z.strictObject({
+    kind: z.literal('read'),
+    tab,
+    withPicture,
+
+    // The origins whose frames the page is read without, each with the frames inside it.
+    withheld: names.optional(),
+  }),
 
   // A picture of one control of the page, cut to what the window shows of it.
   z.strictObject({ kind: z.literal('picture-control'), ...onControl }),
@@ -79,6 +86,9 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('read-file'), path: z.string(), maxBytes: z.number().int() }),
   z.strictObject({ kind: z.literal('write-file'), path: z.string(), text: z.string() }),
 
+  // Removes a file that a download just saved, at the path that its reply gave.
+  z.strictObject({ kind: z.literal('discard-download'), path: z.string() }),
+
   // From here until the hand-back, the guest notes the sites that the browser shows.
   z.strictObject({
     kind: z.literal('take-over'),
@@ -111,6 +121,7 @@ export const guestAsk = z.discriminatedUnion('kind', [
     // The frames where the card was typed. A frame of any other origin over the page is the bank's
     // check.
     paymentOrigins: names,
+    receiptOrigin: z.string().exactOptional(),
     timeLimitMs: z.number().int(),
   }),
 

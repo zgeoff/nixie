@@ -144,7 +144,7 @@ test('it forgets everything only on a second press, which says how many items go
   await user.click(ask);
 
   await rendered.findByText(
-    'Forget everything in memory? 14 items will go, with every version. Only a backup can bring them back.',
+    'Forget everything in memory? 14 items will go, with every version. Only a backup can bring them back. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.',
   );
 
   const before = stub.calls.filter((call) => call.operation === 'memory.forget').length;
@@ -238,6 +238,7 @@ test("it shows each module's line after you forget the items you ticked", async 
   );
 
   const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const question = rendered.getByText(/^Forget 1 item for good\?/u).textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
@@ -245,6 +246,27 @@ test("it shows each module's line after you forget the items you ticked", async 
 
   expect(early).toBeNull();
   expect(shown).toBeInTheDocument();
+
+  expect(question).toBe(
+    "Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Backups you've already made keep it until you delete them. The model provider keeps anything nixie already sent it.",
+  );
+});
+
+test('it says of an empty list of unused items only what holds for a store of any age', async () => {
+  const stub = buildStubNixie({
+    'memory.list-unused': { items: [], total: 0, sinceMs: null, after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'unused' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const empty = await rendered.findByText(
+    'No unpinned item in use has gone more than 60 days without coming up.',
+  );
+
+  expect(empty).toBeInTheDocument();
 });
 
 test('it asks whose the items are before it moves items of more than one kind', async () => {

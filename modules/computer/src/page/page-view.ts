@@ -26,6 +26,9 @@ export const pageView = z.object({
   // what to do about a check for a person on the page
   challenge: z.string().optional(),
 
+  // why the words of a frame and the picture are missing
+  leftOut: z.string().optional(),
+
   // for a scroll, whether it reached the end
   isAtEnd: z.boolean().optional(),
   picture: field.file({ types: ['image/jpeg', 'image/png'], isShown: true }).optional(),

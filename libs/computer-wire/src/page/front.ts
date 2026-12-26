@@ -19,6 +19,9 @@ export const front = z.discriminatedUnion('kind', [
     page: z.number().int(),
     address: z.string(),
     title: z.string(),
+
+    // The row of the screen where the page begins. The tabs and the address bar are above it.
+    pageTop: z.number().optional(),
   }),
   z.strictObject({ kind: z.literal('terminal') }),
 
@@ -31,6 +34,9 @@ export const front = z.discriminatedUnion('kind', [
 
     // The page of a browser window that shows no tab, such as a popup.
     address: z.string().optional(),
+
+    // Whether it is such a browser window, whose page the guest may not know. It takes no act.
+    isBrowser: z.literal(true).optional(),
   }),
 ]);
 

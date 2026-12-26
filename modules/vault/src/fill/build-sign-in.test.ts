@@ -59,6 +59,33 @@ test('it types only the username on a page that asks for it first, and answers n
   });
 });
 
+test.each(['https://reef.example/welcome', 'blob:https://reef.example/order'])(
+  'it names no address and no words of a denied site at %s',
+  async (address) => {
+    const ctx = await setupTest();
+    const entryID = await ctx.addPassword();
+
+    ctx.deniedHosts.add('reef.example');
+
+    ctx.pages.show({
+      viewID: 'vue_1',
+      fields: [buildPageField({ control: 'E2', role: 'password' })],
+      text: 'coral',
+      landing: { address },
+    });
+
+    const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+    expect(result).toMatchObject({
+      kind: 'done',
+      value: {
+        status: 'signed-in',
+        page: { address: 'a site that a rule denies', text: '' },
+      },
+    });
+  },
+);
+
 test('it asks for another look after submitting only a username on a page that stayed', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();

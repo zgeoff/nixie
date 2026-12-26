@@ -325,5 +325,8 @@ test("it leaves out of a new task's tools a code tool you named with no code run
   invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
   // Every task with memory reads it.
-  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now', 'memory_recall'] });
+  expect(created.value).toMatchObject({
+    kind: 'created',
+    tools: ['time_now', 'memory_recall', 'memory_list_unused'],
+  });
 });

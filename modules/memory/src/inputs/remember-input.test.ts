@@ -13,6 +13,24 @@ test('it trims the text, the gist and the topic, and keeps the case of the topic
   ).toMatchObject({ text: 'Likes rain', gist: 'weather', topic: 'Home/Garden' });
 });
 
+test('it counts an emoji as one character of the gist and the topic', () => {
+  const parsed = rememberInput.safeParse({
+    text: 'Likes rain',
+    subject: 'owner',
+    gist: '🌧'.repeat(80),
+    topic: '🏠'.repeat(40),
+    sourceIDs: [{ type: 'letters.letter', id: 'a' }],
+  });
+
+  expect(parsed.success).toBe(true);
+});
+
+test('it says how to work out an end time such as until Friday', () => {
+  expect(rememberInput.shape.until.description).toContain(
+    'a named day, such as until Friday, at the end of the next such day',
+  );
+});
+
 test.each([
   { name: 'an end time that is not a whole number', input: { until: 1.5 } },
   { name: 'empty text', input: { text: '   ' } },

@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
-import { denyHost } from '../test-utils/deny-host.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
 import { USER, startComputerHost } from '../test-utils/start-computer-host.ts';
 
@@ -46,23 +45,45 @@ test('it tells the assistant which sites and tabs are open, and what is in front
   });
 });
 
-test('it leaves out the words of a page on a denied site', async () => {
-  const ctx = await setupTest({ policy: denyHost('reef.example') });
+test.each(['a hand-back', 'a take-back'])(
+  'it names no words of a denied site after %s',
+  async (how) => {
+    const ctx = await setupTest({
+      computer: {
+        isSiteDenied: (_wired, site) =>
+          Promise.resolve(site.host === 'reef.example' && site.threadID === 'conversation'),
+      },
+    });
 
-  ctx.desktop.front = {
-    kind: 'browser',
-    tab: 't1',
-    page: 2,
-    address: 'https://REEF.example/',
-    title: 'Reef',
-  };
+    ctx.desktop.front = {
+      kind: 'browser',
+      tab: 't1',
+      page: 2,
+      address: 'https://REEF.example/',
+      title: 'Reef',
+    };
 
-  await ctx.user.act('computer.hand-back', { connectionID: ctx.page.connectionID });
+    const end = {
+      'a hand-back': () =>
+        ctx.user.act('computer.hand-back', { connectionID: ctx.page.connectionID }),
+      'a take-back': () => ctx.assistant.act('computer.take-back', {}),
+    }[how];
 
-  const heard = await ctx.readHeard();
+    await end?.();
 
-  expect(JSON.stringify(heard.at(-1))).not.toContain('what the window says');
-});
+    const heard = await ctx.readHeard();
+
+    expect(heard.at(-1)?.value).toStrictEqual({
+      ownerName: 'Marlow',
+      how: expect.any(String),
+      seconds: 0,
+      hasRestarted: false,
+      sites: 'tide.example, then a site that a rule denies',
+      tabs: 't1 tide.example',
+      front: 'browser tab t1',
+    });
+  },
+);
 
 test('it comes back although the computer no longer answers', async () => {
   const ctx = await setupTest();

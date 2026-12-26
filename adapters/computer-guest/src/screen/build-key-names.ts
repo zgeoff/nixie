@@ -1,4 +1,4 @@
-import type { Chord } from './types.ts';
+import type { Chord } from '@heynixie/computer-wire';
 
 export type Keyboard = 'x' | 'browser';
 

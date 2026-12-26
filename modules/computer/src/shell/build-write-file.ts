@@ -7,7 +7,7 @@ import { writeOpened } from '../state/write-opened.ts';
 import { DISK_NOTE, shellInput } from './shell-input.ts';
 
 const DESCRIPTION =
-  'Writes a text file on your computer, and makes any missing folder. Use it to put a script, a note or data there for a command. It replaces a file at the same path and keeps no copy. A command that still waits for an approval is refused after it, so ask for that again.';
+  'Writes a text file on your computer, and returns its size in bytes. It makes any missing folder. Use it to put a script, a note or data there for a command. It replaces a file at the same path and keeps no copy. A command that still waits for an approval is refused after it, so ask for that again.';
 
 export function buildWriteFile(plan: ActPlan) {
   return buildActOperation({
@@ -16,7 +16,11 @@ export function buildWriteFile(plan: ActPlan) {
       path: shellInput.path,
       text: z.string().max(5_000_000).describe('The whole text of the file, or "" to empty it.'),
     }),
-    output: z.object({ path: z.string(), isNewDisk: z.literal(true).optional() }),
+    output: z.object({
+      path: z.string(),
+      bytes: z.int(),
+      isNewDisk: z.literal(true).optional(),
+    }),
     effects: ['computer.write-file'],
     pins: { text: 'any' },
     content: ['text'],
@@ -45,7 +49,11 @@ export function buildWriteFile(plan: ActPlan) {
     write: async (tx, written) => {
       await writeOpened(tx, { ...written.by, isNewDisk: written.value.isNewDisk });
 
-      return { path: written.input.path, ...tellNewDisk(tx, plan.desktop.run) };
+      return {
+        path: written.input.path,
+        bytes: new TextEncoder().encode(written.input.text).length,
+        ...tellNewDisk(tx, plan.desktop.run),
+      };
     },
   });
 }

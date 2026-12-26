@@ -3736,6 +3736,7 @@ declare module '@heynixie/contract' {
           readonly writtenBy: 'owner' | 'assistant';
           readonly threadID: string | null;
           readonly model: string | null;
+          readonly isApproved: boolean;
           readonly usage: string;
           readonly sources: readonly {
             // field: subject
@@ -3753,10 +3754,15 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               };
+              readonly title: string | null;
               readonly item: number | null;
               readonly type: string;
             }[];
             readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+          readonly linkCounts?: {
             readonly disputes: number;
             readonly supersedes: number;
           };
@@ -3812,6 +3818,14 @@ declare module '@heynixie/contract' {
                 readonly isRemoved: true;
               }
           )[];
+          readonly stateChanges?: readonly {
+            readonly kind: 'retired' | 'restored' | 'lapsed';
+            readonly version: number;
+
+            // field: time
+            readonly atMs: number;
+            readonly actorID: string;
+          }[];
           readonly historyLeftOut?: number;
         }[];
         readonly unpinned: readonly {
@@ -3895,6 +3909,7 @@ declare module '@heynixie/contract' {
           readonly writtenBy: 'owner' | 'assistant';
           readonly threadID: string | null;
           readonly model: string | null;
+          readonly isApproved: boolean;
           readonly usage: string;
           readonly sources: readonly {
             // field: subject
@@ -3912,10 +3927,15 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               };
+              readonly title: string | null;
               readonly item: number | null;
               readonly type: string;
             }[];
             readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+          readonly linkCounts?: {
             readonly disputes: number;
             readonly supersedes: number;
           };
@@ -3971,6 +3991,14 @@ declare module '@heynixie/contract' {
                 readonly isRemoved: true;
               }
           )[];
+          readonly stateChanges?: readonly {
+            readonly kind: 'retired' | 'restored' | 'lapsed';
+            readonly version: number;
+
+            // field: time
+            readonly atMs: number;
+            readonly actorID: string;
+          }[];
           readonly historyLeftOut?: number;
         }[];
         readonly related: readonly {
@@ -4003,6 +4031,7 @@ declare module '@heynixie/contract' {
           readonly writtenBy: 'owner' | 'assistant';
           readonly threadID: string | null;
           readonly model: string | null;
+          readonly isApproved: boolean;
           readonly usage: string;
           readonly sources: readonly {
             // field: subject
@@ -4020,10 +4049,15 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               };
+              readonly title: string | null;
               readonly item: number | null;
               readonly type: string;
             }[];
             readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
+          readonly linkCounts?: {
             readonly disputes: number;
             readonly supersedes: number;
           };
@@ -4079,6 +4113,14 @@ declare module '@heynixie/contract' {
                 readonly isRemoved: true;
               }
           )[];
+          readonly stateChanges?: readonly {
+            readonly kind: 'retired' | 'restored' | 'lapsed';
+            readonly version: number;
+
+            // field: time
+            readonly atMs: number;
+            readonly actorID: string;
+          }[];
           readonly historyLeftOut?: number;
         }[];
         readonly searchMode: 'keyword' | 'hybrid';
@@ -4225,6 +4267,7 @@ declare module '@heynixie/contract' {
                 readonly writtenBy: 'owner' | 'assistant';
                 readonly threadID: string | null;
                 readonly model: string | null;
+                readonly isApproved: boolean;
                 readonly usage: string;
                 readonly sources: readonly {
                   // field: subject
@@ -4242,10 +4285,15 @@ declare module '@heynixie/contract' {
                       readonly type: string;
                       readonly id: string;
                     };
+                    readonly title: string | null;
                     readonly item: number | null;
                     readonly type: string;
                   }[];
                   readonly total: number;
+                  readonly disputes: number;
+                  readonly supersedes: number;
+                };
+                readonly linkCounts?: {
                   readonly disputes: number;
                   readonly supersedes: number;
                 };
@@ -4301,6 +4349,14 @@ declare module '@heynixie/contract' {
                       readonly isRemoved: true;
                     }
                 )[];
+                readonly stateChanges?: readonly {
+                  readonly kind: 'retired' | 'restored' | 'lapsed';
+                  readonly version: number;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly actorID: string;
+                }[];
                 readonly historyLeftOut?: number;
               };
             }
@@ -4366,7 +4422,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. sinceMs says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.
+    // Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. since says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.
     // effects: memory.list-unused
     readonly 'memory.list-unused': {
       readonly input: {
@@ -4615,6 +4671,7 @@ declare module '@heynixie/contract' {
               readonly writtenBy: 'owner' | 'assistant';
               readonly threadID: string | null;
               readonly model: string | null;
+              readonly isApproved: boolean;
               readonly usage: string;
               readonly sources: readonly {
                 // field: subject
@@ -4632,10 +4689,15 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   };
+                  readonly title: string | null;
                   readonly item: number | null;
                   readonly type: string;
                 }[];
                 readonly total: number;
+                readonly disputes: number;
+                readonly supersedes: number;
+              };
+              readonly linkCounts?: {
                 readonly disputes: number;
                 readonly supersedes: number;
               };
@@ -4691,6 +4753,14 @@ declare module '@heynixie/contract' {
                     readonly isRemoved: true;
                   }
               )[];
+              readonly stateChanges?: readonly {
+                readonly kind: 'retired' | 'restored' | 'lapsed';
+                readonly version: number;
+
+                // field: time
+                readonly atMs: number;
+                readonly actorID: string;
+              }[];
               readonly historyLeftOut?: number;
             }[];
             readonly missing: readonly string[];
