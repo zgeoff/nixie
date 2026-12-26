@@ -2,6 +2,7 @@ import type { GuestAsk, GuestReply } from '@heynixie/computer-wire';
 import type { FoundPage } from '@heynixie/secrets';
 
 export interface AskOptions {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
   readonly signal: AbortSignal;
 
   // Gives the values to type once the guest found the page, or null to type nothing.

@@ -5,7 +5,7 @@ import { toOrigin } from './to-origin.ts';
 
 export interface FrameWatch {
   // The origin of every frame that the page has held since, nested ones too, each once.
-  readonly end: () => Promise<string[]>;
+  readonly end: (onlyTab?: boolean) => Promise<string[]>;
 }
 
 export interface FrameWatchOptions {
@@ -17,15 +17,23 @@ export interface FrameWatchOptions {
 // Notes the site of each frame that a page holds, from now until the end, so that one which leaves
 // meanwhile is told of too.
 export function watchFrameOrigins(page: Page, options: FrameWatchOptions): FrameWatch {
-  const seen = new Set<string>();
+  const seen = new Map<Frame, Set<string | Promise<string | null>>>();
 
-  const isCounted = (frame: Frame): boolean =>
-    options.countsPage || frame.parentFrame() !== null || !/^https?:/iu.test(frame.url());
+  const main = page.mainFrame();
 
   const note = (frame: Frame): void => {
-    if (isCounted(frame)) {
-      seen.add(toOrigin(frame.url()));
+    if (!options.countsPage && frame === main && /^https?:/iu.test(frame.url())) {
+      return;
     }
+
+    const sites = seen.get(frame) ?? new Set<string | Promise<string | null>>();
+    const origin = toOrigin(frame.url());
+
+    // Start resolving an inherited site while its frame is still attached.
+    const site = isWebOrigin(origin) ? origin : readWithin(readFrameSite(frame));
+
+    sites.add(site);
+    seen.set(frame, sites);
   };
 
   for (const frame of page.frames()) {
@@ -35,20 +43,26 @@ export function watchFrameOrigins(page: Page, options: FrameWatchOptions): Frame
   page.on('framenavigated', note);
 
   return {
-    end: async () => {
+    end: async (onlyTab = false) => {
       page.off('framenavigated', note);
 
-      // a frame with no web address of its own has the site that wrote it
-      const sites = await Promise.all(
-        page
-          .frames()
-          .filter((frame) => isCounted(frame))
-          .map((frame) => readWithin(readFrameSite(frame))),
-      );
+      for (const frame of page.frames()) {
+        note(frame);
+      }
 
-      return [...seen, ...sites]
-        .filter((origin) => origin !== null)
-        .filter((origin, index, all) => isWebOrigin(origin) && all.indexOf(origin) === index);
+      const pending: (string | Promise<string | null>)[] = [];
+
+      for (const [frame, origins] of seen) {
+        if (!onlyTab || frame === main) {
+          pending.push(...origins);
+        }
+      }
+
+      const sites = await Promise.all(pending);
+
+      return [
+        ...new Set(sites.filter((site) => site !== null).filter((site) => isWebOrigin(site))),
+      ];
     },
   };
 }

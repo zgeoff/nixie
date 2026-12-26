@@ -30,6 +30,29 @@ async function setupTest() {
   };
 }
 
+test('it remembers the site of a data frame removed during a read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/framed');
+
+  const page = ctx.findPage('t1');
+
+  await waitFor(() => {
+    expect(page.frames()[1]?.url()).toStartWith('data:');
+  });
+
+  const watch = watchFrameOrigins(page, { countsPage: false });
+  const detached = page.waitForEvent('framedetached');
+
+  await page.evaluate("document.querySelector('iframe').remove()");
+
+  await detached;
+
+  const origins = await watch.end();
+
+  expect(origins).toContain(ctx.reef);
+});
+
 test('it names the site that wrote a blank page of its own', async () => {
   const ctx = await setupTest();
 

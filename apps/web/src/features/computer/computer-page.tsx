@@ -100,6 +100,8 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
 
         // Neither the copied text nor the notice outlives the hold.
         if (next.holder !== 'here') {
+          newestCopy.current += 1;
+
           setUncopied(null);
           setPasteNotice(null);
         }

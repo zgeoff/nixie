@@ -24,6 +24,19 @@ async function setupTest() {
   return { ...browser, page };
 }
 
+test('it remembers each site behind the title of a background tab, without its child frames', async () => {
+  const ctx = await setupTest();
+
+  const watch = watchFrameOrigins(ctx.page, { countsPage: true });
+  const next = `https://kelp.example:${String(ctx.site.port)}`;
+
+  await ctx.page.goto(`${next}/inner`);
+
+  const sites = await watch.end(true);
+
+  expect(sites).toStrictEqual([ctx.shop, next]);
+});
+
 test('it names the site of a frame that left before the end', async () => {
   const ctx = await setupTest();
 

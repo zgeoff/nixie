@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ignoreRejection } from '@zgeoff/std';
 import { startTestDesk } from '../test-utils/start-test-desk.ts';
@@ -26,6 +26,26 @@ function setupTest(firstTab = 1) {
     firstTab,
   );
 }
+
+test('it reads the settled receipt even when the check ended before the first probe', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/receipt');
+
+  const reply = await ctx.ask({
+    kind: 'read-landing',
+    tab: 't1',
+    page: page.page,
+    paymentOrigins: [],
+    receiptOrigin: ctx.shop,
+    timeLimitMs: 1000,
+  });
+
+  expect(reply).toMatchObject({
+    kind: 'landing',
+    bankCheck: 'none',
+    text: expect.stringContaining('Paid in full'),
+  });
+});
 
 test('it takes the picture of the desktop and names the window in front', async () => {
   const ctx = await setupTest();
@@ -162,14 +182,25 @@ test('it saves a download among the files, in the place of an earlier one of its
 
   const first = await ctx.ask(download);
   const second = await ctx.ask(download);
+
+  await writeFile(join(ctx.files, 'downloads/list.txt'), 'keep this list');
+
+  const denied = await ctx.desk.answer(download, {
+    signal: new AbortController().signal,
+    openFill: () => Promise.resolve(null),
+    checkDownload: () => Promise.resolve(false),
+  });
+
   const saved = await readFile(join(ctx.files, 'downloads/list.txt'), 'utf8');
+
+  expect(denied.kind).toBe('stopped');
 
   expect([first, second]).toMatchObject([
     { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
     { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
   ]);
 
-  expect(saved).toBe('sow: north bed');
+  expect(saved).toBe('keep this list');
 });
 
 test('it answers gone for a tab when no browser runs, and starts none', async () => {

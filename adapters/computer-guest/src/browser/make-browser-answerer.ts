@@ -42,6 +42,7 @@ export type BrowserAsk = Extract<
 export type AnswerBrowserAsk = (ask: BrowserAsk, signal: AbortSignal) => Promise<TabReply>;
 
 export interface BrowserAnswererOptions {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
   readonly state: BrowserState;
   readonly writeDownload: WriteDownload;
 }

@@ -90,21 +90,24 @@ test('it is unconfirmed when the bank’s check was still open, and says to look
   });
 });
 
-test('it returns the shop receipt after the bank check passes', async () => {
-  const ctx = await setupTest();
+test.each(['passed', 'none'] as const)(
+  'it returns the shop receipt when the bank check ends with %s',
+  async (bankCheck) => {
+    const ctx = await setupTest();
 
-  ctx.checkouts.show({
-    viewID: 'vue_1',
-    text: 'Waiting for your bank',
-    landing: { bankCheck: 'passed', text: 'Order 42 confirmed' },
-  });
+    ctx.checkouts.show({
+      viewID: 'vue_1',
+      text: 'Waiting for your bank',
+      landing: { bankCheck, text: 'Order 42 confirmed' },
+    });
 
-  const result = await ctx.pay();
+    const result = await ctx.pay();
 
-  expect(result).toMatchObject({
-    value: { status: 'paid', page: { text: 'Order 42 confirmed' } },
-  });
-});
+    expect(result).toMatchObject({
+      value: { status: 'paid', page: { text: 'Order 42 confirmed' } },
+    });
+  },
+);
 
 test('it is paid, and leaves out the page of the bank’s check, once the check has passed', async () => {
   const ctx = await setupTest();

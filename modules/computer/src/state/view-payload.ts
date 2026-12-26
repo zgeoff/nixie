@@ -44,7 +44,7 @@ const frontWindow = z.discriminatedUnion('kind', [
 
     // the row where the page begins, below the tabs and the address bar, which an older view
     // doesn't say
-    pageTop: z.number().nullable().default(null),
+    pageTop: z.number().nullable().exactOptional(),
   }),
   z.object({ kind: z.literal('terminal') }),
   z.object({
@@ -53,7 +53,7 @@ const frontWindow = z.discriminatedUnion('kind', [
     title: z.string(),
 
     // whether it is a browser window that shows no tab, which takes no act
-    isBrowser: z.boolean().default(false),
+    isBrowser: z.boolean().exactOptional(),
   }),
 ]);
 
@@ -70,7 +70,7 @@ export const viewPayload = z.discriminatedUnion('kind', [
     total: total.nullable(),
 
     // the origins of the frames whose words the view holds, which an older view doesn't say
-    frames: origins.default([]),
+    frames: origins.exactOptional(),
   }),
   z.object({ kind: z.literal('screen'), front: frontWindow }),
 ]);

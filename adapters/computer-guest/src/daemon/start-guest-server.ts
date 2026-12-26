@@ -350,6 +350,15 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
     try {
       const reply = await turn.desk.answer(asked.ask, {
         signal: turn.signal,
+        checkDownload: async (origin) => {
+          const answer = await connection.questions.ask({
+            kind: 'check-download',
+            ask: asked.id,
+            origin,
+          });
+
+          return answer?.allowed === true;
+        },
         openFill: async (found) => {
           const answer = await connection.questions.ask({
             kind: 'open-fill',

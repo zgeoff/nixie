@@ -1,7 +1,6 @@
 import { toSettledResult } from '@zgeoff/std';
 import type { Page } from 'playwright-core';
 import { isBrowserPage } from '../page/is-browser-page.ts';
-import { isWebOrigin, readFrameSite } from '../page/read-frame-site.ts';
 import type { FrameWatch } from '../page/watch-frame-origins.ts';
 import { watchFrameOrigins } from '../page/watch-frame-origins.ts';
 import { evaluateIsolated } from './evaluate-isolated.ts';
@@ -56,11 +55,7 @@ export async function watchShownOrigins(screen: Screen): Promise<ShownWatch> {
       await noteShown();
 
       const origins = await Promise.all(
-        [...watches].map(async ([page, watch]) => {
-          const seen = await watch.end();
-
-          return shown.has(page) ? seen : readTabSite(page);
-        }),
+        [...watches].map(([page, watch]) => watch.end(!shown.has(page))),
       );
 
       return {
@@ -86,11 +81,4 @@ async function probeMayShow(screen: Screen, page: Page): Promise<boolean> {
   const answered = await readWithin(evaluateIsolated(page, '1'));
 
   return answered === null;
-}
-
-// The site of a tab behind the one in front, or none for a blank one.
-async function readTabSite(page: Page): Promise<string[]> {
-  const site = await readWithin(readFrameSite(page.mainFrame()));
-
-  return site !== null && isWebOrigin(site) ? [site] : [];
 }

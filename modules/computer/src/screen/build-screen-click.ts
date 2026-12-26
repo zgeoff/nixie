@@ -21,7 +21,7 @@ export function buildScreenClick(plan: ScreenPlan) {
     pins: { viewID: 'any', x: 'any', y: 'any', button: 'any' },
     isLook: false,
     check: (input, front) =>
-      front.kind === 'browser' && front.pageTop !== null && input.y < front.pageTop
+      front.kind === 'browser' && typeof front.pageTop === 'number' && input.y < front.pageTop
         ? refuseStop('address-bar')
         : undefined,
     describe: (input, target) => {

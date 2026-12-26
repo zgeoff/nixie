@@ -121,6 +121,7 @@ export const guestAsk = z.discriminatedUnion('kind', [
     // The frames where the card was typed. A frame of any other origin over the page is the bank's
     // check.
     paymentOrigins: names,
+    receiptOrigin: z.string().exactOptional(),
     timeLimitMs: z.number().int(),
   }),
 

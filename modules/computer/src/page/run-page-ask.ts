@@ -49,9 +49,28 @@ export async function runPageAsk(
     return toActRefused(pictured);
   }
 
-  const reply = await guest.ask(request.ask, { signal: context.signal });
+  const download: { origin: string | null; reason: string | null } = { origin: null, reason: null };
 
-  const denied = reply.kind === 'downloaded' ? await discardDenied(context, guest, reply) : null;
+  const reply = await guest.ask(request.ask, {
+    signal: context.signal,
+    checkDownload: async (origin) => {
+      download.reason = await readDenied(context, origin);
+
+      download.origin = origin;
+
+      return download.reason === null;
+    },
+  });
+
+  if (download.reason !== null) {
+    return refuseDownload(download.reason);
+  }
+
+  // A guest that was running before the upgrade can still report a file without asking.
+  const denied =
+    reply.kind === 'downloaded' && reply.from !== download.origin
+      ? await discardDenied(context, guest, reply)
+      : null;
 
   if (denied !== null) {
     return denied;
@@ -71,6 +90,13 @@ export async function runPageAsk(
   }
 
   return toActRefused(reply);
+}
+
+function refuseDownload(reason: string): ActRefused {
+  return buildRefused(
+    'site-denied',
+    `The file came from a site that a rule denies, so it was not kept: ${reason}`,
+  );
 }
 
 // Removes a download that came from a denied site, or gives null for one that stays.
@@ -94,10 +120,7 @@ async function discardDenied(
     throw new Error(`the desktop answered discard-download with ${discarded.kind}`);
   }
 
-  return buildRefused(
-    'site-denied',
-    `The file came from a site that a rule denies, so it was not kept: ${reason}`,
-  );
+  return refuseDownload(reason);
 }
 
 type PageReply = Extract<GuestReply, { kind: 'downloaded' | 'page' }>;

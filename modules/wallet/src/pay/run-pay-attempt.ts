@@ -67,8 +67,8 @@ export async function runPayAttempt<View extends CheckoutView>(
 
     state.landing = landing;
 
-    return landing?.bankCheck === 'passed' && landing.origin === ready.view.origin
-      ? { ...filled, page: { text: landing.text ?? '' } }
+    return landing?.text !== undefined && pickLandingIssue(landing, ready.view.origin) === null
+      ? { ...filled, page: { text: landing.text } }
       : filled;
   });
 
@@ -177,7 +177,11 @@ async function readLanding<View extends CheckoutView>(
   signal: AbortSignal,
 ): Promise<Landing | null> {
   const landing = await toSettledResult(
-    plan.checkout.readLanding(ready.view, { paymentOrigins: ready.fields.frames, signal }),
+    plan.checkout.readLanding(ready.view, {
+      paymentOrigins: ready.fields.frames,
+      receiptOrigin: ready.view.origin,
+      signal,
+    }),
   );
 
   return landing.status === 'fulfilled' ? landing.value : null;

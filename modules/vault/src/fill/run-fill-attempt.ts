@@ -195,11 +195,14 @@ async function probeDenied(
   context: Pick<AttemptContext<VaultScope>, 'checkDestination'>,
   address: string,
 ): Promise<boolean> {
-  if (!/^https?:/u.test(address)) {
+  const url = URL.parse(address);
+  const site = url?.protocol === 'blob:' ? url.origin : address;
+
+  if (!/^https?:/u.test(site)) {
     return false;
   }
 
-  const ruling = await context.checkDestination(address);
+  const ruling = await context.checkDestination(site);
 
   return ruling.kind === 'deny';
 }

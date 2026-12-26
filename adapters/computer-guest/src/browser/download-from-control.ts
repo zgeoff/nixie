@@ -25,6 +25,7 @@ export type WrittenDownload =
 export type WriteDownload = (name: string, bytes: Uint8Array) => Promise<WrittenDownload>;
 
 export interface DownloadContext {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
   readonly state: Pick<BrowserState, 'account'>;
   readonly writeDownload: WriteDownload;
   readonly signal: AbortSignal;
@@ -55,6 +56,7 @@ export async function downloadFromControl(
       maxBytes: ask.maxBytes,
       account: context.state.account,
       writeDownload: context.writeDownload,
+      checkDownload: context.checkDownload,
       runAct: context.runAct,
       signal,
       size,
@@ -65,6 +67,7 @@ export async function downloadFromControl(
 }
 
 interface DownloadRun {
+  readonly checkDownload: DownloadContext['checkDownload'];
   readonly maxBytes: number;
   readonly account: TerminalAccount;
   readonly writeDownload: WriteDownload;
@@ -173,6 +176,18 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
       return buildStop(reason, { mayHaveActed: true });
     }
 
+    const from = toOrigin(download.url());
+
+    if (run.checkDownload !== undefined && !(await run.checkDownload(from))) {
+      return buildStop('failed', { mayHaveActed: true });
+    }
+
+    const page = await readPage(tab, { withPicture: false });
+
+    if (page === null) {
+      return buildStop('gone', { mayHaveActed: true });
+    }
+
     const written = await run.runAct(() =>
       run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes),
     );
@@ -185,17 +200,13 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
       return buildStop(written.reason, { mayHaveActed: true });
     }
 
-    const page = await readPage(tab, { withPicture: false });
-
-    return page === null
-      ? buildStop('gone', { mayHaveActed: true })
-      : {
-          kind: 'downloaded',
-          from: toOrigin(download.url()),
-          path: written.path,
-          bytes: bytes.byteLength,
-          page,
-        };
+    return {
+      kind: 'downloaded',
+      from,
+      path: written.path,
+      bytes: bytes.byteLength,
+      page,
+    };
   } finally {
     await toSettledResult(download.delete());
   }

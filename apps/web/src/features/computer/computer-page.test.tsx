@@ -320,34 +320,41 @@ test('it offers no older text whose copy the browser refused after a newer one',
   expect(written).toHaveBeenCalledTimes(2);
 });
 
-test('it offers no text whose copy the browser refused after your hold ended', async () => {
-  const ctx = setupTest();
-  const answer = Promise.withResolvers<undefined>();
-  const written = spyOn(navigator.clipboard, 'writeText').mockReturnValue(answer.promise);
+test.each([false, true])(
+  'it offers no text from a hold that ended before the copy failed, new hold %s',
+  async (again) => {
+    const ctx = setupTest();
+    const answer = Promise.withResolvers<undefined>();
+    const written = spyOn(navigator.clipboard, 'writeText').mockReturnValue(answer.promise);
 
-  onTestFinished(() => {
-    written.mockRestore();
-  });
+    onTestFinished(() => {
+      written.mockRestore();
+    });
 
-  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+    const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
-  ctx.showDesktop();
-  ctx.tell('here');
+    ctx.showDesktop();
+    ctx.tell('here');
 
-  act(() => {
-    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
-  });
+    act(() => {
+      ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    });
 
-  ctx.tell('nobody');
+    ctx.tell('nobody');
 
-  await act(async () => {
-    answer.reject(new Error('the browser refuses'));
+    if (again) {
+      ctx.tell('here');
+    }
 
-    await answer.promise.catch(() => {});
-  });
+    await act(async () => {
+      answer.reject(new Error('the browser refuses'));
 
-  expect(rendered.queryByRole('button', { name: 'Copy it' })).toBeNull();
-});
+      await answer.promise.catch(() => {});
+    });
+
+    expect(rendered.queryByRole('button', { name: 'Copy it' })).toBeNull();
+  },
+);
 
 test('it says that the computer wakes, and offers no take-over until it shows', () => {
   const ctx = setupTest();

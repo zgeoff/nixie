@@ -98,11 +98,11 @@ async function readSavedPart(
   const view = await context.read((tx) => readView(tx, viewID));
 
   const text =
-    view?.kind === 'page' && view.textID !== null
+    view?.kind === 'page' && view.frames !== undefined && view.textID !== null
       ? await files.readBytes(context, view.textID)
       : null;
 
-  if (view?.kind !== 'page' || text?.kind !== 'read') {
+  if (view?.kind !== 'page' || view.frames === undefined || text?.kind !== 'read') {
     return buildRefused('no-page', 'The view is gone. Read the tab again.');
   }
 

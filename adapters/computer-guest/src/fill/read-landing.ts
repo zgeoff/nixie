@@ -49,10 +49,18 @@ export async function readLanding(
   // a form can put a password after the ? or the #
   const address = tab.page.url().replace(/[?#].*$/su, '');
   const origin = toOrigin(address);
+  const documents = tab.documents;
+
+  const receipt =
+    bankCheck !== 'timeout' && ask.receiptOrigin === origin
+      ? await toSettledResult(readOwnWords(tab, origin))
+      : null;
 
   const frames = await readFrameFields(tab.page.frames());
 
-  const receipt = bankCheck === 'passed' ? await toSettledResult(readOwnWords(tab, origin)) : null;
+  if (documents !== tab.documents || tab.page.isClosed() || toOrigin(tab.page.url()) !== origin) {
+    return buildStop('changed');
+  }
 
   const shown = frames.flatMap((frame) =>
     frame.fields

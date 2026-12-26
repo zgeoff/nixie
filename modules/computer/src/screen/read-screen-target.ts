@@ -30,7 +30,11 @@ export async function readScreenTarget(
 ): Promise<ScreenTarget | null> {
   const view = await readView(tx, viewID);
 
-  if (view?.kind !== 'screen') {
+  if (
+    view?.kind !== 'screen' ||
+    (view.front.kind === 'browser' && view.front.pageTop === undefined) ||
+    (view.front.kind === 'other' && view.front.isBrowser === undefined)
+  ) {
     return null;
   }
 

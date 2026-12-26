@@ -163,6 +163,8 @@ export interface Landing {
 }
 
 interface LandingAsked {
+  readonly receiptOrigin: string;
+
   // The approved frames, which are no bank's check.
   readonly paymentOrigins: readonly string[];
   readonly signal: AbortSignal;
