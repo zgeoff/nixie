@@ -82,7 +82,7 @@ const CUT_WORDS = '[nixie could read only the start of this mail.]';
 
 // Opens a mail and marks it read. nixie reads its HTML in a sandbox, and falls back on its plain text.
 export function buildReadMail(
-  options: Pick<MailOptions, 'tagLinks' | 'clock'>,
+  options: Pick<MailOptions, 'tagLinks' | 'clock' | 'scrubText'>,
   html: HTMLReader | null,
 ): Operation<MailScope, z.output<typeof readInput>, ReadOutput, MailRefusal, ReadWords> {
   return {
@@ -141,7 +141,7 @@ export function buildReadMail(
       }
 
       return done({
-        ...toShownHead(mail.words),
+        ...toShownHead(mail.words, options.scrubText),
         threadID: toThreadID(mail.row.thread_id),
         text: part,
         part: number,
@@ -152,19 +152,20 @@ export function buildReadMail(
 }
 
 interface ReadParts {
-  readonly options: Pick<MailOptions, 'clock'>;
+  readonly options: Pick<MailOptions, 'clock' | 'scrubText'>;
   readonly html: HTMLReader | null;
   readonly context: Pick<PrepareContext<MailScope>, 'signal'>;
 }
 
 async function readWords(words: ReceivedPayload, parts: ReadParts): Promise<ReadWords> {
+  const scrubText = parts.options.scrubText;
   const read = words.html === '' ? null : await tryReadHTML(words.html, parts);
 
   // HTML with no words, such as one picture, reads as empty when no plain text stands in for it.
   if (read !== null && (read.text.trim() !== '' || words.text === '')) {
     return {
       kind: 'words',
-      read: { text: read.text, links: read.links },
+      read: { text: scrubText(read.text), links: read.links.map((link) => scrubText(link)) },
       isCut: words.isCut || read.isCut,
     };
   }
@@ -172,7 +173,7 @@ async function readWords(words: ReceivedPayload, parts: ReadParts): Promise<Read
   // A mail with no words at all, such as one that is only an attachment, reads as empty.
   return words.text === '' && words.html !== ''
     ? { kind: 'unreadable' }
-    : { kind: 'words', read: collectMailLinks(words.text), isCut: words.isCut };
+    : { kind: 'words', read: collectMailLinks(scrubText(words.text)), isCut: words.isCut };
 }
 
 const READ_LIMIT_MS = 30_000;
@@ -206,17 +207,17 @@ async function tryReadHTML(html: string, parts: ReadParts) {
   }
 }
 
-function toShownHead(words: ReceivedPayload) {
+function toShownHead(words: ReceivedPayload, scrubText: MailOptions['scrubText']) {
   return {
-    from: toShown(words.from),
-    to: words.to.map((address) => toShown(address)),
+    from: toShown(scrubText(words.from)),
+    to: words.to.map((address) => toShown(scrubText(address))),
     toTotal: words.toTotal,
-    cc: words.cc.map((address) => toShown(address)),
+    cc: words.cc.map((address) => toShown(scrubText(address))),
     ccTotal: words.ccTotal,
-    subject: toShown(words.subject),
+    subject: toShown(scrubText(words.subject)),
     attachments: words.attachments.slice(0, MOST_LISTED).map((attachment, index) => ({
       number: index + 1,
-      name: toShown(attachment.name),
+      name: toShown(scrubText(attachment.name)),
       bytes: attachment.bytes,
     })),
     attachmentsTotal: words.attachmentsTotal,

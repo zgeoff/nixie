@@ -15,7 +15,12 @@ export interface NixieMemoryNeeds
   extends
     Pick<
       MemoryOptions,
-      'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readTranscript'
+      | 'isOwner'
+      | 'ownerName'
+      | 'describeRecord'
+      | 'readThreadModel'
+      | 'readTranscript'
+      | 'scrubText'
     >,
     OwnTurnReads {
   readonly readRecord: ThreadsService['readRecord'];
@@ -34,6 +39,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     isOwner: needs.isOwner,
     ownerName: needs.ownerName,
     describeRecord: needs.describeRecord,
+    scrubText: needs.scrubText,
     readThreadModel: needs.readThreadModel,
     readTranscript: needs.readTranscript,
     readLinksTo: async (wired, action, items) => {

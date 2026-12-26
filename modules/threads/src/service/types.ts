@@ -43,6 +43,10 @@ export interface ThreadsOptions {
   // plan. Left out, nothing reads the record but the user's own view.
   readonly isRecordSearchable?: true;
 
+  // Takes every known secret out of a text. threads.read scrubs each message with it before it pages or
+  // shortens the text, so isRecordSearchable needs it.
+  readonly scrubText?: (text: string) => string;
+
   // Opens the files a message names to the thread that gets it. Left out, a text that names a file
   // is refused, and start refuses a feature's message type that marks one.
   readonly giveFiles?: GiveFiles;

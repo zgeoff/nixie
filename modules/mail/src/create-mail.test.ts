@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startMailHost } from './test-utils/start-mail-host.ts';
+import type { LinkedText } from './types.ts';
 
 test('it sends a mail from the connected address, and returns its ID, its thread and its wait', async () => {
   const ctx = await startMailHost();
@@ -1391,6 +1392,115 @@ test('it leaves a mail unread when nothing in it can be read', async () => {
     read: { kind: 'refused', refusal: { kind: 'unreadable' } },
     unread: 1,
   });
+});
+
+test.each([
+  [1, '[', 'secret removed]'],
+  [11, '[secret ', 'removed]'],
+  [21, '[secret ', 'removed]'],
+])(
+  'it scrubs a long mail before it splits it into parts, %i characters into a secret',
+  async (shown, before, after) => {
+    const ctx = await startMailHost();
+
+    const start = 'a'.repeat(20_000 - shown);
+    const text = `${start}marrow-bean-51-trellis${'b'.repeat(100)}`;
+
+    await ctx.connect();
+
+    const arrived = await ctx.takeIn({ text });
+
+    await ctx.connect('nixie@mail.example', 'marrow-bean-51-trellis');
+
+    const first = await ctx.act('mail.read', { mailID: arrived.mailID, part: 1 });
+    const second = await ctx.act('mail.read', { mailID: arrived.mailID, part: 2 });
+
+    expect([first, second]).toMatchObject([
+      { kind: 'done', value: { text: `${start}${before}`, parts: 2 } },
+      { kind: 'done', value: { text: `${after}${'b'.repeat(100)}`, parts: 2 } },
+    ]);
+  },
+);
+
+test('it scrubs a long subject before it cuts it, in a list, a read and a wait', async () => {
+  const ctx = await startMailHost();
+
+  const start = 'a'.repeat(986);
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ subject: `${start}marrow-bean-51` });
+
+  await ctx.connect('nixie@mail.example', 'marrow-bean-51');
+
+  const listed = await ctx.listMail({ mailID: arrived.mailID });
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  const set = await ctx.actInHome('threads.wait', {
+    when: { on: 'mail.arrived', match: {} },
+  });
+
+  const subject = `${start}[secret remove`;
+
+  expect({ listed: listed.mails.map((mail) => mail.subject), read, set }).toMatchObject({
+    listed: [subject],
+    read: { kind: 'done', value: { subject } },
+    set: {
+      kind: 'done',
+      value: { recent: [{ text: expect.toEndWith(`\n${subject}`) }] },
+    },
+  });
+});
+
+test('it hands on the text and the links of an HTML mail once they are scrubbed', async () => {
+  const handed: LinkedText[] = [];
+
+  const ctx = await startMailHost({
+    tagLinks: (_wired, _action, read) => {
+      handed.push(read);
+
+      return Promise.resolve('tagged');
+    },
+  });
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    html: 'Use marrow-bean-51-trellis at [the shed](https://shed.example/marrow-bean-51-trellis)',
+  });
+
+  await ctx.connect('nixie@mail.example', 'marrow-bean-51-trellis');
+  await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(handed).toStrictEqual([
+    {
+      text: expect.stringMatching(/^Use \[secret removed\] at the shed /u),
+      links: ['https://shed.example/[secret removed]'],
+    },
+  ]);
+});
+
+test.each([
+  ['the start', 'marrow'],
+  ['the middle', 'BEAN-51'],
+  ['the end', 'trellis'],
+])('it finds no mail by %s of a secret', async (_part, text) => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  await ctx.takeIn({
+    subject: 'Shed marrow-bean-51-trellis',
+    text: 'Use marrow-bean-51-trellis',
+    html: '<b>marrow-bean-51-trellis</b>',
+  });
+
+  await ctx.connect('nixie@mail.example', 'marrow-bean-51-trellis');
+
+  const bySecret = await ctx.listMail({ text });
+  const bySubject = await ctx.listMail({ text: 'shed' });
+
+  expect([bySecret.mails.length, bySubject.mails.length]).toStrictEqual([0, 1]);
 });
 
 test('it reads a long mail in parts, and refuses a part that it has not', async () => {
