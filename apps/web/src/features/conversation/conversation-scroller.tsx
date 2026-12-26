@@ -73,7 +73,17 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     <div
       className={css({ flex: '1', minWidth: '0', overflowY: 'auto' })}
       onScroll={(event) => {
-        isFollowing.current = isNearEnd(event.currentTarget);
+        // A scroll from the last jump can arrive after pictures grew the list, before
+        // ResizeObserver has moved the view to its new end.
+        const view = event.currentTarget;
+        const previousEnd = lastHeight.current - view.clientHeight;
+
+        isFollowing.current =
+          isNearEnd(view) ||
+          (isFollowing.current &&
+            view.scrollHeight > lastHeight.current &&
+            view.scrollTop >= previousEnd - 1);
+
         lastHeight.current = event.currentTarget.scrollHeight;
         onEarlierWanted?.(isNearStart(event.currentTarget));
       }}

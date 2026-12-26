@@ -94,14 +94,26 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
                   props.onForgotten(present.messageID);
                 }}
               />
-              {(present.files ?? []).map((file) =>
-                FileView === undefined ? (
-                  <span className={muted} key={file}>
-                    A file · This nixie opens no files
-                  </span>
-                ) : (
-                  <FileView file={file} key={file} />
-                ),
+              {(present.files ?? []).length === 0 ? null : (
+                <div
+                  className={css({
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '1',
+                    '& > :has(button > img)': { width: '16', overflowWrap: 'anywhere' },
+                    '& button > img': { width: '16', height: '16', objectFit: 'cover' },
+                  })}
+                >
+                  {(present.files ?? []).map((file) =>
+                    FileView === undefined ? (
+                      <span className={muted} key={file}>
+                        A file · This nixie opens no files
+                      </span>
+                    ) : (
+                      <FileView file={file} key={file} />
+                    ),
+                  )}
+                </div>
               )}
               {isCaption ? words : null}
             </>

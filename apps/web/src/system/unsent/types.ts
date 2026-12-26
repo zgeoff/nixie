@@ -128,6 +128,8 @@ interface TabFiles {
 }
 
 export interface UnsentSender {
+  readonly readFiles: (message: UnsentMessage) => Promise<readonly File[]>;
+
   // Every message that waits, then each one this page posted. The same array until one changes.
   readonly list: () => readonly UnsentEntry[];
   readonly subscribe: (onChange: () => void) => () => void;

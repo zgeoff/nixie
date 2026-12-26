@@ -137,6 +137,8 @@ export function buildStepThread<S extends Scope>(
   // gives its result, and one that never began never begins. One that may have gone out before a
   // restore never begins either, and reads as one that a crash cut.
   const runUncut = async (use: ToolUse, askedSeq: number, interrupted: AbortSignal) => {
+    let begun: string | null = null;
+
     const action: { state: 'waiting' | 'running' | 'over' | 'lost'; operation: string } = {
       state: 'waiting',
       operation: '',
@@ -164,7 +166,12 @@ export function buildStepThread<S extends Scope>(
       const acting = {
         findAction: step.findAction,
         act: (key: string, name: string, given: unknown) =>
-          step.act(key, name, given, { signal: interrupted }),
+          step.act(key, name, given, {
+            signal: interrupted,
+            onStarted: (id) => {
+              begun = id;
+            },
+          }),
       };
 
       const result = await actOnce(acting, use.toolUseID, operation, input);
@@ -189,10 +196,12 @@ export function buildStepThread<S extends Scope>(
     const used = await Promise.race([using, waitForCut()]);
 
     if (used === 'cut') {
-      const actionID = await readCutActionID({
+      const found = await readCutActionID({
         findAction: () => step.findAction(use.toolUseID, action.operation),
         sleep: parts.sleep,
       });
+
+      const actionID = found ?? begun;
 
       return actionID === null
         ? CUT_USE

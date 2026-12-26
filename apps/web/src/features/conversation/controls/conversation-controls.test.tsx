@@ -4,8 +4,10 @@ import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
+import { pickField } from '../../../system/utils/pick-field.ts';
 import { ConversationControls } from './conversation-controls.tsx';
 
 function setupTest() {
@@ -282,6 +284,116 @@ test('it holds the conversation, stops its own sends that it listed, and ends ea
     { operation: 'threads.stop-wait', input: { triggerID: 'timer-1' } },
     { operation: 'threads.stop-wait', input: { triggerID: 'timer-2' } },
   ]);
+});
+
+test.each(['answered', 'closed'] as const)(
+  'it cancels a held approval and leaves an unanswered card open when the answer is %s',
+  async (ending) => {
+    const ctx = setupTest();
+
+    ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+    ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+      records:
+        pickField(pickField(input, 'about'), 'type') === 'kernel.question'
+          ? [
+              buildMockActionRecord({ id: 'invalid', operation: 'kernel.answer', atMs: 4000 }),
+              buildMockActionRecord({ id: 'answer-1', operation: 'kernel.answer', atMs: 3000 }),
+            ].filter(() => pickField(pickField(input, 'about'), 'id') === 'question-1')
+          : ['action-1', 'action-2'].map((id) =>
+              buildMockActionRecord({
+                id,
+                operation: 'web.fetch',
+                cause: [ctx.conversation],
+                result: 'asked',
+              }),
+            ),
+      nextAfterSeq: 9,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    }));
+
+    ctx.stub.updateValue('kernel.questions', [
+      buildMockQuestion({ operation: 'web.fetch', askedAtMs: 2000 }),
+      buildMockQuestion({
+        id: 'question-2',
+        actionID: 'action-2',
+        operation: 'web.fetch',
+        askedAtMs: 2000,
+      }),
+    ]);
+
+    ctx.stub.updateValueByInput('kernel.result', (input) => ({
+      result: { kind: 'done', actionID: 'invalid', value: { kind: 'invalid-edit' } },
+      input: { kind: 'present', value: {} },
+      ...(pickField(input, 'actionID') === 'answer-1'
+        ? {
+            result: { kind: 'done', actionID: 'answer-1', value: { kind: 'held', by: [] } },
+            input: { kind: 'present', value: { questionID: 'question-1', choice: 'approve' } },
+          }
+        : {}),
+    }));
+
+    const answer: OutputOf<'kernel.answer'> =
+      ending === 'closed'
+        ? { kind: 'closed', state: { kind: 'expired', source: 'policy', atMs: 5000 }, result: null }
+        : {
+            kind: 'answered',
+            result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-you' },
+          };
+
+    ctx.stub.updateValue('kernel.answer', answer);
+
+    const rendered = ctx.render();
+
+    const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+    await ctx.user.click(stop);
+    await rendered.findByText('The stop cancels 1 action not yet started: web.fetch.');
+    await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+
+    await waitFor(() => {
+      expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+    });
+
+    expect(ctx.readPresses()).toStrictEqual([
+      { operation: 'kernel.pause', input: { only: ctx.conversation } },
+      {
+        operation: 'kernel.answer',
+        input: {
+          questionID: 'question-1',
+          choice: 'reject',
+          seenDescriptionVersion: 'version-1',
+          note: 'The conversation was stopped.',
+        },
+      },
+      { operation: 'conversation.stop', input: { sendIDs: [] } },
+    ]);
+  },
+);
+
+test('it asks again when a send joined the queue while the confirmation was open', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels no queued action.');
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      operation: 'mail.send',
+      cause: [ctx.conversation],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+  ]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+
+  expect(ctx.readPresses()).toStrictEqual([]);
 });
 
 test('it finishes a stop when a timer ended in the meantime', async () => {

@@ -1140,6 +1140,38 @@ test('it sends a message again under the client action ID it went out with first
   });
 });
 
+test('it shows the picture of an unsent message after a reload', async () => {
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('files.upload');
+
+  await stub.nixie.storage.files.write('press-1', [
+    new File(['a leaf'], 'leaf.png', { type: 'image/png' }),
+  ]);
+
+  stub.nixie.storage.write(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'What is this?',
+      files: [{ name: 'leaf.png', mediaType: 'image/png' }],
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+    }),
+  );
+
+  const page = renderConversation(stub);
+
+  const picture = await page.rendered.findByRole('img', { name: 'leaf.png' });
+
+  expect(picture).toBeVisible();
+});
+
 test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {
   const stub = buildStubNixie({
     'conversation.read': [],

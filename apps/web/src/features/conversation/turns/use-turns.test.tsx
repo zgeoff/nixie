@@ -122,6 +122,63 @@ function setupTest() {
   };
 }
 
+test('it names the send that a past stop cancelled outside the visible turns', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'stop-1',
+              atMs: ctx.startMs + 4000,
+              operation: 'conversation.stop',
+            }),
+          ]
+        : [
+            buildMockActionRecord({
+              operation: 'mail.send',
+              sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+            }),
+          ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'stop-1', value: { stopped: ['send-1'] } },
+    input: { kind: 'present', value: { sendIDs: ['send-1'] } },
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Stopped. Cancelled mail.send.');
+
+  expect(line).toBeVisible();
+});
+
+test('it offers a retry when the stop history fails to load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateResult('kernel.activity', {
+    kind: 'failed',
+    actionID: 'read',
+    reason: 'unavailable',
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const retry = await page.rendered.findByRole('button', { name: 'Load it again' });
+
+  expect(retry).toBeVisible();
+});
+
 test('it shows a tool between the words around it on a page that opens after the turn', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);

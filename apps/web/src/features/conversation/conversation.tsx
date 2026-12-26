@@ -112,6 +112,7 @@ export function Conversation(props: ConversationProps): ReactNode {
     messages: placed.messages,
     turns: turns.turns,
     actions: turns.actions,
+    stops: turns.stops,
     records: records.records,
     showsRecords: transcript.isOn,
     cutTexts: new Map(

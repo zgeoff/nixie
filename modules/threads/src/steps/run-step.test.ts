@@ -352,7 +352,17 @@ test('it stops the work of an action whose caller calls it off, and answers the 
 
     await step.commit((tx) => tx.take(unread));
 
-    const result = await step.act('call-1', 'yard.dig', { bed: 'north' }, { signal: off.signal });
+    const result = await step.act(
+      'call-1',
+      'yard.dig',
+      { bed: 'north' },
+      {
+        signal: off.signal,
+        onStarted: (id) => {
+          results.push(id);
+        },
+      },
+    );
 
     results.push(result.kind);
   };
@@ -364,7 +374,7 @@ test('it stops the work of an action whose caller calls it off, and answers the 
   await waitForQuiet();
 
   expect({ results, digs: ctx.digs.map((signal) => signal.aborted) }).toStrictEqual({
-    results: ['stopped'],
+    results: [expect.toBeString(), 'stopped'],
     digs: [true],
   });
 });
