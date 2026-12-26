@@ -23,7 +23,9 @@ const lookInput = z.object({
     .describe("The file's ID, as a message or a tool's result shows it, such as fle_3k9a."),
   region: pictureRegion
     .optional()
-    .describe('The part to look at closely. Leave it out to see the whole picture.'),
+    .describe(
+      'The part to enlarge in a direct call. Leave it out for the whole picture. In scripts, nixie.scripts.show always shows the whole picture.',
+    ),
 });
 
 // A region beside a file that isShown is the part to show.
@@ -42,7 +44,7 @@ type LookOperation = Operation<
 export function buildLookAtFile(openRules: OpenRules): LookOperation {
   return {
     description:
-      'Opens a picture. The regular tool can enlarge a region to show small details. In a script, use await nixie.scripts.show({ file: result.picture.file }) to see the whole picture.',
+      'Opens a picture. A direct call can enlarge a region to show small details. In a script, use await nixie.scripts.show({ file: result.picture.file }) to see the whole picture.',
     input: lookInput,
     output: lookOutput,
     refusal: fileRefusal,

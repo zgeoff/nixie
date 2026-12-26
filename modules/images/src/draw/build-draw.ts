@@ -37,7 +37,7 @@ export function buildDraw(
 > {
   return {
     description:
-      'Draws or edits a picture, saves it and returns its imageID and fileID. In a script, use await nixie.scripts.show({ file: result.fileID }) to see it. To show it to {{ owner.name }}, send the file with files_send. To edit a saved picture, pass its imageID as fromImageID. Use images_import first for a photo or a picture from code. Editing a photo sends it to the provider. If the provider refuses, choose whether to retry with another listed profile.',
+      'Draws or edits a picture, saves it and returns its imageID and fileID. A direct call shows you the picture automatically. In a script, use await nixie.scripts.show({ file: result.fileID }). To show it to {{ owner.name }}, send the file with files_send. To edit a saved picture, pass its imageID as fromImageID. Use images_import first for a photo or a picture from code. Editing a photo sends it to the provider. If the provider refuses, choose whether to retry with another listed profile.',
     input: drawInput,
     content: ['prompt'],
     output: drawnImage,

@@ -75,7 +75,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
   >(deps, {
     toolName: 'gmail_read_attachment',
     description:
-      'Reads one attachment of a message that gmail_read opened. A text or JSON file comes back as text, in parts when it is long, and a picture as one that you see. Any other type, such as a PDF, comes back with unsupported and no text.',
+      'Reads one attachment of a message that gmail_read opened. A text or JSON file comes back as text, in parts when it is long. For an image, picture holds its file ID in scripts. Any other type, such as a PDF, comes back with unsupported and no text.',
     input: attachmentInput,
     output: attachmentOutput,
     sentence: 'Read an attachment of a mail',

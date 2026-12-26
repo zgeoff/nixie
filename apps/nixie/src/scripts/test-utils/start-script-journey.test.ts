@@ -50,6 +50,8 @@ test('it tells the model how to see pictures in execute and in script help', asy
 
   expect(ctx.readTools().find((tool) => tool.name === 'execute')?.description).toContain(show);
   expect(help).toContain(show);
+  expect(help).toContain('A direct call shows you the picture automatically');
+  expect(help).toContain('nixie.scripts.show always shows the whole picture');
   expect(help).toContain('await nixie.scripts.show({ file: result.picture.fileID })');
   expect(help).toContain('await nixie.scripts.show({ file: result.fileID })');
   expect(help).toContain('await nixie.scripts.show({ file: result.picture.file })');
