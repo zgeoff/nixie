@@ -111,13 +111,13 @@ function ConversationRow(): ReactNode {
   );
 
   const working = turns.data?.some((turn) => turn.endedAtMs === null);
-  const active = working ? 'running' : 'waiting';
+  const active = working === true ? 'running' : 'waiting';
   const shown = restored ? 'paused-by-nixie' : hold;
 
   const state = match(shown)
     .with(null, () => null)
     .with('paused-by-nixie', () => 'paused by nixie')
-    .with('paused', () => (working ? 'pause requested' : 'paused'))
+    .with('paused', () => (working === true ? 'pause requested' : 'paused'))
     .with('stopped', () => 'stopped')
     .with('none', () => (working === undefined ? null : formatTaskState(active)))
     .exhaustive();
