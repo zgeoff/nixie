@@ -133,13 +133,21 @@ export async function startAccountNixie() {
 
       const offered = OFFERED.parse(card.reason).reason.detail;
 
-      await you.act('rules.change', { kind: 'write', body: offered.always });
-
-      await you.act('kernel.answer', {
+      const answer = await you.act('kernel.answer', {
         questionID: card.id,
         choice: 'approve',
         seenDescriptionVersion: card.description.version,
       });
+
+      invariant(
+        answer.kind === 'done' &&
+          (answer.value.kind === 'answered' || answer.value.kind === 'held'),
+        'the approval stands',
+      );
+
+      const saved = await you.act('rules.change', { kind: 'write', body: offered.always });
+
+      invariant(saved.kind === 'done', 'the rule was saved');
 
       return offered.alwaysWords;
     },

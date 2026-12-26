@@ -59,6 +59,24 @@ test('it types only the username on a page that asks for it first, and answers n
   });
 });
 
+test('it asks for another look after submitting only a username on a page that stayed', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E1', role: 'username' })],
+    landing: { hasMoved: false, hasPasswordField: true },
+  });
+
+  const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { status: 'stayed', message: 'Only the username was sent. Read the page again.' },
+  });
+});
+
 test('it says what to do and what became of each field when the page stayed', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();

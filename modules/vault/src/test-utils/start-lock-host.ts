@@ -261,6 +261,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
     vault,
     testHost,
     readLock,
+    readRevealNeeds: (ref: string) =>
+      read((wired) =>
+        running.vault.readLockNeeds(wired, { operation: 'secrets.reveal', input: { ref } }),
+      ),
     readLockCopies: () => read(vault.readLockCopies),
     runWithTapKey: (
       given: Parameters<Vault['runWithTapKey']>[1],

@@ -109,9 +109,6 @@ export interface VaultOptions<View extends PageView = PageView> extends LockOpti
   // account's password by mail.
   readonly readGetsMail: WiredReadPort<[username: string | null], boolean>;
 
-  // False while the wallet is off. The cards that nixie has are then listed and take no change.
-  readonly takesCards: boolean;
-
   // what the assistant calls you
   readonly ownerName: string;
 

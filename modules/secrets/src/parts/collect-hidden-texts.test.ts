@@ -37,6 +37,21 @@ test('it gives each text of a value that isn’t exactly its parts, an unlisted 
   ]);
 });
 
+test('it hides a numeric part and the text inside an unexpected list', () => {
+  const value = '{"pin":4821,"extras":[{"key":"invented-fern"}]}';
+
+  const texts = collectHiddenTexts(value, {
+    noun: 'gate pass',
+    parts: { pin: { hide: 'as-lone-digits' } },
+  });
+
+  expect(texts).toStrictEqual([
+    { text: value, hide: 'as-text', noun: 'gate pass' },
+    { text: '4821', hide: 'as-lone-digits', noun: 'gate pass pin' },
+    { text: 'invented-fern', hide: 'as-text', noun: 'gate pass' },
+  ]);
+});
+
 test.each([
   ['with no parts', '{"serial":"shed-pass-71"}', undefined],
   [

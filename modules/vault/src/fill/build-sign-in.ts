@@ -26,7 +26,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
       'You never see the password: the username and the password are typed and the form is submitted in one step.',
       'signed-in means that the page moved on and asks for no password, even when it asks for a code.',
       'next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again.',
-      'stayed means that the site did not take the password, and message says what to do.',
+      'stayed means that the page did not move on, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
     input: plan.inputs.signIn,
@@ -104,7 +104,14 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
             await writeEntryReady(tx, plan, entry);
           }
 
-          const advice = sent.hasMoved ? '' : await readStayedAdvice(tx, plan, entry);
+          const sentPassword = sent.fields.some(
+            (field) => field.isFilled && field.role === 'password',
+          );
+
+          const advice =
+            sentPassword && !sent.hasMoved
+              ? await readStayedAdvice(tx, plan, entry)
+              : 'Only the username was sent. Read the page again.';
 
           return done({ status: pickSignInStatus(sent), ...buildFillResult(sent, advice) });
         };

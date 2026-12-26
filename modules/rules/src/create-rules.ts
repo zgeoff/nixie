@@ -472,13 +472,18 @@ export function createRules(options: RulesOptions) {
 
     const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
     const contacts = await readContacts(tx.wired, input.impact.contacts, placeLists);
-    const uses = await readUses(input.impact.uses ?? [], tx.readShortID);
+
+    const subjects = input.impact.uses ?? [];
+
+    const uses = await readUses(subjects, tx.readShortID);
 
     const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
     const listed = readListed(tx.wired, input.operation);
-    const names: UseNames = uses.length === 0 ? new Map() : await readUseNames(tx.wired);
+    const named = isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired) : [];
+
+    const names = await readNamesByShortID(named ?? [], tx.readShortID, subjects);
 
     const ruling = pickConsent(consent, {
       names,

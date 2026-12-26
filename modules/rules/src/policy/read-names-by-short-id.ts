@@ -10,10 +10,19 @@ export interface NamedUse {
 export async function readNamesByShortID(
   named: readonly NamedUse[],
   readShortID: (subject: SubjectRef) => Promise<string | null>,
+  subjects?: readonly SubjectRef[],
 ): Promise<UseNames> {
   const names = new Map<string, Map<string, string>>();
 
   for (const one of named) {
+    // A card can offer a rule only for things the action uses.
+    if (
+      subjects &&
+      !subjects.some((used) => used.type === one.subject.type && used.id === one.subject.id)
+    ) {
+      continue;
+    }
+
     const ofType = names.get(one.subject.type) ?? new Map<string, string>();
 
     const shortID = await readShortID(one.subject);

@@ -148,7 +148,7 @@ test('it shows each entry with its group and its marks, and names a forgotten on
       'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
     ],
     ['Garden card', 'Group market · Card'],
-    ['Forgotten entry acc_p7w2', 'Forgotten'],
+    ['Forgotten entry acc_p7w2', undefined],
   ]);
 });
 

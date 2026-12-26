@@ -23,6 +23,25 @@ test('it shows and forgets no card while the wallet is off, and keeps the card',
   });
 });
 
+test('it offers no key to reveal a locked card while the wallet is off', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addCard();
+
+  await ctx.lockEntry(entryID);
+
+  const card = await ctx.readEntry(entryID);
+
+  const ref = card?.refs[0] ?? '';
+
+  const before = await ctx.readRevealNeeds(ref);
+
+  await ctx.restart({ takesCards: false });
+
+  const after = await ctx.readRevealNeeds(ref);
+
+  expect({ before, after }).toMatchObject({ before: { opens: expect.anything() }, after: null });
+});
+
 test('it still shows and forgets a password while the wallet is off', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
