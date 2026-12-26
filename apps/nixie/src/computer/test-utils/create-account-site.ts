@@ -11,6 +11,9 @@ interface AccountSite {
 
 const ORIGIN = 'https://library.example';
 
+// It shows the same forms, and takes nothing.
+const SECOND_ORIGIN = 'https://login.library.example';
+
 // A sign-up form that takes no account, and stays where it is.
 const STAYING = '/join-full';
 
@@ -30,8 +33,10 @@ const ACCOUNT = `${ORIGIN}/account`;
 export function createAccountSite(desktop: FakeDesktop): AccountSite {
   const passwords = new Map<string, string>();
 
-  for (const [path, roles] of Object.entries(FORMS)) {
-    desktop.web.set(`${ORIGIN}${path}`, buildForm(`${ORIGIN}${path}`, roles));
+  for (const origin of [ORIGIN, SECOND_ORIGIN]) {
+    for (const [path, roles] of Object.entries(FORMS)) {
+      desktop.web.set(`${origin}${path}`, buildForm(origin, path, roles));
+    }
   }
 
   desktop.reply = async (ask) => {
@@ -114,7 +119,9 @@ export function createAccountSite(desktop: FakeDesktop): AccountSite {
   return { passwords };
 }
 
-function buildForm(address: string, roles: readonly FieldRole[]): FakePage {
+function buildForm(origin: string, path: string, roles: readonly FieldRole[]): FakePage {
+  const frame = `${origin}${path}`;
+
   return {
     controls: [
       ...roles.map((role, index) =>
@@ -122,18 +129,18 @@ function buildForm(address: string, roles: readonly FieldRole[]): FakePage {
           control: `E${String(index + 1)}`,
           role: 'textbox',
           name: role ?? '',
-          frame: address,
+          frame,
           takesPassword: role !== 'username',
         }),
       ),
-      buildControl({ control: `E${String(roles.length + 1)}`, name: 'Send', frame: address }),
+      buildControl({ control: `E${String(roles.length + 1)}`, name: 'Send', frame }),
     ],
     fields: roles.map((role, index) => ({
       control: `E${String(index + 1)}`,
       role,
-      origin: ORIGIN,
+      origin,
       depth: 0,
-      postsTo: ORIGIN,
+      postsTo: origin,
       form: -1,
       skipped: null,
     })),

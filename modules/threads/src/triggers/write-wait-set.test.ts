@@ -12,6 +12,7 @@ import { buildPost } from '../test-utils/build-post.ts';
 import type { PostScope, PostedLetter } from '../test-utils/build-post.ts';
 import { buildScripts } from '../test-utils/build-scripts.ts';
 import { threads } from '../threads.ts';
+import type { BrokenWait } from '../types.ts';
 
 async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
   const user: Actor = { id: 'user', label: 'User' };
@@ -35,8 +36,15 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     ],
   ]);
 
+  const broken: BrokenWait[] = [];
+
   const buildAll = () => ({
-    chores: buildChores({ workOn: () => script.workOn() }),
+    chores: buildChores({
+      workOn: () => script.workOn(),
+      onBroken: (wait) => {
+        broken.push(wait);
+      },
+    }),
     post: buildPost(),
     services: [
       threads.create({
@@ -90,6 +98,9 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
 
   return {
     host,
+    broken,
+    readChoreWait: (key: string) =>
+      host.read(chores.feature, (tx) => chores.waits.read(tx.wired, key)),
     script,
     columns,
     act,
@@ -371,6 +382,36 @@ test('it leaves a wait past its end out of the list, the count and what may be s
     mayStop: false,
     stopped: 'refused',
   });
+});
+
+test('it warns only for the last wait if two boxes go before the worker checks', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.act('chores.create', {
+    brief: 'File it.',
+    when: { on: 'post.arrived', match: { box: 'red' } },
+  });
+
+  const parsed = z.object({ value: z.object({ choreID: z.string() }) }).parse(made);
+  const choreID = parsed.value.choreID;
+
+  await ctx.forgetBox('red');
+
+  const changed = await ctx.act('chores.change', {
+    choreID,
+    when: { on: 'post.arrived', match: { box: 'blue' } },
+  });
+
+  const replacement = await ctx.readChoreWait(choreID);
+
+  const waitID = z.string().parse(replacement?.waitID);
+
+  await ctx.forgetBox('blue');
+  await ctx.runWaits();
+  await ctx.runWaits();
+
+  expect(changed.kind).toBe('done');
+  expect(ctx.broken).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
 });
 
 test('it ends every wait on a forgotten box, however it was set, and leaves none of their timers', async () => {

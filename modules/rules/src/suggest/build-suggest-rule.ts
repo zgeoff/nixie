@@ -19,7 +19,7 @@ const endedSchema = z.object({ code: z.literal('ended') });
 // A suggested rule on a card, whose body you can change before you approve it. Only the round acts it.
 // Each step reads the suggestion too, so a forget of an approval it counts erases the action's words.
 export function buildSuggestRule(
-  deps: Pick<SuggestionDeps, 'readZone' | 'writeRule'>,
+  deps: Pick<SuggestionDeps, 'readUseNames' | 'readZone' | 'writeRule'>,
 ): Operation<
   RulesScope,
   SuggestInput,
@@ -63,6 +63,7 @@ export function buildSuggestRule(
       invariant(made !== null, 'the suggestion is over');
 
       const zone = await readWordsZone(deps.readZone, tx.wired);
+      const names = await deps.readUseNames(tx.wired);
 
       const body = input.body;
       const actor = made.actor;
@@ -79,7 +80,7 @@ export function buildSuggestRule(
         fields: [
           {
             label: 'Rule',
-            value: renderRuleWords(shown, zone, 'plain'),
+            value: renderRuleWords(shown, zone, 'plain', names),
             edit: {
               kind: 'schema',
               path: ['body'],

@@ -1,11 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
@@ -59,24 +58,16 @@ const field = css({
 export function ConnectForm(props: ConnectFormProps): ReactNode {
   const words = props.number === undefined ? CONNECT_WORDS : REPLACE_WORDS;
   const queryClient = useQueryClient();
-  const press = usePress('texts.connect', props.number ?? null);
   const [draft, setDraft] = useState({ ...EMPTY, number: props.number ?? '' });
   const shown = FIELDS.filter((one) => one.name !== 'number' || props.number === undefined);
   const isWhole = Object.values(draft).every((value) => value.trim() !== '');
 
-  const connect = useMutation({
-    mutationFn: () =>
-      runOperation(press, {
-        number: draft.number.trim(),
-        accountID: draft.accountID.trim(),
-        keyID: draft.keyID.trim(),
-        keySecret: draft.keySecret.trim(),
-      }),
-    onSuccess: () => {
+  const connect = useSecretSave('texts.connect', props.number ?? null, {
+    onSaved: () => {
       setDraft({ ...EMPTY, number: props.number ?? '' });
       props.onClosed?.();
     },
-    onSettled: () =>
+    refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),
   });
 
@@ -86,7 +77,13 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+
+        connect.mutate({
+          number: draft.number.trim(),
+          accountID: draft.accountID.trim(),
+          keyID: draft.keyID.trim(),
+          keySecret: draft.keySecret.trim(),
+        });
       }}
     >
       <p>{words.asks}</p>
@@ -125,10 +122,10 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           </button>
         )}
       </div>
-      <PressWait press={press} />
-      {connect.isError ? (
+      <PressWait press={connect.press} />
+      {connect.error === null ? null : (
         <p role="alert">{describePressError(words.failed, connect.error)}</p>
-      ) : null}
+      )}
     </form>
   );
 }

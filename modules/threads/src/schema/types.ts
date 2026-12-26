@@ -180,7 +180,7 @@ export interface ThreadsTables {
 
     // Since when nothing offers its trigger, or null while something does.
     gone_since_ms: number | null;
-    broken: WaitBreak | null;
+    broken: Exclude<WaitBreak, 'forgotten'> | null;
     is_forgotten: 0 | 1;
   };
 

@@ -92,7 +92,7 @@ test('it keeps a value with parts that goes where the approved action says', () 
 
   const sites = {
     approvedByAction: true,
-    placement: { kind: 'typed', parts, whileTyped: 'hold-tab' },
+    placement: { kind: 'typed', noun: 'gate pass', parts, whileTyped: 'hold-tab' },
   };
 
   expect(parseSites(sites)).toMatchObject(sites);

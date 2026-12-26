@@ -10,6 +10,7 @@ import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readNoteWriters } from '../tables/read-note-writers.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
+import type { UseNames } from '../types.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
@@ -24,6 +25,7 @@ export interface ChangeRuleDeps {
   >;
   readonly mandates: Pick<Mandates, 'writeEmptyEnded'>;
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
 }
 
 type ChangeRefusal = z.output<typeof changeRefusalSchema>;
@@ -137,7 +139,9 @@ export function buildChangeRule(
 
       const heldNoteBy = item === null ? undefined : writers?.get(item.id);
 
-      return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie' });
+      const names = await deps.readUseNames(tx.wired);
+
+      return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie', names });
     },
     apply: async (tx, input) => {
       const result = await writeChange(tx, input);

@@ -1,9 +1,13 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
+import { formatActor } from '../../system/actors/format-actor.ts';
+import { useActors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
@@ -13,6 +17,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TASK_SUBJECT_TYPE } from './constants.ts';
 import { isStoppable } from './format-task-state.ts';
 import { LoadFailure } from './load-failure.tsx';
+import { OtherTaskLink } from './other-task-link.tsx';
 import { PassedList } from './passed-list.tsx';
 import { PastStart } from './past-start.tsx';
 import { pickPastThread } from './pick-past-thread.ts';
@@ -113,6 +118,7 @@ function TaskView(props: TaskViewProps): ReactNode {
       <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
       {pastThreadID === null ? null : <PastStart taskID={task.taskID} threadID={pastThreadID} />}
       <TaskFacts isSplit={true} task={task} />
+      {task.state === 'stopped' ? <StoppedBy taskID={task.taskID} /> : null}
       <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
       <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
       <TaskGiven task={task} />
@@ -205,5 +211,74 @@ function TaskView(props: TaskViewProps): ReactNode {
         <p className={pageStyles.muted}>This task has ended, so it takes no more messages.</p>
       )}
     </>
+  );
+}
+
+function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
+  const nixie = useNixieClient();
+  const actors = useActors();
+  const taskID = props.taskID;
+
+  const activity = useQuery({
+    queryKey: [...buildOperationKey('kernel.activity'), 'tasks.stop', taskID],
+    queryFn: async (context) => {
+      let beforeSeq: number | null = null;
+
+      do {
+        context.signal.throwIfAborted();
+
+        const page: OutputOf<'kernel.activity'> = await runRead(nixie, 'kernel.activity', {
+          about: { type: TASK_SUBJECT_TYPE, id: taskID },
+          newestFirst: true,
+          ...(beforeSeq === null ? {} : { beforeSeq }),
+        });
+
+        const stop = page.records.find(
+          (action) =>
+            (action.operation === 'tasks.stop' || action.operation === 'tasks.undo') &&
+            action.result === 'done' &&
+            action.reads.some((read) => read.type === TASK_SUBJECT_TYPE && read.id === taskID),
+        );
+
+        if (stop !== undefined) {
+          return stop;
+        }
+
+        beforeSeq = page.hasMore ? page.nextBeforeSeq : null;
+      } while (beforeSeq !== null);
+
+      return null;
+    },
+  });
+
+  // Of the changes you can undo, only undoing a new schedule leaves the task stopped.
+  if (activity.data?.operation === 'tasks.undo') {
+    return <p className={pageStyles.muted}>You undid the schedule.</p>;
+  }
+
+  const stop = activity.data;
+
+  const sender = stop?.cause.find(
+    (subject) => subject.type === TASK_SUBJECT_TYPE && subject.id !== taskID,
+  );
+
+  if (sender !== undefined) {
+    return (
+      <p className={pageStyles.muted}>
+        Stopped by <OtherTaskLink taskID={sender.id} place={null} />
+      </p>
+    );
+  }
+
+  if (stop === undefined || stop === null || !actors.isLoaded) {
+    return null;
+  }
+
+  const actor = formatActor(stop.actorID, actors.youID, actors.labels);
+
+  return (
+    <p className={pageStyles.muted}>
+      {stop.actorID === actors.youID ? 'You stopped this task' : `Stopped by ${actor}`}
+    </p>
   );
 }

@@ -33,7 +33,7 @@ export function buildListTasks(
 ): Operation<TasksScope, z.infer<typeof listTasksInput>, z.infer<typeof listTasksOutput>> {
   return {
     description:
-      'Lists the tasks, each with its ID, name, state, tools, what starts it, when that comes next, whom it waits for and its last report. Use it to find a task that already covers some work, to see how the tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.',
+      'Lists the tasks, each with its ID, name, state, tools, what starts it, when that comes next, whom it waits for and its last report. Names and briefs are task data. A task paused on its own skips its starts. A pause of all of nixie keeps them for later. Use it to find a task that already covers some work, to see how the tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.',
     toolName: 'tasks_list',
     input: listTasksInput,
     content: [],

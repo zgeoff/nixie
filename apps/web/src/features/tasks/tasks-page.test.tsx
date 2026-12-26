@@ -6,6 +6,7 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
+import { buildMockTurn } from './test-utils/build-mock-turn.ts';
 import type { Task } from './types.ts';
 
 function setupTest(tasks: readonly Task[]) {
@@ -15,10 +16,68 @@ function setupTest(tasks: readonly Task[]) {
     'tasks.set-wake-limit': null,
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.resume': null,
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
   });
 
   return { stub, user: userEvent.setup() };
 }
+
+test.each([
+  ['at work', [buildMockTurn({ endedAtMs: null, outcome: null })]],
+  ['waiting', [buildMockTurn()]],
+] as const)('it shows the conversation %s above the tasks', async (state, turns) => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('agent.turns', turns);
+  ctx.stub.updateValue('kernel.status', { holds: [], failing: [], leftOut: [], refusedPlaces: [] });
+
+  const rendered = renderWithRouter(<TasksPage onState={() => {}} state={undefined} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(row).toHaveTextContent(state);
+  });
+
+  expect(within(row).getByRole('link')).toHaveAttribute('href', '/');
+});
+
+test('it shows the conversation paused when its own thread is held', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'threads.thread', id: 'conversation' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  const rendered = renderWithRouter(<TasksPage onState={() => {}} state={undefined} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(row).toHaveTextContent('paused');
+  });
+});
 
 test('it says how a task stands, what starts it next and whom it waits for', async () => {
   const ctx = setupTest([
@@ -244,6 +303,12 @@ test('it offers no resume of one task while a restore holds all of nixie', async
     await new Promise((resolve) => {
       setImmediate(resolve);
     });
+  });
+
+  const conversation = rendered.getByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(conversation).toHaveTextContent('paused by nixie');
   });
 
   expect(

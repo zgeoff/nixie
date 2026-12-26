@@ -22,6 +22,8 @@ export interface ImageDetailsProps {
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
+const words = css({ whiteSpace: 'pre-wrap' });
+
 // What an open image shows, with the button that forgets it.
 export function ImageDetails(props: ImageDetailsProps): ReactNode {
   const image = props.image;
@@ -39,7 +41,7 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
     <>
       <FullPicture alt={nameImage(image)} fileID={image.picture.fileID} />
       <h2 className={pageStyles.subheading}>{nameImage(image)}</h2>
-      {image.prompt === null ? null : <p>{image.prompt}</p>}
+      {image.prompt === null ? null : <p className={words}>{image.prompt}</p>}
       <p className={pageStyles.muted}>
         <ShownTime atMs={image.madeAtMs} />
         {image.isPinned ? ' · Pinned' : null}

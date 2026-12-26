@@ -144,6 +144,34 @@ test('it says why nixie refused the watch, and asks no more', () => {
   });
 });
 
+test('it says why nixie refused the watch of a desktop that moves, and asks no more', () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.accept({ connectionID: 'connection-1', actionID: 'action-1' });
+  ctx.sockets.opened[0]?.push(JSON.stringify({ kind: 'moving' }));
+  ctx.sockets.opened[0]?.drop(1000);
+  ctx.timer.advance(MOVING_RETRY_MS);
+
+  ctx.sockets.opened[1]?.answer({
+    kind: 'refused',
+    actionID: 'action-2',
+    refusal: { kind: 'no-computer', message: 'This nixie has no computer to watch.' },
+    sentence: 'This nixie has no computer to watch.',
+  });
+
+  ctx.timer.advance(MOVING_RETRY_MS);
+
+  expect({
+    status: ctx.shown.at(-1)?.status,
+    refusal: ctx.shown.at(-1)?.refusal,
+    opened: ctx.sockets.opened.length,
+  }).toStrictEqual({
+    status: 'refused',
+    refusal: 'This nixie has no computer to watch.',
+    opened: 2,
+  });
+});
+
 test('it says that the watch failed when the desktop ends before it shows', () => {
   const ctx = setupTest();
 

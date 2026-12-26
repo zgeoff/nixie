@@ -1,17 +1,16 @@
 import { done } from '@heynixie/kernel';
 import type { WiredPort } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ENTRY_SUBJECT_TYPE, ERASES_VAULT } from '../constants.ts';
+import { CARDS_OFF_MESSAGE, ENTRY_SUBJECT_TYPE, ERASES_VAULT } from '../constants.ts';
 import { readEntry } from '../state/read-entry.ts';
-import type { VaultKit, VaultPlan } from '../types.ts';
+import type { Entry, VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
 import { buildEntryUses } from './build-entry-uses.ts';
 import { readEntryFields } from './read-entry-fields.ts';
 import { readIsLocked } from './read-is-locked.ts';
 import { vaultInputs } from './vault-inputs.ts';
 import { refuseVault, vaultRefusal } from './vault-refusal.ts';
+import type { Refused } from './vault-refusal.ts';
 import { writeEntryEnd } from './write-entry-end.ts';
-
-const UNKNOWN = refuseVault('unknown-entry', 'No entry has that ID.');
 
 export function buildForgetEntry(
   kit: VaultKit,
@@ -26,9 +25,9 @@ export function buildForgetEntry(
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.forget', 'vault.end-locked'],
     check: async (input, tx) => {
-      const entry = await readEntry(tx, input.entryID);
+      const found = await readForgettable(plan, tx, input.entryID);
 
-      return entry === null ? UNKNOWN : undefined;
+      return found.kind === 'refused' ? found : undefined;
     },
     impact: async (input, tx) => {
       const entry = await readEntry(tx, input.entryID);
@@ -46,11 +45,13 @@ export function buildForgetEntry(
       fields: await readEntryFields(tx, input.entryID),
     }),
     apply: async (tx, input) => {
-      const entry = await readEntry(tx, input.entryID);
+      const found = await readForgettable(plan, tx, input.entryID);
 
-      if (entry === null) {
-        return UNKNOWN;
+      if (found.kind === 'refused') {
+        return found;
       }
+
+      const entry = found.entry;
 
       await tx.withdrawQuestions({ type: ENTRY_SUBJECT_TYPE, id: entry.entryID });
 
@@ -63,4 +64,20 @@ export function buildForgetEntry(
       return erased.mayLeaveQuotes === true ? done({ mayLeaveQuotes: true }) : done({});
     },
   });
+}
+
+async function readForgettable(
+  plan: VaultPlan,
+  tx: VaultReadTx,
+  entryID: string,
+): Promise<Refused | { readonly kind: 'found'; readonly entry: Entry }> {
+  const entry = await readEntry(tx, entryID);
+
+  if (entry === null) {
+    return refuseVault('unknown-entry', 'No entry has that ID.');
+  }
+
+  return entry.kind === 'card' && !plan.takesCards
+    ? refuseVault('cards-off', CARDS_OFF_MESSAGE)
+    : { kind: 'found', entry };
 }

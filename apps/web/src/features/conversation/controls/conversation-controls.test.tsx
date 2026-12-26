@@ -70,7 +70,13 @@ test('it offers only Restart once a stop holds the conversation', async () => {
   const ctx = setupTest();
 
   ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
-  ctx.updateActivity([buildMockActionRecord({ operation: 'conversation.stop' })]);
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      operation: 'conversation.stop',
+      summary: { sentence: 'Stop the conversation', fields: [] },
+    }),
+  ]);
 
   const rendered = ctx.render();
 
@@ -104,7 +110,13 @@ test('it restarts a stopped conversation', async () => {
   const ctx = setupTest();
 
   ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
-  ctx.updateActivity([buildMockActionRecord({ operation: 'conversation.stop' })]);
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      operation: 'conversation.stop',
+      summary: { sentence: 'Stop the conversation', fields: [] },
+    }),
+  ]);
 
   const rendered = ctx.render();
 

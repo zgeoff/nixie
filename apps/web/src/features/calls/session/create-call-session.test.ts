@@ -20,11 +20,14 @@ function setupTest() {
   const sound = buildStubCallBrowser();
   const microphone = buildStubMicrophone({ permission: 'prompt', answer: 'allow' });
 
+  const signedIn = new AbortController();
+
   const session = createCallSession({
     nixie: {
       ...stub.nixie,
       now: () => 5000 + timer.now(),
       startLastingTimer: timer.startTimer,
+      sessionSignal: signedIn.signal,
       openSocket: (operation, input) =>
         Object.defineProperty(sockets.openSocket(operation, input), 'bufferedAmount', {
           get: () => waiting.bytes,
@@ -43,6 +46,9 @@ function setupTest() {
     sound,
     microphone,
     session,
+    signOut: () => {
+      signedIn.abort();
+    },
     readPhase: () => session.readSnapshot().phase,
     readHangUps: () => stub.calls.filter((call) => call.operation === 'calls.hang-up').length,
   };
@@ -780,5 +786,31 @@ test('#dismiss forgets a call that ended, and never one that goes on', async () 
   expect({ goingOn, after: ctx.readPhase() }).toStrictEqual({
     goingOn: 'connecting',
     after: 'idle',
+  });
+});
+
+test('it stops the microphone, the sound and the connection of a live call once you sign out', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  const phaseBefore = ctx.readPhase();
+
+  ctx.signOut();
+
+  expect({
+    phaseBefore,
+    phase: ctx.readPhase(),
+    isSocketClosed: ctx.sockets.opened[0]?.isClosed(),
+    isSoundClosed: ctx.sound.audios[0]?.isClosed(),
+    track: ctx.microphone.readTracks()[0]?.readyState,
+  }).toStrictEqual({
+    phaseBefore: 'live',
+    phase: 'ended',
+    isSocketClosed: true,
+    isSoundClosed: true,
+    track: 'ended',
   });
 });

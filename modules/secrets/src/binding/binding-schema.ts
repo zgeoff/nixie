@@ -36,6 +36,10 @@ export const partsSchema = z
 // Without its parts, which some sites need and others may leave out.
 export const typedPlacement = z.strictObject({
   kind: z.literal('typed'),
+  noun: z
+    .string()
+    .regex(/^[a-z]+(?: [a-z]+)*$/u)
+    .exactOptional(),
   whileTyped: z.literal('hold-tab').exactOptional(),
 });
 

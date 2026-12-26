@@ -18,7 +18,7 @@ export async function writeWaitStopped(
   await tx.withdrawQuestions(subject);
 
   if (offering === undefined) {
-    if (row.is_forgotten === 0 && row.until_ms !== OVER_UNTIL_MS) {
+    if (row.until_ms !== OVER_UNTIL_MS) {
       await tx.append({ kind: WAIT_KINDS.untilSet, subject, clear: { untilMs: OVER_UNTIL_MS } });
     }
 

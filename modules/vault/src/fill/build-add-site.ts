@@ -8,6 +8,7 @@ import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import type { Refused } from '../entry/vault-refusal.ts';
 import { writeEntryChange } from '../entry/write-entry-change.ts';
 import { readEntry } from '../state/read-entry.ts';
+import { readGroupName } from '../state/read-group-name.ts';
 import type { Entry, FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import type { FillInputs } from './build-fill-inputs.ts';
 import { requireTarget } from './require-target.ts';
@@ -52,10 +53,12 @@ export function buildAddSite<View extends PageView>(kit: VaultKit, plan: FillPla
         sentence: 'Let nixie type a password on one more site',
         fields: [
           ...(await readEntryFields(tx, input.entryID)),
+          { label: 'Group', value: await readGroupName(tx, target.entry.groupID) },
           { label: 'New site', value: target.view.origin },
           { label: 'Its sites now', value: target.entry.sites.join('\n') },
           ...(target.view.picture === null ? [] : [{ label: 'Page', file: target.view.picture }]),
         ],
+        approveLabel: 'Add the site',
         basis: `${String(target.entry.version)} ${input.viewID}`,
       };
     },

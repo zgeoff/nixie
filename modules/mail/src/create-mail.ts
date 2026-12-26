@@ -126,7 +126,17 @@ export function createMail(options: MailOptions) {
       : { sinceSeq: mailbox.sinceSeq };
   });
 
-  return { feature, isOwnAddress };
+  // Whether the mail of an account with that username arrives here. A name that is no address doesn't
+  // say where its mail goes, and any connected mailbox does for it.
+  const readGetsMail = kit.readPort(async (tx, username: string | null): Promise<boolean> => {
+    const mailbox = await readMailbox(tx);
+
+    const address = username === null ? null : parseAddress(username);
+
+    return mailbox !== null && (address === null || parseAddress(mailbox.address) === address);
+  });
+
+  return { feature, isOwnAddress, readGetsMail };
 }
 
 // Why nobody can wait for mail, or null.

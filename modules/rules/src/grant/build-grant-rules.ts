@@ -3,6 +3,7 @@ import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { isSiteKind } from '../match/is-site-kind.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
+import type { UseNames } from '../types.ts';
 import { collectGrantFields } from './collect-grant-fields.ts';
 import {
   TASK_RULE_WRITTEN_KIND,
@@ -23,6 +24,7 @@ export interface GrantRulesDeps
   extends Pick<Grants, 'readChanges' | 'writeChange'>, Pick<GrantOffers, 'writeOffersClosed'> {
   readonly readGrant: GrantWiring['read'];
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
 }
 
 type GrantRulesInput = z.output<typeof grantInputSchema>;
@@ -98,7 +100,9 @@ export function buildGrantRules(
       }
 
       const zone = await deps.readZone(tx.wired);
+      const names = await deps.readUseNames(tx.wired);
 
+      const reader = { subject: input.subject, zone, names };
       const grant = plan.grant;
       const changes = plan.proposed.changes;
 
@@ -117,7 +121,7 @@ export function buildGrantRules(
           ...collectGrantFields(grant),
           ...changes.map((change, index) => ({
             label: `Change ${String(index + 1)}`,
-            value: renderGrantChange(change, { subject: input.subject, zone }, 'plain'),
+            value: renderGrantChange(change, reader, 'plain'),
           })),
           { label: 'Asks you first', value: renderAsksFirst(grant.places) },
           ...listed,

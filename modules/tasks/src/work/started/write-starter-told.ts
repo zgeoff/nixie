@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksClosed } from '../asks/write-asks-closed.ts';
@@ -39,7 +40,7 @@ export interface ToldStarter {
   readonly wake: boolean;
 }
 
-// Tells the task that started this one what became of it, which closes what the starter asked it. A
+// Tells the conversation of a silent or stopped run, or the task that started this one. A
 // starter between its starts reads it at the next one. Nothing goes to a starter that has ended.
 export async function writeStarterTold(
   tx: WriteTx<TasksScope>,
@@ -47,6 +48,33 @@ export async function writeStarterTold(
   task: TaskItem,
   told: ToldStarter,
 ): Promise<void> {
+  if (task.started_by === null) {
+    const news = told.news;
+
+    if (
+      told.run !== null &&
+      task.definition.report !== 'none' &&
+      news.kind === 'ended' &&
+      (news.state === 'finished' || news.state === 'stopped')
+    ) {
+      await parts.messages.deliver(tx.wired, parts.options.threadID, 'startedEnded', {
+        key: told.key,
+        copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+        wake: told.wake,
+        from: { thread: told.run.thread_id },
+        value: {
+          isForConversation: true,
+          name: news.name,
+          state: news.state,
+          reason: news.reason,
+          text: renderEndedLine(news),
+        },
+      });
+    }
+
+    return;
+  }
+
   const starter = await readOpenStarter(tx, task);
 
   if (starter === null) {
@@ -93,7 +121,11 @@ export async function writeStarterTold(
     .with({ kind: 'report' }, (news) =>
       parts.messages.deliver(tx.wired, threadID, 'startedReport', {
         ...delivery,
-        value: { name: news.name, text: news.text },
+        value: {
+          name: news.name,
+          text: news.text,
+          taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE),
+        },
       }),
     )
     .with({ kind: 'failed' }, (news) =>

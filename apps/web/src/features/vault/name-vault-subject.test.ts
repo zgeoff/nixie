@@ -19,8 +19,14 @@ function setupTest() {
   const stub = buildStubNixie({
     'vault.read-entries': {
       entries: [
-        { ...entry, entryID: 'entry-1', label: 'Tide shop', isForgotten: false },
-        { ...entry, entryID: 'entry-2', label: null, isForgotten: true },
+        {
+          ...entry,
+          entryID: 'entry-1',
+          shortID: 'acc_k3m9',
+          label: 'Tide shop',
+          isForgotten: false,
+        },
+        { ...entry, entryID: 'entry-2', shortID: 'acc_p7w2', label: null, isForgotten: true },
       ],
       groups: [{ groupID: 'group-1', name: 'market', isDefault: true }],
       takesCards: true,

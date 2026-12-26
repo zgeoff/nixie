@@ -6,7 +6,7 @@ import { checkCondition } from '../condition/check-condition.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { RuleBody, WrittenRule } from '../types.ts';
+import type { RuleBody, UseNames, WrittenRule } from '../types.ts';
 import { collectConditionFields } from './collect-condition-fields.ts';
 import {
   MANDATE_READ_LIMIT,
@@ -31,6 +31,7 @@ export interface ProposeMandateDeps {
   // your actor's ID, which tells your notes from nixie's
   readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
   readonly writeOpened: Mandates['writeOpened'];
 }
@@ -90,13 +91,14 @@ export function buildProposeMandate(
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: true }),
     describe: async (input, tx) => {
       const zone = await readWordsZone(deps.readZone, tx.wired);
+      const names = await deps.readUseNames(tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
       const ends = end.kind === 'ends' ? formatCardTime(end.expiresAtMs, zone) : 'never';
 
       const worded = input.rules.map((rule) => ({
         rule,
-        words: renderRuleWords(rule, zone, 'plain'),
+        words: renderRuleWords(rule, zone, 'plain', names),
       }));
 
       // The title is the proposer's words, so the rules open the card and the title keeps to its field.
@@ -138,6 +140,8 @@ export function buildProposeMandate(
         return refuse(end.refusal);
       }
 
+      const names = await deps.readUseNames(tx.wired);
+
       const wordsZone = zone ?? 'UTC';
       const ruleIDs: string[] = [];
       const rules = [];
@@ -164,6 +168,7 @@ export function buildProposeMandate(
           rule: written.shortID,
           ...toRuleWords(body, {
             zone: wordsZone,
+            names,
             noteBy: tx.action.actor.id === deps.you ? 'you' : 'nixie',
           }),
         });

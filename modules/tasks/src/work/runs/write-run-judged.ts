@@ -116,7 +116,7 @@ async function writeEndReason(
   });
 }
 
-// The task that started this one hears that no report comes.
+// Tell the starter when the run has no reply to report.
 async function writeSilentEnd(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,

@@ -19,13 +19,17 @@ export function usePress<Name extends OperationName>(
   // answered it, which changes with each change, also a change back, or an ID that never comes back.
   // A value built on each render would give every press a new ID.
   shown: unknown,
+
+  // Where the open presses stay in place of the page's own list, for an input that holds a secret:
+  // an open press keeps its input.
+  ownPresses?: Map<string, OpenPress>,
 ): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
-    const open = openPresses.get(nixie) ?? new Map<string, OpenPress>();
+    const open = ownPresses ?? openPresses.get(nixie) ?? new Map<string, OpenPress>();
     const key = JSON.stringify([name, input]);
     const kept = open.get(key);
     const sinceEndMs = nixie.now() - (kept?.endedAtMs ?? nixie.now());
@@ -35,7 +39,10 @@ export function usePress<Name extends OperationName>(
 
     const clientActionID = isKept ? kept.clientActionID : crypto.randomUUID();
 
-    openPresses.set(nixie, open);
+    if (ownPresses === undefined) {
+      openPresses.set(nixie, open);
+    }
+
     open.set(key, { clientActionID, shown, endedAtMs: null });
 
     setState('sending');
