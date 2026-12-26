@@ -8,9 +8,11 @@ import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildRecordingReplies } from './build-recording-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildRingReplies } from './build-ring-replies.ts';
 import { buildServerToolReplies } from './build-server-tool-replies.ts';
@@ -66,11 +68,13 @@ export function buildScriptedReplies(
     ...ruleWrite,
     ...places,
     ...notebook,
+    ...(reply.keepMoment === undefined ? [] : buildMomentReplies(reply.keepMoment)),
     ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
+    ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
     ...computer,
     ...draw,
     ...serverTool,
@@ -117,7 +121,7 @@ function pickMatch(
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
 
 function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, persona, ...start } = task;
+  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
 
   return {
     toolUse: {
@@ -131,6 +135,9 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {
   return [
     ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
+    ...(task.askRecording === undefined
+      ? []
+      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
     { text: task.reply, when: isTaskTurn },
   ];
 }

@@ -53,6 +53,40 @@ test('it renames the file when it gets a name', async () => {
   expect(ctx.getFile(file.id).name).toBe('Notes 2');
 });
 
+test('it keeps the name of the file when the new name is null, and shows none on the card', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.showFile({ name: 'Trip plan' });
+
+  ctx.asks.add('google.drive-change');
+
+  await ctx.change({ fileID: file.fileID, name: null, text: 'new' });
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve([]);
+
+  expect(JSON.stringify(card?.description)).not.toContain('New name');
+  expect(ctx.getFile(file.id).name).toBe('Trip plan');
+  expect(ctx.readText(file.id)).toBe('new');
+});
+
+test('it gives your rules a null name as one that is left out', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.showFile();
+
+  const judged = new Map<string, unknown>();
+
+  ctx.rules.rule = (asked) => {
+    judged.set(asked.operation, asked.input);
+
+    return 'allow';
+  };
+
+  await ctx.change({ fileID: file.fileID, name: null, text: 'new' });
+
+  expect(judged.get('google.drive-change')).toStrictEqual({ fileID: file.fileID, text: 'new' });
+});
+
 test('it keeps the marks of the latest changes, as many as Google takes', async () => {
   const ctx = await setupTest();
 

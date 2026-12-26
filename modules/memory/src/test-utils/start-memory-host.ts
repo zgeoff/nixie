@@ -4,7 +4,10 @@ import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils'
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
+import { buildMemoryItems } from '../items/build-memory-items.ts';
+import type { StoredBody } from '../items/build-memory-items.ts';
 import { memory } from '../memory.ts';
+import { buildVersionOptions } from '../operations/writes/build-version-options.ts';
 import type { IndexSettings } from '../types.ts';
 import { buildLetters } from './build-letters.ts';
 import { buildMessages } from './build-messages.ts';
@@ -82,6 +85,37 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     reported,
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
+    writeSecret: (secret: string) => {
+      built.secrets.add(secret);
+    },
+
+    // An item with no gist, which only an import makes.
+    writeItemWithoutGist: (text: string, source: StoredBody['sources'][number]) =>
+      host.write(built.memory, async (tx) => {
+        const writer = { byOwner: true, threadID: null, model: null };
+
+        const body = {
+          text,
+          gist: '',
+          topic: 'Misc',
+          triggers: [],
+          subject: 'owner' as const,
+          untilMs: null,
+          sources: [source],
+        };
+
+        await buildMemoryItems().write(
+          tx,
+          body,
+          buildVersionOptions({
+            body,
+            provenance: 'untrusted',
+            writer,
+            wordsVersion: 1,
+            maker: writer,
+          }),
+        );
+      }),
 
     // The assistant at work on a thread, which its changes and reads then name. The threads that
     // started that one come after it.
@@ -208,6 +242,8 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 }
 
 function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure[]) {
+  const secrets = new Set<string>();
+
   const searching = search.create({
     openKeywordIndex: () => buildWordIndex(options.wordScores),
     encoder: options.encoder ?? null,
@@ -220,6 +256,8 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
   const { feature, ...ports } = memory({
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
+    scrubText: (text) =>
+      [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
     ...(options.pinnedCoreTokens === undefined
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),
@@ -250,6 +288,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
   return {
     memory: feature,
     ports,
+    secrets,
     letters,
     messages,
     features: [feature, letters] as const,

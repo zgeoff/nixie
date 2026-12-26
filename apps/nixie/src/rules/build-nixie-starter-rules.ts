@@ -234,6 +234,18 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       note: 'Changing the password of an account of yours always asks.',
     },
     {
+      name: 'allow-spending',
+      ruling: 'allow',
+      effects: ['wallet.pay'],
+      note: 'Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank.',
+    },
+    {
+      name: 'allow-wallet-care',
+      ruling: 'allow',
+      effects: ['wallet.cancel'],
+      note: 'Marking a purchase that repeats as cancelled never asks, because it cancels nothing at the shop.',
+    },
+    {
       name: 'allow-solving',
       ruling: 'allow',
       effects: ['computer.fetch', 'computer.send'],

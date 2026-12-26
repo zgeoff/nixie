@@ -203,6 +203,8 @@ needs its reader's default too.
 | `agent.request-ended`, in [the agent](agent.md)                                           | `cutBy`                                        | a restart cut the request             |
 | the agent's records that hold a time                                                      | the zone each was written in                   | the zone of the read                  |
 | a saved file, in [files](files.md)                                                        | what made it, its thread, and if it was shared | unknown, and not shared               |
+| `coding.answer-due`, in [coding sessions](../features/coding.md)                          | `wordsID`, in clear                            | the history leaves the message out    |
+| `coding.message-failed`, in [coding sessions](../features/coding.md)                      | `state`, in clear                              | nobody knows whether it arrived       |
 
 ### Opening a store
 

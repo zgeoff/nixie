@@ -23,7 +23,6 @@ export const mailMatch = z.strictObject({
   from: sender
     .array()
     .min(1)
-    .max(20)
     .optional()
     .describe(
       'Senders, each an address such as sam@example.org, or a domain such as @example.org, which leaves out its subdomains. Leave it out for any sender.',
@@ -31,7 +30,6 @@ export const mailMatch = z.strictObject({
   subject: z
     .string()
     .min(1)
-    .max(200)
     .optional()
     .describe('Words that the subject holds, in any case, such as invoice.'),
   threadID: field

@@ -655,6 +655,59 @@ test.each([
   expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
+test('it searches for the listening tool, then asks about the last file that the request names', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = {
+    messages: [
+      { role: 'user', content: 'the picture fle_a1b2' },
+      { role: 'user', content: [{ type: 'text', text: 'the recording fle_c3d4, 0:12 long' }] },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'recordings_ask' } },
+    {
+      name: 'recordings_ask',
+      input: { fileID: 'fle_c3d4', question: 'What drips?', from: '0:05', to: '0:12' },
+    },
+    'A tap drips.',
+  ]);
+});
+
+test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Kept.', keepMoment: { title: 'The first frost', messages: 3 } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_c3"},{"messageID":"msg_b2"},{"messageID":"msg_a1"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: {
+        threadID: 'conversation',
+        include: ['user', 'assistant'],
+        newestFirst: true,
+        limit: 3,
+      },
+    },
+    { name: 'tool_search', input: { query: 'moments_keep' } },
+    { name: 'moments_keep', input: { first: 'msg_a1', last: 'msg_c3', title: 'The first frost' } },
+    'Kept.',
+  ]);
+});
+
 test('it asks for a backup, then reads how the backups are, once a search loaded each tool', () => {
   const replies = buildScriptedReplies(
     { text: 'A copy is on its way.', backup: true },

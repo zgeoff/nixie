@@ -27,21 +27,21 @@ flowchart LR
 v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
 under its own titles.
 
-| What v1 does                                                                                                    | v2            | v1 test, or the reason for a change                                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keeps an unsent message over a reload, with its pictures and when you wrote it                                  | kept          | `it keeps the images of an unsent message across a reload, and sends them with it`, `it keeps when you wrote an unsent message across a reload`                            |
-| Holds a message over 2 minutes old until you press Send                                                         | kept          | `it holds a message that passed 2 minutes old while its send waited, instead of retrying it`                                                                               |
-| Tries again by itself after no answer, with growing pauses, and at once when the page or the network comes back | kept          | `it retries a send the API did not answer after growing pauses, and sends it once the API answers`, `it retries a waiting send at once when the browser comes back online` |
-| Leaves a refused message for you                                                                                | kept          | `it leaves a send the API refused for you to retry`                                                                                                                        |
-| Sends waiting messages one after another, in order                                                              | kept          | `it sends a stored message with images before one you send while its images load`                                                                                          |
-| Never sends a message that another tab discarded                                                                | kept          | `it never sends a message that another tab discarded while its send waited in the queue`, `it keeps the 500 newest discards, dropping the oldest first`                    |
-| Drops a message that was forgotten from its own storage                                                         | kept          | `it drops a forgotten message from memory and device storage`                                                                                                              |
-| Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept          | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
-| Lists what quotes a message before you forget it                                                                | built in part | v2 has a test for each module's lines. Files and the notebook give theirs, and no other module does                                                                        |
-| Names the task or the message that a file came from                                                             | kept          | None found                                                                                                                                                                 |
-| Shows no recovery code unless the stored copy is the one it sent                                                | kept          | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
-| Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept          | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
-| Fixes its pages in one app                                                                                      | changed       | A second distribution would have to copy the client                                                                                                                        |
+| What v1 does                                                                                                    | v2      | v1 test, or the reason for a change                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keeps an unsent message over a reload, with its pictures and when you wrote it                                  | kept    | `it keeps the images of an unsent message across a reload, and sends them with it`, `it keeps when you wrote an unsent message across a reload`                            |
+| Holds a message over 2 minutes old until you press Send                                                         | kept    | `it holds a message that passed 2 minutes old while its send waited, instead of retrying it`                                                                               |
+| Tries again by itself after no answer, with growing pauses, and at once when the page or the network comes back | kept    | `it retries a send the API did not answer after growing pauses, and sends it once the API answers`, `it retries a waiting send at once when the browser comes back online` |
+| Leaves a refused message for you                                                                                | kept    | `it leaves a send the API refused for you to retry`                                                                                                                        |
+| Sends waiting messages one after another, in order                                                              | kept    | `it sends a stored message with images before one you send while its images load`                                                                                          |
+| Never sends a message that another tab discarded                                                                | kept    | `it never sends a message that another tab discarded while its send waited in the queue`, `it keeps the 500 newest discards, dropping the oldest first`                    |
+| Drops a message that was forgotten from its own storage                                                         | kept    | `it drops a forgotten message from memory and device storage`                                                                                                              |
+| Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept    | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
+| Lists what quotes a message before you forget it                                                                | kept    | v2 has a test for each module's lines                                                                                                                                      |
+| Names the task or the message that a file came from                                                             | kept    | None found                                                                                                                                                                 |
+| Shows no recovery code unless the stored copy is the one it sent                                                | kept    | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
+| Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept    | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
+| Fixes its pages in one app                                                                                      | changed | A second distribution would have to copy the client                                                                                                                        |
 
 ## Contracts
 
@@ -98,7 +98,7 @@ interface WebModule<Feature extends string> {
   readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 }
 
-// Two more fields of a module, for what it adds to pages it doesn't own.
+// More fields of a module, for what it adds to pages it doesn't own.
 interface WebModule<Feature extends string> {
   // One line above every page, such as a backup that is late. It draws nothing when it has nothing to
   // say.
@@ -108,6 +108,18 @@ interface WebModule<Feature extends string> {
   // whose notes belong to one thread gives none for the others. sinceMs is when the oldest message
   // shown came, or null while none shows.
   useTimelineNotes?: (threadID: string, sinceMs: number | null) => TimelineNotes;
+
+  // One line under a forget that is done, such as whether a backup still holds what you forgot.
+  AfterForget?: ComponentType;
+
+  // The page of a thread that this module's feature runs, which a message from it links to, such as
+  // { label: 'the task "Seed order"', to: '/tasks/6f1c' }. null for any other thread, and for one
+  // whose subject was forgotten. atMs is the moment that the link opens at, and hash is that moment's
+  // place on the page.
+  describeThread?: (
+    thread: { threadID: string; atMs: number | null },
+    read: ReadAct,
+  ) => Promise<{ label: string; to?: string; hash?: string } | null>;
 }
 
 // Two more, for the browser lock.
@@ -262,7 +274,7 @@ type UnsentState =
 - One forget can erase a hundred records. After the last erase, the page does each read that a
   module watches for an erase once.
 - A module can draw notes in a thread's timeline, with `useTimelineNotes`. Memory does, in the
-  conversation alone.
+  conversation and on a task's page.
 
 - The system half imports no module, and a module imports no other module. A check reads the
   imports.
@@ -297,7 +309,8 @@ type UnsentState =
   by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`. No module owns
   an action, so for one the page takes the `forget` that any module describes, such as the code
   module's for a code run. When two modules describe one, the page forgets nothing and says why.
-- The confirmation lists what else the forget takes. After the forget, the page offers nothing more.
+- The confirmation lists what else the forget takes. After the forget, the page offers nothing more,
+  and most pages show the `AfterForget` of every module.
 - The files module owns every file and names no feature. For a file that a code run wrote, it gives
   the code run as `madeWith`. The code module then lists the code run's other files, and gives
   `code.forget` as the action.
@@ -430,35 +443,9 @@ The vault's module does all of this. The system half of the client knows nothing
 
 ## Not built yet
 
-- **`AfterForget`.** It is to be an optional part of a module: one line under a forget that is done.
-  [Backups](../features/backups.md) needs it.
-- **A feature that uses `Notice` or the microphone.** [Backups](../features/backups.md) needs the
-  first, and [calls](../features/calls.md), [voice](../features/voice.md) and
-  [wall screens](../features/wall-screens.md) the second.
-- **The `forget` of an action.** The page takes a described `forget` only from the owner of the
-  subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
-- **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.
-  [Moments](../features/moments.md) and [tasks](../features/tasks.md) need it on a task's page.
-- **`describeThread`**, an optional field of a module. It gives the label and the link of a thread
-  that the module's feature owns. The [conversation](../features/conversation.md) and
-  [tasks](../features/tasks.md) need it.
-
-  ```ts
-  // { label: 'the task "Seed order"', to: '/tasks/6f1c' }, or null for a thread of another feature.
-  // atMs: the moment in the thread that the link opens at
-  describeThread?: (
-    asked: { threadID: string; atMs: number },
-    read: ReadAct,
-  ) => Promise<{ label: string; to: string } | null>;
-  ```
-
-- **A card above every page.** You find a new open card on the questions page, and the conversation
-  links to it with a count. Nothing brings it above the page you are on.
-- **A page for limits** in the system half. [Devices](../features/devices.md) is to add its own
-  pages.
-- **A module's lines about a forget,** for every feature but the conversation, files, code runs and
-  the notebook, such as memory and tasks.
-- **A box to write to a task on its page.** The page shows the task and takes no message.
+- **`AfterForget` after some forgets.** The pages for images, mail, coding sessions, the vault,
+  Google accounts and widgets show no line of it.
+- **A page for limits.** The system half has none.
 - No test answers a card on one device while another shows it on screen. One test covers a page that
   was hidden meanwhile.
 

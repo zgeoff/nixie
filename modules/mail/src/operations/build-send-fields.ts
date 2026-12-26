@@ -11,7 +11,7 @@ export function buildSendFields(replyExpiryMs: number) {
   return {
     text: z
       .string()
-      .regex(/\S/u, 'write the words to send')
+      .min(1, 'write the words to send')
       .max(MOST_TEXT_CHARS)
       .describe('The plain text of the mail, up to 100,000 characters.'),
     files: z

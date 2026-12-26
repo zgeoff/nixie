@@ -45,17 +45,31 @@ esac
 
   const result = await ctx.run();
 
-  const [download] = readStubCalls(ctx.binPath);
+  const calls = readStubCalls(ctx.binPath);
+  const [download] = calls;
+  const imageCommands = calls.map((call) => call.argv).filter((argv) => argv.includes('impz'));
 
   expect({
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
     downloaded: download?.argv.at(-1),
+    imageCommands,
     handedOn: readFileSync(ctx.env.GITHUB_ENV, 'utf8'),
   }).toStrictEqual({
     exitCode: 0,
     stdout: '::add-mask::garden-key\n',
     downloaded: `https://raw.githubusercontent.com/zgeoff/impz/v${rootPackage.workspaces.catalog['@impz/client']}/deploy/bootstrap.sh`,
+    imageCommands: ['nixie-test', 'nixie-test-next'].map((name) => [
+      'podman',
+      'exec',
+      'imp-host',
+      'impz',
+      'images',
+      'add',
+      expect.stringMatching(/^[^@\s]+@sha256:[a-f0-9]{64}$/u),
+      '--name',
+      name,
+    ]),
     handedOn: expect.stringMatching(
       /^NIXIE_IMP_TEST_URL=http:\/\/10\.88\.0\.3:7070\nNIXIE_IMP_TEST_TOKEN=garden-key\nNIXIE_IMP_TEST_IMAGE=nixie-test\nNIXIE_IMP_TEST_NEXT_IMAGE=nixie-test-next\nNIXIE_IMP_TEST_HOST_ADDRESSES=[\d.,]*\n$/u,
     ),

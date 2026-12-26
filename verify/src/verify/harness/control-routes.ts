@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
 import { conversationControlRoutes } from './conversation-control-routes.ts';
+import { listedTaskSchema } from './listed-task-schema.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
+import { askRecordingFields, recordingControlRoutes } from './recording-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -15,15 +17,6 @@ export const earlierResultSchema = z.strictObject({
   field: z.string().min(1),
 });
 
-const listedTaskSchema = z.strictObject({
-  taskID: z.string(),
-  name: z.string(),
-  state: z.string(),
-
-  // the kind of each event about the task or on its threads, oldest first
-  records: z.array(z.string()),
-});
-
 const startedTaskSchema = z.strictObject({
   name: z.string().min(1),
   brief: z.string().min(1),
@@ -31,6 +24,7 @@ const startedTaskSchema = z.strictObject({
 
   // a memory the task saves in its first turn, before its reply
   memory: z.string().min(1).optional(),
+  ...askRecordingFields,
 
   // 'none' leaves the user's persona out of what the task reads
   persona: z.enum(['default', 'none']).optional(),
@@ -334,6 +328,7 @@ export const controlRoutes = {
           caption: z.string().min(1).optional(),
         })
         .optional(),
+      ...askRecordingFields,
 
       // the computer tools the model uses one after another before its reply, such as browser_open. A
       // step on a page names the control, and the harness adds the IDs that the computer last showed.
@@ -368,6 +363,11 @@ export const controlRoutes = {
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // a moment the model keeps before its reply, from that many of the newest messages
+      keepMoment: z
+        .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
+        .optional(),
 
       // the ID of a message, or of a tool call, that the model asks to forget before its reply
       forget: forgottenSchema.optional(),
@@ -486,6 +486,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
+  ...recordingControlRoutes,
   ...codingControlRoutes,
   ...mailControlRoutes,
   deliverGmail: {

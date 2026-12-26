@@ -1,7 +1,9 @@
 import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
+  buildMomentsModule,
   buildNotebookModule,
+  buildWalletModule,
   callsModule,
   codeModule,
   codingModule,
@@ -19,6 +21,7 @@ import {
   modelsModule,
   notificationsModule,
   placesModule,
+  recordingsModule,
   remindersModule,
   rulesModule,
   screensModule,
@@ -30,6 +33,7 @@ import {
   vaultModule,
   webPagesModule,
 } from '@heynixie/web/modules';
+import { linkPayerThread } from './link-payer-thread.ts';
 
 const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
 
@@ -56,6 +60,12 @@ const taskSessions: WebModule<string> = {
   watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
 };
 
+// The Wallet page lists the cards, which only the vault adds, locks and forgets.
+const walletCards: WebModule<string> = {
+  name: 'wallet-cards',
+  watches: [{ eventKindPrefix: 'vault.', operations: ['wallet.read'] }],
+};
+
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
   conversationModule,
@@ -72,7 +82,7 @@ export const webModules: readonly WebModule<string>[] = [
         to: '/memory',
         buildSearch: (id) => ({ item: id }),
       },
-      { type: 'moments.moment', words: 'a moment' },
+      { type: 'moments.moment', words: 'a moment', to: '/moments' },
     ],
   }),
   remindersModule,
@@ -83,6 +93,7 @@ export const webModules: readonly WebModule<string>[] = [
   timeModule,
   computerModule,
   memoryModule,
+  buildMomentsModule({ memory: { module: 'memory', type: 'memory.item', to: '/memory' } }),
   screensModule,
   instructionsModule,
   skillsModule,
@@ -92,11 +103,14 @@ export const webModules: readonly WebModule<string>[] = [
   modelsModule,
   mcpModule,
   spendingModule,
+  recordingsModule,
   googleModule,
   notificationsModule,
   webPagesModule,
   mailModule,
   vaultModule,
+  buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
+  walletCards,
   healthModule,
   backupsModule,
 ];

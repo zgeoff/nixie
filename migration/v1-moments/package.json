@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/v1-moments",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's moments",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/moments": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

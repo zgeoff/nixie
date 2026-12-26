@@ -351,9 +351,9 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  // Whether this module's feature can listen to a recording, which the conversation then offers to
+  // Whether this module's feature can listen to a recording now, which the conversation then offers to
   // attach. Left out: it can't.
-  readonly canListen?: boolean;
+  readonly useCanListen?: () => boolean;
   readonly shownItems?: ShownItemsView;
 
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it

@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/v1-wallet",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for what v1 bought with your cards",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/wallet": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*"
+  }
+}

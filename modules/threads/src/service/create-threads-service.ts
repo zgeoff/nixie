@@ -9,7 +9,6 @@ import type {
   Worker,
   WriteTx,
 } from '@heynixie/kernel';
-import { search } from '@heynixie/search';
 import {
   MESSAGE_SHORT_ID_PREFIX,
   TEXT_TYPE,
@@ -24,8 +23,8 @@ import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts } from '../messages/write-delivery.ts';
 import { writeLateResult } from '../messages/write-late-result.ts';
 import { buildReadRecord } from '../record/build-read-record.ts';
+import { buildRecordReads } from '../record/build-record-reads.ts';
 import { readRecordMessages } from '../record/read-record-messages.ts';
-import { RECORD_SEARCH } from '../record/record-search.ts';
 import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { buildReadRestored } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
@@ -110,7 +109,8 @@ const WAIT_DEFAULTS: WaitDefaults = {
 
 // The threads service. Each call builds its own kit, so every host turns on a fresh one.
 export function createThreadsService(
-  options: ThreadsOptions & { readonly isRecordSearchable: true },
+  options: ThreadsOptions &
+    Required<Pick<ThreadsOptions, 'scrubText'>> & { readonly isRecordSearchable: true },
 ): ThreadsService<RecordOperations>;
 
 export function createThreadsService(options: ThreadsOptions): ThreadsService;
@@ -130,7 +130,7 @@ export function createThreadsService(
     throw new Error(`homeZone is ${homeZone}; give an IANA time zone, such as Australia/Sydney`);
   }
 
-  const record = options.isRecordSearchable === true ? search.use(RECORD_SEARCH) : null;
+  const record = buildRecordReads(options);
 
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
@@ -141,7 +141,7 @@ export function createThreadsService(
       restore: { shortIDPrefix: 'rst', forget: 'never' },
     },
     migrations: THREADS_MIGRATIONS,
-    uses: record === null ? {} : { record },
+    uses: record === null ? {} : { record: record.search },
   });
 
   // The steps running now, by thread. One process holds the store, so memory is enough of a claim.
@@ -542,13 +542,12 @@ export function createThreadsService(
     };
   }
 
-  const read = kit.operation(
-    buildReadRecord(record, () => [
-      TEXT_TYPE,
-      ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
-    ]),
-  );
+  const listWordTypes = () => [
+    TEXT_TYPE,
+    ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
+  ];
 
+  const read = kit.operation(buildReadRecord(record.search, listWordTypes, record.scrubText));
   const operations = { 'threads.read': read, ...common };
 
   return {

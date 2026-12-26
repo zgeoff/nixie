@@ -101,6 +101,23 @@ test('it refuses a value of the file by its key, without the value', async () =>
   });
 });
 
+test('it says what is wrong in a mapping of the file, and asks for no JSON', async () => {
+  const ctx = setupTest();
+  const env = { NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml' };
+
+  const read = await ctx.read(
+    env,
+    'mcp_tool_overrides:\n  garden.water:\n    changes_data: marker-larkspur\n',
+  );
+
+  expect(read).toMatchObject({
+    kind: 'refused',
+    lines: [
+      'refused bad-setting: mcp_tool_overrides in the settings file must map each tool, such as garden.water, to what you correct of it: at garden.water.changes_data, Invalid input: expected boolean, received string',
+    ],
+  });
+});
+
 test('it reads the events that wake the assistant from a list, and none of them from none', async () => {
   const ctx = setupTest();
   const env = { NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml' };

@@ -10,6 +10,7 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
+import { isModelMessage } from './is-model-message.ts';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
 import { ThreadMessageItem } from './thread-message-item.tsx';
@@ -44,7 +45,6 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
-  const isReminder = message.author.kind === 'sender' && message.author.sender === 'reminders';
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
   // set by a forget on this page, and kept past it, when the message has lost its words
@@ -70,13 +70,16 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
 
           // the words of a file that nixie sent are its caption, which goes under it
           const isCaption = !isYours && (present.files ?? []).length > 0;
-          const text = isYours || isReminder ? present.text : formatOutsideText(present.text);
+          const isModels = isModelMessage(present);
+          const text = isYours ? present.text : formatOutsideText(present.text);
 
+          // Words that the model didn't write show as they came, so a code keeps its stars and a link
+          // shows its address.
           const words =
-            isYours || isReminder || isCaption ? (
-              <span className={plainText}>{text}</span>
-            ) : (
+            isModels && !isCaption ? (
               <ReplyText text={text} />
+            ) : (
+              <span className={plainText}>{text}</span>
             );
 
           return (
@@ -84,7 +87,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
               {isCaption ? null : words}
               <MessageForgetControl
                 messageID={present.messageID}
-                noun={present.author.kind === 'actor' || isReminder ? 'message' : 'reply'}
+                noun={isModels ? 'reply' : 'message'}
                 onForgotten={(mayLeaveQuotes) => {
                   setForgotten({ mayLeaveQuotes });
 

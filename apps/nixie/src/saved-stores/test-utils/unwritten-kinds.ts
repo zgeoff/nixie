@@ -23,6 +23,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a restore of a store with an open send writes it, and the part that restores one has none',
   'kernel.send-working':
     'only a provider that says it is still at work writes it, and none in the story does',
+  'mcp.call-asked':
+    'only a call whose tool changed while it waited, or whose answer breaks the form of its tool, writes it, and no part of the story makes one',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -32,6 +34,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.copy-staged': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
+  'moments.moment-flagged': 'no operation, worker or import of moments flags a moment',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',

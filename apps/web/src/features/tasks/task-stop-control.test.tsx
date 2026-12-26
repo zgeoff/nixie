@@ -91,6 +91,25 @@ test('it lets you stop only once what is under way has loaded, and says when tha
   }).toStrictEqual({ early: null, late: 'BUTTON' });
 });
 
+test('it stops nothing when you keep the task going', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+
+  const keep = await rendered.findByRole('button', { name: 'Keep it going' });
+
+  await ctx.user.click(keep);
+
+  expect({
+    question: rendered.queryByRole('group', { name: 'Stop this task' }),
+    stop: rendered.getByRole('button', { name: 'Stop' }).tagName,
+    sent: ctx.stub.calls.filter((call) => call.operation === 'tasks.stop'),
+  }).toStrictEqual({ question: null, stop: 'BUTTON', sent: [] });
+});
+
 test('it offers another read, and no stop, when what is under way does not load', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('kernel.activity');

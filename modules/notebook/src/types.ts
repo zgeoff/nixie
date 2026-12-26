@@ -100,6 +100,9 @@ export interface NotebookOptions {
     threadID: string,
   ) => Promise<{ readonly model: string } | null>;
 
+  // Takes every known secret out of a text. A read scrubs a note's text before it cuts it.
+  readonly scrubText: (text: string) => string;
+
   // The user's time zone, for a note that retires on a date.
   readonly readZone: (wired: WiredRead) => Promise<string>;
 

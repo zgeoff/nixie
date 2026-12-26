@@ -1,5 +1,5 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useParams, useSearch } from '@tanstack/react-router';
+import { createRoute, redirect, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
@@ -10,6 +10,7 @@ import { describeTaskForget } from './describe-task-forget.ts';
 import { describeTaskThread } from './describe-task-thread.ts';
 import { EndedRunsPage } from './ended-runs-page.tsx';
 import { nameTaskSubject } from './name-task-subject.ts';
+import { readTasksSearch } from './read-tasks-search.ts';
 import { RestoredTasks } from './restored-tasks.tsx';
 import { TaskPage } from './task-page.tsx';
 import { TasksPage } from './tasks-page.tsx';
@@ -25,6 +26,9 @@ const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
   // a pause holds a task, and a skip or a postpone moves its next time
   { eventKindPrefix: 'kernel.held', operations: TASK_READS },
   { eventKindPrefix: 'kernel.released', operations: TASK_READS },
+
+  // a resume of one task lets it through the pause of the rest
+  { eventKindPrefix: 'kernel.let-through', operations: TASK_READS },
   { eventKindPrefix: 'kernel.question-', operations: TASK_READS },
 
   // a task's turn begins, uses tools and ends
@@ -42,7 +46,21 @@ export const tasksModule: WebModule<'tasks'> = {
   nav: [{ label: 'Tasks', to: '/tasks' }],
   needs: ['tasks.list'],
   routes: (root: AnyRoute) => [
-    createRoute({ getParentRoute: () => root, path: '/tasks', component: TasksPage }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/tasks',
+      validateSearch: readTasksSearch,
+
+      // the router keeps a filter that the page doesn't know, so this takes it out of the address
+      beforeLoad: (options) => {
+        const search: Record<string, unknown> = options.location.search;
+
+        if (search['state'] !== readTasksSearch(search).state) {
+          redirect({ to: '/tasks', search: {}, replace: true, throw: true });
+        }
+      },
+      component: TasksRoute,
+    }),
     createRoute({ getParentRoute: () => root, path: '/tasks/ended', component: EndedRunsPage }),
     createRoute({ getParentRoute: () => root, path: '/tasks/$taskID', component: TaskRoute }),
   ],
@@ -64,6 +82,20 @@ export const tasksModule: WebModule<'tasks'> = {
   useTimelineNotes: useTaskNotes,
   Notice: RestoredTasks,
 };
+
+function TasksRoute(): ReactNode {
+  const navigate = useNavigate();
+  const search = readTasksSearch(useSearch({ strict: false }));
+
+  return (
+    <TasksPage
+      onState={(state) => {
+        void navigate({ to: '/tasks', search: state === undefined ? {} : { state } });
+      }}
+      state={search.state}
+    />
+  );
+}
 
 function TaskRoute(): ReactNode {
   const params: Record<string, string | undefined> = useParams({ strict: false });

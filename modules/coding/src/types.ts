@@ -308,6 +308,21 @@ export interface HistoryRow {
   wakes: 0 | 1;
 }
 
+// waiting: its send is still out. unsure: nobody knows whether it reached the session.
+export type MessageState = 'waiting' | 'sent' | 'failed' | 'unsure';
+
+// A message that you wrote to a session.
+interface MessageRow {
+  action_id: string;
+  session_id: string;
+  seq: number;
+  at_ms: number;
+
+  // The event that seals its text.
+  words_event_id: string;
+  state: MessageState;
+}
+
 // A message that waits for an answer.
 interface QuestionRow {
   action_id: string;
@@ -340,6 +355,7 @@ export interface CodingTables {
   coding_service: ServiceRow;
   coding_sessions: SessionRow;
   coding_history: HistoryRow;
+  coding_messages: MessageRow;
   coding_questions: QuestionRow;
   coding_rounds: RoundsRow;
 }

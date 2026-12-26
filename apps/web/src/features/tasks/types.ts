@@ -4,6 +4,13 @@ type TaskList = OutputOf<'tasks.list'>;
 
 export type Task = TaskList['tasks'][number];
 
+export type OpenState = 'running' | 'waiting' | 'paused';
+
+// The address of the page. No state lists every open task.
+export interface TasksSearch {
+  readonly state?: OpenState;
+}
+
 // Work beside the tasks that another feature gives, such as coding sessions.
 export type OtherWork = TaskList['otherWork'][number];
 

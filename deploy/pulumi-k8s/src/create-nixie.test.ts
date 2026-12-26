@@ -1,7 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { core } from '@pulumi/kubernetes';
 import type { ResourceTransformation } from '@pulumi/pulumi';
-import { runtime } from '@pulumi/pulumi';
+import { output, runtime } from '@pulumi/pulumi';
 import { createNixie } from './create-nixie.ts';
 import { buildChildURN } from './test-utils/build-child-urn.ts';
 import { buildStubResourceMocks } from './test-utils/build-stub-resource-mocks.ts';
@@ -190,6 +190,43 @@ test('it registers the root key and each secret file as a secret', async () => {
       value: { 'impd-token': 'an invented token' },
     },
   });
+});
+
+test('it mounts the key of a home model from settings that Pulumi works out', async () => {
+  const ctx = await setupTest();
+
+  createNixie('nixie', {
+    ...buildTestNixieArgs(),
+    settings: { home_models: output([{ id: 'attic', model: 'moss-7b' }]) },
+    secretFiles: { 'home_models.attic.key_path': 'an invented key' },
+  });
+
+  const config = await ctx.stub.whenRegistered('kubernetes:core/v1:ConfigMap::nixie-config');
+  const secrets = await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-secrets');
+
+  expect([config, secrets]).toMatchObject([
+    {
+      data: {
+        'config.yaml': [
+          '"origin": "https://nixie.example.com"',
+          '"home_models": [{"id":"attic","model":"moss-7b","key_path":"/run/secrets/home-models.attic.key"}]',
+          '',
+        ].join('\n'),
+      },
+    },
+    { stringData: { value: { 'home-models.attic.key': 'an invented key' } } },
+  ]);
+});
+
+test('it refuses a secret file whose key names no setting', async () => {
+  await setupTest();
+
+  expect(() =>
+    createNixie('nixie', {
+      ...buildTestNixieArgs(),
+      secretFiles: { 'home_models.attic': 'an invented key' },
+    }),
+  ).toThrow("secretFiles can't take home_models.attic:");
 });
 
 test.each([undefined, {}])(

@@ -21,7 +21,7 @@ export type Settled =
 
 // The account that a call uses, with the saved copy of the item that it names.
 export async function readSettled(
-  tx: Pick<ReadTx<GoogleScope>, 'db' | 'readPayload' | 'readPayloads'>,
+  tx: Pick<ReadTx<GoogleScope>, 'db' | 'nowMs' | 'readPayload' | 'readPayloads'>,
   ask: SettledAsk,
 ): Promise<Settled> {
   const { itemID, ...asked } = ask;

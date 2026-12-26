@@ -22,6 +22,9 @@ export const usedView = z.object({
 
 const openRunView = z.object({
   runID: field.id('tasks.run'),
+
+  // The thread it works in, whose turn an interrupt ends.
+  threadID: z.string(),
   openedAtMs: field.time(),
   startedBy: startedByView.nullable(),
   used: usedView,
@@ -47,6 +50,10 @@ export const taskView = z.object({
 
   // Whether its model is being asked now. A pause lets that request end.
   isAsking: z.boolean(),
+
+  // Whether a pause or a restore of all of nixie holds it, and no pause of its own does. A task that
+  // was resumed by itself goes on through the pause of the rest.
+  isPausedByNixie: z.boolean(),
   tools: z.array(z.string()),
 
   // The trigger that starts it, by its name and in words, or null for none, and when that comes next,

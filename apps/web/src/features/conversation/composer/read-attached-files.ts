@@ -29,7 +29,8 @@ const unreadNotice = 'This browser could not open a picture, so it was left out.
 const unreadRecordingNotice = 'This browser could not open a recording, so it was left out.';
 const bigPictureNotice = 'A picture can be up to 25 MB.';
 const picturesNotice = 'A message takes up to 4 pictures.';
-const unknownNotice = 'A message takes pictures only, so a file was left out.';
+const picturesOnlyNotice = 'A message takes pictures only, so a file was left out.';
+const bothNotice = 'A message takes pictures and recordings only, so a file was left out.';
 
 // The files of a pick, a paste or a drop that the message has room for, each opened once. One that
 // doesn't open leaves its place to the next one.
@@ -37,6 +38,8 @@ export async function readAttachedFiles(request: AttachRequest): Promise<Attache
   const files: AttachedFile[] = [];
 
   const notices = new Set<string>();
+
+  const unknownNotice = request.canListen ? bothNotice : picturesOnlyNotice;
 
   const countLeft = (kind: AttachedFile['kind'], limit: number): number =>
     limit - [...request.attached, ...files].filter((file) => file.kind === kind).length;
