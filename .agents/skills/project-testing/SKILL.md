@@ -145,8 +145,6 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Tests that start nixie
 
-- Start a whole nixie only to test what the standard distribution does, and test what a feature does
-  with `startTestDistribution`.
 - Start nixie on a store from
   [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts), which
   installs once per test process and copies the result into each test's folder. To drive the

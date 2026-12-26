@@ -32,7 +32,7 @@ test('it runs a tool call of a model turn once a reply is queued', async () => {
 test('it gives the value of an act, and any outcome of an attempt', async () => {
   const ctx = await startTestDistribution(buildGarden);
   const value = await ctx.assistant.act('garden.water', { bed: 'peas' });
-  const outcome = await ctx.assistant.attempt('garden.water', { bed: '' });
+  const outcome = await ctx.owner.attempt('garden.water', { bed: '' });
 
   expect({ value, kind: outcome.kind }).toStrictEqual({ value: 'peas', kind: 'invalid' });
 });

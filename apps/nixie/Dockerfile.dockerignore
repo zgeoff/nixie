@@ -8,6 +8,7 @@
 !.bun-version
 !tsconfig*.json
 !modules
+!testing
 !libs
 !adapters
 !apps

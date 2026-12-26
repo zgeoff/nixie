@@ -60,7 +60,7 @@ export interface TestNixiePlan {
 }
 
 // Use it for how the standard distribution is wired; for what a feature does, use startTestDistribution.
-// As nixie start does, with what the test adds to its plan, and its queries on the test's own thread.
+// Starts as nixie start does, adding what the test gives, with its queries on the test's thread.
 // Nothing here registers a cleanup: the caller stops the host.
 export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
   const network = plan.network;

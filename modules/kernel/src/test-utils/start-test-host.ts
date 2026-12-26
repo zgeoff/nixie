@@ -177,8 +177,8 @@ export interface TestHost<Ops extends OperationMap> {
 }
 
 // Use it for what the kernel or one core service does; for what a feature does, use startTestDistribution.
-// Over a test's own in-memory store. No worker loop runs unless the test asks, so a test does each
-// worker's work with runWorker. The test's end stops the host and closes the store.
+// Starts over an in-memory store, which the test's end closes. No worker loop runs unless the test
+// asks, so a test does each worker's work with runWorker.
 export async function startTestHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
