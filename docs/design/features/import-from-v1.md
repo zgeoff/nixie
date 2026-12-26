@@ -296,10 +296,10 @@ hold, what waits for your yes, and what to do by hand. You see things by ID, wit
 content. Each port adds its own lines to what you do by hand:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
-- connect each model provider on the Models page. When you run a model server of your own, name it
-  in `NIXIE_HOME_MODELS`;
-- sign in on each device, and turn notifications on there. The report leaves this step out when no
-  device ever signed in to v1 or was refused;
+- connect each model provider on the Models page. For a model server of your own, name it in
+  `NIXIE_HOME_MODELS` instead;
+- sign in on each device, and turn notifications on there. The report leaves this step out when v1
+  kept nothing about any device;
 - set how long the conversation rests before the clock wakes it, in `NIXIE_WAKE_AFTER`;
 - when v1's settings file sets the sizes of memory, set them in the `NIXIE_MEMORY_*` settings. When
   it sets your quiet hours, set them on the Notices page;
@@ -311,10 +311,10 @@ content. Each port adds its own lines to what you do by hand:
   registered on each MCP server, then press "Sign in". Without `--v1-config`, type each server's
   description again too, because v1 keeps it only there;
 - delete each sandbox of v1's that is still there on the sandbox host, because nixie removes only
-  those that it labelled. The report takes their names from v1's `sandboxes` table and sets the
-  computer's apart: `computer-desktop`, and `computer-browser` and `computer-shell`, in which an
-  older v1 kept the computer's files. Keep those until you are happy with the move, because going
-  back to v1 needs its computer. Then delete each one that is still there;
+  those that it labelled. The report takes their names from v1's `sandboxes` table and lists the
+  computer's apart: each one that v1 kept for `computer-desktop`, `computer-browser` or
+  `computer-shell`. Keep those until you are happy with the move, because going back to v1 needs its
+  computer. Then delete each one that is still there;
 - keep v1 stopped. Two running copies would both answer your mail and use up each other's sign-ins;
 - delete the v1 folder and its backups once you no longer need them. A forget in v2 doesn't reach
   them.
