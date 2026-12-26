@@ -406,7 +406,6 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
           name: 'garden_look',
           actionID: result.actionID,
           outcome: 'done',
-          isPrivate: false,
           input: JSON.stringify({ bed }),
           result: `${bed} is dry`,
           ...more,

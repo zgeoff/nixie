@@ -5,7 +5,7 @@ import type { MomentOptions, MomentScope } from '../types.ts';
 
 // Copies each tool use into the moment, but one it has a copy of. The copy names the action, so a
 // forget of the action takes its words, and an expiry of the result, which takes only quotes, leaves
-// them. One that still runs names no action yet and may turn out private, so it keeps its name alone.
+// them. One that still runs names no action that a forget could follow, so it keeps its name alone.
 export async function writeToolUses(
   tx: WriteTx<MomentScope>,
   options: Pick<MomentOptions, 'linked'>,

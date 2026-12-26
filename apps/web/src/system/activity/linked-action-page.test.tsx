@@ -22,7 +22,6 @@ function setupTest() {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine\nten' } },
       input: { kind: 'present', value: { program: 'a = 9' } },
-      card: null,
     },
   });
 }

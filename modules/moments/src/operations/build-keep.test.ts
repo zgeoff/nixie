@@ -66,10 +66,10 @@ test('it reads a kept tool use whole after the result it was copied from expired
   });
 });
 
-test('it keeps the name alone of a tool use that runs still or is private', async () => {
+test('it keeps the name alone of a tool use that runs still or whose words are gone', async () => {
   const ctx = await startMomentHost();
   const first = await ctx.look('the pond', 'home', { outcome: null, result: null });
-  const last = await ctx.look('the shed', 'home', { isPrivate: true, input: null, result: null });
+  const last = await ctx.look('the shed', 'home', { input: null, result: null });
   const kept = await ctx.keep(first, last);
   const page = await ctx.read(kept.momentID);
 

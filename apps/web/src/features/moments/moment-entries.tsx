@@ -184,7 +184,7 @@ function ToolUseEntry(props: ToolUseEntryProps): ReactNode {
 interface KeptWordsProps {
   readonly title: string;
 
-  // null when the words were private, forgotten or gone before the moment was kept
+  // null when the words were forgotten, or gone before the moment was kept
   readonly text: string | null;
 }
 
