@@ -5,11 +5,14 @@ import { match } from 'ts-pattern';
 import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { toUnsentError } from '../fetch/to-unsent-error.ts';
+import { collectHiddenTexts } from '../parts/collect-hidden-texts.ts';
+import { findTypedPlacement } from '../parts/find-typed-placement.ts';
+import { pickFieldPart } from '../parts/pick-field-part.ts';
+import type { FieldPart } from '../parts/pick-field-part.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import { findCardPart } from '../service/find-card-part.ts';
-import type { CardPart, SecretScrub } from '../types.ts';
+import type { PartHiding, SecretScrub, TypedPlacement } from '../types.ts';
 import type { PageHold, TypedValues } from './create-typed-values.ts';
 import { parseSecureOrigin } from './parse-secure-origin.ts';
 import { pickFillPlace } from './pick-fill-place.ts';
@@ -126,6 +129,8 @@ async function openFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 interface PlacedField {
   readonly control: string;
   readonly use: SecretUse;
+  readonly placement: TypedPlacement;
+  readonly part: FieldPart;
   readonly origins: readonly string[];
 }
 
@@ -141,9 +146,13 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
   for (const field of fill.fields) {
     const use = await field.held.readUse();
 
-    if (use.grant !== undefined || !isTyped(use.sites)) {
+    const placement = findTypedPlacement(use.sites);
+
+    if (use.grant !== undefined || !isTyped(use.sites) || placement === undefined) {
       throw new SecretRefusedError('this secret is never typed into a page');
     }
+
+    const part = pickFieldPart(placement, field.held.part);
 
     const place = pickFillPlace(
       { control: field.control, sites: use.sites },
@@ -155,12 +164,12 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
       return place;
     }
 
-    placed.push({ control: field.control, use, origins: place.origins });
+    placed.push({ control: field.control, use, placement, part, origins: place.origins });
   }
 
   const values = await readValues(run, placed);
 
-  const forms = values.flatMap((entry) => run.plan.scrub.buildForms(entry.value, entry.cardPart));
+  const forms = values.flatMap((entry) => run.plan.scrub.buildForms(entry.value, entry.hide));
 
   // The last moment before the values leave this process.
   run.signal.throwIfAborted();
@@ -180,8 +189,11 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
 interface OpenedValue {
   readonly control: string;
-  readonly cardPart: CardPart | undefined;
+  readonly hide: PartHiding;
+  readonly holdsTab: boolean;
   readonly isSealed: boolean;
+
+  // of a value with parts, the one part that the field takes
   readonly value: string;
   readonly origins: readonly string[];
 }
@@ -197,6 +209,11 @@ async function readValues(
   const sealed: string[] = [];
 
   for (const field of placed) {
+    // Fields that take parts of one secret read and open it once.
+    if (present.has(field.use.ref) || sealed.includes(field.use.ref)) {
+      continue;
+    }
+
     const read = await field.use.source.read(run.signal);
 
     match(read)
@@ -205,7 +222,10 @@ async function readValues(
       })
       .with({ kind: 'present' }, (found) => {
         present.set(field.use.ref, found.value);
-        plan.scrub.add(found.value, { cardPart: findCardPart(field.use.sites) });
+
+        for (const hidden of collectHiddenTexts(found.value, field.placement.parts)) {
+          plan.scrub.add(hidden.text, { hide: hidden.hide });
+        }
       })
       .with({ kind: 'missing' }, { kind: 'key-pair' }, () => {
         throw new SecretRefusedError('there is no secret to type', { why: 'missing' });
@@ -231,9 +251,10 @@ async function readValues(
 
     return {
       control: field.control,
-      cardPart: findCardPart(field.use.sites),
+      hide: field.part.hide,
+      holdsTab: field.placement.whileTyped === 'hold-tab',
       isSealed: sealed.includes(field.use.ref),
-      value,
+      value: field.part.readText(value),
       origins: field.origins,
     };
   });
@@ -300,7 +321,7 @@ async function readReport(scope: ReportScope, run: () => Promise<FillReport>): P
 
 // A browser that can't say whether the tab left the page leaves the values known.
 async function releaseWhenGone(opened: OpenedPage): Promise<void> {
-  void endCardWhenGone(opened);
+  void freeTabWhenGone(opened);
 
   try {
     await opened.page.left;
@@ -311,14 +332,14 @@ async function releaseWhenGone(opened: OpenedPage): Promise<void> {
   opened.hold.release();
 }
 
-async function endCardWhenGone(opened: OpenedPage): Promise<void> {
+async function freeTabWhenGone(opened: OpenedPage): Promise<void> {
   try {
     await opened.page.cardGone;
   } catch {
     return;
   }
 
-  opened.hold.endCard();
+  opened.hold.freeTab();
 }
 
 // The browser had the values, so a refusal can't tell what it did with them.

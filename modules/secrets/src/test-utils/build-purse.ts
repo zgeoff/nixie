@@ -24,7 +24,7 @@ export function buildPurse(fill: StandInFill) {
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'number' },
+          placement: { kind: 'typed' },
         },
       }),
     },

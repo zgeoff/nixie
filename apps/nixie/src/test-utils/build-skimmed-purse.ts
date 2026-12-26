@@ -20,7 +20,10 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
     uses: {
       cards: secrets.use({
         type: 'card',
-        sites: { approvedByAction: true, placement: { kind: 'typed', cardPart: 'number' } },
+        sites: {
+          approvedByAction: true,
+          placement: { kind: 'typed', parts: { number: { hide: 'as-text' } } },
+        },
       }),
     },
   });
@@ -36,7 +39,10 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
         impact: () => inside,
         describe: () => ({ sentence: 'Keep a card', fields: [] }),
         apply: async (tx) => {
-          const kept = await kit.uses.cards.put(tx, { value: '4000001234567899', label: 'green' });
+          const kept = await kit.uses.cards.put(tx, {
+            value: '{"number":"4000001234567899"}',
+            label: 'green',
+          });
 
           return done({ card: kept.ref });
         },
@@ -65,7 +71,7 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
               {
                 attempt: context,
                 tab: 't1',
-                fields: [{ control: 'E4', secret: kit.uses.cards.seal(intent.card) }],
+                fields: [{ control: 'E4', secret: kit.uses.cards.seal(intent.card, 'number') }],
                 submit: 'E9',
               },
               async (fill) => {

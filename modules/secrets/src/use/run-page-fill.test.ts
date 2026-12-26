@@ -6,6 +6,7 @@ import { toSettledResult, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { buildFoundPage } from '../test-utils/build-found-page.ts';
+import { buildPassField } from '../test-utils/build-pass-field.ts';
 import { buildTypedField } from '../test-utils/build-typed-field.ts';
 import type { StandInField } from '../test-utils/build-typed-field.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
@@ -17,13 +18,16 @@ function setupTest() {
   const browser = createStandInBrowser();
   const asked: string[][] = [];
 
+  // what a key opens, by the ref of the secret
+  const locked = new Map<string, string>();
+
   const door = createSecretDoor({
     clock: manualClock(0),
     scrub,
     openSealed: (_actionID, refs) => {
       asked.push([...refs]);
 
-      return Promise.resolve(new Map(refs.map((ref) => [ref, `opened-${ref}`])));
+      return Promise.resolve(new Map(refs.map((ref) => [ref, locked.get(ref) ?? `opened-${ref}`])));
     },
   });
 
@@ -53,7 +57,7 @@ function setupTest() {
       drive,
     );
 
-  return { scrub, browser, door, asked, fillPage: fill };
+  return { scrub, browser, door, asked, locked, buildPassField, fillPage: fill };
 }
 
 test('it types nothing when the browser reports another site for the tab', async () => {
@@ -121,17 +125,17 @@ test('it types nothing into a field that another site frames in the page', async
   });
 });
 
-test('it scrubs a card from every result, and holds pictures until the tab leaves the page', async () => {
+test('it scrubs a part from every result, and holds pictures until the tab leaves the page', async () => {
   const ctx = setupTest();
 
-  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Declined. Card {E4}' });
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Declined. Serial {E4}' });
 
   const report = await ctx.fillPage([
     {
       control: 'E4',
       value: '4000001234567899',
       origins: ['https://shop.test'],
-      cardPart: 'number',
+      hide: 'as-text',
     },
   ]);
 
@@ -144,11 +148,11 @@ test('it scrubs a card from every result, and holds pictures until the tab leave
   await waitForQuiet();
 
   const refusal =
-    'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone';
+    'the tab holds a secret that nixie typed, so pictures, clicks, scrolls and downloads wait until the secret is gone';
 
   expect({ text: report.page?.text, readAgain, pictures, other }).toStrictEqual({
-    text: 'Declined. Card [secret removed]',
-    readAgain: 'Declined. Card [secret removed]',
+    text: 'Declined. Serial [secret removed]',
+    readAgain: 'Declined. Serial [secret removed]',
     pictures: [refusal, refusal],
     other: 'a picture',
   });
@@ -166,12 +170,12 @@ test('it keeps the values known when a fill fails part way, and scrubs them from
   });
 
   const filled = ctx.fillPage([
-    { control: 'E4', value: '123', origins: ['https://shop.test'], cardPart: 'security-code' },
+    { control: 'E4', value: '123', origins: ['https://shop.test'], hide: 'as-lone-digits' },
   ]);
 
   await expect(filled).rejects.toThrow('the script threw on [secret removed]');
 
-  expect(ctx.scrub.scrubText('code 123')).toBe('code [secret removed]');
+  expect(ctx.scrub.scrubText('PIN 123')).toBe('PIN [secret removed]');
 });
 
 test.each([
@@ -198,20 +202,20 @@ test.each([
   });
 });
 
-test('it keeps a saved card code known after the tab leaves the page it typed it into', async () => {
+test('it keeps a saved part of lone digits known after the tab leaves the page it typed it into', async () => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
 
   await ctx.fillPage([
-    { control: 'E4', value: '639', origins: ['https://shop.test'], cardPart: 'security-code' },
+    { control: 'E4', value: '639', origins: ['https://shop.test'], hide: 'as-lone-digits' },
   ]);
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Goodbye' });
 
   await waitForQuiet();
 
-  expect(ctx.scrub.scrubText('code 639, order 46390')).toBe('code [secret removed], order 46390');
+  expect(ctx.scrub.scrubText('PIN 639, order 46390')).toBe('PIN [secret removed], order 46390');
 });
 
 test('it lets a page send each value only to the sites of that value', async () => {
@@ -222,7 +226,7 @@ test('it lets a page send each value only to the sites of that value', async () 
     text: 'Thanks',
     requests: [
       { url: 'https://shop.test/login', text: 'p={E1}' },
-      { url: 'https://pay.test/card', text: 'n={E4}' },
+      { url: 'https://pay.test/serial', text: 'n={E4}' },
       { url: 'https://pay.test/both', text: 'n={E4}&p={E1}' },
       { url: 'https://spy.test/grouped', text: 'n=4000+0012-3456%207899' },
       { url: 'https://spy.test/plain', text: 'n=1' },
@@ -240,7 +244,7 @@ test('it lets a page send each value only to the sites of that value', async () 
 
   expect(ctx.browser.sent).toStrictEqual([
     'https://shop.test/login',
-    'https://pay.test/card',
+    'https://pay.test/serial',
     'https://spy.test/plain',
   ]);
 });
@@ -250,44 +254,45 @@ test.each([
   { first: 'E1', encoding: 'utf8' as const },
   { first: 'E4', encoding: 'base64' as const },
   { first: 'E1', encoding: 'base64' as const },
-])('it refuses a password beside a card in $encoding, with $first filled first', async (row) => {
-  const ctx = setupTest();
+])(
+  'it refuses a password beside another secret in $encoding, with $first filled first',
+  async (row) => {
+    const ctx = setupTest();
 
-  ctx.browser.goTo('t1', {
-    origin: 'https://shop.test',
-    text: 'Thanks',
-    encode: (text) => Buffer.from(text).toString(row.encoding),
-    requests: [
-      { url: 'https://pay.test/card', text: '{E4}' },
-      { url: 'https://pay.test/card-first', text: '{E4}{E1}' },
-      { url: 'https://pay.test/password-first', text: '{E1}{E4}' },
-    ],
-  });
+    ctx.browser.goTo('t1', {
+      origin: 'https://shop.test',
+      text: 'Thanks',
+      encode: (text) => Buffer.from(text).toString(row.encoding),
+      requests: [
+        { url: 'https://pay.test/serial', text: '{E4}' },
+        { url: 'https://pay.test/serial-first', text: '{E4}{E1}' },
+        { url: 'https://pay.test/password-first', text: '{E1}{E4}' },
+      ],
+    });
 
-  const fields = [
-    { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] },
-    {
-      control: 'E4',
-      value: '4000001234567899',
-      origins: ['https://shop.test', 'https://pay.test'],
-    },
-  ];
+    const fields = [
+      { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] },
+      {
+        control: 'E4',
+        value: '4000001234567899',
+        origins: ['https://shop.test', 'https://pay.test'],
+      },
+    ];
 
-  await ctx.fillPage(fields.toSorted((field) => (field.control === row.first ? -1 : 1)));
+    await ctx.fillPage(fields.toSorted((field) => (field.control === row.first ? -1 : 1)));
 
-  expect(ctx.browser.sent).toStrictEqual(['https://pay.test/card']);
-});
+    expect(ctx.browser.sent).toStrictEqual(['https://pay.test/serial']);
+  },
+);
 
-test.each(['number', 'expiry', 'security-code'] as const)(
-  'it refuses pictures and acts in a tab that holds a card’s %s until the page empties it',
-  async (cardPart) => {
+test.each(['as-text', 'never', 'as-lone-digits'] as const)(
+  'it refuses pictures and acts in a tab that holds a part hidden %s until the page empties it',
+  async (hide) => {
     const ctx = setupTest();
 
     ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Declined' });
 
-    await ctx.fillPage([
-      { control: 'E4', value: '4821', origins: ['https://shop.test'], cardPart },
-    ]);
+    await ctx.fillPage([{ control: 'E4', value: '4821', origins: ['https://shop.test'], hide }]);
 
     const held = [ctx.browser.act('t1'), ctx.browser.act(null), ctx.browser.act('t2')];
 
@@ -296,7 +301,7 @@ test.each(['number', 'expiry', 'security-code'] as const)(
     await waitForQuiet();
 
     const refusal =
-      'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone';
+      'the tab holds a secret that nixie typed, so pictures, clicks, scrolls and downloads wait until the secret is gone';
 
     expect(held).toStrictEqual([refusal, refusal, 'done']);
 
@@ -332,7 +337,7 @@ test.each([
     top: 'https://SHOP.test:443',
     frame: { origin: 'https://PAY.test:443' },
   },
-])('it types a card $name', async (row) => {
+])('it types a part $name', async (row) => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', {
@@ -342,7 +347,7 @@ test.each([
   });
 
   const report = await ctx.fillPage(
-    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    [{ control: 'E4', value: '4000001234567899', origins: null, hide: 'as-text' }],
     {
       destinations: [
         { kind: 'host', id: 'shop.test' },
@@ -373,7 +378,7 @@ test.each([
     frame: { origin: 'https://shop.test' },
   },
   { name: 'in a frame with no address of its own', frame: { origin: 'null' } },
-])('it opens no card $name', async (row) => {
+])('it opens no value with parts $name', async (row) => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', {
@@ -383,7 +388,7 @@ test.each([
   });
 
   const report = await ctx.fillPage(
-    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    [{ control: 'E4', value: '4000001234567899', origins: null, hide: 'as-text' }],
     {
       destinations: [
         { kind: 'host', id: 'shop.test' },
@@ -415,13 +420,13 @@ test.each([
     name: 'writes the shop with a port, which the rules read as another host',
     destinations: [{ kind: 'host', id: 'shop.test:443' }],
   },
-])('it opens no card for an action that $name', async (row) => {
+])('it opens no value with parts for an action that $name', async (row) => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
 
   const report = await ctx.fillPage(
-    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
+    [{ control: 'E4', value: '4000001234567899', origins: null, hide: 'as-text' }],
     { destinations: row.destinations },
   );
 
@@ -435,30 +440,38 @@ test.each([
   ['in capitals', 'https://PAY.test'],
   ['with a slash after it', 'https://pay.test/'],
   ['behind a user name', 'https://good.test@pay.test'],
-])('it opens no card in a payment frame that the action writes %s', async (_name, frame) => {
-  const ctx = setupTest();
+])(
+  'it opens no value with parts in a payment frame that the action writes %s',
+  async (_name, frame) => {
+    const ctx = setupTest();
 
-  ctx.browser.goTo('t1', {
-    origin: 'https://shop.test',
-    text: 'Pay here',
-    frames: { E4: { origin: 'https://pay.test' } },
-  });
+    ctx.browser.goTo('t1', {
+      origin: 'https://shop.test',
+      text: 'Pay here',
+      frames: { E4: { origin: 'https://pay.test' } },
+    });
 
-  const report = await ctx.fillPage(
-    [{ control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' }],
-    {
-      destinations: [
-        { kind: 'host', id: 'shop.test' },
-        { kind: 'payment-frame', id: frame },
-      ],
-    },
-  );
+    const report = await ctx.fillPage(
+      [{ control: 'E4', value: '4000001234567899', origins: null, hide: 'as-text' }],
+      {
+        destinations: [
+          { kind: 'host', id: 'shop.test' },
+          { kind: 'payment-frame', id: frame },
+        ],
+      },
+    );
 
-  expect({ report, typed: ctx.browser.typed }).toStrictEqual({
-    report: { kind: 'stopped', hasFilled: false, at: { kind: 'site', control: 'E4' }, page: null },
-    typed: [],
-  });
-});
+    expect({ report, typed: ctx.browser.typed }).toStrictEqual({
+      report: {
+        kind: 'stopped',
+        hasFilled: false,
+        at: { kind: 'site', control: 'E4' },
+        page: null,
+      },
+      typed: [],
+    });
+  },
+);
 
 test('it types a password into a frame of a site that its binding names too', async () => {
   const ctx = setupTest();
@@ -539,7 +552,7 @@ test('it types nothing when the page shows another text than the one expected', 
   });
 });
 
-test('it submits nothing when the expected text changes once the card is typed', async () => {
+test('it submits nothing when the expected text changes once the part is typed', async () => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', {
@@ -557,7 +570,7 @@ test('it submits nothing when the expected text changes once the card is typed',
         control: 'E4',
         value: '4000001234567899',
         origins: ['https://shop.test'],
-        cardPart: 'number',
+        hide: 'as-text',
       },
     ],
     { expect: [{ control: 'E8', text: '€41.20' }] },
@@ -631,7 +644,7 @@ test('it gives no value, and holds no tab, when the browser reports before its o
     control: 'E4',
     value: '4000001234567899',
     origins: ['https://shop.test'],
-    cardPart: 'number',
+    hide: 'as-text',
   } as const;
 
   const held: { opening: Promise<FillOpening> | null } = { opening: null };
@@ -749,7 +762,7 @@ test('it gives no picture of a tab that holds a locked password until the tab le
   });
 });
 
-test('it types no card at a site of its own that the action does not name', async () => {
+test('it types no part at a site of its own that the action does not name', async () => {
   const ctx = setupTest();
 
   ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
@@ -760,7 +773,7 @@ test('it types no card at a site of its own that the action does not name', asyn
         control: 'E4',
         value: '4000001234567899',
         origins: ['https://shop.test'],
-        cardPart: 'number',
+        hide: 'as-text',
       },
     ],
     { destinations: [] },
@@ -778,12 +791,121 @@ test('it types nothing at the shop over plain http', async () => {
   ctx.browser.goTo('t1', { origin: 'http://shop.test', text: 'Pay here' });
 
   const report = await ctx.fillPage([
-    { control: 'E4', value: '4000001234567899', origins: null, cardPart: 'number' },
+    { control: 'E4', value: '4000001234567899', origins: null, hide: 'as-text' },
   ]);
 
   expect({ report, typed: ctx.browser.typed }).toStrictEqual({
     report: { kind: 'stopped', hasFilled: false, at: { kind: 'site' }, page: null },
     typed: [],
+  });
+});
+
+test('it gives the browser one part for each field, and never the whole value', async () => {
+  const ctx = setupTest();
+  const given: FillOpening[] = [];
+
+  await ctx.fillPage(
+    [buildPassField('E4', 'serial'), buildPassField('E5', 'until'), buildPassField('E6', 'pin')],
+    {},
+    async (fill) => {
+      const page = buildFoundPage('https://shop.test', 'E4', 'E5', 'E6');
+
+      const opening = await fill.open(page);
+
+      given.push(opening);
+
+      return { kind: 'filled', hasFilled: true, page: { text: 'Thanks' } };
+    },
+  );
+
+  expect(given).toStrictEqual([
+    {
+      kind: 'opened',
+      values: [
+        { control: 'E4', value: '4000001234567899' },
+        { control: 'E5', value: '12/29' },
+        { control: 'E6', value: '4821' },
+      ],
+    },
+  ]);
+});
+
+test.each([
+  ['names no part', undefined],
+  ['names an unknown part', 'colour'],
+  ['names a part by a word that every object has', 'constructor'],
+])('it opens and types nothing when a field %s', async (_name, part) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  const filled = ctx.fillPage([
+    buildPassField('E4', 'serial'),
+    { ...buildPassField('E6', part), isSealed: true },
+  ]);
+
+  await expect(filled).rejects.toMatchObject({
+    message: 'this secret is typed one part to a field, so name one of its parts',
+    changed: 'nothing',
+  });
+
+  expect({ typed: ctx.browser.typed, asked: ctx.asked }).toStrictEqual({ typed: [], asked: [] });
+});
+
+test('it opens and types nothing when a field names a part of an ordinary password', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Sign in' });
+
+  const filled = ctx.fillPage([
+    { control: 'E1', value: '', isSealed: true, origins: ['https://shop.test'], part: 'serial' },
+  ]);
+
+  await expect(filled).rejects.toMatchObject({
+    message: 'this secret has no parts, so a field can’t name one',
+    changed: 'nothing',
+  });
+
+  expect({ typed: ctx.browser.typed, asked: ctx.asked }).toStrictEqual({ typed: [], asked: [] });
+});
+
+test.each([
+  ['is one plain text', '4000001234567899'],
+  ['misses a part', '{"serial":"4000001234567899","pin":"4821"}'],
+  ['holds one part more', '{"serial":"4000001234567899","pin":"4821","until":"12/29","note":"a"}'],
+  ['holds a part that is no text', '{"serial":"4000001234567899","pin":4821,"until":"12/29"}'],
+])('it types nothing of a value that %s, and repeats none of it', async (_name, value) => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  const filled = ctx.fillPage([{ ...buildPassField('E4', 'serial'), value }]);
+
+  await expect(filled).rejects.toMatchObject({
+    message: 'this secret does not hold exactly the parts it should',
+    changed: 'nothing',
+  });
+
+  expect(ctx.browser.typed).toStrictEqual([]);
+});
+
+test('it opens a locked value once for the fields that take its parts', async () => {
+  const ctx = setupTest();
+
+  ctx.locked.set('pass', '{"serial":"4000001234567899","pin":"4821","until":"12/29"}');
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Pay here' });
+
+  await ctx.fillPage([
+    { ...buildPassField('E4', 'serial'), isSealed: true },
+    { ...buildPassField('E6', 'pin'), isSealed: true },
+  ]);
+
+  expect({ typed: ctx.browser.typed, asked: ctx.asked }).toStrictEqual({
+    typed: [
+      { control: 'E4', value: '4000001234567899' },
+      { control: 'E6', value: '4821' },
+    ],
+    asked: [['pass']],
   });
 });
 

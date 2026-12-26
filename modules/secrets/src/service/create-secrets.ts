@@ -1,6 +1,7 @@
 import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
 import { createSealedReads } from '../key-holder/create-sealed-reads.ts';
+import { findTypedPlacement } from '../parts/find-typed-placement.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -13,7 +14,7 @@ import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SignInHooks } from '../sign-in/types.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { CardPart } from '../types.ts';
+import type { SecretParts } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
@@ -24,7 +25,6 @@ import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
-import { findCardPart } from './find-card-part.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
 import { isWithinKept } from './is-within-kept.ts';
 import { listClientOrigins } from './list-client-origins.ts';
@@ -99,19 +99,19 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return withdrawn.filter((ref) => !done.has(ref));
   };
 
-  // The part of a card a secret is now, from the sites a page fill reads it by.
-  const findSecretCardPart = (ref: string, own: SitesRead | undefined): CardPart | undefined => {
+  // The parts of a secret's value now, from the sites a page fill reads it by.
+  const findParts = (ref: string, own: SitesRead | undefined): SecretParts | undefined => {
     const holder = holders.get(toHolderPrefix(ref));
 
-    return findCardPart(pickSites(own, holder?.sites));
+    return findTypedPlacement(pickSites(own, holder?.sites))?.parts;
   };
 
-  // Adds the kept value as a start would, once a put's sites are written. New sites may make it a
-  // card's code, which takes a form of its own.
+  // Adds the kept value as a start would, once a put's sites are written. New sites may give the
+  // value parts, which are scrubbed each on its own too.
   const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
     const own = await readOwnSites(tx, ref);
 
-    await stored.readIntoScrub(tx, (each) => findSecretCardPart(each, own), ref);
+    await stored.readIntoScrub(tx, (each) => findParts(each, own), ref);
   });
 
   const keyHolder = options.keyHolder ?? null;
@@ -130,6 +130,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrub,
     getRunning,
     findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(toHolderPrefix(ref))),
+    findParts,
     readKeptIntoScrub,
   });
 
@@ -307,10 +308,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               label: head.label,
               sites,
               isEnded: head.isEnded,
-              isTooShortToScrub:
-                head.isTooShortToScrub === null
-                  ? null
-                  : head.isTooShortToScrub && findCardPart(sites) !== 'security-code',
+              isTooShortToScrub: head.isTooShortToScrub,
               fingerprint: head.fingerprint,
               keyID: head.keyID,
               trouble: getRunning().door.getTrouble(head.ref),
@@ -331,10 +329,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return signature;
       },
-      seal: (ref) => {
+      seal: (ref, part) => {
         const target = { ref: parseOwn(ref), options: own };
 
-        return seal({ ref: target.ref, readUse: () => readUse(target) });
+        return seal({ ref: target.ref, part, readUse: () => readUse(target) });
       },
     };
   };
@@ -469,7 +467,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         await context.read(async (tx) => {
           const sites = await readEveryOwnSites(tx.wired);
 
-          await stored.readIntoScrub(tx, (ref) => findSecretCardPart(ref, sites.get(ref)));
+          await stored.readIntoScrub(tx, (ref) => findParts(ref, sites.get(ref)));
 
           await readSignIns(tx.wired);
         });

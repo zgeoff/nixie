@@ -1,12 +1,15 @@
 import type { ValueForm } from '../scrub/types.ts';
-import type { CardPart, SecretScrub } from '../types.ts';
+import type { PartHiding, SecretScrub } from '../types.ts';
 import { findLeavingRefusal } from './find-leaving-refusal.ts';
 import type { PageChecks } from './types.ts';
 
 interface TypedOnPage {
   readonly tab: string;
   readonly value: string;
-  readonly cardPart: CardPart | undefined;
+  readonly hide: PartHiding;
+
+  // the tab takes no click, scroll, picture or download while the page holds it
+  readonly holdsTab: boolean;
 
   // it is kept sealed, so nixie knows it only while it is here
   readonly isSealed: boolean;
@@ -21,8 +24,8 @@ export interface HeldOnPage {
 }
 
 export interface PageHold {
-  // the page's card fields are empty, so acts on the tab are safe again
-  readonly endCard: () => void;
+  // the page's fields are empty, so acts on the tab are safe again
+  readonly freeTab: () => void;
 
   // the tab left the page, so nothing of the values is on it
   readonly release: () => void;
@@ -47,12 +50,12 @@ interface HeldValue extends HeldOnPage {
 // checked for it.
 export function createTypedValues(scrub: SecretScrub): TypedValues {
   const held = new Set<HeldValue>();
-  const cards = new Map<symbol, string>();
+  const heldTabs = new Map<symbol, string>();
   const sealed = new Map<symbol, string>();
 
   const findTabRefusal = (tab: string | null): string | null =>
-    [...cards.values()].some((holding) => tab === null || holding === tab)
-      ? 'the tab holds a card that nixie typed, so pictures, clicks, scrolls and downloads wait until the card is gone'
+    [...heldTabs.values()].some((holding) => tab === null || holding === tab)
+      ? 'the tab holds a secret that nixie typed, so pictures, clicks, scrolls and downloads wait until the secret is gone'
       : null;
 
   return {
@@ -60,8 +63,8 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
       const added = typed.map((entry) => ({
         tab: entry.tab,
         origins: entry.origins,
-        forms: scrub.buildForms(entry.value, entry.cardPart),
-        release: scrub.hold(entry.value, entry.cardPart),
+        forms: scrub.buildForms(entry.value, entry.hide),
+        release: scrub.hold(entry.value, entry.hide),
       }));
 
       for (const entry of added) {
@@ -69,10 +72,10 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
       }
 
       const id = Symbol('typed');
-      const card = typed.find((entry) => entry.cardPart !== undefined);
+      const holding = typed.find((entry) => entry.holdsTab);
 
-      if (card !== undefined) {
-        cards.set(id, card.tab);
+      if (holding !== undefined) {
+        heldTabs.set(id, holding.tab);
       }
 
       const opened = typed.find((entry) => entry.isSealed);
@@ -81,14 +84,14 @@ export function createTypedValues(scrub: SecretScrub): TypedValues {
         sealed.set(id, opened.tab);
       }
 
-      const endCard = (): void => {
-        cards.delete(id);
+      const freeTab = (): void => {
+        heldTabs.delete(id);
       };
 
       return {
-        endCard,
+        freeTab,
         release: () => {
-          endCard();
+          freeTab();
 
           sealed.delete(id);
 

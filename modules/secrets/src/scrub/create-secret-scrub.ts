@@ -1,4 +1,4 @@
-import type { CardPart, SecretScrub } from '../types.ts';
+import type { PartHiding, SecretScrub } from '../types.ts';
 import { buildHostForms } from './build-host-forms.ts';
 import { buildValueForms } from './build-value-forms.ts';
 import { PLAIN_MARK } from './constants.ts';
@@ -28,8 +28,8 @@ const NONE: ReadonlySet<string> = new Set();
 export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): SecretScrub {
   const values = new Map<string, KnownMark>();
 
-  // apart from the values, because a code's form differs from the form of the same digits
-  const codes = new Map<string, KnownMark>();
+  // apart from the values, because lone digits take another form than the same digits as text
+  const loneDigits = new Map<string, KnownMark>();
 
   // one list that only grows, so each scrub compiles only the forms added since the last
   let forms: ValueForm[] = [];
@@ -40,14 +40,13 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
   const readFrom = { size: 0 };
 
   const add: SecretScrub['add'] = (value, known = {}) => {
-    const isCode = known.cardPart === 'security-code';
+    const hide = known.hide ?? 'as-text';
 
-    // a card's number and expiry take the forms of any other value
-    if (value === '' || (!isCode && isTooShortToScrub(value))) {
+    if (value === '' || hide === 'never' || isTooShortToScrub(value, hide)) {
       return;
     }
 
-    const listed = isCode ? codes : values;
+    const listed = hide === 'as-lone-digits' ? loneDigits : values;
     const mark = listed.get(value);
 
     if (mark !== undefined) {
@@ -66,8 +65,7 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
 
     listed.set(value, added);
 
-    const cardPart = isCode ? known.cardPart : undefined;
-    const built = buildValueForms(value, cardPart, added);
+    const built = buildValueForms(value, hide, added);
 
     added.forms = built;
     added.hostForms = buildHostForms(value, built);
@@ -81,7 +79,7 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
       return;
     }
 
-    for (const listed of [values, codes]) {
+    for (const listed of [values, loneDigits]) {
       const known = listed.get(value);
 
       listed.delete(value);
@@ -104,23 +102,23 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
     readFrom.size = alsoKnown.size;
   };
 
-  const buildForms = (value: string, cardPart?: CardPart): readonly ValueForm[] => {
-    const listed = cardPart === 'security-code' ? codes : values;
+  const buildForms = (value: string, hide?: PartHiding): readonly ValueForm[] => {
+    const listed = hide === 'as-lone-digits' ? loneDigits : values;
 
-    return buildValueForms(value, cardPart, listed.get(value));
+    return buildValueForms(value, hide, listed.get(value));
   };
 
   return {
     add,
     remove,
     buildForms,
-    hold: (value, cardPart) => {
-      if (value === '' || isTooShortToScrub(value, cardPart)) {
+    hold: (value, hide) => {
+      if (value === '' || isTooShortToScrub(value, hide)) {
         return () => {};
       }
 
       const id = Symbol('held');
-      const built = buildForms(value, cardPart);
+      const built = buildForms(value, hide);
 
       held.set(id, { forms: built, hostForms: buildHostForms(value, built) });
 

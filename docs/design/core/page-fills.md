@@ -14,7 +14,7 @@ type it.
 
 ```mermaid
 flowchart LR
-  feature -->|a sealed secret and a control| secrets[secrets service]
+  feature -->|"a sealed secret or one part of it, and a control"| secrets[secrets service]
   secrets -->|controls to find| driver[browser driver]
   driver -->|"origin and frames found"| secrets
   holder[key holder] -->|"key of a sealed value"| secrets
@@ -39,7 +39,7 @@ const after = await ports.fill({
   attempt: context, // names the action, so nobody else says which tap or which shop
   tab: view.tab,
   values: [{ control: 'E4', value: 'marlow' }], // plain text, typed in the same step
-  fields: [{ control: 'E5', secret: vault.entries.seal(ref) }],
+  fields: [{ control: 'E5', secret: vault.entries.seal(ref) }], // seal(ref, 'number') for one part of a value with parts
   expect: [{ control: 'E8', text: '€41.20' }], // read just before the first key is typed, and again before the submit
   submit: 'E9',
 });
@@ -125,6 +125,21 @@ destinations: [
 - When the browser reports before the opening it asked for is done, the opening gives nothing and
   leaves the key.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.
+
+### One part to a field
+
+A card is one secret with three [parts](secrets.md#keeping-and-making-a-secret): its number, its
+expiry and its code. The vault names the parts, and the wallet picks the field for each by the kind
+that the browser reports.
+
+- Each field names a control, the secret and one part. Secrets splits the value in its own process,
+  after every check of the page, and gives the browser one part for each field. The browser never
+  gets the whole value.
+- Secrets refuses a field that names no part of a value with parts, one that names a part the value
+  doesn't have, and one that names a part of a password. It refuses these before it opens a value.
+- Secrets refuses a value that isn't a JSON object of exactly the listed parts, each a text with
+  something in it. It opens the value to see that, and types nothing. The refusal says nothing of
+  what the value holds.
 
 ### What arrives in the middle
 

@@ -163,9 +163,9 @@ you start v2, because the log can't take an old event later.
 - A table with rows has no importer and no written reason, or an importer's counts don't add up to
   the table's rows.
 - The target exists already, or the files folder holds something.
-- A locked entry of the vault has no recovery copy, or is a card, as
-  [the vault's locks](vault-locks.md#bringing-in-a-lock) says. The refusal names the entry, and you
-  unlock it in v1 first.
+- A password or a card in the vault was locked for each passkey apart, so no recovery code opens it,
+  as [the vault's locks](vault-locks.md#bringing-in-a-lock) says. The refusal names the entry, and
+  you unlock it in v1 first. Every other locked password and card comes over locked.
 - What an importer reads back from the new store differs from v1.
 
 A record whose key is gone, with no forget that explains it, doesn't stop the import. It comes over
