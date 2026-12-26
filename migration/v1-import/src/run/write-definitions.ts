@@ -1,12 +1,14 @@
 import type { EventLog } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import { z } from 'zod';
 import type { FeatureImporter, Mismatch } from '../extension/types.ts';
 import { collectHistoryGaps } from '../history/collect-history-gaps.ts';
 import { collectHistoryMismatches } from '../history/collect-history-mismatches.ts';
 import type { ReadBack } from '../history/collect-history-mismatches.ts';
 import { buildStagedStore } from './build-staged-store.ts';
 import { collectFollowUps } from './collect-follow-ups.ts';
+import { collectGeneralSteps } from './collect-general-steps.ts';
 import { collectUnaccountedRows } from './collect-unaccounted-rows.ts';
 import type { GivenAccount } from './collect-unaccounted-rows.ts';
 import { convertDefinitions } from './convert-definitions.ts';
@@ -19,6 +21,7 @@ import type {
   Refused,
   StagedParts,
   StagedTarget,
+  V1Sandbox,
   WrittenHistory,
 } from './types.ts';
 
@@ -127,6 +130,7 @@ export async function writeDefinitions(
       accounts,
       unseen,
       byHand,
+      sandboxes: readV1Sandboxes(checked),
     }),
   };
 }
@@ -160,6 +164,7 @@ interface ManifestParts {
   readonly accounts: ImportManifest['accounts'];
   readonly unseen: ImportManifest['unseen'];
   readonly byHand: ImportManifest['followUps'];
+  readonly sandboxes: readonly V1Sandbox[];
 }
 
 function buildManifest(checked: CheckedSource, parts: ManifestParts): WrittenImport['manifest'] {
@@ -191,6 +196,25 @@ function buildManifest(checked: CheckedSource, parts: ManifestParts): WrittenImp
     conversions: parts.conversions,
     accounts: parts.accounts,
     unseen: parts.unseen,
-    followUps: [...collectFollowUps(checked.tables), ...parts.byHand],
+    followUps: [
+      ...collectFollowUps(checked.tables),
+      ...parts.byHand,
+      ...collectGeneralSteps(parts.sandboxes),
+    ],
   };
+}
+
+const sandboxRow = z.object({ sandbox_id: z.string(), owner: z.string() });
+
+// The sandboxes that v1 never destroyed, in the order it made them. v1 deletes the row of one that
+// it destroyed.
+function readV1Sandboxes(checked: CheckedSource): readonly V1Sandbox[] {
+  if (!checked.tables.some((entry) => entry.table === 'sandboxes')) {
+    return [];
+  }
+
+  return checked.source
+    .all('SELECT sandbox_id, owner FROM sandboxes ORDER BY created_sequence, sandbox_id')
+    .map((row) => sandboxRow.parse(row))
+    .map((row) => ({ sandboxID: row.sandbox_id, owner: row.owner }));
 }

@@ -195,7 +195,8 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     'sandboxes',
     {
       kind: 'derived',
-      reason: "v1's projection of its own sandboxes; v2 claims its sandboxes at start",
+      reason:
+        "v1's projection of its own sandboxes; the report names each one left on the sandbox host",
     },
   ],
   ['schema_version', { kind: 'feature', feature: 'history' }],

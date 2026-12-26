@@ -238,6 +238,12 @@ export interface CheckedSource {
   readonly tables: readonly TableEntry[];
 }
 
+// A sandbox that v1 left on the sandbox host, whose name there is its ID, and what v1 made it for.
+export interface V1Sandbox {
+  readonly sandboxID: string;
+  readonly owner: string;
+}
+
 // The private copies of both v1 databases.
 export interface V1Copies {
   readonly nixie: V1Database;

@@ -18,6 +18,16 @@ export type FollowUp =
       readonly detail: string;
     }
 
+  // What v1 left on the sandbox host, by the name each has there.
+  | {
+      readonly kind: 'delete-sandboxes' | 'keep-sandboxes';
+      readonly names: readonly string[];
+      readonly detail: string;
+    }
+
+  // A step that belongs to no one importer.
+  | { readonly kind: 'general'; readonly detail: string }
+
   // What an importer leaves for the owner to do.
   | { readonly kind: 'by-hand'; readonly importer: string; readonly detail: string };
 

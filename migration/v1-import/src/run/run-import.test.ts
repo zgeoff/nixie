@@ -1199,6 +1199,36 @@ test('it lists in the manifest, by importer, what an importer leaves for you to 
   ]);
 });
 
+test('it names each sandbox that v1 left on the host in the manifest, and nothing else of it', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraSQL: [
+      'CREATE TABLE sandboxes (sandbox_id TEXT PRIMARY KEY, adapter TEXT, owner TEXT, kind TEXT, state TEXT, spec TEXT, created_sequence INTEGER)',
+      `INSERT INTO sandboxes VALUES
+        ('sbx-2', 'imp', 'computer-desktop', 'computer', 'sleeping', '{"image":"marked-image"}', 2),
+        ('sbx-1', 'imp', 'marked-owner', 'fetch', 'awake', '{"image":"marked-image"}', 1)`,
+    ],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  invariant(outcome.kind === 'imported', () => JSON.stringify(outcome));
+
+  expect({
+    named: outcome.manifest.followUps.flatMap((step) =>
+      step.kind === 'delete-sandboxes' || step.kind === 'keep-sandboxes'
+        ? [[step.kind, step.names]]
+        : [],
+    ),
+    isMarked: JSON.stringify(outcome).includes('marked-'),
+  }).toStrictEqual({
+    named: [
+      ['delete-sandboxes', ['sbx-1']],
+      ['keep-sandboxes', ['sbx-2']],
+    ],
+    isMarked: false,
+  });
+});
+
 test.each([
   ['imported', undefined],
   ['refused at activation', 'the store is no longer staged'],
