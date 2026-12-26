@@ -2,8 +2,9 @@
 
 The vault keeps your passwords and cards. The assistant asks nixie to sign in, sign up or change a
 password, and nixie types the values into the page. The assistant works with labels and usernames
-and never reads a value. You lock the entries that matter most, and nixie then can't open one
-without a tap of your passkey.
+and gets no password from the vault. You lock the entries that matter most, and nixie then can't
+open one without a tap of your passkey. If a page repeats a locked password after the fill, nixie
+can't open it to remove it from what the assistant sees.
 
 ## The whole feature in code
 
@@ -317,8 +318,8 @@ send: {
 | `set-up-lock`, `add-lock-copy`, `replace-recovery-copy` | as in [the vault's locks](vault-locks.md)                                                                 | Your browser makes the keys. nixie gets the public half and encrypted copies                                                                           |
 | `add-group`, `remove-group`, `set-default-group`        | a name of 1 to 32 lowercase letters, digits and hyphens, or a `groupID`                                   | A group that holds entries, or is the default, isn't removed                                                                                           |
 
-A label is up to 200 characters, and a username up to 320. A label, a username, the sites and a
-card's values never change after the add, as in v1. You forget the entry and add it again.
+A label is up to 200 characters, and a username up to 320. To change either or a card's values, you
+forget the entry and add it again. You can add a site with `vault.add-site`.
 
 ### Locks
 

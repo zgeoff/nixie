@@ -264,6 +264,34 @@ test.each([
   },
 );
 
+test('it lists both saved rules with the group each account belongs to', async () => {
+  const accounts = await startAccountNixie();
+  const shops = await accounts.addGroup('shops');
+  const clubs = await accounts.addGroup('clubs');
+  const first = await accounts.addAccount('marlow');
+  const second = await accounts.addAccount('moss');
+
+  await accounts.you.act('vault.edit', { entryID: first, groupID: shops });
+  await accounts.you.act('vault.edit', { entryID: second, groupID: clubs });
+  await accounts.retireRule('allow-account-sign-in');
+
+  const page = 'https://library.example/sign-in';
+
+  await accounts.act('vault.sign-in', page, { entryID: first, submit: 'E3' });
+  await accounts.alwaysAllow();
+  await accounts.act('vault.sign-in', page, { entryID: second, submit: 'E3' });
+  await accounts.alwaysAllow();
+
+  const rules = await accounts.readRules();
+
+  expect(rules.map((rule) => rule.words?.words)).toStrictEqual(
+    expect.arrayContaining([
+      expect.stringContaining('every `vault.group` it uses is `shops`'),
+      expect.stringContaining('every `vault.group` it uses is `clubs`'),
+    ]),
+  );
+});
+
 test('it names the group of accounts in the words of a rule, on the card, in the list and in a test', async () => {
   const accounts = await startAccountNixie();
   const groupID = await accounts.addGroup('shops');

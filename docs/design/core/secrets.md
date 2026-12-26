@@ -334,16 +334,16 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ### What arrives in the middle
 
-| Arrives                | A request with a secret                                                          | A reveal                         |
-| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------- |
-| a forget               | of the secret: the request goes on                                               | of the secret: refused as gone   |
-| a pause                | The kernel stops new attempts. One under way ends                                | is your own action, so it runs   |
-| a crash or restart     | The send's own rules hold                                                        | The value is lost. Press again   |
-| a restore              | A key you disconnected since the copy may be back, until you disconnect it again | nothing to restore               |
-| a silent service       | The request's own limit ends it                                                  | reaches nothing                  |
-| the same request twice | The kernel's keys decide                                                         | says that nixie has no copy      |
-| an older store         | A single binding reads as a list of one, and a missing field as its usual value  | the same                         |
-| a rule that now denies | The pass refuses it                                                              | The rules judge it as any action |
+| Arrives                | A request with a secret                                                          | A reveal                       |
+| ---------------------- | -------------------------------------------------------------------------------- | ------------------------------ |
+| a forget               | of the secret: the request goes on                                               | of the secret: refused as gone |
+| a pause                | The kernel stops new attempts. One under way ends                                | is your own action, so it runs |
+| a crash or restart     | The send's own rules hold                                                        | The value is lost. Press again |
+| a restore              | A key you disconnected since the copy may be back, until you disconnect it again | nothing to restore             |
+| a silent service       | The request's own limit ends it                                                  | reaches nothing                |
+| the same request twice | The kernel's keys decide                                                         | says that nixie has no copy    |
+| an older store         | A single binding reads as a list of one, and a missing field as its usual value  | the same                       |
+| a rule that now denies | The pass refuses it                                                              | is your own action, so it runs |
 
 ## Contracts shared with other pieces
 
@@ -383,10 +383,6 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - The order of the forms in the scrub, and how a stream is searched.
 - The table layout, the wording of each refusal, and the names of internal functions, files and
   tests.
-
-## Not built yet
-
-- No feature drives a browser, so what the assistant opens or types there isn't scanned yet.
 
 ## Out of scope
 
