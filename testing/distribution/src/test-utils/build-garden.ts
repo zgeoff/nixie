@@ -1,5 +1,5 @@
 import { agent } from '@heynixie/agent';
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, refuse } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { threads } from '@heynixie/threads';
@@ -56,6 +56,9 @@ export function buildGarden(given: Given, options: GardenOptions = {}) {
   const water = kit.operation({
     description: 'Waters a bed.',
     input: BED,
+    refusal: z.literal('covered'),
+    describeRefusal: () => 'The bed is covered.',
+    check: (input) => (input.bed === 'covered' ? refuse('covered' as const) : undefined),
     output: z.string(),
     impact: pickImpact,
     describe: (input) => ({

@@ -2,12 +2,12 @@ import { skills } from '../skills.ts';
 import type { SkillToInclude, ThreadSkills } from '../types.ts';
 
 interface Options {
-  readonly lists?: Readonly<Record<string, ThreadSkills>>;
+  readonly lists?: ReadonlyMap<string, ThreadSkills>;
   readonly included?: readonly SkillToInclude[];
 }
 
 export function buildSkills(options: Options = {}) {
-  const lists = new Map(Object.entries(options.lists ?? {}));
+  const lists = options.lists ?? new Map<string, ThreadSkills>();
 
   return skills({
     isOwner: (actor) => actor.id === 'owner',

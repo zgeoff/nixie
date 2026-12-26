@@ -6,7 +6,7 @@ import { writeSkill } from './write-skill.ts';
 
 function setupTest() {
   return startTestDistribution(() => ({
-    features: [buildSkills({ lists: { archive: null } }).feature] as const,
+    features: [buildSkills({ lists: new Map([['archive', null]]) }).feature] as const,
   }));
 }
 

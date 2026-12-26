@@ -8,7 +8,7 @@ import { writeSkill } from '../test-utils/write-skill.ts';
 
 function setupTest() {
   return startTestDistribution(() => ({
-    features: [buildSkills({ lists: { 'task-1': ['garden'] } }).feature] as const,
+    features: [buildSkills({ lists: new Map([['task-1', ['garden']]]) }).feature] as const,
   }));
 }
 
@@ -32,7 +32,7 @@ test('it shows a card that says what each change does, with only the new text to
 
   invariant(card?.description, 'a card opened');
 
-  expect(card.description).toMatchObject({
+  expect(card.description).toStrictEqual({
     sentence: 'Replace 1 passage in the instructions of the skill garden, and add to its end',
     fields: [
       { label: 'Find', value: 'dawn' },
@@ -121,7 +121,7 @@ test('it writes the words you put on the card, and then the assistant cannot ret
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'a card opened');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, {
     choice: 'approve',
@@ -198,7 +198,7 @@ test('it says which passage you changed on a card of several', async () => {
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'a card opened');
+  invariant(card?.description, 'the card was drawn');
 
   const answered = await ctx.answerCard(card, {
     choice: 'approve',
@@ -227,7 +227,7 @@ test('it checks the words of the card before it writes them, so a hidden charact
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'a card opened');
+  invariant(card?.description, 'the card was drawn');
 
   const answer = await ctx.answerCard(card, {
     choice: 'approve',
@@ -303,8 +303,6 @@ test.each([
 test('it refuses more changes than one edit holds, as a wrong input', async () => {
   const ctx = await setupTest();
 
-  ctx.hold('skills.edit');
-
   const edited = await openThread(ctx, 'conversation').act('skills.edit', {
     name: 'garden',
     version: 'v-1',
@@ -355,7 +353,7 @@ test('it keeps your words on a card yours when you bring the skill back, until t
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'a card opened');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, {
     choice: 'approve',

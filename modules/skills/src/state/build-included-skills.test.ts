@@ -6,27 +6,16 @@ import { listSkills } from '../test-utils/list-skills.ts';
 import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
+import type { SkillToInclude } from '../types.ts';
 import { buildIncludedSkills } from './build-included-skills.ts';
 
-async function setupTest() {
-  const options = {
-    lists: { 'task-1': ['beds:sowing'] },
-    included: [
-      {
-        name: 'beds:sowing',
-        files: {
-          'SKILL.md':
-            '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
-          'depths.md': 'Peas go 5 cm deep.',
-        },
-      },
-    ],
-  } as const;
+async function setupTest(included: readonly SkillToInclude[]) {
+  const lists = new Map<string, readonly string[]>();
 
   const current: { value: ReturnType<typeof buildSkills> | null } = { value: null };
 
   const ctx = await startTestDistribution(() => {
-    const skilling = buildSkills(options);
+    const skilling = buildSkills({ lists, included });
 
     current.value = skilling;
 
@@ -34,6 +23,7 @@ async function setupTest() {
   });
 
   return Object.assign(ctx, {
+    lists,
     readSkills: () => {
       invariant(current.value, 'skills started');
 
@@ -43,7 +33,19 @@ async function setupTest() {
 }
 
 test('it is off until you switch it on, and a task that names it has it before', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
+
+  ctx.lists.set('task-1', ['beds:sowing']);
+
   const listed = await listSkills(ctx);
 
   expect({
@@ -54,7 +56,16 @@ test('it is off until you switch it on, and a task that names it has it before',
 });
 
 test('it gives the assistant the instructions and the files of a skill that is on', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
 
   await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
 
@@ -70,7 +81,17 @@ test('it gives the assistant the instructions and the files of a skill that is o
 });
 
 test('it opens by its name, with no ID and no history', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
+
   const opened = await ctx.owner.attempt('skills.open', { name: 'beds:sowing' });
 
   expect(opened).toMatchObject({
@@ -89,7 +110,16 @@ test('it opens by its name, with no ID and no history', async () => {
 });
 
 test('it shows the skill before a tool that it covers, once', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
 
   await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
 
@@ -116,7 +146,16 @@ test('it shows the skill before a tool that it covers, once', async () => {
 });
 
 test('it stays on across a restart once you switch it on', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
 
   await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
   await ctx.restart();
@@ -127,7 +166,16 @@ test('it stays on across a restart once you switch it on', async () => {
 });
 
 test('it lets nobody write, edit or retire it', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([
+    {
+      name: 'beds:sowing',
+      files: {
+        'SKILL.md':
+          '---\nname: sowing\ndescription: Sows a bed.\ncovered-tools:\n  - beds_sow\n---\nSow thinly.\n',
+        'depths.md': 'Peas go 5 cm deep.',
+      },
+    },
+  ]);
 
   const name = 'beds:sowing';
 

@@ -399,3 +399,27 @@ test('it waters the bed the user chose on the card', async () => {
 
   expect(watered).toStrictEqual(['onions']);
 });
+
+test('it reports a refused change on an approved card without watering the bed', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'a card opened');
+
+  const answer = await ctx.answerCard(card, {
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'covered' }],
+  });
+
+  const watered = await ctx.owner.act('garden.watered', {});
+
+  expect({ answer, watered }).toMatchObject({
+    answer: { kind: 'not-run', result: { kind: 'refused', refusal: 'covered' } },
+    watered: [],
+  });
+});

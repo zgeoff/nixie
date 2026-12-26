@@ -61,7 +61,7 @@ test('it gives none for a change that you approved on a card', async () => {
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'a card opened');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, { choice: 'approve' });
 

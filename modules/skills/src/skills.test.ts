@@ -5,14 +5,16 @@ import { skills } from './skills.ts';
 import { openThread } from './test-utils/open-thread.ts';
 import type { ThreadSkills } from './types.ts';
 
-async function setupTest(lists: Readonly<Record<string, ThreadSkills>> = {}) {
+async function setupTest() {
+  const lists = new Map<string, ThreadSkills>();
+
   const current: { value: ReturnType<typeof skills> | null } = { value: null };
 
   const ctx = await startTestDistribution((given) => {
     const skilling = skills({
       isOwner: (actor) => actor.id === given.owner.id,
       readListed: (_wired, threadID) => {
-        const listed = Object.hasOwn(lists, threadID) ? (lists[threadID] ?? null) : 'all';
+        const listed = lists.has(threadID) ? (lists.get(threadID) ?? null) : 'all';
 
         return Promise.resolve(listed);
       },
@@ -25,6 +27,7 @@ async function setupTest(lists: Readonly<Record<string, ThreadSkills>> = {}) {
   });
 
   return Object.assign(ctx, {
+    lists,
     readSkills: () => {
       invariant(current.value, 'skills started');
 
@@ -943,7 +946,7 @@ test.each([
 
     const [card] = await ctx.readOpenCards();
 
-    invariant(card, 'an open card');
+    invariant(card?.description, 'the card was drawn');
 
     await ctx.answerCard(card, { choice });
 
@@ -995,7 +998,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'an open card');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, { choice: 'approve' });
 
@@ -1067,7 +1070,7 @@ test("it closes the card of a held write once the assistant's own skill of that 
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'an open card');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, { choice: 'approve' });
 
@@ -1150,7 +1153,7 @@ test("it writes an approved skill into the assistant's own layer", async () => {
 
   const [card] = await ctx.readOpenCards();
 
-  invariant(card, 'an open card');
+  invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, { choice: 'approve' });
 
@@ -1163,7 +1166,10 @@ test("it writes an approved skill into the assistant's own layer", async () => {
 });
 
 test('it gives the catalog and the gate of each thread the skills of its own list', async () => {
-  const ctx = await setupTest({ attic: ['cellar'], shed: null });
+  const ctx = await setupTest();
+
+  ctx.lists.set('attic', ['cellar']);
+  ctx.lists.set('shed', null);
 
   await ctx.owner.attempt('skills.write', {
     name: 'garden',

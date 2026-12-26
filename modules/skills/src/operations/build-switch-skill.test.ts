@@ -8,7 +8,14 @@ import { writeSkill } from '../test-utils/write-skill.ts';
 
 function setupTest() {
   return startTestDistribution(() => ({
-    features: [buildSkills({ lists: { 'task-1': ['garden'], 'other-1': null } }).feature] as const,
+    features: [
+      buildSkills({
+        lists: new Map([
+          ['task-1', ['garden']],
+          ['other-1', null],
+        ]),
+      }).feature,
+    ] as const,
   }));
 }
 
