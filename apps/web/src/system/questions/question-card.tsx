@@ -28,6 +28,7 @@ import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { GrantUndoPart } from './grant-undo-part.tsx';
+import { hasClearingEdit } from './has-clearing-edit.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
@@ -286,6 +287,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isApproved = isApprovedOutcome(outcome);
 
+  // Whether the card's words are the ones you wrote: until you answer, and once your approval stands.
+  // An approval that nixie held and then let go was yours too.
+  const areEditsShown =
+    outcome === null ||
+    outcome.kind === 'unknown' ||
+    isApproved ||
+    (outcome.kind === 'released' && outcome.choice === 'approve');
+
+  const isHTMLCleared = areEditsShown && hasClearingEdit(fields, edits);
+
   // The words the card drew are words that a forget erased.
   const erased =
     drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
@@ -345,6 +356,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           />
           <CardFieldList
             fields={description?.fields ?? []}
+            isHidden={(field) => isHTMLCleared && 'html' in field}
             renderField={(field) => (
               <QuestionField
                 actionID={question.actionID}
