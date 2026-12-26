@@ -120,6 +120,22 @@ test('it restarts a stopped conversation', async () => {
   ]);
 });
 
+test('it offers no Resume in a restored store that is paused too', async () => {
+  const ctx = setupTest();
+  const everything = { type: 'kernel.everything', id: 'everything' };
+
+  ctx.updateHolds([
+    { subject: everything, reason: 'kernel.paused', sinceMs: 1000 },
+    { subject: everything, reason: 'kernel.restored', sinceMs: 2000 },
+  ]);
+
+  const rendered = ctx.render();
+
+  await rendered.findByRole('button', { name: 'Stop' });
+
+  expect(rendered.queryByRole('button', { name: 'Resume' })).toBeNull();
+});
+
 test('it lets the conversation through a pause of all of nixie with its own Resume', async () => {
   const ctx = setupTest();
 

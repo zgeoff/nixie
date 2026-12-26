@@ -30,10 +30,9 @@ const CLOSED_NAMES: ReadonlySet<string> = new Set(['TRASH', 'SPAM', 'SENT', 'DRA
 
 const label = z
   .string()
-  .trim()
   .min(1)
   .max(225)
-  .refine((name) => !CLOSED_NAMES.has(name.toUpperCase()), {
+  .refine((name) => !CLOSED_NAMES.has(name.trim().toUpperCase()), {
     error: 'this tool moves no mail to the trash, spam, sent or drafts',
   });
 

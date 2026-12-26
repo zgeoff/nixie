@@ -67,6 +67,36 @@ test('it says how much of the cost of a tool it knows', async () => {
   expect(tool).toHaveTextContent('Today: $0.00This week: unknownThis month: at least $2.00');
 });
 
+test('it says when no model has run this month', async () => {
+  const ctx = setupTest();
+
+  await expect(ctx.page.findByText('No model has run this month.')).resolves.toBeInTheDocument();
+});
+
+test('it shows the charges of a tool once you load a failed read again, and says when there are none', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('spending.list-charges', { kind: 'stopped', hasBegun: false });
+
+  const open = await ctx.page.findByRole('button', { name: 'Show the charges' });
+
+  await ctx.user.click(open);
+
+  const alert = await ctx.page.findByRole('alert');
+
+  const text = alert.textContent;
+
+  ctx.stub.updateValue('spending.list-charges', { charges: [], isCut: false });
+
+  await ctx.user.click(within(alert).getByRole('button', { name: 'Load them again' }));
+  await ctx.page.findByText('No charges.');
+
+  expect({ text, after: ctx.page.queryByRole('alert') }).toStrictEqual({
+    text: expect.stringMatching(/^The charges did not load\. nixie is stopping/u),
+    after: null,
+  });
+});
+
 test('it opens the charges of a tool, for each period you press, and closes them', async () => {
   const ctx = setupTest();
 

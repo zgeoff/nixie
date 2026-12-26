@@ -72,6 +72,7 @@ function setupTest() {
             send: sendNothing,
             readSent: sendNothing,
           },
+          scrubText: (text) => text,
           clock,
           isOwner: (actor) => actor.id === actors.owner.id,
           reader: null,

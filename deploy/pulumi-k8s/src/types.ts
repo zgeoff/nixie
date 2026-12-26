@@ -27,7 +27,8 @@ export interface NixieArgs {
   // the other keys of nixie's config.yaml, such as owner_zone
   readonly settings?: Readonly<Record<string, Input<NixieSetting>>>;
 
-  // the text of each file that a key of config.yaml names, by that key, such as impd_token_path
+  // the text of each file that a key of config.yaml names, by that key, such as impd_token_path; a
+  // field of one entry in a list goes by the entry's ID, such as home_models.attic.key_path
   readonly secretFiles?: Readonly<Record<string, Input<string>>>;
 
   // the name of a claim that already holds a store, from a restore; the component then makes no

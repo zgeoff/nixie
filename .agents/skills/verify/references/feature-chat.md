@@ -21,7 +21,7 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   Your next message starts a turn.
 - pause: the button "Pause" stands under "Start fresh". Press it, and your messages wait until you
   press "Resume". When all of nixie is paused, you can also press "Resume" here to let the
-  conversation through.
+  conversation through. After a restore, press "Resume nixie" on the banner.
 - stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
   runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
   conversation offers only "Restart", also after a reload, and your messages wait until you press
@@ -29,6 +29,9 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   model has no tool that makes one.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
+- plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
+  A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
+  assistant's replies.
 - reminder: a reminder that came due shows as plain text, with its name and its time on lines of
   their own. Set one as the [reminders map](feature-reminders.md) says.
 - task-message: a task's message shows as one line that links to `/tasks/<task ID>`.

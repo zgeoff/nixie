@@ -83,6 +83,30 @@ test('it wakes a wait only for the sender, the domain and the subject it asks fo
   expect(wakes).toStrictEqual(['A Ladder for you', 'The ladder']);
 });
 
+test('it wakes a wait that asks for 21 senders and a subject of 201 characters', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin);
+
+  const subject = `${'a'.repeat(194)} ladder`;
+
+  await ctx.wait({
+    accountID,
+    from: [
+      ...Array.from({ length: 20 }, (_, index) => `reader-${String(index)}@example.org`),
+      'sam@example.org',
+    ],
+    subject,
+  });
+
+  ctx.mailbox.deliver({ from: 'sam@example.org', subject });
+
+  await ctx.poll();
+
+  const wakes = await ctx.readWakes();
+
+  expect(wakes).toStrictEqual([subject]);
+});
+
 test('it wakes at once for a mail that comes 18 minutes after two mails of one look', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);

@@ -31,6 +31,17 @@ test('it picks a pause of all of nixie when the conversation has no hold', () =>
   expect(hold).toStrictEqual({ on: 'nixie', sinceMs: 2000 });
 });
 
+test('it picks no hold for a restored store that is paused too', () => {
+  const everything = { type: 'kernel.everything', id: 'everything' };
+
+  const hold = pickStandingHold([
+    { subject: everything, reason: 'kernel.paused', sinceMs: 1000 },
+    { subject: everything, reason: 'kernel.restored', sinceMs: 2000 },
+  ]);
+
+  expect(hold).toBeNull();
+});
+
 test('it picks no hold for a restored store, which lets no thread through', () => {
   const hold = pickStandingHold([
     {

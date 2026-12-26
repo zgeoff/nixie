@@ -80,6 +80,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
     check: () => built.models.check.check(),
+    waitForFirstKeys: () => built.models.waitForFirstKeys(),
 
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
@@ -634,6 +635,23 @@ test('it takes a changed key file, and never over a key that the user pasted', a
     'Bearer file-key-2',
     'Bearer pasted-key',
   ]);
+});
+
+test.each([
+  { name: 'the deployment holds no key', options: {} },
+  {
+    name: 'its key file is missing',
+    options: {
+      first: {
+        choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
+        readKey: () => Promise.reject(new Error('no file at /run/keys/orchard')),
+      },
+    },
+  },
+])('it holds no start up for a first key when $name', async (row) => {
+  const ctx = await setupTest(row.options);
+
+  await expect(ctx.waitForFirstKeys()).resolves.toBeUndefined();
 });
 
 test('it sends the key of a model at home to no other server that the settings name later, until the file is back', async () => {

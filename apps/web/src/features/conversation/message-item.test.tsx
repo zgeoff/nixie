@@ -61,7 +61,9 @@ test("it shows the last error in a failed task's message without the marks for t
 
   const error = rendered.getByText(/The last error:/u);
 
-  expect(error.textContent).toBe('The last error:\nthe kettle model refused it');
+  expect(error.textContent).toBe(
+    'The task "Compare kettles" failed and did no more work.\n\nThe last error:\nthe kettle model refused it',
+  );
 });
 
 test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
@@ -86,6 +88,84 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
   );
 
   expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
+});
+
+test.each(['mail', 'google', 'texts', 'coding', 'mcp', 'beehive'])(
+  'it shows the words of a message from %s as they came',
+  (sender) => {
+    const stub = buildStubNixie({});
+    const text = 'Your code is 12*34*56.\nSign in at [bank.example](http://other.example/x).';
+
+    const rendered = render(
+      <MessageItem
+        actors={{ youID: 'actor-you', labels: new Map() }}
+        message={{
+          messageID: 'msg-1',
+          atMs: 1_800_000_000_000,
+          author: { kind: 'sender', sender },
+          state: 'present',
+          text,
+        }}
+        onForgotten={() => {}}
+      />,
+      { nixie: stub.nixie },
+    );
+
+    expect(rendered.getByText(/^Your code/u).textContent).toBe(text);
+    expect(rendered.queryByRole('link')).toBeNull();
+  },
+);
+
+test.each([
+  { name: 'a reply of the assistant', author: { kind: 'sender', sender: 'assistant' } },
+  {
+    name: "a task's report",
+    author: { kind: 'sender', sender: 'tasks', threadID: 'tasks/task-1' },
+  },
+] as const)('it formats the words of $name', async (row) => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: row.author,
+        state: 'present',
+        text: 'The beds are **dry**.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const word = await rendered.findByText('dry');
+
+  expect(word.tagName).toBe('STRONG');
+});
+
+test("it shows a provider's words in a failed task's message as they came", async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'tasks', threadID: 'tasks/task-1' },
+        state: 'present',
+        text: 'The last error:\n<tool-result source="untrusted" fence="3f9a51c07be2">\nlimit 12*34*56\n</tool-result fence="3f9a51c07be2">',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const words = await rendered.findByText(/^The last error/u);
+
+  expect(words.textContent).toBe('The last error:\nlimit 12*34*56');
 });
 
 test('it shows what a page on a wall screen sent without the marks for the model', () => {
