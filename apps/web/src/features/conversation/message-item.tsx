@@ -100,7 +100,11 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
                     display: 'flex',
                     flexWrap: 'wrap',
                     gap: '1',
-                    '& > :has(button > img)': { width: '16', overflowWrap: 'anywhere' },
+                    '& > *': { minWidth: '0', overflowWrap: 'anywhere' },
+                    '& > :has(button > img), & > :has(> span:only-child)': {
+                      width: '16',
+                      overflowWrap: 'anywhere',
+                    },
                     '& button > img': { width: '16', height: '16', objectFit: 'cover' },
                   })}
                 >

@@ -18,7 +18,12 @@ function setupTest() {
 
 test('it gives up on an action that is stuck once 2 seconds are over', async () => {
   const ctx = setupTest();
-  const reading = readCutActionID({ findAction: () => new Promise(() => {}), sleep: ctx.sleep });
+
+  const reading = readCutActionID({
+    readStarted: () => null,
+    findAction: () => new Promise(() => {}),
+    sleep: ctx.sleep,
+  });
 
   ctx.ringTimer();
 
@@ -27,10 +32,27 @@ test('it gives up on an action that is stuck once 2 seconds are over', async () 
   expect([actionID, ctx.slept.map((sleep) => sleep.durationMs)]).toStrictEqual([null, [2000]]);
 });
 
-test('it ends its wait once no action is found', async () => {
+test('it keeps the started action when the lookup outlasts the deadline', async () => {
+  const ctx = setupTest();
+
+  const reading = readCutActionID({
+    readStarted: () => 'begun',
+    findAction: () => new Promise(() => {}),
+    sleep: ctx.sleep,
+  });
+
+  ctx.ringTimer();
+
+  const actionID = await reading;
+
+  expect(actionID).toBe('begun');
+});
+
+test('it drops the provisional ID when the lookup finds no committed action', async () => {
   const ctx = setupTest();
 
   const actionID = await readCutActionID({
+    readStarted: () => 'rolled-back',
     findAction: () => Promise.resolve(null),
     sleep: ctx.sleep,
   });

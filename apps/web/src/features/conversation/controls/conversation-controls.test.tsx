@@ -373,6 +373,30 @@ test.each(['answered', 'closed'] as const)(
   },
 );
 
+test('it keeps confirmation and dismissal from racing during the last read', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels no queued action.');
+
+  const read = ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Keep it running' })).toBeDisabled();
+  });
+
+  read.resolve();
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  });
+});
+
 test('it asks again when a send joined the queue while the confirmation was open', async () => {
   const ctx = setupTest();
   const rendered = ctx.render();

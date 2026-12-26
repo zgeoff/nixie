@@ -122,7 +122,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
         </button>
         <button
           className={pageStyles.button}
-          disabled={props.isPending}
+          disabled={props.isPending || actions.isRefetching}
           onClick={props.onKeep}
           type="button"
         >

@@ -196,12 +196,11 @@ export function buildStepThread<S extends Scope>(
     const used = await Promise.race([using, waitForCut()]);
 
     if (used === 'cut') {
-      const found = await readCutActionID({
+      const actionID = await readCutActionID({
+        readStarted: () => begun,
         findAction: () => step.findAction(use.toolUseID, action.operation),
         sleep: parts.sleep,
       });
-
-      const actionID = found ?? begun;
 
       return actionID === null
         ? CUT_USE

@@ -71,7 +71,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
 
   return (
     <div
-      className={css({ flex: '1', minWidth: '0', overflowY: 'auto' })}
+      className={css({ flex: '1', minWidth: '0', overflowY: 'auto', overflowAnchor: 'none' })}
       onScroll={(event) => {
         // A scroll from the last jump can arrive after pictures grew the list, before
         // ResizeObserver has moved the view to its new end.
