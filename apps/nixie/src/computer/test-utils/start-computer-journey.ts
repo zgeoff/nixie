@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
@@ -58,11 +59,7 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
 
     const listening = served.listening;
 
-    stack.defer(async () => {
-      listening.endRequests();
-
-      await listening.stop();
-    });
+    stack.defer(listening.stop);
 
     const url = `http://localhost:${String(listening.port)}`;
 
@@ -82,11 +79,18 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
     const nixie = started.nixie;
 
     stack.defer(async () => {
-      // The guest releases its sandbox through the store while the host is still up.
+      // The last action can still have a stay-awake connection opening in the microtask queue.
+      await setImmediate();
+
+      // Ending the streams queues the sandbox release. Its inline store reads finish in microtasks.
       desktop.end();
+
+      await setImmediate();
 
       await nixie.stop({ graceMs: 0 });
     });
+
+    stack.defer(listening.endRequests);
 
     const commands = openHostCommands(nixie, () =>
       Promise.reject(new Error('the journey takes no backup')),
