@@ -327,7 +327,7 @@ test('it imports a well-formed record kind no v1 release registers as unrecognis
 test("it imports a record that v1's newest schema emptied as a known kind of history, in its place", async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
     extraRecords: [
-      buildV1Record({ sequence: 6, kind: 'record.purged', payload: '{}' }),
+      buildV1Record({ sequence: 6, kind: 'record.purged', thread: null, payload: '{}' }),
       buildV1Record({ sequence: 7, kind: 'model.reply', parent: 6 }),
     ],
   });
