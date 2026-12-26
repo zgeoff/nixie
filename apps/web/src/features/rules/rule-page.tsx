@@ -30,16 +30,25 @@ interface OpenedDraft extends OpenedRule {
   readonly zone: string;
 }
 
-// One rule as it stands, its history, and an editor for a rule in force. The editor keeps your draft
-// when the rule is retired or forgotten while you write.
+// One rule as it stands, its history, and an editor for a rule in force. The editor keeps a draft that
+// you changed when the rule is retired or forgotten while you write.
 export function RulePage(props: RulePageProps): ReactNode {
   const nixie = useNixieClient();
   const zone = useNixieZone();
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
   const [opened, setOpened] = useState<OpenedDraft | null>(null);
+  const [isUnsaved, setUnsaved] = useState(false);
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
   const rules = listed.data ?? [];
   const rule = rules.find((candidate) => candidate.rule === props.rule);
+
+  // A read that fails later keeps the last list, so the rule stays gone.
+  const isGone = listed.data !== undefined && rule === undefined;
+
+  // The form holds the rule's words, so it goes with the rule unless you changed something in it.
+  if (isGone && opened !== null && !isUnsaved) {
+    setOpened(null);
+  }
 
   if (opened === null && zone !== null && rule?.state === 'active' && rule.body !== null) {
     setOpened({ rule: rule.rule, version: rule.version, body: rule.body, zone });
@@ -65,7 +74,7 @@ export function RulePage(props: RulePageProps): ReactNode {
       {listed.isError ? (
         <p role="alert">The rule did not load. {describeRequestError(listed.error)}</p>
       ) : null}
-      {listed.isSuccess && rule === undefined && opened === null ? (
+      {isGone && opened === null ? (
         <p role="alert">No rule has this ID. It may be forgotten.</p>
       ) : null}
       {rule === undefined ? null : (
@@ -79,8 +88,9 @@ export function RulePage(props: RulePageProps): ReactNode {
       )}
       {opened === null ? null : (
         <RuleEditor
-          blockedBy={listed.isSuccess ? describeBlock(rule) : null}
+          blockedBy={listed.data === undefined ? null : describeBlock(rule)}
           names={collectRuleNames(rules)}
+          onUnsaved={setUnsaved}
           opened={opened}
           zone={opened.zone}
         />

@@ -309,7 +309,8 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
 Each card in the last three parts is one line that opens. It folds again once you have answered it.
 
 **An answered card** stays on the page while the page is open. It folds to what became of it, and
-stands after the cards that wait.
+stands after the cards that wait. When you forget what it quotes, it loses its words and keeps how
+it ended.
 
 **A card** gets back these touches of v1:
 
@@ -401,8 +402,9 @@ four:
 - **You edit a rule while a card to change that rule waits.** The card closes, because an edit made
   from the old version can no longer be written. `rules.change` names the rule in its impact's
   `uses`, and each change to a rule calls `tx.withdrawQuestions`.
-- **You forget a rule on another device while its page is open.** The page says that it's gone, and
-  your draft stays until you leave.
+- **You forget a rule on another device while its page is open.** The page says that the rule is
+  gone. If you changed something in the form, your draft stays until you leave. If you changed
+  nothing, the form closes.
 - **The same press arrives twice.** The second returns what the first did, so one press never writes
   two rules.
 

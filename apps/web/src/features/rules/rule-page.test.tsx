@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { RulePage } from './rule-page.tsx';
+import { rulesModule } from './rules-module.tsx';
 import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
 
 function setupTest() {
@@ -120,6 +122,86 @@ test('it says a rule was forgotten while you wrote, keeps the draft and saves no
     save: rendered.getByRole('button', { name: 'Save' }),
   }).toStrictEqual({
     role: 'alert',
+    name: expect.objectContaining({ value: 'seed orders in spring' }),
+    save: expect.objectContaining({ disabled: true }),
+  });
+});
+
+test('it takes the form away with a rule forgotten elsewhere when you changed nothing in it', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx,
+    module: rulesModule,
+    path: '/rules/rul_4k2p',
+  });
+
+  await rendered.findByLabelText('Name');
+
+  ctx.updateValue('rules.list', []);
+
+  await rendered.readAgainAfterErase('rules.list');
+  await rendered.findByText('No rule has this ID. It may be forgotten.');
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'RulesNo rule has this ID. It may be forgotten.',
+  );
+});
+
+test('it takes the form away with a rule forgotten elsewhere after your save of it', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx,
+    module: rulesModule,
+    path: '/rules/rul_4k2p',
+  });
+
+  const name = await rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, ' in spring');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved as version 4.');
+
+  ctx.updateValue('rules.list', []);
+
+  await rendered.readAgainAfterErase('rules.list');
+  await rendered.findByText('No rule has this ID. It may be forgotten.');
+
+  expect(rendered.queryByLabelText('Name')).toBeNull();
+});
+
+test('it keeps your draft off a forgotten rule when a later read of the rules fails', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderLivePages({
+    stub: ctx,
+    module: rulesModule,
+    path: '/rules/rul_4k2p',
+  });
+
+  const name = await rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, ' in spring');
+
+  ctx.updateValue('rules.list', []);
+
+  await rendered.readAgainAfterErase('rules.list');
+  await rendered.findByText(/This rule was forgotten while you wrote/u);
+
+  ctx.updateResult('rules.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await rendered.readAgainAfterErase('rules.list');
+  await rendered.findByText(/^The rule did not load/u);
+
+  expect({
+    name: rendered.getByLabelText('Name'),
+    save: rendered.getByRole('button', { name: 'Save' }),
+  }).toStrictEqual({
     name: expect.objectContaining({ value: 'seed orders in spring' }),
     save: expect.objectContaining({ disabled: true }),
   });

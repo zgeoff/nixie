@@ -8,7 +8,6 @@ import { runRead } from '../../system/act/run-read.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { isModelText } from '../../system/text/is-model-text.ts';
@@ -42,7 +41,6 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   const line = useWorkingLine(threadID);
 
   useShownThread(threadID);
-  usePopupThread(threadID);
 
   const pages = useInfiniteQuery({
     queryKey: [...buildOperationKey('threads.read'), 'pages', threadID],
@@ -233,8 +231,11 @@ function EntryItem(props: EntryItemProps): ReactNode {
     enabled: entry.isCut,
   });
 
-  const text = whole.data?.entries[0]?.text ?? entry.text;
-  const isCut = whole.data === undefined ? entry.isCut : whole.data.next !== null;
+  // A forgotten message has no words in the list, and a whole read that fails keeps the old ones.
+  const page = entry.text === null ? undefined : whole.data;
+  const message = page?.entries[0];
+  const text = message === undefined ? entry.text : message.text;
+  const isCut = page === undefined ? entry.isCut : page.next !== null;
 
   return (
     <li ref={props.placeRef}>
@@ -246,8 +247,10 @@ function EntryItem(props: EntryItemProps): ReactNode {
       ) : (
         <EntryText entry={entry} text={text} />
       )}
-      {isCut ? <p className={pageStyles.muted}>The rest is too long to show here.</p> : null}
-      {(entry.fileIDs ?? []).map((file) =>
+      {text !== null && isCut ? (
+        <p className={pageStyles.muted}>The rest is too long to show here.</p>
+      ) : null}
+      {(text === null ? [] : (entry.fileIDs ?? [])).map((file) =>
         FileView === undefined ? null : <FileView file={file} key={file} />,
       )}
     </li>

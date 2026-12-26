@@ -6,11 +6,13 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -41,13 +43,15 @@ export interface TaskPageProps {
 
 // One task: how it stands, what it was given, its runs and its thread, with everything you may do to it.
 export function TaskPage(props: TaskPageProps): ReactNode {
-  const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
-  const task = useQuery({
-    ...buildOperationQuery(nixie, 'tasks.read', { taskID: props.taskID }),
-    enabled: forgotten === null,
+  const task = useVisitRead({
+    operation: 'tasks.read',
+    input: { taskID: props.taskID },
+    isEnabled: forgotten === null,
   });
+
+  const isGone = task.data === null;
 
   if (forgotten !== null) {
     return (
@@ -70,7 +74,8 @@ export function TaskPage(props: TaskPageProps): ReactNode {
         Tasks
       </Link>
       {task.isPending ? <p className={pageStyles.muted}>Loading the task…</p> : null}
-      {task.isError ? (
+      {isGone ? <p role="alert">No task has this ID. It may be forgotten.</p> : null}
+      {task.isError && !isGone ? (
         <LoadFailure
           error={task.error}
           onRetry={() => {
@@ -86,6 +91,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
             setForgotten({ mayLeaveQuotes });
           }}
           task={task.data}
+          isReadFailed={task.isError && !isGone}
         />
       )}
     </main>
@@ -93,25 +99,98 @@ export function TaskPage(props: TaskPageProps): ReactNode {
 }
 
 interface TaskViewProps {
-  readonly task: WholeTask;
+  readonly isReadFailed: boolean;
+
+  // null once nixie doesn't know it, when only a form that you changed stays
+  readonly task: WholeTask | null;
   readonly askedThreadID: string | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
+function TaskView(props: TaskViewProps): ReactNode {
+  const task = props.isReadFailed ? null : props.task;
+  const pastThreadID = props.task === null ? null : pickPastThread(props.task, props.askedThreadID);
+
+  // A failed read hides the task's words, but leaves the same thread's approval draft open.
+  usePopupThread(pastThreadID ?? props.task?.threadID ?? null);
+
+  const [isForgetOpen, setForgetOpen] = useState(false);
+
+  // the task as it was when you opened the change form, or null while the form is closed
+  const [changing, setChanging] = useState<WholeTask | null>(null);
+  const [offered, setOffered] = useState<OfferedRules | null>(null);
+
+  return (
+    <>
+      {task === null ? null : <TaskHead pastThreadID={pastThreadID} task={task} />}
+      {offered === null || task === null || task.name === null ? null : (
+        <RuleOffer rules={offered} />
+      )}
+      {task !== null && changing === null && !isForgetOpen ? (
+        <div className={pageStyles.actions}>
+          {isStoppable(task.state) ? (
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                setChanging(task);
+              }}
+              type="button"
+            >
+              Change
+            </button>
+          ) : null}
+          {task.name === null ? null : (
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                setForgetOpen(true);
+              }}
+              type="button"
+            >
+              Forget
+            </button>
+          )}
+        </div>
+      ) : null}
+      {changing === null ? null : (
+        <TaskChangeForm
+          base={changing}
+          isReadFailed={props.isReadFailed}
+          onChanged={setOffered}
+          onClosed={() => {
+            setChanging(null);
+          }}
+          task={task}
+        />
+      )}
+      {isForgetOpen && task !== null ? (
+        <ForgetConfirmation
+          label="Forget this task"
+          onClosed={() => {
+            setForgetOpen(false);
+          }}
+          onForgotten={props.onForgotten}
+          question="Forget this task for good?"
+          shownBy="tasks.read"
+          subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
+        />
+      ) : null}
+      {task === null ? null : <TaskWork pastThreadID={pastThreadID} task={task} />}
+    </>
+  );
+}
+
+interface TaskPartProps {
+  readonly task: WholeTask;
+  readonly pastThreadID: string | null;
+}
+
 const words = css({ whiteSpace: 'pre-wrap' });
 
-function TaskView(props: TaskViewProps): ReactNode {
+// How the task stands and what it was given.
+function TaskHead(props: TaskPartProps): ReactNode {
   const task = props.task;
-  const nixie = useNixieClient();
-  const [open, setOpen] = useState<'change' | 'forget' | null>(null);
-  const [offered, setOffered] = useState<OfferedRules | null>(null);
-  const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
-  const isOpen = isStoppable(task.state);
-  const pastThreadID = pickPastThread(task, props.askedThreadID);
-  const threadID = pastThreadID ?? task.threadID;
-
-  // A pause of all of nixie holds a task whose turn stays open, once the request that is out ends.
-  const isWorking = task.isAsking || (task.state === 'running' && !task.isPausedByNixie);
+  const pastThreadID = props.pastThreadID;
 
   return (
     <>
@@ -127,88 +206,6 @@ function TaskView(props: TaskViewProps): ReactNode {
           <h2 className={pageStyles.subheading}>Its last report</h2>
           <p className={words}>{formatOutsideText(task.report)}</p>
         </section>
-      )}
-      {offered === null ? null : <RuleOffer rules={offered} />}
-      {open === null ? (
-        <div className={pageStyles.actions}>
-          {isOpen ? (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setOpen('change');
-              }}
-              type="button"
-            >
-              Change
-            </button>
-          ) : null}
-          {task.name === null ? null : (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setOpen('forget');
-              }}
-              type="button"
-            >
-              Forget
-            </button>
-          )}
-        </div>
-      ) : null}
-      {open === 'change' ? (
-        <TaskChangeForm
-          onChanged={setOffered}
-          onClosed={() => {
-            setOpen(null);
-          }}
-          task={task}
-        />
-      ) : null}
-      {open === 'forget' ? (
-        <ForgetConfirmation
-          label="Forget this task"
-          onClosed={() => {
-            setOpen(null);
-          }}
-          onForgotten={props.onForgotten}
-          question="Forget this task for good?"
-          shownBy="tasks.read"
-          subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
-        />
-      ) : null}
-      {(runs.data?.runs ?? []).length === 0 ? null : (
-        <section aria-label="Its runs">
-          <h2 className={pageStyles.subheading}>Its runs</h2>
-          <ul className={pageStyles.list}>
-            {runs.data?.runs.map((run) => (
-              <RunRow isNamed={false} key={run.runID} run={run} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {runs.isError ? (
-        <LoadFailure
-          error={runs.error}
-          onRetry={() => {
-            void runs.refetch();
-          }}
-          sentence="Its runs did not load."
-        />
-      ) : null}
-      <PassedList passed={task.passed} />
-      {threadID === null ? null : (
-        <TaskThread
-          isAtWork={isWorking && pastThreadID === null}
-          key={threadID}
-          taskID={task.taskID}
-          threadID={threadID}
-        />
-      )}
-      <UnreadList messages={task.unread} />
-      {isOpen ? (
-        <TaskMessageBox taskID={task.taskID} />
-      ) : (
-        <p className={pageStyles.muted}>This task has ended, so it takes no more messages.</p>
       )}
     </>
   );
@@ -280,5 +277,56 @@ function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
     <p className={pageStyles.muted}>
       {stop.actorID === actors.youID ? 'You stopped this task' : `Stopped by ${actor}`}
     </p>
+  );
+}
+
+// Its runs and its thread, with a box to write to it.
+function TaskWork(props: TaskPartProps): ReactNode {
+  const task = props.task;
+  const nixie = useNixieClient();
+  const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
+  const pastThreadID = props.pastThreadID;
+  const threadID = pastThreadID ?? task.threadID;
+
+  // A pause of all of nixie holds a task whose turn stays open, once the request that is out ends.
+  const isWorking = task.isAsking || (task.state === 'running' && !task.isPausedByNixie);
+
+  return (
+    <>
+      {(runs.data?.runs ?? []).length === 0 ? null : (
+        <section aria-label="Its runs">
+          <h2 className={pageStyles.subheading}>Its runs</h2>
+          <ul className={pageStyles.list}>
+            {runs.data?.runs.map((run) => (
+              <RunRow isNamed={false} key={run.runID} run={run} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {runs.isError ? (
+        <LoadFailure
+          error={runs.error}
+          onRetry={() => {
+            void runs.refetch();
+          }}
+          sentence="Its runs did not load."
+        />
+      ) : null}
+      <PassedList passed={task.passed} />
+      {threadID === null ? null : (
+        <TaskThread
+          isAtWork={isWorking && pastThreadID === null}
+          key={threadID}
+          taskID={task.taskID}
+          threadID={threadID}
+        />
+      )}
+      <UnreadList messages={task.unread} />
+      {isStoppable(task.state) ? (
+        <TaskMessageBox taskID={task.taskID} />
+      ) : (
+        <p className={pageStyles.muted}>This task has ended, so it takes no more messages.</p>
+      )}
+    </>
   );
 }

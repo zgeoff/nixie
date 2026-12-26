@@ -1,14 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatSkillPlace } from './format-skill-place.ts';
 import { formatVersion } from './format-version.ts';
 import { SkillControls } from './skill-controls.tsx';
@@ -25,16 +22,15 @@ export interface SkillPageProps {
 
 // One skill: its files, its switch, what you can do with it, and its history.
 export function SkillPage(props: SkillPageProps): ReactNode {
-  const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
-  const opened = useQuery({
-    ...buildOperationQuery(nixie, 'skills.open', pickInput(props.skillID)),
-    enabled: forgotten === null,
+  const opened = useVisitRead({
+    operation: 'skills.open',
+    input: pickInput(props.skillID),
+    isEnabled: forgotten === null,
   });
 
-  // The query keeps the last answer it had, so a skill forgotten elsewhere would stay on the page.
-  const isGone = readRefusalKind(opened.error) === 'not-found';
+  const isGone = opened.data === null;
 
   if (forgotten !== null) {
     return (
@@ -57,14 +53,11 @@ export function SkillPage(props: SkillPageProps): ReactNode {
         Skills
       </Link>
       {opened.isPending ? <p className={pageStyles.muted}>Loading the skill…</p> : null}
-      {opened.isError ? (
-        <p role="alert">
-          {isGone
-            ? 'No skill has this ID. It may be forgotten.'
-            : `The skill did not load. ${describeRequestError(opened.error)}`}
-        </p>
+      {isGone ? <p role="alert">No skill has this ID. It may be forgotten.</p> : null}
+      {opened.isError && !isGone ? (
+        <p role="alert">The skill did not load. {describeRequestError(opened.error)}</p>
       ) : null}
-      {opened.data === undefined || isGone ? null : (
+      {opened.isError || opened.data === undefined || opened.data === null ? null : (
         <SkillView
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });

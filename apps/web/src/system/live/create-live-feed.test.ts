@@ -848,6 +848,45 @@ test('it reads once when another event follows an erase, as a forget that ends d
   expect(read.mock.calls).toStrictEqual([[2]]);
 });
 
+test('it retries a failed read after an erase on a visible page', async () => {
+  const ctx = setupTest();
+  const read = mock<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValue(true);
+
+  ctx.feed.addReader({
+    operation: 'files.list',
+    shouldRead: () => true,
+    dropErased: () => {},
+    read,
+  });
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toContain('files.list');
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+});
+
 test('it stays late through an erase that comes while the page catches up, until the read that follows it', async () => {
   const ctx = setupTest(false);
   const reads: PromiseWithResolvers<boolean>[] = [];

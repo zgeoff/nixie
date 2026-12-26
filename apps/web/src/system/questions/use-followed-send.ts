@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { dropResultWords } from './drop-result-words.ts';
 import { hasSend } from './has-send.ts';
 import { isEndedRecord } from './is-ended-record.ts';
 import { pickFollowedResult } from './pick-followed-result.ts';
 import type { AnsweredResult } from './types.ts';
 
 export interface FollowedSendOptions {
+  readonly isForgotten: boolean;
   readonly actionID: string;
 
   // what the answer to the card said, or null when this page has no answer of its own
@@ -34,7 +36,7 @@ export function useFollowedSend(options: FollowedSendOptions): AnsweredResult | 
     enabled: options.isFollowing && (hasSend(options.first) || (record?.sends.length ?? 0) > 0),
   });
 
-  return options.isFollowing
+  const followed = options.isFollowing
     ? pickFollowedResult({
         first: options.first,
         result: read.data?.result,
@@ -42,4 +44,6 @@ export function useFollowedSend(options: FollowedSendOptions): AnsweredResult | 
         record,
       })
     : options.first;
+
+  return options.isForgotten && followed !== null ? dropResultWords(followed) : followed;
 }

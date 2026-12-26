@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { instructionsModule } from './instructions-module.tsx';
 import { PromptSection } from './prompt-section.tsx';
 
 test('it shows each part and the layout, with what you changed marked against the built-in text', async () => {
@@ -50,6 +52,61 @@ test('it shows each part and the layout, with what you changed marked against th
     note: 'Your words stand in for the safety part, which keeps text from outside from steering the assistant.',
     resets: ['Reset safety in The conversation'],
   });
+});
+
+test('it closes the editor of each part you left alone when the prompt is forgotten elsewhere', async () => {
+  const read = {
+    prompt: 'session',
+    isUsed: true,
+    issues: [],
+    safety: null,
+    template: { builtIn: '{{ parts.output }}', yours: null, values: [] },
+  } as const;
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.list': {
+      prompts: [{ prompt: 'session', isHere: true, isUsed: true, version: 2, safety: null }],
+    },
+    'instructions.read': {
+      ...read,
+      version: 2,
+      parts: [
+        { name: 'output', builtIn: 'Write to them.', yours: 'Write little.', values: [] },
+        { name: 'tone', builtIn: 'Be kind.', yours: 'Be brisk.', values: [] },
+      ],
+    },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit output in The conversation' });
+
+  await user.click(edit);
+  await user.click(rendered.getByRole('button', { name: 'Edit tone in The conversation' }));
+
+  await user.type(
+    rendered.getByRole('textbox', { name: 'New text of tone in The conversation' }),
+    ' Smile.',
+  );
+
+  stub.updateValue('instructions.read', {
+    ...read,
+    version: null,
+    parts: [
+      { name: 'output', builtIn: 'Write to them.', yours: null, values: [] },
+      { name: 'tone', builtIn: 'Be kind.', yours: null, values: [] },
+    ],
+  });
+
+  await rendered.readAgainAfterErase('instructions.read');
+  await rendered.findByText('Write to them.');
+
+  expect(rendered.getAllByRole('textbox')).toStrictEqual([
+    expect.objectContaining({ value: 'Be brisk. Smile.' }),
+  ]);
 });
 
 test('it puts the built-in text back when you press Reset', async () => {
