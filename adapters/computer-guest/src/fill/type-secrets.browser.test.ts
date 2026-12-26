@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { buildFramePage } from '../test-utils/build-frame-page.ts';
 import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
 import { buildControlAsk } from '../test-utils/find-test-control.ts';
@@ -36,6 +37,31 @@ test('it fills the username and the password, presses submit and reads the page 
   expect(ctx.found).toStrictEqual([
     { origin: ctx.shop, controls: [{ control: 'E2', origin: ctx.shop, depth: 0 }] },
   ]);
+});
+
+test('it gives no words of another site that the submit leads to', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/signed-in': (_, port) =>
+        Response.redirect(`https://reef.example:${String(port)}/paid`, 303),
+    },
+  });
+
+  const page = await ctx.open('/sign-in');
+  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: null });
+});
+
+test('it leaves the words of a frame of another site out of the page after a fill', async () => {
+  const ctx = await setupTest({
+    pages: { '/signed-in': buildFramePage((port) => `https://reef.example:${port}/paid`) },
+  });
+
+  const page = await ctx.open('/sign-in');
+  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Gate' });
 });
 
 test('it fills a card and presses once while the total still matches', async () => {
