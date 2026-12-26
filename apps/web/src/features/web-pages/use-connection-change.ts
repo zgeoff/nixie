@@ -7,8 +7,8 @@ import type { Connection } from './types.ts';
 
 // The button that takes the key away, which then reads the page again. shown is what the page shows of
 // the key.
-export function useConnectionChange(name: 'web.disconnect', shown: Connection, onDone: () => void) {
-  const press = usePress(name, shown);
+export function useConnectionChange(shown: Connection, onDone: () => void) {
+  const press = usePress('web.disconnect', shown);
   const queryClient = useQueryClient();
 
   const change = useMutation({
