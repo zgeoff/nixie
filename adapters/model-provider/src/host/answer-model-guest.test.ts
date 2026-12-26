@@ -94,11 +94,7 @@ function setupTest() {
   const sent: { url: string; headers: Record<string, string>; body: string }[] = [];
 
   // Answers one request of a guest, as the request r-1 on the profile.
-  const answer = (
-    profile: OpenRequest['profile'],
-    request: Request,
-    response = new Response('{}'),
-  ): Promise<Response> => {
+  const answer = (profile: OpenRequest['profile'], request: Request): Promise<Response> => {
     const open: OpenRequest = {
       key: 'conversation',
       profile,
@@ -111,7 +107,7 @@ function setupTest() {
           body: await out.text(),
         });
 
-        return response;
+        return new Response('{}');
       },
       over: new AbortController().signal,
       isSent: false,
@@ -496,21 +492,23 @@ test.each(
     ] as const
   ).flatMap(([name, list]) => {
     const listed = readListedModels(list).flatMap((model) =>
-      (['same', 'moved', 'small'] as const).map((scenario) => ({
-        name,
-        model: model.id,
-        efforts: model.efforts,
-        scenario,
-      })),
+      model.efforts.flatMap((effort) =>
+        (['same-model', 'moved', 'small'] as const).map((scenario) => ({
+          name,
+          model: model.id,
+          effort,
+          scenario,
+        })),
+      ),
     );
 
     return [
       listed,
-      { name, model: 'home-moss', efforts: ['medium'], scenario: 'unlisted' } as const,
+      { name, model: 'home-moss', effort: 'medium', scenario: 'unlisted' } as const,
     ].flat();
   }),
 )(
-  'it sends the $scenario guest request whole for $name with $model at each effort',
+  'it sends the $scenario guest request whole for $name with $model at $effort effort',
   async (entry) => {
     const ctx = setupTest();
     const row = ctx.routes[entry.name];
@@ -551,53 +549,54 @@ test.each(
       ],
     });
 
-    const asked: { headers: Record<string, string>; body: unknown }[] = [];
-
-    const readAnswer = async (profile: ProviderProfile, request: ModelRequest): Promise<void> => {
-      const events = streamModelAnswer(
-        toGuestProfile(profile, 'r-1'),
-        request,
-        async (url, init) => {
-          const out = new Request(url, init);
-
-          const body: unknown =
-            typeof init.body === 'string' ? JSON.parse(init.body) : await out.clone().json();
-
-          asked.push({ headers: Object.fromEntries(out.headers), body });
-
-          return ctx.answer(profile, out, new Response(null, { status: 204 }));
-        },
-        new AbortController().signal,
-      );
-
-      await Array.fromAsync(events);
-    };
-
-    const profile = { ...row.route, model: entry.model };
+    const profile = { ...row.route, model: entry.model, effort: entry.effort };
 
     const scenarios = {
-      same: { options: { cacheLifetime: 'long' }, request: buildRequest(entry.model, row.turn) },
-      moved: { options: { cacheLifetime: 'long' }, request: buildRequest('fern-1', row.moved) },
-      small: {
-        options: { cacheLifetime: 'short', maxTokens: 1000 },
+      'same-model': () => ({
+        profile: { ...profile, cacheLifetime: 'long' },
+        request: buildRequest(entry.model, row.turn),
+      }),
+      moved: () => ({
+        profile: { ...profile, cacheLifetime: 'long' },
+        request: buildRequest('fern-1', row.moved),
+      }),
+      small: () => ({
+        profile: { ...profile, cacheLifetime: 'short', maxTokens: 1000 },
         request: {
           cacheKey: 'small',
           system: '',
           tools: [],
           messages: [{ role: 'user', text: 'Hi' }],
         },
-      },
-      unlisted: {
-        options: { cacheLifetime: 'short', unlisted: { contextWindow: 32_000 } },
+      }),
+      unlisted: () => ({
+        profile: { ...profile, cacheLifetime: 'short', unlisted: { contextWindow: 32_000 } },
         request: buildRequest(entry.model, row.turn),
+      }),
+    } satisfies Record<
+      typeof entry.scenario,
+      () => { profile: ProviderProfile; request: ModelRequest }
+    >;
+
+    const scenario = scenarios[entry.scenario]();
+    const asked: { headers: Record<string, string>; body: unknown }[] = [];
+
+    const events = streamModelAnswer(
+      toGuestProfile(scenario.profile, 'r-1'),
+      scenario.request,
+      async (url, init) => {
+        const out = new Request(url, init);
+
+        const body: unknown = await out.clone().json();
+
+        asked.push({ headers: Object.fromEntries(out.headers), body });
+
+        return ctx.answer(scenario.profile, out);
       },
-    } as const;
+      new AbortController().signal,
+    );
 
-    const scenario = scenarios[entry.scenario];
-
-    for (const effort of entry.efforts) {
-      await readAnswer({ ...profile, ...scenario.options, effort }, scenario.request);
-    }
+    await Array.fromAsync(events);
 
     const sent = ctx.sent.map((request) => {
       const body: unknown = JSON.parse(request.body);
@@ -605,7 +604,6 @@ test.each(
       return { headers: request.headers, body };
     });
 
-    expect(asked).toHaveLength(entry.efforts.length);
-    expect(sent).toStrictEqual(asked);
+    expect({ askedCount: asked.length, sent }).toStrictEqual({ askedCount: 1, sent: asked });
   },
 );
