@@ -180,6 +180,53 @@ test('it names only the approvals and sends cancelled by this stop outside the v
   expect(line).toBeVisible();
 });
 
+test('it keeps the cancellation recorded by an earlier stop as a separate answer', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'answer-1',
+              operation: 'kernel.answer',
+              atMs: ctx.startMs + 4000,
+            }),
+          ]
+        : [
+            buildMockActionRecord({
+              id: 'action-1',
+              operation: 'web.fetch',
+              cause: [{ type: 'threads.thread', id: 'conversation' }],
+            }),
+          ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'done',
+      actionID: 'answer-1',
+      value: {
+        kind: 'answered',
+        result: { kind: 'rejected', actionID: 'action-1', note: 'The conversation was stopped.' },
+      },
+    },
+    input: { kind: 'present', value: { choice: 'reject' } },
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Cancelled web.fetch.');
+
+  expect(line).toBeVisible();
+});
+
 test('it offers a retry when the stop history fails to load', async () => {
   const ctx = setupTest();
 

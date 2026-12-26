@@ -1,7 +1,6 @@
-import invariant from 'tiny-invariant';
 import type { RejectionRequest } from '../act/types.ts';
 import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
-import { claimQuestion } from './claim-question.ts';
+import { writeClaimedAnswer } from './claim-question.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 // A held answer to an action can only be an approval. Answers about attempts have a send ID.
@@ -26,7 +25,7 @@ export async function rejectHeldApprovals(
     .select([
       'kernel_questions.question_id',
       'kernel_questions.action_id',
-      'kernel_held_answers.at_ms',
+      'kernel_questions.later_until_ms',
     ])
     .where('kernel_action_causes.subject_type', '=', request.cause.type)
     .where('kernel_action_causes.subject_id', '=', request.cause.id)
@@ -36,34 +35,37 @@ export async function rejectHeldApprovals(
     .execute();
 
   for (const row of approvals) {
-    const claimed = await claimQuestion(ktx, parts, {
-      answer: {
-        questionID: QUESTION_SCHEMAS.questionID.parse(row.question_id),
-        choice: 'reject',
-        seenDescriptionVersion: null,
-        note: request.note,
-      },
-      answerer: {
-        actor: { id: request.actorID },
-        presence: null,
-        cause: request.actionID === null ? [] : [{ type: 'kernel.action', id: request.actionID }],
-      },
-      input: null,
+    const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
-      // The card may have passed its original deadline while the approval waited.
-      heldAtMs: row.at_ms,
-    });
+    const action = await parts().actions.readActionFacts(ktx, actionID);
 
-    if (claimed.kind === 'closed') {
+    // An earlier subject of the same type can be the work that started this one.
+    const owner = action?.cause.findLast((item) => item.type === request.cause.type);
+
+    if (owner?.id !== request.cause.id) {
       continue;
     }
 
-    invariant(
-      claimed.kind === 'claimed' && claimed.step.kind === 'reject-action',
-      'a held approval can be rejected',
+    await writeClaimedAnswer(
+      ktx,
+      parts,
+      {
+        answer: {
+          questionID: QUESTION_SCHEMAS.questionID.parse(row.question_id),
+          choice: 'reject',
+          seenDescriptionVersion: null,
+          note: request.note,
+        },
+        answerer: {
+          actor: { id: request.actorID },
+          presence: null,
+          cause: request.actionID === null ? [] : [{ type: 'kernel.action', id: request.actionID }],
+        },
+        input: null,
+        heldAtMs: null,
+      },
+      { row, approved: null },
     );
-
-    const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
     // The caller ended the work. This is not a policy choice to learn from.
     await parts().actions.settle(ktx, actionID, {

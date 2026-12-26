@@ -126,6 +126,7 @@ export async function answerQuestion(
   }
 
   const resumed = await area.parts().actions.resume({
+    checkHeld: when.kind === 'now' ? when.checkAgain : null,
     actionID,
     answer,
     answerer,
@@ -145,7 +146,7 @@ export async function answerQuestion(
   });
 
   if (resumed.kind === 'held') {
-    return writeHeld(area, answerer, answer, { by: resumed.by, when });
+    return resumed;
   }
 
   if (resumed.kind === 'closed') {

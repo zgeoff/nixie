@@ -1,12 +1,14 @@
 import { pick } from '@zgeoff/std';
 import type { JsonValue } from '../core-tier/types.ts';
 import { readHolds } from '../holds/read-holds.ts';
+import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
   InstalledOperation,
   KernelWriteTx,
   ResumeRequest,
   ResumeResult,
 } from '../kernel-parts.ts';
+import { readClosedState, readQuestionRow } from '../questions/claim-question.ts';
 import type { Claim } from '../questions/types.ts';
 import type { ActionID, PolicyFacts, Ruling } from '../types.ts';
 import { addEdits } from './add-edits.ts';
@@ -310,6 +312,20 @@ async function writeClaim(
   const by = await readHolds(ktx, [...approved.facts.cause, ...(approved.facts.impact.uses ?? [])]);
 
   if (by.length > 0) {
+    // Record the approval under the same writer that saw the hold. A cancellation can then
+    // never slip between the two. A replay leaves its existing held answer in place.
+    if (request.checkHeld !== null) {
+      await request.checkHeld(ktx);
+
+      const row = await readQuestionRow(ktx, request.answer.questionID);
+
+      if (row !== undefined && row.state !== 'open') {
+        return { kind: 'closed', state: readClosedState(row) };
+      }
+
+      await writeHeldAnswer(ktx, request.answerer, request.answer, by);
+    }
+
     return { kind: 'held', by };
   }
 

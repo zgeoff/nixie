@@ -61,47 +61,58 @@ export async function claimQuestion(
       async (route) => {
         const approved = await readApprovedCard(ktx, parts, claim, { row, card: reading.card });
 
-        const [from] = claim.answerer.cause;
-
-        await ktx.append({
-          kind: 'kernel.question-answered',
-          subject: { type: 'kernel.question', id: row.question_id },
-          references: collectTouched({
-            reads: [{ type: 'kernel.action', id: row.action_id }, ...(approved?.reads ?? [])],
-            writes: [],
-          }).map((target) => ({ role: 'copies', target })),
-          clear: {
-            choice: claim.answer.choice,
-            byActorID: claim.answerer.actor.id,
-            presenceJSON: JSON.stringify(claim.answerer.presence),
-            ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
-
-            // A cancellation rejects now, even when it replaces an older held approval.
-            ...(claim.heldAtMs === null || claim.answer.choice === 'reject'
-              ? {}
-              : { givenAtMs: claim.heldAtMs }),
-          },
-
-          // The note is the user's own words, so it stays sealed, and a forget of the action
-          // erases it.
-          payload: {
-            ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
-            ...((claim.answer.edits ?? []).length > 0
-              ? { inputJSON: JSON.stringify(claim.input) }
-              : {}),
-            ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
-          },
-        });
-
-        // An answer given while it was put off takes the place of the word that it is back.
-        if (row.later_until_ms !== null) {
-          await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
-        }
+        await writeClaimedAnswer(ktx, parts, claim, { row, approved });
 
         return { kind: 'claimed', step: route, row, reads: approved?.reads ?? [] };
       },
     )
     .exhaustive();
+}
+
+interface AnsweredCard {
+  readonly row: Pick<QuestionRow, 'question_id' | 'action_id' | 'later_until_ms'>;
+  readonly approved: DrawnCard | null;
+}
+
+// The caller has claimed the open question under the writer.
+export async function writeClaimedAnswer(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  claim: ClaimInput,
+  card: AnsweredCard,
+): Promise<void> {
+  const row = card.row;
+  const approved = card.approved;
+  const [from] = claim.answerer.cause;
+
+  await ktx.append({
+    kind: 'kernel.question-answered',
+    subject: { type: 'kernel.question', id: row.question_id },
+    references: collectTouched({
+      reads: [{ type: 'kernel.action', id: row.action_id }, ...(approved?.reads ?? [])],
+      writes: [],
+    }).map((target) => ({ role: 'copies', target })),
+    clear: {
+      choice: claim.answer.choice,
+      byActorID: claim.answerer.actor.id,
+      presenceJSON: JSON.stringify(claim.answerer.presence),
+      ...(from === undefined ? {} : { from: { type: from.type, id: from.id } }),
+      ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
+    },
+
+    // The note is the user's own words, so it stays sealed, and a forget of the action
+    // erases it.
+    payload: {
+      ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
+      ...((claim.answer.edits ?? []).length > 0 ? { inputJSON: JSON.stringify(claim.input) } : {}),
+      ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
+    },
+  });
+
+  // An answer given while it was put off takes the place of the word that it is back.
+  if (row.later_until_ms !== null) {
+    await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
+  }
 }
 
 export function readQuestionRow(
@@ -220,7 +231,7 @@ function pickTarget(row: QuestionRow): QuestionTarget {
   return row.send_id === null ? 'action' : 'attempt';
 }
 
-function readClosedState(row: QuestionRow): ClosedState {
+export function readClosedState(row: QuestionRow): ClosedState {
   const state = buildQuestionState(row);
 
   invariant(state.kind !== 'open', 'a question read as closed has left the open state');

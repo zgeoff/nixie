@@ -361,6 +361,39 @@ test('it leaves a letter that has begun alone when a press names it', async () =
   });
 });
 
+test('it keeps the approval of a task that the conversation started', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+
+  await ctx.askForTask();
+
+  await ctx
+    .you()
+    .act('kernel.pause', { only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID } });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn', 'the task asked for approval');
+
+  const approved = await ctx.you().act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  invariant(approved.kind === 'done' && approved.value.kind === 'held', 'the approval waits');
+
+  await ctx.pressStop();
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect(ctx.jobs.posted).toStrictEqual(['Sam']);
+});
+
 test('it cancels an approval given between the last read and Stop, even across a restart', async () => {
   const ctx = await setupTest();
 

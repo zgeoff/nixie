@@ -363,6 +363,7 @@ export type KernelParts = () => {
 // ---------------------------------------------------------------------------------------------
 // act/ (kernel lead): the action path, the record, keyed repeats, policy calls.
 export interface ResumeRequest {
+  readonly checkHeld: CheckAgain | null;
   readonly actionID: ActionID;
   readonly answer: Answer;
   readonly answerer: Answerer;

@@ -89,9 +89,10 @@ behind the tap has ended, or when a deny that changed after the answer matches t
 rejection sends nothing, so it counts at once.
 
 A feature can call `tx.rejectHeldApprovals(cause, note)` for a cause it owns. The same commit
-rejects each action with that cause whose approval still waits. The rejection names the calling
-action and carries the note. It leaves unanswered cards and work already under way alone. This
-cancellation gives the rules no new user choice to learn from.
+rejects held approvals when the last subject of that type in the action's cause matches. This keeps
+a child thread's approvals separate from its starter's. The rejection names the calling action and
+carries the note. It leaves unanswered cards and work already under way alone. This cancellation
+gives the rules no new user choice to learn from.
 
 The conversation calls `interrupt(tx, threadID, { rejectHeldApprovals: note })` on Stop. Threads
 checks who owns the thread before passing its cause to the kernel. An approval that arrives after
