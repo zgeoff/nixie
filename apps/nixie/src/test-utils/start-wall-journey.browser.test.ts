@@ -1,11 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { waitFor } from '@zgeoff/testing';
+import { expect, test } from 'bun:test';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { startWallJourney } from './start-wall-journey.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 async function setupTest() {
-  const wall = await startWallJourney({ writeWebDir: (folder) => writeWebClientBuild(folder) });
-
   // Another site, which counts what reaches it.
   const site = { connections: 0, requests: 0 };
 
@@ -24,9 +22,11 @@ async function setupTest() {
     },
   });
 
-  onTestFinished(() => {
+  registerTestCleanup(() => {
     listener.stop(true);
   });
+
+  const wall = await startWallJourney({ writeWebDir: (folder) => writeWebClientBuild(folder) });
 
   return { ...wall, site, siteURL: `http://127.0.0.1:${String(listener.port)}` };
 }

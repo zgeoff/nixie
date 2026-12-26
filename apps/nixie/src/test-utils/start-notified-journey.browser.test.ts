@@ -1,9 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
@@ -16,14 +16,7 @@ import { writeWebClientBuild } from './write-web-client-build.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-notified-'));
 
-  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
-
-  // the store closes before its folder goes
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
@@ -31,7 +24,7 @@ async function setupTest() {
   const webDir = await writeWebClientBuild(folder);
   const served = await startNotifiedJourney({ store, webDir, clock });
 
-  opened.stop = served.stop;
+  registerTestCleanup(served.stop);
 
   const page = await openBrowserPage(served.url, served.issueCode);
   const push = await setupBrowserPush(page.view, served.url);

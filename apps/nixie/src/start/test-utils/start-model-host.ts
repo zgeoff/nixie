@@ -10,12 +10,12 @@ import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
+import { registerTestCleanup } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openHostCommands } from '../../host/open-host-commands.ts';
 import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
-import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { readGuestProgram } from '../../test-utils/read-guest-program.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -59,7 +59,9 @@ export interface ModelHostPlan {
 export async function startModelHost(plan: ModelHostPlan) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
 
-  const stack = createTestStack();
+  const stack = new AsyncDisposableStack();
+
+  registerTestCleanup(() => stack.disposeAsync());
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 

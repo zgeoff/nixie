@@ -1,7 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { startShelfJourney } from './start-shelf-journey.ts';
@@ -11,14 +12,7 @@ import { writeWebClientBuild } from './write-web-client-build.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-shelf-'));
 
-  // the store closes before its folder goes
-  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
-
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
@@ -31,7 +25,7 @@ async function setupTest() {
     clock: buildJourneyClock(installedAtMs),
   });
 
-  opened.stop = served.stop;
+  registerTestCleanup(served.stop);
 
   return { ...served, openPage: () => openBrowserPage(served.url, served.issueCode) };
 }

@@ -1,9 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createAccountSite } from '../computer/test-utils/create-account-site.ts';
 import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.ts';
@@ -17,14 +17,7 @@ import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-vault-'));
 
-  // the store closes before its folder goes
-  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
-
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
@@ -37,8 +30,7 @@ async function setupTest() {
     replies: [],
   });
 
-  opened.stop = started.stop;
-
+  const stop = registerTestCleanup(started.stop);
   const site = createAccountSite(started.desktop);
 
   const browser = await openBrowserPage(started.url, started.issueCode);
@@ -135,9 +127,7 @@ async function setupTest() {
     // Stops nixie, and names each place that holds one of the passwords. secrets.secret-stored seals
     // the password itself.
     readHolders: async (passwords: readonly string[]): Promise<readonly string[]> => {
-      await started.stop();
-
-      opened.stop = null;
+      await stop();
 
       const stored = await readStoredTexts(store, ['secrets.secret-stored']);
 

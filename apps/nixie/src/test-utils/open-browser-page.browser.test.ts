@@ -1,26 +1,52 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { openBrowserPage } from './open-browser-page.ts';
 
-test('it clicks a button by its label as a person does and waits for the text it adds', async () => {
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: () =>
-      new Response(
-        "<button onclick=\"document.body.append(event.isTrusted ? 'Sown by hand' : 'Sown by script')\">Sow</button>",
-        {
-          headers: { 'content-type': 'text/html' },
-        },
-      ),
-  });
+function setupTest() {
+  return {
+    openPage: async (html: string) => {
+      const server = Bun.serve({
+        hostname: '127.0.0.1',
+        port: 0,
+        fetch: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+      });
+
+      registerTestCleanup(() => server.stop(true));
+
+      const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
+
+      await page.view.navigate(server.url.origin);
+
+      return page;
+    },
+  };
+}
+
+test('it releases the Chrome tab when the test ends', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage('<p>Garden</p>');
+
+  const view = new WeakRef(page.view);
 
   onTestFinished(async () => {
-    await server.stop(true);
+    await waitFor(() => {
+      Bun.gc(true);
+
+      expect(view.deref() === undefined).toBe(true);
+    });
   });
 
-  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
+  expect(view.deref()).toBeDefined();
+});
 
-  await page.view.navigate(server.url.origin);
+test('it clicks a button by its label as a person does and waits for the text it adds', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append(event.isTrusted ? 'Sown by hand' : 'Sown by script')\">Sow</button>",
+  );
+
   await page.clickButton('Sow');
 
   const shown = await page.waitForText('Sown by');
@@ -29,23 +55,12 @@ test('it clicks a button by its label as a person does and waits for the text it
 });
 
 test('it takes the page off screen and back, and says whether a button could be pressed meanwhile', async () => {
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: () =>
-      new Response(
-        "<button disabled>Sow</button><script>const seen = []; document.addEventListener('visibilitychange', () => { seen.push(document.visibilityState); })</script>",
-        { headers: { 'content-type': 'text/html' } },
-      ),
-  });
+  const ctx = setupTest();
 
-  onTestFinished(async () => {
-    await server.stop(true);
-  });
+  const page = await ctx.openPage(
+    "<button disabled>Sow</button><script>const seen = []; document.addEventListener('visibilitychange', () => { seen.push(document.visibilityState); })</script>",
+  );
 
-  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
-
-  await page.view.navigate(server.url.origin);
   await page.watchPressable('Sow');
   await page.hide();
   await page.show();
@@ -65,23 +80,12 @@ test('it takes the page off screen and back, and says whether a button could be 
 });
 
 test('it loses each request that names an operation, and waits for a button that turns on', async () => {
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: () =>
-      new Response(
-        "<button disabled>Sow</button><script>const sow = (body) => fetch('/', { method: 'POST', body }).then(() => { document.querySelector('button').disabled = false; return 'answered'; }, () => 'lost')</script>",
-        { headers: { 'content-type': 'text/html' } },
-      ),
-  });
+  const ctx = setupTest();
 
-  onTestFinished(async () => {
-    await server.stop(true);
-  });
+  const page = await ctx.openPage(
+    "<button disabled>Sow</button><script>const sow = (body) => fetch('/', { method: 'POST', body }).then(() => { document.querySelector('button').disabled = false; return 'answered'; }, () => 'lost')</script>",
+  );
 
-  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
-
-  await page.view.navigate(server.url.origin);
   await page.failRequests('beds.status');
 
   const status: unknown = await page.view.evaluate("sow('beds.status')");
@@ -93,23 +97,12 @@ test('it loses each request that names an operation, and waits for a button that
 });
 
 test('it pastes what it cut as a paste, and picks a file in a file field', async () => {
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: () =>
-      new Response(
-        "<textarea></textarea><input type=file><script>const seen = []; document.querySelector('textarea').addEventListener('beforeinput', (event) => { seen.push(event.inputType); }); document.querySelector('input').addEventListener('change', (event) => { seen.push(event.target.files[0].name); })</script>",
-        { headers: { 'content-type': 'text/html' } },
-      ),
-  });
+  const ctx = setupTest();
 
-  onTestFinished(async () => {
-    await server.stop(true);
-  });
+  const page = await ctx.openPage(
+    "<textarea></textarea><input type=file><script>const seen = []; document.querySelector('textarea').addEventListener('beforeinput', (event) => { seen.push(event.inputType); }); document.querySelector('input').addEventListener('change', (event) => { seen.push(event.target.files[0].name); })</script>",
+  );
 
-  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
-
-  await page.view.navigate(server.url.origin);
   await page.view.click('textarea');
   await page.view.type('Plum');
   await page.pressEditKeys('selectAll');

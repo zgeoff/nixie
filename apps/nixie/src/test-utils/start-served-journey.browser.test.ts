@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import {
 } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
@@ -43,20 +43,14 @@ interface StartedOn {
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
 
-  const running: ServedJourney[] = [];
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
-  // what each nixie was started on, for its restart
+  // A restart replaces the server under open tabs, so its stop belongs below those tabs too.
+  const running = new AsyncDisposableStack();
+
+  registerTestCleanup(() => running.disposeAsync());
+
   const starts = new Map<ServedJourney, StartedOn>();
-
-  const counters: StreamCounter[] = [];
-
-  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
-  onTestFinished(async () => {
-    await Promise.all(counters.map((counter) => counter.stop()));
-    await Promise.all(running.map((served) => served.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-  });
 
   const store = await writeJourneyStore(folder);
 
@@ -129,7 +123,7 @@ async function setupTest() {
     countStreams: (served: ServedJourney): StreamCounter => {
       const counter = startStreamCounter(served.url);
 
-      counters.push(counter);
+      registerTestCleanup(counter.stop);
 
       return counter;
     },
@@ -154,6 +148,7 @@ async function setupTest() {
 
       invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
 
+      const close = registerTestCleanup(() => opened.store.close());
       const copyFolder = join(folder, 'copy');
 
       await writeStoreCopy(opened.store, {
@@ -165,7 +160,7 @@ async function setupTest() {
         lineID: crypto.randomUUID(),
       });
 
-      await opened.store.close();
+      await close();
 
       const dataPath = join(folder, 'restored.db');
 
@@ -189,7 +184,7 @@ async function setupTest() {
         buildMessagesStream({ blocks: [{ type: 'text', text: answer }], stopReason: 'end_turn' }),
       ]);
 
-      onTestFinished(() => shed.stop());
+      registerTestCleanup(() => shed.stop());
 
       const host = await startModelHost({
         runtime: setupProcessSandboxes(),
@@ -218,7 +213,10 @@ async function setupTest() {
         webDir,
       });
 
-      running.push(started);
+      running.defer(async () => {
+        await started.stop();
+      });
+
       starts.set(started, { served, model, webDir });
 
       return started;
@@ -238,7 +236,10 @@ async function setupTest() {
         webDir: startedOn.webDir,
       });
 
-      running.push(started);
+      running.defer(async () => {
+        await started.stop();
+      });
+
       starts.set(started, startedOn);
 
       return started;
@@ -1821,7 +1822,6 @@ test('it lets no page of another site draw nixie in a frame', async () => {
 
     const answered = await toSettledResult(fetch(new URL(pathname, served.url)));
 
-    // The open page still asks while the test ends, after nixie has stopped.
     const answer =
       answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
 
@@ -1831,6 +1831,9 @@ test('it lets no page of another site draw nixie in a frame', async () => {
   };
 
   const front = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: passOn });
+
+  registerTestCleanup(() => front.stop(true));
+
   const nixieURL = `http://localhost:${String(front.port)}/`;
 
   const other = Bun.serve({
@@ -1843,10 +1846,7 @@ test('it lets no page of another site draw nixie in a frame', async () => {
       ),
   });
 
-  onTestFinished(async () => {
-    await front.stop(true);
-    await other.stop(true);
-  });
+  registerTestCleanup(() => other.stop(true));
 
   const page = await openBrowserPage(nixieURL, served.issueCode);
 

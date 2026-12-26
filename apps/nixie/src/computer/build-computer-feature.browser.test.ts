@@ -1,9 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
 import { writeJourneyStore } from '../test-utils/write-journey-store.ts';
@@ -13,14 +13,7 @@ import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 async function setupTest(replies: readonly ScriptedReply[]) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-hand-over-'));
 
-  // the store closes before its folder goes
-  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
-
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
   const clock = buildJourneyClock(installedAtMs);
@@ -32,7 +25,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     replies,
   });
 
-  opened.stop = started.stop;
+  registerTestCleanup(started.stop);
 
   const browser = await openBrowserPage(started.url, started.issueCode);
 

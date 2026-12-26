@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { NixieClient } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -86,6 +87,12 @@ export async function startServedJourney(
 
   const exited = run(['start'], stopRequested.promise, { NIXIE_PORT: String(port) });
 
+  const stop = () => {
+    stopRequested.resolve();
+
+    return exited;
+  };
+
   const url = await waitFor(async () => {
     const serving = findServingURL(lines);
 
@@ -98,6 +105,12 @@ export async function startServedJourney(
     invariant(serving !== null, `nixie does not serve yet: ${lines.join('\n')}`);
 
     return serving;
+  }).catch(async (error: unknown) => {
+    // The command opens its listener before it announces the address. A late start still
+    // needs to finish stopping before the caller removes its store.
+    await toSettledResult(stop());
+
+    throw error;
   });
 
   const client = (token: string | null): NixieClient =>
@@ -145,10 +158,6 @@ export async function startServedJourney(
     enrol,
     client,
     lines,
-    stop: () => {
-      stopRequested.resolve();
-
-      return exited;
-    },
+    stop,
   };
 }
