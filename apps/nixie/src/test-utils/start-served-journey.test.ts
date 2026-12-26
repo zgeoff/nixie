@@ -11,7 +11,7 @@ import { buildImpPort } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { isRecord } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
@@ -330,13 +330,20 @@ async function setupTest() {
 }
 
 test('it closes the host socket when the wait for a serving address expires during startup', async () => {
-  const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-
   const now = performance.now.bind(performance);
-  const clock = spyOn(performance, 'now').mockImplementation(now);
+  let offsetMs = 0;
+  const clock = spyOn(performance, 'now');
+
+  const restore = registerTestCleanup(() => {
+    clock.mockRestore();
+  });
 
   try {
+    clock.mockImplementation(() => now() + offsetMs);
+
+    const ctx = await setupTest();
+    const model = await ctx.writeModel([]);
+
     await expect(
       ctx.start(0, {
         model: {
@@ -345,7 +352,7 @@ test('it closes the host socket when the wait for a serving address expires duri
             ...model.ports,
             openRuntime: (...args) => {
               // The listener is open, but the host has yet to announce its address.
-              clock.mockImplementation(() => now() + 60_000);
+              offsetMs = 60_000;
 
               return model.ports.openRuntime(...args);
             },
@@ -353,11 +360,11 @@ test('it closes the host socket when the wait for a serving address expires duri
         },
       }),
     ).rejects.toThrow(/timed out .*nixie does not serve yet/u);
-  } finally {
-    clock.mockRestore();
-  }
 
-  expect(existsSync(ctx.socketPath)).toBe(false);
+    expect(existsSync(ctx.socketPath)).toBe(false);
+  } finally {
+    restore();
+  }
 });
 
 test("it keeps the model's held notebook_retire open across a restart, runs it once you approve on the restarted nixie, and tells the model once", async () => {
