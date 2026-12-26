@@ -126,6 +126,32 @@ test('it imports the v1 journey source with its conversation, memory, notes and 
   });
 });
 
+test('it tells you where to set memory limits and quiet hours in the report the import command prints', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('journey');
+
+  const memory = {
+    kind: 'set-bootstrap',
+    names: [
+      'NIXIE_MEMORY_PINNED_CORE_TOKENS',
+      'NIXIE_MEMORY_INDEX_TOKENS',
+      'NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS',
+      'NIXIE_MEMORY_INDEX_TOPIC_PAGE',
+      'NIXIE_MEMORY_TRIGGER_ITEMS',
+    ],
+    detail: expect.stringContaining("v1's config file"),
+  };
+
+  const quiet = {
+    kind: 'general',
+    detail: expect.stringContaining("quiet hours on nixie's Notices page"),
+  };
+
+  expect(imported.report).toMatchObject({
+    manifest: { followUps: expect.arrayContaining([memory, quiet]) },
+  });
+});
+
 test('it refuses the v1 journey source without the definitions folder v1 ran, and leaves no store a start opens, so a journey never falls back to a fresh store', async () => {
   const ctx = await setupTest();
   const imported = await ctx.importWithoutDefinitions('journey');
