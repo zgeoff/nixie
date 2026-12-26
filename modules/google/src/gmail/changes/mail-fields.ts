@@ -45,8 +45,8 @@ const words = {
     .describe('The plain text of the mail, up to 100,000 characters.'),
   html: z
     .string()
-    .min(1)
     .max(MOST_HTML_CHARS)
+    .nullable()
     .exactOptional()
     .describe('The same words as HTML, for a mail with a layout. Leave it out for plain text.'),
   files: z

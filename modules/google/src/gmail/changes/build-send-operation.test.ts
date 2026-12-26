@@ -122,6 +122,44 @@ test('it answers a mail with a text that holds only spaces', async () => {
   expect(ctx.readSent()).toMatchObject([{ subject: 'Re: The ladder', text: '' }]);
 });
 
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it sends plain text alone for %s HTML, and shows none on the card', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html });
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve([]);
+
+  const [mail] = ctx.mailbox.listSent();
+  const raw = Buffer.from(mail?.raw ?? '').toString('latin1');
+
+  expect(JSON.stringify(card?.description)).not.toContain('HTML');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it answers a mail in plain text alone for %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+  const sent = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.', html });
+
+  const [mail] = ctx.mailbox.listSent();
+  const raw = Buffer.from(mail?.raw ?? '').toString('latin1');
+
+  expect(sent.kind).toBe('done');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
+});
+
 test('it sends a mail whose words you changed to spaces on its card', async () => {
   const ctx = await setupTest();
 

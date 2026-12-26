@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Buffer } from 'node:buffer';
 import { parseMail } from '@heynixie/mail-text';
 import { startGoogleHost } from '../../test-utils/start-google-host.ts';
 
@@ -67,6 +68,21 @@ test.each([
 
   expect(written.kind).toBe('done');
   expect(ctx.readDrafts()).toHaveLength(1);
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it writes a draft in plain text alone for %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+  const written = await ctx.act('google.mail-draft', { ...ctx.mail, html });
+
+  const [draft] = ctx.mailbox.drafts.values();
+  const raw = Buffer.from(draft?.raw ?? '').toString('latin1');
+
+  expect(written.kind).toBe('done');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
 });
 
 test('it says on the card of a new draft that a change of the text drops the HTML', async () => {

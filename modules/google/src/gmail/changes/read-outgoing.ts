@@ -18,7 +18,7 @@ export type OutgoingRead =
 
 interface Words {
   readonly text: string;
-  readonly html?: string;
+  readonly html?: string | null;
   readonly files?: readonly string[];
 }
 
@@ -123,7 +123,9 @@ async function readAnswer(
 }
 
 function toWords(words: Words): Pick<Outgoing, 'files' | 'html' | 'text'> {
-  return { text: words.text, html: words.html ?? null, files: [...(words.files ?? [])] };
+  const html = words.html === undefined || words.html === '' ? null : words.html;
+
+  return { text: words.text, html, files: [...(words.files ?? [])] };
 }
 
 async function readDraft(
