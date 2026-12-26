@@ -1539,7 +1539,10 @@ test('it lets the model list your notes and shows each note by its short ID', as
 
 test('it lets the model read what nixie did, with each summary fenced as text from outside', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'actions_list', input: { newestFirst: true } }], stop: 'tool_uses' },
+    {
+      toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 10 } }],
+      stop: 'tool_uses',
+    },
     { text: 'You wrote a shopping note.' },
   ]);
 
