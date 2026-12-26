@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
@@ -27,9 +28,16 @@ const buttons = css({ display: 'flex', gap: '2' });
 // Asks before a stop, and lists what it cancels and what has begun.
 export function StopConfirmation(props: StopConfirmationProps): ReactNode {
   const nixie = useNixieClient();
+  const [isChecking, setChecking] = useState(false);
+  const client = useQueryClient();
+  const queryKey = [...buildOperationKey('kernel.activity'), 'open'];
 
   const actions = useQuery({
-    queryKey: [...buildOperationKey('kernel.activity'), 'open'],
+    queryKey,
+
+    // A confirmation must not wait offline and stop the conversation on reconnect.
+    networkMode: 'always',
+    retry: false,
     queryFn: async () => {
       const open = await readThreadActions(nixie, { state: 'open' });
 
@@ -67,9 +75,18 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
   const approvals = actions.data?.approvals ?? [];
 
   const confirmStop = async (): Promise<void> => {
+    setChecking(true);
+
+    // Live catch-up can cancel the refetch and return the cached preview as a success.
+    const before = client.getQueryState(queryKey)?.dataUpdateCount;
+
     const latest = await actions.refetch();
 
-    if (!latest.isSuccess) {
+    const after = client.getQueryState(queryKey)?.dataUpdateCount;
+
+    setChecking(false);
+
+    if (!latest.isSuccess || before === undefined || after === undefined || after <= before) {
       return;
     }
 
@@ -111,7 +128,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
       <div className={buttons}>
         <button
           className={pageStyles.button}
-          disabled={props.isPending || actions.isFetching || records === undefined}
+          disabled={props.isPending || isChecking || records === undefined}
           onClick={() => {
             void confirmStop();
           }}
@@ -121,7 +138,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
         </button>
         <button
           className={pageStyles.button}
-          disabled={props.isPending || actions.isRefetching}
+          disabled={props.isPending || isChecking}
           onClick={props.onKeep}
           type="button"
         >
