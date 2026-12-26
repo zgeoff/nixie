@@ -1105,6 +1105,11 @@ test.each([
   });
 
   await page.signIn();
+
+  await page.view.evaluate(
+    `document.querySelector('a[href="/memory"]').scrollIntoView({ block: 'nearest', inline: 'center' })`,
+  );
+
   await page.view.click('a[href="/memory"]');
   await page.view.click('input[aria-label="Words"]');
   await page.view.type('spare key');
