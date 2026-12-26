@@ -89,10 +89,13 @@ test('it says so when the retry does not go through', async () => {
 });
 
 test.each([
-  [1, 'nixie failed to summarize the conversation once. It tries again before your next message.'],
+  [
+    1,
+    'nixie failed to summarize the conversation once. It tries again before your next message, and the conversation stops when its context is full.',
+  ],
   [
     3,
-    'nixie failed to summarize the conversation 3 times in a row. It tries again before your next message.',
+    'nixie failed to summarize the conversation 3 times in a row. It tries again before your next message, and the conversation stops when its context is full.',
   ],
 ])('it says that the last %p summaries failed', (failedSummaries, text) => {
   const rendered = render(
