@@ -1,0 +1,101 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { SentMessageLine } from './sent-message-line.tsx';
+import { buildMockRun } from './test-utils/build-mock-run.ts';
+import { buildMockTask } from './test-utils/build-mock-task.ts';
+import type { SentMessage, Task } from './types.ts';
+
+function setupTest() {
+  const stub = buildStubNixie({
+    'tasks.runs': {
+      runs: [
+        buildMockRun({
+          threadID: 'tasks/task-1/start-1',
+          openedAtMs: 1000,
+          endedAtMs: 3000,
+        }),
+      ],
+      passed: [],
+      cursor: null,
+    },
+  });
+
+  return {
+    stub,
+    updateTasks: (tasks: readonly Task[]) => {
+      stub.updateValue('tasks.list', { otherWork: [], tasks: [...tasks] });
+    },
+    render: (message: Partial<SentMessage> = {}) =>
+      renderWithRouter(
+        <SentMessageLine
+          message={{
+            actionID: 'action-1',
+            atMs: 1500,
+            taskID: 'task-1',
+            taskName: 'Fern watch',
+            placeAtMs: 2000,
+            ...message,
+          }}
+        />,
+        { nixie: stub.nixie },
+      ),
+  };
+}
+
+test('it names the task as it is called now, and opens its page at the message', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask({ name: 'Water the ferns' })]);
+
+  const rendered = ctx.render();
+
+  const link = await rendered.findByRole('link', {
+    name: 'Sent a message to the task “Water the ferns”',
+  });
+
+  expect(link).toHaveAttribute('href', '/tasks/task-1#at-2000');
+});
+
+test('it opens the earlier start of a one-off that the message went to', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask({ isOngoing: false })]);
+
+  const rendered = ctx.render();
+
+  const link = await rendered.findByRole('link', { name: /^Sent a message/u });
+
+  await waitFor(() => {
+    expect(link).toHaveAttribute('href', '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-2000');
+  });
+});
+
+test("it opens the page alone for a message that waits for the task's next start", async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask({ isOngoing: false })]);
+
+  const rendered = ctx.render({ placeAtMs: null });
+
+  const link = await rendered.findByRole('link', { name: /^Sent a message/u });
+
+  expect(link).toHaveAttribute('href', '/tasks/task-1');
+});
+
+test.each([
+  ['is gone from the list', []],
+  ['has lost its name', [buildMockTask({ name: null })]],
+])('it shows nothing once the task %s', async (_title, tasks) => {
+  const ctx = setupTest();
+
+  ctx.updateTasks(tasks);
+
+  const rendered = ctx.render();
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+    expect(rendered.queryByText(/Sent a message/u)).toBeNull();
+  });
+});

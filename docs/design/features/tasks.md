@@ -371,6 +371,12 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
   or stopped. The conversation shows each as a line, such as "Changed: Slate prices, each Monday at
   09:00 (next: 4 January)", with Undo. The tasks web module draws them through `useTimelineNotes`,
   which takes a `threadID`, so they show in the conversation alone.
+- A message that the assistant sends with **`tasks.message`** shows in the conversation as "Sent a
+  message to the task “Slate prices”", at the end of the turn that sent it. The line opens the
+  task's page at that message, or the page alone while the message waits for the task's next start.
+  The turn's tools still list the call. The tasks web module draws the line from `kernel.activity`,
+  back to the oldest message on the page. A message that was refused or rejected has no line, and a
+  forget of the task or of the message takes the line away.
 - **`tasks.undo`** takes only the latest change of a task. It stops a new task, puts back what a
   change replaced, and brings back a task that the assistant stopped, under its own ID. That task
   starts with its next time.

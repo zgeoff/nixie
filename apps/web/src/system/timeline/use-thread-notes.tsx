@@ -22,11 +22,12 @@ export function useThreadNotes(
   messages: readonly TimelineMessage[],
 ): ThreadNotes {
   const modules = useWebModules();
+  const sinceMs = messages[0]?.atMs ?? null;
   const sets: (TimelineNotes & { readonly module: string })[] = [];
 
   for (const module of modules) {
     if (module.useTimelineNotes !== undefined) {
-      sets.push({ ...module.useTimelineNotes(threadID), module: module.name });
+      sets.push({ ...module.useTimelineNotes(threadID, sinceMs), module: module.name });
     }
   }
 

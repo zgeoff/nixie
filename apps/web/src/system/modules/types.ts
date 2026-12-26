@@ -361,7 +361,8 @@ export interface WebModule<Feature extends string> {
   readonly ModelRequest?: ComponentType<ModelRequestProps>;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
-  // a module whose notes belong to the conversation gives none for any other.
-  readonly useTimelineNotes?: (threadID: string) => TimelineNotes;
+  // a module whose notes belong to the conversation gives none for any other. sinceMs is when the
+  // oldest message shown came, or null while none shows, and it moves back as you scroll.
+  readonly useTimelineNotes?: (threadID: string, sinceMs: number | null) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }
