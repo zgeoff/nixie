@@ -90,6 +90,7 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
       page: tab.documents,
       address: tab.page.url(),
       title: binding.title ?? '',
+      ...(target.pageTop === null ? {} : { pageTop: target.pageTop }),
     };
   }
 
@@ -107,6 +108,7 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
       kind: 'other',
       window: binding.windowID,
       title: binding.title ?? '',
+      isBrowser: true,
       ...(binding.url === undefined ? {} : { address: binding.url }),
     };
   }

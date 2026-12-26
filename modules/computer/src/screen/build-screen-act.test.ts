@@ -243,6 +243,82 @@ test('it marks the point on the picture of the card', async () => {
   });
 });
 
+test.each([
+  [{}, 'Click a point on tide.example', 'Click'],
+  [{ button: 'left' }, 'Click a point on tide.example', 'Click'],
+  [{ button: 'right' }, 'Right-click a point on tide.example', 'Right-click'],
+] as const)(
+  'it names the button of a click with %j on the card',
+  async (input, sentence, label) => {
+    const ctx = await setupTest({ policy: askToChange });
+    const view = await ctx.shoot();
+
+    await ctx.assistant.act('computer.screen-click', { viewID: view.viewID, x: 1, y: 1, ...input });
+
+    const listed = await ctx.user.act('kernel.questions', { state: 'open' });
+
+    expect(listed).toMatchObject({
+      value: [{ description: { value: { sentence, approveLabel: label } } }],
+    });
+  },
+);
+
+test.each([
+  ['computer.screen-click', { x: 640, y: 400 }],
+  ['computer.screen-type', { text: 'spring' }],
+  ['computer.screen-scroll', { x: 640, y: 400, by: 3 }],
+])('it refuses %s on a popup and asks nobody', async (name, input) => {
+  const ctx = await setupTest({ policy: askToChange });
+
+  ctx.desktop.front = {
+    kind: 'other',
+    window: '0x5',
+    title: 'Offer',
+    address: 'https://tide.example/offer',
+    isBrowser: true,
+  };
+
+  const view = await ctx.shoot();
+  const acted = await ctx.assistant.actByName(name, { viewID: view.viewID, ...input });
+
+  expect(acted).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'use-browser-open',
+      message: expect.stringContaining('computer_browser_open'),
+    },
+  });
+});
+
+test.each([
+  [84, 'refused'],
+  [85, 'asked'],
+] as const)(
+  'it answers a click at row %d, where the page begins at row 85, with %s',
+  async (y, kind) => {
+    const ctx = await setupTest({ policy: askToChange });
+
+    ctx.desktop.front = {
+      kind: 'browser',
+      tab: 't1',
+      page: 1,
+      address: 'https://tide.example/',
+      title: 'Tides',
+      pageTop: 85,
+    };
+
+    const view = await ctx.shoot();
+
+    const clicked = await ctx.assistant.act('computer.screen-click', {
+      viewID: view.viewID,
+      x: 300,
+      y,
+    });
+
+    expect(clicked.kind).toBe(kind);
+  },
+);
+
 test('it gives no picture while a page of a denied site is in front', async () => {
   const ctx = await setupTest({ policy: denyHost('reef.example') });
 

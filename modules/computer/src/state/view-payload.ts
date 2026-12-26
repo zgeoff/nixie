@@ -41,10 +41,23 @@ const frontWindow = z.discriminatedUnion('kind', [
     page: z.int(),
     address: z.string(),
     title: z.string(),
+
+    // the row where the page begins, below the tabs and the address bar, which an older view
+    // doesn't say
+    pageTop: z.number().nullable().default(null),
   }),
   z.object({ kind: z.literal('terminal') }),
-  z.object({ kind: z.literal('other'), window: z.string(), title: z.string() }),
+  z.object({
+    kind: z.literal('other'),
+    window: z.string(),
+    title: z.string(),
+
+    // whether it is a browser window that shows no tab, which takes no act
+    isBrowser: z.boolean().default(false),
+  }),
 ]);
+
+export type FrontWindow = z.infer<typeof frontWindow>;
 
 // What a view keeps sealed, beside the files with its words and its picture.
 export const viewPayload = z.discriminatedUnion('kind', [

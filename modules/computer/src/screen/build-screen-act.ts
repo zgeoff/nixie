@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { ActRefusal } from '../act/act-refusal.ts';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import { buildRefused } from '../act/refuse-act.ts';
+import type { FrontWindow } from '../state/view-payload.ts';
 import {
   checkScreenTarget,
   formatHeldSince,
@@ -24,8 +25,11 @@ export interface ScreenAct<Input extends { readonly viewID: string }> {
 
   // A scroll only looks, so nobody is asked, and it changes nothing under a person's hands.
   readonly isLook: boolean;
+
+  // Refuses what the guest would never do, so nobody is asked about it.
   readonly check?: (
     input: Input,
+    front: FrontWindow,
   ) => InvalidInput | { readonly kind: 'refused'; readonly refusal: ActRefusal } | undefined;
   readonly describe: (input: Input, target: ScreenTarget) => Description;
   readonly buildAsk: (input: Input, expect: Parameters<ScreenAsk['buildAsk']>[0]) => GuestAsk;
@@ -48,7 +52,13 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
     check: async (input, tx) => {
       const fault = await checkScreenTarget(tx, input.viewID, plan.ownerName);
 
-      return fault ?? act.check?.(input);
+      if (fault !== undefined) {
+        return fault;
+      }
+
+      const target = await requireScreenTarget(tx, input.viewID);
+
+      return act.check?.(input, target.view.front);
     },
     reach: async (input, tx) => {
       const target = await requireScreenTarget(tx, input.viewID);

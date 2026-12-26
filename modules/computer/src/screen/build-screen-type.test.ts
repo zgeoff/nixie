@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { askToChange } from '../test-utils/ask-to-change.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
@@ -40,6 +41,16 @@ test.each([
   });
 
   expect(result.kind).toBe('invalid');
+});
+
+test.each([
+  ['ctrl+L', 'use-browser-open'],
+  ['ctrl+hyper', 'unknown-keys'],
+])('it refuses the keys %s and asks nobody', async (keys, kind) => {
+  const ctx = await setupTest({ policy: askToChange });
+  const result = await ctx.assistant.act('computer.screen-type', { viewID: ctx.viewID, keys });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind } });
 });
 
 test('it refuses a text that holds a secret', async () => {

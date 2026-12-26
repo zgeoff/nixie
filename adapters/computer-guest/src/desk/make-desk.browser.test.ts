@@ -347,7 +347,13 @@ test.each([
   expect(reply).toMatchObject({
     kind: 'screen',
     picture: { base64: expect.any(String) },
-    front: { kind: 'browser', tab: 't2', page: 1, address: page.address },
+    front: {
+      kind: 'browser',
+      tab: 't2',
+      page: 1,
+      address: page.address,
+      pageTop: expect.any(Number),
+    },
   });
 });
 
@@ -370,7 +376,7 @@ test('it acts on nothing while the page in front is too busy to say where it is'
     kind: 'stopped',
     reason: 'moved',
     mayHaveActed: false,
-    front: { kind: 'other', window: 'stub-browser', title: '' },
+    front: { kind: 'other', window: 'stub-browser', title: '', isBrowser: true },
   });
 });
 
@@ -390,6 +396,6 @@ test('it names a popup with its address, and with no tab', async () => {
   expect(reply).toMatchObject({
     kind: 'stopped',
     reason: 'moved',
-    front: { kind: 'other', title: 'Seeds', address: `${ctx.shop}/` },
+    front: { kind: 'other', title: 'Seeds', address: `${ctx.shop}/`, isBrowser: true },
   });
 });

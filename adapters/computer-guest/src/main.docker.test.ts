@@ -573,7 +573,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     expect(reply).toStrictEqual({
       kind: 'screen',
       picture: null,
-      front: { kind: 'other', window: expect.any(String), title: '' },
+      front: { kind: 'other', window: expect.any(String), title: '', isBrowser: true },
       shown: ['http://garden.example'],
     });
   },

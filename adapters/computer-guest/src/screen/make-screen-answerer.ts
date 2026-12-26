@@ -1,4 +1,5 @@
-import type { Front, GuestAsk } from '@heynixie/computer-wire';
+import { parseChord } from '@heynixie/computer-wire';
+import type { Chord, Front, GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { toSettledResult } from '@zgeoff/std';
 import type { Page } from 'playwright-core';
@@ -9,12 +10,11 @@ import { probeCardShown } from '../browser/probe-card-shown.ts';
 import type { Picture } from '../page/take-picture.ts';
 import { readPicture } from '../page/take-picture.ts';
 import { buildKeyNames } from './build-key-names.ts';
-import { parseChord } from './parse-chord.ts';
 import type { ScreenCheck } from './pick-screen-refusal.ts';
 import { isBrowserWithoutTab, pickScreenRefusal } from './pick-screen-refusal.ts';
 import type { Screen } from './read-front.ts';
 import { describeFront, readTarget } from './read-front.ts';
-import type { Chord, ScreenSelection, ScreenTarget } from './types.ts';
+import type { ScreenSelection, ScreenTarget } from './types.ts';
 import { watchShownOrigins } from './watch-shown-origins.ts';
 
 export type ScreenAsk = Extract<

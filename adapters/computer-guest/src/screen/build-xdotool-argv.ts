@@ -1,6 +1,7 @@
+import type { Chord } from '@heynixie/computer-wire';
 import { match } from 'ts-pattern';
 import { buildKeyNames } from './build-key-names.ts';
-import type { Chord, MouseButton } from './types.ts';
+import type { MouseButton } from './types.ts';
 
 export type XdotoolCommand =
   | {
