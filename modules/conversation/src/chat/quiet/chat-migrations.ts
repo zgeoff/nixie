@@ -19,4 +19,11 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
       );
     },
   },
+  {
+    name: 'create-stopped',
+    up: async (db) => {
+      await sql`CREATE TABLE conversation_stopped (
+        send_id TEXT PRIMARY KEY) STRICT`.execute(db);
+    },
+  },
 ];

@@ -18,8 +18,15 @@ interface ScriptedMatch {
 
 export type ScriptedReply = ScriptedMatch &
   (
-    | { readonly text: string }
     | {
+        readonly text: string;
+
+        // how long the answer stays open once its words have come
+        readonly holdMs?: number;
+      }
+    | {
+        // the words the model writes before the call, in the same answer
+        readonly sayFirst?: string;
         readonly toolUse: {
           readonly name: string;
 

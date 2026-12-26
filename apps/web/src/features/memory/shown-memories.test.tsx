@@ -87,15 +87,15 @@ test('it reads the words of more memories than one read takes', async () => {
   const view = await rendered.findByRole('button', { name: 'View memories' });
 
   await user.click(view);
+  await rendered.findByText('Row m-100', { selector: 'summary' });
 
-  const list = await rendered.findByRole('list', { name: 'Memories in view' });
+  const list = rendered.getByRole('list', { name: 'Memories in view' });
+  const lines = [...list.querySelectorAll('summary')].map((line) => line.textContent);
 
-  const names = [...list.children].map((item) => item.getAttribute('aria-label'));
-
-  expect({ count: names.length, first: names[0], last: names.at(-1) }).toStrictEqual({
+  expect({ count: lines.length, first: lines[0], last: lines.at(-1) }).toStrictEqual({
     count: 101,
-    first: 'm-0',
-    last: 'm-100',
+    first: 'm-0 · – Row m-0',
+    last: 'm-100 · – Row m-100',
   });
 });
 
@@ -127,7 +127,7 @@ test('it shows no words from before when you open the list again, in case you fo
 
   await user.click(rendered.getByRole('button', { name: 'View memories' }));
 
-  const loading = await rendered.findByText('Loading the memories…');
+  const loading = await rendered.findByText('Loading…');
 
   expect(loading).toBeInTheDocument();
   expect(rendered.queryByText(/Keeps bees/u)).toBeNull();

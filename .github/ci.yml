@@ -9,6 +9,7 @@ scripts:
   - typecheck
   - boundaries
   - verify:lint
+  - bench
   - test
 slow-tests:
   test-docker: always

@@ -29,7 +29,7 @@ files in the order of their paths. The user can filter, open, download and forge
 ## How a user reaches it
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
-  above the reply.
+  under the reply.
 - Open "Files" in the main navigation, at `/files`.
 
 ## How to drive it
@@ -95,3 +95,5 @@ Read the short ID of each file with
   fails. Read why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
+- A user attaches a picture or a recording to a message with "Photos" or "Camera". `bun verify`
+  can't pick a file, so name that path in `--not-reached`.
