@@ -1478,26 +1478,33 @@ test('it scrubs the HTML of a mail before the reader can cut its text', async ()
 });
 
 test('it scrubs a secret that is saved while the mail is being read', async () => {
-  const known = new Set<string>();
+  const seen = new Set<string>();
+
+  const handed: LinkedText[] = [];
 
   const ctx = await startMailHost({
-    scrubText: (text) =>
-      [...known].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
-    tagLinks: (_wired, _action, read) => {
-      known.add('marrow-bean-51-trellis');
+    // Knows the secret only from the second time that it gets a text.
+    scrubText: (text) => {
+      const isKnown = seen.has(text);
 
-      return Promise.resolve(read.text);
+      seen.add(text);
+
+      return isKnown ? text.replaceAll('marrow-bean-51-trellis', '[secret removed]') : text;
+    },
+    tagLinks: (_wired, _action, read) => {
+      handed.push(read);
+
+      return Promise.resolve('tagged');
     },
   });
 
-  const start = 'a'.repeat(19_989);
-
   await ctx.connect();
 
-  const arrived = await ctx.takeIn({ text: `${start}marrow-bean-51-trellis` });
-  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+  const arrived = await ctx.takeIn({ text: 'Use marrow-bean-51-trellis' });
 
-  expect(read).toMatchObject({ kind: 'done', value: { text: `${start}[secret `, parts: 2 } });
+  await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(handed).toStrictEqual([{ text: 'Use [secret removed]', links: [] }]);
 });
 
 test.each([

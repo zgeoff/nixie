@@ -115,19 +115,23 @@ export function buildReadMail(
         return refuseMail(prepared.kind);
       }
 
+      // Scrubbed here, because a secret can have been saved since prepare read the mail.
+      const read = {
+        text: options.scrubText(prepared.read.text),
+        links: prepared.read.links.map((link) => options.scrubText(link)),
+      };
+
       const text =
         options.tagLinks === null
-          ? renderPlainLinks(prepared.read)
-          : await options.tagLinks(tx.wired, tx.action, prepared.read);
+          ? renderPlainLinks(read)
+          : await options.tagLinks(tx.wired, tx.action, read);
 
       if (text === null) {
         return refuseMail('no-conversation');
       }
 
       const whole = prepared.isCut ? `${text}\n\n${CUT_WORDS}` : text;
-
-      // Scrubbed again, because a secret can have been saved since prepare read the mail.
-      const parts = collectTextParts(options.scrubText(whole), PART_BYTES);
+      const parts = collectTextParts(whole, PART_BYTES);
       const number = input.part ?? 1;
       const part = parts[number - 1];
 
@@ -162,14 +166,14 @@ interface ReadParts {
 async function readWords(words: ReceivedPayload, parts: ReadParts): Promise<ReadWords> {
   const scrubText = parts.options.scrubText;
 
-  // Scrubbed on both sides of the reader, which can cut a long text and joins what markup splits.
+  // Scrubbed before the reader, which can cut a long text.
   const read = words.html === '' ? null : await tryReadHTML(scrubText(words.html), parts);
 
   // HTML with no words, such as one picture, reads as empty when no plain text stands in for it.
   if (read !== null && (read.text.trim() !== '' || words.text === '')) {
     return {
       kind: 'words',
-      read: { text: scrubText(read.text), links: read.links.map((link) => scrubText(link)) },
+      read: { text: read.text, links: read.links },
       isCut: words.isCut || read.isCut,
     };
   }
