@@ -14,11 +14,7 @@ export interface ClientFormProps {
 export function ClientForm(props: ClientFormProps): ReactNode {
   const [clientID, setClientID] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-
-  const save = useGoogleChange('google.set-client', props.setup, {
-    clientID: clientID.trim(),
-    clientSecret: clientSecret.trim(),
-  });
+  const save = useGoogleChange('google.set-client', props.setup);
 
   return (
     <form
@@ -27,11 +23,14 @@ export function ClientForm(props: ClientFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
-        save.mutate(undefined, {
-          onSuccess: () => {
-            setClientSecret('');
+        save.mutate(
+          { clientID: clientID.trim(), clientSecret: clientSecret.trim() },
+          {
+            onSuccess: () => {
+              setClientSecret('');
+            },
           },
-        });
+        );
       }}
     >
       <div className={pageStyles.form}>

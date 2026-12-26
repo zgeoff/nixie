@@ -11,18 +11,15 @@ type GoogleChange =
   | 'google.turn-on';
 
 // One button of the page that changes something, which then reads the page again. shown is what the
-// page shows of the thing, as nixie answered it. The button gives no input as it is pressed, because
-// the query library would keep it for minutes, and one input holds a secret.
-export function useGoogleChange<Name extends GoogleChange>(
-  name: Name,
-  shown: unknown,
-  input: InputOf<Name>,
-) {
+// page shows of the thing, as nixie answered it.
+export function useGoogleChange<Name extends GoogleChange>(name: Name, shown: unknown) {
   const press = usePress(name, shown);
   const queryClient = useQueryClient();
 
   const change = useMutation({
-    mutationFn: () => runOperation(press, input),
+    // One input holds a secret, so it leaves memory with the button and not minutes later.
+    gcTime: 0,
+    mutationFn: (input: InputOf<Name>) => runOperation(press, input),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: buildOperationKey('google.read-setup') }),

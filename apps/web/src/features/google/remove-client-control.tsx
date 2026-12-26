@@ -12,7 +12,7 @@ export interface RemoveClientControlProps {
 
 export function RemoveClientControl(props: RemoveClientControlProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
-  const remove = useGoogleChange('google.remove-client', props.setup, {});
+  const remove = useGoogleChange('google.remove-client', props.setup);
 
   return (
     <>
@@ -25,11 +25,14 @@ export function RemoveClientControl(props: RemoveClientControlProps): ReactNode 
           <button
             disabled={remove.isPending}
             onClick={() => {
-              remove.mutate(undefined, {
-                onSuccess: () => {
-                  setOpen(false);
+              remove.mutate(
+                {},
+                {
+                  onSuccess: () => {
+                    setOpen(false);
+                  },
                 },
-              });
+              );
             }}
             type="button"
           >

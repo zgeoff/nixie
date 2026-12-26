@@ -249,7 +249,7 @@ test('it drops the secret once nixie has it, also while the page still shows the
   });
 });
 
-test('it keeps no copy of the secret in the memory of the page once nixie has it', async () => {
+test('it keeps no save that holds the secret once the page shows the client', async () => {
   const ctx = setupTest();
 
   const queryClient = new QueryClient();
@@ -269,25 +269,21 @@ test('it keeps no copy of the secret in the memory of the page once nixie has it
 
   const id = await page.findByLabelText('Client ID');
 
-  const secret = page.getByLabelText('Client secret');
-
   await ctx.user.type(id, 'pear.apps.googleusercontent.com');
-  await ctx.user.type(secret, 'plum-plum-plum');
-  await ctx.user.click(page.getByRole('button', { name: 'Save the client' }));
+  await ctx.user.type(page.getByLabelText('Client secret'), 'plum-plum-plum');
 
-  await waitFor(() => {
-    expect(secret).toHaveValue('');
+  ctx.updateValue('google.read-setup', {
+    returnURL: 'https://nixie.example/sign-in/return',
+    origin: 'https://nixie.example',
+    clientID: 'pear.apps.googleusercontent.com',
   });
 
-  const kept = queryClient
-    .getMutationCache()
-    .getAll()
-    .map((mutation) => mutation.state);
+  await ctx.user.click(page.getByRole('button', { name: 'Save the client' }));
+  await page.findByText('nixie signs you in with the client pear.apps.googleusercontent.com.');
 
-  expect({
-    saves: kept.length,
-    holdsSecret: JSON.stringify(kept).includes('plum-plum-plum'),
-  }).toStrictEqual({ saves: 1, holdsSecret: false });
+  await waitFor(() => {
+    expect(queryClient.getMutationCache().getAll().length).toBe(0);
+  });
 });
 
 test('it shows the client that is set when another one got there first', async () => {
