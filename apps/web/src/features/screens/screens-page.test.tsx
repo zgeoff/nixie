@@ -138,7 +138,7 @@ test('it signs no screen out when you keep it', async () => {
   }).toStrictEqual({ offers: 1, signOuts: [] });
 });
 
-test('it removes a screen on another press after it said that the screen is still there', async () => {
+test('it asks nixie again on another press after it said that a screen is still there', async () => {
   const ctx = setupTest();
   const shown = ctx.show([buildMockListedScreen()], []);
 
@@ -156,7 +156,10 @@ test('it removes a screen on another press after it said that the screen is stil
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove it' }));
 
   await waitFor(() => {
-    expect(shown.rendered.queryByRole('alert')).toBeNull();
+    expect({
+      signOuts: shown.stub.calls.filter((call) => call.operation === 'devices.revoke').length,
+      alert: shown.rendered.queryByRole('alert'),
+    }).toStrictEqual({ signOuts: 2, alert: null });
   });
 });
 
