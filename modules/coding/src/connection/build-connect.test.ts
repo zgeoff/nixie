@@ -1,0 +1,32 @@
+import { expect, test } from 'bun:test';
+import { startCodingHost } from '../test-utils/start-coding-host.ts';
+
+test.each([
+  { targets: ['studio'] },
+  { targets: ['studio/'] },
+  { targets: ['/default'] },
+  { targets: ['studio /default'] },
+  { targets: ['studio/default', 'attic'] },
+])('it refuses the machines $targets, names the form, and connects nothing', async (row) => {
+  const ctx = await startCodingHost();
+  const result = await ctx.connect({ targets: row.targets });
+  const read = await ctx.readAs(null, 'coding.read-service', {});
+
+  expect({ result, read }).toMatchObject({
+    result: {
+      kind: 'invalid',
+      issues: [{ message: 'write each machine as daemon/target, such as studio/default' }],
+    },
+    read: { service: null },
+  });
+});
+
+test('it takes a machine whose target holds a slash of its own', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect({ targets: ['studio/bench/left'] });
+
+  const read = await ctx.readAs(null, 'coding.read-service', {});
+
+  expect(read).toMatchObject({ service: { targets: ['studio/bench/left'] } });
+});
