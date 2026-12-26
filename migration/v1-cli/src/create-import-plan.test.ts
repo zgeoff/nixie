@@ -6,7 +6,7 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { field } from '@heynixie/kernel';
 import type { Presence } from '@heynixie/kernel';
-import { manualClock } from '@heynixie/kernel/test-utils';
+import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
@@ -213,6 +213,14 @@ async function setupTest(own: OwnV1Contents | null = null) {
 
       return read.value;
     },
+    readTaskRuns: (taskID: string) =>
+      nixie.host
+        .capability(nixie.actors.owner, ['tasks.runs'])
+        .act('tasks.runs', { taskID: field.id('tasks.task').parse(taskID) }),
+    postToTask: (to: string, text: string) =>
+      nixie.host
+        .capability(nixie.actors.owner, ['tasks.post'])
+        .act('tasks.post', { to: field.id('tasks.task').parse(to), text }),
     listTasks: () =>
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
@@ -601,6 +609,48 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it leaves a kept idle run asleep until a message reaches its old task with its past', async () => {
+  const ctx = await setupTest({ idleTask: true });
+
+  await waitForQuiet();
+
+  const before = await ctx.readTaskRuns('pondwatch1');
+
+  invariant(before.kind === 'done', 'the owner reads the imported task');
+
+  expect(before.value.runs).toHaveLength(0);
+
+  const requests: string[] = [];
+
+  ctx.scripted.push({
+    when: (request) => {
+      const messages = JSON.stringify(request.messages);
+
+      requests.push(messages);
+
+      return messages.includes('Watch the pond.');
+    },
+    text: 'Two frogs.',
+  });
+
+  await ctx.postToTask('pondwatch1', 'How many today?');
+
+  await waitFor(async () => {
+    const after = await ctx.readTaskRuns('pondwatch1');
+
+    invariant(after.kind === 'done', 'the task has runs');
+
+    expect(after.value.runs).toHaveLength(1);
+    expect(requests).toContainEqual(expect.stringContaining('How many today?'));
+  });
+
+  const request = requests.find((text) => text.includes('How many today?'));
+
+  expect(request).toContain('Watch the pond.');
+  expect(request).toContain('The water is clear.');
+  expect(request).toContain('Look for frogs.');
 });
 
 test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
