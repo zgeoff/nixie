@@ -421,6 +421,20 @@ test('it counts what came in, what you forgot and the waits that stay behind', a
   });
 });
 
+test('it says to connect your mailbox when you forgot every mail it held', async () => {
+  const ctx = setupTest();
+
+  const manifest = await ctx.importV1({ rows: [buildV1Mail({ sequence: 3 }).row], mails: [] });
+
+  expect(manifest.followUps.filter((step) => step.kind === 'by-hand')).toStrictEqual([
+    {
+      kind: 'by-hand',
+      importer: 'mail',
+      detail: expect.stringContaining('Connect your mailbox'),
+    },
+  ]);
+});
+
 test('it saves the 51st attachment of a mail', async () => {
   const ctx = setupTest();
 

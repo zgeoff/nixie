@@ -197,6 +197,27 @@ test('it brings in each text with its IDs, its words and the time it came, and l
   });
 });
 
+test('it says to connect your number when you forgot every text it got', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importV1({
+    texts: [
+      { textID: 't-gone', shortID: 'aa1', providerID: 'SM1', receivedAtMs: 3000, sequence: 3 },
+    ],
+    sealed: [],
+  });
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  expect(outcome.manifest.followUps.filter((step) => step.kind === 'by-hand')).toStrictEqual([
+    {
+      kind: 'by-hand',
+      importer: 'texts',
+      detail: expect.stringContaining('Connect your number'),
+    },
+  ]);
+});
+
 test("it erases v1's records of a text, of its arrival and of the wake that showed it, once you forget the text", async () => {
   const ctx = setupTest();
 

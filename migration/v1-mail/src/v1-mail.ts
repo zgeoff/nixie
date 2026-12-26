@@ -141,7 +141,7 @@ async function runMailImport(source: V1Source, target: StagedStore): Promise<Imp
     },
     excluded: [...collectExcludedMail(read), ...waits.excluded],
     byHand:
-      read.mails.length > 0
+      read.mails.length + read.forgottenCount + read.lostCount > 0
         ? [
             "Connect your mailbox on nixie's Mailbox page, with its address and its token. The import brings neither.",
           ]
