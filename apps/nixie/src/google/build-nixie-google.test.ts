@@ -333,7 +333,9 @@ test('it holds a new task to the accounts that are on', async () => {
 
   const read = await ctx.browser.act('tasks.read', { taskID: made.value.taskID });
 
-  expect(read).toMatchObject({ kind: 'done', value: { accounts: ['wren@example.org'] } });
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect(read.value.accounts).toStrictEqual(['wren@example.org']);
 });
 
 test('it shows your browser the setup and the accounts while no client is set', async () => {
