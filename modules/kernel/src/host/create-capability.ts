@@ -75,6 +75,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
   deps.context.grants.add(grant.cause);
 
+  // Worked out at the first lookup, because most capabilities never look a tool up.
+  let fixedByToolName: ReadonlyMap<string, InstalledOperation> | null = null;
+
   // What this work may ask of the features that one feature brings now.
   const listBrought = (by: string): readonly InstalledOperation[] =>
     operations
@@ -199,9 +202,14 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       return offered;
     },
     findListing: (name) => {
+      fixedByToolName ??= collectFixedByToolName(installed);
+
       const found =
         findReached(name) ??
-        listReached().find((entry) => buildToolName(entry.name, entry.operation.toolName) === name);
+        fixedByToolName.get(name) ??
+        [...bringers]
+          .flatMap((by) => listBrought(by))
+          .find((entry) => buildToolName(entry.name, entry.operation.toolName) === name);
 
       return found === undefined ? null : buildListing(found);
     },
@@ -251,6 +259,14 @@ function readInstalled(deps: CapabilityDeps, name: string): InstalledOperation {
   }
 
   return entry;
+}
+
+function collectFixedByToolName(
+  installed: readonly InstalledOperation[],
+): ReadonlyMap<string, InstalledOperation> {
+  return new Map(
+    installed.map((entry) => [buildToolName(entry.name, entry.operation.toolName), entry]),
+  );
 }
 
 const FOLLOW_EVERY_MS = 250;
