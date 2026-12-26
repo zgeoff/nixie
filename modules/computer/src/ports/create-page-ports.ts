@@ -44,7 +44,9 @@ export function createPagePorts(plan: DesktopPlan): PagePorts {
             kind: 'read-landing',
             ...opened.on,
             paymentOrigins: [...asked.paymentOrigins],
-            ...(asked.receiptOrigin === view.origin ? { receiptOrigin: view.origin } : {}),
+            ...(desktop.guest.readsReceipts && asked.receiptOrigin === view.origin
+              ? { receiptOrigin: view.origin }
+              : {}),
             timeLimitMs: BANK_LIMIT_MS,
           },
           { signal: asked.signal },

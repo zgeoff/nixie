@@ -50,19 +50,22 @@ export async function readLanding(
   const address = tab.page.url().replace(/[?#].*$/su, '');
   const origin = toOrigin(address);
   const documents = tab.documents;
-
-  const receipt =
-    bankCheck !== 'timeout' && ask.receiptOrigin === origin
-      ? await toSettledResult(readOwnWords(tab, origin))
-      : null;
+  const wantsReceipt = bankCheck !== 'timeout' && ask.receiptOrigin === origin;
+  const before = wantsReceipt ? await readReceipt(tab, origin) : null;
 
   const frames = await readFrameFields(tab.page.frames());
+
+  const after = wantsReceipt ? await readReceipt(tab, origin) : null;
+
+  // A shop can replace the checkout without navigating. Sample the fields again if its words changed.
+  const current = before === after ? frames : await readFrameFields(tab.page.frames());
+  const receipt = before === after || after === null ? after : await readReceipt(tab, origin);
 
   if (documents !== tab.documents || tab.page.isClosed() || toOrigin(tab.page.url()) !== origin) {
     return buildStop('changed');
   }
 
-  const shown = frames.flatMap((frame) =>
+  const shown = current.flatMap((frame) =>
     frame.fields
       .filter((field) => field.isVisible)
       .map((field) => ({ origin: frame.origin, field })),
@@ -78,6 +81,12 @@ export async function readLanding(
     ),
     hasCardField: shown.some((one) => CARD_PART.test(one.field.autocomplete ?? '')),
     bankCheck,
-    ...(receipt?.status === 'fulfilled' && receipt.value !== null ? { text: receipt.value } : {}),
+    ...(receipt !== null && receipt === after ? { text: receipt } : {}),
   };
+}
+
+async function readReceipt(tab: Tab, origin: string): Promise<string | null> {
+  const read = await toSettledResult(readOwnWords(tab, origin));
+
+  return read.status === 'fulfilled' ? read.value : null;
 }

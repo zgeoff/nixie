@@ -34,6 +34,10 @@ export async function runPageAsk(
 ): Promise<ActRefused | PageRead> {
   const guest = request.desktop.guest;
 
+  if (request.ask.kind === 'download' && !guest.checksDownloads) {
+    return buildRefused('failed', 'This desktop cannot check the site before saving a download.');
+  }
+
   const opened: OpenedBy = {
     guest: guest.guest,
     isNewDisk: guest.isNewDisk,
@@ -66,7 +70,7 @@ export async function runPageAsk(
     return refuseDownload(download.reason);
   }
 
-  // A guest that was running before the upgrade can still report a file without asking.
+  // Check again if the file came from a different site than the guest asked about.
   const denied =
     reply.kind === 'downloaded' && reply.from !== download.origin
       ? await discardDenied(context, guest, reply)

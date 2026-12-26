@@ -39,6 +39,8 @@ export const fromGuestMessage = z.discriminatedUnion('kind', [
 
     // Whether nothing was ever on this disk. Only the first hello of a guest hears true.
     isNewDisk: z.boolean(),
+    checksDownloads: z.boolean().exactOptional(),
+    readsReceipts: z.boolean().exactOptional(),
   }),
   z.strictObject({ kind: z.literal('reply'), id, reply: guestReply }),
   z.strictObject({ kind: z.literal('question'), id, question: questionSchema }),

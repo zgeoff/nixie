@@ -87,6 +87,8 @@ export async function connectGuest(
     return {
       guest: ready.guest,
       isNewDisk: ready.isNewDisk,
+      checksDownloads: ready.checksDownloads === true,
+      readsReceipts: ready.readsReceipts === true,
       ask: (ask, askOptions) => sendAsk(state, ask, askOptions),
       watch: async (listener) => {
         state.screen = listener;

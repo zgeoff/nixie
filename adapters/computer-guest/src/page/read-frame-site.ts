@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import type { BrowserContext, Frame, Page } from 'playwright-core';
 import { readFrameTree } from './read-frame-tree.ts';
 import { toOrigin } from './to-origin.ts';
@@ -25,22 +26,25 @@ export async function readFrameSite(frame: Frame): Promise<string> {
     return shown;
   }
 
-  const tree = await readFrameTree(frame);
+  // A frame can leave while the browser is reporting its origin.
+  const last = lastSites.get(frame);
+  const parent = frame.parentFrame();
 
-  const own = toOrigin(tree?.frame.securityOrigin ?? '');
+  const tree = await toSettledResult(readFrameTree(frame));
+
+  const own =
+    tree.status === 'fulfilled' ? toOrigin(tree.value?.frame.securityOrigin ?? '') : 'null';
 
   if (isWebOrigin(own)) {
     return own;
   }
 
-  const last = lastSites.get(frame);
-
   if (last !== undefined) {
     return last;
   }
 
-  const opener = frame.parentFrame() === null ? await frame.page().opener() : null;
-  const source = frame.parentFrame() ?? opener?.mainFrame() ?? null;
+  const opener = parent === null ? await frame.page().opener() : null;
+  const source = parent ?? opener?.mainFrame() ?? null;
 
   return source === null ? 'null' : readFrameSite(source);
 }

@@ -208,7 +208,13 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
 
     const isNewDisk = await options.takeIsNewDisk();
 
-    sendMessage(connection.socket, { kind: 'ready', guest: options.guestID, isNewDisk });
+    sendMessage(connection.socket, {
+      kind: 'ready',
+      guest: options.guestID,
+      isNewDisk,
+      checksDownloads: true,
+      readsReceipts: true,
+    });
 
     // nixie answers no question before it hears that the guest is ready
     if (sockets.has(connection.socket)) {

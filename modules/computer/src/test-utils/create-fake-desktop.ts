@@ -84,6 +84,7 @@ export interface FakeDesktop {
 
   // Whether nothing was ever on the disk. The first hello takes it.
   isNewDisk: boolean;
+  isEarlierGuest: boolean;
 
   // Answers an ask in the guest's place, or null to let the guest answer. A promise that never
   // settles is a silent guest.
@@ -457,6 +458,7 @@ export async function createFakeDesktop(
             kind: 'ready',
             guest: `guest-${String(state.guest)}`,
             isNewDisk: desktop.isNewDisk,
+            ...(desktop.isEarlierGuest ? {} : { checksDownloads: true, readsReceipts: true }),
           });
 
           desktop.isNewDisk = false;
@@ -541,6 +543,7 @@ export async function createFakeDesktop(
     connections: new Set(),
     tabs: new Map(),
     isNewDisk: true,
+    isEarlierGuest: false,
     reply: () => null,
     question: (question) => {
       const to = state.last;

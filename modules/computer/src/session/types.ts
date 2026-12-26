@@ -26,6 +26,9 @@ export interface ScreenListener {
 
 // One connection to the program that runs on the desktop.
 export interface GuestConnection {
+  readonly checksDownloads: boolean;
+  readonly readsReceipts: boolean;
+
   // Every tab belongs to the guest that opened it.
   readonly guest: string;
 
