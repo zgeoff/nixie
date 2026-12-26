@@ -49,6 +49,30 @@ bun verify browser goto /health
 bun verify browser snapshot --until-text 'No backup was received for two intervals'
 ```
 
+To see turns that keep failing, make the model's service refuse each request, and send a message:
+
+```wringer
+bun verify action model-service --state off
+bun verify action post-message --text 'Are the plums ripe?'
+```
+
+nixie tries again after 30 seconds, then after twice as long each time. Move the clock past each
+wait with `action advance-clock --minutes 2`. From the third failure in a row, look for "Turns" on
+the page. To clear it, queue a reply, set the service back with `--state on`, and move the clock
+past the next wait. Only the conversation's turns show here, so a task that keeps failing never
+does.
+
+To see each part as not checked yet, restart nixie on the same store with
+`action advance-clock --minutes 1 --off`, and open the page at once.
+
+To see a damaged store, find the `rootpage` of an index that nixie doesn't read as it starts, such
+as `notebook_links_to`, in the table `sqlite_schema`. Then damage it with a script of your own, in
+the file that `up` prints as `db`. Run `pragma wal_checkpoint(truncate)` first, until its `busy` is
+0, because a copy of the page in the write-ahead log would undo the damage. Then write one page of
+`0xff` over the index, and restart nixie the same way. Look for "Store" on the page, and for
+`unready` from `/health/ready`. Run `up --restart` or `action reset-data` afterwards, because no
+other command gives a whole store again.
+
 ## Gotchas
 
 - After a change, open the page again with `browser goto /health` until it shows the change, because
@@ -60,6 +84,9 @@ bun verify browser snapshot --until-text 'No backup was received for two interva
   load.
 - When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
   after about a second. Then the page says that the health did not load. No banner shows.
-- Each part shows as not checked yet for a moment after nixie starts.
-- Set the disk and the sandbox host back before you check another feature. Both stay as you set them
-  when nixie restarts.
+- Each part shows as not checked yet for a moment after nixie starts. The store, the backups and the
+  models can stay so for a second or more, and nixie checks the three again each second meanwhile.
+- Read `/health/ready` with `http request --endpoint web --path /health/ready`. Without the
+  endpoint, the request goes to the harness and gets a 404.
+- Set the disk, the sandbox host and the model's service back before you check another feature. Each
+  stays as you set it when nixie restarts.

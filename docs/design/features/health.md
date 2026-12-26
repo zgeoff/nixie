@@ -18,7 +18,8 @@ await act('health.read', {});
 GET /health/live    200 ready       nixie answers, even in the middle of a long upgrade
 GET /health/ready   200 ready       every part that counts is well
                     200 degraded    something nixie depends on is down, and the page still opens
-                    503 unready     the store can't be used, or nixie is still starting
+                    503 unready     the store can't be used, is damaged or is not checked yet, or
+                                    nixie is still starting
 
 nixie health        the whole report on the host, with exit 0 only when it is ready
 ```
@@ -31,6 +32,8 @@ nixie health        the whole report on the host, with exit 0 only when it is re
   The core already works that way.
 - **An answer older than three of its intervals counts as not ready.** v1 keeps the last answer. The
   core already works that way.
+- **nixie serves while it looks for damage in the whole store after a start.** `/health/ready`
+  answers 503 until that check ends. v1 checks before it listens.
 - **Health watches every sandbox that nixie keeps.** v1 watches the conversation's. The core already
   works that way.
 - **The checks of the model gateway and the definitions sync go**, because v2 has neither.
@@ -115,7 +118,9 @@ again."
 - **The sandbox host goes silent at night, while nixie is paused.** Its check ends after two
   seconds. The log gets one line, the address answers `degraded` with a 200, and the page names the
   host. No second line follows while the reason stays the same. One line says when it is back.
-- **nixie restarts.** Each part shows as not checked yet, until its first check ends.
+- **nixie restarts.** Each part shows as not checked yet, until its first check ends. The store, the
+  backups and the models each wait for work outside their check, such as the read of the whole
+  store, so each stays not checked until that work ends too.
 - **The store's thread ends.** nixie logs `store.ended` and exits, and the deployment starts it
   again.
 

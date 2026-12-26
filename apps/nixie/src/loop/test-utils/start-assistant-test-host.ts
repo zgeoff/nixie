@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
+import type { CodingService } from '@heynixie/coding';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -60,6 +61,9 @@ export interface AssistantTestHostOptions {
 
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
+
+  // The way to a coding service. Left out, nixie takes its own.
+  readonly codingService?: CodingService;
 
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
@@ -169,6 +173,7 @@ export async function startAssistantTestHost(
     ...deps,
     model,
     ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
+    ...(options.codingService === undefined ? {} : { codingService: options.codingService }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
     ...(options.live === undefined ? {} : { live: options.live }),
   };

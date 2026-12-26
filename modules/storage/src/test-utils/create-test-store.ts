@@ -59,20 +59,7 @@ export async function createTestStore(
     opened,
   );
 
-  onTestFinished(async () => {
-    await opened.close();
-
-    for (const database of opened.databases) {
-      database.close();
-    }
-
-    if (hookErrors.length > 0) {
-      throw new AggregateError(
-        hookErrors,
-        'a commit hook threw during the test; pass onCommitHookError to expect it',
-      );
-    }
-  });
+  onTestFinished(makeCloseStores(opened, hookErrors));
 
   return store;
 }
@@ -191,5 +178,28 @@ function openTestStore(
 
       return openTestStore(database.serialize(), onCommitHookError, opened);
     },
+  };
+}
+
+// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
+// cleanup lets go of the stores that it closes, and is made out here, where it can reach nothing else.
+function makeCloseStores(opened: OpenedStores, hookErrors: readonly unknown[]) {
+  return async (): Promise<void> => {
+    const close = opened.close;
+
+    opened.close = () => Promise.resolve();
+
+    await close();
+
+    for (const database of opened.databases.splice(0)) {
+      database.close();
+    }
+
+    if (hookErrors.length > 0) {
+      throw new AggregateError(
+        hookErrors,
+        'a commit hook threw during the test; pass onCommitHookError to expect it',
+      );
+    }
   };
 }

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
+import { conversationControlRoutes } from './conversation-control-routes.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
@@ -84,6 +86,7 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
 const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
@@ -340,6 +343,15 @@ export const controlRoutes = {
       // pins it as asked, with the default profile unless the script names one
       draw: z.union([drawnSchema, importedSchema]).optional(),
 
+      // a tool of a connected server that the model finds and calls before its reply
+      serverTool: z
+        .strictObject({
+          server: z.string().min(1),
+          tool: z.string().min(1),
+          input: toolInputSchema.optional(),
+        })
+        .optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -397,23 +409,7 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
-  sendUpload: {
-    path: '/control/send-upload',
-
-    // a file the user sends with a message, as its bytes in base64
-    input: z.strictObject({
-      name: z.string().min(1),
-      mediaType: z.string().min(1),
-      bytes: z.base64(),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ file: z.string() }),
-  },
-  postMessage: {
-    path: '/control/post-message',
-    input: z.strictObject({ text: z.string().min(1) }),
-    output: z.strictObject({ messageID: z.string() }),
-  },
+  ...conversationControlRoutes,
   advanceClock: {
     path: '/control/advance-clock',
 
@@ -430,6 +426,13 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  toolServer: {
+    path: '/control/tool-server',
+
+    // absent, the state stays as it is
+    input: z.strictObject({ state: toolServerStateSchema.optional() }),
+    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
   },
   deliverText: {
     path: '/control/deliver-text',
@@ -483,6 +486,7 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
+  ...codingControlRoutes,
   ...mailControlRoutes,
   deliverGmail: {
     path: '/control/deliver-gmail',
@@ -524,6 +528,11 @@ export const controlRoutes = {
   },
   updateSpeechService: {
     path: '/control/update-speech-service',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  updateModelService: {
+    path: '/control/update-model-service',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },

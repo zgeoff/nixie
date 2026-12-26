@@ -47,6 +47,15 @@ async function setupTest() {
         },
         1_800_000_000_300,
       ),
+    wake: (waitID: string, wakeAtMs: number) =>
+      projection.append(
+        {
+          kind: 'threads.wait-heard',
+          subject: { type: 'threads.wait', id: waitID },
+          clear: { keyDigest: 'digest-1', threadID: 'chores/water', wakeAtMs, refused: null },
+        },
+        1_800_000_000_300,
+      ),
     setForThread: (waitID: string) =>
       projection.append(
         {
@@ -116,6 +125,7 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
     until_ms: 1_800_000_002_000,
     window_ms: 0,
     last_wake_at_ms: null,
+    last_wake_set_at_ms: null,
     gone_since_ms: null,
     broken: null,
     is_forgotten: 1 as const,
@@ -152,6 +162,7 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
     until_ms: 1_800_000_002_000,
     window_ms: 0,
     last_wake_at_ms: null,
+    last_wake_set_at_ms: null,
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
@@ -191,6 +202,7 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
     until_ms: 1_800_000_002_000,
     window_ms: 0,
     last_wake_at_ms: null,
+    last_wake_set_at_ms: null,
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
@@ -228,6 +240,7 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
       until_ms: 1_800_000_001_000,
       window_ms: 0,
       last_wake_at_ms: null,
+      last_wake_set_at_ms: null,
       gone_since_ms: null,
       broken: null,
       is_forgotten: 0 as const,
@@ -238,6 +251,25 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
     expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
   },
 );
+
+test('it keeps the time of a held wake and the time its news came, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.set('wait-1', 1_800_000_009_000);
+  await ctx.wake('wait-1', 1_800_000_000_900);
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const wakes = [...rows.live, ...rows.rebuilt].map((row) => [
+    row.last_wake_at_ms,
+    row.last_wake_set_at_ms,
+  ]);
+
+  expect(wakes).toStrictEqual([
+    [1_800_000_000_900, 1_800_000_000_300],
+    [1_800_000_000_900, 1_800_000_000_300],
+  ]);
+});
 
 test('it keeps a wait of a thread with the end it got later, live and after a rebuild', async () => {
   const ctx = await setupTest();
@@ -264,6 +296,7 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
     until_ms: 1_800_000_009_000,
     window_ms: 0,
     last_wake_at_ms: null,
+    last_wake_set_at_ms: null,
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,

@@ -33,7 +33,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
 
   // A call has a fixed list: what the conversation has from the start, the record of a thread, what
-  // starts a task, and the goodbye.
+  // reads a calendar, what starts a task, and the goodbye.
   const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
   const computing = options.hasComputer ? threads : [];
@@ -122,6 +122,21 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'images.forget': ['you', ...threads],
     'images.profiles': threads,
 
+    'coding.connect': ['you'],
+    'coding.disconnect': ['you'],
+    'coding.read-service': ['you'],
+    'coding.open': ['you'],
+    'coding.close': ['you'],
+    'coding.forget': ['you'],
+    'coding.start': threads,
+    'coding.steer': threads,
+    'coding.watch': threads,
+    'coding.find-sessions': threads,
+    'coding.message': ['you', ...threads],
+    'coding.stop': ['you', ...threads],
+    'coding.read': ['you', ...threads],
+    'coding.list': ['you', ...threads],
+
     'computer.browser-open': computing,
     'computer.browser-navigate': computing,
     'computer.browser-reload': computing,
@@ -151,6 +166,14 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'computer.take-over': ['you'],
     'computer.hand-back': ['you'],
     'computer.read': ['you'],
+
+    // Your accounts, on the pages of the computer.
+    'vault.list': ['you', ...computing],
+    'vault.inspect': ['you', ...computing],
+    'vault.sign-in': ['you', ...computing],
+    'vault.sign-up': ['you', ...computing],
+    'vault.change-password': ['you', ...computing],
+    'vault.add-site': ['you', ...computing],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -255,9 +278,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'google.mail-send': threads,
     'google.mail-reply': threads,
     'google.mail-send-draft': threads,
-    'google.calendar-list': threads,
-    'google.calendar-list-events': threads,
-    'google.calendar-read-event': threads,
+    'google.calendar-list': callers,
+    'google.calendar-list-events': callers,
+    'google.calendar-read-event': callers,
     'google.calendar-create-event': threads,
     'google.calendar-change-event': threads,
     'google.calendar-cancel-event': threads,
@@ -300,6 +323,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
     'secrets.reveal': ['you'],
+    'vault.read-entries': ['you'],
+    'vault.add': ['you'],
+    'vault.edit': ['you'],
+    'vault.forget': ['you'],
+    'vault.lock': ['you'],
+    'vault.unlock': ['you'],
+    'vault.add-group': ['you'],
+    'vault.remove-group': ['you'],
+    'vault.set-default-group': ['you'],
     'vault.read-lock': ['you'],
     'vault.set-up-lock': ['you'],
     'vault.add-lock-copy': ['you'],
@@ -313,6 +345,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'mcp.connect': ['you'],
+    'mcp.find-sign-in': ['you'],
+    'mcp.sign-in': ['you'],
+    'mcp.disconnect': ['you'],
+    'mcp.list-servers': ['you', 'conversation'],
     'images.read-settings': ['you'],
     'images.change-settings': ['you'],
     'images.connect': ['you'],

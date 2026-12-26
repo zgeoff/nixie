@@ -6,6 +6,9 @@ export type CallsRead = OutputOf<'calls.read'>;
 
 export type RunningCall = NonNullable<CallsRead['call']>;
 
+// How the call that the page asked for stands.
+export type AskedCall = NonNullable<CallsRead['asked']>;
+
 export type CallEnd = OutputOf<'calls.hang-up'>['endedBy'];
 
 type CallPhase =

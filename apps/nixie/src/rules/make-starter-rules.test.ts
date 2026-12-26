@@ -247,6 +247,14 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'tasks.stop': { taskID: 'task-1' },
     'agent.interrupt': { threadID: 'tasks/task-1' },
     'tasks.end': { reason: 'The beds are dug.' },
+    'coding.start': {
+      name: 'Seed calculator',
+      brief: 'Count the seeds.',
+      repo: { url: 'https://code.example/garden/tools.git', ref: 'main' },
+    },
+    'coding.steer': { codingID: 'coding-1', text: 'Add a test.' },
+    'coding.message': { codingID: 'coding-1', text: 'How far are you?' },
+    'coding.stop': { codingID: 'coding-1' },
     'time.skip': { triggerID: 'trigger-1' },
     'time.postpone': { triggerID: 'trigger-1', until: 4_000_000_000_000 },
     'skills.write': { name: 'garden', files: [{ path: 'SKILL.md', text: 'Water at six.' }] },
@@ -316,9 +324,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   }).widenByRule.flatMap((exception) => exception.operations);
 
   expect({
-    // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does. An invitation is an effect of the calendar's changes, and opening a
-    // page has the first of the computer's three. A click has the others, and needs an open page.
+    // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
+    // opening a page has the first of the computer's three. A click, with the others, and each of the
+    // vault's need an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -330,6 +338,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
+      'vault.change-password',
+      'vault.sign-in',
+      'vault.sign-up',
     ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],

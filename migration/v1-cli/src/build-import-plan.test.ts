@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { field } from '@heynixie/kernel';
+import type { Presence } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
@@ -11,6 +12,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_GOOGLE_TOOL_NAMES } from '@heynixie/v1-google';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
+import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
@@ -116,6 +118,51 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return nixie.devices.taps.verify({ sessionID, purpose, evidence });
     },
+
+    // Shows the password of the one entry, with what a tap of a passkey opens.
+    showPassword: async (passkeyID: string, presence: Presence) => {
+      const vault = await nixie.you.act('vault.read-entries', {});
+
+      invariant(vault.kind === 'done', () => `the read of the vault ended ${vault.kind}`);
+
+      const ref = vault.value.entries[0]?.refs[0];
+
+      invariant(ref !== undefined, 'the vault holds no password');
+
+      const needs = await nixie.tapKeys.readNeeds({ operation: 'secrets.reveal', input: { ref } });
+
+      const kept = needs?.copies.find((one) => one.passkeyID === passkeyID);
+
+      invariant(needs?.opens && kept, 'the passkey has a copy that opens the password');
+
+      const client = createTestLockClient();
+      const holder = { kind: 'passkey', passkeyID: copy.authenticator.credentialID } as const;
+      const privateKey = client.openCopy(kept.copy, holder, needs.salt);
+
+      invariant(privateKey, 'the passkey opens its copy');
+
+      const key = client.openSealedKey(needs.opens.sealedKey, privateKey);
+
+      invariant(key !== null, 'the lock opens');
+
+      const shown: { result: unknown } = { result: null };
+
+      await nixie.tapKeys.run(
+        { keyID: needs.opens.keyID, key, passkeyID },
+        needs.for,
+        async (noteAction) => {
+          shown.result = await nixie.you.act(
+            'secrets.reveal',
+            { ref },
+            { onStarted: noteAction, presence },
+          );
+
+          return true;
+        },
+      );
+
+      return shown.result;
+    },
     readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
@@ -131,6 +178,8 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
+    listServers: () =>
+      nixie.host.capability(nixie.actors.owner, ['mcp.list-servers']).act('mcp.list-servers', {}),
     readCallsSettings: async () => {
       const read = await nixie.you.act('calls.read', {});
 
@@ -243,6 +292,37 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       invariant(rule !== undefined, () => `no rule is named ${name}`);
 
       return owner.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+    },
+
+    // The label over a rule's note on the card that asks you to retire the rule for the assistant.
+    readNoteLabel: async (name: string) => {
+      const owner = nixie.host.capability(nixie.actors.owner, ['rules.list', 'kernel.questions']);
+
+      const listed = await owner.act('rules.list', {});
+
+      invariant(listed.kind === 'done', () => `the rules list ended ${listed.kind}`);
+
+      const rule = listed.value.find((candidate) => candidate.body?.name === name);
+
+      invariant(rule !== undefined, () => `no rule is named ${name}`);
+
+      const asked = await nixie.host
+        .capability(nixie.actors.assistant, ['rules.change'])
+        .act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
+
+      invariant(asked.kind === 'asked', () => `the change ended ${asked.kind}`);
+
+      const questions = await owner.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+      const question = questions.value.find((candidate) => candidate.actionID === asked.actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the held change has a card');
+
+      return question.description.value.fields.find(
+        (shown) => 'value' in shown && shown.value === rule.body?.note,
+      )?.label;
     },
 
     // Approves each converted allow, which waits as a question once the import ends.
@@ -466,12 +546,38 @@ test('it writes the starter rules first, then converts the models and the defini
     'spending',
     'calls',
     'tasks',
+    'coding',
     'rules',
+    'mcp',
     'screens',
   ]);
 });
 
-test("it drops v1's budgets of calls and web search and its limit on searches in a day, and names each in the report", async () => {
+test('it brings a v1 tool server with your description of it, which then waits for you to sign in', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.servers).toStrictEqual([{ name: 'orchard', about: 'Counts the trees.' }]);
+
+  const listed = await ctx.listServers();
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      servers: [
+        {
+          name: 'orchard',
+          about: 'Counts the trees.',
+          url: 'https://orchard.example/mcp',
+          access: 'needs-sign-in',
+          signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
+          tools: null,
+        },
+      ],
+    },
+  });
+});
+
+test("it drops v1's budgets and its limits on searches and turns, and names each one in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -485,19 +591,18 @@ test("it drops v1's budgets of calls and web search and its limit on searches in
     applied: [],
     pending: [],
     unrepresentable: [
-      {
-        what: 'budgets.call-day',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-      {
-        what: 'budgets.web.search-day',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-      {
-        what: 'search.daily_call_cap',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-    ],
+      'budgets.audio.listen-day',
+      'budgets.audio.listen-month',
+      'budgets.call-day',
+      'budgets.call-month',
+      'budgets.image.draw-day',
+      'budgets.image.draw-month',
+      'budgets.web.search-day',
+      'budgets.web.search-month',
+      'search.daily_call_cap',
+      'models.limits.day.turns',
+      'models.limits.month.turns',
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped.* because /u) })),
   });
 });
 
@@ -1029,6 +1134,34 @@ test('it refuses the assistant the read of earlier messages that an imported v1 
   });
 });
 
+test.each([
+  ["a starter rule as nixie's", 'deny-blocked', 'Rule note by nixie'],
+  ["a rule that v1 shipped as nixie's", 'ask-delete', 'Rule note by nixie'],
+  ['a rule that you wrote in v1 as yours', 'keep-notes', 'Rule note by you'],
+])('it reads the note of %s after an import', async (_title, name, label) => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'ask-delete',
+        outcome: 'ask',
+        tools: ['notebook.retire'],
+        note: 'Ask before any other deletion.',
+      },
+      {
+        id: 'keep-notes',
+        outcome: 'deny',
+        tools: ['notebook.forget'],
+        note: 'My notes stay for good.',
+      },
+    ],
+    toolEffects: null,
+  });
+
+  const noteLabel = await ctx.readNoteLabel(name);
+
+  expect(noteLabel).toBe(label);
+});
+
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
   const ctx = await setupTest({
     rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
@@ -1094,7 +1227,12 @@ test('it lists a v1 passkey under its ID, with its name and its times', async ()
   expect(listed).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    sources: [{ type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' }],
+    sources: [
+      { type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' },
+      { type: 'vault.lock', id: expect.any(String) },
+      { type: 'vault.lock', id: expect.any(String) },
+      { type: 'vault.lock', id: expect.any(String) },
+    ],
     value: [
       {
         passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
@@ -1104,7 +1242,7 @@ test('it lists a v1 passkey under its ID, with its name and its times', async ()
         addedAtMs: ctx.fixture.startsAtMs - 86_400_000,
         lastUsedAtMs: ctx.fixture.startsAtMs - 3_600_000,
         endedAtMs: null,
-        neededFor: [],
+        neededFor: ['1 locked secret'],
       },
     ],
   });
@@ -1127,6 +1265,26 @@ test('it takes a tap of a v1 passkey while nixie keeps its address', async () =>
     kind: 'tapped',
     passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
   });
+});
+
+test('it signs in with a v1 passkey, and opens a locked entry with it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.restartAt('https://nixie.example');
+
+  const issued = await ctx.issueOperatorCode();
+
+  invariant(issued.kind === 'done', 'the host issued no code');
+
+  await ctx.enrol(issued.value.code);
+
+  const tapped = await ctx.tapV1Passkey();
+
+  invariant(tapped.kind === 'tapped', () => `the tap ended ${tapped.kind}`);
+
+  const shown = await ctx.showPassword(tapped.passkeyID, tapped.presence);
+
+  expect(shown).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn-7' } });
 });
 
 test.each([
@@ -1942,6 +2100,20 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'calls.start',
     'code.forget',
     'code.read-sent',
+    'coding.close',
+    'coding.connect',
+    'coding.disconnect',
+    'coding.find-sessions',
+    'coding.forget',
+    'coding.list',
+    'coding.message',
+    'coding.open',
+    'coding.read',
+    'coding.read-service',
+    'coding.start',
+    'coding.steer',
+    'coding.stop',
+    'coding.watch',
     'computer.browser-click',
     'computer.browser-close',
     'computer.browser-download',
@@ -2045,6 +2217,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'mail.forget',
     'mail.read-mailbox',
     'mail.reply',
+    'mcp.connect',
+    'mcp.disconnect',
+    'mcp.find-sign-in',
+    'mcp.list-servers',
+    'mcp.sign-in',
     'memory.context',
     'memory.forget',
     'memory.list',
@@ -2112,10 +2289,25 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'texts.read-number',
     'texts.send',
     'threads.read-restored',
+    'vault.add',
+    'vault.add-group',
     'vault.add-lock-copy',
+    'vault.add-site',
+    'vault.change-password',
+    'vault.edit',
+    'vault.forget',
+    'vault.inspect',
+    'vault.list',
+    'vault.lock',
+    'vault.read-entries',
     'vault.read-lock',
+    'vault.remove-group',
     'vault.replace-recovery-copy',
+    'vault.set-default-group',
     'vault.set-up-lock',
+    'vault.sign-in',
+    'vault.sign-up',
+    'vault.unlock',
     'web.connect',
     'web.connection',
     'web.disconnect',

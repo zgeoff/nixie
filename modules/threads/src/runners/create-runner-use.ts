@@ -48,6 +48,8 @@ export function createRunnerUse<S extends Scope>(
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
     countWaits: (wired, threadID) =>
       attachment.getPorts().readWaitCount(wired, getFeature(), threadID),
+    stopEndlessWaits: (wired, threadID) =>
+      attachment.getPorts().stopEndlessWaits(wired, getFeature(), threadID),
     readAllowed: (wired, threadID) => attachment.getPorts().readAllowed(wired, threadID),
     readRecord: (wired, threadID, query) =>
       attachment.getPorts().readRecord(wired, getFeature(), { threadID, query }),

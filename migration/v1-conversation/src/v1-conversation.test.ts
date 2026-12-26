@@ -131,6 +131,9 @@ async function setupTest() {
     openSealed: () => {
       throw new Error('the conversation importer opens no sealed value of its own');
     },
+    openKept: () => {
+      throw new Error('the conversation importer opens nothing of the vault');
+    },
   };
 
   const target: StagedStore = {

@@ -9,6 +9,8 @@ const control = z.object({
   isPlainLink: z.boolean(),
   frame: z.string(),
   takesPassword: z.boolean(),
+  depth: z.int().default(0),
+  form: z.int().default(-1),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });
 
@@ -18,6 +20,7 @@ const pageField = z.object({
   origin: z.string(),
   depth: z.int(),
   postsTo: z.string().nullable(),
+  form: z.int().default(-1),
   skipped: z.string().nullable(),
 });
 

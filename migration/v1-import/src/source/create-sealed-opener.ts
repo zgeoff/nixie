@@ -13,6 +13,10 @@ export interface SealedOpener {
     sealed: Uint8Array,
     additionalData: string,
   ) => Promise<Opened>;
+
+  // Opens a value that v1's vault kept as a key of its own: the wrapped bytes are the value itself,
+  // beside the key ID and the column that it belongs to.
+  readonly openKept: (keyID: string, wrapped: Uint8Array, column: string) => Promise<Opened>;
 }
 
 const ivLength = 12;
@@ -48,6 +52,28 @@ export function createSealedOpener(deploymentKey: CryptoKey): SealedOpener {
         );
 
         return { kind: 'open', bytes: new Uint8Array(plain) };
+      } catch {
+        return { kind: 'unreadable' };
+      }
+    },
+    openKept: async (keyID, wrapped, column) => {
+      try {
+        // v1 kept the value as an HMAC key, the one kind that takes bytes of any length.
+        const holder = await crypto.subtle.unwrapKey(
+          'raw',
+          toBuffer(wrapped),
+          deploymentKey,
+          'AES-KW',
+          { name: 'HMAC', hash: 'SHA-256' },
+          true,
+          ['sign'],
+        );
+
+        const raw = await crypto.subtle.exportKey('raw', holder);
+
+        const bytes = pickKeptBytes(new Uint8Array(raw), `${keyID}:${column}`);
+
+        return bytes === null ? { kind: 'unreadable' } : { kind: 'open', bytes };
       } catch {
         return { kind: 'unreadable' };
       }
@@ -91,4 +117,23 @@ function toBuffer(bytes: Uint8Array): ArrayBuffer {
   new Uint8Array(copy).set(bytes);
 
   return copy;
+}
+
+const LENGTHS_BYTES = 8;
+
+// The value after its two lengths and its header, or null when it was packed for another key or
+// column, or is cut short. The padding after it stays out.
+function pickKeptBytes(packed: Uint8Array, header: string): Uint8Array | null {
+  if (packed.length < LENGTHS_BYTES) {
+    return null;
+  }
+
+  const lengths = new DataView(packed.buffer, packed.byteOffset, LENGTHS_BYTES);
+
+  const start = LENGTHS_BYTES + lengths.getUint32(0);
+  const end = start + lengths.getUint32(4);
+
+  const found = new TextDecoder().decode(packed.subarray(LENGTHS_BYTES, start));
+
+  return end <= packed.length && found === header ? packed.slice(start, end) : null;
 }

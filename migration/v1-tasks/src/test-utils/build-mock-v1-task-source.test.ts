@@ -13,6 +13,7 @@ test('it builds an empty source with the given tables in place', () => {
     versions: [],
     triggers: [],
     changes: [],
+    codingTasks: [],
     keyDefinitionIDs: [],
     headAtMs: 0,
     folderTasks: null,

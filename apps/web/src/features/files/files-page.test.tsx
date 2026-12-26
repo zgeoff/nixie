@@ -88,6 +88,14 @@ function setupTest() {
         });
       }
     },
+
+    // Tells the page that the bytes of a forgotten file went.
+    pushRemoval: () => {
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({ eventKind: 'files.removed' }),
+      });
+    },
     countLists: () => stub.calls.filter((call) => call.operation === 'files.list').length,
 
     listTiles: (rendered: ReturnType<typeof renderWithRouter>) =>
@@ -765,6 +773,54 @@ test('it takes every tile of a forgotten code run away at once, and reads the li
 
   expect({ readsBeforeBurst, reads: ctx.countLists() - before }).toStrictEqual({
     readsBeforeBurst: 0,
+    reads: 1,
+  });
+});
+
+test('it reads the list once for a forget elsewhere, however slowly the bytes of each file go, and keeps your other files meanwhile', async () => {
+  const ctx = setupTest();
+  const madeWith = { type: 'code.run', id: 'run-2' };
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs'), ctx.buildFile('beds', { madeWith })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('button', { name: 'Forget' })[0]).toBeEnabled();
+  });
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
+  ctx.pushErases(2);
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  const meanwhile = ctx.listTiles(rendered);
+
+  for (let count = 0; count < 10; count += 1) {
+    ctx.pushRemoval();
+    ctx.timer.advance(burstQuietMs);
+  }
+
+  late.resolve();
+
+  await waitFor(() => {
+    expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+  });
+
+  expect({ meanwhile, reads: ctx.countLists() - before }).toStrictEqual({
+    meanwhile: ['plan.csv', 'costs.csv', 'beds.csv'],
     reads: 1,
   });
 });

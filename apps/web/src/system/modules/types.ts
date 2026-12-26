@@ -269,6 +269,10 @@ export interface WebModule<Feature extends string> {
   // any other thread, and for one whose subject was forgotten.
   readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
 
+  // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
+  // they pop up only over the page that shows the thread.
+  readonly popsUpAnywhere?: (threadID: string) => boolean;
+
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.
   readonly markFiles?: (

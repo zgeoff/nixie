@@ -16,6 +16,8 @@
     "@heynixie/backups": "workspace:*",
     "@heynixie/calls": "workspace:*",
     "@heynixie/code": "workspace:*",
+    "@heynixie/coding": "workspace:*",
+    "@heynixie/coding-atc": "workspace:*",
     "@heynixie/computer": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/conversation": "workspace:*",

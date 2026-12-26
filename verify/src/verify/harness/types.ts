@@ -50,6 +50,9 @@ export interface FollowedEvent {
   readonly note: string | null;
 }
 
+// off, the stand-in tool server refuses every request; changed, it lists other tools than at first
+export type ToolServerState = 'on' | 'off' | 'changed';
+
 // the model that answers nixie: the provider's own, or the script of a check
 export type ModelKind = 'real' | 'scripted';
 

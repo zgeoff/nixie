@@ -7,6 +7,9 @@ export interface StandInSite {
   // such as tide-shop.example
   readonly host: string;
   readonly port: number;
+
+  // where the server answers over https
+  readonly securePort: number;
 }
 
 // The runtime, whose sandboxes on the public web reach the made-up site on this host. nixie's own way
@@ -45,10 +48,21 @@ export function buildSwitchedSite(runtime: SandboxRuntime, site: StandInSite): S
 function startSwitch(site: StandInSite, proxyPort: number): Promise<number> {
   const server = createServer((socket) => {
     socket.once('data', (head) => {
-      const port = pickTargetHost(head.toString('latin1')) === site.host ? site.port : proxyPort;
-      const target = createConnection({ host: '127.0.0.1', port });
+      const isTunnel = head.toString('latin1').startsWith(`CONNECT ${site.host}:443 `);
+      const isPlain = pickTargetHost(head.toString('latin1')) === site.host;
 
-      target.write(head);
+      const target = createConnection({
+        host: '127.0.0.1',
+        port: pickPort(site, { isTunnel, isPlain }) ?? proxyPort,
+      });
+
+      // The site speaks TLS from the first byte, so the switch answers the browser as a proxy does.
+      if (isTunnel) {
+        socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
+      } else {
+        target.write(head);
+      }
+
       socket.pipe(target);
       target.pipe(socket);
 
@@ -70,6 +84,20 @@ const TARGET_PATTERN = /^[A-Z]+ http:\/\/(?<host>[^/:\s]+)/u;
 // The host of a plain request that names its whole address, as a browser sends one to a proxy.
 function pickTargetHost(head: string): string | null {
   return TARGET_PATTERN.exec(head)?.groups?.['host'] ?? null;
+}
+
+interface Asked {
+  readonly isTunnel: boolean;
+  readonly isPlain: boolean;
+}
+
+// Null for a request to anywhere else.
+function pickPort(site: StandInSite, asked: Asked): number | null {
+  if (asked.isTunnel) {
+    return site.securePort;
+  }
+
+  return asked.isPlain ? site.port : null;
 }
 
 function joinEnds(one: Socket, other: Socket): void {

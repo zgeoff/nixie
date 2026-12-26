@@ -50,6 +50,21 @@ test('it lists the pictures newest first, each with its facts', async () => {
   });
 });
 
+test('it gives each picture the ID that the assistant reads for it', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.draw({ prompt: 'first cove' });
+  const second = await ctx.draw({ prompt: 'second cove' });
+
+  const shortIDs = [await ctx.readShortID(second.imageID), await ctx.readShortID(first.imageID)];
+
+  const listed = await ctx.you('images.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { images: shortIDs.map((shortID) => ({ shortID })) },
+  });
+});
+
 test('it pages the list, and hands back where the next page starts', async () => {
   const ctx = await setupTest();
 

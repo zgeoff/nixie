@@ -796,6 +796,78 @@ test('it stores the words the owner put on the card, with the reason, under the 
   });
 });
 
+test('it numbers the passage of each box on a card of several', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Greet Robin. Wave to Sam.',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: 1,
+    changes: [
+      { find: 'Robin', replace: 'Kim' },
+      { find: 'Sam', replace: 'Alex', all: true },
+    ],
+    reason: 'The names changed.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toStrictEqual([
+    ['Why', 'The names changed.'],
+    ['Find (passage 1)', 'Robin'],
+    ['Replace it with (passage 1)', 'Kim'],
+    ['Find, everywhere (passage 2)', 'Sam'],
+    ['Replace it with (passage 2)', 'Alex'],
+    ['The text now', 'Greet Robin. Wave to Sam.'],
+  ]);
+});
+
+test('it says which passage you changed on a card of several', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Greet Robin. Wave to Sam.',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: 1,
+    changes: [
+      { find: 'Robin', replace: 'Kim' },
+      { find: 'Sam', replace: 'Alex' },
+    ],
+    reason: 'The names changed.',
+  });
+
+  const answered = await ctx.approveFirst([
+    { path: ['changes', 0, 'replace'], value: 'Lee' },
+    { path: ['changes', 1, 'replace'], value: 'Jo' },
+  ]);
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: {
+      result: {
+        edits: [
+          { label: 'Replace it with (passage 1)', value: 'Lee' },
+          { label: 'Replace it with (passage 2)', value: 'Jo' },
+        ],
+      },
+    },
+  });
+});
+
 test('it lands both of two edits that wait on cards, an addition to the part that the other changes', async () => {
   const ctx = await setupTest();
 

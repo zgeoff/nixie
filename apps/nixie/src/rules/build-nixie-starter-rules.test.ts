@@ -73,6 +73,19 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       return nixie.you.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
     writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
+
+    // The fields of the card that waits.
+    readCardFields: async () => {
+      const asked = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(asked.kind === 'done', `the questions read ended ${asked.kind}`);
+
+      const description = asked.value[0]?.description;
+
+      invariant(description?.kind === 'drawn', 'a card waits');
+
+      return description.value.fields;
+    },
     writeNote: (title: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['notebook.write'], { cause })
@@ -108,6 +121,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'reminders.snooze'
         | 'skills.retire'
         | 'memory.forget'
+        | 'rules.change'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
         | 'rules.grant',
@@ -598,6 +612,24 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
         detail: { answerTakes: 'none' },
       },
     },
+  });
+});
+
+test("it says on the card of a change to a starter rule that the rule's note is nixie's", async () => {
+  const ctx = await setupTest();
+  const rules = await ctx.readRules();
+
+  await ctx.actAsAssistant('rules.change', {
+    kind: 'retire',
+    rule: rules.readID('deny-blocked'),
+    base: 1,
+  });
+
+  const fields = await ctx.readCardFields();
+
+  expect(fields.at(-1)).toStrictEqual({
+    label: 'Rule note by nixie',
+    value: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
   });
 });
 
@@ -1424,6 +1456,64 @@ test('it lets the assistant run commands on its computer with no question, and a
     command: await testAct('computer.run', []),
     click: await testAct('computer.send', ['shop.example']),
   }).toStrictEqual({ command: 'allow', click: 'ask' });
+});
+
+test.each([
+  { title: 'signs in', effects: ['vault.sign-in'], kind: 'allow' },
+  {
+    title: 'changes the password of an account that it made',
+    effects: ['vault.change-password'],
+    kind: 'allow',
+  },
+  {
+    title: 'changes the password of an account of yours',
+    effects: ['vault.change-password', 'vault.change-yours'],
+    kind: 'ask',
+  },
+  { title: 'signs up on a site nobody named', effects: ['vault.sign-up'], kind: 'ask' },
+  {
+    title: 'opens a locked password',
+    effects: ['vault.sign-in', 'vault.open-locked'],
+    kind: 'ask',
+  },
+])('it answers $kind when the assistant $title', async (row) => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: row.effects[0] ?? '',
+    changesData: true,
+    undoable: false,
+    effects: [...row.effects],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test('it lets the assistant keep a copy of a page that it looks at with no question', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.inspect',
+    changesData: true,
+    undoable: true,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
+});
+
+test('it asks before the assistant adds a site to an account, also under your rule that allows all of the vault', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'accounts', ruling: 'allow', effects: ['vault.*'] });
+
+  const tested = await ctx.testRuling({
+    operation: 'vault.add-site',
+    changesData: true,
+    undoable: false,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'ask' } } });
 });
 
 test('it lets the assistant send a challenge to the solver with no question, and only to its own site', async () => {

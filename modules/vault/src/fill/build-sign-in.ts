@@ -1,0 +1,111 @@
+import { done } from '@heynixie/kernel';
+import type { Effect } from '@heynixie/kernel';
+import { buildEntryUses } from '../entry/build-entry-uses.ts';
+import { readIsLocked } from '../entry/read-is-locked.ts';
+import { vaultRefusal } from '../entry/vault-refusal.ts';
+import { writeEntryReady } from '../entry/write-entry-ready.ts';
+import { readEntry } from '../state/read-entry.ts';
+import type { FillPlan, PageView, VaultKit } from '../types.ts';
+import { buildFillFields } from './build-fill-fields.ts';
+import { buildFillImpact } from './build-fill-impact.ts';
+import { buildFillSend } from './build-fill-send.ts';
+import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
+import { readFillTarget } from './read-fill-target.ts';
+import { requireTarget } from './require-target.ts';
+import type { FillAttempt } from './run-fill-attempt.ts';
+import { writeFailedPage } from './write-failed-page.ts';
+
+const PURPOSE = { purpose: 'sign-in' } as const;
+
+export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan<View>) {
+  return kit.operation({
+    description: [
+      "Signs in to one of the accounts in the vault on a page that shows the site's sign-in form.",
+      'You never see the password: the username and the password are typed and the form is submitted in one step.',
+      'signed-in means that the page moved on and asks for no password, even when it asks for a code.',
+      'next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again.',
+      'stayed means that the site did not take the password, and message says what to do.',
+      'The page has to be on one of the sites of the account.',
+    ].join(' '),
+    input: plan.inputs.signIn,
+    output: fillResult.signIn,
+    refusal: vaultRefusal,
+    describeRefusal: (refusal) => refusal.message,
+    effects: ['vault.sign-in', 'vault.open-locked'],
+    pins: { viewID: 'any', submit: 'any' },
+    sources: listResultSources,
+    check: async (input, tx) => {
+      const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
+
+      return target.kind === 'refused' ? target : undefined;
+    },
+    impact: async (input, tx) => {
+      const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
+
+      if (target.kind === 'refused') {
+        return buildFillImpact(null, [], ['vault.sign-in']);
+      }
+
+      const isLocked = await readIsLocked(tx, plan.secrets, target.entry);
+
+      const effects: readonly Effect[] = isLocked
+        ? ['vault.sign-in', 'vault.open-locked']
+        : ['vault.sign-in'];
+
+      return buildFillImpact(target.view, buildEntryUses(target.entry), effects);
+    },
+    describe: async (input, tx) => {
+      const found = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
+
+      const target = requireTarget(found);
+
+      return {
+        sentence: `Sign in on ${target.view.host}`,
+        fields: buildFillFields(target.view, target.words, input.submit),
+        basis: `${String(target.entry.version)} ${input.viewID}`,
+      };
+    },
+    apply: async (tx, input) => {
+      const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
+
+      return target.kind === 'refused'
+        ? target
+        : tx.send({
+            ...input,
+            ...PURPOSE,
+            version: target.entry.version,
+            desktop: target.view.desktop,
+          });
+    },
+    send: {
+      ...buildFillSend(plan),
+      record: async (tx, intent, outcome) => {
+        const entry = await readEntry(tx, intent.entryID);
+
+        const recordSent = async (sent: FillAttempt) => {
+          await writeFailedPage(tx, plan.files, sent.page, entry);
+
+          if (sent.kind !== 'pressed') {
+            return sent.refusal;
+          }
+
+          if (sent.hasMoved && entry !== null) {
+            await writeEntryReady(tx, plan, entry);
+          }
+
+          return done({
+            status: pickSignInStatus(sent),
+            ...buildFillResult(
+              sent,
+              `The page stayed after the submit, so the site did not take the password. Ask ${plan.ownerName} to fix the password in the vault, and do not guess another one.`,
+            ),
+          });
+        };
+
+        const attempt = outcome.kind === 'done' ? outcome.sent : null;
+
+        return attempt === null ? undefined : recordSent(attempt);
+      },
+    },
+  });
+}

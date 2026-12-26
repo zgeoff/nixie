@@ -4,6 +4,9 @@ import type { DrawRequest, ImageProvider, ImageSize } from './types.ts';
 const HOST = 'generativelanguage.googleapis.com';
 const PATH = '/v1beta/interactions';
 
+// The revision of the API that the request and the reply here follow.
+const API_REVISION = '2026-05-20';
+
 // See https://ai.google.dev/gemini-api/docs/image-generation.
 export function createGeminiImages(): ImageProvider {
   return {
@@ -20,7 +23,7 @@ export function createGeminiImages(): ImageProvider {
     draw: async (request, context) => {
       const response = await context.network.fetch(`https://${HOST}${PATH}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'api-revision': API_REVISION },
         body: JSON.stringify(buildInteraction(request)),
         secret: context.secret,
         signal: context.signal,

@@ -4080,13 +4080,6 @@ test('it keeps the run of a one-off open for what an operation waits for on its 
   const before = await ctx.readRuns({ taskID });
 
   await ctx.takeInLetter('red', 'robin');
-  await ctx.pass(15 * 60_000);
-
-  const heard = ctx.readTaskInputs('Tiles').at(-1);
-
-  // Once nothing it waits for can come, the run ends with what it said last.
-  await ctx.act('post.lost', { key: 'tiles' });
-  await ctx.settle();
 
   const after = await ctx.readTask(taskID);
   const listed = await ctx.readRuns({ taskID });
@@ -4094,18 +4087,455 @@ test('it keeps the run of a one-off open for what an operation waits for on its 
   expect({
     waiting: { state: waiting.state, waitsFor: waiting.waitsFor.map((one) => one.kind) },
     ended: before.runs,
-    heard,
-    after: { state: after.state, report: after.report },
+    heard: ctx.readTaskInputs('Tiles').at(-1),
+    after: { state: after.state, waitsFor: after.waitsFor, report: after.report },
+    told: ctx.readConversationInput(),
     runs: listed.runs,
     threads: await ctx.listTaskThreadIDs(),
+
+    // The end of the task took the wait away.
+    waits: await ctx.act('threads.list-waits', {}),
   }).toStrictEqual({
     waiting: { state: 'waiting', waitsFor: ['trigger'] },
     ended: [],
     heard: expect.stringContaining('Letter from robin'),
-    after: { state: 'done', report: 'Robin wrote back.' },
+    after: { state: 'done', waitsFor: [], report: 'Robin wrote back.' },
+    told: expect.stringContaining('Robin wrote back.'),
     runs: [expect.objectContaining({ outcome: 'done', turns: 3 })],
     threads: [expect.any(String)],
+    waits: [],
   });
+});
+
+test('it keeps a one-off that wrote three letters open until each was answered or ran out', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'post_send', input: { box: 'red', to: 'robin', key: 'robin' } },
+        { name: 'post_send', input: { box: 'red', to: 'wren', key: 'wren' } },
+        { name: 'post_send', input: { box: 'red', to: 'finch', key: 'finch' } },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wrote to three.', when: ctx.isFor('Tiles') },
+    { text: 'Robin wrote back.', when: ctx.isFor('Tiles') },
+    { text: 'Robin and wren wrote back.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Ask three about the tiles.' });
+
+  await ctx.act('post.delivered', { key: 'finch', untilMs: ctx.startMs + 3_600_000 });
+  await ctx.takeInLetter('red', 'robin');
+
+  const first = await ctx.readTask(taskID);
+
+  await ctx.takeInLetter('red', 'wren');
+
+  const second = await ctx.readTask(taskID);
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(60_000);
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    first: { state: first.state, waitsFor: first.waitsFor.map((one) => one.kind) },
+    second: { state: second.state, waitsFor: second.waitsFor.map((one) => one.kind) },
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({
+    first: { state: 'waiting', waitsFor: ['trigger'] },
+    second: { state: 'waiting', waitsFor: ['trigger'] },
+    after: { state: 'done', report: 'Robin and wren wrote back.' },
+  });
+});
+
+test('it waits again once a one-off answers the reply, and ends with the next one', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'post_send', input: { box: 'red', to: 'robin', key: 'ask' } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wrote to robin.', when: ctx.isFor('Tiles') },
+    {
+      toolUses: [{ name: 'post_send', input: { box: 'red', to: 'robin', key: 'answer' } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I answered robin.', when: ctx.isFor('Tiles') },
+    { text: 'Robin agreed.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Agree the tiles with robin.' });
+
+  await ctx.takeInLetter('red', 'robin');
+
+  const answered = await ctx.readTask(taskID);
+
+  await ctx.takeInLetter('red', 'robin');
+
+  const after = await ctx.readTask(taskID);
+
+  expect({
+    answered: answered.state,
+    after: { state: after.state, report: after.report },
+  }).toStrictEqual({
+    answered: 'waiting',
+    after: { state: 'done', report: 'Robin agreed.' },
+  });
+});
+
+test('it wakes a one-off for a second reply while it waits for another', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'post_send', input: { box: 'red', to: 'robin', key: 'robin' } },
+        { name: 'post_send', input: { box: 'red', to: 'wren', key: 'wren' } },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wrote to two.', when: ctx.isFor('Tiles') },
+    { text: 'Robin wrote back.', when: ctx.isFor('Tiles') },
+    { text: 'Robin wrote again.', when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Ask two about the tiles.' });
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('red', 'robin');
+
+  const waiting = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: waiting.state }).toStrictEqual({
+    requests: 4,
+    state: 'waiting',
+  });
+});
+
+test('it wakes an ongoing task for each reply to one letter, and ends the run each time', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'post_send', input: { box: 'red', to: 'robin', key: 'tiles' } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wrote to robin.', when: ctx.isFor('Tiles') },
+    { text: 'Robin wrote back.', when: ctx.isFor('Tiles') },
+    { text: 'Robin wrote again.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Follow the tiles.',
+    ongoing: true,
+  });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Ask robin.' });
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('red', 'robin');
+
+  const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
+
+  expect({ runs: listed.runs.length, report: task.report }).toStrictEqual({
+    runs: 3,
+    report: 'Robin wrote again.',
+  });
+});
+
+test.each([
+  ['ongoing task', true],
+  ['one-off', false],
+])('it starts one run of an %s that reads both letters of one look', async (_kind, ongoing) => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    ongoing,
+    actions: ['post.arrived'],
+    when: { on: 'post.arrived', match: { box: 'red' } },
+  });
+
+  ctx.script(
+    { text: 'I read the first.', when: ctx.isFor('Tiles') },
+    { text: 'I read both.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.takeInLetter('red', 'robin', 'wren');
+
+  const task = await ctx.readTask(taskID);
+  const listed = await ctx.readRuns({ taskID });
+
+  expect({
+    runs: listed.runs.length,
+    report: task.report,
+    letters: ctx.readTaskInputs('Tiles').slice(-2),
+  }).toStrictEqual({
+    runs: 1,
+    report: 'I read both.',
+    letters: [
+      expect.stringContaining('Letter from robin'),
+      expect.stringContaining('Letter from wren'),
+    ],
+  });
+});
+
+test('it wakes the conversation for each reply to a letter that it sent', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('conversation', [...(ctx.columns.get('conversation') ?? []), 'post.send']);
+
+  await ctx.haveAssistantCall('post_send', { box: 'red', to: 'robin', key: 'tiles' });
+
+  ctx.script(
+    { text: 'Robin wrote back.', when: ctx.isForConversation },
+    { text: 'Robin wrote again.', when: ctx.isForConversation },
+  );
+
+  const before = ctx.requests.length;
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.takeInLetter('red', 'robin');
+
+  expect(ctx.requests.length - before).toBe(2);
+});
+
+test('it keeps a one-off open for a wait it set itself, after a letter came for it', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'post.arrived', match: { box: 'red' } } } },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for letters.', when: ctx.isFor('Tiles') },
+    { text: 'One came.', when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Read the letters.' });
+
+  await ctx.takeInLetter('red', 'robin');
+  await ctx.pass(15 * 60_000);
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: task.state }).toStrictEqual({
+    requests: 3,
+    state: 'waiting',
+  });
+});
+
+test('it stops the wait with no end of a one-off you write to, tells it so, and ends it with its answer', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'post.arrived', match: { box: 'red' } } } },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for letters.', when: ctx.isFor('Tiles') },
+    { text: 'I stopped looking.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Read the letters.' });
+  const waiting = await ctx.readTask(taskID);
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Never mind the letters.' });
+
+  const after = await ctx.readTask(taskID);
+
+  const read = ctx.readTaskInputs('Tiles').join('\n');
+
+  expect({
+    waiting: waiting.state,
+    read,
+    after: { state: after.state, report: after.report, waitsFor: after.waitsFor },
+    told: ctx.readConversationInput(),
+  }).toStrictEqual({
+    waiting: 'waiting',
+    read: expect.toIncludeMultiple([
+      'nixie stopped your trigger that had no end',
+      'Never mind the letters.',
+    ]),
+    after: { state: 'done', report: 'I stopped looking.', waitsFor: [] },
+    told: expect.stringContaining('I stopped looking.'),
+  });
+});
+
+test('it leaves a one-off waiting after your message for a time and for a letter until a time', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-03-03T19:00' } } },
+        },
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'post.arrived', match: {} }, until: '2027-03-03T18:00' },
+        },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I look again tomorrow.', when: ctx.isFor('Tiles') },
+    { text: 'I still wait.', when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Read the letters.' });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'How is it going?' });
+
+  const task = await ctx.readTask(taskID);
+  const waits = await ctx.act('threads.list-waits', {});
+
+  const wasTold = ctx.readTaskInputs('Tiles').some((text) => text.includes('nixie stopped'));
+
+  expect({ state: task.state, waits, wasTold }).toStrictEqual({
+    state: 'waiting',
+    waits: [
+      expect.objectContaining({ on: 'time.at' }),
+      expect.objectContaining({ on: 'post.arrived' }),
+    ],
+    wasTold: false,
+  });
+});
+
+test('it leaves the wait with no end of a one-off standing after a message from the assistant', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for letters.', when: ctx.isFor('Tiles') },
+    { text: 'I still wait.', when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Read the letters.' });
+
+  await ctx.haveAssistantCall('tasks_message', { to: taskID, text: 'How is it going?' });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: task.state }).toStrictEqual({
+    requests: 3,
+    state: 'waiting',
+  });
+});
+
+test('it leaves the wait with no end of a one-off standing after a message from another task', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for letters.', when: ctx.isFor('Tiles') },
+    { text: 'I still wait.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Read the letters.' });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: taskID, text: 'How is it going?' } }],
+      when: ctx.isFor('Beds'),
+    },
+    { text: 'I asked.', when: ctx.isFor('Beds') },
+  );
+
+  await ctx.createTask({ name: 'Beds', brief: 'Ask about the tiles.' });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: task.state }).toStrictEqual({
+    requests: 3,
+    state: 'waiting',
+  });
+});
+
+test('it goes on waiting for the reply to a letter still on its way when you write to the one-off', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.columns.set('tasks', [...(ctx.columns.get('tasks') ?? []), 'post.send']);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'post_send', input: { box: 'red', to: 'robin', key: 'tiles' } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wrote to robin.', when: ctx.isFor('Tiles') },
+    { text: 'No reply yet.', when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Ask robin about the tiles.' });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Any news?' });
+
+  const task = await ctx.readTask(taskID);
+
+  expect({ requests: ctx.countTaskRequests('Tiles'), state: task.state }).toStrictEqual({
+    requests: 3,
+    state: 'waiting',
+  });
+});
+
+test('it leaves the waits of an ongoing task standing when you write to it', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'triggers_set', input: { when: { on: 'post.arrived', match: {} } } }],
+      when: ctx.isFor('Tiles'),
+    },
+    { text: 'I wait for letters.', when: ctx.isFor('Tiles') },
+    { text: 'I still wait.', when: ctx.isFor('Tiles') },
+    { text: 'Good.', when: ctx.isForConversation },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters.',
+    ongoing: true,
+  });
+
+  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
+  await ctx.act('tasks.post', { to: taskID, text: 'How is it going?' });
+
+  const waits = await ctx.act('threads.list-waits', {});
+
+  expect(waits).toStrictEqual([expect.objectContaining({ on: 'post.arrived' })]);
 });
 
 test('it refuses a wait partway for a trigger that the tools of the task do not name, and names those it has', async () => {

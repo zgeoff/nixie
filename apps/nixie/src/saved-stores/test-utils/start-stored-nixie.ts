@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import type { CodingService } from '@heynixie/coding';
 import { openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
@@ -51,6 +52,9 @@ interface StoredNixiePlan {
 
   // Holds the sandboxes, the computer's among them, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The way to the coding service, whose sessions outlive a restart.
+  readonly codingService: CodingService;
 
   // The mailbox at the mail service, which outlives a restart too.
   readonly mailbox: FastmailMailbox;
@@ -145,6 +149,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
+      codingService: plan.codingService,
       computer: { runtime: plan.runtime, image: 'orchard-computer' },
       guestProxies: createFakeProxies().guestProxies,
       scripts,
@@ -182,7 +187,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
             return mail;
           }
 
-          const reply = await answerStoryRequest(url, init?.body);
+          const request = new Request(url, {
+            method: init?.method ?? 'GET',
+            headers: new Headers(init?.headers),
+            body: init?.body ?? null,
+          });
+
+          const reply = await answerStoryRequest(request);
 
           checked.noteHeard();
 

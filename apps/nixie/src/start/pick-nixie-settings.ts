@@ -59,10 +59,12 @@ type PlanSettings = Pick<
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'codingSettings'
   | 'noticePresenceSeconds'
   | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'mcp'
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
@@ -113,6 +115,11 @@ export interface NixieSettings extends PlanSettings {
   // Each one left out takes the computer's own default.
   readonly handBackAfterMs?: number;
   readonly handOverLapsesAfterMs?: number;
+
+  // How long a sign-up stays unfinished before the user is told, and how many pages of failed fills
+  // nixie keeps. Each one left out takes nixie's own default.
+  readonly vaultPendingNoticeAfterMs?: number;
+  readonly vaultDumpsKept?: number;
 
   // How nixie suggests rules, and how long mandates and cards last.
   readonly ruleSettings: RuleSettings;
@@ -200,6 +207,12 @@ export function pickNixieSettings(
     };
   }
 
+  const codingSettings = toExactOptional({
+    toolWaitMs: settings.NIXIE_CODING_TOOL_WAIT_MS,
+    wakeStarted: settings.NIXIE_CODING_WAKE_STARTED,
+    wakeJoined: settings.NIXIE_CODING_WAKE_JOINED,
+  });
+
   const loop = pickLoopSettings(settings);
 
   if (loop.kind === 'invalid') {
@@ -236,6 +249,8 @@ export function pickNixieSettings(
   const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
   const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
   const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
+  const vaultPendingNoticeAfterMs = settings.NIXIE_VAULT_PENDING_NOTICE_AFTER;
+  const vaultDumpsKept = settings.NIXIE_VAULT_DUMPS_KEPT;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
@@ -246,6 +261,13 @@ export function pickNixieSettings(
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
+
+  const mcp = toExactOptional({
+    listingTimeoutSeconds: settings.NIXIE_MCP_LISTING_TIMEOUT_SECONDS,
+    resultTextChars: settings.NIXIE_MCP_RESULT_TEXT_CHARS,
+    toolOverrides: settings.NIXIE_MCP_TOOL_OVERRIDES,
+  });
+
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
   const memory = pickMemorySettings(settings);
 
@@ -277,6 +299,8 @@ export function pickNixieSettings(
       ...(handOverMinutes === undefined
         ? {}
         : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
+      ...(vaultPendingNoticeAfterMs === undefined ? {} : { vaultPendingNoticeAfterMs }),
+      ...(vaultDumpsKept === undefined ? {} : { vaultDumpsKept }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
@@ -286,6 +310,8 @@ export function pickNixieSettings(
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(Object.keys(mcp).length === 0 ? {} : { mcp }),
+      ...(Object.keys(codingSettings).length === 0 ? {} : { codingSettings }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({

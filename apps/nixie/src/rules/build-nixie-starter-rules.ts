@@ -40,6 +40,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       impact: {
         destinations: [
           { kind: 'host', in: ['@blocked'] },
+          { kind: 'repository-host', in: ['@blocked'] },
           { kind: 'address', in: ['@blocked'] },
           { kind: 'phone-number', in: ['@blocked'] },
         ],
@@ -141,6 +142,19 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
     },
     {
+      name: 'allow-coding-starts',
+      ruling: 'allow',
+      effects: ['coding.start'],
+      impact: { destinations: [{ kind: 'repository-host', in: ['@known', '@owner'] }] },
+      note: 'Starting a coding session never asks when you know the host of its repository.',
+    },
+    {
+      name: 'allow-coding-sessions',
+      ruling: 'allow',
+      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      note: 'Working with a session that nixie follows never asks.',
+    },
+    {
       name: 'allow-images',
       ruling: 'allow',
       effects: ['images.draw', 'images.forget'],
@@ -199,6 +213,25 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'computer.take-back',
       ],
       note: 'Closing a tab, and asking you to take over the computer, never ask.',
+    },
+    {
+      name: 'allow-account-sign-in',
+      ruling: 'allow',
+      effects: ['vault.sign-in', 'vault.change-password'],
+      note: 'Signing in with an account of the vault, and changing the password of one that the assistant made, never ask.',
+    },
+    {
+      name: 'allow-sign-up',
+      ruling: 'allow',
+      effects: ['vault.sign-up'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner'] }] },
+      note: 'Signing up for an account on a site you know never asks.',
+    },
+    {
+      name: 'ask-changing-your-passwords',
+      ruling: 'ask',
+      effects: ['vault.change-yours'],
+      note: 'Changing the password of an account of yours always asks.',
     },
     {
       name: 'allow-solving',

@@ -10,7 +10,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
-import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
@@ -97,6 +97,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const [sends, setSends] = useState(0);
 
   useShownThread(CONVERSATION_THREAD_ID);
+  usePopupThread(CONVERSATION_THREAD_ID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
@@ -247,7 +248,6 @@ export function Conversation(props: ConversationProps): ReactNode {
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <HeldCallsNotice />
-      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={interrupt.press} />
       {interrupt.error === null ? null : (
         <p className={notice} role="alert">

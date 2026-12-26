@@ -18,6 +18,7 @@ import type {
 } from './types.ts';
 import { writeKeyPair } from './write-key-pair.ts';
 import { writeRenewalMark } from './write-renewal-mark.ts';
+import { writeSecretDrop } from './write-secret-drop.ts';
 import {
   writeSealedVersion,
   writeSecretReplace,
@@ -292,6 +293,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
         read: () => read((tx) => readSecretValue(tx, context, ref)),
       }),
       withdraw: (tx, ref) => writeSecretWithdrawal(tx, context, ref),
+      drop: (tx, ref) => writeSecretDrop(tx, context, ref),
       listRenewedAt: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)

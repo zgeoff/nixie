@@ -17,6 +17,7 @@ import type {
   ThreadToolUses,
 } from '@heynixie/agent';
 import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
+import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -49,6 +50,7 @@ import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
 import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
@@ -101,6 +103,9 @@ export interface NixieAssistantNeeds {
   >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
+  // The way to the coding service that you connect.
+  readonly codingService: CodingOptions['service'];
+
   // Hears what each model request used as it ends.
   readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
 
@@ -134,7 +139,7 @@ export interface NixieAssistantNeeds {
 interface StartedHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
   readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
-  readonly shortIDs: Pick<ShortIDs, 'readShortID'>;
+  readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
 }
 
 // The conversation, the tasks and what both work with, and the services that run every thread on a
@@ -321,6 +326,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readSkill: skilling.readFolder,
   });
 
+  const sessions = buildNixieCoding(parts, {
+    service: needs.codingService,
+    wakeLimit: (wired) => tasked.readWakeLimit(wired),
+    readRecord: threading.readRecord,
+  });
+
   const execute = createExecuteSurface({
     process: parts.scripts?.process ?? null,
     words,
@@ -387,6 +398,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     isOwner,
     models: needs.modelChoice,
+    otherWork: [sessions.otherWork],
     ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
       offer: (wired, task, grant, cause) =>
@@ -467,6 +479,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
+    resolveShortID: hostReads.resolveShortID,
 
     // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
@@ -501,6 +514,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       telling.feature,
       reminding.feature,
       coding.feature,
+      sessions.feature,
       execute.feature,
       tasked.feature,
       workingLine.feature,

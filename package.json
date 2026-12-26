@@ -19,7 +19,10 @@
       "verify"
     ],
     "catalog": {
+      "@atcx/client": "10.0.0-rc.4",
+      "@atcx/contract": "10.0.0-rc.4",
       "@babel/core": "8.1.5",
+      "@cfworker/json-schema": "4.1.8",
       "@earendil-works/pi-ai": "1.11.0",
       "@huggingface/tokenizers": "0.2.0",
       "@impz/client": "9.0.0-rc.4",

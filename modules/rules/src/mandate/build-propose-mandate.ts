@@ -164,8 +164,7 @@ export function buildProposeMandate(
           rule: written.shortID,
           ...toRuleWords(body, {
             zone: wordsZone,
-            writerID: tx.action.actor.id,
-            you: deps.you,
+            noteBy: tx.action.actor.id === deps.you ? 'you' : 'nixie',
           }),
         });
       }

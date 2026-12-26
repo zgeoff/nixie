@@ -176,6 +176,7 @@ export interface ThreadsTables {
     until_ms: number | null;
     window_ms: number;
     last_wake_at_ms: number | null;
+    last_wake_set_at_ms: number | null;
 
     // Since when nothing offers its trigger, or null while something does.
     gone_since_ms: number | null;

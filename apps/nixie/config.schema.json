@@ -191,6 +191,14 @@
       "description": "The file that holds the captcha solver's key.",
       "type": ["string", "null"]
     },
+    "vault_pending_notice_after": {
+      "description": "How long a sign-up stays unfinished before nixie tells you, such as 48h. 7d by default.",
+      "type": ["string", "null"]
+    },
+    "vault_dumps_kept": {
+      "description": "How many pages nixie keeps of the sign-ins and other fills that failed. 50 by default.",
+      "type": ["integer", "null"]
+    },
     "render_image": {
       "description": "The image that draws previews of your screens. The release sets it.",
       "type": ["string", "null"]
@@ -404,6 +412,24 @@
       "description": "How many minutes one passkey tap counts for. 10 by default.",
       "type": ["integer", "null"]
     },
+    "coding_tool_wait_ms": {
+      "description": "How many milliseconds a steer or a message to a coding session waits for its outcome. 5000 by default.",
+      "type": ["integer", "null"]
+    },
+    "coding_wake_started": {
+      "description": "What wakes the assistant from a coding session that it started: waiting, idle, blocked, decision, ended or gone. All of them by default, and none on its own turns them off.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "coding_wake_joined": {
+      "description": "What wakes the assistant from a coding session that it joined, in the same words. waiting, ended and gone by default.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
     "notebook_max_notes": {
       "description": "How many notes the notebook holds. 250 by default.",
       "type": ["integer", "null"]
@@ -423,6 +449,18 @@
     "reminders_min_gap_minutes": {
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
       "type": ["integer", "null"]
+    },
+    "mcp_listing_timeout_seconds": {
+      "description": "How many seconds a tool server may take to list its tools. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_result_text_chars": {
+      "description": "The most characters nixie keeps of the text a server's tool answers. 100000 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_tool_overrides": {
+      "description": "What you correct of the tools of your servers, by the name of each, such as garden.water.",
+      "type": ["object", "null"]
     },
     "notice_presence_seconds": {
       "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",

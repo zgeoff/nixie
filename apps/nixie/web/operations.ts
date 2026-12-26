@@ -278,10 +278,13 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Gives the call that is going on, the settings of calls and the voices.
+    // Gives the call that is going on, the settings of calls and the voices, and how one call stands.
     // effects: calls.read
     readonly 'calls.read': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        // field: id of calls.call
+        readonly callID?: string;
+      };
       readonly output: {
         readonly isConnected: boolean;
         readonly service: string;
@@ -306,6 +309,12 @@ declare module '@heynixie/contract' {
           readonly isHere: boolean;
           readonly startedAtMs: number | null;
           readonly ringEndsAtMs: number | null;
+        } | null;
+        readonly asked: {
+          readonly state: 'ringing' | 'connecting' | 'live' | 'ended';
+          readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped' | null;
+          readonly isHere: boolean;
+          readonly wasLive: boolean;
         } | null;
       };
       readonly refusal: never;
@@ -449,6 +458,443 @@ declare module '@heynixie/contract' {
         readonly kind: 'refused';
         readonly message: string;
       };
+    };
+
+    // Takes a coding session that ended or was let go off the tasks page. Its history stays.
+    // effects: coding.close
+    readonly 'coding.close': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+      };
+      readonly output: {
+        // field: id of coding.session
+        readonly codingID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
+    };
+
+    // Connects the coding service with a pasted key, so nixie can start and follow sessions there. At the address that is connected already, it replaces the key, the machines and the agent, and keeps the sessions.
+    // effects: coding.connect
+    readonly 'coding.connect': {
+      readonly input: {
+        readonly url: string;
+        readonly key: string;
+        readonly principal: string;
+        readonly targets: readonly string[];
+        readonly agent?: string;
+        readonly within?: string;
+      };
+      readonly output: {
+        readonly serviceID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-service';
+        readonly url: string;
+      };
+    };
+
+    // Disconnects the coding service, erases its key and lets go of each session. The sessions keep running in the service.
+    // effects: coding.disconnect
+    readonly 'coding.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly letGo: number;
+      };
+      readonly refusal: {
+        readonly kind: 'no-service';
+      };
+    };
+
+    // Erases all that nixie holds of a coding session that ended or was let go. What the coding service keeps stays there.
+    // effects: coding.forget
+    readonly 'coding.forget': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+      };
+      readonly output: {
+        // field: id of coding.session
+        readonly codingID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
+    };
+
+    // Lists the coding sessions that nixie follows, each with its state and whether nixie started or joined it.
+    // effects: coding.list
+    readonly 'coding.list': {
+      readonly input: {
+        readonly ended?: boolean;
+      };
+      readonly output: {
+        readonly sessions: readonly {
+          // field: id of coding.session
+          readonly codingID: string;
+
+          // field: outside-text
+          readonly name: string;
+          readonly state:
+            | 'starting'
+            | 'running'
+            | 'waiting'
+            | 'idle'
+            | 'ended'
+            | 'gone'
+            | 'failed'
+            | 'lost';
+          readonly how: 'started' | 'joined';
+          readonly lastEventAtMs: number | null;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Asks a coding session a side question, without changing what it works on. Use it to learn how far it got, or why it chose something. The answer comes later, as a message that wakes you, and never in the result.
+    // effects: coding.message
+    readonly 'coding.message': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+        readonly text: string;
+      };
+      readonly output: {
+        // field: id of coding.session
+        readonly codingID: string;
+
+        // field: outside-text
+        readonly messageID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
+    };
+
+    // Reads what nixie keeps of one coding session: its brief and its history.
+    // effects: coding.open
+    readonly 'coding.open': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+        readonly before?: number;
+      };
+      readonly output: {
+        // field: id of coding.session
+        readonly codingID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly brief: string | null;
+        readonly how: 'found' | 'started' | 'joined';
+        readonly state:
+          | 'starting'
+          | 'running'
+          | 'waiting'
+          | 'idle'
+          | 'ended'
+          | 'gone'
+          | 'failed'
+          | 'lost';
+        readonly question: string | null;
+        readonly repo: {
+          readonly url: string;
+          readonly ref: string;
+        } | null;
+        readonly target: string | null;
+        readonly isFollowed: boolean;
+        readonly isClosed: boolean;
+        readonly isPaused: boolean;
+        readonly isStopWanted: boolean;
+
+        // field: time
+        readonly sinceMs: number;
+        readonly lastEventAtMs: number | null;
+        readonly history: readonly {
+          readonly eventID: string;
+          readonly what:
+            | 'running'
+            | 'waiting'
+            | 'idle'
+            | 'ended'
+            | 'gone'
+            | 'progress'
+            | 'blocked'
+            | 'decision'
+            | 'answered'
+            | 'unanswered'
+            | 'lost';
+
+          // field: time
+          readonly atMs: number;
+          readonly text: string | null;
+        }[];
+        readonly next: number | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
+    };
+
+    // Reads a coding session: its state, what it waits for, and the last 2,000 characters of its last reply. Use it when the session wakes you, or before you steer it. A session that has not begun reads as starting, or as unknown when nixie cannot tell whether it started. Pass notes to catch up on what it noted.
+    // effects: coding.read
+    readonly 'coding.read': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+        readonly prompt?: boolean;
+        readonly turns?: number;
+        readonly notes?: {
+          readonly before?: string;
+        };
+      };
+      readonly output:
+        | {
+            readonly kind: 'session';
+            readonly state: 'running' | 'waiting' | 'idle' | 'ended' | 'gone';
+            readonly question: string | null;
+            readonly lastReply: {
+              // field: outside-text
+              readonly text: string;
+              readonly isCut: boolean;
+            } | null;
+            readonly prompt?: {
+              // field: outside-text
+              readonly text: string;
+              readonly isCut: boolean;
+            } | null;
+            readonly turns?: {
+              readonly turns:
+                | readonly {
+                    // field: outside-text
+                    readonly user: string;
+
+                    // field: outside-text
+                    readonly assistant: string;
+                    readonly tools: readonly string[];
+                  }[]
+                | null;
+              readonly isCut: boolean;
+            };
+          }
+        | {
+            readonly kind: 'not-begun';
+            readonly state: 'starting' | 'unknown';
+          }
+        | {
+            readonly kind: 'notes';
+            readonly notes: readonly {
+              // field: time
+              readonly atMs: number;
+              readonly label: 'progress' | 'blocked' | 'decision';
+
+              // field: outside-text
+              readonly text: string;
+              readonly part?: number;
+            }[];
+            readonly next: string | null;
+          };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
+    };
+
+    // Reads which coding service is connected, and whether it takes its key.
+    // effects: coding.read-service
+    readonly 'coding.read-service': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly service: {
+          readonly url: string;
+          readonly within: string | null;
+          readonly targets: readonly string[];
+          readonly agent: string | null;
+          readonly principal: string;
+          readonly keyRefused: string | null;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Stops a coding session that nixie started, or lets go of one that you joined, which then keeps running in its service. state is ended or let-go, or stopping for a session that is still starting and stops once it has begun.
+    // effects: coding.stop
+    readonly 'coding.stop': {
+      readonly input: {
+        // field: id of coding.session
+        readonly codingID: string;
+      };
+      readonly output: {
+        // field: id of coding.session
+        readonly codingID: string;
+        readonly state: 'ended' | 'let-go' | 'stopping';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-service';
+          }
+        | {
+            readonly kind: 'unknown-session';
+          }
+        | {
+            readonly kind: 'not-followed';
+          }
+        | {
+            readonly kind: 'still-starting';
+          }
+        | {
+            readonly kind: 'has-ended';
+          }
+        | {
+            readonly kind: 'already-followed';
+          }
+        | {
+            readonly kind: 'still-followed';
+          }
+        | {
+            readonly kind: 'already-closed';
+          }
+        | {
+            readonly kind: 'unlisted-target';
+            readonly target: string;
+            readonly targets: readonly string[];
+          };
     };
 
     // Hands the computer back to the assistant, from the page that holds it.
@@ -1214,6 +1660,7 @@ declare module '@heynixie/contract' {
         readonly images: readonly {
           // field: id of images.image
           readonly imageID: string;
+          readonly shortID: string;
           readonly fileID: string | null;
           readonly fromImageID: string | null;
           readonly origin: 'drawn' | 'file' | 'photo';
@@ -1252,6 +1699,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of images.image
         readonly imageID: string;
+        readonly shortID: string;
         readonly fromImageID: string | null;
         readonly origin: 'drawn' | 'file' | 'photo';
         readonly size: string;
@@ -3127,6 +3575,113 @@ declare module '@heynixie/contract' {
         readonly tokenFingerprint: string | null;
       } | null;
       readonly refusal: never;
+    };
+
+    // Connects an outside tool server, so you can use its tools. They come once you have signed in to it. With replaces, it changes a connected server, which keeps its tools.
+    // effects: mcp.connect
+    readonly 'mcp.connect': {
+      readonly input: {
+        readonly server: string;
+        readonly url: string;
+        readonly about?: string;
+        readonly within?: string;
+        readonly signIn: {
+          readonly clientID: string;
+          readonly scopes: readonly string[];
+        };
+        readonly replaces?: true;
+      };
+      readonly output: {
+        readonly server: string;
+        readonly state: 'listing' | 'needs-sign-in';
+      };
+      readonly refusal: {
+        readonly kind: 'own-machine' | 'name-taken' | 'not-connected';
+        readonly server: string;
+      };
+    };
+
+    // Disconnects a tool server. Its tools go at once, and nixie ends its sign-in.
+    // effects: mcp.disconnect
+    readonly 'mcp.disconnect': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Asks a connected tool server where to sign in to it, and returns that site.
+    // effects: mcp.find-sign-in
+    readonly 'mcp.find-sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly site: string;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
+    };
+
+    // Lists the outside tool servers that are connected, with each one's tools, whether it needs a sign-in, and what keeps it from working. Use it when a server's tool is missing or fails.
+    // effects: mcp.list-servers
+    readonly 'mcp.list-servers': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly servers: readonly {
+          readonly name: string;
+          readonly about: string | null;
+          readonly url: string;
+          readonly within: string | null;
+          readonly access: 'signed-in' | 'needs-sign-in';
+          readonly signIn: {
+            readonly clientID: string;
+            readonly scopes: readonly string[];
+            readonly isEnded: boolean;
+          };
+          readonly trouble: {
+            readonly reason: string;
+
+            // field: time
+            readonly nextTryAtMs: number;
+          } | null;
+          readonly isUnhealthy: boolean;
+          readonly tools:
+            | readonly {
+                // field: outside-text
+                readonly name: string;
+                readonly isReadOnly: boolean;
+              }[]
+            | null;
+          readonly leftOut: readonly {
+            // field: outside-text
+            readonly name: string;
+            readonly reason: string;
+          }[];
+          readonly gone: readonly string[];
+        }[];
+        readonly returnURL: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Begins a sign-in to a connected tool server, and returns the address of the site's own page.
+    // effects: mcp.sign-in
+    readonly 'mcp.sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+        readonly expiresAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
     };
 
     // Reads the memory a turn brings in: the pinned items, what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.
@@ -7973,6 +8528,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly day: string;
+        readonly dayEndsInMs: number;
         readonly tools: readonly {
           readonly tool: string;
           readonly label: string;
@@ -8920,6 +9476,96 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Keeps a password with the sites that it goes to, or a payment card. Only a page that nixie fills gets the value.
+    // effects: vault.add
+    readonly 'vault.add': {
+      readonly input:
+        | {
+            readonly kind: 'password';
+            readonly label: string;
+            readonly sites: readonly string[];
+            readonly username: string | null;
+            readonly password: string;
+            readonly isAssistantOwned: boolean;
+
+            // field: id of vault.group
+            readonly groupID?: string;
+            readonly number?: unknown;
+            readonly expiry?: unknown;
+            readonly code?: unknown;
+          }
+        | {
+            readonly kind: 'card';
+            readonly label: string;
+            readonly number: string;
+            readonly expiry: string;
+            readonly code: string;
+
+            // field: id of vault.group
+            readonly groupID?: string;
+            readonly password?: unknown;
+          };
+      readonly output: {
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly warning?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Adds a group for entries, so that one rule can cover them all.
+    // effects: vault.add-group
+    readonly 'vault.add-group': {
+      readonly input: {
+        readonly name: string;
+      };
+      readonly output: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
     // Gives a passkey a copy of the key that opens your locks, which your browser encrypted for that passkey.
     // effects: vault.add-lock-copy
     readonly 'vault.add-lock-copy': {
@@ -8934,6 +9580,318 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'stale' | 'no-passkey';
       };
+    };
+
+    // Adds the site of a page to one of the accounts in the vault, so that its password may be typed there too. Use it when a site signs in on a second address, such as login.tide.example beside tide.example. It adds that exact site and no other, and it always asks {{ owner.name }} first.
+    // effects: vault.add-site
+    readonly 'vault.add-site': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: {
+        readonly sites: readonly string[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on, and the vault holds the new password. stayed means that the vault keeps the old one, and message says what to do. The page has to be on one of the sites of the account.
+    // effects: vault.change-password, vault.change-yours, vault.open-locked
+    readonly 'vault.change-password': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly submit: string;
+        readonly passwordRules?: {
+          readonly maxLength?: number;
+          readonly symbols?: boolean;
+        };
+      };
+      readonly output: {
+        readonly status: 'changed' | 'stayed';
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Moves an entry to another group, gives it a new password, or both. A locked entry takes a new password only with your passkey.
+    // effects: vault.edit, vault.end-locked, vault.widen-group
+    readonly 'vault.edit': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+
+        // field: id of vault.group
+        readonly groupID?: string;
+        readonly password?: string;
+      };
+      readonly output: {
+        readonly warning?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Forgets an entry: its password or its card, its label, username and sites, and the pages kept of it. The browser signs out of its sites. Nothing brings the entry back.
+    // effects: vault.forget, vault.end-locked
+    readonly 'vault.forget': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: {
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Shows what a sign-in would look at on a page: each field, the frame it is in, what it would take, and why it takes nothing. It types nothing and reads no password. Use it when vault_sign_in finds no field to fill, to see why. savedPageID names the copy of the page, which you can't open.
+    // effects: vault.inspect
+    readonly 'vault.inspect': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+        readonly kind: 'password' | 'card';
+        readonly savePage?: boolean;
+      };
+      readonly output: {
+        readonly origin: string;
+        readonly fields: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly origin: string;
+          readonly depth: number;
+          readonly skipped: string | null;
+        }[];
+        readonly savedPageID?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. Use it to find the ID that vault_sign_in takes. A locked account needs a tap of the passkey of {{ owner.name }} each time.
+    // effects: vault.list
+    readonly 'vault.list': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID?: string;
+      };
+      readonly output: {
+        readonly accounts: readonly {
+          // field: id of vault.entry
+          readonly entryID: string;
+          readonly label: string;
+          readonly group: {
+            // field: id of vault.group
+            readonly groupID: string;
+            readonly name: string;
+          };
+          readonly sites: readonly string[];
+          readonly username: string | null;
+          readonly isLocked: boolean;
+          readonly isPending: boolean;
+          readonly warning?: string;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Locks an entry, so that nixie can’t open it without your passkey. It is refused until locks are set up.
+    // effects: vault.lock
+    readonly 'vault.lock': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Gives every entry and group of the vault, with no password and no part of a card. takesCards is false while the wallet is off.
+    // effects: vault.read-entries
+    readonly 'vault.read-entries': {
+      readonly input: Readonly<Record<string, unknown>>;
+      readonly output: {
+        readonly entries: readonly {
+          readonly entryID: string;
+          readonly kind: 'card' | 'password';
+          readonly groupID: string;
+          readonly label: string | null;
+          readonly username: string | null;
+          readonly sites: readonly string[];
+          readonly isAssistantOwned: boolean;
+          readonly isPending: boolean;
+          readonly isLocked: boolean;
+          readonly isForgotten: boolean;
+          readonly refs: readonly string[];
+          readonly warning: string | null;
+        }[];
+        readonly groups: readonly {
+          readonly groupID: string;
+          readonly name: string;
+          readonly isDefault: boolean;
+        }[];
+        readonly takesCards: boolean;
+      };
+      readonly refusal: never;
     };
 
     // Gives what nixie keeps of your locks, each part public or encrypted, and how many secrets are locked. lock is null while no locks are set up.
@@ -8957,6 +9915,37 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Removes a group that holds no entry and is not the default.
+    // effects: vault.remove-group
+    readonly 'vault.remove-group': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
     // Replaces the recovery code of your locks: keeps the copy that your browser encrypted for the new code, and forgets the one before.
     // effects: vault.replace-recovery-copy
     readonly 'vault.replace-recovery-copy': {
@@ -8970,6 +9959,37 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'stale';
+      };
+    };
+
+    // Chooses the group of an entry that names none, such as one that a sign-up makes.
+    // effects: vault.set-default-group
+    readonly 'vault.set-default-group': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
       };
     };
 
@@ -8988,6 +10008,151 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
+      };
+    };
+
+    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the site did not take the password, and message says what to do. The page has to be on one of the sites of the account.
+    // effects: vault.sign-in, vault.open-locked
+    readonly 'vault.sign-in': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly submit: string;
+      };
+      readonly output: {
+        readonly status: 'signed-in' | 'next-step' | 'stayed';
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Signs you up for an account of your own on a page that shows a site's sign-up form. nixie makes the password, keeps it in the vault, types it with the username and submits the form in one step, so you never see it. Fill any other field, such as a name, first, and read the page again after that. signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code. stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.
+    // effects: vault.sign-up
+    readonly 'vault.sign-up': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+        readonly submit: string;
+        readonly label: string;
+        readonly username: string;
+        readonly passwordRules?: {
+          readonly maxLength?: number;
+          readonly symbols?: boolean;
+        };
+
+        // field: id of vault.group
+        readonly groupID?: string;
+      };
+      readonly output: {
+        readonly status: 'signed-in' | 'next-step' | 'stayed';
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly isPending: boolean;
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Unlocks an entry with your passkey, so that nixie can open it again without one.
+    // effects: vault.unlock
+    readonly 'vault.unlock': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
       };
     };
 
