@@ -1,5 +1,6 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { isStoreFailure } from '@heynixie/storage';
+import { match } from 'ts-pattern';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
 import type { SealedRecord } from '../log/read-envelope.ts';
@@ -10,6 +11,7 @@ import { openReplayPayload } from './open-replay-payload.ts';
 import { readReplayPage } from './read-replay-page.ts';
 import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
+import type { ReplayLog } from './types.ts';
 
 export interface Rebuilt {
   readonly throughSeq: number;
@@ -25,14 +27,17 @@ export async function rebuildProjection(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  mode: 'whole' | 'skipping' | 'empty',
+  mode: ReplayLog | 'skipping',
 ): Promise<Rebuilt> {
   stopTransactionMemory(tx);
 
-  const rebuilt =
-    mode === 'whole' || mode === 'empty'
-      ? { throughSeq: await replayWhole(tx, keyRing, projection, mode), skipped: null }
-      : await replaySkipping(tx, keyRing, projection);
+  const rebuilt = await match(mode)
+    .with({ kind: 'whole' }, async (log) => ({
+      throughSeq: await replayWhole(tx, keyRing, projection, log),
+      skipped: null,
+    }))
+    .with('skipping', () => replaySkipping(tx, keyRing, projection))
+    .exhaustive();
 
   await EVENTS_OWNER.toTables(tx)
     .insertInto('events_projections')
@@ -59,11 +64,23 @@ async function replayWhole(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  mode: 'whole' | 'empty',
+  log: ReplayLog,
 ): Promise<number> {
   await projection.reset(tx);
 
-  if (mode === 'empty') {
+  if (projection.kinds.length === 0) {
+    return 0;
+  }
+
+  // Probe after reset inside the projection's savepoint, so a read failure still names the projection.
+  log.isEmpty ??=
+    (await EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('seq')
+      .limit(1)
+      .executeTakeFirst()) === undefined;
+
+  if (log.isEmpty) {
     return 0;
   }
 

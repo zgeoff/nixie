@@ -2709,3 +2709,38 @@ test('it checks an empty log once and still resets each new projection', async (
 
   expect({ reads: reads.length, resets }).toStrictEqual({ reads: 1, resets: ['first', 'second'] });
 });
+
+test('it names the projection that cannot read the log on a first sync', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [ctx.notes]),
+    buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(1)]),
+  ]);
+
+  await ctx.write((tx) => EVENTS_OWNER.toTables(tx).schema.dropTable('events_log').execute());
+
+  const sync = await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: null,
+    detail: expect.stringContaining('events_log'),
+  });
+});
+
+test('it recognizes the name SQLite stored for an unpaired surrogate on the next sync', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'labels\uD800' }]),
+  ]);
+
+  await ctx.write((tx) => log.syncProjections(tx));
+
+  const sync = await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({ kind: 'synced', rebuilt: [] });
+});

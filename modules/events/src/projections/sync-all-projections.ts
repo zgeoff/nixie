@@ -6,6 +6,7 @@ import type { BoundProjection, KeyRing, MarkedProjection, ProjectionSync } from 
 import { parseRecordedVersion } from './parse-recorded-version.ts';
 import { rebuildProjection } from './rebuild-projection.ts';
 import { ReplayError } from './replay-error.ts';
+import type { ReplayLog } from './types.ts';
 
 // Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
 // each in its own savepoint, and records the version and the kinds it rebuilt. Only a new version
@@ -37,24 +38,26 @@ export async function syncAllProjections(
 
   const ledger = new Map(rows.map((row) => [JSON.stringify([row.owner, row.name]), row]));
 
-  const isEmpty =
-    rows.length === 0 &&
-    (await EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_log')
-      .select('seq')
-      .limit(1)
-      .executeTakeFirst()) === undefined;
+  const whole: ReplayLog = {
+    kind: 'whole',
+    isEmpty:
+      rows.length === 0 &&
+      projections.filter((projection) => projection.kinds.length > 0).length > 1
+        ? null
+        : false,
+  };
 
   for (const projection of projections) {
-    const recorded = ledger.get(JSON.stringify([projection.owner, projection.name]));
+    // SQLite binds text as UTF-8, replacing an unpaired surrogate.
+    const key = JSON.stringify([projection.owner.toWellFormed(), projection.name.toWellFormed()]);
+    const recorded = ledger.get(key);
 
     const isSameVersion =
       recorded !== undefined && parseRecordedVersion(recorded.version) === projection.version;
 
     if (!isSameVersion || recorded.stale === 1) {
       try {
-        const replay = isSameVersion && !projection.mustForget ? 'skipping' : 'whole';
-        const mode = isEmpty ? 'empty' : replay;
+        const mode = isSameVersion && !projection.mustForget ? 'skipping' : whole;
 
         const replayed = await tx.withSavepoint((inner) =>
           rebuildProjection(inner, keyRing, projection, mode),
@@ -67,6 +70,13 @@ export async function syncAllProjections(
         });
 
         const skipped = replayed.skipped;
+
+        ledger.set(key, {
+          owner: projection.owner,
+          name: projection.name,
+          version: String(projection.version),
+          stale: skipped === null ? 0 : 1,
+        });
 
         if (skipped !== null) {
           tx.queueCommitHook(() => {
