@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { destroyTestSandboxes } from './setup-test-runtime.ts';
+import { destroyTestSandboxes } from './destroy-test-sandboxes.ts';
 
 test('it removes every sandbox the runtime made', async () => {
   const removed: string[] = [];
@@ -38,4 +38,21 @@ test('it waits for the last removal and reports both failures even if the first 
   pending.reject(last);
 
   await expect(removing).rejects.toMatchObject({ errors: [first, last] });
+});
+
+test('it distinguishes a rejection without a reason from a successful removal', async () => {
+  const attempted: string[] = [];
+  const pending = Promise.withResolvers<void>();
+
+  const removing = destroyTestSandboxes(new Set(['a', 'b']), (id) => {
+    attempted.push(id);
+
+    return id === 'a' ? pending.promise : Promise.resolve();
+  });
+
+  pending.reject();
+
+  await expect(removing).rejects.toBeUndefined();
+
+  expect(attempted).toStrictEqual(['a', 'b']);
 });

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,14 +19,9 @@ import { writeJourneyStore } from './write-journey-store.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-code-journey-'));
 
-  const running: ServedJourney[] = [];
+  const stack = createTestStack();
 
-  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
-  onTestFinished(async () => {
-    await Promise.all(running.map((served) => served.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   // as root with writable work folders, as the code image's VM runs it
   const code = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie'] });
@@ -49,7 +44,7 @@ async function setupTest() {
 
   return {
     writeModel: (turns: readonly JourneyTurn[]) =>
-      writeJourneyModel(folder, turns, createTestStack(), { code: code.runtime }),
+      writeJourneyModel(folder, turns, stack, { code: code.runtime }),
     readTexts: readModelRequestTexts,
 
     codeSandboxIDs: code.made,
@@ -99,7 +94,9 @@ async function setupTest() {
     start: async (port: number, model: JourneyModel) => {
       const served = await startServedJourney(store, port, { clock, model });
 
-      running.push(served);
+      stack.defer(async () => {
+        await served.stop();
+      });
 
       return served;
     },

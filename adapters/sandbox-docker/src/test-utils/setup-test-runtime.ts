@@ -3,6 +3,7 @@ import type { SandboxRuntime } from '@heynixie/sandbox';
 import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerRuntime } from '../docker/start-docker-runtime.ts';
 import type { ServeAnswer } from '../docker/start-docker-runtime.ts';
+import { destroyTestSandboxes } from './destroy-test-sandboxes.ts';
 import { readRelayScript } from './read-relay-script.ts';
 
 export interface TestRuntime {
@@ -40,32 +41,4 @@ export async function setupTestRuntime(
       },
     },
   };
-}
-
-// Wait for every removal before the next test starts, even when Docker refuses one.
-export async function destroyTestSandboxes(
-  made: ReadonlySet<string>,
-  destroy: SandboxRuntime['destroy'],
-): Promise<void> {
-  const results = await Promise.allSettled(
-    [...made].map(async (id) => {
-      await destroy(id);
-    }),
-  );
-
-  const failures: unknown[] = [];
-
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      failures.push(result.reason);
-    }
-  }
-
-  if (failures.length === 1) {
-    throw failures[0];
-  }
-
-  if (failures.length > 1) {
-    throw new AggregateError(failures, 'Docker failed to remove test sandboxes');
-  }
 }
