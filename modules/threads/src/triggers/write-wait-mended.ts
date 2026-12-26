@@ -1,6 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
-import type { ThreadsScope, WaitBreak } from '../types.ts';
+import type { ThreadsScope } from '../types.ts';
 import { pickLastingBreak } from './pick-lasting-break.ts';
 import type { WaitRow } from './types.ts';
 
@@ -9,7 +9,7 @@ import type { WaitRow } from './types.ts';
 export async function writeWaitMended(
   tx: WriteTx<ThreadsScope>,
   row: Pick<WaitRow, 'wait_id' | 'broken' | 'gone_since_ms'>,
-): Promise<WaitBreak | null> {
+): Promise<WaitRow['broken']> {
   const subject = { type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const;
 
   // The source is back, which also clears a mark its going left.

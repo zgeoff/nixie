@@ -3,7 +3,11 @@ import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
+import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
+import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
@@ -341,6 +345,100 @@ test('it posts what you write to the task, and says when the task reads it later
       input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss first.' }),
     }),
   );
+});
+
+test('it finds the task that stopped this one beyond the first activity page', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  const stop = buildMockActionRecord({
+    operation: 'tasks.stop',
+    cause: [{ type: 'tasks.task', id: 'task-9' }],
+    reads: [{ type: 'tasks.task', id: 'task-1' }],
+  });
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    const first = isRecord(input) && input['beforeSeq'] === undefined;
+
+    return {
+      records: first ? [buildMockActionRecord()] : [stop],
+      nextAfterSeq: 0,
+      nextBeforeSeq: first ? 12 : null,
+      hasMore: first,
+      isStoppedEarly: false,
+    };
+  });
+
+  const rendered = ctx.render();
+
+  const line = await rendered.findByText('Stopped by');
+
+  expect(within(line).getByRole('link')).toHaveTextContent('Moss watch');
+});
+
+test('it stops looking for a missing stop on the last activity page with a cursor', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records: [buildMockActionRecord()],
+    nextAfterSeq: 12,
+    nextBeforeSeq: isRecord(input) && input['beforeSeq'] === undefined ? 12 : null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('This task has ended, so it takes no more messages.');
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.activity')).toHaveLength(1);
+});
+
+test('it says when undoing the schedule stopped the task', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        operation: 'tasks.undo',
+        reads: [{ type: 'tasks.task', id: 'task-1' }],
+      }),
+    ],
+    nextAfterSeq: 5,
+    nextBeforeSeq: 5,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText('You undid the schedule.')).resolves.toBeInTheDocument();
+});
+
+test('it names the assistant that stopped the task', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValue('kernel.actors', [
+    { id: 'assistant-1', role: 'assistant', label: 'the assistant' },
+  ]);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      {
+        ...buildMockAction({ id: 'stop-1', result: 'done', sentence: 'Stop a task' }),
+        operation: 'tasks.stop',
+        actorID: 'assistant-1',
+        reads: [{ type: 'tasks.task', id: 'task-1' }],
+      },
+    ],
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText('Stopped by the assistant')).resolves.toBeInTheDocument();
 });
 
 test('it offers only a forget of a task that ended, and says that it takes no more messages', async () => {
@@ -776,4 +874,60 @@ test.each([
   });
 
   await expect(rendered.findByText('Used 1 tool')).resolves.toBeInTheDocument();
+});
+
+test('it opens only the approval from the task thread on screen', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-1',
+      cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Mist the ferns', fields: [] },
+        version: 'version-1',
+      },
+    }),
+    buildMockQuestion({
+      id: 'question-2',
+      cause: [{ type: 'threads.thread', id: 'tasks/task-2' }],
+    }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <PopupThreadsProvider>
+          <QuestionPopup />
+          <TaskPage taskID="task-1" threadID={null} />
+        </PopupThreadsProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { modules: [tasksModule], nixie: ctx.stub.nixie },
+  );
+
+  const popup = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  const cards = within(popup).getAllByRole('region', { hidden: true });
+
+  expect(cards.map((card) => card.textContent)).toStrictEqual([
+    expect.stringMatching(/^Mist the ferns/u),
+  ]);
+});
+
+test('it adds a line with Shift+Enter and sends with Enter', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the task' });
+
+  await ctx.user.type(box, 'Mist the moss.{Shift>}{Enter}{/Shift}Then wait.{Enter}');
+
+  expect(ctx.stub.calls).toContainEqual(
+    expect.objectContaining({
+      operation: 'tasks.post',
+      input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss.\nThen wait.' }),
+    }),
+  );
 });

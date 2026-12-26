@@ -1811,14 +1811,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool tasks_list",
-          "digest": "9589036a8e2f",
+          "digest": "515dd01a7a79",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool tasks_message",
-          "digest": "f3f0a712ff44",
+          "digest": "40baec8a9fa0",
           "steps": [6]
         },
         {
@@ -1946,28 +1946,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "8d5b55857608",
+          "digest": "a7e637108090",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_list",
-          "digest": "f8c4d8471505",
+          "digest": "59c0e048876e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_stop",
-          "digest": "4c48654fa7e3",
+          "digest": "7a102f5220bf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "2d5eb333f49f",
+          "digest": "1b4013f03a2d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -2287,7 +2287,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "ed686af94f21",
+          "digest": "be41ceca4e28",
           "steps": [6]
         },
         {
@@ -2338,7 +2338,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the system prompt",
-          "digest": "7eb051288cc4",
+          "digest": "bbb0398a25e9",
           "steps": [6]
         }
       ]
@@ -2403,7 +2403,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "ed686af94f21",
+          "digest": "be41ceca4e28",
           "steps": [10]
         },
         {
@@ -2522,7 +2522,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "c6b23035de72",
+          "digest": "c12eb780a4c3",
           "steps": [9]
         },
         {
