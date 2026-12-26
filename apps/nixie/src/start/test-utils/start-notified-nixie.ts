@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { Network } from '@heynixie/network';
@@ -15,7 +14,7 @@ import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
-import { startTestNixie } from './start-test-nixie.ts';
+import { startDesktopNixie } from './start-desktop-nixie.ts';
 
 const PUSH_ORIGIN = 'https://push.example.test';
 
@@ -61,9 +60,7 @@ export async function startNotifiedNixie() {
     connect: () => Promise.reject(new Error('the test opens no socket')),
   };
 
-  const desktop = await createFakeDesktop();
-
-  const started = await startTestNixie({
+  const started = await startDesktopNixie(stack, {
     config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
     network,
     deps: {
@@ -72,17 +69,10 @@ export async function startNotifiedNixie() {
       log: throwHookFailure,
       origin: 'https://nixie.example',
       readLastShownAtMs: () => page.shownAtMs,
-      computer: { runtime: desktop.runtime, image: 'computer:1' },
     },
   });
 
-  invariant(started.kind === 'started', `the start was refused: ${JSON.stringify(started)}`);
-
   const nixie = started.nixie;
-
-  stack.defer(async () => {
-    await nixie.stop({ graceMs: 0 });
-  });
 
   const conversation = nixie.host.capability(
     nixie.actors.assistant,
@@ -158,7 +148,7 @@ export async function startNotifiedNixie() {
 
     // Signs up at a site whose form stays where it is, so the entry stays unfinished.
     leaveSignUp: async () => {
-      createAccountSite(desktop);
+      createAccountSite(started.desktop);
 
       const opened = await conversation.act('computer.browser-open', {
         url: 'https://library.example/join-full',
@@ -181,7 +171,7 @@ export async function startNotifiedNixie() {
 
     // Has the conversation open a page, and ask you to take the desktop over.
     askToTakeOver: async () => {
-      desktop.web.set('https://tide.example/', {});
+      started.desktop.web.set('https://tide.example/', {});
 
       const opened = await conversation.act('computer.browser-open', {
         url: 'https://tide.example/',

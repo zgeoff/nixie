@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SubjectID } from '@heynixie/kernel';
 import { ruleBodySchema } from '@heynixie/rules';
@@ -13,7 +12,7 @@ import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
-import { startTestNixie } from './start-test-nixie.ts';
+import { startDesktopNixie } from './start-desktop-nixie.ts';
 
 const detail = z.object({ always: ruleBodySchema, alwaysWords: z.string() });
 const OFFERED = z.object({ reason: z.object({ detail }) });
@@ -33,28 +32,19 @@ export async function startAccountNixie() {
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   const store = await writeInstalledStore(folder);
-  const desktop = await createFakeDesktop();
 
-  const started = await startTestNixie({
+  const started = await startDesktopNixie(stack, {
     config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
     deps: {
       clock: buildJourneyClock(Date.now()),
       ids: systemIDs,
       log: throwHookFailure,
-      computer: { runtime: desktop.runtime, image: 'computer:1' },
     },
   });
 
-  invariant(started.kind === 'started', () => `the start was refused: ${JSON.stringify(started)}`);
-
   const nixie = started.nixie;
-
-  stack.defer(async () => {
-    await nixie.stop({ graceMs: 0 });
-  });
-
   const you = nixie.you;
-  const site = createAccountSite(desktop);
+  const site = createAccountSite(started.desktop);
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
