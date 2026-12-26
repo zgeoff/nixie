@@ -31,6 +31,9 @@ export async function runImport(
     ...options,
     sourceDir: sourceIsDirectory ? realpathSync(options.sourceDir) : options.sourceDir,
     targetPath: readRealTargetPath(options.targetPath),
+    filesDir: probeDirectory(options.filesDir)
+      ? realpathSync(options.filesDir)
+      : readRealTargetPath(options.filesDir),
   };
 
   // v1 holds its lock for as long as it runs, so a held lock explains every later symptom, such as

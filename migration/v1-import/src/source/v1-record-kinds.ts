@@ -1,5 +1,5 @@
-// Every record kind v1 registers at schema version 132, and the sequence holder that v1's own
-// worker purge migration writes. A well-formed kind outside this list imports as unrecognised history.
+// Every record kind v1 registers at schema version 133, and the sequence holder that v1's own purge
+// migrations write. A well-formed kind outside this list imports as unrecognised history.
 export const v1RecordKinds: ReadonlySet<string> = new Set([
   'account.fill_failed',
   'action.attempt_started',
@@ -51,7 +51,6 @@ export const v1RecordKinds: ReadonlySet<string> = new Set([
   'connection.turned_off',
   'connection.turned_on',
   'conversation.clock',
-  'conversation.surroundings',
   'credential.refresh_discarded',
   'credential.refresh_failed',
   'credential.refresh_lost',

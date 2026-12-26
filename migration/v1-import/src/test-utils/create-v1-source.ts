@@ -53,6 +53,9 @@ export interface V1SourceFiles {
   readonly sourceDir: string;
   readonly keyFile: string;
   readonly fingerprintFile: string;
+
+  // a folder beside the source, not there yet, for the files that an import brings
+  readonly filesDir: string;
 }
 
 const keptKeyID = '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10';
@@ -171,5 +174,5 @@ export async function createV1Source(
   writeFileSync(keyFile, options.deploymentKeyText, { mode: 0o600 });
   writeFileSync(fingerprintFile, `${nixieDigest}  nixie.db\n${keysDigest}  keys.db\n`);
 
-  return { sourceDir, keyFile, fingerprintFile };
+  return { sourceDir, keyFile, fingerprintFile, filesDir: join(folder, 'files') };
 }

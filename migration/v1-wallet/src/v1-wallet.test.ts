@@ -6,7 +6,7 @@ import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
-import { createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import { readStagedWallet } from './read-staged-wallet.ts';
 import { buildV1WalletContents } from './test-utils/build-v1-wallet-contents.ts';
 import type { V1PurchaseFixture } from './test-utils/build-v1-wallet-contents.ts';
@@ -29,6 +29,7 @@ async function setupTest() {
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
   const target: StagedStore = {
+    files: createNoFiles(),
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,

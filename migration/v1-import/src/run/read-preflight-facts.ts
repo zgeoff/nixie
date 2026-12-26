@@ -43,6 +43,8 @@ export function readPreflightFacts(options: ImportOptions): PreflightFacts {
     targetParentIsDirectory,
     targetParentRealPath: targetParentIsDirectory ? realpathSync(targetParent) : null,
     targetKeyFileIsFile: probeFile(options.targetKeyFile),
+    filesDir: options.filesDir,
+    filesDirState: readFilesDirState(options.filesDir),
   };
 }
 
@@ -52,4 +54,17 @@ export function probeDirectory(path: string): boolean {
 
 function probeFile(path: string): boolean {
   return existsSync(path) && statSync(path).isFile();
+}
+
+function readFilesDirState(filesDir: string): PreflightFacts['filesDirState'] {
+  if (probeDirectory(filesDir)) {
+    return readdirSync(filesDir).length === 0 ? 'usable' : 'holds-files';
+  }
+
+  // lstat sees a dangling link, which a write would fail on.
+  if (lstatSync(filesDir, { throwIfNoEntry: false }) !== undefined) {
+    return 'no-folder';
+  }
+
+  return probeDirectory(dirname(filesDir)) ? 'usable' : 'no-parent';
 }

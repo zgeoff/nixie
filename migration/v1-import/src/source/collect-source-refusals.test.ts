@@ -19,8 +19,8 @@ test('it accepts the record v1 writes at each start', () => {
   expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toStrictEqual([]);
 });
 
-test('it refuses only the schema when the version is not the supported one', () => {
-  const summary = buildSourceSummary({ schemaVersion: 131, openErasureIDs: ['e-1'] });
+test.each([132, 134])('it refuses v1 schema version %d, and names no other reason', (version) => {
+  const summary = buildSourceSummary({ schemaVersion: version, openErasureIDs: ['e-1'] });
 
   expect(collectSourceRefusals(summary, new Map(), [], buildTableClaims())).toMatchObject([
     { code: 'schema-unsupported' },

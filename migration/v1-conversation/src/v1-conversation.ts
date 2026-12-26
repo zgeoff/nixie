@@ -4,7 +4,7 @@ import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
-import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
+import type { ReadTransaction } from '@heynixie/storage';
 import {
   MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
@@ -67,6 +67,8 @@ async function runConversationImport(target: StagedStore) {
   const fileCount = plan.messages.reduce((total, message) => total + countFiles(message), 0);
 
   // v1 gave its messages and their files no short ID, so each gets a random one in the kernel's form.
+  const files = await writeFiles(target, plan, fileCount);
+
   const result = await target.write(async (tx, log) => {
     const newShortID = await mintImportShortIDs(tx, log, {
       prefix: MESSAGE_SHORT_ID_PREFIX,
@@ -76,7 +78,7 @@ async function runConversationImport(target: StagedStore) {
 
     const records = buildConversationEvents(plan, {
       systemID: target.actors.systemID,
-      files: await writeFiles(tx, log, plan, fileCount),
+      files,
       newID: () => crypto.randomUUID(),
       newShortID,
     });
@@ -204,8 +206,7 @@ function countFiles(message: PlannedMessage): number {
 
 // The files of each message that brought any, by message ID.
 async function writeFiles(
-  tx: WriteTransaction,
-  log: EventLog,
+  target: StagedStore,
   plan: ConversationPlan,
   count: number,
 ): Promise<ReadonlyMap<string, MessageFiles>> {
@@ -217,14 +218,16 @@ async function writeFiles(
     return files;
   }
 
-  const newShortID = await mintImportShortIDs(tx, log, {
-    prefix: FILE_SHORT_ID_PREFIX,
-    count,
-    ids: { bytes: (length) => crypto.getRandomValues(new Uint8Array(length)) },
-  });
+  const newShortID = await target.read((tx, log) =>
+    mintImportShortIDs(tx, log, {
+      prefix: FILE_SHORT_ID_PREFIX,
+      count,
+      ids: { bytes: (length) => crypto.getRandomValues(new Uint8Array(length)) },
+    }),
+  );
 
   for (const message of plan.messages.filter((planned) => countFiles(planned) > 0)) {
-    const written = await writeMessageFiles(tx, log, message, {
+    const written = await writeMessageFiles(target, message, {
       threadID,
       newID: () => crypto.randomUUID(),
       newShortID,
@@ -242,20 +245,18 @@ function countGone(messages: readonly PlannedMessage[], keyGone: KeyGone): numbe
   ).length;
 }
 
-function readMismatches(target: StagedStore) {
-  return target.read(async (tx, log) => {
-    const events = await readHistoryEvents(tx, log);
+async function readMismatches(target: StagedStore) {
+  const events = await target.read((tx, log) => readHistoryEvents(tx, log));
 
-    const plan = collectConversationPlan(events);
+  const plan = collectConversationPlan(events);
 
-    if (plan.damaged.length > 0) {
-      return plan.damaged.map((detail) => ({ what: 'conversation history', detail }));
-    }
+  if (plan.damaged.length > 0) {
+    return plan.damaged.map((detail) => ({ what: 'conversation history', detail }));
+  }
 
-    const staged = await readStaged(tx, log, plan);
+  const staged = await readStaged(target, plan);
 
-    return collectConversationMismatches(plan, staged);
-  });
+  return collectConversationMismatches(plan, staged);
 }
 
 interface OpenedMessage extends Omit<StagedMessage, 'isTaken' | 'files'> {
@@ -265,67 +266,70 @@ interface OpenedMessage extends Omit<StagedMessage, 'isTaken' | 'files'> {
 // The conversation's imported events, read back through the log as any reader sees them, with the
 // files of each planned message.
 async function readStaged(
-  tx: ReadTransaction,
-  log: EventLog,
+  target: StagedStore,
   plan: ConversationPlan,
 ): Promise<StagedConversation> {
-  const opened = new Map<string, OpenedMessage>();
-  const links = new Map<string, FileLinks>();
-  const taken = new Set<string>();
+  const staged = await target.read(async (tx, log) => {
+    const opened = new Map<string, OpenedMessage>();
+    const links = new Map<string, FileLinks>();
+    const taken = new Set<string>();
 
-  const unreadable: string[] = [];
-  let sessionCopies: string[] | null = null;
+    const unreadable: string[] = [];
+    let sessionCopies: string[] | null = null;
 
-  for await (const envelope of readAllEvents(tx, log)) {
-    try {
-      if (envelope.kind === THREAD_KINDS.opened) {
-        // Each task that v1 kept open has a thread of its own beside the conversation's.
-        if (
-          envelope.subject.type === THREAD_SUBJECT_TYPE &&
-          envelope.subject.id === plan.threadID
-        ) {
-          sessionCopies = collectCopiedFrom(envelope);
+    for await (const envelope of readAllEvents(tx, log)) {
+      try {
+        if (envelope.kind === THREAD_KINDS.opened) {
+          // Each task that v1 kept open has a thread of its own beside the conversation's.
+          if (
+            envelope.subject.type === THREAD_SUBJECT_TYPE &&
+            envelope.subject.id === plan.threadID
+          ) {
+            sessionCopies = collectCopiedFrom(envelope);
+          }
+        } else if (envelope.kind === THREAD_KINDS.taken) {
+          for (const messageID of pickTakenIDs(envelope)) {
+            taken.add(messageID);
+          }
+        } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
+          const message = await readStagedMessage(tx, log, envelope);
+
+          opened.set(envelope.subject.id, message);
+        } else if (envelope.subject.type === FILE_SUBJECT_TYPE) {
+          links.set(envelope.subject.id, {
+            messageIDs: collectTargets(envelope, COPIES_ROLE, MESSAGE_SUBJECT_TYPE),
+            copiedFrom: collectCopiedFrom(envelope),
+          });
         }
-      } else if (envelope.kind === THREAD_KINDS.taken) {
-        for (const messageID of pickTakenIDs(envelope)) {
-          taken.add(messageID);
+      } catch (error) {
+        if (!(error instanceof UnreadableEventError)) {
+          throw error;
         }
-      } else if (envelope.subject.type === MESSAGE_SUBJECT_TYPE) {
-        const message = await readStagedMessage(tx, log, envelope);
 
-        opened.set(envelope.subject.id, message);
-      } else if (envelope.subject.type === FILE_SUBJECT_TYPE) {
-        links.set(envelope.subject.id, {
-          messageIDs: collectTargets(envelope, COPIES_ROLE, MESSAGE_SUBJECT_TYPE),
-          copiedFrom: collectCopiedFrom(envelope),
-        });
+        unreadable.push(`event ${envelope.eventID}: ${error.message}`);
       }
-    } catch (error) {
-      if (!(error instanceof UnreadableEventError)) {
-        throw error;
-      }
-
-      unreadable.push(`event ${envelope.eventID}: ${error.message}`);
     }
-  }
+
+    return { opened, links, taken, unreadable, sessionCopies };
+  });
 
   const messages = new Map<string, StagedMessage>();
 
   for (const planned of plan.messages) {
-    const message = opened.get(planned.messageID);
+    const message = staged.opened.get(planned.messageID);
 
     if (message !== undefined) {
       const { fileIDs, ...facts } = message;
 
       messages.set(planned.messageID, {
         ...facts,
-        isTaken: message.from === 'assistant' || taken.has(planned.messageID),
-        files: await readStagedFiles(tx, log, planned, { fileIDs, links }),
+        isTaken: message.from === 'assistant' || staged.taken.has(planned.messageID),
+        files: await readStagedFiles(target, planned, { fileIDs, links: staged.links }),
       });
     }
   }
 
-  return { messages, sessionCopies, unreadable };
+  return { messages, sessionCopies: staged.sessionCopies, unreadable: staged.unreadable };
 }
 
 function collectCopiedFrom(envelope: EventEnvelope): string[] {

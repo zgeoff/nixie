@@ -17,7 +17,7 @@ export type ImportedJourneyStore =
 const CLI_PATH = join(import.meta.dir, '../../../../migration/v1-cli/src/main.ts');
 
 // Imports the v1 source into a new store in folder by running the import CLI as its own process,
-// with only PATH, the test's folder and the definitions folder v1 ran in its environment, and returns its JSON report. A refused
+// with only PATH, the test's folders and the definitions folder v1 ran in its environment. A refused
 // import is returned, never replaced by a fresh install.
 export async function writeImportedJourneyStore(
   folder: string,
@@ -50,6 +50,7 @@ export async function writeImportedJourneyStore(
         PATH: Bun.env['PATH'] ?? '',
         HOME: folder,
         TMPDIR: folder,
+        NIXIE_FILES_DIR: join(folder, 'files'),
         ...(source.definitionsDir === null ? {} : { NIXIE_DEFINITIONS_DIR: source.definitionsDir }),
       },
       stdout: 'pipe',

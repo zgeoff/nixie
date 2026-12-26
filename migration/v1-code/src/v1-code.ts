@@ -2,7 +2,7 @@ import { RUN_SHORT_ID_PREFIX, buildCodeImportEvents } from '@heynixie/code/impor
 import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
-import { readImportedFile, writeImportedBytes } from '@heynixie/files/import';
+import { readImportedFile } from '@heynixie/files/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import type {
@@ -60,7 +60,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
   }));
 
   // The plan decides which runs the import keeps, so it draws a short ID for each kept run only.
-  const written = await target.write(async (tx, log) => {
+  const drawn = await target.read(async (tx, log) => {
     const inputs = {
       source: data,
       staged: staged.files,
@@ -82,33 +82,22 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
 
     const planned = collectCodePlan({ ...inputs, newRunShortID });
 
-    const already = await countImported(tx, log, planned);
-
-    if (already === planned.counts.files && already > 0) {
-      return { planned, result: { kind: 'imported', imported: 0, skipped: already } } as const;
-    }
-
-    if (already > 0) {
-      throw new Error(
-        `the staged store holds ${String(already)} of ${String(planned.counts.files)} v1 code files; start the import again on a fresh store`,
-      );
-    }
-
-    const events = buildCodeImportEvents(planned.plan, () => crypto.randomUUID());
-
-    const result = await importEvents(tx, log, events.records);
-
-    if (result.kind === 'imported') {
-      for (const content of events.contents) {
-        await writeImportedBytes(tx, content.fileID, content.sealed);
-      }
-    }
-
-    return { planned, result };
+    return { planned, already: await countImported(tx, log, planned) };
   });
 
-  const planned = written.planned;
-  const result = written.result;
+  const planned = drawn.planned;
+  const already = drawn.already;
+
+  if (already > 0 && already !== planned.counts.files) {
+    throw new Error(
+      `the staged store holds ${String(already)} of ${String(planned.counts.files)} v1 code files; start the import again on a fresh store`,
+    );
+  }
+
+  const result =
+    already > 0
+      ? ({ kind: 'imported', imported: 0, skipped: already } as const)
+      : await writePlan(target, planned.plan);
 
   if (result.kind !== 'imported') {
     throw new Error(
@@ -148,6 +137,17 @@ async function countImported(
   return count;
 }
 
+// Writes the bytes of each file, and then the events that name them.
+async function writePlan(target: StagedStore, plan: CodePlan['plan']) {
+  const events = buildCodeImportEvents(plan, () => crypto.randomUUID());
+
+  for (const content of events.contents) {
+    await target.files.write(content.fileID, content.sealed);
+  }
+
+  return target.write((tx, log) => importEvents(tx, log, events.records));
+}
+
 // What a forget of a file doesn't reach, because nothing links the code run to what it read.
 function collectUnseen(runs: number): readonly Unseen[] {
   return runs === 0
@@ -164,77 +164,77 @@ function collectUnseen(runs: number): readonly Unseen[] {
 // Holds the store to what the import plans for each v1 file: a copy left out is absent, and a copy
 // holds the history attachment's bytes, open to the thread v1 kept the file in and to each thread
 // a send the plan keeps showed it in.
-function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
+async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
   const data = readV1CodeSource(source);
 
-  return target.read(async (tx, log) => {
-    const files = await readStagedFiles(tx, log, data.files, target.eventIDOf);
-    const sends = await readStagedSends(tx, log, data.sends, target.eventIDOf);
+  const staged = await target.read(async (tx, log) => ({
+    files: await readStagedFiles(tx, log, data.files, target.eventIDOf),
+    sends: await readStagedSends(tx, log, data.sends, target.eventIDOf),
+  }));
 
-    // The check reads only each file's outcome, so the runs it plans need no inputs and no drawn
-    // short ID.
-    const planned = collectCodePlan({
-      source: data,
-      staged: files,
-      stagedInputs: new Map(),
-      stagedFinishes: new Set(),
-      sendRecords: sends,
-      assistantID: target.actors.assistantID,
-      eventIDOf: target.eventIDOf,
-      newID: () => crypto.randomUUID(),
-      newRunShortID: () => RUN_SHORT_ID_PREFIX,
-    });
+  // The check reads only each file's outcome, so the runs it plans need no inputs and no drawn
+  // short ID.
+  const planned = collectCodePlan({
+    source: data,
+    staged: staged.files,
+    stagedInputs: new Map(),
+    stagedFinishes: new Set(),
+    sendRecords: staged.sends,
+    assistantID: target.actors.assistantID,
+    eventIDOf: target.eventIDOf,
+    newID: () => crypto.randomUUID(),
+    newRunShortID: () => RUN_SHORT_ID_PREFIX,
+  });
 
-    const mismatches: Mismatch[] = [];
+  const mismatches: Mismatch[] = [];
 
-    for (const file of data.files) {
-      const outcome = planned.outcomes.get(file.fileID);
-      const want = files.get(file.fileID);
+  for (const file of data.files) {
+    const outcome = planned.outcomes.get(file.fileID);
+    const want = staged.files.get(file.fileID);
 
-      invariant(outcome !== undefined && want !== undefined, `the plan missed ${file.fileID}`);
+    invariant(outcome !== undefined && want !== undefined, `the plan missed ${file.fileID}`);
 
-      const subject = await log.resolveShortID(tx, file.fileID);
+    const subject = await target.read((tx, log) => log.resolveShortID(tx, file.fileID));
 
-      if (outcome.kind === 'left-out') {
-        if (subject !== null) {
-          mismatches.push({
-            what: `code file ${file.fileID}`,
-            detail: `it was imported, though the import leaves it out: ${outcome.reason}`,
-          });
-        }
-
-        continue;
-      }
-
-      invariant(want.kind === 'present', `the plan copies ${file.fileID} only from its history`);
-
-      const copy =
-        subject?.type === FILE_SUBJECT_TYPE ? await readImportedFile(tx, log, subject.id) : null;
-
-      if (copy === null) {
-        mismatches.push({ what: `code file ${file.fileID}`, detail: 'it was not imported' });
-        continue;
-      }
-
-      if (copy.bytes === null || !Buffer.from(copy.bytes).equals(Buffer.from(want.content))) {
+    if (outcome.kind === 'left-out') {
+      if (subject !== null) {
         mismatches.push({
           what: `code file ${file.fileID}`,
-          detail: 'its copy differs from the history attachment',
+          detail: `it was imported, though the import leaves it out: ${outcome.reason}`,
         });
       }
 
-      const wantThreads = [...new Set([outcome.scope, ...outcome.sendScopes])].toSorted();
-
-      if (copy.threadIDs.join('\n') !== wantThreads.join('\n')) {
-        mismatches.push({
-          what: `code file ${file.fileID}`,
-          detail: `v1 kept or sent it in ${listThreads(wantThreads)}, and the copy opens to ${listThreads(copy.threadIDs)}`,
-        });
-      }
+      continue;
     }
 
-    return mismatches;
-  });
+    invariant(want.kind === 'present', `the plan copies ${file.fileID} only from its history`);
+
+    const copy =
+      subject?.type === FILE_SUBJECT_TYPE ? await readImportedFile(target, subject.id) : null;
+
+    if (copy === null) {
+      mismatches.push({ what: `code file ${file.fileID}`, detail: 'it was not imported' });
+      continue;
+    }
+
+    if (copy.bytes === null || !Buffer.from(copy.bytes).equals(Buffer.from(want.content))) {
+      mismatches.push({
+        what: `code file ${file.fileID}`,
+        detail: 'its copy differs from the history attachment',
+      });
+    }
+
+    const wantThreads = [...new Set([outcome.scope, ...outcome.sendScopes])].toSorted();
+
+    if (copy.threadIDs.join('\n') !== wantThreads.join('\n')) {
+      mismatches.push({
+        what: `code file ${file.fileID}`,
+        detail: `v1 kept or sent it in ${listThreads(wantThreads)}, and the copy opens to ${listThreads(copy.threadIDs)}`,
+      });
+    }
+  }
+
+  return mismatches;
 }
 
 function listThreads(threadIDs: readonly string[]): string {

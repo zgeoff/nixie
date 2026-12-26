@@ -145,6 +145,7 @@ async function setupTest() {
       throw new Error('the conversation importer names no v1 sequence');
     },
     fingerprint: () => '',
+    files: createStoreStorage(store),
     actors: { ownerID: owner.id, assistantID: assistant.id, systemID: actorIDs.system },
   };
 

@@ -1,4 +1,5 @@
 import { isAbsolute, relative, sep } from 'node:path';
+import { match } from 'ts-pattern';
 import type { Refusal } from '../types.ts';
 import { describeTargetRecovery } from './describe-target-recovery.ts';
 
@@ -31,6 +32,12 @@ export interface PreflightFacts {
   // The target's folder with every link resolved, or null when it does not exist.
   readonly targetParentRealPath: string | null;
   readonly targetKeyFileIsFile: boolean;
+
+  // The folder for the files' bytes, with every link resolved.
+  readonly filesDir: string;
+
+  // usable: empty, or not there yet in a folder that is.
+  readonly filesDirState: 'usable' | 'holds-files' | 'no-folder' | 'no-parent';
 }
 
 const databaseFiles = ['nixie.db', 'keys.db'];
@@ -123,7 +130,28 @@ export function pickPreflightRefusal(facts: PreflightFacts): Refusal | null {
     };
   }
 
-  return null;
+  if (isInside(facts.sourceRealPath, facts.filesDir)) {
+    return {
+      code: 'target-in-source',
+      detail: `NIXIE_FILES_DIR names ${facts.filesDir}, which lies inside the v1 source; name a folder outside, so the source stays unchanged`,
+    };
+  }
+
+  return match(facts.filesDirState)
+    .with('usable', () => null)
+    .with('holds-files', () => ({
+      code: 'files-folder' as const,
+      detail: `NIXIE_FILES_DIR names ${facts.filesDir}, which holds files already. If an interrupted import left them, empty the folder; if a nixie uses them, name another folder`,
+    }))
+    .with('no-folder', () => ({
+      code: 'files-folder' as const,
+      detail: `NIXIE_FILES_DIR names ${facts.filesDir}, which is no folder; name an empty folder, or one that doesn't exist yet`,
+    }))
+    .with('no-parent', () => ({
+      code: 'files-folder' as const,
+      detail: `NIXIE_FILES_DIR names ${facts.filesDir}, in a folder that does not exist; create that folder first`,
+    }))
+    .exhaustive();
 }
 
 function isInside(folder: string, path: string): boolean {

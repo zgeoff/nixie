@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
-import { createStoreStorage, files } from '@heynixie/files';
-import { buildFileImport, writeImportedBytes } from '@heynixie/files/import';
-import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { files } from '@heynixie/files';
+import { buildFileImport } from '@heynixie/files/import';
+import { createOutsideStorage, encodeTestPicture } from '@heynixie/files/test-utils';
 import { createImages } from '@heynixie/images';
 import { buildImageImportEvents } from '@heynixie/images/import';
 import type { ImageImport } from '@heynixie/images/import';
@@ -164,11 +164,13 @@ async function setupTest(contents: V1Contents) {
     ]),
   );
 
+  const outside = createOutsideStorage();
+
   const services = [
     secretsService,
     desk,
     files.create({
-      storage: createStoreStorage(store),
+      storage: outside.storage,
       userID: owner.id,
       threadType: 'desk.thread',
       scrubBytes: (bytes) => bytes,
@@ -294,7 +296,8 @@ async function setupTest(contents: V1Contents) {
       );
 
       await importEvents(tx, log, built.records);
-      await writeImportedBytes(tx, codeFile.fileID, built.sealed);
+
+      await outside.storage.write(codeFile.fileID, built.sealed);
     }
   });
 
@@ -303,6 +306,7 @@ async function setupTest(contents: V1Contents) {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
     fingerprint: () => '',
+    files: outside.storage,
     actors: { ownerID: owner.id, assistantID: assistant.id, systemID: 'system/history' },
   };
 
@@ -321,7 +325,7 @@ async function setupTest(contents: V1Contents) {
         await importEvents(tx, log, events.records);
 
         for (const picture of events.contents) {
-          await writeImportedBytes(tx, picture.fileID, picture.sealed);
+          await outside.storage.write(picture.fileID, picture.sealed);
         }
       }),
     readHistory: (sequence: number) =>

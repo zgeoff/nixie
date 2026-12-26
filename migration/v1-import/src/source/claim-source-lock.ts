@@ -1,8 +1,9 @@
 import type { Pointer } from 'bun:ffi';
 import { FFIType, dlopen, read } from 'bun:ffi';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, statSync } from 'node:fs';
 
 export interface SourceLock {
+  readonly probeCurrent: () => boolean;
   readonly release: () => void;
 }
 
@@ -31,6 +32,13 @@ export function claimSourceLock(dataDir: string): SourceLock | null {
 
   // The kernel reuses a closed descriptor's number, so a second close could close a later lock.
   return {
+    // Another import can remove an empty folder between our open and flock.
+    probeCurrent: () => {
+      const locked = fstatSync(fd, { bigint: true });
+      const current = statSync(dataDir, { bigint: true, throwIfNoEntry: false });
+
+      return current?.dev === locked.dev && current.ino === locked.ino;
+    },
     release: () => {
       if (held.open) {
         held.open = false;

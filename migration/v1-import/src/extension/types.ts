@@ -1,4 +1,5 @@
 import type { EventLog, Reference } from '@heynixie/events';
+import type { FileStorage } from '@heynixie/files';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import type { V1Value } from '../source/types.ts';
 
@@ -43,6 +44,11 @@ export interface StagedStore {
   // before it: no outside I/O while the store is held.
   readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
   readonly read: <T>(work: (tx: ReadTransaction, log: EventLog) => Promise<T>) => Promise<T>;
+
+  // The storage that nixie runs with. Write a file's sealed bytes through it before you open the
+  // transaction that names the file, so no event names a file that isn't there. Read them back
+  // outside a transaction too. A refused import takes each file away again.
+  readonly files: FileStorage;
 
   // The imported event that holds a v1 record. v2 `seq` equals the v1 sequence.
   readonly eventIDOf: (sequence: number) => string;
@@ -97,10 +103,6 @@ export interface ImportReport {
     readonly rows: number;
     readonly reason: string;
   }[];
-
-  // The v1 sequences of readable records the importer erased, because v2's forget would have erased
-  // them. The history check expects each of these to read as erased.
-  readonly erasedHistory?: readonly number[];
 
   // Anything here refuses the whole import before row accounts, conversion and verify, and no
   // target is left. Use it for what only the staged history shows, such as a lost key on kept data.

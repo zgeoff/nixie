@@ -9,6 +9,7 @@ import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { timers } from '@heynixie/timers';
 import type { StagedStore } from '@heynixie/v1-import/extension';
+import { createNoFiles } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 
 type TablesOf<Projections> = Projections extends readonly Projection<infer Tables>[]
@@ -73,6 +74,7 @@ export async function createStagedStore() {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: {
       ownerID: ids.uuid(),
       assistantID: ids.uuid(),

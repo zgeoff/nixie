@@ -2,6 +2,7 @@ import type { EventLog, JsonObject, SubjectRef } from '@heynixie/events';
 import { readImportedFile } from '@heynixie/files/import';
 import { MAIL_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '@heynixie/mail';
 import type { ReadTransaction } from '@heynixie/storage';
+import type { StagedStore } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
 import type { MailFile, V1Mail } from './types.ts';
 
@@ -27,30 +28,27 @@ export interface StagedMail {
 const attachment = z.object({ fileID: z.string().nullable() });
 const words = z.object({ attachments: z.array(attachment) });
 
-export async function readStagedMail(
-  tx: ReadTransaction,
-  log: EventLog,
-  mail: V1Mail,
-): Promise<StagedMail> {
-  const thread = mail.startsThread
-    ? await readEvents(tx, log, { type: THREAD_SUBJECT_TYPE, id: mail.threadID })
-    : [];
+export async function readStagedMail(target: StagedStore, mail: V1Mail): Promise<StagedMail> {
+  const events = await target.read(async (tx, log) => ({
+    thread: mail.startsThread
+      ? await readEvents(tx, log, { type: THREAD_SUBJECT_TYPE, id: mail.threadID })
+      : [],
+    own: await readEvents(tx, log, { type: MAIL_SUBJECT_TYPE, id: mail.mailID }),
+  }));
 
-  const own = await readEvents(tx, log, { type: MAIL_SUBJECT_TYPE, id: mail.mailID });
-
-  const read = words.safeParse(own[0]?.payload);
+  const read = words.safeParse(events.own[0]?.payload);
   const files: (MailFile | null)[] = [];
 
   for (const listed of read.data?.attachments ?? []) {
     const fileID = listed.fileID;
-    const file = fileID === null ? null : await readImportedFile(tx, log, fileID);
+    const file = fileID === null ? null : await readImportedFile(target, fileID);
     const bytes = file?.bytes ?? null;
     const kept = fileID === null || bytes === null ? null : { fileID, bytes };
 
     files.push(kept);
   }
 
-  return { events: [...thread, ...own], files };
+  return { events: [...events.thread, ...events.own], files };
 }
 
 // A mail has two events at most, and its thread one.

@@ -1,6 +1,5 @@
 import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { writeImportedBytes } from '@heynixie/files/import';
 import { buildImageImportEvents } from '@heynixie/images/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import type { ReadTransaction } from '@heynixie/storage';
@@ -28,16 +27,13 @@ export function v1Images(): FeatureImporter {
     tables: ['images'],
     check: (source) => Promise.resolve(readRefusals(source)),
     run: (source, target) => runImagesImport(source, target),
-    verify: (source, target) =>
-      target.read(async (tx, log) => {
-        const plan = await readPlan(tx, log, {
-          source,
-          target,
-          newFileShortID: () => FILE_SHORT_ID_PREFIX,
-        });
+    verify: async (source, target) => {
+      const plan = await target.read((tx, log) =>
+        readPlan(tx, log, { source, target, newFileShortID: () => FILE_SHORT_ID_PREFIX }),
+      );
 
-        return readImageMismatches(tx, log, plan, readV1ImagesSource(source).images);
-      }),
+      return readImageMismatches(target, plan, readV1ImagesSource(source).images);
+    },
   };
 }
 
@@ -57,7 +53,7 @@ function readRefusals(source: V1Source) {
 async function runImagesImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
   const images = readV1ImagesSource(source).images;
 
-  const written = await target.write(async (tx, log) => {
+  const read = await target.read(async (tx, log) => {
     const newFileShortID = await mintImportShortIDs(tx, log, {
       prefix: FILE_SHORT_ID_PREFIX,
       count: images.length,
@@ -70,36 +66,23 @@ async function runImagesImport(source: V1Source, target: StagedStore): Promise<I
     const [first] = plan.pictures;
     const earlier = first === undefined ? null : await log.resolveShortID(tx, first.shortID);
 
-    if (earlier !== null) {
-      return { plan, imported: 0 };
-    }
-
-    const events = buildImageImportEvents(plan.pictures, () => crypto.randomUUID());
-
-    const result = await importEvents(tx, log, events.records);
-
-    if (result.kind !== 'imported') {
-      throw new Error(
-        `the event log refused an imported image (${result.reason}): ${result.detail}`,
-      );
-    }
-
-    for (const content of events.contents) {
-      await writeImportedBytes(tx, content.fileID, content.sealed);
-    }
-
-    return { plan, imported: plan.pictures.length };
+    return { plan, isImported: earlier !== null };
   });
 
-  const plan = written.plan;
+  const plan = read.plan;
+  const imported = read.isImported ? 0 : plan.pictures.length;
+
+  if (!read.isImported) {
+    await writePictures(target, plan);
+  }
 
   return {
     counts: {
-      images: written.imported,
+      images: imported,
       bytesCopied: plan.pictures.reduce((sum, picture) => sum + picture.content.byteLength, 0),
       imagesForgotten: plan.left.forgotten,
       imagesLost: plan.left.lost,
-      alreadyImported: plan.pictures.length - written.imported,
+      alreadyImported: plan.pictures.length - imported,
     },
     accounted: plan.accounted,
     excluded: plan.excluded,
@@ -126,4 +109,19 @@ async function readPlan(tx: ReadTransaction, log: EventLog, reads: PlanReads): P
     newID: () => crypto.randomUUID(),
     newFileShortID: reads.newFileShortID,
   });
+}
+
+// Writes the bytes of each picture, and then the events that name them.
+async function writePictures(target: StagedStore, plan: ImagesPlan): Promise<void> {
+  const events = buildImageImportEvents(plan.pictures, () => crypto.randomUUID());
+
+  for (const content of events.contents) {
+    await target.files.write(content.fileID, content.sealed);
+  }
+
+  const result = await target.write((tx, log) => importEvents(tx, log, events.records));
+
+  if (result.kind !== 'imported') {
+    throw new Error(`the event log refused an imported image (${result.reason}): ${result.detail}`);
+  }
 }

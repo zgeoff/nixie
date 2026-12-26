@@ -1,16 +1,25 @@
-// Every table of v1's nixie.db at schema 132 and where its rows go. Only a `feature` table needs an
+// Every table of v1's nixie.db at schema 133 and where its rows go. Only a `feature` table needs an
 // importer; `no-feature-yet` rows wait in the v1 source until v2 has the feature.
 export type V1TableHome =
   | { readonly kind: 'feature'; readonly feature: string }
   | { readonly kind: 'derived'; readonly reason: string }
   | { readonly kind: 'no-feature-yet'; readonly feature: string }
-  | { readonly kind: 'not-supported'; readonly feature: string }
+  | { readonly kind: 'not-supported'; readonly feature: string; readonly reason: string }
   | { readonly kind: 'lapsed'; readonly reason: string };
 
 export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1TableHome>([
   ['actions', { kind: 'feature', feature: 'history' }],
-  ['backup_notices', { kind: 'no-feature-yet', feature: 'backup' }],
-  ['backup_sets', { kind: 'no-feature-yet', feature: 'backup' }],
+  [
+    'backup_notices',
+    { kind: 'lapsed', reason: 'what v1 said about its own backups, which stay where they are' },
+  ],
+  [
+    'backup_sets',
+    {
+      kind: 'lapsed',
+      reason: 'the list of v1 backups, which v2 can not open; they stay where they are',
+    },
+  ],
   [
     'budget_charges',
     {
@@ -24,8 +33,22 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     'calls',
     { kind: 'derived', reason: 'v1 list of its calls, whose records come across as history' },
   ],
-  ['client_actions', { kind: 'not-supported', feature: 'sign-in' }],
-  ['client_locks', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'client_actions',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 answers kept for a browser that asks twice; each browser signs in once more',
+    },
+  ],
+  [
+    'client_locks',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'the lock of each v1 sign-in, which ends with it; each browser signs in once more',
+    },
+  ],
   ['closed_rule_proposals', { kind: 'feature', feature: 'rules' }],
   ['code_file_sends', { kind: 'feature', feature: 'code' }],
   ['code_files', { kind: 'feature', feature: 'code' }],
@@ -56,7 +79,14 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     { kind: 'lapsed', reason: 'v1 enrolment codes lapse 15 minutes after they are issued' },
   ],
   ['expired_keys', { kind: 'feature', feature: 'history' }],
-  ['identities', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'identities',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 sign-ins, which belong to the old server; each browser signs in once more',
+    },
+  ],
   ['images', { kind: 'feature', feature: 'images' }],
   [
     'key_marks',
@@ -107,7 +137,10 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['notebook_versions', { kind: 'feature', feature: 'notebook' }],
   ['oauth_clients', { kind: 'feature', feature: 'google' }],
   ['passkeys', { kind: 'feature', feature: 'devices' }],
-  ['pause_exemptions', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
+  [
+    'pause_exemptions',
+    { kind: 'lapsed', reason: 'what a v1 pause let through; the import reads no paused v1' },
+  ],
   ['personas', { kind: 'feature', feature: 'instructions' }],
   ['phone_send_claims', { kind: 'feature', feature: 'texts' }],
   ['phone_texts', { kind: 'feature', feature: 'texts' }],
@@ -129,15 +162,35 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['prompt_exports', { kind: 'feature', feature: 'instructions' }],
   ['proposals', { kind: 'feature', feature: 'history' }],
   ['purged_record_keys', { kind: 'feature', feature: 'history' }],
-  ['push_subscriptions', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'push_subscriptions',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'made with the push keys of v1; turn notifications on again in each browser',
+    },
+  ],
   ['record_attachments', { kind: 'feature', feature: 'history' }],
   ['records', { kind: 'feature', feature: 'history' }],
-  ['recoveries', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
-  ['refusals', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'recoveries',
+    { kind: 'derived', reason: 'v1 list of its restores, whose records come across as history' },
+  ],
+  [
+    'refusals',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'when v1 last turned a caller away; the records of it stay in imported history',
+    },
+  ],
   ['reminder_moves', { kind: 'feature', feature: 'reminders' }],
   ['reminder_versions', { kind: 'feature', feature: 'reminders' }],
   ['reminders', { kind: 'feature', feature: 'reminders' }],
-  ['rule_exports', { kind: 'no-feature-yet', feature: 'the definitions repo' }],
+  [
+    'rule_exports',
+    { kind: 'lapsed', reason: 'v1 records of its exports to Git; v2 has no such repository' },
+  ],
   ['rule_fires', { kind: 'feature', feature: 'rules' }],
   ['rule_revisions', { kind: 'feature', feature: 'rules' }],
   ['rule_versions', { kind: 'feature', feature: 'rules' }],
@@ -148,7 +201,8 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     'sandboxes',
     {
       kind: 'derived',
-      reason: "v1's projection of its own sandboxes; v2 claims its sandboxes at start",
+      reason:
+        "v1's projection of its own sandboxes; the report names each one left on the sandbox host",
     },
   ],
   ['schema_version', { kind: 'feature', feature: 'history' }],
@@ -216,7 +270,10 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['suggested_rule_answers', { kind: 'feature', feature: 'rules' }],
   ['suggested_rule_checks', { kind: 'feature', feature: 'rules' }],
   ['suggested_rule_groups', { kind: 'feature', feature: 'rules' }],
-  ['task_definition_exports', { kind: 'no-feature-yet', feature: 'the definitions repo' }],
+  [
+    'task_definition_exports',
+    { kind: 'lapsed', reason: 'v1 records of its exports to Git; v2 has no such repository' },
+  ],
   ['task_definition_versions', { kind: 'feature', feature: 'tasks' }],
   ['task_messages', { kind: 'feature', feature: 'tasks' }],
   ['task_runs', { kind: 'feature', feature: 'tasks' }],
@@ -230,9 +287,18 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['trigger_definitions', { kind: 'feature', feature: 'reminders' }],
   ['trigger_keys', { kind: 'feature', feature: 'reminders' }],
   ['trigger_sources', { kind: 'feature', feature: 'reminders' }],
-  ['turn_input_captures', { kind: 'no-feature-yet', feature: 'model turn captures' }],
-  ['turn_input_misses', { kind: 'no-feature-yet', feature: 'model turn captures' }],
-  ['turn_inputs', { kind: 'no-feature-yet', feature: 'model turn captures' }],
+  [
+    'turn_input_captures',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
+  [
+    'turn_input_misses',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
+  [
+    'turn_inputs',
+    { kind: 'lapsed', reason: 'v1 copies of model requests, which v1 deletes within 30 days' },
+  ],
   ['vault_entries', { kind: 'feature', feature: 'vault' }],
   ['vault_groups', { kind: 'feature', feature: 'vault' }],
   ['vault_key_marks', { kind: 'feature', feature: 'vault' }],

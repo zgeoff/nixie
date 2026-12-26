@@ -15,7 +15,7 @@ import {
 } from '@heynixie/v1-import/test-utils';
 import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
 import { v1Rules } from '@heynixie/v1-rules';
-import { buildMockV1RuleSource, buildV1RuleSQL } from '@heynixie/v1-rules/test-utils';
+import { buildV1RuleSQL } from '@heynixie/v1-rules/test-utils';
 import invariant from 'tiny-invariant';
 import { buildV1PlaceSQL } from './test-utils/build-v1-place-sql.ts';
 import type { V1PlaceSeed } from './test-utils/build-v1-place-sql.ts';
@@ -105,8 +105,6 @@ function setupTest() {
         },
       ].filter((rule) => rule.destinations.length > 0);
 
-      const rules = buildMockV1RuleSource(blockRules);
-
       const recordedAt = new Set(
         [...sealed.map((one) => one.record), ...(contents.records ?? [])].map(
           (record) => record.sequence,
@@ -132,21 +130,13 @@ function setupTest() {
         extraSealedRecords: sealed,
         extraSQL: [
           ...buildV1PlaceSQL(contents.places, contents.removals),
-          ...buildV1RuleSQL(rules),
+          ...buildV1RuleSQL({ inForce: blockRules }),
         ],
-      });
-
-      const rulesImporter = v1Rules({
-        v1ToolEffects: new Map(),
-        arguments: new Map(),
-        effects: new Map(),
-        readTaskIDs: () => new Map(),
-        readHostID: () => 'host-1',
       });
 
       return runImport(
         { ...files, targetPath, targetKeyFile },
-        [v1Places(), rulesImporter],
+        [v1Places(), v1Rules()],
         kernel.target,
       );
     },
@@ -327,14 +317,12 @@ test('it brings in what you marked known and what you blocked, under the keys th
 
   expect({
     counts: outcome.manifest.counts,
-    conversion: outcome.manifest.conversions['rules'],
     listed,
     marked,
     isSubdomainBlocked,
     isShopBlocked,
   }).toMatchObject({
     counts: { 'places.known': 3, 'places.blocked': 2, 'places.blockedByRuleAlone': 1 },
-    conversion: { applied: [], pending: [], unrepresentable: [] },
     listed: [
       { placeID: 'p-shop', place: 'shop.example', level: 'known', addedBy: 'you', addedAtMs: 6000 },
       { placeID: 'p-ads', place: 'ads.example', level: 'blocked', addedBy: 'proposal' },
@@ -427,7 +415,11 @@ test('it keeps a forgotten place named in the old records of the block rules, an
   const forgotten = await started.forget('p-ads');
   const changes = await started.readRuleChanges();
 
-  expect({ forgotten: forgotten.kind, changes, unseen: outcome.manifest.unseen }).toMatchObject({
+  expect({
+    forgotten: forgotten.kind,
+    changes,
+    unseen: outcome.manifest.unseen.filter((entry) => entry.importer === 'places'),
+  }).toMatchObject({
     forgotten: 'done',
     changes: [
       { seq: 7, payload: { payload: { payload: { sentence: 'Never to `ads.example`.' } } } },
@@ -530,13 +522,13 @@ test.each([
           name: 'sam@shop.example',
         },
       ]),
-      ...buildV1RuleSQL(buildMockV1RuleSource()),
+      ...buildV1RuleSQL(),
     ],
     says: 'kind',
   },
   {
     case: 'a change to a rule that v1 never wrote',
-    sql: buildV1RuleSQL(buildMockV1RuleSource()),
+    sql: buildV1RuleSQL(),
     records: [
       buildV1Record({
         sequence: 6,

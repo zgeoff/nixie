@@ -21,12 +21,6 @@ test('it takes a starter note that a later release worded another way', () => {
   ).toBeTrue();
 });
 
-test('it takes a note that the import says is not in your words', () => {
-  const isShippedNote = makeShippedNoteCheck([], (note) => note === 'From before.');
-
-  expect(isShippedNote('From before.')).toBeTrue();
-});
-
 test('it leaves a note that you wrote as yours', () => {
   const rules = buildNixieStarterRules(buildMockActors(), 'solver.example');
   const isShippedNote = makeShippedNoteCheck(rules);

@@ -7,6 +7,8 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
+import { LISTED_ACTORS } from '../start/constants.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
@@ -124,6 +126,32 @@ test('it imports the v1 journey source with its conversation, memory, notes and 
   });
 });
 
+test('it tells you where to set memory limits and quiet hours in the report the import command prints', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('journey');
+
+  const memory = {
+    kind: 'set-bootstrap',
+    names: [
+      'NIXIE_MEMORY_PINNED_CORE_TOKENS',
+      'NIXIE_MEMORY_INDEX_TOKENS',
+      'NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS',
+      'NIXIE_MEMORY_INDEX_TOPIC_PAGE',
+      'NIXIE_MEMORY_TRIGGER_ITEMS',
+    ],
+    detail: expect.stringContaining("v1's config file"),
+  };
+
+  const quiet = {
+    kind: 'general',
+    detail: expect.stringContaining("quiet hours on nixie's Notices page"),
+  };
+
+  expect(imported.report).toMatchObject({
+    manifest: { followUps: expect.arrayContaining([memory, quiet]) },
+  });
+});
+
 test('it refuses the v1 journey source without the definitions folder v1 ran, and leaves no store a start opens, so a journey never falls back to a fresh store', async () => {
   const ctx = await setupTest();
   const imported = await ctx.importWithoutDefinitions('journey');
@@ -226,22 +254,9 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     },
   });
 
-  expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
-    'allow-host-approvals',
-    'allow-host-codes',
-    'allow-host-memory',
-    'allow-host-passkey-removal',
-    'allow-host-places',
-    'allow-host-tasks',
-    'allow-log-export',
-    'allow-notifications',
-    'allow-reads',
-    'allow-reminder-cancel',
-    'allow-sign-in',
-    'allow-undoable-changes',
-    'allow-wall-screens',
-    'deny-blocked',
-  ]);
+  const shipped = buildNixieStarterRules(LISTED_ACTORS, 'solver.example');
+
+  expect(names).toIncludeSameMembers(shipped.map((rule) => rule.name));
 });
 
 test("it gives the model v1's pinned memory and every v1 item through recall on the imported store, runs its retire of a v1 item, and repeats nothing after a restart", async () => {
@@ -424,14 +439,14 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 });
 
-test("it gives the model v1's public note, its own v1 reminders and, once you approve its one held schedule, v1's job through its regular tools on the imported store", async () => {
+test("it gives the model v1's public note, its own v1 reminders and v1's job through its regular tools on the imported store", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const question = 'What is planned in the garden?';
 
-  // The imported reminders and the approved job wake the model too, so each turn answers from what its request holds.
+  // The imported reminders and the job wake the model too, so each turn answers from what its request holds.
   const answer: JourneyTurn = (body) => {
     const notes = readModelToolResult(body, 'toolu_notes');
 
@@ -494,38 +509,10 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
       : [];
   };
 
-  const held = await waitFor(async () => {
-    const open = await you.act('kernel.questions', { state: 'open' });
-
-    const [found] = open.kind === 'done' ? open.value : [];
-
+  await waitFor(async () => {
     const texts = await readTexts();
 
-    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.create', 'Noted.']);
-
-    return found;
-  });
-
-  invariant(held?.description.kind === 'drawn', 'the imported task has no question');
-
-  const tasksBeforeApproval = await you.act('tasks.list', {});
-
-  await you.act('kernel.answer', {
-    questionID: held.id,
-    choice: 'approve',
-    seenDescriptionVersion: held.description.version,
-  });
-
-  await waitFor(async () => {
-    const listed = await you.act('tasks.list', {});
-
-    const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
-
-    expect(names).toIncludeSameMembers([
-      reachable.tasks.held,
-      reachable.tasks.open,
-      reachable.job.name,
-    ]);
+    expect(texts.at(-1)).toBe('Noted.');
   });
 
   await you.act('conversation.post', { text: question });
@@ -588,11 +575,6 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   );
 
   expect({
-    held: held.description.value.fields.map((field) => ('value' in field ? field.value : null))[0],
-    tasksBeforeApproval:
-      tasksBeforeApproval.kind === 'done'
-        ? tasksBeforeApproval.value.tasks.map((task) => task.name ?? '').toSorted()
-        : tasksBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
     modelTasks: modelTasks.map((task) => task.name).toSorted(),
     modelReminders: modelReminders.map((reminder) => [reminder.name, reminder.state]),
@@ -602,8 +584,6 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     unsent,
     conversation,
   }).toStrictEqual({
-    held: reachable.job.name,
-    tasksBeforeApproval: [reachable.tasks.held, reachable.tasks.open],
     modelNotes: [
       [reachable.notes.private, true],
       [reachable.notes.active, false],
@@ -635,7 +615,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   });
 });
 
-test("it asks you once for v1's held schedule and delivers each v1 reminder once on the imported store, and repeats neither after a restart", async () => {
+test("it brings v1's schedule over without a question and delivers each v1 reminder once on the imported store, and repeats nothing after a restart", async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -658,39 +638,13 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
       : [];
   };
 
-  const held = await waitFor(async () => {
-    const open = await first.client(laptop.token).act('kernel.questions', { state: 'open' });
-
-    const [found] = open.kind === 'done' ? open.value : [];
-
+  const beforeRestart = await waitFor(async () => {
     const texts = await readTexts(first);
 
-    expect([found?.operation, texts.at(-1)]).toStrictEqual(['tasks.create', 'Noted.']);
+    expect(texts.at(-1)).toBe('Noted.');
 
-    return found;
+    return texts;
   });
-
-  invariant(held?.description.kind === 'drawn', 'the imported task has no question');
-
-  await first.client(laptop.token).act('kernel.answer', {
-    questionID: held.id,
-    choice: 'approve',
-    seenDescriptionVersion: held.description.version,
-  });
-
-  await waitFor(async () => {
-    const listed = await first.client(laptop.token).act('tasks.list', {});
-
-    const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
-
-    expect(names).toIncludeSameMembers([
-      reachable.tasks.held,
-      reachable.tasks.open,
-      reachable.job.name,
-    ]);
-  });
-
-  const beforeRestart = await readTexts(first);
 
   await first.stop();
 
@@ -713,12 +667,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
   const reminders = await you.act('reminders.list', {});
 
   expect({
-    scheduleQuestions:
-      questions.kind === 'done'
-        ? questions.value
-            .filter((asked) => asked.operation === 'tasks.create')
-            .map((asked) => [asked.id, asked.state.kind])
-        : questions.kind,
+    questions: questions.kind === 'done' ? questions.value : questions.kind,
     taskNames:
       tasks.kind === 'done'
         ? tasks.value.tasks.map((task) => task.name ?? '').toSorted()
@@ -730,7 +679,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
-    scheduleQuestions: [[held.id, 'answered']],
+    questions: [],
     taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
     reminders: [
       ['Chimney', 'scheduled'],
@@ -824,7 +773,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
 
   const question = 'Remember that the garden plan is mine.';
 
-  // Imported reminders and the held job wake the model too, so each turn answers from what its request holds.
+  // Imported reminders and the job wake the model too, so each turn answers from what its request holds.
   const answer: JourneyTurn = (body) => {
     // The id of the owner-message frame that holds your question, which comes last before its text.
     const beforeQuestion = body.slice(0, Math.max(body.indexOf(question), 0));

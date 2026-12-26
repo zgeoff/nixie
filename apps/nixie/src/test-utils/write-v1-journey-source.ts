@@ -1,5 +1,6 @@
 import { chmod, copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { $ } from 'bun';
 
 export interface V1JourneySource {
   // v1's stopped data folder: its data store and its key store.
@@ -20,6 +21,11 @@ export interface V1JourneySource {
 // and holds no record of any feature.
 export type V1JourneyVariant = 'journey' | 'empty';
 
+const SCHEMA_SEED_PATH = join(
+  import.meta.dir,
+  '../../../../migration/v1-import/src/test-utils/seed-newest-v1-schema.ts',
+);
+
 // Writes a stopped v1 source that the imported journeys start from into folder. v1's own code wrote
 // every row, with invented content, so the source holds nothing of a real installation.
 export async function writeV1JourneySource(
@@ -34,7 +40,15 @@ export async function writeV1JourneySource(
   await mkdir(sourceDir, { recursive: true });
   await writeGunzipped(join(fixtureDir, 'nixie.db.gz'), join(sourceDir, 'nixie.db'));
   await writeGunzipped(join(fixtureDir, 'keys.db.gz'), join(sourceDir, 'keys.db'));
-  await copyFile(join(fixtureDir, 'source.sha256'), fingerprintPath);
+
+  // The packed stores are at the schema before v1's newest, so the seed brings the copy up to it.
+  await $`bun ${SCHEMA_SEED_PATH} ${join(sourceDir, 'nixie.db')}`.quiet();
+
+  const dataDigest = await readDigest(join(sourceDir, 'nixie.db'));
+  const keysDigest = await readDigest(join(sourceDir, 'keys.db'));
+
+  await Bun.write(fingerprintPath, `${dataDigest}  nixie.db\n${keysDigest}  keys.db\n`);
+
   await copyFile(join(fixtureDir, 'deployment.key'), keyPath);
   await chmod(keyPath, 0o400);
 
@@ -54,4 +68,10 @@ async function writeGunzipped(packedPath: string, path: string): Promise<void> {
   const packed = await Bun.file(packedPath).bytes();
 
   await Bun.write(path, Bun.gunzipSync(packed));
+}
+
+async function readDigest(path: string): Promise<string> {
+  const bytes = await Bun.file(path).bytes();
+
+  return new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 }

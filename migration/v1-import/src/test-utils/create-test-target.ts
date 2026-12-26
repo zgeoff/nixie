@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { EVENTS_OWNER, openEventLog, openLocalKeyRing } from '@heynixie/events';
-import type { KeyRing } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { ConversionResult } from '../extension/types.ts';
-import type { ImportSummary, ImportTarget, ImportedActor, StagedTarget } from '../run/types.ts';
+import type {
+  Creation,
+  ImportSummary,
+  ImportTarget,
+  ImportedActor,
+  StagedTarget,
+} from '../run/types.ts';
+import { openTestFiles } from './open-test-files.ts';
 
 interface TestAct {
   readonly role: 'owner' | 'assistant';
@@ -59,12 +65,10 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
   const acts: TestAct[] = [];
   const closes = { count: 0 };
 
-  const runCreation = async (
-    store: Store,
-    keyRing: KeyRing,
-    actors: readonly ImportedActor[],
-    run: (target: StagedTarget) => Promise<ImportSummary>,
-  ): Promise<Created> => {
+  const runCreation = async (creation: Creation): Promise<Created> => {
+    const store = creation.store;
+    const keyRing = creation.keyRing;
+
     const migrated = await store.runMigrations([EVENTS_OWNER], 0);
 
     if (migrated.kind === 'refused') {
@@ -80,11 +84,15 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
 
     await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
-    const entry: StagedEntry = { actors, activated: null };
+    const entry: StagedEntry = { actors: creation.actors, activated: null };
 
     staged.push(entry);
 
-    const summary = await run(buildStagedTarget(store, log, options, acts));
+    const target = buildStagedTarget(store, log, options, acts);
+
+    await creation.writeHistory(target);
+
+    const summary = await creation.writeDefinitions(target);
 
     if (options.refuseActivation !== undefined) {
       return { kind: 'refused', detail: options.refuseActivation };
@@ -139,11 +147,12 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
         },
       };
     },
-    create: async (store, keyRing, actors, run) => {
+    openFiles: openTestFiles,
+    create: async (creation) => {
       try {
-        return await runCreation(store, keyRing, actors, run);
+        return await runCreation(creation);
       } finally {
-        await store.close();
+        await creation.store.close();
       }
     },
   };

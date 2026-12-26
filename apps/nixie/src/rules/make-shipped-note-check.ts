@@ -14,13 +14,11 @@ const PAST_NOTES: readonly string[] = [
   "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
 ];
 
-// Makes the check of whether nixie shipped a rule's note: in a starter rule, or in a rule that a
-// one-time import brings over.
+// Makes the check of whether nixie shipped a rule's note, in a starter rule.
 export function makeShippedNoteCheck(
   starterRules: readonly Pick<RuleBody, 'note'>[],
-  isImportedNote: (note: string) => boolean = () => false,
 ): (note: string) => boolean {
   const notes = new Set([...PAST_NOTES, ...starterRules.map((rule) => rule.note)]);
 
-  return (note) => notes.has(note) || isImportedNote(note);
+  return (note) => notes.has(note);
 }

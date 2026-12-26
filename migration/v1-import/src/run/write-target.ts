@@ -1,11 +1,13 @@
-import { closeSync, existsSync, openSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { JsonObject } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { isJsonObject } from '../history/build-history-imports.ts';
+import { claimSourceLock } from '../source/claim-source-lock.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { buildFeatureFingerprint } from './build-feature-fingerprint.ts';
+import { createTrackedFiles } from './create-tracked-files.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
 import { removeQuietly } from './remove-quietly.ts';
@@ -17,21 +19,30 @@ import type {
   ImportTarget,
   ImportedActor,
   Refused,
+  WrittenHistory,
 } from './types.ts';
-import { writeImport } from './write-import.ts';
+import { writeDefinitions } from './write-definitions.ts';
+import { writeHistory } from './write-history.ts';
 
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
 
-// Creates the target file exclusively and creates the installation in it, so the kernel keeps it
-// staged and no v2 process will start it until activation, the last commit. A run that ends before
-// activation removes the file it created; a crash leaves an unactivated file that refuses to start.
+// Creates the installation in a new target file, which no v2 process starts until activation, the
+// last commit. An import that ends before it removes the data file and each file it wrote in the
+// files folder; a crash leaves them, and nixie refuses to start on the unactivated data file.
 export async function writeTarget(run: ImportRun, checked: CheckedSource): Promise<ImportOutcome> {
   const target = resolve(run.options.targetPath);
   const keyRing = run.target.openKeyRing(run.options.targetKeyFile);
 
   if (keyRing.kind === 'refused') {
     return refuse([{ code: 'key-missing', detail: keyRing.detail }]);
+  }
+
+  const filesDir = run.options.filesDir;
+  const openedFiles = run.target.openFiles(run.options);
+
+  if (openedFiles.kind === 'refused') {
+    return refuse([{ code: 'files-folder', detail: openedFiles.detail }]);
   }
 
   const created = createTargetFile(target);
@@ -41,6 +52,9 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   }
 
   let isActivated = false;
+  let lock: ReturnType<typeof claimSourceLock> = null;
+  const isNew = !existsSync(filesDir);
+  const files = createTrackedFiles(openedFiles.storage, { path: filesDir, isNew });
 
   // Files beside the target that exist before the store opens belong to someone else, even when
   // they appeared after the checks, so cleanup never touches them.
@@ -49,6 +63,32 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   );
 
   try {
+    // Different targets can pass preflight with the same empty folder. Hold its directory
+    // lock through activation or cleanup, and check it again while we hold the lock.
+    try {
+      if (isNew) {
+        mkdirSync(filesDir, { mode: 0o700 });
+      }
+
+      lock = claimSourceLock(filesDir);
+
+      if (
+        lock === null ||
+        !lock.probeCurrent() ||
+        realpathSync(filesDir) !== filesDir ||
+        readdirSync(filesDir).length > 0
+      ) {
+        return refuse([
+          {
+            code: 'files-folder',
+            detail: 'the files folder changed or is in use by another import',
+          },
+        ]);
+      }
+    } catch (error) {
+      return refuse([{ code: 'files-folder', detail: describeError(error) }]);
+    }
+
     const opened = await run.target.openStore(target);
 
     if (opened.kind !== 'opened') {
@@ -59,16 +99,38 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
 
     try {
       const actors = mintActors();
-      const held: { manifest: ImportManifest | null } = { manifest: null };
 
-      const installed = await run.target.create(
-        { ...opened.store, close: () => closeQuietly(opened.store) },
-        keyRing.keyRing,
+      const parts = {
         actors,
-        async (staged) => {
-          const written = await writeImport(staged, run.importers, checked, {
-            actors,
-            fingerprint: buildFeatureFingerprint(keyRing.keyRing),
+        files: files.storage,
+        fingerprint: buildFeatureFingerprint(keyRing.keyRing),
+      };
+
+      const held: { history: WrittenHistory | null; manifest: ImportManifest | null } = {
+        history: null,
+        manifest: null,
+      };
+
+      const installed = await run.target.create({
+        store: { ...opened.store, close: () => closeQuietly(opened.store) },
+        keyRing: keyRing.keyRing,
+        actors,
+        files: files.storage,
+        writeHistory: async (staged) => {
+          const history = await writeHistory(staged, run.importers, checked, parts);
+
+          if (history.kind === 'refused') {
+            throw new ImportRefusedError(history);
+          }
+
+          held.history = history;
+        },
+        writeDefinitions: async (staged) => {
+          invariant(held.history !== null, 'the history is written first');
+
+          const written = await writeDefinitions(staged, run.importers, checked, {
+            ...parts,
+            history: held.history,
           });
 
           if (written.kind === 'refused') {
@@ -93,7 +155,7 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
             manifest: toJsonObject(held.manifest),
           };
         },
-      );
+      });
 
       if (installed.kind === 'refused') {
         return refuse([{ code: 'staging-failed', detail: installed.detail }]);
@@ -118,10 +180,22 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       await closeTargetQuietly(run.target);
     }
   } finally {
-    if (!isActivated) {
-      for (const path of ownedPaths) {
-        removeQuietly(path);
+    try {
+      if (!isActivated) {
+        for (const path of ownedPaths) {
+          removeQuietly(path);
+        }
       }
+
+      if (lock?.probeCurrent() === true) {
+        if (isActivated) {
+          files.removeUnusedFolder();
+        } else {
+          await files.removeWritten();
+        }
+      }
+    } finally {
+      lock?.release();
     }
   }
 }

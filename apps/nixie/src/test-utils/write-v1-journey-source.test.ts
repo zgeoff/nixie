@@ -15,7 +15,7 @@ async function setupTest() {
 }
 
 test.each(['journey', 'empty'] as const)(
-  'it writes %s stores that match the fingerprint taken from the stopped v1 source',
+  'it writes %s stores that match the fingerprint it writes',
   async (variant) => {
     const ctx = await setupTest();
     const source = await ctx.write(variant);

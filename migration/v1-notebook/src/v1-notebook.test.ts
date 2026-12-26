@@ -19,7 +19,7 @@ import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { threads } from '@heynixie/threads';
 import type { StagedStore } from '@heynixie/v1-import/extension';
-import { createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 import { buildV1NotebookContents } from './test-utils/build-v1-notebook-contents';
 import { buildV1NotebookSource } from './test-utils/build-v1-notebook-source';
@@ -133,6 +133,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: {
       ownerID: owner.id,
       assistantID: assistant.id,

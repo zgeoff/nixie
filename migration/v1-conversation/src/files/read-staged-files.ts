@@ -1,6 +1,5 @@
-import type { EventLog } from '@heynixie/events';
 import { readImportedFile } from '@heynixie/files/import';
-import type { ReadTransaction } from '@heynixie/storage';
+import type { StagedStore } from '@heynixie/v1-import/extension';
 import type { FileLinks, PlannedMessage, StagedFile } from '../types.ts';
 import { readHistoryAttachment } from './read-history-attachment.ts';
 
@@ -14,8 +13,7 @@ interface NamedFiles {
 // The files a staged message names, in its order, each held to the history attachment the plan has
 // at that place. A file that no event saved is null.
 export async function readStagedFiles(
-  tx: ReadTransaction,
-  log: EventLog,
+  target: StagedStore,
   message: PlannedMessage,
   named: NamedFiles,
 ): Promise<(StagedFile | null)[]> {
@@ -23,7 +21,7 @@ export async function readStagedFiles(
   const files: (StagedFile | null)[] = [];
 
   for (const [index, fileID] of named.fileIDs.entries()) {
-    const file = await readImportedFile(tx, log, fileID);
+    const file = await readImportedFile(target, fileID);
 
     const links = named.links.get(fileID);
     const position = planned[index]?.position;
@@ -36,7 +34,9 @@ export async function readStagedFiles(
     const history =
       position === undefined
         ? null
-        : await readHistoryAttachment(tx, log, message.messageID, position);
+        : await target.read((tx, log) =>
+            readHistoryAttachment(tx, log, message.messageID, position),
+          );
 
     files.push({
       name: file.name,

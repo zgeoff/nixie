@@ -7,11 +7,10 @@ export type ParsedCLIArgs =
       readonly options: ImportOptions;
       readonly settings: ImportSettings;
     }
-  | { readonly kind: 'invalid'; readonly issue: string }
-  | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
+  | { readonly kind: 'invalid'; readonly issue: string };
 
 export const usage =
-  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key> [--v1-config <the config.yaml v1 last started with, so the import converts its models>]; set NIXIE_DEFINITIONS_DIR to the definitions folder v1 last read, if it read one, so the import converts it once, and set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it; leave NIXIE_FILES_DIR unset, because the import keeps file bytes in the data file';
+  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key> [--v1-config <the config.yaml v1 last started with, so the import converts its models>]; set NIXIE_FILES_DIR to the folder that nixie start will keep files in, which must be empty or not exist yet; set NIXIE_DEFINITIONS_DIR to the definitions folder v1 last read, if it read one, so the import converts it once, and set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it';
 
 export function parseCLIArgs(
   args: readonly string[],
@@ -72,16 +71,12 @@ export function parseCLIArgs(
     };
   }
 
-  // The import keeps file bytes in the data file, and nixie start reads them from the folder
-  // instead when this is set, so each imported file would read as missing.
   const filesDir = env['NIXIE_FILES_DIR'];
 
-  if (filesDir !== undefined && filesDir !== '') {
+  if (filesDir === undefined || filesDir === '') {
     return {
-      kind: 'refused',
-      code: 'files-dir-set',
-      detail:
-        "NIXIE_FILES_DIR is set, and the import keeps each imported file's bytes in the data file, where a nixie start with NIXIE_FILES_DIR set does not read them; run the import without NIXIE_FILES_DIR until the import supports a files folder",
+      kind: 'invalid',
+      issue: 'NIXIE_FILES_DIR must name the folder that nixie start will keep files in',
     };
   }
 
@@ -99,6 +94,7 @@ export function parseCLIArgs(
       fingerprintFile: fingerprint,
       targetPath: target,
       targetKeyFile,
+      filesDir,
     },
   };
 }

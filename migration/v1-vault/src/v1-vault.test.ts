@@ -4,7 +4,7 @@ import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
-import { createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import { buildEarlierLock } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { readStagedVault } from './read-staged-vault.ts';
@@ -35,6 +35,7 @@ async function setupTest() {
     eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
     actors: { ownerID: 'person', assistantID: 'assistant', systemID: 'system/history' },
     fingerprint: () => '',
+    files: createNoFiles(),
   };
 
   return {

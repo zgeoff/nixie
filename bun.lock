@@ -637,8 +637,8 @@
       },
       "dependencies": {
         "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
         "@heynixie/nixie": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/v1-calls": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
@@ -666,14 +666,14 @@
         "@heynixie/v1-vault": "workspace:*",
         "@heynixie/v1-wallet": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/devices": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
         "@heynixie/vault": "workspace:*",
         "@zgeoff/testing": "catalog:",
-        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-code": {
@@ -822,6 +822,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -995,13 +996,7 @@
       "name": "@heynixie/v1-rules",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/rules": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "tiny-invariant": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/kernel": "workspace:*",
         "zod": "catalog:",
       },
     },

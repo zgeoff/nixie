@@ -1,8 +1,7 @@
-import type { EventLog } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
-import { buildFileImport, writeImportedBytes } from '@heynixie/files/import';
-import type { WriteTransaction } from '@heynixie/storage';
+import { buildFileImport } from '@heynixie/files/import';
 import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
+import type { StagedStore } from '@heynixie/v1-import/extension';
 import { COPIED_FROM_ROLE, COPIES_ROLE, EVENT_TARGET_TYPE, UPLOADS_FEATURE } from '../constants.ts';
 import type { MessageFiles, PlannedMessage } from '../types.ts';
 import { readHistoryAttachment } from './read-history-attachment.ts';
@@ -17,8 +16,7 @@ interface WriteFilesOptions {
 // them. The files copy the message, as a live upload does, so a forget of the message takes them.
 // Each file's bytes are stored before the next is read, so the import never holds them all.
 export async function writeMessageFiles(
-  tx: WriteTransaction,
-  log: EventLog,
+  target: StagedStore,
   message: PlannedMessage,
   options: WriteFilesOptions,
 ): Promise<MessageFiles> {
@@ -30,7 +28,9 @@ export async function writeMessageFiles(
   for (const file of files.toReversed()) {
     const fileID = options.newID();
 
-    const content = await readHistoryAttachment(tx, log, message.messageID, file.position);
+    const content = await target.read((tx, log) =>
+      readHistoryAttachment(tx, log, message.messageID, file.position),
+    );
 
     const imported = buildFileImport(
       {
@@ -55,7 +55,7 @@ export async function writeMessageFiles(
       options.newID,
     );
 
-    await writeImportedBytes(tx, fileID, imported.sealed);
+    await target.files.write(fileID, imported.sealed);
 
     fileIDs.unshift(fileID);
     records.push(...imported.records);

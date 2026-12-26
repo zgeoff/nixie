@@ -119,9 +119,9 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   ];
 }
 
-// What a new nixie also starts with: the work it does in the background, allowed by name. An import
-// leaves these out, because the user's own rules decide. The solver's host is the site that answers a
-// page's challenge. An installation without a solver has its rule too, so one set up later may be asked.
+// Every rule that a new nixie and an imported one start with: the generic ones, and the work nixie
+// does in the background, allowed by name. The solver's host is the site that answers a page's
+// challenge. An installation without a solver has its rule too, so one set up later may be asked.
 export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),

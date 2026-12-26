@@ -24,6 +24,7 @@ export type RefusalCode =
   | 'table-claimed-twice'
   | 'target-exists'
   | 'target-in-source'
+  | 'files-folder'
   | 'hold-open'
   | 'source-damaged'
   | 'staging-failed'

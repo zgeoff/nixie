@@ -58,6 +58,14 @@ export function collectTableInventory(
       unported.push(`${table} (${String(rows)} rows, ${home.feature})`);
     } else if (home.kind === 'lapsed') {
       entries.push({ table, rows, class: 'lapsed', reason: home.reason });
+    } else if (home.kind === 'not-supported') {
+      entries.push({
+        table,
+        rows,
+        class: 'not-supported',
+        feature: home.feature,
+        reason: home.reason,
+      });
     } else {
       entries.push({ table, rows, class: home.kind, feature: home.feature });
     }
@@ -83,7 +91,7 @@ export function collectTableInventory(
   if (unknown.length > 0) {
     refusals.push({
       code: 'table-unknown',
-      detail: `v1 at schema version 132 has no table ${unknown.join(', ')}; import only a source the supported v1 release wrote`,
+      detail: `v1 at schema version 133 has no table ${unknown.join(', ')}; import only a source the supported v1 release wrote`,
     });
   }
 

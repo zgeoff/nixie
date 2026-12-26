@@ -16,6 +16,7 @@ import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension
 import {
   buildV1Record,
   createKernelTestTarget,
+  createNoFiles,
   createTestTarget,
   createV1Source,
   createV1TestSource,
@@ -90,6 +91,7 @@ async function setupTest(
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
     fingerprint: () => '',
+    files: createNoFiles(),
     actors,
   };
 
@@ -157,6 +159,7 @@ async function setupTest(
         fingerprintFile: files.fingerprintFile,
         targetPath: join(folder, 'v2', 'nixie.db'),
         targetKeyFile,
+        filesDir: files.filesDir,
       },
       [importer],
       target,

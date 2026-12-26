@@ -17,17 +17,20 @@ const options: ImportOptions | null =
   'fingerprintFile' in parsed &&
   'targetPath' in parsed &&
   'targetKeyFile' in parsed &&
+  'filesDir' in parsed &&
   typeof parsed.sourceDir === 'string' &&
   typeof parsed.keyFile === 'string' &&
   typeof parsed.fingerprintFile === 'string' &&
   typeof parsed.targetPath === 'string' &&
-  typeof parsed.targetKeyFile === 'string'
+  typeof parsed.targetKeyFile === 'string' &&
+  typeof parsed.filesDir === 'string'
     ? {
         sourceDir: parsed.sourceDir,
         keyFile: parsed.keyFile,
         fingerprintFile: parsed.fingerprintFile,
         targetPath: parsed.targetPath,
         targetKeyFile: parsed.targetKeyFile,
+        filesDir: parsed.filesDir,
       }
     : null;
 

@@ -1,5 +1,5 @@
 import { runImport } from '@heynixie/v1-import';
-import type { ImportOutcome, ImportPlan } from '@heynixie/v1-import';
+import type { ImportPlan, ImportSettings } from '@heynixie/v1-import';
 import { parseCLIArgs, usage } from './parse-cli-args.ts';
 
 export interface CLIOutput {
@@ -12,7 +12,7 @@ export interface CLIOutput {
 export async function runCLI(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
-  plan: ImportPlan,
+  buildPlan: (settings: ImportSettings) => Promise<ImportPlan>,
   output: CLIOutput,
 ): Promise<number> {
   const parsed = parseCLIArgs(args, env);
@@ -23,20 +23,8 @@ export async function runCLI(
     return 64;
   }
 
-  if (parsed.kind === 'refused') {
-    const refusal = { code: parsed.code, detail: parsed.detail };
-    const outcome = { kind: 'refused', ...refusal, refusals: [refusal] } satisfies ImportOutcome;
-
-    output.stdout(`${JSON.stringify(outcome, null, 2)}\n`);
-
-    return 2;
-  }
-
-  const outcome = await runImport(
-    parsed.options,
-    plan.buildImporters(parsed.settings),
-    plan.target,
-  );
+  const plan = await buildPlan(parsed.settings);
+  const outcome = await runImport(parsed.options, plan.importers, plan.target);
 
   output.stdout(`${JSON.stringify(outcome, null, 2)}\n`);
 

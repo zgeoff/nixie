@@ -5,7 +5,7 @@ import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { MCP_KINDS } from '@heynixie/mcp/import';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
-import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import { buildV1CorrectionsSQL } from './test-utils/build-v1-corrections-sql.ts';
 import { buildV1ServerSQL } from './test-utils/build-v1-server-sql.ts';
 import type { V1ServerFixture } from './test-utils/build-v1-server-sql.ts';
@@ -52,6 +52,7 @@ async function setupTest(
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: String,
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: ids.uuid(), assistantID: ids.uuid(), systemID: 'system/history' },
   };
 

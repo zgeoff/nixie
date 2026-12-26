@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
@@ -15,7 +23,7 @@ import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
 import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
-import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import {
@@ -24,11 +32,7 @@ import {
   buildV1RepeatSource,
 } from '@heynixie/v1-reminders/test-utils';
 import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
-import {
-  buildMockV1RuleSource,
-  buildV1RuleSQL,
-  buildV1SnapshotSQL,
-} from '@heynixie/v1-rules/test-utils';
+import { buildV1RuleSQL } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
 import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
@@ -40,16 +44,18 @@ import {
   buildMockV1VersionRow,
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
-import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
 import { buildV1WalletContents } from '@heynixie/v1-wallet/test-utils';
 import type { V1PurchaseFixture } from '@heynixie/v1-wallet/test-utils';
-import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
-import { buildImportPlan } from '../build-import-plan.ts';
+import { buildNixieForImport } from '../build-nixie-for-import.ts';
+import { createImportPlan } from '../create-import-plan.ts';
+import type { BuildForImport } from '../types.ts';
+import { V1_IMPORTERS } from '../v1-importers.ts';
 import { buildCombinedMomentContents } from './build-combined-moment-contents.ts';
 import { buildCombinedMoment } from './build-combined-moment.ts';
 import type { CombinedV1Moment } from './build-combined-moment.ts';
 import { buildCombinedPurchases } from './build-combined-purchases.ts';
+import { createLockedVault } from './create-locked-vault.ts';
 import { freezeDeep } from './freeze-deep.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
@@ -89,12 +95,10 @@ interface CombinedV1Fixture {
   readonly image: V1ImageRow;
 }
 
-// What a test's own v1 held in place of the combined source's rules.
-export interface CombinedV1Rules {
-  readonly rules: CombinedV1Fixture['rules'];
-
-  // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
-  readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+// What a test's own v1 held beside the combined source.
+export interface OwnV1Contents {
+  // the rules in force, in place of the combined source's
+  readonly rules?: CombinedV1Fixture['rules'];
 
   // v1's connected accounts, which the combined source has none of, because a nixie that starts on
   // one asks Google about it
@@ -102,6 +106,9 @@ export interface CombinedV1Rules {
 
   // repeating reminders beside the combined source's own
   readonly repeats?: readonly MockRepeat[];
+
+  // the distribution that the import writes for, in place of the standard one
+  readonly build?: BuildForImport;
 }
 
 export interface CombinedImportCopy {
@@ -117,23 +124,32 @@ export interface CombinedImportCopy {
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
   readonly rootKeyPath: string;
+
+  // the test's own copy of the folder that the import wrote the files' bytes in
+  readonly filesDir: string;
 }
 
 // Copies the combined v1 import, which runs once per test process, since it takes most of a test's
 // time limit. Nothing changes the shared one: each test gets its own copies, and the original is
-// frozen. A test that gives its own v1 rules gets an import of its own.
+// frozen. A test that gives its own v1 contents gets an import of its own.
 export async function copyCombinedV1Import(
   folder: string,
-  v1Rules: CombinedV1Rules | null = null,
+  own: OwnV1Contents | null = null,
 ): Promise<CombinedImportCopy> {
-  const combined = await (v1Rules === null ? startSharedImport() : createCombinedImport(v1Rules));
+  const combined = await (own === null ? startSharedImport() : createCombinedImport(own));
 
   const rootKeyPath = join(folder, 'root.key');
   const dataPath = join(folder, 'v2', 'nixie.db');
+  const filesDir = join(folder, 'v2-files');
 
   mkdirSync(join(folder, 'v2'));
+  mkdirSync(filesDir);
   writeFileSync(dataPath, combined.data, { mode: 0o600 });
   writeFileSync(rootKeyPath, combined.rootKey, { mode: 0o600 });
+
+  for (const [name, sealed] of combined.files) {
+    writeFileSync(join(filesDir, name), sealed);
+  }
 
   return {
     fixture: structuredClone(combined.fixture),
@@ -141,6 +157,7 @@ export async function copyCombinedV1Import(
     authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
+    filesDir,
   };
 }
 
@@ -150,38 +167,32 @@ interface CombinedImport {
   readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
+
+  // the sealed bytes of each file, by its name in the files folder
+  readonly files: ReadonlyMap<string, Uint8Array>;
 }
 
 let imported: Promise<CombinedImport> | null = null;
 
 function startSharedImport(): Promise<CombinedImport> {
-  imported ??= createCombinedImport(null);
+  imported ??= createCombinedImport({});
 
   return imported;
 }
 
-async function createCombinedImport(v1Rules: CombinedV1Rules | null): Promise<CombinedImport> {
+async function createCombinedImport(own: OwnV1Contents): Promise<CombinedImport> {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-combined-'));
 
   try {
-    return await writeCombinedImport(folder, v1Rules);
+    return await writeCombinedImport(folder, own);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-// v1's hash of a definitions folder that holds no file.
-const EMPTY_DEFINITIONS_HASH = new Bun.CryptoHasher('sha256')
-  .update('nixie-definitions-v1\n')
-  .digest('hex');
-
-async function writeCombinedImport(
-  folder: string,
-  v1Rules: CombinedV1Rules | null,
-): Promise<CombinedImport> {
+async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<CombinedImport> {
   const combined = buildCombinedV1Fixture(Date.parse('2026-03-02T12:00:00Z'));
-  const fixture = v1Rules === null ? combined : { ...combined, rules: v1Rules.rules };
-  const toolEffects = v1Rules?.toolEffects ?? null;
+  const fixture = own.rules === undefined ? combined : { ...combined, rules: own.rules };
   const nowMs = fixture.startsAtMs;
   const [task] = fixture.tasks;
 
@@ -233,7 +244,7 @@ async function writeCombinedImport(
   );
 
   const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
-  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+  const repeatSource = buildV1RepeatSource(own.repeats ?? [], lastSequence);
 
   const reminders = buildV1ReminderContents({
     ...reminderSource,
@@ -256,7 +267,7 @@ async function writeCombinedImport(
 
   const google = await createV1GoogleContents({
     deploymentKeyText,
-    connections: v1Rules?.connections ?? [],
+    connections: own.connections ?? [],
   });
 
   const screens = await createV1ScreensContents({
@@ -320,8 +331,7 @@ async function writeCombinedImport(
       },
     ],
     extraSQL: [
-      ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
-      ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
+      ...buildV1RuleSQL({ inForce: fixture.rules }),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
@@ -363,41 +373,48 @@ async function writeCombinedImport(
     ].join('\n'),
   );
 
-  // The import checks the definitions folder against the last seed, and takes none from a v1 with none.
-  const definitionsDir = toolEffects === null ? null : join(folder, 'definitions');
-
-  if (definitionsDir !== null) {
-    mkdirSync(definitionsDir);
-  }
-
   const rootKeyPath = join(folder, 'root.key');
 
   mkdirSync(join(folder, 'v2'));
   writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
 
   const dataPath = join(folder, 'v2', 'nixie.db');
-  const plan = buildImportPlan({ clock: manualClock(nowMs), ids: systemIDs });
+
+  const plan = await createImportPlan(
+    {
+      sourceDir: files.sourceDir,
+      ownerZone: fixture.ownerZone,
+      definitionsDir: null,
+      v1ConfigFile,
+    },
+    {
+      build: own.build ?? buildNixieForImport,
+      importers: V1_IMPORTERS,
+      clock: manualClock(nowMs),
+      ids: systemIDs,
+    },
+  );
 
   const outcome = await runImport(
     { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
-    plan.buildImporters({
-      sourceDir: files.sourceDir,
-      ownerZone: fixture.ownerZone,
-      definitionsDir,
-      v1ConfigFile,
-    }),
+    plan.importers,
     plan.target,
   );
 
   // A write-ahead log left beside the data file holds commits the copied file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the import left a write-ahead log');
 
+  const written = outcome.kind === 'imported' ? readdirSync(files.filesDir) : [];
+
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
     authenticator,
-    data: readFileSync(dataPath),
+
+    // a refused import leaves no store
+    data: outcome.kind === 'imported' ? readFileSync(dataPath) : new Uint8Array(),
     rootKey: readFileSync(rootKeyPath),
+    files: new Map(written.map((name) => [name, readFileSync(join(files.filesDir, name))])),
   };
 }
 
@@ -511,47 +528,4 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       size: '8x8',
     },
   };
-}
-
-// A vault with one locked entry, whose lock the source's passkey opens. The passkey's ID stands for
-// what a tap of it derives.
-async function createLockedVault(deploymentKeyText: string, credentialID: string, nowMs: number) {
-  const earlier = buildEarlierLock();
-  const client = createTestLockClient();
-  const recoveryCopy = earlier.lock.recoveryCopy;
-
-  invariant(recoveryCopy !== null, 'the earlier lock has a recovery copy');
-
-  const recovery = { kind: 'recovery', code: earlier.code } as const;
-  const privateKey = client.openCopy(recoveryCopy, recovery, earlier.lock.salt);
-
-  invariant(privateKey, 'the code opens the recovery copy');
-
-  const passkey = { kind: 'passkey', passkeyID: credentialID } as const;
-
-  const contents = buildV1VaultContents({
-    entries: [
-      {
-        entryID: earlier.sealed.boundTo,
-        account: 'a7q2m9x4kd',
-        label: 'Seed merchant',
-        username: 'marlow',
-        secret: earlier.sealed.value,
-        lockedWith: earlier.sealed.key,
-      },
-    ],
-    lock: earlier.lock,
-    copies: [{ credentialID, copy: client.sealCopy(privateKey, passkey, earlier.lock.salt) }],
-    fromSequence: 300,
-    atMs: nowMs - 86_400_000,
-  });
-
-  const keys = await Promise.all(
-    [...contents.kept].map(async ([keyID, kept]) => ({
-      keyID,
-      wrapped: await createV1Kept({ deploymentKeyText, keyID, ...kept }),
-    })),
-  );
-
-  return { ...contents, keys };
 }

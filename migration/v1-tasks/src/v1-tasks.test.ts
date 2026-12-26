@@ -14,6 +14,7 @@ import type {
   ConversionSession,
   StagedStore,
 } from '@heynixie/v1-import/extension';
+import { createNoFiles } from '@heynixie/v1-import/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildMockV1TaskRow } from './test-utils/build-mock-v1-task-row';
@@ -184,16 +185,12 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     },
   };
 
-  const handedTasks: ReadonlyMap<string, string>[] = [];
   const carriedTasks: (CarriedTask | null)[] = [];
 
   const importer = v1Tasks({
     taskTools,
     ownerZone: 'Australia/Sydney',
     toolRenames: {},
-    onTasks: (taskIDs) => {
-      handedTasks.push(taskIDs);
-    },
     carryTask: (task) => {
       carriedTasks.push(task);
 
@@ -210,6 +207,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     read: () => Promise.reject(new Error('the tasks run read the staged store')),
     eventIDOf: () => '',
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: 'owner', assistantID: 'assistant', systemID: 'system' },
   };
 
@@ -217,7 +215,6 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     source: seeded.source,
     clock: testHost.clock,
     acts,
-    handedTasks,
     carriedTasks,
     check: () => importer.check(seeded.source),
     run: () => importer.run(seeded.source, untouched),
@@ -306,7 +303,6 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
     report,
     acts: ctx.acts.map((act) => ({ role: act.role, operation: act.operation })),
     isAccepted: ctx.acts.map((act) => ctx.isAccepted(act.input)),
-    handedTasks: ctx.handedTasks,
     carriedTasks: ctx.carriedTasks,
   }).toStrictEqual({
     report: {
@@ -331,7 +327,6 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
     },
     acts: [{ role: 'owner', operation: 'tasks.create' }],
     isAccepted: [true],
-    handedTasks: [new Map([['digest', 'task-1']])],
     carriedTasks: [{ afterMs: Date.parse('2026-03-01T12:00:00Z'), taskID: 'digest-1' }, null],
   });
 });
@@ -592,34 +587,31 @@ test('it lists a schedule the policy asks about as pending, with no catch-up, an
 
   const report = await ctx.convert();
 
-  expect({ report, handedTasks: ctx.handedTasks }).toStrictEqual({
-    report: {
-      applied: [],
-      pending: [
-        {
-          what: 'v1 task schedule digest',
-          detail:
-            'waits for the owner as question q1ab; once approved, its task counts its times from then, so no run that fell due since v1 last handled it at 2026-03-01T12:00Z runs',
-        },
-      ],
-      unrepresentable: [
-        {
-          what: 'v1 task digest-1',
-          detail:
-            "its schedule digest didn't convert to a task, so any of its files stay under tasks/digest-1 with no task to reach them, and its history stays in imported history",
-        },
-      ],
-      accounted: {
-        trigger_definitions: {
-          kind: 'rows',
-          imported: 0,
-          skipped: 0,
-          pending: 1,
-          unrepresentable: 0,
-        },
+  expect(report).toStrictEqual({
+    applied: [],
+    pending: [
+      {
+        what: 'v1 task schedule digest',
+        detail:
+          'waits for the owner as question q1ab; once approved, its task counts its times from then, so no run that fell due since v1 last handled it at 2026-03-01T12:00Z runs',
+      },
+    ],
+    unrepresentable: [
+      {
+        what: 'v1 task digest-1',
+        detail:
+          "its schedule digest didn't convert to a task, so any of its files stay under tasks/digest-1 with no task to reach them, and its history stays in imported history",
+      },
+    ],
+    accounted: {
+      trigger_definitions: {
+        kind: 'rows',
+        imported: 0,
+        skipped: 0,
+        pending: 1,
+        unrepresentable: 0,
       },
     },
-    handedTasks: [new Map()],
   });
 });
 
@@ -816,7 +808,6 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
     taskTools: [],
     ownerZone: null,
     toolRenames: {},
-    onTasks: () => {},
     carryTask: () => {},
     readAccountIDs: () => new Set(),
     readNowMs: () => 0,

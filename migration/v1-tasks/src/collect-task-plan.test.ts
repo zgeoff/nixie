@@ -1099,6 +1099,17 @@ test.each([
       { tool: 'drive.read', accounts: null },
     ],
   ],
+  [
+    'SDK names beside a dotted account limit',
+    {
+      tools: ['mcp__nixie__gmail_read', 'mcp__nixie__drive_read'],
+      connections: { 'gmail.read': ['k7'] },
+    },
+    [
+      { tool: 'gmail.read', accounts: [{ shortID: 'k7', accountID: 'conn-work' }] },
+      { tool: 'drive.read', accounts: null },
+    ],
+  ],
   ['a tool that uses any account', { tools: ['gmail.read'], connections: {} }, []],
 ])(
   'it plans a task with the accounts of each tool for a definition with %s',

@@ -16,7 +16,7 @@ test('it reads every option', () => {
         '--target-key-file',
         '/keys/root',
       ],
-      {},
+      { NIXIE_FILES_DIR: '/v2/files' },
     ),
   ).toStrictEqual({
     kind: 'valid',
@@ -27,6 +27,7 @@ test('it reads every option', () => {
       fingerprintFile: '/v1.sha256',
       targetPath: '/v2/nixie.db',
       targetKeyFile: '/keys/root',
+      filesDir: '/v2/files',
     },
   });
 });
@@ -46,7 +47,7 @@ test('it reads the definitions folder v1 last read from the environment', () => 
         '--target-key-file',
         '/r',
       ],
-      { NIXIE_DEFINITIONS_DIR: '/v1/definitions' },
+      { NIXIE_FILES_DIR: '/v2/files', NIXIE_DEFINITIONS_DIR: '/v1/definitions' },
     ),
   ).toMatchObject({ kind: 'valid', settings: { definitionsDir: '/v1/definitions' } });
 });
@@ -62,7 +63,7 @@ test('it reads the config.yaml v1 last started with', () => {
         '--target-key-file=/r',
         '--v1-config=/v1/config.yaml',
       ],
-      {},
+      { NIXIE_FILES_DIR: '/v2/files' },
     ),
   ).toMatchObject({ kind: 'valid', settings: { v1ConfigFile: '/v1/config.yaml' } });
 });
@@ -101,7 +102,7 @@ test.each([
     ['--source=', '--key-file=', '--fingerprint=', '--target=', '--target-key-file='],
   ],
 ])('it refuses %s', (_case, args) => {
-  expect(parseCLIArgs(args, {})).toMatchObject({ kind: 'invalid' });
+  expect(parseCLIArgs(args, { NIXIE_FILES_DIR: '/v2/files' })).toMatchObject({ kind: 'invalid' });
 });
 
 test('it never repeats a stray argument in its refusal', () => {
@@ -112,26 +113,40 @@ test('it never repeats a stray argument in its refusal', () => {
 });
 
 test.each([
-  ['an unset zone as none', {}, { kind: 'valid', settings: { ownerZone: null } }],
+  [
+    'an unset zone as none',
+    { NIXIE_FILES_DIR: '/v2/files' },
+    { kind: 'valid', settings: { ownerZone: null } },
+  ],
   [
     'an empty zone as none',
-    { NIXIE_OWNER_ZONE: '' },
+    { NIXIE_FILES_DIR: '/v2/files', NIXIE_OWNER_ZONE: '' },
     { kind: 'valid', settings: { ownerZone: null } },
   ],
   [
     'the owner zone',
-    { NIXIE_OWNER_ZONE: 'Australia/Sydney' },
+    { NIXIE_FILES_DIR: '/v2/files', NIXIE_OWNER_ZONE: 'Australia/Sydney' },
     { kind: 'valid', settings: { ownerZone: 'Australia/Sydney' } },
   ],
-  ['an empty files folder as unset', { NIXIE_FILES_DIR: '' }, { kind: 'valid' }],
   [
-    'a files folder as a refusal',
-    { NIXIE_FILES_DIR: '/synthetic/files' },
-    { kind: 'refused', code: 'files-dir-set' },
+    'an unset files folder as a refusal',
+    {},
+    {
+      kind: 'invalid',
+      issue: 'NIXIE_FILES_DIR must name the folder that nixie start will keep files in',
+    },
+  ],
+  [
+    'an empty files folder as a refusal',
+    { NIXIE_FILES_DIR: '' },
+    {
+      kind: 'invalid',
+      issue: 'NIXIE_FILES_DIR must name the folder that nixie start will keep files in',
+    },
   ],
   [
     'a zone that is not one as a refusal',
-    { NIXIE_OWNER_ZONE: 'Mars/Olympus' },
+    { NIXIE_FILES_DIR: '/v2/files', NIXIE_OWNER_ZONE: 'Mars/Olympus' },
     {
       kind: 'invalid',
       issue: 'NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',

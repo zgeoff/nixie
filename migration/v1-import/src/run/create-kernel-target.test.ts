@@ -41,6 +41,7 @@ async function setupTest() {
     fingerprintFile: files.fingerprintFile,
     targetPath: join(targetDir, 'nixie.db'),
     targetKeyFile,
+    filesDir: files.filesDir,
   };
 
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
@@ -191,6 +192,68 @@ test('it acts in the conversion window on a conversion-mode host, then activates
   expect(outcome).toMatchObject({
     kind: 'imported',
     manifest: { conversions: { synthetic: { applied: [{ detail: 'done' }] } } },
+  });
+});
+
+test('it fills the new installation after the history of every importer, and before the first conversion', async () => {
+  const ctx = await setupTest();
+
+  const steps: string[] = [];
+
+  const kernel = createKernelTestTarget({
+    imports: [
+      () => {
+        steps.push('fill');
+
+        return Promise.resolve();
+      },
+    ],
+  });
+
+  const buildStep = (name: string) => ({
+    name,
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () => {
+      steps.push(`run ${name}`);
+
+      return Promise.resolve({ counts: {}, excluded: [], accounted: {} });
+    },
+    convert: () => {
+      steps.push(`convert ${name}`);
+
+      return Promise.resolve({ applied: [], pending: [], unrepresentable: [] });
+    },
+    verify: () => Promise.resolve([]),
+  });
+
+  await runImport(ctx.options, [buildStep('first'), buildStep('second')], kernel.target);
+
+  expect(steps).toStrictEqual([
+    'run first',
+    'run second',
+    'fill',
+    'convert first',
+    'convert second',
+  ]);
+});
+
+test('it refuses with the reason when the distribution cannot fill the new installation, and leaves nothing', async () => {
+  const ctx = await setupTest();
+
+  const kernel = createKernelTestTarget({
+    imports: [() => Promise.reject(new Error('a rule names an action that is not there'))],
+  });
+
+  const outcome = await runImport(ctx.options, [], kernel.target);
+
+  expect({ outcome, left: existsSync(ctx.options.targetPath) }).toMatchObject({
+    outcome: {
+      kind: 'refused',
+      code: 'staging-failed',
+      detail: expect.stringContaining('a rule names an action that is not there'),
+    },
+    left: false,
   });
 });
 

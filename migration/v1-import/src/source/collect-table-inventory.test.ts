@@ -10,8 +10,16 @@ test.each([
     { class: 'derived', reason: 'an index of record sequences per thread, rebuilt from history' },
   ],
   ['notebook_notes', 0, { class: 'empty' }],
-  ['backup_sets', 3, { class: 'no-feature-yet', feature: 'backup' }],
-  ['identities', 2, { class: 'not-supported', feature: 'sign-in' }],
+  ['stored_credentials', 3, { class: 'no-feature-yet', feature: 'stored credentials' }],
+  [
+    'identities',
+    2,
+    {
+      class: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 sign-ins, which belong to the old server; each browser signs in once more',
+    },
+  ],
   [
     'enrolment_codes',
     1,
@@ -25,6 +33,14 @@ test.each([
   );
 
   expect(inventory).toStrictEqual({ entries: [{ table, rows, ...expected }], refusals: [] });
+});
+
+test('it leaves a table waiting only for a feature that v2 has not ported', () => {
+  const waiting = [...v1Tables].flatMap(([table, home]) =>
+    home.kind === 'no-feature-yet' ? [table] : [],
+  );
+
+  expect(waiting.toSorted()).toStrictEqual(['stored_credentials']);
 });
 
 test('it lists every table of the source once, in name order', () => {
@@ -75,7 +91,7 @@ test('it refuses a table v1 never had, naming it', () => {
     {
       code: 'table-unknown',
       detail:
-        'v1 at schema version 132 has no table garden_beds (0 rows); import only a source the supported v1 release wrote',
+        'v1 at schema version 133 has no table garden_beds (0 rows); import only a source the supported v1 release wrote',
     },
   ]);
 });

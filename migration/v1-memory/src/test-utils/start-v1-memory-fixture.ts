@@ -16,6 +16,7 @@ import {
   createKernelTestTarget,
   createV1Source,
   openTargetStore,
+  seedNewestV1Schema,
 } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 import { v1Memory } from '../v1-memory.ts';
@@ -32,6 +33,7 @@ interface SourceFiles {
   readonly sourceDir: string;
   readonly keyFile: string;
   readonly fingerprintFile: string;
+  readonly filesDir: string;
 }
 
 // Runs the whole import, as nixie's import command does, over a v1 source on disk, with the
@@ -94,9 +96,16 @@ export function startV1MemoryFixture() {
       mkdirSync(sourceDir);
 
       const digests = ['nixie.db', 'keys.db'].map((name) => {
-        const bytes = Bun.gunzipSync(readFileSync(join(fixtureDir, `${name}.gz`)));
+        const path = join(sourceDir, name);
+        const packed = readFileSync(join(fixtureDir, `${name}.gz`));
 
-        writeFileSync(join(sourceDir, name), bytes);
+        writeFileSync(path, Bun.gunzipSync(packed));
+
+        if (name === 'nixie.db') {
+          seedNewestV1Schema(path);
+        }
+
+        const bytes = readFileSync(path);
 
         return `${new Bun.CryptoHasher('sha256').update(bytes).digest('hex')}  ${name}\n`;
       });
@@ -105,7 +114,12 @@ export function startV1MemoryFixture() {
 
       writeFileSync(fingerprintFile, digests.join(''));
 
-      return runOn({ sourceDir, keyFile: join(fixtureDir, 'deployment.key'), fingerprintFile });
+      return runOn({
+        sourceDir,
+        keyFile: join(fixtureDir, 'deployment.key'),
+        fingerprintFile,
+        filesDir: join(folder, 'files'),
+      });
     },
 
     // A synthetic v1 source on disk with the given memory tables beside its history.

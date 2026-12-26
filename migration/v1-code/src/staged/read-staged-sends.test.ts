@@ -60,6 +60,7 @@ function setupTest() {
           fingerprintFile: files.fingerprintFile,
           targetPath: join(targetDir, 'nixie.db'),
           targetKeyFile,
+          filesDir: files.filesDir,
         },
         [probe],
         createTestTarget(),
