@@ -39,7 +39,7 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
     <ForgottenItemsContext value={{ itemIDs, onForgotten }}>
       <main className={pageStyles.page}>
         <h1 className={pageStyles.heading}>Memory</h1>
-        {search.item === undefined || itemIDs.has(search.item) ? null : (
+        {search.item === undefined ? null : (
           <MemoryItemView
             itemID={search.item}
             key={search.item}

@@ -15,6 +15,49 @@ import { MemoryPage } from './memory-page.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 import type { MemorySearch } from './types.ts';
 
+test('it keeps Close when a bulk forget removes the open item', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.list': {
+      items: [],
+      total: 1,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+    'memory.forget': {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: { items: 0, startedAtMs: 5 },
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ view: 'retired', item: 'item-1' }} />,
+    { nixie: stub.nixie },
+  );
+
+  await rendered.findByText('Waters the ferns on Mondays', { selector: 'p' });
+  await user.click(rendered.getByRole('button', { name: 'Forget everything' }));
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+  await rendered.findByText('nixie forgot 1 item.');
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect({
+    words: rendered.queryByText('Waters the ferns on Mondays', { selector: 'p' }),
+    searches: onSearch.mock.calls,
+  }).toStrictEqual({ words: null, searches: [[{ view: 'retired' }]] });
+});
+
 test('it opens with the pinned items, how full their space is, and the topics', async () => {
   const stub = buildStubNixie({
     'memory.list': {
