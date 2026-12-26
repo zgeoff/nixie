@@ -326,3 +326,47 @@ test('it keeps the accounts over a crash', async () => {
 
   expect(listed.accounts).toMatchObject([{ accountID, state: 'working' }]);
 });
+
+test('it keeps account history across sign-in until you forget the account', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin);
+
+  const host = ctx.getHost();
+  const you = host.capability();
+
+  const listed = await you.act('google.list-accounts', {});
+
+  invariant(listed.kind === 'done');
+
+  const activity = await you.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done');
+
+  const readHistory = async () => {
+    const list = await host.readActionPayloads(listed.actionID);
+    const page = await host.readActionPayloads(activity.actionID);
+
+    return { list: list.settled?.kind, activity: page.settled?.kind };
+  };
+
+  await ctx.connect(ctx.robin, { accountID });
+
+  const reconnected = await readHistory();
+  const forgotten = await ctx.act('google.forget-account', { accountID });
+
+  await ctx.settle();
+
+  expect({
+    copied: activity.value.records,
+    reconnected,
+    forgotten: forgotten.kind,
+    removed: await readHistory(),
+  }).toStrictEqual({
+    copied: expect.arrayContaining([
+      expect.objectContaining({ operation: 'google.list-accounts' }),
+    ]),
+    reconnected: { list: 'present', activity: 'present' },
+    forgotten: 'done',
+    removed: { list: 'erased', activity: 'erased' },
+  });
+});
