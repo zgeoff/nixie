@@ -12,7 +12,7 @@ nixie's own. The page is `/servers`.
   you to sign in. nixie refuses an address on its own machine, even one that `NIXIE_LOCAL_ORIGINS`
   names.
 - change: the same form filled in. A new address, range or client ends the sign-in, and so does
-  taking a scope away. The row then says that the sign-in ended.
+  taking a scope away. When the user had signed in before, the row then says that the sign-in ended.
 - disconnect: removes the server, its tools and its sign-in after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
@@ -41,8 +41,8 @@ bun verify browser snapshot --until-text water_bed
 ```
 
 To connect another server, press "Connect a server", and fill in the form by the refs of the
-snapshot with any https address. When nixie holds no passkey, "Connect it" opens a dialog. Press
-"Add a passkey" in it. The new row says "Needs you to sign in", and lists no tools.
+snapshot with an https address on another host. When nixie holds no passkey, "Connect it" opens a
+dialog. Press "Add a passkey" in it. The new row says "Needs you to sign in", and lists no tools.
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
 read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and

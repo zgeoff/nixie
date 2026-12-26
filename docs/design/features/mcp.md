@@ -255,7 +255,7 @@ interface ListedServer {
   which names the change and shows the arguments again. Your yes lets the call go to the tool as you
   then saw it, when its arguments fit the tool's form. When the server's address changed, or the
   arguments no longer fit, the attempt throws a `SendRefusedError` with `changed: 'nothing'` in
-  place of asking.
+  place of asking. You can only reject an open card whose arguments no longer fit.
 - Each listing names the listing that each unchanged tool dates from, so a yes to a card that waited
   never counts for a tool that changed meanwhile. A change of the tool leaves the open card as it
   is, because a stale card would ask you once more without naming the change. A change of the
@@ -285,7 +285,8 @@ interface ListedServer {
 - When an answer breaks the tool's own output form, the reason says that the tool answered, and
   quotes nothing of the answer. A read fails with that reason. For a change, the attempt asks you
   with a `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done. A `check`
-  settles it before you are asked. With a `repeat_key`, nixie asks after the third such answer.
+  settles it before you are asked. With a `repeat_key`, nixie sends the call again and asks from the
+  third attempt on.
 
 What the call answers with:
 
@@ -417,7 +418,7 @@ is sealed.
 | `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                                |
 | `mcp.sign-in-ended`                  | nothing                                                                                                                                                                                  |
 | `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form, the names of the dropped tools and the listing that each unchanged tool dates from |
-| `mcp.call-asked`                     | the action's ID, and whether nixie asked about a changed tool, with its version, or about an answer that breaks the form                                                                 |
+| `mcp.call-asked`                     | the action's ID, and whether nixie asked about a changed tool, with its version, or about an answer that breaks the form, or nothing once the call ended                                 |
 | `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                                                                       |
 | `mcp.disconnected`                   | nothing                                                                                                                                                                                  |
 
