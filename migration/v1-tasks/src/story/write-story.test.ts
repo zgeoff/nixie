@@ -46,5 +46,5 @@ test('it says why the task took no message', async () => {
     entries: [{ atMs: 0, from: 'from the conversation', text: 'Which pond?' }],
   });
 
-  expect(lost).toInclude('the task ended');
+  expect(lost).toBe('{"kind":"refused","detail":"the task ended"}');
 });
