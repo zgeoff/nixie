@@ -38,11 +38,9 @@ bun verify browser snapshot
 ```
 
 With a key saved, "Recording" shows beside "Photos" in the conversation. No browser command can pick
-a file there, so make a sound file of 12 seconds, from the repo root:
-
-```bash
-bun -e "import { buildMP3Bytes } from './modules/files/src/test-utils/index.ts'; await Bun.write('/tmp/greenhouse.mp3', buildMP3Bytes(12))"
-```
+a file there, so write the bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
+[the files feature's test utils](../../../../modules/files/src/test-utils/index.ts), to
+`/tmp/greenhouse.mp3` with `bun -e`.
 
 A stand-in answers each question with the text you give it. Queue its answer and the assistant's
 question, then send the file with `send-upload`:
