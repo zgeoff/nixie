@@ -81,6 +81,13 @@ async function setupTest(options: SetupOptions) {
 
       return listed.kind === 'done' ? listed.value : [];
     },
+
+    // Says yes to the one card that waits, and lets what follows end.
+    approve: async () => {
+      await ctx.you().act('kernel.answer', { ...(await ctx.readCard()), choice: 'approve' });
+
+      await waitForQuiet();
+    },
     readOutcome: async (call: object) => {
       invariant('actionID' in call && typeof call.actionID === 'string', JSON.stringify(call));
 
@@ -354,24 +361,215 @@ test('it lets the caller go on after 10 seconds, and gives the later answer as t
   });
 });
 
-test('it makes the card of a call stale when its tool changes while the card waits', async () => {
+test.each([
+  ['the page was open before the change', true],
+  ['the page was opened after it', false],
+])(
+  'it tells the user that the tool of a waiting call changed, and asks once more, when %s',
+  async (_name, isOpenBefore) => {
+    const ctx = await setupTest({ tools: [buildTool()] });
+
+    ctx.asking.add('orchard.prune');
+
+    const waiting = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+    const early = await ctx.readCard();
+
+    ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+    await ctx.lookAgain();
+
+    const late = await ctx.readCard();
+
+    await ctx.you().act('kernel.answer', { ...(isOpenBefore ? early : late), choice: 'approve' });
+
+    await waitForQuiet();
+
+    const asked = await ctx.readAsked();
+
+    const sentBefore = ctx.inputs.length;
+
+    await ctx.approve();
+
+    expect({
+      asked,
+      sentBefore,
+      ended: await ctx.readOutcome(waiting),
+      left: await ctx.readAsked(),
+      inputs: ctx.inputs,
+    }).toMatchObject({
+      asked: [
+        {
+          description: {
+            value: {
+              sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+              fields: [
+                { label: 'What it says it does now', value: 'Fells a tree.' },
+                { label: 'What it may do now', value: "Change things, and that can't be undone" },
+                { label: 'Input tree', value: 'pear' },
+              ],
+            },
+          },
+        },
+      ],
+      sentBefore: 0,
+      ended: { value: { result: { kind: 'done' } } },
+      left: [],
+      inputs: [{ tree: 'pear' }],
+    });
+  },
+);
+
+test('it tells the user of a changed tool after a restart, and asks no third time after another', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  ctx.asking.add('orchard.prune');
+
+  const waiting = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+  await ctx.lookAgain();
+  await ctx.restart();
+  await ctx.approve();
+
+  const asked = await ctx.readAsked();
+
+  await ctx.restart();
+  await ctx.approve();
+
+  expect({
+    asked,
+    ended: await ctx.readOutcome(waiting),
+    left: await ctx.readAsked(),
+    inputs: ctx.inputs,
+  }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+          },
+        },
+      },
+    ],
+    ended: { value: { result: { kind: 'done' } } },
+    left: [],
+    inputs: [{ tree: 'pear' }],
+  });
+});
+
+test('it tells the user of a tool that changed after a yes that a pause kept', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  ctx.asking.add('orchard.prune');
+
+  await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+  await ctx.you().act('kernel.pause', {});
+  await ctx.approve();
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+  await ctx.lookAgain();
+  await ctx.you().act('kernel.resume', {});
+
+  await waitForQuiet();
+
+  const asked = await ctx.readAsked();
+
+  const sentBefore = ctx.inputs.length;
+
+  await ctx.approve();
+
+  expect({ asked, sentBefore, left: await ctx.readAsked(), inputs: ctx.inputs }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+          },
+        },
+      },
+    ],
+    sentBefore: 0,
+    left: [],
+    inputs: [{ tree: 'pear' }],
+  });
+});
+
+test('it asks again about each further change of the tool', async () => {
   const ctx = await setupTest({ tools: [buildTool()] });
 
   ctx.asking.add('orchard.prune');
 
   await ctx.you().actByName('orchard.prune', { tree: 'pear' });
 
-  const card = await ctx.readCard();
-
   ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
 
   await ctx.lookAgain();
+  await ctx.approve();
 
-  const answered = await ctx.you().act('kernel.answer', { ...card, choice: 'approve' });
+  ctx.server.setTools([buildTool({ description: 'Burns a tree.' })]);
 
-  expect({ answered, sent: ctx.readSent() }).toMatchObject({
-    answered: { value: { kind: 'stale' } },
-    sent: ['tools/list'],
+  await ctx.lookAgain();
+  await ctx.approve();
+
+  expect({ asked: await ctx.readAsked(), inputs: ctx.inputs }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            fields: [{ value: 'Burns a tree.' }, expect.anything(), expect.anything()],
+          },
+        },
+      },
+    ],
+    inputs: [],
+  });
+});
+
+test('it sends a waiting call on one yes when only another tool changed', async () => {
+  const ctx = await setupTest({ tools: [buildTool(), buildTool({ name: 'graft' })] });
+
+  ctx.asking.add('orchard.prune');
+
+  await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  ctx.server.setTools([buildTool(), buildTool({ name: 'graft', description: 'Joins 2 trees.' })]);
+
+  await ctx.lookAgain();
+  await ctx.restart();
+  await ctx.approve();
+
+  expect({ left: await ctx.readAsked(), inputs: ctx.inputs }).toStrictEqual({
+    left: [],
+    inputs: [{ tree: 'pear' }],
+  });
+});
+
+test('it refuses a waiting call whose server is at another address since, though the user said yes', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  ctx.asking.add('orchard.prune');
+
+  const waiting = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  // The address of a server is its URL within a range.
+  await ctx.connectServer('orchard', { within: '10.0.0.0/8', replaces: true });
+  await ctx.approve();
+
+  expect({ ended: await ctx.readOutcome(waiting), inputs: ctx.inputs }).toMatchObject({
+    ended: {
+      value: {
+        result: {
+          outcome: {
+            kind: 'failed',
+            reason:
+              'the server of orchard.prune is at another address since this call was made, so nixie sent nothing',
+          },
+        },
+      },
+    },
+    inputs: [],
   });
 });
 

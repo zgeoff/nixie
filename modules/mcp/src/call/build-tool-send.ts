@@ -1,5 +1,5 @@
 import type { Files } from '@heynixie/files';
-import { NeedsUserError, SendRefusedError, done } from '@heynixie/kernel';
+import { SendRefusedError, done } from '@heynixie/kernel';
 import type { AttemptContext, FeatureNetwork, JsonObject, ProbeResult } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -14,6 +14,7 @@ import type { ConnectedServer, OfferedTool, ToolVersion } from '../types.ts';
 import { callTool } from '../wire/call-tool.ts';
 import { addLeftOutLine } from './add-left-out-line.ts';
 import type { Picture } from './build-reply.ts';
+import { CallAskError } from './call-ask-error.ts';
 import { pickCallStep } from './pick-call-step.ts';
 import { pickCheckResult } from './pick-check-result.ts';
 import type { PictureType } from './pick-picture-type.ts';
@@ -53,28 +54,9 @@ export function buildToolSend(
     // which ends first.
     timeLimitMs: CALL_LIMIT_MS + 5000,
     attempt: (intent, context) =>
-      withCallLimit(parts, context.signal, async (signal) => {
-        const asked = { server, tool, intent, context, signal };
-
-        const current = await readCallable(parts, asked);
-
-        const reply = await sendCall(parts, {
-          ...current,
-          input: buildSentInput(current.tool, intent.input, context.key),
-          network: context.network,
-          signal,
-
-          // The tool can change while a handshake is under way, even back to one that was allowed before.
-          // The answer is read by the form of the tool that the call began with.
-          checkAgain: () => {
-            if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
-              throw buildUnsentError(`${server.name}.${tool.name} changed as the call was leaving`);
-            }
-          },
-        });
-
-        return stageReply(parts.files, tool.name, reply, context);
-      }),
+      withAskKept(parts, { server, intent, context }, (signal) =>
+        sendAllowedCall(parts, { server, tool, intent, context, signal }),
+      ),
     ...(check === null
       ? {}
       : {
@@ -91,7 +73,7 @@ export function buildToolSend(
             ),
         }),
     record: (tx, intent, outcome) => {
-      parts.asked.delete(intent.actionID);
+      parts.dropAsk(intent.actionID);
 
       const sent = outcome.kind === 'done' ? outcome.sent : null;
 
@@ -100,6 +82,37 @@ export function buildToolSend(
         : writeReply(parts.files, tx.wired, intent.actionID, sent);
     },
   };
+}
+
+interface AskingCall {
+  readonly server: ConnectedServer;
+  readonly intent: CallIntent;
+  readonly context: AttemptContext<ServerScope>;
+}
+
+// Runs an attempt within the limit of a call, and keeps what it asks the user before the card shows.
+async function withAskKept<T>(
+  parts: Pick<CallParts, 'clock' | 'writeAsk'>,
+  call: AskingCall,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const context = call.context;
+
+  try {
+    return await withCallLimit(parts, context.signal, work);
+  } catch (error) {
+    if (error instanceof CallAskError) {
+      await context.write((tx) =>
+        parts.writeAsk(tx.wired, {
+          serverID: call.server.id,
+          actionID: call.intent.actionID,
+          ask: error.ask,
+        }),
+      );
+    }
+
+    throw error;
+  }
 }
 
 function withCallLimit<T>(
@@ -127,6 +140,32 @@ interface CallAttempt extends Callable {
   readonly intent: CallIntent;
   readonly context: AttemptContext<ServerScope>;
   readonly signal: AbortSignal;
+}
+
+// Sends the call to the tool as it stands, once the user or their rules let it go there.
+async function sendAllowedCall(parts: CallParts, asked: CallAttempt): Promise<SentReply> {
+  const context = asked.context;
+
+  const current = await readCallable(parts, asked);
+
+  const reply = await sendCall(parts, {
+    ...current,
+    input: buildSentInput(current.tool, asked.intent.input, context.key),
+    network: context.network,
+    signal: asked.signal,
+
+    // The tool can change while a handshake is under way, even back to one that was allowed before.
+    // The answer is read by the form of the tool that the call began with.
+    checkAgain: () => {
+      if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
+        throw buildUnsentError(
+          `${asked.server.name}.${asked.tool.name} changed as the call was leaving`,
+        );
+      }
+    },
+  });
+
+  return stageReply(parts.files, asked.tool.name, reply, context);
 }
 
 // The tool as it stands, once a call may go to it. The server is listed first when no listing worked since
@@ -166,7 +205,10 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
   const step = pickCallStep({
     tool: `${server.name}.${asked.tool.name}`,
     made: intent.version,
-    approved: parts.asked.get(intent.actionID) ?? null,
+    changed: intent.changed,
+
+    // An attempt that was cut off can have kept what it never came to ask.
+    approved: asked.context.given === null ? null : findToldVersion(parts, intent),
     current,
     isFitting:
       found !== null &&
@@ -183,9 +225,9 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
   );
 
   if (step.kind === 'ask') {
-    parts.asked.set(intent.actionID, current);
+    throw new CallAskError(step.sentence, {
+      ask: { kind: 'changed', version: current },
 
-    throw new NeedsUserError(step.sentence, {
       // An attempt that was lost before this one may have arrived.
       changed: asked.context.attempt > 1 && asked.context.given === null ? 'unknown' : 'nothing',
       fields: [
@@ -210,6 +252,16 @@ function findCallable(parts: CallParts, serverID: string, name: string): Callabl
 
 function toVersion(callable: Callable): ToolVersion {
   return buildToolVersion(callable.server, callable.tool);
+}
+
+// The changed tool that the call last asked the user about, or null.
+function findToldVersion(
+  parts: Pick<CallParts, 'findAsk'>,
+  intent: CallIntent,
+): ToolVersion | null {
+  const ask = parts.findAsk(intent.actionID);
+
+  return ask?.version ?? null;
 }
 
 // A changed hint shows nowhere else on the question.
@@ -355,11 +407,14 @@ function findCheck(parts: CallParts, asked: AskedCheck): FoundCheck | null {
 }
 
 function isAllowed(
-  parts: Pick<CallParts, 'asked'>,
+  parts: Pick<CallParts, 'findAsk'>,
   intent: CallIntent,
   current: ToolVersion,
 ): boolean {
-  return current === intent.version || current === parts.asked.get(intent.actionID);
+  return (
+    current === findToldVersion(parts, intent) ||
+    (current === intent.version && intent.changed === null)
+  );
 }
 
 // Keeps the pictures with the call, so forgetting the call forgets them.

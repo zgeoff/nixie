@@ -23,6 +23,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a restore of a store with an open send writes it, and the part that restores one has none',
   'kernel.send-working':
     'only a provider that says it is still at work writes it, and none in the story does',
+  'mcp.call-asked':
+    'only a call whose tool changed while it waited writes it, and no part of the story makes one',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

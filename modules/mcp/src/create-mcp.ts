@@ -3,10 +3,10 @@ import { defineFeature } from '@heynixie/kernel';
 import type { Clock, WiredRead } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
-import type { CallParts } from './call/types.ts';
+import type { CallParts, WaitingAsk } from './call/types.ts';
 import { toolsChanged } from './changes/tools-changed.ts';
 import { toolsListed } from './changes/tools-listed.ts';
-import { SERVER_SHORT_ID_PREFIX } from './constants.ts';
+import { MCP_KINDS, SERVER_SHORT_ID_PREFIX, SERVER_SUBJECT_TYPE } from './constants.ts';
 import { makeOfferPicker } from './corrections/make-offer-picker.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
@@ -82,6 +82,15 @@ export function createMCP(options: MCPOptions) {
 
   const signIns = kit.uses.signIns;
 
+  const writeAsk = kit.port(async (tx, asked: WaitingAsk): Promise<void> => {
+    await tx.append({
+      kind: MCP_KINDS.callAsked,
+      subject: { type: SERVER_SUBJECT_TYPE, id: asked.serverID },
+      copies: [],
+      payload: { actionID: asked.actionID, ask: { ...asked.ask } },
+    });
+  });
+
   const callParts: CallParts = {
     signIns,
     files: kit.uses.files,
@@ -91,7 +100,9 @@ export function createMCP(options: MCPOptions) {
     findTrouble: (id) => findTrouble(list.findByID(id), list.times, clock.now()),
     findServer: list.findByID,
     waitForListing: (id, signal) => list.waitForListing(id, clock, signal),
-    asked: new Map(),
+    findAsk: list.findAsk,
+    dropAsk: list.dropAsk,
+    writeAsk,
   };
 
   const lister = buildToolLister({
