@@ -69,7 +69,7 @@ test('it reads any other file of a message only on a press, and downloads it und
 
   const rendered = render(<SentFile file="file-1" />, ctx);
 
-  const chip = await rendered.findByRole('button', { name: 'Download plan.csv' });
+  const chip = await rendered.findByRole('button', { name: 'Download plan.csv · 4 B' });
 
   const before = { text: chip.textContent, reads: ctx.openFile.mock.calls.length };
 
@@ -135,7 +135,7 @@ test('it says that a file of a message is unavailable when its download finds no
 
   const rendered = render(<SentFile file="file-1" />, ctx);
 
-  const chip = await rendered.findByRole('button', { name: 'Download plan.csv' });
+  const chip = await rendered.findByRole('button', { name: 'Download plan.csv · 4 B' });
 
   await ctx.user.click(chip);
 
