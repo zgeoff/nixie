@@ -703,7 +703,11 @@ declare module '@heynixie/contract' {
             | 'decision'
             | 'answered'
             | 'unanswered'
-            | 'lost';
+            | 'lost'
+            | 'message-waiting'
+            | 'message-sent'
+            | 'message-failed'
+            | 'message-unsure';
 
           // field: time
           readonly atMs: number;

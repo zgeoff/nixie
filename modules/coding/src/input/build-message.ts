@@ -85,17 +85,17 @@ export function buildMessage(
         return refuse(plan.refusal);
       }
 
-      await writeCodingEvent(tx, {
-        kind: CODING_KINDS.answerDue,
-        sessionID: plan.intent.codingID,
-        clear: { actionID: tx.action.id, threadID: plan.intent.threadID },
-      });
-
       const wordsID = await writeCodingEvent(tx, {
         kind: CODING_KINDS.wordsKept,
         sessionID: input.codingID,
         clear: {},
         payload: { text: input.text },
+      });
+
+      await writeCodingEvent(tx, {
+        kind: CODING_KINDS.answerDue,
+        sessionID: plan.intent.codingID,
+        clear: { actionID: tx.action.id, threadID: plan.intent.threadID, wordsID },
       });
 
       return tx.send({ ...plan.intent, wordsID, actionID: tx.action.id });
@@ -121,32 +121,43 @@ export function buildMessage(
       record: async (tx, intent, outcome) => {
         const messageRef = outcome.kind === 'done' ? (outcome.sent?.messageRef ?? null) : null;
 
-        await writeMessageOutcome(tx, intent, messageRef);
+        if (messageRef === null) {
+          await writeCodingEvent(tx, {
+            kind: CODING_KINDS.messageFailed,
+            sessionID: intent.codingID,
+            clear: { actionID: intent.actionID, state: toMessageState(outcome) },
+          });
 
-        return messageRef === null
-          ? undefined
-          : done({ codingID: toCodingID(intent.codingID), messageID: messageRef });
+          return;
+        }
+
+        await writeMessageSent(tx, intent, messageRef);
+
+        return done({ codingID: toCodingID(intent.codingID), messageID: messageRef });
       },
     },
   };
 }
 
-async function writeMessageOutcome(
+type MessageOutcome =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'failed' | 'abandoned'; readonly mayHaveGone?: true };
+
+// How far a message got that the service gave no ID for.
+function toMessageState(outcome: MessageOutcome): 'sent' | 'failed' | 'unsure' {
+  if (outcome.kind === 'done') {
+    return 'sent';
+  }
+
+  return outcome.mayHaveGone === true ? 'unsure' : 'failed';
+}
+
+async function writeMessageSent(
   tx: WriteTx<CodingScope>,
   intent: MessageIntent,
-  messageRef: string | null,
+  messageRef: string,
 ): Promise<void> {
   const sessionID = intent.codingID;
-
-  if (messageRef === null) {
-    await writeCodingEvent(tx, {
-      kind: CODING_KINDS.messageFailed,
-      sessionID,
-      clear: { actionID: intent.actionID },
-    });
-
-    return;
-  }
 
   await writeCodingEvent(tx, {
     kind: CODING_KINDS.messageSent,

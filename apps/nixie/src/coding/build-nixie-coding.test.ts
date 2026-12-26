@@ -3,10 +3,12 @@ import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -108,7 +110,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     },
 
     // Has the task start a session, and waits until its model has read how that went.
-    startInTask: async (taskID: string, url: string) => {
+    startInTask: async (taskID: InputOf<NixieOperations['tasks.post']>['to'], url: string) => {
       const readRequests = () => testHost.scripted.requests.filter((request) => isOfTask(request));
 
       testHost.scripted.push(

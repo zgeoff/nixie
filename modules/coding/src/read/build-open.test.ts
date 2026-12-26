@@ -1,0 +1,180 @@
+import { expect, test } from 'bun:test';
+import { z } from 'zod';
+import { startCodingHost } from '../test-utils/start-coding-host.ts';
+
+interface PageInput {
+  readonly codingID: string;
+  readonly before?: number | null;
+}
+
+async function setupTest() {
+  const ctx = await startCodingHost();
+
+  const entry = z.object({ what: z.string(), text: z.string().nullable() });
+  const historyPage = z.object({ history: z.array(entry), next: z.number().nullable() });
+
+  return {
+    ...ctx,
+    openHistory: async (input: PageInput) => {
+      const opened = await ctx.readAs(null, 'coding.open', { ...input });
+
+      return historyPage.parse(opened);
+    },
+  };
+}
+
+test('it shows your message in the history before the answer to it, newest first', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The hinge is missing.' });
+
+  await ctx.runWorker('coding.follow');
+  await ctx.readAs(null, 'coding.message', { codingID, text: 'How far are you?' });
+
+  ctx.outside.say('session-1', { kind: 'answered', messageRef: 'message-1', text: 'Half way.' });
+
+  await ctx.runWorker('coding.follow');
+
+  const page = await ctx.openHistory({ codingID });
+
+  expect(page).toStrictEqual({
+    history: [
+      { what: 'answered', text: 'Half way.' },
+      { what: 'message-sent', text: 'How far are you?' },
+      { what: 'blocked', text: 'The hinge is missing.' },
+    ],
+    next: null,
+  });
+});
+
+test('it leaves out what a thread asked the session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  await ctx.readAs('home', 'coding.message', { codingID, text: 'How far are you?' });
+
+  const page = await ctx.openHistory({ codingID });
+
+  expect(page).toStrictEqual({ history: [], next: null });
+});
+
+test('it shows a message as waiting until the service has answered for it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  const held = ctx.outside.holdNextReply('message');
+  const sending = ctx.readAs(null, 'coding.message', { codingID, text: 'How far are you?' });
+
+  await held.reached;
+
+  const page = await ctx.openHistory({ codingID });
+
+  held.release();
+
+  await sending;
+
+  expect(page).toStrictEqual({
+    history: [{ what: 'message-waiting', text: 'How far are you?' }],
+    next: null,
+  });
+});
+
+test('it shows a message that the service refused as failed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.setFailure('message', { kind: 'refused', reason: 'busy', canClear: false });
+
+  await ctx.callAs(null, 'coding.message', { codingID, text: 'How far are you?' });
+
+  const page = await ctx.openHistory({ codingID });
+
+  expect(page).toStrictEqual({
+    history: [{ what: 'message-failed', text: 'How far are you?' }],
+    next: null,
+  });
+});
+
+test.each([
+  { choice: 'happened', what: 'message-sent' },
+  { choice: 'drop', what: 'message-unsure' },
+])('it shows a message that nobody confirmed as $what once you answer $choice', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.setFailure('message', { kind: 'unknown', reason: 'no answer came' });
+
+  await ctx.sendAs(null, 'coding.message', { codingID, text: 'How far are you?' });
+  await ctx.advance(120_000);
+  await ctx.advance(480_000);
+  await ctx.answerQuestion('coding.message', row.choice);
+  await ctx.advance(0);
+
+  const page = await ctx.openHistory({ codingID });
+
+  expect(page).toStrictEqual({
+    history: [{ what: row.what, text: 'How far are you?' }],
+    next: null,
+  });
+});
+
+test('it pages through your messages and what the session did as one history', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  await ctx.readAs(null, 'coding.message', { codingID, text: 'How far are you?' });
+
+  for (let number = 1; number <= 50; number += 1) {
+    ctx.outside.say('session-1', { kind: 'note', label: 'progress', text: `Slat ${number}.` });
+  }
+
+  await ctx.runWorker('coding.follow');
+
+  const newest = await ctx.openHistory({ codingID });
+  const earlier = await ctx.openHistory({ codingID, before: newest.next });
+
+  expect({ count: newest.history.length, oldest: newest.history.at(-1), earlier }).toStrictEqual({
+    count: 50,
+    oldest: { what: 'progress', text: 'Slat 1.' },
+    earlier: { history: [{ what: 'message-sent', text: 'How far are you?' }], next: null },
+  });
+});
+
+test('it leaves nothing of your messages once you forget the session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  await ctx.readAs(null, 'coding.message', { codingID, text: 'Is the plum latch on?' });
+  await ctx.readAs(null, 'coding.stop', { codingID });
+  await ctx.readAs(null, 'coding.forget', { codingID });
+
+  const logged = await ctx.readLoggedText();
+  const opened = await ctx.callAs(null, 'coding.open', { codingID });
+
+  expect({ holds: logged.includes('Is the plum latch on?'), opened }).toMatchObject({
+    holds: false,
+    opened: { kind: 'refused', refusal: { kind: 'unknown-session' } },
+  });
+});

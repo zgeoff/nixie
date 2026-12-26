@@ -145,6 +145,34 @@ test('it shows what a session was asked, what it waits for and what happened in 
   });
 });
 
+test('it shows what you wrote to a session among what happened in it', async () => {
+  const ctx = setupTest(
+    buildMockSession({
+      history: [
+        { eventID: 'e-3', what: 'message-failed', atMs: 1_800_000_000_000, text: 'Still there?' },
+        { eventID: 'e-2', what: 'answered', atMs: 1_799_000_000_000, text: 'The upper one.' },
+        { eventID: 'e-1', what: 'message-sent', atMs: 1_798_000_000_000, text: 'Which hinge?' },
+      ],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Which hinge?');
+
+  const history = rendered.getByRole('region', { name: 'Its history' });
+
+  expect(
+    within(history)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual([
+    expect.stringMatching(/^You wrote a message, which did not arrive · .*Still there\?$/u),
+    expect.stringMatching(/^It answered a message · .*The upper one\.$/u),
+    expect.stringMatching(/^You wrote a message · .*Which hinge\?$/u),
+  ]);
+});
+
 test.each([
   {
     how: 'started',
