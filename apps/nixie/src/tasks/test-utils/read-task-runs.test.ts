@@ -217,9 +217,13 @@ test.each([
   // With 60 tool results the discarded work can grow a busy test process by over 200 MiB.
   // Collect it in batches while keeping the full transcript and every request.
   const acceptsTurn: typeof isForTask = (request) => {
+    if (!isForTask(request)) {
+      return false;
+    }
+
     Bun.gc(true);
 
-    return isForTask(request);
+    return true;
   };
 
   ctx.script(
