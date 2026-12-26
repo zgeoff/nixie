@@ -91,9 +91,16 @@ function pickEditFacts(
 ): Pick<VersionFacts, 'isApproved' | 'editedVersion'> {
   const facts = change.found.facts;
 
-  return wordsVersion === facts.words_version || change.isPart === true
-    ? { isApproved: facts.is_approved === 1, editedVersion: facts.edited_version }
-    : { isApproved: tx.action.approvedBy !== null, editedVersion: wordsVersion };
+  return {
+    isApproved:
+      change.next.text === change.found.item.body.text
+        ? facts.is_approved === 1
+        : tx.action.approvedBy !== null,
+    editedVersion:
+      wordsVersion === facts.words_version || change.isPart === true
+        ? facts.edited_version
+        : wordsVersion,
+  };
 }
 
 export function toWriter(facts: FactsTable): VersionWriter {

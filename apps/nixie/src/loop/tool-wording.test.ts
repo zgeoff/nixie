@@ -62,7 +62,7 @@ test('it names each time in the text of a memory tool as the assistant reads it,
 
 test('it tells the assistant how to open a photo that an item came from', () => {
   expect(TOOL_WORDING['memory.recall'].alongside['files.look']).toBe(
-    'When an item comes from a photo, open it with files_look.',
+    'When an item comes from a photo, use its file ID to open it with files_look. If the excerpt omits the ID, check the original message first.',
   );
 });
 

@@ -118,7 +118,7 @@ test('it points the assistant at a note for a text that is too long, and not you
       kind: 'refused',
       refusal: {
         message:
-          'text is 1 characters over. Shorten it to at most 2000 for subject owner. For longer text, write a note.',
+          'text is 1 characters over. Shorten it to at most 2000 for subject owner. If you can write notes, use one for longer text.',
       },
     },
   ]);

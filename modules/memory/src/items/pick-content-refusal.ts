@@ -34,7 +34,9 @@ export function pickContentRefusal(
 
     return {
       kind: 'text-too-long',
-      message: options.pointsToNote ? `${message} For longer text, write a note.` : message,
+      message: options.pointsToNote
+        ? `${message} If you can write notes, use one for longer text.`
+        : message,
     };
   }
 

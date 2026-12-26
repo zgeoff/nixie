@@ -14,7 +14,7 @@ test('it counts the notes that link to each item, disputes and supersedes apart,
   const link = { fromNoteID: jobs.noteID, to: letter } as const;
 
   for (let item = 1; item <= 24; item += 1) {
-    await ctx.asAssistant('notebook.link', { ...link, item, type: 'cites' });
+    await ctx.asAssistant('notebook.link', { ...link, item, type: 'disputes' });
   }
 
   await ctx.asAssistant('notebook.link', { ...link, type: 'disputes' });

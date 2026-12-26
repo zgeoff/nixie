@@ -90,7 +90,8 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
       ) : (
         <span>
           Forget everything in memory? {formatCount(count)} will go, with every version. Only a
-          backup can bring them back. {PROVIDER_KEEPS_FORGOTTEN_TEXT}
+          backup can bring them back. Copies in messages, replies, notes and summaries stay.{' '}
+          {PROVIDER_KEEPS_FORGOTTEN_TEXT}
         </span>
       )}
       {readError === null ? null : (

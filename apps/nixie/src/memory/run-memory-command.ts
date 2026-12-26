@@ -12,6 +12,7 @@ export interface MemoryCommand extends HostActionCommand {
 const RESET_WARNING = [
   'This forgets every fact in memory, with every version, and keeps the conversation, the notes and all the rest.',
   'Only a restore from a backup undoes it.',
+  'The model provider keeps anything nixie already sent it.',
   'Run nixie reset --only memories --yes to forget them.',
 ].join('\n');
 
@@ -177,5 +178,5 @@ function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
       ? ' One of its records was damaged, so a message that quotes it may stay.'
       : '';
 
-  return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them.${quotes}`;
+  return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.${quotes}`;
 }

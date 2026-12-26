@@ -1414,13 +1414,13 @@ test('it imports a lapse retire as one the system made, retired after a restart,
   await first.stop();
 
   const host = await ctx.startHost();
-  const named = await host.owner.recallItems({ items: [itemID] });
+  const named = await host.owner.recallItems({ items: [itemID], includeHistory: true });
 
   expect({
     mismatches: imported.mismatches,
     retiredBy: await ctx.readRetiredBy(itemID),
-    named: named.map((item) => [item.version, item.state]),
-  }).toStrictEqual({ mismatches: [], retiredBy: 'system', named: [[2, 'retired']] });
+    named: named.map((item) => [item.version, item.state, item.stateChanges?.[0]?.kind]),
+  }).toStrictEqual({ mismatches: [], retiredBy: 'system', named: [[2, 'retired', 'lapsed']] });
 });
 
 test('it keeps the place of a middle version a finished purge removed, counts it as purged and not forgotten, and verifies its mark', async () => {

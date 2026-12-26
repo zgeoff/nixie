@@ -47,3 +47,15 @@ test('it gives up the oldest versions of a first item that is too long alone, an
     leftOut: [],
   });
 });
+
+test('it counts an emoji once when fitting a recall', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.remember('🌧'.repeat(80));
+  const second = await ctx.remember('Feeds the birds');
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [first.itemID, second.itemID] });
+
+  const items = readRecalled(recalled).items;
+  const cut = cutRecalledItems(items, [...JSON.stringify(items)].length);
+
+  expect(cut.leftOut).toStrictEqual([]);
+});

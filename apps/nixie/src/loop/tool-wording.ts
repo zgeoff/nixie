@@ -126,7 +126,8 @@ export const TOOL_WORDING = {
         'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
       'moments.read':
         'linkedMoments holds up to 25 moments linked to an item; when the reason behind it matters, open one with moments_read.',
-      'files.look': 'When an item comes from a photo, open it with files_look.',
+      'files.look':
+        'When an item comes from a photo, use its file ID to open it with files_look. If the excerpt omits the ID, check the original message first.',
     },
   },
   'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },

@@ -138,8 +138,7 @@ const longestLine = 80;
 function formatFirstLine(text: string): string {
   const trimmed = text.trim();
   const line = trimmed.split('\n', 1)[0] ?? '';
+  const preview = [...line].slice(0, longestLine).join('');
 
-  return line.length > longestLine || line.length < trimmed.length
-    ? `${line.slice(0, longestLine)}…`
-    : line;
+  return preview.length < trimmed.length ? `${preview}…` : preview;
 }

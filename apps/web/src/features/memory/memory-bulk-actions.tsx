@@ -229,7 +229,7 @@ function describeChange(change: BulkChange, picked: PickedRows): string {
     .with(
       'forget',
       () =>
-        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Your messages and nixie's replies stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
+        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
     )
     .exhaustive();
 }

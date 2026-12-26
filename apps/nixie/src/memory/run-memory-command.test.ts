@@ -194,6 +194,7 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
         [
           'This forgets every fact in memory, with every version, and keeps the conversation, the notes and all the rest.',
           'Only a restore from a backup undoes it.',
+          'The model provider keeps anything nixie already sent it.',
           'Run nixie reset --only memories --yes to forget them.',
         ].join('\n'),
       ],
@@ -201,7 +202,9 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
     kept: 2,
     forgotten: {
       code: 0,
-      lines: ["nixie forgot 2 facts. Backups you've already made keep them until you delete them."],
+      lines: [
+        "nixie forgot 2 facts. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.",
+      ],
     },
     left: 0,
   });
@@ -332,7 +335,7 @@ test('it says after a reset that a damaged record may have left a quote', async 
   expect(ran).toStrictEqual({
     code: 0,
     lines: [
-      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. One of its records was damaged, so a message that quotes it may stay.",
+      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it. One of its records was damaged, so a message that quotes it may stay.",
     ],
   });
 });

@@ -32,6 +32,11 @@ async function setupTest() {
 }
 
 test.each([
+  {
+    name: 'keeps your approval when only the end time changes',
+    change: { until: 1_030_000 },
+    is: true,
+  },
   { name: 'keeps your approval when the topic moves', change: { topic: 'Sky' }, is: true },
   { name: 'drops it when new words need no card', change: { text: 'Likes snow' }, is: false },
 ])('it $name', async (row) => {
@@ -149,7 +154,7 @@ test('it gives when an item was retired, restored and ended by its end time, bes
   await readDoneValue(ctx.owner.act('memory.restore', reference));
   await readDoneValue(ctx.owner.act('memory.pin', { ...reference, isPinned: true }));
 
-  ctx.clock.advance(28_000);
+  ctx.clock.advance(58_000);
 
   await ctx.runWorker('memory.lapse');
 
