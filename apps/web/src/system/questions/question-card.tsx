@@ -287,14 +287,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isApproved = isApprovedOutcome(outcome);
 
-  // Whether the card's words are the ones you wrote: until you answer, and once your approval stands.
-  // An approval that nixie held and then let go was yours too.
-  const areEditsShown =
-    outcome === null ||
-    outcome.kind === 'unknown' ||
-    isApproved ||
-    (outcome.kind === 'released' && outcome.choice === 'approve');
-
+  // The card shows what you wrote until an answer of yours approves nothing, so the HTML never stands
+  // beside words that would take it out.
+  const areEditsShown = outcome?.kind !== 'answered' || isApproved;
   const isHTMLCleared = areEditsShown && hasClearingEdit(fields, edits);
 
   // Whether an answer to this card can change the action. Sending again after a lost answer can't.

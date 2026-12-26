@@ -522,6 +522,44 @@ test('it keeps the HTML of a mail off the card once you approved your own text',
   ]);
 });
 
+test('it keeps the HTML of a mail off while the card shows your text after another browser answered', async () => {
+  const ctx = setupTest();
+
+  const Card = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <>
+        <QuestionCard
+          areNamesSettled
+          onSettled={() => {}}
+          outcome={outcome}
+          question={ctx.mailQuestion}
+        />
+        <button
+          onClick={() => {
+            setOutcome({ kind: 'gone' });
+          }}
+          type="button"
+        >
+          Answer elsewhere
+        </button>
+      </>
+    );
+  };
+
+  const rendered = renderWithRouter(<Card />, { nixie: ctx.nixie });
+
+  const editButton = await rendered.findByRole('button', { name: 'Edit' });
+
+  await ctx.user.click(editButton);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Answer elsewhere' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Text' })).toHaveTextContent('Does 10 suit you?!');
+  expect(rendered.queryByTitle('As HTML')).toBeNull();
+});
+
 test('it shows the HTML of a mail that you rejected after an edit', async () => {
   const ctx = setupTest();
 
