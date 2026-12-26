@@ -43,19 +43,22 @@ test('it lists each v1 rule in force with its last change, and writes none', asy
 
   const report = await ctx.importer.run(ctx.source, ctx.staged);
 
-  expect({ isConverting: 'convert' in ctx.importer, report }).toMatchObject({
+  expect({
+    isConverting: 'convert' in ctx.importer,
+    counts: report.counts,
+    unseen: report.unseen,
+    byHand: report.byHand,
+  }).toStrictEqual({
     isConverting: false,
-    report: {
-      counts: { 'rules.inForce': 2 },
-      unseen: [
-        { what: 'v1 rule no-mail', detail: expect.stringContaining('2026-11-03T09:30:00.000Z') },
-        {
-          what: 'v1 rule place-blocked',
-          detail: expect.stringContaining('2026-11-03T09:30:00.000Z'),
-        },
-      ],
-      byHand: [expect.stringContaining('starter rules of your distribution')],
-    },
+    counts: { 'rules.inForce': 2 },
+    unseen: [
+      { what: 'v1 rule no-mail', detail: expect.stringContaining('2026-11-03T09:30:00.000Z') },
+      {
+        what: 'v1 rule place-blocked',
+        detail: expect.stringContaining('2026-11-03T09:30:00.000Z'),
+      },
+    ],
+    byHand: [expect.stringContaining('starter rules of your distribution')],
   });
 });
 
@@ -63,12 +66,12 @@ test('it lists no rule that v1 removed, or whose time ran out before v1 stopped'
   const ctx = setupTest(
     {
       inForce: [
-        { id: 'ended', outcome: 'allow', expires: '2026-11-30T23:59:59Z' },
-        { id: 'still-on', outcome: 'allow', expires: '2026-12-02T00:00:00.000Z' },
+        { id: 'ended', outcome: 'allow', expires: '2026-12-01T00:00:00.500Z' },
+        { id: 'still-on', outcome: 'allow', expires: '2026-12-01T00:00:00.501Z' },
       ],
       removed: ['gone'],
     },
-    Date.UTC(2026, 11, 1),
+    Date.UTC(2026, 11, 1, 0, 0, 0, 500),
   );
 
   const report = await ctx.importer.run(ctx.source, ctx.staged);

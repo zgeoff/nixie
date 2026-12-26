@@ -75,13 +75,15 @@ function readRowCounts(source: V1Source): readonly RowCount[] {
 }
 
 // A rule with no version is a removed one. A rule whose time ran out before v1 stopped held nothing.
+// v1 compares the time to the millisecond, and round takes off what a float adds to it.
 function readRulesInForce(source: V1Source): readonly RuleRow[] {
   return source
     .all(
       `SELECT rules.rule_id, rules.updated_at
         FROM rules LEFT JOIN rule_versions ON rule_versions.rule_hash = rules.rule_hash
         WHERE rules.rule_hash IS NOT NULL
-          AND coalesce(unixepoch(json_extract(rule_versions.rule, '$.expires')) * 1000 > ?, 1)
+          AND coalesce(
+            round(unixepoch(json_extract(rule_versions.rule, '$.expires'), 'subsec') * 1000) > ?, 1)
         ORDER BY rules.rule_id`,
       source.head.recordedAtMs,
     )
