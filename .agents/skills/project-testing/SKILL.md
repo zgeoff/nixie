@@ -53,6 +53,18 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
 
+## Resource lifetime
+
+- When a test owns a host, defer each resource's cleanup on one `AsyncDisposableStack` as soon as
+  you acquire it, so setup still releases it if a later step fails. Bun runs `onTestFinished`
+  callbacks in registration order. The stack reverses that order, stopping the host before removing
+  its folder.
+- Register stack disposal in `onTestFinished`. Capture only the stack. Bun 1.5 keeps callbacks until
+  exit. Capturing the fixture keeps every model request alive. The stack releases its callbacks
+  after disposal.
+- In `apps/nixie`, use [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts)
+  as in [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts).
+
 ## Test commands
 
 | Files                                                   | Command                       | Limit | In CI                                       |
@@ -63,30 +75,25 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | `main.yml`, as `test-imp`, daily or by name |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml`              |
 
-- Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
-  Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
-  Docker, Chrome or impd.
-- Before you push, run each e2e, docker and browser file your change reaches, by name. No pull
-  request runs them, so yours stays green when you break one.
-- Before your first Docker test, pull the tests' image with `bun run ci:test-docker:pull-image`, so
-  the pull never counts against a test's limit.
-- When you change what an imp test covers, run `test-imp` on your branch, as
-  [the imp tests runbook](../../../docs/runbooks/imp-isolation-tests.md) says, because no pull
-  request or push runs it. Before you run an imp test from your own machine, set up an impd and the
-  variables as the same runbook says. Put a test of what a sandbox's guest runs or reaches in the
-  imp lane, because `startHostImpd` runs each guest command on the host.
+- Use e2e for kills and checks only the real program can pass. Test nixie in process as a unit
+  unless you need Docker, Chrome or impd.
+- Before pushing, run affected e2e, docker and browser files by name. PRs skip them.
+- Before testing Docker, run `bun run ci:test-docker:pull-image` so the pull takes none of the
+  test's time.
+- For changes an imp test covers, run `test-imp` on your branch. Pushes and PRs skip it. Follow
+  [the runbook](../../../docs/runbooks/imp-isolation-tests.md) for that job or local impd setup and
+  variables. Test guest commands and access in this lane because `startHostImpd` runs commands on
+  the host.
 - Expect one test in
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
   to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
   job built. To run it, set `NIXIE_CODE_IMAGE` to a local build of
   [the code image](../../../guests/code/Dockerfile).
-- Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
-  the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
-- Run each test command from the repo root, because only the root
-  [`package.json`](../../../package.json) has the `test*` scripts.
-- Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
-  test preload refuses a bare `bun test` that names no test file, because the host may have little
-  memory. rig runs only files that git tracks, so `git add` a new test file first.
+- Leave related unit tests to the pre-push hook. If `origin/main` is missing, run
+  `git fetch origin main` and push again.
+- Run the commands above from the repo root, where the scripts live. Name each file. Outside CI, rig
+  and the preload guard against wide runs because memory may be scarce. Run `git add` first for a
+  new test, because rig runs only tracked files.
 - When a test starts a file as a child process by its path, add that file to the package's `entry`
   in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
 
@@ -162,7 +169,7 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 - Call an added operation from the user's client with `actByName`, because `act` takes only the
   distribution's own operations.
 - Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
-- Stop the host that `startTestNixie` returns in `onTestFinished`, because `startTestNixie`
+- Defer the host's stop on the [stack](#resource-lifetime) as soon as `startTestNixie` returns. It
   registers no cleanup.
 - When a test needs something else in the start, add it to the file that holds `startTestNixie`.
   Never add an option to the product's start that only tests pass.
