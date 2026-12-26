@@ -495,6 +495,58 @@ test.each([
   await expect(rendered.findByRole('heading', { name: row.heading })).resolves.toBeInTheDocument();
 });
 
+test('it marks the entry of a page in the navigation, on a page below it too', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const garden: WebModule<string> = {
+    name: 'garden',
+    nav: [{ label: 'Garden', to: '/garden' }],
+    routes: (root: AnyRoute) => [
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden',
+        component: () => <Link to="/garden/bed-1">The first bed</Link>,
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/garden/$bedID',
+        component: () => <p>Tomatoes</p>,
+      }),
+    ],
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Garden' });
+
+  await user.click(link);
+
+  const bed = await rendered.findByRole('link', { name: 'The first bed' });
+
+  await user.click(bed);
+  await rendered.findByText('Tomatoes');
+
+  expect(
+    rendered.getAllByRole('link', { current: 'page' }).map((entry) => entry.textContent),
+  ).toStrictEqual(['Garden']);
+});
+
 test('it says at the address of a page the session cannot use that it has no such page', async () => {
   const user = userEvent.setup();
 

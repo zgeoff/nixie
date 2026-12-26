@@ -67,6 +67,103 @@ function setupTest() {
   };
 }
 
+test('it says that nothing has happened once a failed read loads again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.activity', { kind: 'stopped', hasBegun: false });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  const alert = await rendered.findByRole('alert');
+
+  const failed = {
+    text: alert.textContent,
+    empty: rendered.queryByText('Nothing has happened yet.'),
+  };
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await rendered.findByText('Nothing has happened yet.');
+
+  expect({ failed, after: rendered.queryByRole('alert') }).toStrictEqual({
+    failed: {
+      text: expect.stringMatching(/^The activity did not load\. nixie is stopping/u),
+      empty: null,
+    },
+    after: null,
+  });
+});
+
+test('it adds older actions below when you ask for more, until none are left', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-2',
+        summary: { sentence: 'Dig a bed', fields: [] },
+      }),
+    ],
+    nextAfterSeq: 3,
+    nextBeforeSeq: 2,
+    hasMore: true,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        id: 'action-1',
+        summary: { sentence: 'Order seeds', fields: [] },
+      }),
+    ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  await ctx.user.click(more);
+  await rendered.findByText(/Order seeds/u);
+
+  expect({
+    rows: rendered.getAllByRole('listitem').map((row) => row.textContent),
+    asked: ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input,
+    more: rendered.queryByRole('button', { name: 'Load more' }),
+  }).toStrictEqual({
+    rows: [expect.stringContaining('Dig a bed'), expect.stringContaining('Order seeds')],
+    asked: { beforeSeq: 2, newestFirst: true, limit: 200 },
+    more: null,
+  });
+});
+
+test('it tells a screen reader whether a row is open', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  const row = await rendered.findByRole('button', { name: /Run a program/u });
+
+  const closed = row.getAttribute('aria-expanded');
+
+  await ctx.user.click(row);
+
+  expect({ closed, open: row.getAttribute('aria-expanded') }).toStrictEqual({
+    closed: 'false',
+    open: 'true',
+  });
+});
+
 test('it lists a send that nixie gave up on, but may have sent, as maybe sent', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],

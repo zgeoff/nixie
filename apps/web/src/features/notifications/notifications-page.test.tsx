@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -175,6 +175,116 @@ test("it says that notices did not turn on when the browser's push service fails
     alert.textContent,
     page.queryByRole('button', { name: 'Turn on notices' }),
   ]).toStrictEqual(['Notices did not turn on. Try again.', turnOn]);
+});
+
+test('it turns notices on at the second press when nixie refused the first', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('notifications.turn-on', { kind: 'stopped', hasBegun: true });
+
+  const page = ctx.open();
+
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+
+  await ctx.user.click(turnOn);
+
+  const alert = await page.findByRole('alert');
+
+  const text = alert.textContent;
+
+  ctx.stub.updateValue('notifications.turn-on', null);
+
+  const again = await page.findByRole('button', { name: 'Turn on notices' });
+
+  await ctx.user.click(again);
+  await page.findByText('Notices are on for this browser.');
+
+  expect({ text, after: page.queryByRole('alert') }).toStrictEqual({
+    text: 'Notices did not turn on. Try again.',
+    after: null,
+  });
+});
+
+test('it keeps the button, and says nothing went wrong, when you close the prompt of the browser', async () => {
+  const ctx = setupTest();
+
+  ctx.permission.answer = 'dismissed';
+
+  const page = ctx.open();
+
+  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+
+  await ctx.user.click(turnOn);
+
+  await waitFor(() => {
+    expect(page.getByRole('button', { name: 'Turn on notices' })).toBeEnabled();
+  });
+
+  expect([page.queryByRole('alert'), ctx.readPresses()]).toStrictEqual([null, []]);
+});
+
+test('it offers to turn notices on when you come back after you unblocked nixie', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.held = { kind: 'blocked' };
+
+  const page = ctx.open();
+
+  await page.findByText(/^This browser blocks notices/u);
+
+  ctx.browser.held = { kind: 'off' };
+
+  await act(() => Promise.resolve(globalThis.dispatchEvent(new Event('visibilitychange'))));
+
+  await expect(page.findByRole('button', { name: 'Turn on notices' })).resolves.toBeEnabled();
+});
+
+test('it shows your notices once you load a failed read again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('notifications.read', { kind: 'stopped', hasBegun: false });
+
+  const page = ctx.open();
+
+  const alert = await page.findByRole('alert');
+
+  const text = alert.textContent;
+
+  ctx.stub.updateValue('notifications.read', {
+    publicKey: 'orchard-key',
+    isOn: false,
+    quietHours: null,
+  });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Load them again' }));
+  await page.findByRole('form', { name: 'Quiet hours' });
+
+  expect({ text, after: page.queryByRole('alert') }).toStrictEqual({
+    text: expect.stringMatching(/^Your notices did not load\. nixie is stopping/u),
+    after: null,
+  });
+});
+
+test('it keeps the hours you typed, and says so, when nixie does not take them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('notifications.change-settings', { kind: 'stopped', hasBegun: false });
+
+  const page = ctx.open();
+
+  const from = await page.findByLabelText('From');
+
+  await ctx.user.type(from, '21:30');
+  await ctx.user.type(page.getByLabelText('Until'), '06:15');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+
+  await expect(page.findByRole('alert')).resolves.toHaveTextContent(
+    /^Your quiet hours did not change\. nixie is stopping/u,
+  );
+
+  expect(
+    [from, page.getByLabelText('Until')].map((field) => field.getAttribute('value')),
+  ).toStrictEqual(['21:30', '06:15']);
 });
 
 test('it saves your quiet hours, and clears them', async () => {

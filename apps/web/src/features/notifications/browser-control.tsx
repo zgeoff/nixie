@@ -31,6 +31,9 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
 
     // Each visit asks the browser once, because each ask writes to nixie.
     staleTime: Number.POSITIVE_INFINITY,
+
+    // You unblock nixie in the browser's settings, away from this page.
+    refetchOnWindowFocus: (query) => (query.state.data === 'blocked' ? 'always' : false),
     gcTime: 0,
     retry: false,
   });
