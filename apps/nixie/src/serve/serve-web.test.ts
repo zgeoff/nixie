@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,6 +32,7 @@ import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -41,9 +42,10 @@ interface TappedAct {
 }
 
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-starting-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -212,7 +214,7 @@ async function setupTest() {
         })(),
       );
 
-      onTestFinished(async () => {
+      stack.defer(async () => {
         controller.abort();
 
         await reading;
@@ -296,7 +298,7 @@ async function setupTest() {
         await toSettledResult(events.next());
       };
 
-      onTestFinished(leave);
+      stack.defer(leave);
 
       return { client, leave };
     },
@@ -315,7 +317,8 @@ async function setupTest() {
       );
 
       invariant(started.kind === 'started', 'the host did not start');
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
 
       return started.nixie;
     },

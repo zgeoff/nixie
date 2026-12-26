@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { threads } from '@heynixie/threads';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { systemIDs } from './system-ids.ts';
@@ -30,6 +31,7 @@ interface GateScope extends Scope {
 }
 
 function setupTest() {
+  const stack = createTestStack();
   const sourceFolder = join(import.meta.dir, '..');
 
   return {
@@ -38,7 +40,7 @@ function setupTest() {
     startLane: async (deps: LaneDeps) => {
       const folder = mkdtempSync(join(tmpdir(), 'nixie-lane-'));
 
-      onTestFinished(() => {
+      stack.defer(() => {
         rmSync(folder, { recursive: true, force: true });
       });
 
@@ -66,7 +68,8 @@ function setupTest() {
       });
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
 
       const visited = await started.nixie.you.actByName('kinds.visit', {});
 
@@ -86,7 +89,7 @@ function setupTest() {
     ) => {
       const folder = mkdtempSync(join(tmpdir(), 'nixie-gate-'));
 
-      onTestFinished(() => {
+      stack.defer(() => {
         rmSync(folder, { recursive: true, force: true });
       });
 
@@ -146,7 +149,8 @@ function setupTest() {
       });
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
 
       const set = await started.nixie.you.actByName('threads.wait', {
         when: { on: 'gate.rang', match: {} },

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,19 +15,22 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-recordings-'));
-  const gemini = startStandInGemini();
 
-  onTestFinished(async () => {
-    await gemini.stop();
-
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
+
+  const gemini = startStandInGemini();
+
+  stack.defer(() => gemini.stop());
 
   const installed = await writeInstalledStore(folder);
 
@@ -64,7 +67,8 @@ async function setupTest() {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  stack.defer(() => started.nixie.stop({ graceMs: 0 }));
 
   const nixie = started.nixie;
   const you = nixie.you;
