@@ -115,7 +115,7 @@ export async function answerQuestion(
   const checked =
     input.edits.length > 0
       ? await area.context.read((ktx) =>
-          area.parts().actions.checkEdited(ktx, actionID, input.value),
+          area.parts().actions.checkEdited(ktx, actionID, input.value, answerer.reads),
         )
       : null;
 
