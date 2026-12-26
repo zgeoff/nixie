@@ -119,6 +119,13 @@ export const TOOL_WORDING = {
         'An item shows up to 25 moments that link to it in linkedMoments. When the reason behind a fact matters, open one with moments_read.',
     },
   },
+  'conversation.forget': {
+    alongside: {
+      'threads.read':
+        'To find the ID of a message that shows you none, such as your own, use log_read.',
+      'kernel.activity': 'To find the ID of a tool call, use actions_list.',
+    },
+  },
   'moments.keep': {
     alongside: {
       'threads.read':
