@@ -225,7 +225,7 @@ What the importers do where v2 holds something in another way than v1:
   forget a file that one of them read, what it printed stays until you forget that code run too.
 - When an older fact was saved with a quote, the memory importer writes the quote beside the fact,
   as in [memory](memory.md).
-- The notebook importer drops links to moments.
+- Keep notebook links to imported moments.
 - The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
 - It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. A
   task's skills come over with it, and `devices:widgets` in its list becomes `screens:widgets`,

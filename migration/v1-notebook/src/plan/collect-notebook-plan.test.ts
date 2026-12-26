@@ -168,7 +168,7 @@ test.each([
   expect(plan.refusals).toStrictEqual([{ code: row.code, detail: expect.any(String) }]);
 });
 
-test('#collectNotebookPlan leaves out links to v1 moments and says so', () => {
+test('#collectNotebookPlan plans a moment link without a reason record', () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -206,8 +206,10 @@ test('#collectNotebookPlan leaves out links to v1 moments and says so', () => {
 
   expect({ refusals: plan.refusals, links: plan.links, excluded: plan.excluded }).toStrictEqual({
     refusals: [],
-    links: [],
-    excluded: [{ table: 'notebook_links', rows: 1, reason: expect.any(String) }],
+    links: [
+      expect.objectContaining({ to: { kind: 'moment', momentID: 'moment-1' }, sequence: null }),
+    ],
+    excluded: [],
   });
 });
 
@@ -243,7 +245,11 @@ test('#collectNotebookPlan accounts for a link to a v1 moment from a note v1 for
 
   const plan = collectNotebookPlan(source);
 
-  expect({ refusals: plan.refusals, links: plan.links }).toStrictEqual({ refusals: [], links: [] });
+  expect(plan.refusals).toStrictEqual([]);
+
+  expect(plan.links).toMatchObject([
+    { isForgotten: true, reason: null, to: { kind: 'moment', momentID: 'moment-1' } },
+  ]);
 });
 
 test.each([
@@ -322,7 +328,7 @@ test('#collectNotebookPlan refuses a note whose ID is another note short ID', ()
   ]);
 });
 
-test('#collectNotebookPlan keeps the record of a left-out link with its note, to erase on forget', () => {
+test('#collectNotebookPlan keeps a moment link with its own record and reason', () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -355,11 +361,14 @@ test('#collectNotebookPlan keeps the record of a left-out link with its note, to
 
   expect({
     refusals: plan.refusals,
-    excludedLinkSequences: plan.notes.map((note) => note.excludedLinkSequences),
-  }).toStrictEqual({ refusals: [], excludedLinkSequences: [[2]] });
+    links: plan.links,
+  }).toMatchObject({
+    refusals: [],
+    links: [{ sequence: 2, reason: 'the receipt', to: { kind: 'moment', momentID: 'moment-1' } }],
+  });
 });
 
-test('#collectNotebookPlan refuses a left-out link whose record is another link record', () => {
+test('#collectNotebookPlan refuses a moment link whose record is another link record', () => {
   const source = buildV1NotebookSource(
     [
       {

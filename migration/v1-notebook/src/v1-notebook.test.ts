@@ -13,6 +13,7 @@ import {
 } from '@heynixie/kernel/test-utils';
 import type { StopOptions } from '@heynixie/kernel/test-utils';
 import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
+import { MOMENT_TYPE } from '@heynixie/moments/import';
 import { notebook } from '@heynixie/notebook';
 import { search } from '@heynixie/search';
 import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -75,7 +76,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     readShortID: () => Promise.resolve(null),
     readThreadModel: () => Promise.resolve(null),
     readZone: () => Promise.resolve('UTC'),
-    linksTo: { memory: [MEMORY_ITEM_TYPE], moment: [], event: [] },
+    linksTo: { memory: [MEMORY_ITEM_TYPE], moment: [MOMENT_TYPE], event: [] },
     maxNotes: 250,
     noteChars: 50_000,
   });
@@ -146,12 +147,14 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
   return {
     eventIDOf,
 
+    readHistory,
+    readPayload: (id: string) => target.read((tx, eventLog) => eventLog.readPayload(tx, id)),
     countSourceRows: (table: string) => created.source.get(`SELECT count(*) AS rows FROM ${table}`),
 
     // Stages the history the way the general importer does: one history event per v1 record
     // holding its opened fields, erased where v1 removed the record's key, then check, run and
     // verify.
-    importNotebook: async () => {
+    importNotebook: async (momentID?: string) => {
       const records = new Map(data.records.map((record) => [record.sequence, record]));
 
       const history = await target.write((tx, eventLog) =>
@@ -182,6 +185,24 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
       );
 
       invariant(history.kind === 'imported', () => `history imports: ${JSON.stringify(history)}`);
+
+      if (momentID !== undefined) {
+        const result = await target.write((tx, eventLog) =>
+          importEvents(tx, eventLog, [
+            {
+              eventID: crypto.randomUUID(),
+              atMs: 1_799_999_999_000,
+              actorID: assistant.id,
+              kind: 'moments.moment-written',
+              subject: { type: MOMENT_TYPE, id: momentID },
+              clear: { version: 1 },
+              content: { kind: 'present', payload: { body: 'Dug the pond.' } },
+            },
+          ]),
+        );
+
+        invariant(result.kind !== 'refused', 'the linked moment stages');
+      }
 
       const importer = v1Notebook();
 
@@ -692,6 +713,208 @@ test('it imports a forgotten note as gone, with no links', async () => {
     linkedFrom: { kind: 'done', value: { kind: 'note', links: [], linkedFrom: [] } },
     owner: gone,
   });
+});
+
+test('it verifies a link between writing and editing a note in v1 sequence order', async () => {
+  const noteID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+  const version = {
+    atMs: 1_800_000_000_000,
+    isByOwner: true,
+    isPrivate: false,
+    title: 'Pond',
+    body: 'Dig.',
+    tags: [],
+  };
+
+  const data = buildV1NotebookSource(
+    [
+      {
+        noteID,
+        shortID: 'pondliner1',
+        versions: [version, { ...version, body: 'Fill.', atMs: version.atMs + 2 }],
+        retiredAtMs: version.atMs + 3,
+      },
+    ],
+    [
+      {
+        fromNoteID: noteID,
+        to: { event: 1 },
+        type: 'cites',
+        reason: 'the depth',
+        atMs: version.atMs + 1,
+      },
+    ],
+    2,
+  );
+
+  // The fixture writes links last. Move the link ahead of the edit and retirement.
+  const [write, edit, retire, link] = data.records;
+  const [note] = data.notes;
+  const [first, second] = data.versions;
+  const [row] = data.links;
+
+  invariant(
+    write && edit && retire && link && note && first && second && row,
+    'the fixture has two versions, a retirement and a link',
+  );
+
+  const ctx = await setupTest(
+    {
+      ...data,
+      records: [
+        write,
+        { ...link, sequence: 3 },
+        { ...edit, sequence: 4 },
+        { ...retire, sequence: 5 },
+      ],
+      notes: [{ ...note, text_seq: 4 }],
+      versions: [first, { ...second, seq: 4 }],
+      links: [{ ...row, reason_seq: 3 }],
+    },
+    null,
+  );
+
+  const imported = await ctx.importNotebook();
+  const staged = await ctx.readHistory();
+
+  expect(
+    staged.filter((event) => event.subject.id === noteID).map((event) => event.kind),
+  ).toStrictEqual([
+    'notebook.note-written',
+    'notebook.linked',
+    'notebook.note-edited',
+    'notebook.note-retired',
+  ]);
+
+  expect(imported.mismatches).toStrictEqual([]);
+});
+
+test('it keeps a staged moment link when the memory of the same ID is missing and erases all three reasons on forget', async () => {
+  const noteID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+  const version = {
+    atMs: 1_800_000_000_000,
+    isByOwner: true,
+    isPrivate: false,
+    title: 'Pond',
+    body: 'Dig.',
+    tags: [],
+  };
+
+  const momentID = 'bbbbbbbb-0000-4000-8000-000000000002';
+  const link = { fromNoteID: noteID, type: 'related', atMs: version.atMs + 1 };
+
+  const ctx = await setupTest(
+    buildV1NotebookSource(
+      [{ noteID, shortID: 'pondliner1', versions: [version] }],
+      [
+        { ...link, to: { moment: momentID }, reason: 'the first dig' },
+        { ...link, to: { memory: momentID }, reason: 'the size' },
+        { ...link, to: { moment: 'absent' }, reason: 'the second dig' },
+      ],
+    ),
+    null,
+  );
+
+  const imported = await ctx.importNotebook(momentID);
+
+  expect(imported.mismatches).toStrictEqual([]);
+  expect(imported.report.accounted['notebook_links']).toMatchObject({ imported: 1, skipped: 2 });
+
+  expect(imported.report.excluded).toMatchObject([
+    { table: 'notebook_links', rows: 1, reason: expect.stringContaining('memories') },
+    { table: 'notebook_links', rows: 1, reason: expect.stringContaining('moments') },
+  ]);
+
+  const events = await ctx.readHistory();
+
+  const kept = events.find((event) => event.kind === 'notebook.linked');
+
+  invariant(kept !== undefined, 'the moment link was written');
+
+  expect(kept.references).toStrictEqual([
+    { role: 'links-to', target: { type: MOMENT_TYPE, id: momentID } },
+    { role: 'copied-from', target: { type: 'event', id: ctx.eventIDOf(2) } },
+  ]);
+
+  const payload = await ctx.readPayload(kept.eventID);
+
+  expect(payload).toMatchObject({
+    kind: 'present',
+    payload: { reason: 'the first dig' },
+  });
+
+  const started = await ctx.startImported();
+  const read = await started.asOwner('notebook.read', { noteID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'note',
+      links: [
+        {
+          to: { type: MOMENT_TYPE, id: momentID },
+          type: 'related',
+          reason: 'the first dig',
+          isGone: false,
+        },
+      ],
+    },
+  });
+
+  await started.asOwner('notebook.forget', { noteID, version: 1 });
+
+  const forgotten = await ctx.readHistory();
+
+  expect(
+    forgotten
+      .filter((event) => event.origin === 'imported' && event.payload.kind === 'erased')
+      .map((event) => event.seq),
+  ).toStrictEqual([1, 2, 3, 4, 6, 7]);
+});
+
+test('it refuses an erased reason on a kept note even when the target moment is missing', async () => {
+  const noteID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+  const version = {
+    atMs: 1_800_000_000_000,
+    isByOwner: true,
+    isPrivate: false,
+    title: 'Pond',
+    body: 'Dig.',
+    tags: [],
+  };
+
+  const data = buildV1NotebookSource(
+    [{ noteID, shortID: 'pondliner1', versions: [version] }],
+    [
+      {
+        fromNoteID: noteID,
+        to: { moment: 'absent' },
+        type: 'related',
+        atMs: version.atMs + 1,
+        reason: 'the first dig',
+      },
+    ],
+  );
+
+  const [write, link] = data.records;
+
+  invariant(write && link, 'the fixture has a note and a link');
+
+  const ctx = await setupTest(
+    {
+      ...data,
+      records: [write, { ...link, sealed: { kind: 'forgotten' } }],
+    },
+    version.atMs + 2,
+  );
+
+  const imported = await ctx.importNotebook();
+
+  expect(imported.report.refusals).toMatchObject([{ code: 'link-reason-lost' }]);
+  expect(imported.written).toBe(0);
 });
 
 test('it keeps an imported link with its reason, and a link to an earlier event', async () => {

@@ -106,7 +106,6 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     links: links.links.filter((link) => !isOfSkipped(link)),
     refusals,
     excluded: [
-      ...links.excluded,
       ...collectSkippedVersions(notes),
       ...collectSkippedNotes(skippedNotes, links.links.filter(isOfSkipped)),
     ],

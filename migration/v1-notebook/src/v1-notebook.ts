@@ -1,6 +1,7 @@
 import type { EventLog, SubjectRef } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
+import { MOMENT_TYPE } from '@heynixie/moments/import';
 import { NOTE_SUBJECT_TYPE } from '@heynixie/notebook/import';
 import type { ReadTransaction } from '@heynixie/storage';
 import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
@@ -99,11 +100,10 @@ async function readStagedPlan(source: V1Source, target: StagedStore): Promise<No
   return pickReachableLinks(plan, missing);
 }
 
-// The memories that links point at and the import left out, which the memory importer, running
-// before this one, didn't bring.
-function readMissingItems(plan: NotebookPlan, target: StagedStore): Promise<ReadonlySet<string>> {
+// Memory and moments run first. Check their subjects separately because IDs can overlap.
+function readMissingItems(plan: NotebookPlan, target: StagedStore) {
   return target.read(async (tx, log) => {
-    const missing = new Set<string>();
+    const missing = { memory: new Set<string>(), moment: new Set<string>() };
 
     for (const link of plan.links) {
       if (link.to.kind === 'memory') {
@@ -112,7 +112,13 @@ function readMissingItems(plan: NotebookPlan, target: StagedStore): Promise<Read
         const state = await log.readSubjectState(tx, item);
 
         if (state === 'unknown') {
-          missing.add(link.to.itemID);
+          missing.memory.add(link.to.itemID);
+        }
+      } else if (link.to.kind === 'moment') {
+        const moment = { type: MOMENT_TYPE, id: link.to.momentID };
+
+        if ((await log.readSubjectState(tx, moment)) !== 'present') {
+          missing.moment.add(link.to.momentID);
         }
       }
     }
@@ -189,6 +195,7 @@ async function readIdentity(
     subjectOf: (to) =>
       match(to)
         .with({ kind: 'note' }, (note) => ({ type: NOTE_SUBJECT_TYPE, id: note.noteID }))
+        .with({ kind: 'moment' }, (moment) => ({ type: MOMENT_TYPE, id: moment.momentID }))
         .with({ kind: 'memory' }, (memory) => ({ type: MEMORY_ITEM_TYPE, id: memory.itemID }))
         .with({ kind: 'record' }, (record) => {
           const subject = read.records.get(record.sequence);
@@ -230,7 +237,14 @@ async function readMismatches(source: V1Source, target: StagedStore): Promise<re
     return plan.refusals.map((refusal) => ({ what: refusal.code, detail: refusal.detail }));
   }
 
-  const identity = await readIdentity(plan, target, () => 'verify');
+  // Each version and retirement needs its own ID because the builder keys v1 sequences by event ID.
+  let nextID = 0;
+
+  const identity = await readIdentity(plan, target, () => {
+    nextID += 1;
+
+    return String(nextID);
+  });
 
   const expected = buildNotebookEvents(plan, identity);
   const noteIDs = [...new Set(expected.map((record) => record.subject.id))];

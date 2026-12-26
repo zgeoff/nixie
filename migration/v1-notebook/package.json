@@ -10,6 +10,7 @@
   "dependencies": {
     "@heynixie/events": "workspace:*",
     "@heynixie/memory": "workspace:*",
+    "@heynixie/moments": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/storage": "workspace:*",
     "@heynixie/threads": "workspace:*",

@@ -34,7 +34,10 @@ function setupTest(isForgotten = false) {
 }
 
 test('it leaves out a link to a memory that did not come, and keeps its record with the note', () => {
-  const plan = pickReachableLinks(setupTest(), new Set(['memory-2']));
+  const plan = pickReachableLinks(setupTest(), {
+    memory: new Set(['memory-2']),
+    moment: new Set(),
+  });
 
   expect({
     links: plan.links.map((link) => link.to),
@@ -50,11 +53,14 @@ test('it leaves out a link to a memory that did not come, and keeps its record w
 test('it changes nothing when every memory came', () => {
   const plan = setupTest();
 
-  expect(pickReachableLinks(plan, new Set())).toStrictEqual(plan);
+  expect(pickReachableLinks(plan, { memory: new Set(), moment: new Set() })).toStrictEqual(plan);
 });
 
 test('it counts no left-out row for a link of a note v1 forgot, which has none', () => {
-  const plan = pickReachableLinks(setupTest(true), new Set(['memory-2']));
+  const plan = pickReachableLinks(setupTest(true), {
+    memory: new Set(['memory-2']),
+    moment: new Set(),
+  });
 
   expect(plan.excluded).toStrictEqual([]);
 });

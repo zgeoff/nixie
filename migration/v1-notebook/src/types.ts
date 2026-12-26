@@ -110,6 +110,7 @@ export interface ImportedNote {
 
 export type ImportedLinkTarget =
   | { readonly kind: 'note'; readonly noteID: string }
+  | { readonly kind: 'moment'; readonly momentID: string }
   | { readonly kind: 'memory'; readonly itemID: string }
   | { readonly kind: 'record'; readonly sequence: number };
 

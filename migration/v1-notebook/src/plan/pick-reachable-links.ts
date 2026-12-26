@@ -1,22 +1,39 @@
 import type { ImportedLink, NotebookPlan } from '../types';
 
-// The plan without the links to v1 memories that the import left out. The record of each stays with
-// the note the link starts from, so forgetting that note erases it.
-export function pickReachableLinks(
-  plan: NotebookPlan,
-  missingItemIDs: ReadonlySet<string>,
-): NotebookPlan {
+interface MissingItems {
+  readonly memory: ReadonlySet<string>;
+  readonly moment: ReadonlySet<string>;
+}
+
+// Keep each skipped link's record with its source note so forgetting the note erases it.
+export function pickReachableLinks(plan: NotebookPlan, missing: MissingItems): NotebookPlan {
   const isMissing = (link: ImportedLink) =>
-    link.to.kind === 'memory' && missingItemIDs.has(link.to.itemID);
+    (link.to.kind === 'memory' && missing.memory.has(link.to.itemID)) ||
+    (link.to.kind === 'moment' && missing.moment.has(link.to.momentID));
 
-  const missing = plan.links.filter(isMissing);
+  const skipped = plan.links.filter(isMissing);
 
-  if (missing.length === 0) {
+  if (skipped.length === 0) {
     return plan;
   }
 
   // a forgotten note lost its rows in v1
-  const rows = missing.filter((link) => !link.isForgotten).length;
+  const excluded = (['memory', 'moment'] as const).flatMap((kind) => {
+    const rows = skipped.filter((link) => !link.isForgotten && link.to.kind === kind).length;
+
+    return rows === 0
+      ? []
+      : [
+          {
+            table: 'notebook_links',
+            rows,
+            reason:
+              kind === 'memory'
+                ? 'links to v1 memories that the import left out'
+                : 'links to v1 moments that the import left out',
+          },
+        ];
+  });
 
   return {
     ...plan,
@@ -25,21 +42,11 @@ export function pickReachableLinks(
       ...note,
       excludedLinkSequences: [
         ...note.excludedLinkSequences,
-        ...missing.flatMap((link) =>
+        ...skipped.flatMap((link) =>
           link.fromNoteID === note.noteID && link.sequence !== null ? [link.sequence] : [],
         ),
       ],
     })),
-    excluded:
-      rows === 0
-        ? plan.excluded
-        : [
-            ...plan.excluded,
-            {
-              table: 'notebook_links',
-              rows,
-              reason: 'links to v1 memories that the import left out',
-            },
-          ],
+    excluded: [...plan.excluded, ...excluded],
   };
 }
