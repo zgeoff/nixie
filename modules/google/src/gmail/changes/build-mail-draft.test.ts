@@ -58,6 +58,17 @@ test.each([
   expect(written.kind).toBe('invalid');
 });
 
+test.each([
+  ['subject', { subject: '   ' }],
+  ['text', { text: '   ' }],
+])('it writes a draft whose %s holds only spaces', async (_name, words) => {
+  const ctx = await setupTest();
+  const written = await ctx.act('google.mail-draft', { ...ctx.mail, ...words });
+
+  expect(written.kind).toBe('done');
+  expect(ctx.readDrafts()).toHaveLength(1);
+});
+
 test('it says on the card of a new draft that a change of the text drops the HTML', async () => {
   const ctx = await setupTest();
 

@@ -100,6 +100,53 @@ test('it sends a mail to everyone it names, in one form of each address', async 
   ]);
 });
 
+test.each([
+  ['subject', { subject: '   ' }, { subject: '', text: 'Is it free on Saturday?' }],
+  ['text', { text: ' \n ' }, { subject: 'The ladder', text: '' }],
+])('it sends a mail whose %s holds only spaces', async (_name, words, went) => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, ...words });
+
+  expect(sent.kind).toBe('done');
+  expect(ctx.readSent()).toMatchObject([went]);
+});
+
+test('it answers a mail with a text that holds only spaces', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+  const sent = await ctx.act('google.mail-reply', { messageID, text: '   ' });
+
+  expect(sent.kind).toBe('done');
+  expect(ctx.readSent()).toMatchObject([{ subject: 'Re: The ladder', text: '' }]);
+});
+
+test('it sends a mail whose words you changed to spaces on its card', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-send', ctx.mail);
+
+  await ctx.approve([
+    { path: ['subject'], value: '   ' },
+    { path: ['text'], value: '   ' },
+  ]);
+
+  expect(ctx.readSent()).toMatchObject([{ subject: '', text: '' }]);
+});
+
+test.each([
+  ['an empty subject', { subject: '' }],
+  ['a subject on two lines', { subject: 'The ladder\nBcc: kim@example.org' }],
+  ['an empty text', { text: '' }],
+])('it refuses a mail with %s', async (_name, words) => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, ...words });
+
+  expect(sent.kind).toBe('invalid');
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
 test('it opens a mail that it sent by the ID that the send returned', async () => {
   const ctx = await setupTest();
   const sent = await ctx.act('google.mail-send', ctx.mail);

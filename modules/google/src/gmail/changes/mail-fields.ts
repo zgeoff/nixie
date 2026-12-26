@@ -33,14 +33,14 @@ const peopleFields = {
 
 const subject = z
   .string()
-  .regex(/^[^\r\n]*\S[^\r\n]*$/u, 'write a subject on one line')
+  .regex(/^[^\r\n]+$/u, 'write a subject on one line')
   .max(989)
   .describe('The subject, up to 989 characters, such as "Saturday at 10".');
 
 const words = {
   text: z
     .string()
-    .regex(/\S/u, 'write the words to send')
+    .min(1, 'write the words to send')
     .max(MOST_TEXT_CHARS)
     .describe('The plain text of the mail, up to 100,000 characters.'),
   html: z
