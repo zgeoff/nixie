@@ -38,6 +38,9 @@ export interface WorkspacePackage {
 
   // the keys of its exports map, or null when it has none
   readonly exportKeys: readonly string[] | null;
+
+  // every package its package.json depends on, in any dependency field
+  readonly dependencyNames: readonly string[];
 }
 
 export interface ImportZonesEdge {

@@ -44,7 +44,27 @@ test.each([
       name: '@heynixie/example',
       description: 'an example',
       exportKeys: ['.'],
+      dependencyNames: [],
     },
+  ]);
+});
+
+test('it reads the name of every package that a package.json depends on', async () => {
+  const ctx = await setupTest();
+
+  await Bun.write(
+    join(ctx.root, 'libs/alpha/package.json'),
+    JSON.stringify({
+      dependencies: { '@heynixie/beta': 'workspace:*' },
+      devDependencies: { zod: 'catalog:' },
+      peerDependencies: { '@heynixie/gamma': 'workspace:*' },
+    }),
+  );
+
+  const packages = await ctx.readWorkspacePackages();
+
+  expect(packages.map((found) => found.dependencyNames)).toStrictEqual([
+    ['@heynixie/beta', 'zod', '@heynixie/gamma'],
   ]);
 });
 

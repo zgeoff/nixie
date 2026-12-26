@@ -217,6 +217,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - an import of a package the importer doesn't list;
 - a relative import that leaves its package;
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
+- a package under `testing/` whose `package.json` lists a workspace package other than a core
+  package, a lib or `@heynixie/store-sqlite`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
   through;
 - a name that a kernel entry exports and no product code uses, apart from `allowAll` and

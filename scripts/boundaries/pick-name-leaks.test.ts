@@ -13,6 +13,7 @@ test('it checks the src folder of each core package for each feature name and se
         kind: 'core',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'modules/events',
@@ -21,6 +22,7 @@ test('it checks the src folder of each core package for each feature name and se
         kind: 'core',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'modules/alpha',
@@ -29,6 +31,7 @@ test('it checks the src folder of each core package for each feature name and se
         kind: 'feature',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'adapters/store-sqlite',
@@ -37,6 +40,7 @@ test('it checks the src folder of each core package for each feature name and se
         kind: 'adapter',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'apps/nixie',
@@ -45,6 +49,7 @@ test('it checks the src folder of each core package for each feature name and se
         kind: 'distribution',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
     ]),
   ).toStrictEqual({
@@ -85,6 +90,7 @@ test('it checks a package for tests for each feature name, and lets it name the 
       kind: 'testing',
       description: 'a package for this test',
       exportKeys: ['.'],
+      dependencyNames: [],
     },
   ]);
 
@@ -115,6 +121,7 @@ test('it lets a core package that holds a service name that service', () => {
         kind: 'core',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
     ]).owned,
   ).toStrictEqual({
@@ -139,6 +146,7 @@ test('it keeps an exception only when its file sits in a core package', () => {
         kind: 'core',
         description: 'a package for this test',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
     ]).exceptions?.map((exception) => exception.where),
   ).toStrictEqual([
@@ -177,6 +185,7 @@ test.each<{ source: string; leaks: string[] }>([
       kind: 'core',
       description: 'a package for this test',
       exportKeys: ['.'],
+      dependencyNames: [],
     },
   ]);
 
