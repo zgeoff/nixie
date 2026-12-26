@@ -41,11 +41,11 @@ test.each([
       'created as a task and paused, because it was turned off in v1. To turn it on, resume it on its page',
   },
   {
-    title: 'turned off, and held to more than v2 can hold it to',
+    title: 'turned off, with a missing account',
     trigger: null,
-    lostHolds: ['the accounts of each tool', "the account k7, which didn't come over"],
+    lostHolds: ["the account k7, which didn't come over"],
     expected:
-      "created as a task and paused, because it was turned off in v1, and v2 can't hold it to the accounts of each tool or to the account k7, which didn't come over. Check on its page what it may do, then resume it there",
+      "created as a task and paused, because it was turned off in v1, and v2 can't hold it to the account k7, which didn't come over. Check on its page what it may do, then resume it there",
   },
   {
     title: 'turned off, at an only time to come',

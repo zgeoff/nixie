@@ -1,8 +1,6 @@
 import type { AccountPin } from '../types';
 import type { TaskAccounts } from './types';
 
-// v1 held each tool to its own accounts, and v2 holds the whole task. So a task fits only when all its
-// tools had the same accounts, and each of those is on in nixie.
 export function pickTaskAccounts(
   pins: readonly AccountPin[],
   usableIDs: ReadonlySet<string>,
@@ -11,51 +9,34 @@ export function pickTaskAccounts(
     return { accounts: null, lostHolds: [] };
   }
 
-  const pinned = pins.flatMap((pin) => pin.accounts ?? []);
+  const accounts = new Set<string>();
+  const missing = new Set<string>();
 
-  const missing = new Set(
-    pinned
-      .filter((account) => account.accountID === null || !usableIDs.has(account.accountID))
-      .map((account) => account.shortID),
-  );
+  for (const pin of pins) {
+    if (pin.accounts === null) {
+      for (const id of usableIDs) {
+        accounts.add(id);
+      }
 
-  const sets = pins.map((pin) =>
-    pin.accounts === null
-      ? usableIDs
-      : new Set(
-          pin.accounts
-            .flatMap((account) => account.accountID ?? [])
-            .filter((accountID) => usableIDs.has(accountID)),
-        ),
-  );
+      continue;
+    }
 
-  const every = new Set(sets.flatMap((accountIDs) => [...accountIDs]));
-
-  const isEven = sets.every((accountIDs) => accountIDs.size === every.size);
+    for (const account of pin.accounts) {
+      if (account.accountID === null || !usableIDs.has(account.accountID)) {
+        missing.add(account.shortID);
+      } else {
+        accounts.add(account.accountID);
+      }
+    }
+  }
 
   return {
-    accounts: [...every],
-    lostHolds: [
-      ...(isEven
-        ? []
-        : [
-            `the accounts of each tool (${pins.map((pin) => formatPin(pin)).join('; ')}), because all the tools of a task share its accounts`,
-          ]),
-      ...(missing.size === 0
+    accounts: [...accounts],
+    lostHolds:
+      missing.size === 0
         ? []
         : [
             `the ${missing.size === 1 ? 'account' : 'accounts'} ${[...missing].join(', ')}, which didn't come over or ${missing.size === 1 ? 'is' : 'are'} turned off`,
-          ]),
-    ],
+          ],
   };
-}
-
-function formatPin(pin: AccountPin): string {
-  if (pin.accounts === null) {
-    return `${pin.tool}: any`;
-  }
-
-  const named = pin.accounts.map((account) => account.shortID).join(', ');
-
-  return `${pin.tool}: ${named === '' ? 'none' : named}`;
 }
