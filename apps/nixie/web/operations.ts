@@ -10595,7 +10595,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the site did not take the password, and message says what to do. The page has to be on one of the sites of the account.
+    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the page did not move on, and message says what to do. The page has to be on one of the sites of the account.
     // effects: vault.sign-in, vault.open-locked
     readonly 'vault.sign-in': {
       readonly input: {

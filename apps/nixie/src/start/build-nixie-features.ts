@@ -201,7 +201,10 @@ export function buildNixieFeatures(
     },
     placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
-    readNamedUses: vault.readNamedGroups,
+    readNamedUses: (wired, subjects) =>
+      wired.readInstalled().subjectTypes.has('vault.group')
+        ? vault.readNamedGroups(wired, subjects)
+        : Promise.resolve([]),
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
