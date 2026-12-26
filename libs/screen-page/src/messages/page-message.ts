@@ -36,6 +36,9 @@ export const pageMessage = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('error'),
     shownID: shortID,
+
+    // the revision that the page runs, which may be one from before a publish
+    revision: z.int(),
     message: z.string().max(PAGE_ERROR_CHARS),
   }),
   z.object({ kind: z.literal('read-data'), readID: shortID, shownID: shortID, url }),

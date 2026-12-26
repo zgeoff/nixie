@@ -11,8 +11,7 @@ test('it puts the newest card that waits first', () => {
       { question: older, outcome: null },
       { question: newer, outcome: null },
     ],
-    new Set(),
-    1_800_000_200_000,
+    { dismissedIDs: new Set(), poppedIDs: new Set(), nowMs: 1_800_000_200_000 },
   );
 
   expect(cards.map((card) => card.question.id)).toStrictEqual(['newer', 'older']);
@@ -27,8 +26,7 @@ test('it puts a card that ended after one that waits, however new it is', () => 
       { question: ended, outcome: { kind: 'gone' } },
       { question: waiting, outcome: null },
     ],
-    new Set(),
-    1_800_000_200_000,
+    { dismissedIDs: new Set(), poppedIDs: new Set(['ended']), nowMs: 1_800_000_200_000 },
   );
 
   expect(cards.map((card) => card.question.id)).toStrictEqual(['waiting', 'ended']);
@@ -45,8 +43,11 @@ test('it leaves out each card you dismissed, whether it waits or ended', () => {
       { question: ended, outcome: { kind: 'gone' } },
       { question: kept, outcome: null },
     ],
-    new Set(['waiting', 'ended']),
-    1_800_000_200_000,
+    {
+      dismissedIDs: new Set(['waiting', 'ended']),
+      poppedIDs: new Set(['waiting', 'ended', 'kept']),
+      nowMs: 1_800_000_200_000,
+    },
   );
 
   expect(cards.map((card) => card.question.id)).toStrictEqual(['kept']);
@@ -55,9 +56,25 @@ test('it leaves out each card you dismissed, whether it waits or ended', () => {
 test('it leaves out a card you put off until its time', () => {
   const question = buildMockQuestion({ laterUntilMs: 1_800_000_600_000 });
   const cards = [{ question, outcome: null }];
+  const state = { dismissedIDs: new Set<string>(), poppedIDs: new Set<string>() };
 
   expect({
-    before: collectPopupCards(cards, new Set(), 1_800_000_599_999),
-    after: collectPopupCards(cards, new Set(), 1_800_000_600_000),
+    before: collectPopupCards(cards, { ...state, nowMs: 1_800_000_599_999 }),
+    after: collectPopupCards(cards, { ...state, nowMs: 1_800_000_600_000 }),
   }).toStrictEqual({ before: [], after: cards });
+});
+
+test('it leaves out a card that ended before it popped up', () => {
+  const popped = buildMockQuestion({ id: 'popped' });
+  const unseen = buildMockQuestion({ id: 'unseen' });
+
+  const cards = collectPopupCards(
+    [
+      { question: popped, outcome: { kind: 'gone' } },
+      { question: unseen, outcome: { kind: 'gone' } },
+    ],
+    { dismissedIDs: new Set(), poppedIDs: new Set(['popped']), nowMs: 1_800_000_200_000 },
+  );
+
+  expect(cards.map((card) => card.question.id)).toStrictEqual(['popped']);
 });

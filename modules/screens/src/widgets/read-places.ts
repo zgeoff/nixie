@@ -3,6 +3,7 @@ import type { GridPayload } from '../events/constants.ts';
 import { readSavedLayouts } from '../layout/read-saved-layouts.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
 import { listRegionContents } from '../state/list-region-contents.ts';
+import { pickRegionName } from '../state/pick-region-name.ts';
 import { readWords } from '../state/read-words.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 
@@ -101,8 +102,4 @@ async function readScreens(
   }
 
   return screens;
-}
-
-function pickRegionName(grid: GridPayload | null, regionID: string): string | null {
-  return grid?.regions.find((region) => region.regionID === regionID)?.region ?? null;
 }

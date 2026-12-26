@@ -8,6 +8,8 @@ import { timers } from '@heynixie/timers';
 import { z } from 'zod';
 import { makeAccountCaller } from './accounts/make-account-caller.ts';
 import { makeAccountNews } from './accounts/make-account-news.ts';
+import { makePatientCaller } from './accounts/make-patient-caller.ts';
+import { makeShortIDRead } from './accounts/make-short-id-read.ts';
 import type { AccountMemory, NewsDesk } from './accounts/types.ts';
 import { writeChangedSignIn } from './accounts/write-changed-sign-in.ts';
 import { writeDueNews } from './accounts/write-due-news.ts';
@@ -55,8 +57,11 @@ export function createGoogle(options: GoogleOptions) {
     lastWorkedAtMs: new Map(),
     retries: new Map(),
     polls: new Map(),
+    refused: new Map(),
+    shortIDs: new Map(),
   };
 
+  const readShortID = makeShortIDRead(options);
   const accountNews = makeAccountNews(options);
   const reader = options.reader;
 
@@ -96,6 +101,8 @@ export function createGoogle(options: GoogleOptions) {
     },
   };
 
+  const breakParts = { breakNoticeMs: options.breakNoticeMs, desk, memory };
+
   const kit = defineFeature<GoogleTables>()({
     name: 'google',
     subjects: {
@@ -118,8 +125,7 @@ export function createGoogle(options: GoogleOptions) {
         onSignedIn: (tx, signedIn): Promise<void> =>
           writeSignedIn(tx, signedIn, { signIns: kit.uses.accounts, desk }),
         onFailed: (tx, failed): Promise<void> => writeSignInFailed(tx, failed.signIn),
-        onChanged: (tx, changed): Promise<void> =>
-          writeChangedSignIn(tx, changed, { breakNoticeMs: options.breakNoticeMs, desk, memory }),
+        onChanged: (tx, changed): Promise<void> => writeChangedSignIn(tx, changed, breakParts),
       }),
       messages: threads.messages.use({ accountNews, mailArrived }),
       triggers: threads.triggers.offer<GoogleScope, typeof MAIL_OFFERS>({
@@ -145,9 +151,18 @@ export function createGoogle(options: GoogleOptions) {
   const signIns = kit.uses.accounts;
   const callAccount = makeAccountCaller({ signIns, memory });
 
+  // Whoever uses a tool waits for it. A worker waits longer after a failure, by itself.
+  const callForTool = makePatientCaller(callAccount, options.clock);
+
+  const services = {
+    ownerName: options.ownerName,
+    readZone: options.readZone,
+    callAccount: callForTool,
+  };
+
   const mail = buildGmailOperations({
     options,
-    callAccount,
+    callAccount: callForTool,
     files: kit.uses.files,
     triggers: kit.uses.triggers,
     html: reader === null || html === null ? null : { reader, sandboxes: html },
@@ -171,20 +186,20 @@ export function createGoogle(options: GoogleOptions) {
       'google.set-client': kit.operation(buildSetClient(clients, signIns)),
       'google.remove-client': kit.operation(buildRemoveClient(clients, signIns)),
       'google.connect': kit.operation(buildConnect(options, { clients, signIns })),
-      'google.turn-off': kit.operation(buildTurnAccount('off', desk)),
-      'google.turn-on': kit.operation(buildTurnAccount('on', desk)),
+      'google.turn-off': kit.operation(buildTurnAccount('off', breakParts)),
+      'google.turn-on': kit.operation(buildTurnAccount('on', breakParts)),
       'google.forget-account': kit.operation(buildForgetAccount(signIns, desk)),
       'google.list-accounts': kit.operation(
-        buildListAccounts(signIns, (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null),
+        buildListAccounts({
+          signIns,
+          readShortID,
+          readLastWorkedAtMs: (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null,
+        }),
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
       ...gmail,
-      ...buildCalendarOperations({ ownerName: options.ownerName, callAccount }),
-      ...buildDriveOperations({
-        ownerName: options.ownerName,
-        callAccount,
-        files: kit.uses.files,
-      }),
+      ...buildCalendarOperations(services),
+      ...buildDriveOperations({ ...services, files: kit.uses.files }),
     },
     projections: [
       kit.projection(clientProjection),
@@ -195,13 +210,14 @@ export function createGoogle(options: GoogleOptions) {
     workers: [
       kit.worker(
         buildPollMail({
+          ...breakParts,
           callAccount,
-          memory,
           triggers: kit.uses.triggers,
+          readShortID,
           everyMs: options.gmailPollIntervalMs,
         }),
       ),
-      kit.worker(buildCheckAccounts({ callAccount, memory })),
+      kit.worker(buildCheckAccounts({ ...breakParts, callAccount, readShortID })),
       kit.worker(buildDropOldCopies()),
     ],
   });

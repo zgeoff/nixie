@@ -60,7 +60,9 @@ test('it lists what is wrong with the page beside its picture', async () => {
     kind: 'done',
     value: {
       picture: expect.any(String),
-      errors: [{ region: null, message: expect.stringContaining('gone.js') }],
+      errors: [
+        { region: null, atMs: Date.UTC(2030, 0, 1), message: expect.stringContaining('gone.js') },
+      ],
     },
   });
 });

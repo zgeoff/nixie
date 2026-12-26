@@ -151,7 +151,7 @@ test('it gives no news of a break while the account is off, and tells of it once
 
   ctx.google.endGrants(ctx.robin.address);
 
-  await ctx.advance(3 * DAY_MS);
+  await ctx.advance(DAY_MS);
 
   const whileOff = await ctx.readNews();
 

@@ -17,6 +17,7 @@ export function classifyProbe(reply: GoogleReply): PermissionState | null {
       { kind: 'refused' },
       { kind: 'rate-limited' },
       { kind: 'server-error' },
+      { kind: 'ended' },
       { kind: 'unauthorised' },
       () => null,
     )
