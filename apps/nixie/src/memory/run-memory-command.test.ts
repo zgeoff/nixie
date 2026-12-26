@@ -142,6 +142,11 @@ test('it forgets an active fact and a retired one, and asks you nothing', async 
   const second = await ctx.run('memory-forget', `${retired.shortID}@1`);
   const shown = await ctx.run('memory-show', active.shortID);
 
+  expect(first.lines).toStrictEqual([
+    expect.stringContaining('The model provider keeps anything nixie already sent it.'),
+    expect.stringContaining('"itemIDs"'),
+  ]);
+
   expect({ codes: [first.code, second.code], left: await ctx.countItems(), shown }).toStrictEqual({
     codes: [0, 0],
     left: 0,

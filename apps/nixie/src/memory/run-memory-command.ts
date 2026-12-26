@@ -7,6 +7,7 @@ import type { MemoryArgs } from './parse-memory-args.ts';
 
 export interface MemoryCommand extends HostActionCommand {
   readonly args: Exclude<MemoryArgs, { kind: 'usage' }>;
+  readonly print: (line: string, stream?: 'stderr') => void;
 }
 
 const RESET_WARNING = [
@@ -15,6 +16,11 @@ const RESET_WARNING = [
   'The model provider keeps anything nixie already sent it.',
   'Run nixie reset --only memories --yes to forget them.',
 ].join('\n');
+
+const forgottenSchema = z.object({
+  itemIDs: z.array(z.string()),
+  mayLeaveQuotes: z.boolean().optional(),
+});
 
 // Reads or changes one fact of the running nixie and prints what came of it as JSON, or forgets every
 // fact. Returns the exit code.
@@ -47,6 +53,11 @@ export async function runMemoryCommand(command: MemoryCommand): Promise<number> 
     .with({ kind: 'pin' }, (pin) => resolvePin(command, pin.itemID, pin.isPinned))
     .with({ kind: 'forget-all' }, () => actThroughHost(command, 'memory.forget', { all: true }))
     .exhaustive();
+
+  // Keep the single-item command's JSON on stdout.
+  if (args.kind === 'forget' && outcome.kind === 'done') {
+    command.print(formatForgotten(forgottenSchema.parse(outcome.value)), 'stderr');
+  }
 
   // a fact, a quote or a rule's name may hold text from outside
   command.print(escapeControls(formatOutcome(args, outcome)));
@@ -155,21 +166,6 @@ async function resolvePin(
       });
 }
 
-const forgottenSchema = z.object({
-  itemIDs: z.array(z.string()),
-  mayLeaveQuotes: z.boolean().optional(),
-});
-
-function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {
-  if (outcome.kind === 'refused') {
-    return outcome.line;
-  }
-
-  return args.kind === 'forget-all'
-    ? formatForgotten(forgottenSchema.parse(outcome.value))
-    : JSON.stringify(outcome.value);
-}
-
 function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
   const count = forgotten.itemIDs.length;
 
@@ -179,4 +175,14 @@ function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
       : '';
 
   return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.${quotes}`;
+}
+
+function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {
+  if (outcome.kind === 'refused') {
+    return outcome.line;
+  }
+
+  return args.kind === 'forget-all'
+    ? formatForgotten(forgottenSchema.parse(outcome.value))
+    : JSON.stringify(outcome.value);
 }
