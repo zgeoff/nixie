@@ -53,6 +53,25 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   [Requests and temp folders](#requests-and-temp-folders) says. Under the `testing` skill you'd use
   MSW, which nixie doesn't install.
 
+## Resource lifetime
+
+- Register cleanup as soon as you acquire a resource, so a later setup failure still releases it.
+  Check who owns shutdown before registering it. Leave a helper's cleanup to the helper.
+- Keep dependent cleanups on the same registry or stack. If a fixture uses
+  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-task-run.test.ts) from `@zgeoff/testing`,
+  use it too. When you own both resources and have no registry, see how
+  [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
+  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts).
+- Within one registry or stack, register folder removal first, then host shutdown. Both run cleanup
+  in reverse order and release the callbacks afterward.
+- When a helper such as
+  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts)
+  registers shutdown, check its cleanup order so the host stops before you remove its folder.
+- Keep fixtures out of
+  [`onTestFinished`](../../../apps/nixie/src/test-utils/create-test-stack.test.ts). Bun 1.5 runs
+  those callbacks in registration order and keeps everything they can reach, including model
+  requests, until exit.
+
 ## Test commands
 
 | Files                                                   | Command                       | Limit | In CI                                       |
@@ -149,30 +168,24 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Tests that start nixie
 
-- Start nixie on a store from
-  [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts), which
-  installs once per test process and copies the result into each test's folder. To drive the
-  assistant, call
-  [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts),
-  which starts on such a copy.
-- To add an invented feature to the nixie you start, pass `add` to
-  [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts). Return the
-  feature, and one row for each of its operations. In each row, list every caller the test needs,
-  such as `you` for the user's own client. The start refuses a feature whose operation has no row.
-- Call an added operation from the user's client with `actByName`, because `act` takes only the
-  distribution's own operations.
-- Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
-- Stop the host that `startTestNixie` returns in `onTestFinished`, because `startTestNixie`
+- Use [`writeInstalledStore`](../../../apps/nixie/src/test-utils/write-installed-store.ts) for a
+  per-test copy of one install per process.
+  [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts)
+  starts on a copy when you drive the assistant.
+- When [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts) resolves
+  with `kind: 'started'`, immediately [register the host's shutdown](#resource-lifetime). The helper
   registers no cleanup.
-- When a test needs something else in the start, add it to the file that holds `startTestNixie`.
-  Never add an option to the product's start that only tests pass.
-- Run the real install only in a test of the install, or in a test that needs 2 installs to differ.
-  Copies made for the same install time share their root key, installation ID and actor IDs.
-- Wait for the model's requests with `waitFor` on the length of `scripted.requests` before you poll
-  a store. The requests are in memory, and a store read runs on the thread that the host's own work
-  waits for.
-- Hold a scripted answer open with its `gate` when the test checks nothing after it. An answer
-  commits when it lands, and that commit can start another turn.
+- To add a test feature, pass `add` to `startTestNixie`. Return the feature and a row per operation
+  listing allowed callers, such as `you` for the user's client. Missing rows prevent startup.
+- Call added operations with `actByName`. The client's `act` accepts only distribution operations.
+- For the plan alone, call `buildTestNixie` beside `startTestNixie`. Keep test options there,
+  outside production startup.
+- Install only to test installation or compare distinct installs. Copies share root key,
+  installation ID and actor IDs for the same install time.
+- Use `waitFor` on `scripted.requests.length` before polling storage. Store reads block the host's
+  thread.
+- When assertions end at a model request, hold the answer with its `gate`. Committing the answer can
+  start another turn.
 
 ## Import edges and lint rules
 
