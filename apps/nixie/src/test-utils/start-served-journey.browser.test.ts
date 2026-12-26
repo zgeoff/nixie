@@ -552,6 +552,41 @@ test('it keeps the message you read in place on a phone while older ones load ab
   expect({ before, after }).toStrictEqual({ before: 40, after: 40 });
 });
 
+test('it locks an account of the vault with your passkey, shows its password after a tap, and unlocks it', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/vault`);
+
+  const form = 'form[aria-label="Add an entry"]';
+
+  await page.waitForSelector(form);
+  await page.writeField(`${form} input[name=label]`, 'Tide shop');
+  await page.writeField(`${form} input[name=site]`, 'https://tide.example');
+  await page.writeField(`${form} input[name=password]`, 'marlow-harbour-47');
+  await page.clickButton('Add entry');
+  await page.clickButton('Lock');
+
+  const locked = await page.waitForText('This was your first lock');
+
+  await page.waitForButton('Unlock');
+  await page.countSheets();
+  await page.clickButton('Reveal password');
+
+  const revealed = await page.waitForText('marlow-harbour-47');
+
+  await page.clickButton('Unlock');
+  await page.waitForButton('Lock');
+
+  expect({
+    wasShownBefore: locked.includes('marlow-harbour-47'),
+    isShownAfterTap: revealed.includes('marlow-harbour-47'),
+    taps: await page.readSheetCount(),
+  }).toStrictEqual({ wasShownBefore: false, isShownAfterTap: true, taps: 2 });
+});
+
 test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
   const ctx = await setupTest();
 
