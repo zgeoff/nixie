@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { formatAsker } from '../actors/format-actor.ts';
 import { useActors } from '../actors/use-actors.ts';
-import { useHeardErase } from '../live/use-heard-erase.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import type { Question } from './types.ts';
 
@@ -17,8 +16,7 @@ interface HeldNames {
 }
 
 // The names a card shows above its buttons. Once they are settled and the buttons are on, they stay
-// as they are, because a later read can bring a longer name that moves the buttons. After a forget they
-// follow each read, because one of them may be the name of what was forgotten.
+// as they are, because a later read can bring a longer name that moves the buttons.
 export function useCardNames(question: Question, areSettled: boolean): CardNames {
   const actors = useActors();
   const labels = actors.isLoaded ? actors.labels : null;
@@ -31,9 +29,8 @@ export function useCardNames(question: Question, areSettled: boolean): CardNames
   };
 
   const [held, setHeld] = useState<HeldNames | null>(null);
-  const hasHeardErase = useHeardErase();
 
-  if (!areSettled || hasHeardErase) {
+  if (!areSettled) {
     if (held !== null) {
       setHeld(null);
     }

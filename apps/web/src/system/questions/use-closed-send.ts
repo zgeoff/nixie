@@ -5,6 +5,7 @@ import type { AnsweredResult, Question } from './types.ts';
 import { useFollowedSend } from './use-followed-send.ts';
 
 export interface ClosedSendOptions {
+  readonly isForgotten: boolean;
   readonly actionID: string;
   readonly questionID: string;
 }
@@ -30,6 +31,7 @@ export function useClosedSend(options: ClosedSendOptions): ClosedSend {
   const followed = useFollowedSend({
     actionID: options.actionID,
     first: null,
+    isForgotten: options.isForgotten,
     isFollowing: state?.kind === 'answered' && state.choice === 'approve',
   });
 

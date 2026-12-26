@@ -139,9 +139,9 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
           // A subject's name reads its module's shared reads, so it reads again only after them. A
           // first read of it in flight may hold the name from before the change, so it starts over.
-          for (const type of collectWatchedSubjectTypes(modules, operation)) {
-            void readAgain(queryClient, buildSubjectNameKey(type));
-          }
+          const names = collectWatchedSubjectTypes(modules, operation).map((type) =>
+            readAgain(queryClient, buildSubjectNameKey(type)),
+          );
 
           // So does a module's mark on a file.
           for (const name of collectWatchedFileMarkers(modules, operation)) {
@@ -153,6 +153,8 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           for (const name of collectWatchedCardOffers(modules, operation)) {
             void readAgain(queryClient, buildOfferStandingKey(name));
           }
+
+          await Promise.all(names);
 
           return isCurrent;
         },

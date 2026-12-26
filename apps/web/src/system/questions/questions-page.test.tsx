@@ -734,7 +734,10 @@ test('it drops the name of a forgotten thing from a card whose buttons are on', 
       modules: [
         {
           name: 'garden',
-          watches: [{ eventKindPrefix: 'events.erased', operations: ['kernel.actors'] }],
+          watches: [
+            { eventKindPrefix: 'events.erased', operations: ['kernel.actors'] },
+            { eventKindPrefix: 'garden.', operations: ['kernel.actors'] },
+          ],
           subjects: { types: ['garden.bed'], name: readName },
         },
       ],
@@ -758,7 +761,20 @@ test('it drops the name of a forgotten thing from a card whose buttons are on', 
     });
 
     expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
+    expect(approve).toBeEnabled();
   });
+
+  readName.mockResolvedValue('a much longer name for the new bed');
+
+  const before = readName.mock.calls.length;
+
+  ctx.pushEvent('garden.renamed');
+
+  await waitFor(() => {
+    expect(readName.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
 
   expect({
     isOff: approve.hasAttribute('disabled'),

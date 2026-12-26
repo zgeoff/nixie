@@ -84,7 +84,8 @@ export function TaskPage(props: TaskPageProps): ReactNode {
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });
           }}
-          task={task.data}
+          task={task.isError ? null : task.data}
+          isReadFailed={task.isError && !isGone}
         />
       )}
     </main>
@@ -92,6 +93,8 @@ export function TaskPage(props: TaskPageProps): ReactNode {
 }
 
 interface TaskViewProps {
+  readonly isReadFailed: boolean;
+
   // null once nixie doesn't know it, when only a form that you changed stays
   readonly task: WholeTask | null;
   readonly askedThreadID: string | null;
@@ -109,7 +112,9 @@ function TaskView(props: TaskViewProps): ReactNode {
   return (
     <>
       {task === null ? null : <TaskHead askedThreadID={props.askedThreadID} task={task} />}
-      {offered === null || task === null ? null : <RuleOffer rules={offered} />}
+      {offered === null || task === null || task.name === null ? null : (
+        <RuleOffer rules={offered} />
+      )}
       {task !== null && changing === null && !isForgetOpen ? (
         <div className={pageStyles.actions}>
           {isStoppable(task.state) ? (
@@ -139,6 +144,7 @@ function TaskView(props: TaskViewProps): ReactNode {
       {changing === null ? null : (
         <TaskChangeForm
           base={changing}
+          isReadFailed={props.isReadFailed}
           onChanged={setOffered}
           onClosed={() => {
             setChanging(null);

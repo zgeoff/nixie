@@ -16,6 +16,8 @@ import type { OfferedRules, WholeTask } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
 
 export interface TaskChangeFormProps {
+  readonly isReadFailed: boolean;
+
   // the task as it was when you opened the form
   readonly base: WholeTask;
 
@@ -84,7 +86,8 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const [draft, setDraft] = useState(() => buildTaskDraft(props.base));
   const built = buildChangeInput(props.base, draft);
   const isForgotten = task === null || task.name === null;
-  const startsWhen = task?.startsWhen ?? null;
+  const startsWhen = isForgotten ? null : task.startsWhen;
+  const before = buildTaskDraft(props.base);
 
   const change = useMutation({
     mutationFn: () => {
@@ -113,26 +116,28 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         change.mutate();
       }}
     >
-      {isForgotten ? (
+      {isForgotten && !props.isReadFailed ? (
         <p role="alert">
           This task was forgotten while you wrote, so your change can not be saved to it. What you
           wrote stays here.
         </p>
       ) : null}
       {startsWhen === null ? null : <p>It starts: {startsWhen}</p>}
-      {TEXT_FIELDS.map((one) => (
-        <label className={field} key={one.name}>
-          {one.label}
-          <textarea
-            className={box}
-            onChange={(event) => {
-              setDraft({ ...draft, [one.name]: event.target.value });
-            }}
-            rows={one.rows}
-            value={draft[one.name]}
-          />
-        </label>
-      ))}
+      {TEXT_FIELDS.filter((one) => !isForgotten || draft[one.name] !== before[one.name]).map(
+        (one) => (
+          <label className={field} key={one.name}>
+            {one.label}
+            <textarea
+              className={box}
+              onChange={(event) => {
+                setDraft({ ...draft, [one.name]: event.target.value });
+              }}
+              rows={one.rows}
+              value={draft[one.name]}
+            />
+          </label>
+        ),
+      )}
       <label className={field}>
         What its report does
         <select

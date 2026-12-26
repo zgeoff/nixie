@@ -346,7 +346,17 @@ test('it leaves the reason of a followed send off a card whose words were forgot
   });
 });
 
-test('it says how a send ended that you approved in another browser', async () => {
+test.each([
+  { outcome: { kind: 'gone' }, isForgotten: false, reason: 'the seed shop has no beans' },
+  { outcome: { kind: 'gone' }, isForgotten: true, reason: 'no reason given' },
+  { outcome: { kind: 'unknown' }, isForgotten: true, reason: 'no reason given' },
+  {
+    outcome: { kind: 'released', choice: 'approve' },
+    isForgotten: true,
+    reason: 'no reason given',
+  },
+] as const)('it shows how a send ended without quoting forgotten words %j', async (row) => {
+  const reads = row.outcome.kind === 'released' ? 2 : 3;
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.questions', [
@@ -376,19 +386,21 @@ test('it says how a send ended that you approved in another browser', async () =
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
-        isForgotten={false}
-        outcome={{ kind: 'gone' }}
+        isForgotten={row.isForgotten}
+        outcome={row.outcome}
         questionID="question-1"
       />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
 
-  await expect(
-    rendered.findByText(
-      'It was already answered. Approved, but sending it failed: the seed shop has no beans.',
-    ),
-  ).resolves.toBeInTheDocument();
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(reads);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    `${row.outcome.kind === 'gone' ? 'It was already answered. ' : ''}Approved, but sending it failed: ${row.reason}.`,
+  );
 });
 
 test('it says how a send ended whose approval waited for a pause', async () => {

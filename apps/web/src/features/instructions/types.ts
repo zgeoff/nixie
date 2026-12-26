@@ -18,6 +18,7 @@ export interface ShownText {
 
 // What you are writing in place of one text, against the version that the page showed.
 export interface TextDraft {
+  readonly source?: { readonly version: number; readonly atMs: number };
   readonly text: string;
 
   // The words that the editor opened with, or null once you chose to save yours over newer ones.

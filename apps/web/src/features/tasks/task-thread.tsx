@@ -233,7 +233,8 @@ function EntryItem(props: EntryItemProps): ReactNode {
 
   // A forgotten message has no words in the list, and a whole read that fails keeps the old ones.
   const page = entry.text === null ? undefined : whole.data;
-  const text = page?.entries[0]?.text ?? entry.text;
+  const message = page?.entries[0];
+  const text = message === undefined ? entry.text : message.text;
   const isCut = page === undefined ? entry.isCut : page.next !== null;
 
   return (
@@ -246,8 +247,10 @@ function EntryItem(props: EntryItemProps): ReactNode {
       ) : (
         <EntryText entry={entry} text={text} />
       )}
-      {isCut ? <p className={pageStyles.muted}>The rest is too long to show here.</p> : null}
-      {(entry.fileIDs ?? []).map((file) =>
+      {text !== null && isCut ? (
+        <p className={pageStyles.muted}>The rest is too long to show here.</p>
+      ) : null}
+      {(text === null ? [] : (entry.fileIDs ?? [])).map((file) =>
         FileView === undefined ? null : <FileView file={file} key={file} />,
       )}
     </li>

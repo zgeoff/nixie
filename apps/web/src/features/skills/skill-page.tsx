@@ -57,7 +57,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
       {opened.isError && !isGone ? (
         <p role="alert">The skill did not load. {describeRequestError(opened.error)}</p>
       ) : null}
-      {opened.data === undefined || opened.data === null ? null : (
+      {opened.isError || opened.data === undefined || opened.data === null ? null : (
         <SkillView
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });

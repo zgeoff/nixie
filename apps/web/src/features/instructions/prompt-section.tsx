@@ -31,6 +31,11 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
   const shown = read.data !== undefined && 'parts' in read.data ? read.data : null;
   const name = formatPromptName(props.prompt);
 
+  const history = useQuery({
+    ...buildOperationQuery(nixie, 'instructions.versions', { prompt: props.prompt }),
+    enabled: false,
+  });
+
   const updateDraft = (part: string, draft: TextDraft | null): void => {
     setDrafts((held) => ({ ...held, [part]: draft }));
   };
@@ -41,7 +46,11 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
     const left = open.filter(
       ([part, draft]) =>
         draft === null ||
-        !isForgottenDraft(draft, { version: shown.version, words: findYours(shown, part) }),
+        !isForgottenDraft(draft, {
+          version: shown.version,
+          words: findYours(shown, part),
+          versions: history.data?.versions,
+        }),
     );
 
     if (left.length < open.length) {
@@ -80,8 +89,9 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
           )}
           <PromptHistory
             isEditing={(part) => (drafts[part ?? ''] ?? null) !== null}
-            onUse={(change) => {
+            onUse={(change, source) => {
               updateDraft(change.part ?? '', {
+                source,
                 text: change.after,
                 start: change.after,
                 base: shown.version,

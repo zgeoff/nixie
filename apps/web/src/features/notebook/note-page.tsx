@@ -68,7 +68,7 @@ export function NotePage(props: NotePageProps): ReactNode {
     );
   }
 
-  const found = read.data ?? null;
+  const found = read.isError ? null : (read.data ?? null);
   const isGone = read.data === null;
   const hasNoVersion = readNoteRefusal(read.error) === 'no-version';
 

@@ -56,6 +56,24 @@ test.each([
   );
 });
 
+test('it closes untouched history when a new text reuses both version numbers', () => {
+  const draft = {
+    text: 'Old',
+    start: 'Old',
+    base: 2,
+    yours: 'Current',
+    source: { version: 1, atMs: 10 },
+  };
+
+  const now = {
+    version: 2,
+    words: 'Current',
+    versions: [{ version: 1, atMs: 20, isForgotten: false }],
+  };
+
+  expect(isForgottenDraft(draft, now)).toBeTrue();
+});
+
 test('it never tells a draft that you chose to save over newer words as forgotten', () => {
   const draft = { text: 'Hum.', start: null, base: 4, yours: 'Hum, softly.' };
 

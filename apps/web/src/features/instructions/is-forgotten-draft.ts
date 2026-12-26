@@ -1,6 +1,9 @@
 import type { TextDraft } from './types.ts';
 
 interface TextNow {
+  readonly versions?:
+    | readonly { readonly version: number; readonly atMs: number; readonly isForgotten: boolean }[]
+    | undefined;
   readonly version: number | null;
 
   // your words in force, or null for none
@@ -13,6 +16,19 @@ interface TextNow {
 export function isForgottenDraft(draft: TextDraft, now: TextNow): boolean {
   if (draft.base === null || draft.text !== draft.start) {
     return false;
+  }
+
+  const source = draft.source;
+
+  if (
+    source !== undefined &&
+    now.versions !== undefined &&
+    !now.versions.some(
+      (version) =>
+        version.version === source.version && version.atMs === source.atMs && !version.isForgotten,
+    )
+  ) {
+    return true;
   }
 
   return now.version === null || now.version < draft.base || now.words !== draft.yours;

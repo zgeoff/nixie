@@ -248,6 +248,24 @@ test('it changes only what you edited, then leads to the card for the rules that
   });
 });
 
+test('it hides the task when the first read after an erase fails', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = renderLivePages({ stub: ctx.stub, module: tasksModule, path: '/tasks/task-1' });
+
+  await rendered.findByText('Water each fern.');
+
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByText(/^The task did not load/u);
+
+  expect(rendered.queryByText('Water each fern.')).toBeNull();
+});
+
 test('it takes every word of a task forgotten elsewhere off the page, and keeps them away when a later read fails', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
@@ -345,7 +363,7 @@ test('it takes the change form away with a task forgotten elsewhere when you cha
 });
 
 test('it keeps what you typed in the change form when the task is forgotten elsewhere', async () => {
-  const ctx = setupTest(buildMockWholeTask());
+  const ctx = setupTest(buildMockWholeTask({ places: ['address kim@shop.example'] }));
 
   const rendered = renderLivePages({
     stub: ctx.stub,
@@ -367,6 +385,27 @@ test('it keeps what you typed in the change form when the task is forgotten else
   await rendered.findByRole('heading', { name: 'A forgotten task' });
 
   expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern. Twice.');
+  expect(rendered.queryByDisplayValue('address kim@shop.example')).toBeNull();
+});
+
+test('it drops the preview when only the whole message confirms the forget', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const entry = { messageID: 'm-2', who: 'assistant', atMs: 200 } as const;
+
+  ctx.stub.updateValueByInput('threads.read', (input) => ({
+    entries: [
+      pickField(input, 'messageID') === undefined
+        ? { ...entry, text: 'Misted the', isCut: true }
+        : { ...entry, text: null, isCut: false },
+    ],
+    next: null,
+  }));
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('— forgotten');
+
+  expect(rendered.queryByText('Misted the')).toBeNull();
 });
 
 test('it drops the whole text of a long message forgotten elsewhere when its next read fails', async () => {
@@ -417,7 +456,7 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
     },
   });
 
-  const rendered = ctx.render();
+  const rendered = renderLivePages({ stub: ctx.stub, module: tasksModule, path: '/tasks/task-1' });
 
   const change = await rendered.findByRole('button', { name: 'Change' });
 
@@ -433,6 +472,16 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
   const offer = await rendered.findByRole('region', { name: 'Allow what the task does' });
 
   expect(offer.textContent).toBe('A rule refuses these places:address kim@shop.example');
+
+  ctx.stub.updateValue(
+    'tasks.read',
+    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
+  );
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByRole('heading', { name: 'A forgotten task' });
+
+  expect(offer).not.toBeInTheDocument();
 });
 
 test('it says what a forget takes with it before you confirm', async () => {

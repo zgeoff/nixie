@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { pageStyles } from '../shell/page-styles.ts';
 import { AnsweredFrom } from './answered-from.tsx';
-import { dropResultWords } from './drop-result-words.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatReleased } from './format-released.ts';
 import { GoneOutcome } from './gone-outcome.tsx';
@@ -32,13 +31,25 @@ export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
       />
     ))
     .with({ kind: 'unknown' }, () => (
-      <UnconfirmedOutcome actionID={props.actionID} questionID={props.questionID} />
+      <UnconfirmedOutcome
+        actionID={props.actionID}
+        questionID={props.questionID}
+        isForgotten={props.isForgotten}
+      />
     ))
     .with({ kind: 'released' }, (released) => (
-      <ReleasedOutcome actionID={props.actionID} choice={released.choice} />
+      <ReleasedOutcome
+        actionID={props.actionID}
+        choice={released.choice}
+        isForgotten={props.isForgotten}
+      />
     ))
     .with({ kind: 'gone' }, () => (
-      <GoneOutcome actionID={props.actionID} questionID={props.questionID} />
+      <GoneOutcome
+        actionID={props.actionID}
+        questionID={props.questionID}
+        isForgotten={props.isForgotten}
+      />
     ))
     .exhaustive();
 }
@@ -62,12 +73,13 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
   const followed = useFollowedSend({
     actionID: props.actionID,
     first,
+    isForgotten: props.isForgotten,
     isFollowing: isApproved && (first === null || hasSend(first)),
   });
 
   const shown =
     followed !== null && (answer.kind === 'answered' || answer.kind === 'closed')
-      ? { ...answer, result: props.isForgotten ? dropResultWords(followed) : followed }
+      ? { ...answer, result: followed }
       : answer;
 
   return (
@@ -79,13 +91,14 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
 }
 
 interface UnconfirmedOutcomeProps {
+  readonly isForgotten: boolean;
   readonly actionID: string;
   readonly questionID: string;
 }
 
 // An answer whose reply was lost. A send that began shows that nixie took the approval.
 function UnconfirmedOutcome(props: UnconfirmedOutcomeProps): ReactNode {
-  const closed = useClosedSend({ actionID: props.actionID, questionID: props.questionID });
+  const closed = useClosedSend(props);
 
   return closed.followed === null ? (
     <p role="status">
@@ -100,6 +113,7 @@ function UnconfirmedOutcome(props: UnconfirmedOutcomeProps): ReactNode {
 }
 
 interface ReleasedOutcomeProps {
+  readonly isForgotten: boolean;
   readonly choice: string;
   readonly actionID: string;
 }
@@ -108,6 +122,7 @@ function ReleasedOutcome(props: ReleasedOutcomeProps): ReactNode {
   const followed = useFollowedSend({
     actionID: props.actionID,
     first: null,
+    isForgotten: props.isForgotten,
     isFollowing: props.choice === 'approve',
   });
 
