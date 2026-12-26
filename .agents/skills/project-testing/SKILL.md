@@ -56,15 +56,17 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 ## Resource lifetime
 
 - Register cleanup as soon as you acquire a resource, so a later setup failure still releases it.
-  Leave shutdown to a helper that registers it, such as
-  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts).
-- Keep dependent cleanups on the same registry or stack. If the fixture uses
+  Check who owns shutdown before registering it. Leave a helper's cleanup to the helper.
+- Keep dependent cleanups on the same registry or stack. If a fixture uses
   [`registerTestCleanup`](../../../apps/nixie/e2e/recover-task-run.test.ts) from `@zgeoff/testing`,
-  use it too. Otherwise, see how
+  use it too. When you own both resources and have no registry, see how
   [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
   [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts).
-- Register folder removal first, then host shutdown. Within either registry or stack, cleanup runs
-  in reverse, stopping the host first and releasing the callbacks afterward.
+- Within one registry or stack, register folder removal first, then host shutdown. Both run cleanup
+  in reverse order and release the callbacks afterward.
+- When a helper such as
+  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts)
+  registers shutdown, check its cleanup order so the host stops before you remove its folder.
 - Keep fixtures out of
   [`onTestFinished`](../../../apps/nixie/src/test-utils/create-test-stack.test.ts). Bun 1.5 runs
   those callbacks in registration order and keeps everything they can reach, including model
