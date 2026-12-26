@@ -55,13 +55,13 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Resource lifetime
 
-- When a test owns a host, defer each resource's cleanup on one `AsyncDisposableStack` as soon as
-  you acquire it, so setup still releases it if a later step fails. Bun runs `onTestFinished`
-  callbacks in registration order. The stack reverses that order, stopping the host before removing
-  its folder.
-- Register stack disposal in `onTestFinished`. Capture only the stack. Bun 1.5 keeps callbacks until
-  exit. Capturing the fixture keeps every model request alive. The stack releases its callbacks
-  after disposal.
+- When your test must stop a host, defer each resource's cleanup on one `AsyncDisposableStack` as
+  soon as you acquire it, so you release it even if setup fails. Bun runs `onTestFinished` callbacks
+  in registration order. The stack reverses that order, stopping the host before removing its
+  folder.
+- Immediately register stack disposal in `onTestFinished`. Capture only the stack because Bun 1.5
+  keeps callbacks until exit. If you capture the fixture, you keep its model requests alive. The
+  stack releases its callbacks after disposal.
 - In `apps/nixie`, use [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts)
   as in [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts).
 
@@ -92,8 +92,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 - Leave related unit tests to the pre-push hook. If `origin/main` is missing, run
   `git fetch origin main` and push again.
 - Run the commands above from the repo root, where the scripts live. Name each file. Outside CI, rig
-  and the preload guard against wide runs because memory may be scarce. Run `git add` first for a
-  new test, because rig runs only tracked files.
+  and the preload refuse broad test runs because memory may be scarce. Run `git add` first for a new
+  test, because rig runs only tracked files.
 - When a test starts a file as a child process by its path, add that file to the package's `entry`
   in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
 
@@ -169,8 +169,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 - Call an added operation from the user's client with `actByName`, because `act` takes only the
   distribution's own operations.
 - Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
-- Defer the host's stop on the [stack](#resource-lifetime) as soon as `startTestNixie` returns. It
-  registers no cleanup.
+- As soon as `startTestNixie` returns, defer stopping the host on the [stack](#resource-lifetime)
+  because `startTestNixie` registers no cleanup.
 - When a test needs something else in the start, add it to the file that holds `startTestNixie`.
   Never add an option to the product's start that only tests pass.
 - Run the real install only in a test of the install, or in a test that needs 2 installs to differ.
