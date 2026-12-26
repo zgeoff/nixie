@@ -340,6 +340,10 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 - nixie judges the address of each frame too, at any depth. It leaves out the words and the controls
   of a denied frame, and the picture of the page. `leftOut` says so and names the rule, and the rest
   of the page stays readable.
+- nixie judges a page or a frame with no web address, such as a blank one, by the site it came from.
+- nixie judges the site that a download came from after its redirects. It removes a file from a
+  denied site, and refuses with `site-denied`. A download that fails leaves an earlier file of its
+  name as it was.
 - When a page can't be opened, the refusal gives the browser's own name for the error, such as
   `net::ERR_NAME_NOT_RESOLVED`, or the time limit that passed. It leaves out the rest of the
   browser's message, which can hold the address and a login in it.
@@ -364,8 +368,10 @@ popup. A key that the desktop doesn't know gets `unknown-keys`. The saved view s
 click or typing holds for both on that site, so `viewID`, the point and the text have `pins: 'any'`.
 
 A screenshot is refused, and names the rule, when a window on the screen shows a page or a frame of
-a denied site. The guest gives no picture when it can't tell which page a browser window shows, such
-as when the page is too busy to answer within 3 seconds.
+a denied site, or when a tab of the browser is on one, because the window shows its title. The guest
+gives no picture when it can't tell which page a browser window shows, such as when the page is too
+busy to answer within 3 seconds. It gives none of the browser's own pages either, such as its
+history, which can name any site.
 
 Text, plain keys and each chord with Enter go to the page itself, so none lands in the address bar.
 Any other chord with ctrl, alt or a function key goes through the display, where the browser hears
