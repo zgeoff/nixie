@@ -31,7 +31,7 @@ test.each([
   ['a number in wide digits', { to: '+１５５５０１００００１', body: 'Hi' }],
   ['a number with a hidden sign', { to: '+1555010\u{200B}0001', body: 'Hi' }],
   ['a body of 641 characters', { to: '+15550100001', body: 'a'.repeat(641) }],
-  ['a body with no word in it', { to: '+15550100001', body: ' \n' }],
+  ['an empty body', { to: '+15550100001', body: '' }],
 ])('it refuses %s before any card, and sends nothing', async (_name, input) => {
   const ctx = await startTextsHost();
 
@@ -57,6 +57,32 @@ test('it takes 640 characters, and counts an emoji of several code points as one
   const sent = await ctx.act('texts.send', { to: '+15550100001', body: '👍🏽'.repeat(640) });
 
   expect(sent.kind).toBe('done');
+});
+
+test('it sends a text of spaces alone as it is', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.act('texts.send', { to: '+15550100001', body: ' \n' });
+
+  expect({ kind: sent.kind, bodies: ctx.provider.sent.map((text) => text.body) }).toStrictEqual({
+    kind: 'done',
+    bodies: [' \n'],
+  });
+});
+
+test('it sends a text whose words you cut to a space on its card', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.rules.asksFirst = true;
+
+  await ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+  await ctx.approveCard([{ path: ['body'], value: ' ' }]);
+
+  expect(ctx.provider.sent.map((text) => text.body)).toStrictEqual([' ']);
 });
 
 test('it refuses to send, before any card, while no number is connected', async () => {

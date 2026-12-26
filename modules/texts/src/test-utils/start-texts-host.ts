@@ -110,6 +110,14 @@ export async function startTextsHost() {
       .actByName('threads.wait', { when: { on: 'texts.arrived', match } });
   };
 
+  const readCards = async () => {
+    const questions = await current.host.capability().act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done', 'the questions read');
+
+    return questions.value;
+  };
+
   return {
     provider,
     rules,
@@ -178,12 +186,24 @@ export async function startTextsHost() {
 
       return heard.flatMap((words) => words.slice(1));
     },
-    readCards: async () => {
-      const questions = await current.host.capability().act('kernel.questions', { state: 'open' });
+    readCards,
 
-      invariant(questions.kind === 'done', 'the questions read');
+    // Approves the one card that waits, with what you changed on it.
+    approveCard: async (edits: readonly { path: string[]; value: string }[] = []) => {
+      const [card] = await readCards();
 
-      return questions.value;
+      invariant(card?.description.kind === 'drawn', 'a drawn card waits');
+
+      const answered = await act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.description.version,
+        edits,
+      });
+
+      await waitForQuiet();
+
+      return answered;
     },
 
     // Forgets the action of the newest send that began.

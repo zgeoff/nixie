@@ -21,7 +21,7 @@ export const sendInput = z.strictObject({
   ),
   body: z
     .string()
-    .regex(/\S/u, 'write the words to send')
+    .min(1, 'write the words to send')
     .refine((body) => countCharacters(body) <= MAX_CHARACTERS, {
       error: `use up to ${String(MAX_CHARACTERS)} characters`,
     })
