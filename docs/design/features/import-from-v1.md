@@ -203,7 +203,7 @@ doesn't know stays in the history, and the report lists it too.
 | Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built                                              |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 
-The gaps in the importers that exist:
+What the importers do where v2 holds something in another way than v1:
 
 - The conversation importer saves each picture and recording as a file, opened to the conversation,
   and names it on its message. An attachment that v1 recorded no known type for stays in the
@@ -296,13 +296,13 @@ hold, what waits for your yes, and what to do by hand. You see things by ID, wit
 content. Each port adds its own lines to what you do by hand:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
-- connect each model provider on the Models page, and name a model server of your own in
-  `NIXIE_HOME_MODELS`;
-- sign in on each device, and turn notifications on there. The report leaves this step out when v1
-  had no sign-ins and no push subscriptions;
+- connect each model provider on the Models page. When you run a model server of your own, name it
+  in `NIXIE_HOME_MODELS`;
+- sign in on each device, and turn notifications on there. The report leaves this step out when no
+  device ever signed in to v1 or was refused;
 - set how long the conversation rests before the clock wakes it, in `NIXIE_WAKE_AFTER`;
-- set the sizes of memory in the `NIXIE_MEMORY_*` settings, and your quiet hours on the Notices
-  page;
+- when v1's settings file sets the sizes of memory, set them in the `NIXIE_MEMORY_*` settings. When
+  it sets your quiet hours, set them on the Notices page;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
 - add `https://<your nixie>/sign-in/return` to the Google client in Google's console, then sign in
