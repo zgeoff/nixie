@@ -87,7 +87,7 @@ export function createMCP(options: MCPOptions) {
       kind: MCP_KINDS.callAsked,
       subject: { type: SERVER_SUBJECT_TYPE, id: asked.serverID },
       copies: [],
-      payload: { actionID: asked.actionID, ask: { ...asked.ask } },
+      payload: { actionID: asked.actionID, ask: asked.ask === null ? null : { ...asked.ask } },
     });
   });
 
@@ -101,7 +101,6 @@ export function createMCP(options: MCPOptions) {
     findServer: list.findByID,
     waitForListing: (id, signal) => list.waitForListing(id, clock, signal),
     findAsk: list.findAsk,
-    dropAsk: list.dropAsk,
     writeAsk,
   };
 

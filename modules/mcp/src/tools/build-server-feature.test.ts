@@ -496,6 +496,35 @@ test('it tells the user of a tool that changed after a yes that a pause kept', a
   });
 });
 
+test.each([
+  ['approves', 'approve'],
+  ['rejects', 'reject'],
+] as const)(
+  'it keeps no question of a call that ended once the user %s it',
+  async (_name, choice) => {
+    const ctx = await setupTest({ tools: [buildTool()] });
+
+    ctx.asking.add('orchard.prune');
+
+    await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+    ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+    await ctx.lookAgain();
+    await ctx.approve();
+    await ctx.you().act('kernel.answer', { ...(await ctx.readCard()), choice });
+
+    await waitForQuiet();
+
+    const kept = await ctx.host.readKindPayloads('mcp.call-asked');
+
+    expect(kept).toMatchObject([
+      { payload: { ask: { kind: 'changed' } } },
+      { payload: { ask: null } },
+    ]);
+  },
+);
+
 test('it asks again about each further change of the tool', async () => {
   const ctx = await setupTest({ tools: [buildTool()] });
 

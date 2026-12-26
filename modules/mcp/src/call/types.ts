@@ -67,7 +67,6 @@ export interface CallParts {
 
   // What an attempt of the call last asked the user, by the call's action, or null.
   readonly findAsk: (actionID: string) => CallAsk | null;
-  readonly dropAsk: (actionID: string) => void;
 
   // Keeps what an attempt is about to ask, so the next one knows what the user's yes was about, also
   // after a restart.
@@ -77,5 +76,7 @@ export interface CallParts {
 export interface WaitingAsk {
   readonly serverID: string;
   readonly actionID: string;
-  readonly ask: CallAsk;
+
+  // null once the call ended.
+  readonly ask: CallAsk | null;
 }

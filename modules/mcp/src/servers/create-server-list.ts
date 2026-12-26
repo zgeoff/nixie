@@ -30,7 +30,6 @@ export interface ServerList {
 
   // What each call that waits last asked the user, by its action, also after a restart.
   readonly findAsk: (actionID: string) => CallAsk | null;
-  readonly dropAsk: (actionID: string) => void;
 
   // Calls the listener after each server that there is a new reason to ask at once.
   readonly onChanged: (listener: () => void) => void;
@@ -95,9 +94,6 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
     findNamed: (name) => list().find((server) => server.name === name) ?? null,
     localOrigins,
     findAsk: (actionID) => asks.get(actionID) ?? null,
-    dropAsk: (actionID) => {
-      asks.delete(actionID);
-    },
     times,
     noteTimes: (id, noted) => {
       times.set(id, noted);
@@ -212,7 +208,11 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
           .with(MCP_KINDS.callAsked, () => {
             const asked = parseCallAsked(event.data);
 
-            asks.set(asked.actionID, asked.ask);
+            if (asked.ask === null) {
+              asks.delete(asked.actionID);
+            } else {
+              asks.set(asked.actionID, asked.ask);
+            }
           })
           .with(MCP_KINDS.healthChanged, () => {
             change(id, (server) => ({

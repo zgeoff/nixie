@@ -79,14 +79,16 @@ export function buildToolSend(
               }),
             ),
         }),
-    record: (tx, intent, outcome) => {
-      parts.dropAsk(intent.actionID);
+    record: async (tx, intent, outcome) => {
+      const actionID = intent.actionID;
+
+      if (parts.findAsk(actionID) !== null) {
+        await parts.writeAsk(tx.wired, { serverID: server.id, actionID, ask: null });
+      }
 
       const sent = outcome.kind === 'done' ? outcome.sent : null;
 
-      return sent === null
-        ? Promise.resolve()
-        : writeReply(parts.files, tx.wired, intent.actionID, sent);
+      return sent === null ? undefined : writeReply(parts.files, tx.wired, actionID, sent);
     },
   };
 }
