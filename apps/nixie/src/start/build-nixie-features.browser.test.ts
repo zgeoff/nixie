@@ -99,7 +99,7 @@ async function setupTest() {
 
       await browser.view.navigate(`${started.url}/vault`);
       await browser.clickButton('Lock');
-      await browser.waitForSelector('[aria-label="Recovery code"]');
+      await browser.waitForButton('Unlock');
     },
 
     // The assistant opens a page, and gives the ID of the view.
@@ -263,12 +263,94 @@ test('it pays with a locked card once you tap for it, and no event, log line, fi
     ['I wait for your yes.', 'The seedlings are paid.'],
   );
 
-  await ctx.approve('Pay');
+  await ctx.browser.view.navigate(`${ctx.url}/approvals`);
+  await ctx.browser.openCards();
+  await ctx.browser.countSheets();
+  await ctx.browser.clickButton('Pay');
 
   const heard = await ctx.readHeard();
+  const sheets = await ctx.browser.readSheetCount();
+
+  await ctx.browser.view.navigate(`${ctx.url}/wallet`);
+
+  const wallet = await ctx.browser.waitForText('two trays of seedlings');
+  const stored = await ctx.nixie.you.act('wallet.read', {});
   const holders = await ctx.readHolders(['4000 0000 0000 0002']);
 
+  invariant(stored.kind === 'done', 'Wallet listed the purchase');
+
+  expect(stored.value.purchases[0]?.status).toBe('paid');
+  expect(sheets).toBe(1);
+  expect(wallet).toInclude('page total 12.50 EUR');
+  expect(wallet).toInclude('seeds.example');
   expect(heard).toInclude('Thank you. You paid with');
   expect(shop.charges).toStrictEqual([['4000 0000 0000 0002', '09/31', '123']]);
   expect(holders).toStrictEqual([]);
+});
+
+test('it keeps an unconfirmed purchase marked as never charged after Wallet reloads', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addLockedCard();
+
+  const shop = createCheckoutSite(ctx.desktop);
+  const reply = ctx.desktop.reply;
+
+  const origin = new URL(shop.address).origin;
+
+  let submissions = 0;
+
+  ctx.desktop.reply = async (ask) => {
+    if (ask.kind !== 'type-secrets') {
+      return reply(ask);
+    }
+
+    const opened = await ctx.desktop.question({
+      kind: 'open-fill',
+      ask: 1,
+      origin,
+      controls: ask.fields.map((control) => ({ control, origin, depth: 0 })),
+    });
+
+    invariant(opened.kind === 'open-fill' && opened.values !== null, 'the checkout got the card');
+
+    submissions += 1;
+
+    return { kind: 'typed-secrets', hasFilled: true, stoppedAt: null, text: 'Card declined' };
+  };
+
+  const viewID = await ctx.openPage(shop.address);
+
+  await ctx.askFor(
+    {
+      name: 'wallet_pay',
+      input: {
+        viewID,
+        submit: 'E7',
+        amount: { value: '12.50', currency: 'EUR' },
+        item: 'a packet of seeds',
+      },
+    },
+    ['I wait for your yes.', 'Check the charge with your bank.'],
+  );
+
+  await ctx.approve('Pay');
+  await ctx.readHeard();
+  await ctx.browser.view.navigate(`${ctx.url}/wallet`);
+  await ctx.browser.waitForText('Check your bank');
+  await ctx.browser.clickButton('Never charged');
+  await ctx.browser.waitForText('You marked it as never charged');
+  await ctx.browser.view.navigate(`${ctx.url}/wallet`);
+
+  const wallet = await ctx.browser.waitForText('You marked it as never charged');
+  const stored = await ctx.nixie.you.act('wallet.read', {});
+
+  expect(wallet).toInclude('a packet of seeds');
+  expect(wallet).not.toInclude('Never charged');
+
+  invariant(stored.kind === 'done', 'Wallet listed the purchase');
+
+  expect(stored.value.purchases[0]?.status).toBe('not-charged');
+  expect(submissions).toBe(1);
+  expect(shop.charges).toHaveLength(0);
 });

@@ -1,0 +1,53 @@
+# Pay with a card
+
+Set a spending limit at your bank before adding a card to nixie. With the starter rules, the
+assistant can pay with an unlocked card without asking first. Lock the card in "Vault" to approve
+each payment with a fresh passkey tap.
+
+## Add a card
+
+The assistant needs its [computer](sandbox-host.md) to pay. Without it, "Wallet" still lists past
+purchases.
+
+1. Open "Vault". Give the card a label that distinguishes it from your other cards.
+2. Enter the number, expiry and security code in the card form. Keep them out of the conversation.
+3. Press "Add card". The card appears under its label.
+4. To approve every payment, press "Lock" beside the card. The first time you lock anything, add a
+   passkey if prompted. Tap your passkey and save the recovery code somewhere safe. When the card is
+   locked, its button changes to "Unlock".
+
+## Ask for a purchase
+
+1. In the conversation, name the shop, item, price and card label. Say whether the payment repeats.
+2. If nixie asks you to approve a payment, open it in "Approvals". Check the shop, payment sites,
+   item, total, card and how often the payment repeats. If the details match, press "Pay".
+   Otherwise, press "Reject", then press "Reject" again to confirm.
+3. Open "Wallet" to check the purchase. Pick a month to check spending by card and shop.
+
+The dollar amounts are estimates. For other currencies, nixie uses a daily exchange rate and adds a
+margin. With the starter rules, nixie asks before paying when it has no rate. "Wallet" counts
+purchases without a rate separately from the dollar totals.
+
+## Check an unconfirmed payment
+
+Check your bank before asking the assistant to pay again. The shop could have charged the card even
+if the page stopped responding. nixie never retries an unconfirmed payment. With the starter rules,
+nixie asks before paying the same amount in the same currency at that shop again. For this check,
+nixie treats all dollar currencies as the same currency.
+
+Leave the payment unconfirmed while the bank is still checking. Marking it as never charged removes
+it from spending totals and stops it from triggering a warning about a repeat payment. You can't
+undo the mark.
+
+Only when the bank confirms there was no charge, press "Never charged" on the purchase in "Wallet".
+The purchase stays in the list with a note that you marked it.
+
+## Cancel a subscription or forget an item
+
+Cancel a subscription with the shop first. Then ask the assistant to mark the subscription
+cancelled. Ask the assistant which payments still repeat to check that it left the subscription out.
+"Wallet" still shows how often the original payment repeated.
+
+To erase the item from "Wallet", open the tools in the conversation where the assistant made the
+payment. Select the payment. Press "Forget", then "Forget for good". "Wallet" keeps the shop, date
+and amounts so the totals stay accurate.

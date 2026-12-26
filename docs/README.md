@@ -37,6 +37,7 @@
   runs on each.
 - [Connect outside services](guides/connect-services.md): what each feature needs from outside, with
   the steps for web search, drawing and challenges on web pages.
+- [Pay with a card](guides/wallet.md) and check whether the shop charged your card.
 - [Give the assistant a phone number](guides/texts.md): texts through Twilio.
 - [Talk with the assistant on a call](guides/voice-calls.md): the speech key, a first call, and
   rings.
