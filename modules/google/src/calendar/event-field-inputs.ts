@@ -7,7 +7,7 @@ const guestList = z.array(z.string().max(MOST_ADDRESS_CHARS)).max(MOST_GUESTS);
 
 // The fields that a new event and a change of one share.
 export const EVENT_FIELD_INPUTS = {
-  title: z.string().trim().min(1).max(1000),
+  title: z.string().min(1).max(1000),
   start: eventTime.describe(
     'When it starts, as RFC 3339 with an offset, such as 2027-03-14T09:30:00+13:00, or as a date alone for an all-day event, such as 2027-03-14.',
   ),

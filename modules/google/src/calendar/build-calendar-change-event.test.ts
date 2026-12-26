@@ -44,6 +44,24 @@ test('it changes each field of an event with no guests, emails nobody and leaves
   });
 });
 
+test('it changes a title to spaces alone, and keeps them', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+  const changed = await ctx.change({ eventID, title: '   ' });
+
+  expect(changed.kind).toBe('done');
+  expect(ctx.getPears().summary).toBe('   ');
+});
+
+test('it refuses to change a title to an empty one', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+  const changed = await ctx.change({ eventID, title: '' });
+
+  expect(changed.kind).toBe('invalid');
+  expect(ctx.listWrites()).toStrictEqual([]);
+});
+
 test.each([
   [
     'a time to a whole day',

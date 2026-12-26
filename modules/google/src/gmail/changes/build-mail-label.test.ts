@@ -52,6 +52,14 @@ test('it puts labels on a thread, makes a missing one, and archives it as read',
   expect(ctx.readLabels()).toStrictEqual(['Label_9', 'Label_2', 'STARRED']);
 });
 
+test('it makes a label whose name holds only spaces, and keeps them', async () => {
+  const ctx = await setupTest();
+  const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], add: ['   '] });
+
+  expect(changed).toMatchObject({ kind: 'done', value: { createdLabels: ['   '] } });
+  expect([...ctx.mailbox.labels.keys()]).toContain('   ');
+});
+
 test('it asks you about a change of labels while Google stays silent', async () => {
   const ctx = await setupTest();
 
@@ -73,6 +81,8 @@ test.each([
   ['no label', {}],
   ['one label twice', { add: ['Garden'], remove: ['GARDEN'] }],
   ['the trash', { add: ['Trash'] }],
+  ['the trash with spaces around it', { add: [' Trash '] }],
+  ['an empty name', { add: [''] }],
 ])('it refuses %s', async (_name, change) => {
   const ctx = await setupTest();
   const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], ...change });
