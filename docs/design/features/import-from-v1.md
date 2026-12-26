@@ -89,9 +89,7 @@ Each one stays in the report with its count of rows and this reason.
 ### Inside the command
 
 ```ts
-// Inside runV1Import, in migration/. NEW: today it is tied to the standard distribution.
-const v1 = await openV1Import({ source, importers }); // every check on the v1 folder, before a write
-
+// What runV1Import comes to, once every check on the v1 folder has passed.
 await createInstallation(store, {
   // …clock, ids, keyRing, roles, and importedActors: you and the assistant
   build: (actors) => {
@@ -100,11 +98,11 @@ await createInstallation(store, {
     return {
       plan: nixie.plan,
       // The history goes first: the log takes no old event once it holds a new one, and writing a
-      // starter rule makes a new one. NEW: today a copy of the base rules is written instead.
-      imports: [v1.history, ...nixie.imports, v1.definitions],
+      // starter rule makes a new one.
+      imports: [history, ...nixie.imports, definitions],
     };
   },
-  summary: v1.readReport,
+  summary: readReport,
 });
 ```
 
@@ -123,16 +121,16 @@ interface FeatureImporter {
 }
 ```
 
-`run` belongs to `v1.history`. `convert` and `verify` belong to `v1.definitions`. `convert` acts
-through v2's own operations, as you or as the assistant, so your rules judge each one and it lands
-as if you had made it in the app. Nothing fires, sends or reaches outside while the import runs.
+`run` belongs to `history`. `convert` and `verify` belong to `definitions`. `convert` acts through
+v2's own operations, as you or as the assistant, so your rules judge each one and it lands as if you
+had made it in the app. Nothing fires, sends or reaches outside while the import runs.
 
 ### The command
 
 ```text
 --source <stopped v1 folder>  --key-file <v1 deployment key>  --fingerprint <checksums file>  --target <new store>  --target-key-file <v2 root key>  [--v1-config <v1's config.yaml>]
 
-NIXIE_FILES_DIR        the folder that nixie start will use. Required, and empty or not there yet. NEW
+NIXIE_FILES_DIR        the folder that nixie start will use. Required, and empty or not there yet
 NIXIE_OWNER_ZONE       needed when a v1 task's schedule reads in your zone
 NIXIE_DEFINITIONS_DIR  v1's definitions folder, as v1 last read it. Unset it before nixie start
 
@@ -181,14 +179,14 @@ doesn't know stays in the history, and the report lists it too.
 | Every record                                                  | an old event with its ID, its time and its place in the order                                                                                                       | built                                              |
 | Conversation and model turns, memory, notebook, reminders     | old events of the v2 feature, tied to the records they came from, so a forget takes both                                                                            | built, but for the gaps below                      |
 | Skills the assistant wrote                                    | the same                                                                                                                                                            | built                                              |
-| Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says                        | bytes go in the store                              |
+| Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says                        | built                                              |
 | Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
 | Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
 | Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | built                                              |
 | Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built, but for the transcript                      |
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
-| Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
+| Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | built                                              |
 | Kept keys                                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
 | Google's sign-ins                                             | `secrets.importKept`, then old events of each account under its v1 ID. An account waits for you to sign in again, and one that was off stays off                    | built                                              |
 | The vault's entries                                           | the vault's `importVault`, in one write. Each entry and group keeps its v1 ID. A locked entry stays locked, and the import never sees its value                     | built                                              |
@@ -251,7 +249,8 @@ type BuildForImport = (
 ) => {
   plan: HostPlan;
   imports: readonly Import[];
-  close: () => Promise<void>; // NEW: today the command closes the search index by its name
+  taskTools: readonly TaskTool[]; // every tool that a task may hold, to match v1's tools against
+  close: () => Promise<void>; // what the build opened beside the store, such as a search index
 };
 ```
 
@@ -259,7 +258,8 @@ type BuildForImport = (
   distribution that forgets `readCarriedTask` can't move, and no rule misses its task.
 - The import refuses when v1 holds rows of a feature that your distribution leaves out.
 
-A port brings its importer as one package, `migration/v1-<feature>`, and changes the entries of its
+In each port, write the importer as one package, `migration/v1-<feature>`. Add the importer to
+`V1_IMPORTERS` with the names of the features it writes through, and change the entries of its
 tables in `v1-tables.ts`. The feature exports what the importer writes with from `./import`, as
 memory and code do, so an import can't store a shape that the feature doesn't read. When the last
 port lands, delete the class `no-feature-yet`. From then on, a table that nobody handles refuses the
@@ -326,25 +326,19 @@ content. Each port adds its own lines to what you do by hand:
 
 ## How it's built
 
-Built today: the command for the standard distribution, every check on the source, the history, the
-report, and the importers marked "built".
+Today nixie has the command for any distribution, every check on the source, the history, the files,
+the list of rules in force, the report, and the importers marked "built". The import reads schema
+133, v1's newest. If v1 adds a migration, make the import read the new schema before the move.
 
-1. Write the bytes of files to the files folder, and drop the refusal of `NIXIE_FILES_DIR`.
-2. Take any distribution's `build`, and split the import into `history` and `definitions` around its
-   starter rules. Delete the importer that writes a copy of the base rules.
-3. Replace `migration/v1-rules` with the list of rules in force. Move its table of v1's tool names
-   to `v1-tasks`, which reads a task's tools with it.
-4. Read v1's newest schema. It is at 133, and the import reads 132. Do this again before the move if
-   v1 changes.
-5. **Trial.** Import a copy of a real v1 store. Read the report, and settle each line that surprises
+1. **Trial.** Import a copy of a real v1 store. Read the report, and settle each line that surprises
    you. Start the result only on a machine with no way out to the network, because it holds your
    real reminders and tasks. Open a locked entry there with a v1 passkey, because nobody has tried
    an old copy in v2 yet. Delete it afterwards.
-6. Each port adds its importer, and closes the gaps listed above for its feature. Repeat the trial
-   after the last one, with your translated rules.
-7. **Move.** Settle what is open in v1, stop it, run the import, read the report, start v2 and take
+2. In each port, add the importer, and close the gaps listed above for its feature. Repeat the trial
+   after the last port, with your translated rules.
+3. **Move.** Settle what is open in v1, stop it, run the import, read the report, start v2 and take
    a first backup.
-8. **Delete the code**, once you say that the move is good:
+4. **Delete the code**, once you say that the move is good:
    - `migration/`, with the edges, ignores and scripts that name it;
    - every feature's and service's `src/import`, and the events and kernel entries that only an
      import calls, such as `importEvents`, `importedActors` and the `write` of an import;
@@ -354,16 +348,12 @@ report, and the importers marked "built".
    forget that follows a copy back to its old record.
 
 **What proves it.** These tests exist and keep passing:
-`migration/v1-import/src/run/run-import.test.ts` for the refusals, the kill part-way and the
-untouched source; `migration/v1-cli/src/build-import-plan.test.ts` for reminders, tasks and sign-in
-after a start; and `apps/nixie/src/test-utils/write-imported-journey-store.test.ts` for a whole
-store. Its fixture holds marked words that v1 forgot, and no file of the new store may contain them.
-The tests of converted v1 rules go with that code. Add these:
+`migration/v1-import/src/run/run-import.test.ts` for the refusals, the kill part-way, the files that
+a refusal removes and the untouched source; `migration/v1-cli/src/create-import-plan.test.ts` for
+the starter rules, files, reminders, tasks and sign-in after a start; and
+`apps/nixie/src/test-utils/write-imported-journey-store.test.ts` for a whole store. Its fixture
+holds marked words that v1 forgot, and no file of the new store may contain them. Add these:
 
-- `it writes the distribution's starter rules after v1's history, and signs a device in`
-- `it reads an imported file from the files folder after a start`
-- `it removes the files it wrote when the import refuses`
-- `it lists each v1 rule in force and writes none`
 - `it signs in with a v1 passkey, and opens a locked entry with it`
 - `it shows a v1 picture in the message that brought it`
 - `it brings a task over with its model, skills, accounts and report`
@@ -372,7 +362,6 @@ The tests of converted v1 rules go with that code. Add these:
 - `it shows the quote of an older fact`
 - `it brings over a task that was turned off as paused`
 - `it brings over a task that was kept open, and starts nothing until a message comes`
-- `it refuses when the distribution gives a task another ID than v1's`
 
 No journey in `bun verify` starts from an imported store. After the last trial, drive the main ones
 on it by hand: read an old message, find an old memory, open an old file, cancel an imported
