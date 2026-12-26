@@ -291,6 +291,35 @@ test('it drops the copied text as your hold ends, and takes none while you only 
   });
 });
 
+test('it offers no older text whose copy the browser refused after a newer one', async () => {
+  const ctx = setupTest();
+  const older = Promise.withResolvers<undefined>();
+
+  const written = spyOn(navigator.clipboard, 'writeText')
+    .mockReturnValueOnce(older.promise)
+    .mockResolvedValue();
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  await act(async () => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    ctx.viewers.started.at(-1)?.events.onCopy('low at noon');
+    older.reject(new Error('the browser refuses'));
+
+    await older.promise.catch(() => {});
+  });
+
+  expect(rendered.queryAllByRole('button', { name: 'Copy it' })).toStrictEqual([]);
+  expect(written).toHaveBeenCalledTimes(2);
+});
+
 test('it offers no text whose copy the browser refused after your hold ended', async () => {
   const ctx = setupTest();
   const answer = Promise.withResolvers<undefined>();

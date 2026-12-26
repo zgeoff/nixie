@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
-import type { ClipboardEvent, ReactNode } from 'react';
+import type { ClipboardEvent, ReactNode, RefObject } from 'react';
 import { use, useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -62,6 +62,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const screenRef = useRef<HTMLDivElement>(null);
   const run = useRef<LiveDesktopRun | null>(null);
   const isHoldingNow = useRef(false);
+  const newestCopy = useRef(0);
   const [desktop, setDesktop] = useState<LiveDesktop>(STARTING);
   const [attempt, setAttempt] = useState(0);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
@@ -115,7 +116,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           }
         };
 
-        ignoreRejection(copyText(text, keep), 'the text shows with a button');
+        ignoreRejection(copyText(text, newestCopy, keep), 'the text shows with a button');
       },
     });
 
@@ -243,7 +244,10 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           <button
             className={pageStyles.button}
             onClick={() => {
-              ignoreRejection(copyText(uncopied, setUncopied), 'the text keeps its button');
+              ignoreRejection(
+                copyText(uncopied, newestCopy, setUncopied),
+                'the text keeps its button',
+              );
             }}
             type="button"
           >
@@ -265,13 +269,25 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
 
 // Puts the text on your clipboard. A browser may refuse a write that no press asked for, and then the
 // page keeps the text for a button.
-async function copyText(text: string, keep: (uncopied: string | null) => void): Promise<void> {
+// The answer to an older copy changes nothing once a newer one began.
+async function copyText(
+  text: string,
+  newest: RefObject<number>,
+  keep: (uncopied: string | null) => void,
+): Promise<void> {
+  newest.current += 1;
+
+  const copy = newest.current;
+  let uncopied: string | null = null;
+
   try {
     await navigator.clipboard.writeText(text);
-
-    keep(null);
   } catch {
-    keep(text);
+    uncopied = text;
+  }
+
+  if (copy === newest.current) {
+    keep(uncopied);
   }
 }
 
