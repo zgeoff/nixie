@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
@@ -29,15 +29,13 @@ const buttons = css({ display: 'flex', gap: '2' });
 export function StopConfirmation(props: StopConfirmationProps): ReactNode {
   const nixie = useNixieClient();
   const [isChecking, setChecking] = useState(false);
+  const dismissed = useRef(false);
   const client = useQueryClient();
   const queryKey = [...buildOperationKey('kernel.activity'), 'open'];
 
   const actions = useQuery({
     queryKey,
 
-    // A confirmation must not wait offline and stop the conversation on reconnect.
-    networkMode: 'always',
-    retry: false,
     queryFn: async () => {
       const open = await readThreadActions(nixie, { state: 'open' });
 
@@ -86,7 +84,13 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
 
     setChecking(false);
 
-    if (!latest.isSuccess || before === undefined || after === undefined || after <= before) {
+    if (
+      dismissed.current ||
+      !latest.isSuccess ||
+      before === undefined ||
+      after === undefined ||
+      after <= before
+    ) {
       return;
     }
 
@@ -138,8 +142,12 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
         </button>
         <button
           className={pageStyles.button}
-          disabled={props.isPending || isChecking}
-          onClick={props.onKeep}
+          disabled={props.isPending || (isChecking && !actions.isPaused)}
+          onClick={() => {
+            dismissed.current = true;
+
+            props.onKeep();
+          }}
           type="button"
         >
           Keep it running

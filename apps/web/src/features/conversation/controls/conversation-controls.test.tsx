@@ -460,12 +460,6 @@ test('it keeps the conversation running when the final read fails', async () => 
   await ctx.user.click(stop);
   await rendered.findByText('The stop cancels no queued action.');
 
-  onlineManager.setOnline(false);
-
-  onTestFinished(() => {
-    onlineManager.setOnline(true);
-  });
-
   ctx.stub.updateResult('kernel.activity', {
     kind: 'failed',
     actionID: 'action-1',
@@ -478,6 +472,38 @@ test('it keeps the conversation running when the final read fails', async () => 
   expect(ctx.readPresses()).toStrictEqual([]);
   expect(rendered.getByRole('button', { name: 'Stop the conversation' })).toBeDisabled();
   expect(rendered.getByRole('button', { name: 'Keep it running' })).toBeEnabled();
+});
+
+test('it honours Keep it running when the final read waits for the network', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels no queued action.');
+
+  const read = ctx.stub.hold('kernel.activity');
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+    read.resolve();
+  });
+
+  onlineManager.setOnline(false);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep it running' }));
+
+  await act(() => {
+    onlineManager.setOnline(true);
+    read.resolve();
+
+    return read.promise;
+  });
+
+  expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  expect(ctx.readPresses()).toStrictEqual([]);
 });
 
 test('it accepts a stop while the page refreshes the actions in the background', async () => {
