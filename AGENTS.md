@@ -51,12 +51,12 @@ When you write or edit a skill:
 
 nixie is one Bun workspace. Find its folders, what each package holds and may import, and the check
 that holds each boundary in the [code layout](docs/architecture/code-layout.md). Name every package
-`@heynixie/<folder>`, keep it private, and say what it holds in its `description`. After you add or
-remove a package, change a description, or change an edge in `.oxlintrc.json`, run
-`bun run package-map`, which writes the package map into the code layout. Give every package an
-`exports` map whose `.` points at `src/index.ts`, and consume it as source. Each subpath is an entry
-that other packages can import, so add a second one, such as `./test-utils`, only when another
-package needs it. Never add a wildcard, which exports every file.
+`@heynixie/<folder>`, or `@heynixie/test-<folder>` under `testing/`, keep it private, and say what
+it holds in its `description`. After you add or remove a package, change a description, or change an
+edge in `.oxlintrc.json`, run `bun run package-map`, which writes the package map into the code
+layout. Give every package an `exports` map whose `.` points at `src/index.ts`, and consume it as
+source. Each subpath is an entry that other packages can import, so add a second one, such as
+`./test-utils`, only when another package needs it. Never add a wildcard, which exports every file.
 
 Each release publishes the API contract in `libs/contract/` and the Pulumi component in
 `deploy/pulumi-k8s/` to npm. Keep `private: true` in the `package.json` of both, because the release
@@ -78,9 +78,10 @@ Boundaries:
 
 - Put each package in the folder for its kind: a domain area with no I/O in `modules/`, code that
   belongs to no domain in `libs/`, one outside system in `adapters/`, and what a person runs in
-  `apps/`. A new package under `modules/` is a feature. Put a change to the verify CLI, which checks
-  a change in a running nixie, in `verify/`. Put a change to the throwaway test build of one pull
-  request in `preview/`, which holds no package.
+  `apps/`. A new package under `modules/` is a feature. Put a package that only tests import in
+  `testing/`. Put a change to the verify CLI, which checks a change in a running nixie, in
+  `verify/`. Put a change to the throwaway test build of one pull request in `preview/`, which holds
+  no package.
 - Keep each feature free of every other feature and of every adapter, so a distribution can leave
   any feature out. Declare each port a feature needs in that feature, and wire it in the
   distribution.
@@ -88,10 +89,10 @@ Boundaries:
   refuses it there. Load the `project-testing` skill for how to test on a real store.
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
   lint rule refuses the word v1, state in a lib, or another package's name in a string, or
-  `bun run check:name-leaks` finds a feature's name in a core package, move the code to the package
-  that owns it. For a name in a string, you can also have its owner pass the name in. When a PR
-  loosens a zone or an edge, or adds a package to the core, give the reason in its body, and let
-  review judge it.
+  `bun run check:name-leaks` finds a feature's name in a core or `testing/` package, move the code
+  to the package that owns it. For a name in a string, you can also have its owner pass the name in.
+  When a PR loosens a zone or an edge, or adds a package to the core, give the reason in its body,
+  and let review judge it.
 - When you add or change an edge in `.oxlintrc.json` or a `nixie/*` rule in
   `scripts/oxlint/nixie-plugin.js`, add a test of what it refuses, as the `project-testing` skill
   says.
