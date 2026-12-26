@@ -6,7 +6,7 @@ import type { CallAccount } from '../accounts/make-account-caller.ts';
 import type { ReadAccountShortID } from '../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../accounts/to-account-reach.ts';
 import type { AccountMemory, BreakParts } from '../accounts/types.ts';
-import { writeEndedAccounts } from '../accounts/write-ended-accounts.ts';
+import { readUnnotedEnds, writeEndedAccounts } from '../accounts/write-ended-accounts.ts';
 import { writeRefusedAccounts } from '../accounts/write-refused-accounts.ts';
 import { writeWorksAgain } from '../accounts/write-works-again.ts';
 import {
@@ -51,7 +51,11 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
         );
     },
     work: async (context) => {
-      await writeEndedAccounts(context, parts);
+      const ends = await context.read((tx) => readUnnotedEnds(tx));
+
+      if (ends.length > 0) {
+        await context.write((tx) => writeEndedAccounts(tx, parts));
+      }
 
       const every = await context.read((tx) => readAccounts(tx));
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import { DAY_MS, GOOGLE } from '../constants.ts';
 import { startGoogleHost } from '../test-utils/start-google-host.ts';
 
@@ -19,6 +20,29 @@ async function setupTest() {
         state: account.state,
         brokenSinceMs: account.brokenSinceMs,
       }));
+    },
+
+    // Holds the answer to the daily check of Drive, so the round of the check stays open.
+    holdCheck: () => {
+      const out = Promise.withResolvers<undefined>();
+      const answer = Promise.withResolvers<undefined>();
+
+      host.google.hooks.onRequest = (request) => {
+        if (request.address !== 'https://www.googleapis.com/drive/v3/files') {
+          return Promise.resolve();
+        }
+
+        out.resolve(undefined);
+
+        return answer.promise;
+      };
+
+      return {
+        isOut: out.promise,
+        release: () => {
+          answer.resolve(undefined);
+        },
+      };
     },
 
     // The first sentence of each piece of news.
@@ -146,6 +170,131 @@ test('it refuses a change that waited for your yes past the end, and writes noth
   ]);
 
   expect(ctx.google.requests.slice(sent)).toStrictEqual([]);
+});
+
+test.each([
+  [
+    'google.mail-send',
+    { to: ['sam@example.org'], subject: 'The ladder', text: 'Is it free?' },
+    ['sam@example.org', 'The ladder', 'Is it free?', 'robin@library.example'],
+  ],
+  [
+    'google.drive-create',
+    { name: 'Pears', text: 'Prune them.', as: 'text' },
+    ['Pears', 'Prune them.', 'robin@library.example'],
+  ],
+])(
+  'it still shows the whole of %s on a card that waits past the end, and refuses it at your yes',
+  async (operation, input, words) => {
+    const ctx = await setupTest();
+
+    await ctx.connect(ctx.robin, { lastsMs: 60 * 60_000 });
+
+    ctx.asks.add(operation);
+
+    await ctx.act(operation, input);
+    await ctx.advance(60 * 60_000);
+
+    const [card] = await ctx.readCards();
+
+    await ctx.approve();
+
+    expect(JSON.stringify(card?.description)).toIncludeMultiple(words);
+
+    expect(ctx.listNotices()).toMatchObject([
+      { kind: 'refused', refusal: { kind: 'sign-in-again' } },
+    ]);
+  },
+);
+
+test('it shows the whole mail when it asks you, after the end, whether the mail went', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect(ctx.robin, { lastsMs: 60 * 60_000 });
+  await ctx.advance(60 * 60_000 - 1000);
+
+  ctx.google.answers.set(
+    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+    () => new Response('', { status: 500 }),
+  );
+
+  await ctx.actOverTime('google.mail-send', {
+    to: ['sam@example.org'],
+    subject: 'The ladder',
+    text: 'Is it free?',
+  });
+
+  await ctx.advance(60 * 60_000);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
+
+  expect(JSON.stringify(cards[0]?.description)).toIncludeMultiple([
+    'sam@example.org',
+    'The ladder',
+    'Is it free?',
+  ]);
+});
+
+test('it tells once of an end that you turn the account on after, while a check of another is out', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin, { lastsMs: DAY_MS + 5000 });
+
+  await ctx.act('google.turn-off', { accountID });
+  await ctx.connect({ subject: '1002', address: 'kit@example.org' });
+
+  const check = ctx.holdCheck();
+
+  ctx.clock.advance(DAY_MS);
+
+  await check.isOut;
+
+  ctx.clock.advance(5000);
+
+  await ctx.act('google.turn-on', { accountID });
+
+  check.release();
+
+  await ctx.advance(60_000);
+
+  const topics = await ctx.readTopics();
+
+  expect(topics.filter((topic) => topic === 'A Google account stopped working')).toHaveLength(1);
+});
+
+test('it tells of no return when you sign in again before the end was told', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin, { lastsMs: DAY_MS + 5000 });
+
+  const check = ctx.holdCheck();
+
+  ctx.clock.advance(DAY_MS);
+
+  await check.isOut;
+
+  ctx.clock.advance(5000);
+
+  const connecting = ctx.connect(ctx.robin, { accountID });
+
+  // The check goes on only once the new sign-in is kept.
+  await waitFor(async () => {
+    const kept = await ctx.readAccount();
+
+    expect(kept).toMatchObject([{ state: 'working' }]);
+  });
+
+  check.release();
+
+  await connecting;
+
+  await ctx.advance(60_000);
+
+  const account = await ctx.readAccount();
+  const topics = await ctx.readTopics();
+
+  expect(account).toStrictEqual([{ state: 'working', brokenSinceMs: null }]);
+  expect(topics).not.toContain('A Google account works again');
 });
 
 test('it keeps one that failed before its end as one break, and never as working again', async () => {
