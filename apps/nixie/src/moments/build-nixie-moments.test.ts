@@ -20,6 +20,20 @@ async function setupTest() {
   const scripted = testHost.scripted;
   const readMessages = () => scripted.requests.flatMap((request) => request.messages);
 
+  const waitForReply = async (count: number, reply: string) => {
+    await waitFor(() => {
+      expect(scripted.requests.length).toBeGreaterThanOrEqual(count);
+    });
+
+    await waitFor(async () => {
+      const read = await you.act('conversation.read', {});
+
+      const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
+
+      expect(newest).toMatchObject({ state: 'present', text: reply });
+    });
+  };
+
   return {
     you,
     scripted,
@@ -61,19 +75,15 @@ async function setupTest() {
 
     // Posts what a memory can cite, and returns the short ID that the model reads for it.
     postSource: async () => {
+      const count = scripted.requests.length + 1;
+
       scripted.push({ text: 'Which bed?' });
 
       const posted = await you.act('conversation.post', { text: 'I moved the beans.' });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
-      await waitFor(async () => {
-        const read = await you.act('conversation.read', {});
-
-        const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
-
-        expect(newest).toMatchObject({ state: 'present', text: 'Which bed?' });
-      });
+      await waitForReply(count, 'Which bed?');
 
       const shown = JSON.stringify(scripted.requests.at(-1)?.messages);
       const shortID = /(?<id>msg_[a-z0-9]{4})/u.exec(shown)?.groups?.['id'];
@@ -94,36 +104,28 @@ async function setupTest() {
 
       await testHost.nixie.files.writeUpload(file, { name: 'shelf.png', bytes });
 
+      const count = scripted.requests.length + 1;
+
       scripted.push({ text: reply });
 
       const posted = await you.act('conversation.post', { text, files: [file] });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
-      await waitFor(async () => {
-        const read = await you.act('conversation.read', {});
-
-        const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
-
-        expect(newest).toMatchObject({ state: 'present', text: reply });
-      });
+      await waitForReply(count, reply);
     },
 
     // One turn: your words, a tool that the model uses, and its reply. Returns your message's ID.
     turn: async (text: string, toolUse: ScriptedToolUse, reply: string) => {
+      const count = scripted.requests.length + 2;
+
       scripted.push({ toolUses: [toolUse] }, { text: reply });
 
       const posted = await you.act('conversation.post', { text });
 
       invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
 
-      await waitFor(async () => {
-        const read = await you.act('conversation.read', {});
-
-        const newest = read.kind === 'done' ? read.value.at(-1) : undefined;
-
-        expect(newest).toMatchObject({ state: 'present', text: reply });
-      });
+      await waitForReply(count, reply);
 
       return posted.value.messageID;
     },
@@ -241,7 +243,11 @@ test('it keeps a stretch that ends at a tool use, and shows a gap for a message 
     'Noted.',
   );
 
-  await ctx.turn('Find it.', { name: 'actions_list', input: {} }, 'One moment.');
+  await ctx.turn(
+    'Find it.',
+    { name: 'actions_list', input: { query: 'bean shade' } },
+    'One moment.',
+  );
 
   const [last = null] = ctx.readShown(
     'actions_list',
@@ -366,6 +372,10 @@ test('it reflects each night with the tools that the guide gives the task, under
   const sinceStartMs = (Date.now() - 4 * 60 * 60 * 1000) % dayMs;
 
   ctx.advanceClock(dayMs - sinceStartMs + 60_000);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests.filter(ctx.isOfNightTask)).toHaveLength(3);
+  });
 
   await waitFor(async () => {
     const moment = await ctx.readOnlyMoment();
