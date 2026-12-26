@@ -1,9 +1,10 @@
-import { closeSync, existsSync, openSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { JsonObject } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { isJsonObject } from '../history/build-history-imports.ts';
+import { claimSourceLock } from '../source/claim-source-lock.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { buildFeatureFingerprint } from './build-feature-fingerprint.ts';
 import { createTrackedFiles } from './create-tracked-files.ts';
@@ -44,11 +45,6 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
     return refuse([{ code: 'files-folder', detail: openedFiles.detail }]);
   }
 
-  const files = createTrackedFiles(openedFiles.storage, {
-    path: filesDir,
-    isNew: !existsSync(filesDir),
-  });
-
   const created = createTargetFile(target);
 
   if (created !== null) {
@@ -56,6 +52,9 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   }
 
   let isActivated = false;
+  let lock: ReturnType<typeof claimSourceLock> = null;
+  const isNew = !existsSync(filesDir);
+  const files = createTrackedFiles(openedFiles.storage, { path: filesDir, isNew });
 
   // Files beside the target that exist before the store opens belong to someone else, even when
   // they appeared after the checks, so cleanup never touches them.
@@ -64,6 +63,31 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   );
 
   try {
+    // Different targets can pass preflight with the same empty folder. Hold its directory
+    // lock through activation or cleanup, and check it again while we hold the lock.
+    try {
+      if (isNew) {
+        mkdirSync(filesDir, { mode: 0o700 });
+      }
+
+      lock = claimSourceLock(filesDir);
+
+      if (
+        lock === null ||
+        realpathSync(filesDir) !== filesDir ||
+        readdirSync(filesDir).length > 0
+      ) {
+        return refuse([
+          {
+            code: 'files-folder',
+            detail: 'the files folder changed or is in use by another import',
+          },
+        ]);
+      }
+    } catch (error) {
+      return refuse([{ code: 'files-folder', detail: describeError(error) }]);
+    }
+
     const opened = await run.target.openStore(target);
 
     if (opened.kind !== 'opened') {
@@ -160,8 +184,12 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
         removeQuietly(path);
       }
 
-      await files.removeWritten();
+      if (lock !== null) {
+        await files.removeWritten();
+      }
     }
+
+    lock?.release();
   }
 }
 

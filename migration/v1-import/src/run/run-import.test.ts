@@ -223,6 +223,33 @@ test('it removes the files it wrote, and the folder it made for them, when it re
   });
 });
 
+test('it refuses a second import into the same files folder before the first writes a file', async () => {
+  const key = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+
+  const first = await setupTest(true, key);
+  const second = await setupTest(true, key);
+
+  const target = createTestTarget();
+  const outcomes: string[] = [];
+
+  const outcome = await runImport(first.options, [], {
+    ...target,
+    openStore: async (path) => {
+      const options = { ...second.options, filesDir: first.options.filesDir };
+
+      const other = await runImport(options, [], createTestTarget());
+
+      const result = other.kind === 'refused' ? other.code : other.kind;
+
+      outcomes.push(result);
+
+      return target.openStore(path);
+    },
+  });
+
+  expect([outcome.kind, ...outcomes]).toStrictEqual(['imported', 'files-folder']);
+});
+
 test('it refuses a files folder that holds a file, and leaves the file', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
 

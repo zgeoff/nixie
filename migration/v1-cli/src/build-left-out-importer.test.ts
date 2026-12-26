@@ -10,7 +10,7 @@ import { buildLeftOutImporter } from './build-left-out-importer.ts';
 
 // A v1 folder that holds the servers, and the import of it into a store of a stand-in for the
 // distribution.
-async function setupTest(servers: readonly string[]) {
+async function setupTest(servers: readonly string[], extraSQL: readonly string[] = []) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-left-out-'));
 
   onTestFinished(() => {
@@ -20,7 +20,7 @@ async function setupTest(servers: readonly string[]) {
   const files = await createV1Source(folder, {
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
     withErasure: false,
-    extraSQL: buildV1ServerSQL(servers.map((serverID) => ({ serverID }))),
+    extraSQL: [...buildV1ServerSQL(servers.map((serverID) => ({ serverID }))), ...extraSQL],
   });
 
   const targetKeyFile = join(folder, 'root.key');
@@ -32,6 +32,26 @@ async function setupTest(servers: readonly string[]) {
     options: { ...files, targetPath: join(folder, 'v2', 'nixie.db'), targetKeyFile },
   };
 }
+
+test('it accounts for the conversation in the tasks table when the distribution leaves out tasks', async () => {
+  const ctx = await setupTest(
+    [],
+    ['CREATE TABLE tasks (task_id TEXT)', "INSERT INTO tasks VALUES ('conversation')"],
+  );
+
+  const importer = buildLeftOutImporter(
+    { name: 'tasks', tables: ['tasks'] },
+    { missing: ['tasks'], held: { tasks: "task_id <> 'conversation'" } },
+  );
+
+  const outcome = await runImport(ctx.options, [importer], createTestTarget());
+
+  invariant(outcome.kind === 'imported', () => JSON.stringify(outcome));
+
+  const tasks = outcome.manifest.accounts.find((entry) => entry.table === 'tasks');
+
+  expect(tasks?.account).toMatchObject({ kind: 'rows', skipped: 1 });
+});
 
 test('it refuses a source that holds rows of the area, and names each table that holds them', async () => {
   const ctx = await setupTest(['orchard']);

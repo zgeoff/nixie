@@ -110,6 +110,24 @@ test.each([
   },
 );
 
+test('it refuses conversation history without the agent that resumes it', async () => {
+  const contents = {
+    records: [buildV1Record({ sequence: 1, kind: 'owner_message', thread: 'conversation' })],
+  };
+
+  const ctx = await setupTest('loop', contents, (actors, parts) => {
+    const standard = buildNixieForImport(actors, parts);
+    const features = standard.plan.features.filter((feature) => feature.name !== 'agent');
+    const services = standard.plan.services?.filter((service) => service.key !== 'agent') ?? [];
+
+    return { ...standard, plan: { ...standard.plan, features, services } };
+  });
+
+  const refusals = await ctx.importer.check(ctx.source);
+
+  expect(refusals).toMatchObject([{ code: 'feature-left-out' }]);
+});
+
 test('it finds a feature that the distribution installs only beside a files folder', async () => {
   const contents = {
     extraSQL: buildV1RuleSQL({

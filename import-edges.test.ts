@@ -69,6 +69,16 @@ test.each(
 });
 
 test.each<{ from: string; specifier: string; names: string[] }>([
+  {
+    from: 'migration/v1-import/src/test-utils/seed-newest-v1-schema.ts',
+    specifier: 'bun:sqlite',
+    names: [],
+  },
+  {
+    from: 'migration/v1-import/src/test-utils/other.ts',
+    specifier: 'bun:sqlite',
+    names: ['sqlite'],
+  },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/network', names: ['module'] },
   {

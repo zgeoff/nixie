@@ -50,18 +50,34 @@ export function buildLeftOutImporter(
         },
       ]);
     },
-    run: () =>
-      Promise.resolve({
+    run: (source) => {
+      // The check permits rows of another area in a claimed table, such as v1's
+      // conversation in tasks. They still count when the import reconciles the table.
+      const tables = importer.tables.map((table) => ({
+        table,
+        rows: readRowCount(source, table, 'TRUE'),
+      }));
+
+      return Promise.resolve({
         counts: {},
-        excluded: [],
-        accounted: Object.fromEntries(importer.tables.map((table) => [table, NO_ROWS])),
+        excluded: tables
+          .filter((entry) => entry.rows > 0)
+          .map((entry) => ({
+            table: entry.table,
+            rows: entry.rows,
+            reason: `these rows belong to another area of v1, outside ${importer.name}`,
+          })),
+        accounted: Object.fromEntries(
+          tables.map((entry) => [entry.table, { ...NO_ROWS, skipped: entry.rows }]),
+        ),
         unseen: [
           {
             what: `v1's ${importer.name}`,
             detail: `your distribution has no ${missing}, so nothing of it came over`,
           },
         ],
-      }),
+      });
+    },
     verify: () => Promise.resolve([]),
   };
 }

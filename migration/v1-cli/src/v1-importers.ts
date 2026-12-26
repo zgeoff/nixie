@@ -34,7 +34,14 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
     },
     build: () => v1Conversation(),
   },
-  { features: [], build: () => v1Loop() },
+  {
+    features: ['agent'],
+    held: {
+      records:
+        "thread = 'conversation' AND kind IN ('owner_message', 'model.reply', 'task_message', 'model.session_summarized')",
+    },
+    build: () => v1Loop(),
+  },
   { features: ['devices'], build: () => v1Devices() },
   { features: ['vault'], build: () => v1Vault() },
   { features: ['memory'], build: () => v1Memory() },

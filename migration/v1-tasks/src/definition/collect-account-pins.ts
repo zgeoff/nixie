@@ -19,10 +19,10 @@ export function collectAccountPins(
     return [];
   }
 
-  const heldTools = new Set(held.map(([tool]) => toBareName(tool)));
+  const heldTools = new Set(held.map(([tool]) => toAccountTool(tool)));
 
   const free = (form.tools ?? [])
-    .map((tool) => toBareName(tool))
+    .map((tool) => toAccountTool(tool))
     .filter((tool) => GOOGLE_TOOL.test(tool) && !heldTools.has(tool));
 
   return [
@@ -35,4 +35,9 @@ export function collectAccountPins(
     })),
     ...free.map((tool) => ({ tool, accounts: null })),
   ];
+}
+
+// The SDK joins the area to the tool with an underscore. Keep the underscores in the tool itself.
+function toAccountTool(name: string): string {
+  return toBareName(name).replace(/^(?<area>gmail|calendar|drive)_/u, '$<area>.');
 }
