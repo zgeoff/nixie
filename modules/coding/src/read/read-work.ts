@@ -3,13 +3,16 @@ import { match } from 'ts-pattern';
 import { SESSION_SUBJECT_TYPE } from '../constants.ts';
 import { readService } from '../state/read-service.ts';
 import { readSessionWords } from '../state/read-session-words.ts';
-import type { CodingScope, StoredState } from '../types.ts';
+import type { CodingScope, SessionRow, StoredState } from '../types.ts';
 
 // One session as the list of tasks shows it.
 export interface SessionWork {
   readonly subject: { readonly type: string; readonly id: string };
   readonly name: string;
   readonly how: 'started' | 'joined';
+
+  // let-go: nixie no longer follows it, and it may still run.
+  readonly standing: 'open' | 'let-go' | 'ended';
 
   // Null for a joined session, whose state nixie tells only to whoever reads it.
   readonly state: string | null;
@@ -47,12 +50,24 @@ export async function readWork(tx: ReadTx<CodingScope>): Promise<readonly Sessio
       subject: { type: SESSION_SUBJECT_TYPE, id: row.session_id },
       name: words.get(row.session_id)?.name ?? '',
       how: isJoined ? 'joined' : 'started',
+      standing: pickStanding(row),
       state: isJoined ? null : formatState(row.state),
       waitsForYou: !isJoined && row.state === 'waiting' && row.is_followed === 1,
       lastEventAtMs: row.last_event_at_ms,
       href: `/coding/${row.session_id}`,
     };
   });
+}
+
+// nixie doesn't follow a session yet while its start is out, nor one that it can't name.
+function pickStanding(row: Pick<SessionRow, 'state' | 'is_followed'>): SessionWork['standing'] {
+  return match(row.state)
+    .with('ended', 'failed', () => 'ended' as const)
+    .with('starting', 'lost', () => 'open' as const)
+    .with('running', 'waiting', 'idle', 'gone', () =>
+      row.is_followed === 1 ? ('open' as const) : ('let-go' as const),
+    )
+    .exhaustive();
 }
 
 function formatState(state: StoredState): string {
