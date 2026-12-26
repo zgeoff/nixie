@@ -27,7 +27,7 @@ type Owner = NonNullable<ReturnType<typeof timers.create>['owner']>;
 type OwnerReadTx = Parameters<Parameters<ServiceContext['read']>[0]>[0];
 
 // What a test needs of the test host it started with the service.
-interface TimerHost {
+export interface TimerHost {
   readonly runWorker: (name: string) => Promise<unknown>;
   readonly read: (
     feature: Owner,
