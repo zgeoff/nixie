@@ -87,8 +87,8 @@ A mandate is a set of rules that ends by itself. On the "Rules" page, press "Sta
 | Actions | `mail.send`                                                                       |
 | Places  | `address bookings@hedges.example` and `address office@slates.example`, one a line |
 
-Then press "Start the mandate", and use your passkey. It ends at the next midnight, or when you
-press "End now". To choose another end within a day, fill in "Ends", which is in your time zone.
+It ends at the next midnight. To choose another end within a day, fill in "Ends", which is in your
+time zone. Then press "Start the mandate", and use your passkey. To stop it early, press "End now".
 
 The assistant can propose a mandate for you to approve:
 

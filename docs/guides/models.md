@@ -63,14 +63,14 @@ nixie can call a server that speaks Anthropic's Messages API or OpenAI's Respons
    `context_window` is how many tokens the model holds. Leave out `key_path` when the server needs
    no key. Add `sees_pictures: true` when the model reads pictures.
 
-   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install). It
-   can't mount a key for one of these servers, so use a server that needs no key there.
+   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install). The
+   component has no setting for the key of one of these servers.
 
 2. When the server's address is private, add `within` with the one network it is in, such as
    `within: 192.0.2.20/32`. When the server is on nixie's own host, list its origin in
    `local_origins` instead.
 3. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
-   says.
+   says. On Kubernetes, run `pulumi up`.
 
 Expect: the server by its name on the "Models" page. Use HTTPS when the server takes a key, because
 anyone on the network can read a key sent over plain HTTP.

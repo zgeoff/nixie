@@ -72,4 +72,4 @@ computer. To have a service solve these challenges, connect CapSolver, which cha
    `captcha_solver_key_path`, as the [Kubernetes guide](kubernetes.md#install) says.
 
 6. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
-   says.
+   says. On Kubernetes, run `pulumi up`.
