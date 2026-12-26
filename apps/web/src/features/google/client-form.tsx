@@ -28,6 +28,8 @@ export function ClientForm(props: ClientFormProps): ReactNode {
           {
             onSuccess: () => {
               setClientSecret('');
+
+              save.reset();
             },
           },
         );

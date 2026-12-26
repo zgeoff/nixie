@@ -252,7 +252,7 @@ test('it drops the secret once nixie has it, also while the page still shows the
   });
 });
 
-test('it keeps no save that holds the secret once the page shows the client', async () => {
+test('it keeps no save that holds the secret, also while the page still shows the steps', async () => {
   const ctx = setupTest();
 
   const queryClient = new QueryClient();
@@ -274,18 +274,13 @@ test('it keeps no save that holds the secret once the page shows the client', as
 
   await ctx.user.type(id, 'pear.apps.googleusercontent.com');
   await ctx.user.type(page.getByLabelText('Client secret'), 'plum-plum-plum');
-
-  ctx.updateValue('google.read-setup', {
-    returnURL: 'https://nixie.example/sign-in/return',
-    origin: 'https://nixie.example',
-    clientID: 'pear.apps.googleusercontent.com',
-  });
-
   await ctx.user.click(page.getByRole('button', { name: 'Save the client' }));
-  await page.findByText('nixie signs you in with the client pear.apps.googleusercontent.com.');
 
   await waitFor(() => {
-    expect(queryClient.getMutationCache().getAll().length).toBe(0);
+    expect({
+      saved: ctx.readChanges().map(([name]) => name),
+      kept: queryClient.getMutationCache().getAll().length,
+    }).toStrictEqual({ saved: ['google.set-client'], kept: 0 });
   });
 });
 
