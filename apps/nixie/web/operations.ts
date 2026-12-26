@@ -6345,6 +6345,51 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Changes the model that listens to recordings, or what it costs.
+    // effects: recordings.change
+    readonly 'recordings.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly dollarsPerSecond?: number;
+        readonly dollarsPerQuestion?: number;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.
+    // effects: recordings.connect
+    readonly 'recordings.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Erases your key for Gemini. nixie then takes no more recordings.
+    // effects: recordings.disconnect
+    readonly 'recordings.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Tells whether nixie can listen to recordings, with which model, and at what price.
+    // effects: recordings.read
+    readonly 'recordings.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly listener: string;
+        readonly origin: string;
+        readonly model: string;
+        readonly dollarsPerSecond: number;
+        readonly dollarsPerQuestion: number;
+      };
+      readonly refusal: never;
+    };
+
     // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {

@@ -103,6 +103,17 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/listener-gemini": {
+      "name": "@heynixie/listener-gemini",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/local-server": {
       "name": "@heynixie/local-server",
       "version": "0.0.0",
@@ -346,6 +357,7 @@
         "@heynixie/images": "workspace:*",
         "@heynixie/instructions": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/listener-gemini": "workspace:*",
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -362,6 +374,7 @@
         "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
         "@heynixie/rates-frankfurter": "workspace:*",
+        "@heynixie/recordings": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -1505,6 +1518,25 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/recordings": {
+      "name": "@heynixie/recordings",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/reminders": {
       "name": "@heynixie/reminders",
       "version": "0.0.0",
@@ -1897,6 +1929,7 @@
         "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/google": "workspace:*",
+        "@heynixie/listener-gemini": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
         "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
@@ -2225,6 +2258,8 @@
 
     "@heynixie/kernel": ["@heynixie/kernel@workspace:modules/kernel"],
 
+    "@heynixie/listener-gemini": ["@heynixie/listener-gemini@workspace:adapters/listener-gemini"],
+
     "@heynixie/local-server": ["@heynixie/local-server@workspace:adapters/local-server"],
 
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
@@ -2266,6 +2301,8 @@
     "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@workspace:deploy/pulumi-k8s"],
 
     "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
+
+    "@heynixie/recordings": ["@heynixie/recordings@workspace:modules/recordings"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 

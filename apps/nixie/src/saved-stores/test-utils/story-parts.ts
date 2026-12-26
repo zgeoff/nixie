@@ -24,6 +24,7 @@ import { MOMENTS_STORY } from './moments-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { NOTIFICATIONS_STORY } from './notifications-story.ts';
 import { PLACES_STORY } from './places-story.ts';
+import { RECORDINGS_STORY } from './recordings-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
 import { SANDBOXES_STORY } from './sandboxes-story.ts';
@@ -50,6 +51,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
   SPENDING_STORY,
+  RECORDINGS_STORY,
   IMAGES_STORY,
   IMAGES_LIBRARY_STORY,
   NOTIFICATIONS_STORY,

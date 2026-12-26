@@ -25,6 +25,11 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   {
+    name: 'recordings',
+    summary: 'Send a recording, and let the assistant ask about it',
+    area: 'Conversation',
+  },
+  {
     name: 'mail',
     summary: 'Connect a mailbox, send a mail, and wake on its reply',
     area: 'Conversation',

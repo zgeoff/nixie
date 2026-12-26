@@ -11,6 +11,7 @@
     "@heynixie/coding-atc": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/google": "workspace:*",
+    "@heynixie/listener-gemini": "workspace:*",
     "@heynixie/mail-text": "workspace:*",
     "@heynixie/mailhost-fastmail": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
