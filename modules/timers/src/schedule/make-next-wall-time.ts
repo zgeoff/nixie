@@ -3,7 +3,7 @@ import type { ByDay, Repeat } from './types.ts';
 
 // The rule has no zone, because the library drops a time inside a spring-forward gap when it
 // has one. Each cursor only advances, so later slots stay candidates until the walk reaches them.
-export function createWallClock(repeat: Repeat) {
+export function makeNextWallTime(repeat: Repeat) {
   const slots = [...new Set(repeat.at ?? ['00:00'])].map((time) => ({
     rule: new RRuleTemporal({ rruleString: buildRuleText(repeat, time) }),
     next: Number.NEGATIVE_INFINITY,

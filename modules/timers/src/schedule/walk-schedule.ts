@@ -5,9 +5,9 @@ import type { LocalDate, ZoneParts } from '../zone/types.ts';
 import { addDays } from './add-days.ts';
 import { buildInstantKey } from './build-instant-key.ts';
 import { buildSlotKey } from './build-slot-key.ts';
-import { createWallClock } from './create-wall-clock.ts';
 import { getWeekday } from './get-weekday.ts';
 import { isWithinHours } from './is-within-hours.ts';
+import { makeNextWallTime } from './make-next-wall-time.ts';
 import { toMinuteOfDay } from './to-minute-of-day.ts';
 import type { Hours, NextFire, NormalizedSchedule, Repeat } from './types.ts';
 
@@ -35,7 +35,8 @@ function* walkElapsed(
   afterMs: number,
   zone: string,
 ): Generator<NextFire, void> {
-  const anchorMs = buildAnchor(schedule.repeat, zone);
+  const offsetAt = (instantMs: number) => buildZoneOffsetMs(instantMs, zone);
+  const anchorMs = buildAnchor(schedule.repeat, offsetAt);
   let cursor = afterMs;
   let remaining = MAX_SEARCH_STEPS;
 
@@ -57,20 +58,20 @@ function* walkElapsed(
         continue;
       }
 
-      cursor = pickHoursStart(schedule.hours, parts, zone) - 1;
+      cursor = pickHoursStart(schedule.hours, parts, offsetAt) - 1;
     } else {
-      cursor = buildLocalInstant(addDays(parts, 1), 0, zone) - 1;
+      cursor = buildLocalInstant(addDays(parts, 1), 0, offsetAt) - 1;
     }
   }
 }
 
 const EPOCH_DATE: LocalDate = { year: 1970, month: 1, day: 1 };
 
-function buildAnchor(repeat: Repeat, zone: string): number {
+function buildAnchor(repeat: Repeat, offsetAt: (instantMs: number) => number): number {
   const [year = 1970, month = 1, day = 1] = (repeat.starts ?? '1970-01-01').split('-').map(Number);
   const date = repeat.starts === undefined ? EPOCH_DATE : { year, month, day };
 
-  return buildLocalInstant(date, 0, zone);
+  return buildLocalInstant(date, 0, offsetAt);
 }
 
 const MINUTE_MS = 60_000;
@@ -145,12 +146,16 @@ function isDayAllowed(repeat: Repeat, date: LocalDate): boolean {
 }
 
 // The start of the hours that follows a minute outside them.
-function pickHoursStart(hours: Hours | null, parts: ZoneParts, zone: string): number {
+function pickHoursStart(
+  hours: Hours | null,
+  parts: ZoneParts,
+  offsetAt: (instantMs: number) => number,
+): number {
   const fromMinute = toMinuteOfDay(hours?.from ?? '00:00');
   const isBefore = parts.hour * 60 + parts.minute < fromMinute;
   const dayOffset = isBefore ? 0 : 1;
 
-  return buildLocalInstant(addDays(parts, dayOffset), fromMinute, zone);
+  return buildLocalInstant(addDays(parts, dayOffset), fromMinute, offsetAt);
 }
 
 const DAY_MS = 24 * HOUR_MS;
@@ -162,11 +167,27 @@ function* walkCalendar(
   afterMs: number,
   zone: string,
 ): Generator<NextFire, void> {
-  const nextWall = createWallClock(schedule.repeat);
+  const offsets = new Map<number, number>();
+
+  const offsetAt = (instantMs: number) => {
+    const known = offsets.get(instantMs);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const offset = buildZoneOffsetMs(instantMs, zone);
+
+    offsets.set(instantMs, offset);
+
+    return offset;
+  };
+
+  const nextWall = makeNextWallTime(schedule.repeat);
   let latest = afterMs;
 
   // start 2 days back, so that a wall time that the zone maps to a later instant still shows
-  let cursor = afterMs + buildZoneOffsetMs(afterMs, zone) - 2 * DAY_MS;
+  let cursor = afterMs + offsetAt(afterMs) - 2 * DAY_MS;
   let remaining = MAX_SEARCH_STEPS;
 
   while (remaining > 0) {
@@ -191,10 +212,13 @@ function* walkCalendar(
     const minute = moved.getUTCHours() * 60 + moved.getUTCMinutes();
 
     if (isWithinHours(schedule.hours, minute)) {
-      const scheduledFor = buildLocalInstant(date, minute, zone);
+      const scheduledFor = buildLocalInstant(date, minute, offsetAt);
 
       if (scheduledFor > latest) {
         latest = scheduledFor;
+
+        // Date.UTC maps years 0 through 99 to 1900 through 1999.
+        cursor = Math.max(cursor, latest + offsetAt(latest) - 2 * DAY_MS);
         remaining = MAX_SEARCH_STEPS;
 
         yield {

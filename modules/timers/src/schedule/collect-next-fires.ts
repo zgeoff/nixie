@@ -14,7 +14,7 @@ export interface NextFiresQuery {
 // The next slots of a timing after the watermark, oldest first. It stops early when the timing
 // has none left.
 export function collectNextFires(key: string, timing: Timing, query: NextFiresQuery): NextFire[] {
-  if (query.count <= 0) {
+  if (!(query.count > 0)) {
     return [];
   }
 

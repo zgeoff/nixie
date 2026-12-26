@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildTiming } from '../test-utils/build-timing.ts';
 import { collectNextFires } from './collect-next-fires.ts';
+import { pickNextFire } from './pick-next-fire.ts';
 
 function setupTest() {
   return {
@@ -168,7 +169,9 @@ test.each([
     expected: [],
   },
 ])('it keeps the instant and slot when $name', (row) => {
-  const fires = collectNextFires('bell', buildTiming({ schedule: row.schedule }), {
+  const timing = buildTiming({ schedule: row.schedule });
+
+  const fires = collectNextFires('bell', timing, {
     afterMs: Date.parse(row.after),
     zone: row.schedule.zone,
     count: 4,
@@ -179,7 +182,17 @@ test.each([
     fire.dedupeKey,
   ]);
 
+  const successive = row.expected.map((_, index) =>
+    pickNextFire(
+      'bell',
+      timing,
+      Date.parse(row.expected[index - 1]?.[0] ?? row.after),
+      row.schedule.zone,
+    ),
+  );
+
   expect(slots).toStrictEqual(row.expected);
+  expect(successive).toStrictEqual(fires);
 });
 
 test('it fires hourly only from 09:00 to 17:00 on weekdays, across a night and a weekend', () => {
@@ -377,4 +390,29 @@ test('it fires every 15 minutes from the start of the start date', () => {
   );
 
   expect(fires).toStrictEqual(['2026-11-21T10:15:00.000Z', '2026-11-21T10:30:00.000Z']);
+});
+
+test('it continues from the returned instant when Date.UTC maps year 99 to 1999', () => {
+  const timing = buildTiming({
+    schedule: { repeat: { frequency: 'daily', starts: '0099-12-31', at: ['12:00'] }, zone: 'UTC' },
+  });
+
+  expect(
+    collectNextFires('bell', timing, {
+      zone: 'UTC',
+      count: 2,
+      afterMs: Date.parse('0100-01-01T00:00:00Z'),
+    }),
+  ).toStrictEqual([
+    { scheduledFor: Date.parse('1999-12-31T12:00:00Z'), dedupeKey: 'bell|99-12-31T12:00' },
+    { scheduledFor: Date.parse('2000-01-01T12:00:00Z'), dedupeKey: 'bell|2000-01-01T12:00' },
+  ]);
+});
+
+test('it gives no slots for a count of NaN', () => {
+  const timing = buildTiming({ at: '2028-05-01T00:00:00Z' });
+
+  expect(
+    collectNextFires('bell', timing, { zone: 'UTC', count: Number.NaN, afterMs: 0 }),
+  ).toStrictEqual([]);
 });
