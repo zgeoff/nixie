@@ -12,7 +12,7 @@ export function formatAccountState(account: AccountStanding, nowMs: number): str
     return 'Off: you turned it off, and nixie keeps its sign-in';
   }
 
-  if (account.state !== 'ended' && account.endsAtMs !== null && account.endsAtMs <= nowMs) {
+  if (account.endsAtMs !== null && account.endsAtMs <= nowMs) {
     return 'Its sign-in ended. Sign in again.';
   }
 

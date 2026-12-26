@@ -51,6 +51,53 @@ test('it lets go of a joined session, which keeps running', async () => {
   });
 });
 
+test('it lists whether nixie still follows a session, let it go or saw it end', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  ctx.outside.addSession({ sessionID: 'shed', name: 'Paint the shed' });
+  ctx.outside.addSession({ sessionID: 'fence', name: 'Mend the fence' });
+  ctx.outside.addSession({ sessionID: 'pond', name: 'Clean the pond' });
+
+  const shed = await ctx.join('home', 'Paint the shed');
+
+  await ctx.join('home', 'Mend the fence');
+  await ctx.join('home', 'Clean the pond');
+  await ctx.readAs(null, 'coding.stop', { codingID: shed });
+
+  ctx.outside.changeSession('fence', { state: 'ended' });
+
+  await ctx.runWorker('coding.follow');
+
+  const work = await ctx.readWork();
+
+  expect(work).toIncludeSameMembers([
+    expect.objectContaining({ name: 'Paint the shed', standing: 'let-go', state: null }),
+    expect.objectContaining({ name: 'Mend the fence', standing: 'ended', state: null }),
+    expect.objectContaining({ name: 'Clean the pond', standing: 'open', state: null }),
+  ]);
+});
+
+test('it lists a session whose start is still out as open', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const held = ctx.outside.holdNextReply('start');
+  const starting = ctx.start('home');
+
+  await held.reached;
+
+  const work = await ctx.readWork();
+
+  held.release();
+
+  await starting;
+
+  expect(work).toMatchObject([{ state: 'Starting', standing: 'open' }]);
+});
+
 test('it tries a stop again that the service did not take', async () => {
   const ctx = await startCodingHost();
 
@@ -85,4 +132,27 @@ test('it can be joined again after nixie let go of it', async () => {
   const joinedAgain = await ctx.join('home', 'Paint the shed');
 
   expect(joinedAgain).toBe(codingID);
+});
+
+test('it stops showing a session as waiting after disconnecting and reconnecting', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { state: 'waiting', question: 'Oak or pine?' });
+
+  await ctx.runWorker('coding.follow');
+
+  const before = await ctx.readWork();
+
+  await ctx.readAs(null, 'coding.disconnect', {});
+  await ctx.connect();
+
+  const after = await ctx.readWork();
+
+  expect({ before, after }).toMatchObject({
+    before: [{ state: 'Waiting for you', waitsForYou: true }],
+    after: [{ standing: 'let-go', state: null, waitsForYou: false }],
+  });
 });

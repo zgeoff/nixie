@@ -11,6 +11,10 @@ export interface KeyTaker {
   readonly hasSources: boolean;
   readonly takeKeys: (context: WorkerContext<ModelsScope>) => Promise<void>;
 
+  // Resolves once the first round has ended, even one that could take no key. Resolves at once when the
+  // deployment holds no key.
+  readonly waitForFirstRound: () => Promise<void>;
+
   // What the user reads of a key that can't be read now, or null while each one can.
   readonly checkFiles: () => Promise<string | null>;
 }
@@ -19,19 +23,29 @@ export interface KeyTaker {
 // when the file changes.
 export function createKeyTaker<Profile>(deps: ModelsDeps<Profile>): KeyTaker {
   const sources = collectSources(deps.providers, deps.first);
+  const firstRound = Promise.withResolvers<void>();
+
+  if (sources.length === 0) {
+    firstRound.resolve();
+  }
 
   return {
     hasSources: sources.length > 0,
     takeKeys: async (context) => {
-      for (const entry of sources) {
-        const key = await readKeyFile(entry.source);
+      try {
+        for (const entry of sources) {
+          const key = await readKeyFile(entry.source);
 
-        // nixie keeps what it has, and the check names the file.
-        if (key !== null) {
-          await context.write((tx) => writeTakenKey(tx, deps, entry, key));
+          // nixie keeps what it has, and the check names the file.
+          if (key !== null) {
+            await context.write((tx) => writeTakenKey(tx, deps, entry, key));
+          }
         }
+      } finally {
+        firstRound.resolve();
       }
     },
+    waitForFirstRound: () => firstRound.promise,
     checkFiles: async () => {
       const keys = await Promise.all(sources.map((entry) => readKeyFile(entry.source)));
 

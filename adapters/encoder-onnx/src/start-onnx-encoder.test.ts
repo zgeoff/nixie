@@ -1,5 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startONNXEncoder } from './start-onnx-encoder.ts';
@@ -15,6 +15,42 @@ async function setupTest() {
 
   return { encoder };
 }
+
+test.skipIf(modelDir === '')(
+  'it sets the thread limit even on a host with only two cores',
+  async () => {
+    const ort = await import('onnxruntime-node');
+
+    const create = spyOn(ort.InferenceSession, 'create');
+
+    onTestFinished(() => {
+      create.mockRestore();
+    });
+
+    await setupTest();
+
+    expect(create).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ intraOpNumThreads: 2 }),
+    );
+  },
+);
+
+test.skipIf(modelDir === '' || process.platform !== 'linux')(
+  'it encodes on 2 threads, the calling one and 1 more, however many cores the host has',
+  async () => {
+    // the first encoder of a process also starts the runtime's own threads
+    await setupTest();
+
+    const before = await readdir('/proc/self/task');
+
+    await setupTest();
+
+    const after = await readdir('/proc/self/task');
+
+    expect(after.length - before.length).toBe(1);
+  },
+);
 
 test.skipIf(modelDir === '')(
   'it encodes each text as a unit vector at the model width, in the order given',

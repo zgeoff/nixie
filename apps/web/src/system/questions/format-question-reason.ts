@@ -1,19 +1,24 @@
 import { match } from 'ts-pattern';
 import type { Question } from './types.ts';
 
-// Why nixie asks, from the rule's own words or the send it lost track of, with no full stop at its end.
-// An unknown send never reads as sent.
+// Why nixie asks, from the rule's own words or the send it lost track of, as whole sentences. An unknown
+// send never reads as sent.
 export function formatQuestionReason(reason: Question['reason']): string {
   return match(reason)
     .with({ kind: 'ruling' }, (ruling) =>
-      ruling.reason.text === '' ? 'A rule asks you first' : ruling.reason.text.replace(/\.$/u, ''),
+      ruling.reason.text === '' ? 'A rule asks you first.' : addFullStop(ruling.reason.text),
     )
     .with(
       { kind: 'unknown-send' },
       (unknown) =>
-        `Whether this went through is unknown after ${unknown.attempts} ${unknown.attempts === 1 ? 'try' : 'tries'}: ${pickWhy(unknown.why)}. Check before you send it again`,
+        `Whether this went through is unknown after ${unknown.attempts} ${unknown.attempts === 1 ? 'try' : 'tries'}: ${pickWhy(unknown.why)}. Check before you send it again.`,
     )
     .exhaustive();
+}
+
+// A question of an attempt already ends in a question mark.
+function addFullStop(words: string): string {
+  return /[.!?]$/u.test(words) ? words : `${words}.`;
 }
 
 type UnknownReason = Extract<Question['reason'], { readonly kind: 'unknown-send' }>['why'];

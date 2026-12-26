@@ -14,7 +14,7 @@ type it.
 
 ```mermaid
 flowchart LR
-  feature -->|a sealed secret and a control| secrets[secrets service]
+  feature -->|"a sealed secret or one part of it, and a control"| secrets[secrets service]
   secrets -->|controls to find| driver[browser driver]
   driver -->|"origin and frames found"| secrets
   holder[key holder] -->|"key of a sealed value"| secrets
@@ -24,10 +24,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                           | v2            | v1 test, or the reason for a change                                                       |
-| ------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------- |
-| Types a card at the shop you approved                  | built in part | Secrets, the vault and the computer have their halves and their tests. No wallet pays yet |
-| Forgets the old password once the site's page moves on | kept          | `it types the old password and a new one, and keeps the new one when the page moved`      |
+| What v1 does                                           | v2   | v1 test, or the reason for a change                                                  |
+| ------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------ |
+| Types a card at the shop you approved                  | kept | `it pays with a locked card once one tap approves the payment, and not before`       |
+| Forgets the old password once the site's page moves on | kept | `it types the old password and a new one, and keeps the new one when the page moved` |
 
 ## Contracts
 
@@ -39,7 +39,7 @@ const after = await ports.fill({
   attempt: context, // names the action, so nobody else says which tap or which shop
   tab: view.tab,
   values: [{ control: 'E4', value: 'marlow' }], // plain text, typed in the same step
-  fields: [{ control: 'E5', secret: vault.entries.seal(ref) }],
+  fields: [{ control: 'E5', secret: vault.entries.seal(ref) }], // seal(ref, 'number') for one part of a value with parts
   expect: [{ control: 'E8', text: '€41.20' }], // read just before the first key is typed, and again before the submit
   submit: 'E9',
 });
@@ -74,7 +74,7 @@ interface OpenedFill {
     origin: string; // of the tab's top page
     controls: { control: string; origin: string; depth: number }[]; // the frame of each field. The top page has depth 0
     left: Promise<unknown>; // settles when the tab leaves this page or closes
-    cardGone: Promise<unknown>; // settles when no card field holds a typed value
+    secretGone: Promise<unknown>; // settles when no field holds a typed secret
   }): Promise<
     | { kind: 'opened'; values: { control: string; value: string }[] }
     | { kind: 'stopped'; at: FillReport['at'] }
@@ -84,7 +84,7 @@ interface OpenedFill {
 // As the browser types each field and before the submit, it reads the frames and the controls again. It
 // stops with 'changed' when the document or a control is no longer the one it found.
 
-// The distribution is to join the two, and hand ports.fill to a feature such as the wallet.
+// The distribution joins the two, and hands ports.fill to a feature such as the wallet.
 const fill = (request) => secretsService.unsealing.fillPage(request, computer.fill);
 ```
 
@@ -125,6 +125,21 @@ destinations: [
 - When the browser reports before the opening it asked for is done, the opening gives nothing and
   leaves the key.
 - What a page sends is searched for each value typed in it, until the tab leaves the page.
+
+### One part to a field
+
+A card is one secret with three [parts](secrets.md#keeping-and-making-a-secret): its number, its
+expiry and its code. The vault names the parts, and the wallet picks the field for each by the kind
+that the browser reports.
+
+- Each field names a control, the secret and one part. Secrets splits the value in its own process,
+  after every check of the page, and gives the browser one part for each field. The browser never
+  gets the whole value.
+- Before it opens a value, secrets checks the part that each field names. A field for a value with
+  parts must name one of them, and a field for any other value, such as a password, must name none.
+- Secrets refuses a value that isn't a JSON object of exactly the listed parts, each a text with
+  something in it. It finds this only once the value is open, and then types nothing. The refusal
+  doesn't say what the value holds.
 
 ### What arrives in the middle
 
@@ -170,12 +185,11 @@ each does to the key of a locked secret is in
 The secrets service's half of a fill is built: the checks, the opening, the report and the release
 of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`. The
 [vault](../features/vault.md) keeps the cards, and fills a page to sign in, sign up and change a
-password. These parts are not built:
+password. The [wallet](../features/wallet.md) pays with a card.
 
-- No [wallet](../features/wallet.md) pays with a card.
-- A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
-  made, and a third searches the store and the log for a locked password after a fill. No test
-  searches every error.
+A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
+made, and a third searches the store and the log for a locked password after a fill. No test
+searches every error.
 
 ## Out of scope
 

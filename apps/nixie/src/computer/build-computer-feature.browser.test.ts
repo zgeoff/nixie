@@ -45,18 +45,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     waitForNotice: () =>
       browser.waitForText('asks you to take over the computer: the shop wants a code'),
     waitForNoNotice: () => browser.waitForSelector('body:not(:has([role=status] button))'),
-
-    // Sends the page the first picture of a screen of 4 by 2 that asks for no password.
-    pushScreen: () => {
-      const format = [32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0];
-      const name = [0, 0, 0, 4, 116, 105, 100, 101];
-      const greeting = [1, 1, 0, 0, 0, 0, 0, 4, 0, 2, ...format, ...name];
-      const update = [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 2, 3, 0];
-
-      started.desktop.pushScreen(
-        new Uint8Array([...new TextEncoder().encode('RFB 003.008\n'), ...greeting, ...update]),
-      );
-    },
   };
 }
 
@@ -96,15 +84,10 @@ test('it takes over from the notice, and tells the assistant once you hand back'
     { text: 'Thanks, I carry on.' },
   ]);
 
+  ctx.desktop.screen = { width: 40, height: 20 };
+
   await ctx.assistant.act('computer.hand-over', { reason: 'the shop wants a code' });
   await ctx.browser.clickButton('Take over');
-
-  await waitFor(() => {
-    expect([...ctx.desktop.connections].filter((page) => page.isWatching)).toHaveLength(1);
-  });
-
-  ctx.pushScreen();
-
   await ctx.browser.waitForText('You have taken over the computer.');
   await ctx.waitForNoNotice();
   await ctx.browser.clickButton('Hand back');

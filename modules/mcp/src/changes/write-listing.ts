@@ -1,9 +1,11 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
+import { pick } from '@zgeoff/std';
 import { LISTING_SUBJECT_TYPE, MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { pickGone } from '../servers/pick-gone.ts';
 import type { ConnectedServer, Listing, MCPScope, PickOffer } from '../types.ts';
 import { collectToolChanges } from './collect-tool-changes.ts';
+import { collectUnchanged } from './collect-unchanged.ts';
 import { isSameListing } from './is-same-listing.ts';
 import { toToolNames } from './to-tool-names.ts';
 import type { toolsChanged } from './tools-changed.ts';
@@ -67,6 +69,7 @@ export async function writeListing(
       leftOut: listing.leftOut.map((tool) => ({ ...tool })),
       protocol: listing.protocol,
       gone: [...pickGone(server, listing)],
+      unchanged: collectUnchanged(server, listing).map((tool) => pick(tool, ['name', 'seq'])),
     },
     copies: [],
   });

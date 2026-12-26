@@ -146,7 +146,7 @@ interface MessageParts {
   readonly payload: JsonObject;
 }
 
-// The sender a task's message arrives from, so an imported one reads as a live one does.
+// The sender a task's message arrives from, so an imported one has the same speaker as a live one.
 const TASK_SENDER = 'tasks';
 
 function pickMessageParts(message: PlannedMessage, threadID: string): MessageParts {

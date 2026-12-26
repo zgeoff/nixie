@@ -439,6 +439,18 @@ test('it ends the call as the browser that carries it signs out', async () => {
   expect(read).toMatchObject({ kind: 'done', value: { call: null } });
 });
 
+test('it lets a browser that locked itself hang up, and refuses the same after a lock you press', async () => {
+  const ctx = await setupTest();
+
+  const devices = ctx.nixie.devices;
+
+  expect({
+    idle: devices.canRunLocked('calls.hang-up', 'idle'),
+    byUser: devices.canRunLocked('calls.hang-up', 'by-user'),
+    another: devices.canRunLocked('calls.start', 'idle'),
+  }).toStrictEqual({ idle: true, byUser: false, another: false });
+});
+
 test('it marks the browser that carries a live call in the list of screens', async () => {
   const ctx = await setupTest();
 

@@ -7,8 +7,47 @@ test.each([
   ['stands as the user approved it since', 'here-two', 'here-two', true],
 ] as const)('it sends a call to a tool that %s', (_name, current, approved, isFitting) => {
   expect(
-    pickCallStep({ tool: 'garden.dig', made: 'here-one', approved, current, isFitting }),
+    pickCallStep({
+      tool: 'garden.dig',
+      made: 'here-one',
+      changed: null,
+      approved,
+      current,
+      isFitting,
+    }),
   ).toStrictEqual({ kind: 'send' });
+});
+
+test.each([
+  ['nobody told the user', null, 'ask'],
+  ['the user was told and said yes', 'here-one', 'send'],
+] as const)(
+  'it goes by the word of the user when the tool changed before their yes and %s',
+  (_name, approved, kind) => {
+    const step = pickCallStep({
+      tool: 'garden.dig',
+      made: 'here-one',
+      changed: 'tool',
+      approved,
+      current: 'here-one',
+      isFitting: true,
+    });
+
+    expect(step.kind).toBe(kind);
+  },
+);
+
+test('it refuses a call whose server moved before the yes of the user', () => {
+  const step = pickCallStep({
+    tool: 'garden.dig',
+    made: 'here-one',
+    changed: 'address',
+    approved: null,
+    current: 'here-one',
+    isFitting: true,
+  });
+
+  expect(step.kind).toBe('refuse');
 });
 
 test.each([
@@ -19,6 +58,7 @@ test.each([
     pickCallStep({
       tool: 'garden.dig',
       made: 'here-one',
+      changed: null,
       approved,
       current: 'here-two',
       isFitting: true,
@@ -45,6 +85,13 @@ test.each([
   ],
 ] as const)('it refuses a call to a tool that %s', (_name, current, isFitting, reason) => {
   expect(
-    pickCallStep({ tool: 'garden.dig', made: 'here-one', approved: null, current, isFitting }),
+    pickCallStep({
+      tool: 'garden.dig',
+      made: 'here-one',
+      changed: null,
+      approved: null,
+      current,
+      isFitting,
+    }),
   ).toStrictEqual({ kind: 'refuse', reason });
 });

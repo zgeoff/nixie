@@ -45,6 +45,14 @@ export const linkedNotesOutput = z.object({
   supersedes: z.int(),
 });
 
+const linkedMoment = z.object({
+  moment: field.subject(),
+
+  // null when the moment can't be read
+  title: field.outsideText().nullable(),
+});
+
+export const linkedMomentsOutput = z.object({ moments: z.array(linkedMoment), total: z.int() });
 const itemSearch = z.object({ score: z.number().optional(), similarity: z.number().optional() });
 const historyOutput = z.array(z.union([keptVersion, removedVersion]));
 
@@ -80,6 +88,9 @@ export const recalledItemOutput = z.object({
 
   // the notes that link to the item, in a recall alone
   linkedNotes: linkedNotesOutput.optional(),
+
+  // the moments that link to the item, in a recall alone
+  linkedMoments: linkedMomentsOutput.optional(),
 
   // what was said when an older item came up
   quote: field.outsideText().optional(),

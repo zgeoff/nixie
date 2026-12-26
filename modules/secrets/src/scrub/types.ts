@@ -1,4 +1,4 @@
-import type { CardPart } from '../types.ts';
+import type { PartHiding } from '../types.ts';
 
 // The bytes that may stand at one place, as latin1 characters.
 export type ByteChoice = string;
@@ -23,7 +23,7 @@ export interface ValueForm {
   // Global, so a search sets where it starts.
   readonly pattern: RegExp;
 
-  // What a stream reads to tell that its last bytes could begin the form. Empty for a card's code,
+  // What a stream reads to tell that its last bytes could begin the form. Empty for lone digits,
   // which no request carries.
   readonly parts: readonly FormPart[];
 
@@ -38,7 +38,8 @@ export interface ValueForm {
 
 // What a scrub knows of a value beside its text.
 export interface KnownAs {
-  readonly cardPart?: CardPart | undefined;
+  // Left out, it is looked for as text.
+  readonly hide?: PartHiding | undefined;
 
   // The mark that names it. Left out, the value keeps the mark it has.
   readonly mark?: string | undefined;

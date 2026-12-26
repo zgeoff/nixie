@@ -277,6 +277,11 @@ export function startStandInGoogle(): StandInGoogle {
   };
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
+
+  const stack = new AsyncDisposableStack();
+
+  stack.defer(() => site.stop(true));
+
   const origin = `http://127.0.0.1:${String(site.port)}`;
   const toLocal = (address: string): string => address.replace(/^https:\//u, origin);
 
@@ -353,7 +358,7 @@ export function startStandInGoogle(): StandInGoogle {
 
       return wasOut;
     },
-    stop: () => site.stop(true),
+    stop: stack.disposeAsync.bind(stack),
   };
 }
 

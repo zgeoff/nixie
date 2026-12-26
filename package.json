@@ -11,6 +11,7 @@
   "workspaces": {
     "packages": [
       "modules/*",
+      "testing/*",
       "libs/*",
       "adapters/*",
       "apps/*",
@@ -25,8 +26,8 @@
       "@cfworker/json-schema": "4.1.8",
       "@earendil-works/pi-ai": "1.11.0",
       "@huggingface/tokenizers": "0.2.0",
-      "@impz/client": "9.0.0-rc.4",
-      "@impz/testing": "9.0.0-rc.6",
+      "@impz/client": "9.0.0-rc.9",
+      "@impz/testing": "9.0.0-rc.9",
       "@marcbachmann/cel-js": "8.0.0",
       "@novnc/novnc": "1.7.0",
       "@orpc/client": "2.0.0-beta.55",

@@ -89,6 +89,10 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
   ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
 
+  [
+    '/v1/latest',
+    () => Promise.resolve(Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } })),
+  ],
   ['/api/v1/search', answerSearch],
   ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
   ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
@@ -169,8 +173,8 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
 ]);
 
 // The story's sign-in service, picture providers, provider of texts, push services, tool servers, search
-// provider, the pages it finds and Google, which stand in for the network. Each path says how the other
-// end answers there.
+// provider, the pages it finds, Google and the site of the exchange rates, which stand in for the
+// network. Each path says how the other end answers there.
 export function answerStoryRequest(request: Request): Promise<Response> {
   const answer = ANSWERS.get(new URL(request.url).pathname);
 

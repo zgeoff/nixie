@@ -6,6 +6,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { describeWrongTargets } from './describe-wrong-targets.ts';
 import { parseTargets } from './parse-targets.ts';
 import type { ConnectedService } from './types.ts';
 import { useCodingRefresh } from './use-coding-refresh.ts';
@@ -38,7 +39,9 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   const press = usePress('coding.connect', props.service);
   const refresh = useCodingRefresh();
   const [draft, setDraft] = useState<Draft>(() => buildDraft(props.service));
+  const [isHeldBack, setHeldBack] = useState(false);
   const targets = parseTargets(draft.targets);
+  const wrongTargets = describeWrongTargets(targets);
   const agent = draft.agent.trim();
   const within = draft.within.trim();
 
@@ -68,7 +71,14 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+
+        setHeldBack(wrongTargets !== null);
+
+        if (wrongTargets === null) {
+          connect.mutate();
+        } else {
+          connect.reset();
+        }
       }}
     >
       <label className={pageStyles.form}>
@@ -98,6 +108,9 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         {connect.isPending ? 'Connecting…' : 'Save'}
       </button>
       <PressWait press={press} />
+      {isHeldBack && wrongTargets !== null ? (
+        <p role="alert">The coding service was not connected. {wrongTargets}</p>
+      ) : null}
       {connect.isSuccess ? <p role="status">Saved.</p> : null}
       {connect.isError ? (
         <p role="alert">

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
-import { buildWAVBytes } from '@heynixie/files/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -123,9 +123,8 @@ test.skipIf(isResticMissing)(
     // The set that the start stages, so that the forget replaces it.
     await ctx.waitForSet('000000000001');
 
-    const rain = buildWAVBytes(1);
-
-    const uploaded = await client.uploadFile(new File([rain], 'rain.wav', { type: 'audio/wav' }));
+    const fern = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+    const uploaded = await client.uploadFile(new File([fern], 'fern.png', { type: 'image/png' }));
 
     invariant(uploaded.kind === 'uploaded', `nixie took no file: ${JSON.stringify(uploaded)}`);
 
@@ -171,7 +170,7 @@ test.skipIf(isResticMissing)(
     const openedBytes = await opened.file.bytes();
 
     expect({ file: openedBytes, messages: read.value }).toMatchObject({
-      file: rain,
+      file: fern,
       messages: [{ messageID: kept.value.messageID }, { state: 'forgotten' }],
     });
   },

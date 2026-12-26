@@ -30,6 +30,16 @@ const input = z.strictObject({
 
 const instanceIDs = z.array(field.id(INSTANCE_TYPE));
 const screenIDs = z.array(field.id(SCREEN_TYPE));
+const outputSchema = z.object({ instanceIDs, screenIDs });
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.missing,
+  refusals.retired,
+  refusals.hasSecret,
+  refusals.privateSite,
+  refusals.badWidget,
+  refusals.inputsDoNotFit,
+]);
 
 export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
@@ -76,15 +86,8 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     description:
       'Puts one revision of a widget on every screen that shows the widget, at once, and returns the instances and the screens it changed. Use it once a preview looks right. It changes no screen when the inputs of one instance no longer fit, or when the page names a file that the widget lacks. To put an instance on a screen first, use screens_add_instance and screens_place.',
     input,
-    output: z.object({ instanceIDs, screenIDs }),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.missing,
-      refusals.retired,
-      refusals.hasSecret,
-      refusals.privateSite,
-      refusals.badWidget,
-      refusals.inputsDoNotFit,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const step = await readStep(tx, given);

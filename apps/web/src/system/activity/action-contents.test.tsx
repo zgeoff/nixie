@@ -60,6 +60,34 @@ test.each(['input', 'input-and-result'] as const)(
   },
 );
 
+test('it shows what an action was given once you load a failed read again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.result', { kind: 'stopped', hasBegun: false });
+
+  const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const text = alert.textContent;
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine' } },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+
+  const input = await rendered.findByRole('region', { name: 'Input' });
+
+  expect({ text, input: input.textContent }).toStrictEqual({
+    text: expect.stringMatching(/^This did not load\. nixie is stopping/u),
+    input: expect.stringContaining('a = 9'),
+  });
+});
+
 test('it forgets an action, and drops its words with no live updates', async () => {
   const ctx = setupTest();
 

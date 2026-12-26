@@ -19,6 +19,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/storage": "workspace:*"
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
   }
 }

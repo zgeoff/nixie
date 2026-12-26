@@ -36,12 +36,14 @@ const input = z.strictObject({
   includeRetired: z.boolean().describe('true lists retired ones too.').optional(),
 });
 
+const outputSchema = z.array(listedWidget);
+
 export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each place an instance has. layout is null for a place on the screen itself, and the name of the saved layout for a place in one. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
     input,
-    output: z.array(listedWidget),
+    output: outputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the widgets', fields: [] }),
     apply: async (tx, given) => {
