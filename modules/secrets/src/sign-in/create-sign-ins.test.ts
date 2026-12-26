@@ -738,7 +738,17 @@ test.each([
     versions: ['erased', 'present'],
   });
 
-  expect(JSON.stringify([action, list])).not.toMatch(/refresh-fern|access-of-fern/u);
+  const current = await history.act('kernel.activity', {});
+
+  invariant(current.kind === 'done');
+
+  expect(activity.value.records).toContainEqual(
+    expect.objectContaining({ operation: 'garden.list' }),
+  );
+
+  expect(JSON.stringify([activity.value, current.value, list])).not.toMatch(
+    /refresh-fern|access-of-fern/u,
+  );
 });
 
 test('it gives a sign-in made again to the same account its old ref', async () => {
