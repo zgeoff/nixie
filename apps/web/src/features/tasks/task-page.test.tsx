@@ -1,5 +1,5 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -9,7 +9,9 @@ import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
@@ -1082,8 +1084,9 @@ test.each([
   await expect(rendered.findByText('Used 1 tool')).resolves.toBeInTheDocument();
 });
 
-test('it opens only the approval from the task thread on screen', async () => {
+test('it opens only the approval from the task thread on screen and keeps its draft through a failed refresh', async () => {
   const ctx = setupTest(buildMockWholeTask());
+  const timer = buildStubTimer();
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
@@ -1110,7 +1113,14 @@ test('it opens only the approval from the task thread on screen', async () => {
         </PopupThreadsProvider>
       </UnsentProvider>
     </LiveProvider>,
-    { modules: [tasksModule], nixie: ctx.stub.nixie },
+    {
+      modules: [tasksModule],
+      nixie: {
+        ...ctx.stub.nixie,
+        startTimer: timer.startTimer,
+        client: { ...ctx.stub.nixie.client, follow: ctx.streams.clientFollow },
+      },
+    },
   );
 
   const popup = await rendered.findByRole('complementary', { name: 'Approval' });
@@ -1120,6 +1130,44 @@ test('it opens only the approval from the task thread on screen', async () => {
   expect(cards.map((card) => card.textContent)).toStrictEqual([
     expect.stringMatching(/^Mist the ferns/u),
   ]);
+
+  const reject = within(popup).getByRole('button', { name: 'Reject' });
+
+  act(() => {
+    timer.advance(700);
+  });
+
+  await waitFor(() => {
+    expect(reject).toBeEnabled();
+  });
+
+  await ctx.user.click(reject);
+
+  const note = rendered.getByRole('textbox', { name: 'Note (optional)' });
+
+  await ctx.user.type(note, 'Not today');
+
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'tasks.changed' }),
+  });
+
+  await rendered.findByText(/^The task did not load/u);
+
+  expect(rendered.queryByText('Water each fern.')).toBeNull();
+
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask());
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+  await rendered.findByText('Water each fern.');
+
+  expect(rendered.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Not today');
 });
 
 test('it adds a line with Shift+Enter and sends with Enter', async () => {

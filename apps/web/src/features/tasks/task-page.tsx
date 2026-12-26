@@ -12,6 +12,7 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -89,7 +90,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });
           }}
-          task={task.isError ? null : task.data}
+          task={task.data}
           isReadFailed={task.isError && !isGone}
         />
       )}
@@ -107,7 +108,12 @@ interface TaskViewProps {
 }
 
 function TaskView(props: TaskViewProps): ReactNode {
-  const task = props.task;
+  const task = props.isReadFailed ? null : props.task;
+  const pastThreadID = props.task === null ? null : pickPastThread(props.task, props.askedThreadID);
+
+  // A failed read hides the task's words, but leaves the same thread's approval draft open.
+  usePopupThread(pastThreadID ?? props.task?.threadID ?? null);
+
   const [isForgetOpen, setForgetOpen] = useState(false);
 
   // the task as it was when you opened the change form, or null while the form is closed
@@ -116,7 +122,7 @@ function TaskView(props: TaskViewProps): ReactNode {
 
   return (
     <>
-      {task === null ? null : <TaskHead askedThreadID={props.askedThreadID} task={task} />}
+      {task === null ? null : <TaskHead pastThreadID={pastThreadID} task={task} />}
       {offered === null || task === null || task.name === null ? null : (
         <RuleOffer rules={offered} />
       )}
@@ -169,14 +175,14 @@ function TaskView(props: TaskViewProps): ReactNode {
           subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
         />
       ) : null}
-      {task === null ? null : <TaskWork askedThreadID={props.askedThreadID} task={task} />}
+      {task === null ? null : <TaskWork pastThreadID={pastThreadID} task={task} />}
     </>
   );
 }
 
 interface TaskPartProps {
   readonly task: WholeTask;
-  readonly askedThreadID: string | null;
+  readonly pastThreadID: string | null;
 }
 
 const words = css({ whiteSpace: 'pre-wrap' });
@@ -184,7 +190,7 @@ const words = css({ whiteSpace: 'pre-wrap' });
 // How the task stands and what it was given.
 function TaskHead(props: TaskPartProps): ReactNode {
   const task = props.task;
-  const pastThreadID = pickPastThread(task, props.askedThreadID);
+  const pastThreadID = props.pastThreadID;
 
   return (
     <>
@@ -279,7 +285,7 @@ function TaskWork(props: TaskPartProps): ReactNode {
   const task = props.task;
   const nixie = useNixieClient();
   const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
-  const pastThreadID = pickPastThread(task, props.askedThreadID);
+  const pastThreadID = props.pastThreadID;
   const threadID = pastThreadID ?? task.threadID;
 
   // A pause of all of nixie holds a task whose turn stays open, once the request that is out ends.
