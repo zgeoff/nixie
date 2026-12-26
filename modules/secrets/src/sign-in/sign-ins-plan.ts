@@ -25,6 +25,7 @@ interface TokenToKeep {
   readonly signIn: KeptSignIn;
   readonly actionID: ActionID;
   readonly replaces: string | undefined;
+  readonly old: 'dropped' | 'forgotten';
 }
 
 export interface SignInsPlan {

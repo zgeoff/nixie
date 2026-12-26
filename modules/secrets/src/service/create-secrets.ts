@@ -373,7 +373,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
           : parseSecretRef(token.replaces);
 
       if (token.replaces !== undefined) {
-        await values.write(wired, ref, token.value);
+        await values.write(wired, ref, token.value, { old: token.old });
       }
 
       await writeSites(wired, ref, { sites: token.sites, signIn: token.signIn });

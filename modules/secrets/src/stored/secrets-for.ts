@@ -134,7 +134,12 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       },
       readSigningKey: (tx, ref) => readSigningKey(tx, context, ref),
       replace: (tx, ref, value, options) =>
-        writeSecretReplace(tx, context, { ref, value, base: options.base, old: 'forgotten' }),
+        writeSecretReplace(tx, context, {
+          ref,
+          value,
+          base: options.base,
+          old: options.old ?? 'forgotten',
+        }),
       seal: (tx, ref, keyID, sealed) => writeSecretSeal(tx, context, { ref, keyID, sealed }),
       open: async (tx, ref, value) => {
         const row = await readCurrentRow(tx, names, ref);
