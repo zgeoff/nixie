@@ -4,6 +4,7 @@ import { ACTION_LIMIT_MS } from '../browser/constants.ts';
 import { probeCardHeld } from '../browser/probe-card-held.ts';
 import type { Tab } from '../browser/types.ts';
 import { buildPageText } from './build-page-text.ts';
+import { isBrowserPage } from './is-browser-page.ts';
 import { joinFrames } from './join-frames.ts';
 import { pickFieldRoles } from './pick-field-roles.ts';
 import { readChallenge } from './read-challenge.ts';
@@ -89,7 +90,7 @@ async function readShownPage(tab: Tab, ask: PageAsk): Promise<Omit<GuestPage, 'f
   const challenge = await readChallenge(tab.page, busy);
   const answer = await readPageAnswer(tab.page, tab.response);
 
-  const isPictured = ask.withPicture && !(await probeCardHeld(tab));
+  const isPictured = ask.withPicture && !isBrowserPage(top.address) && !(await probeCardHeld(tab));
 
   return {
     tab: tab.id,

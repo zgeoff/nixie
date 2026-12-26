@@ -55,6 +55,24 @@ test('it names the site of every page and frame that the picture of the desktop 
   });
 });
 
+test('it names the site of a tab behind the one in front, whose title the browser window shows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.ask({
+    kind: 'open',
+    url: `https://reef.example:${String(ctx.site.port)}/order`,
+    withPicture: false,
+  });
+
+  await ctx.open('/tools');
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    shown: [`https://reef.example:${String(ctx.site.port)}`, ctx.shop],
+  });
+});
+
 test('it names at a hand-back the sites that the words in front come from', async () => {
   const ctx = await setupTest();
 

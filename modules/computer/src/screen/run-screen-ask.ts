@@ -120,7 +120,7 @@ async function readScreenDenied(
     return toSiteDenied(reason);
   }
 
-  // a frame, or a page behind the window in front, shows in the picture too
+  // a frame, a page behind the window in front and the title of a tab show in the picture too
   for (const origin of reply.shown) {
     const shown =
       findSiteHost(origin) === findSiteHost(address) ? null : await readDenied(context, origin);
@@ -128,7 +128,7 @@ async function readScreenDenied(
     if (shown !== null) {
       return buildRefused(
         'site-denied',
-        `The screen shows part of a site that a rule denies, so nothing of it was returned: ${shown}`,
+        `The screen shows a page or a tab of a site that a rule denies, so nothing of it was returned: ${shown}`,
       );
     }
   }

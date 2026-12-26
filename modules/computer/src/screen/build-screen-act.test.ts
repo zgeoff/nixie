@@ -68,7 +68,7 @@ test('it refuses the picture of a screen that shows a denied site in a frame or 
     refusal: {
       kind: 'site-denied',
       message:
-        'The screen shows part of a site that a rule denies, so nothing of it was returned: you blocked reef.example',
+        'The screen shows a page or a tab of a site that a rule denies, so nothing of it was returned: you blocked reef.example',
     },
   });
 });

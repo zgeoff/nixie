@@ -54,9 +54,8 @@ export function makeScreenAnswerer(options: ScreenAnswererOptions): AnswerScreen
 }
 
 interface TakenScreen {
-  readonly picture: Picture;
-
-  // the origin of every page and frame that a browser window showed meanwhile, each once
+  // null while a window shows a page of the browser's own, because nixie can't tell which sites it names
+  readonly picture: Picture | null;
   readonly shown: string[];
 }
 
@@ -69,7 +68,10 @@ async function takeScreen(options: ScreenAnswererOptions): Promise<TakenScreen> 
     throw bytes.reason;
   }
 
-  return { picture: await readPicture(bytes.value), shown };
+  return {
+    picture: shown.hasBrowserPage ? null : await readPicture(bytes.value),
+    shown: shown.origins,
+  };
 }
 
 type ScreenActAsk = Exclude<ScreenAsk, { kind: 'screen' }>;
