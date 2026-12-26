@@ -9,7 +9,7 @@
         "@stylistic/eslint-plugin": "6.1.0",
         "@tsconfig/strictest": "2.0.9",
         "@types/bun": "1.5.0",
-        "@zgeoff/agent-hooks": "0.3.22",
+        "@zgeoff/agent-hooks": "catalog:",
         "@zgeoff/bun-test-extended": "0.2.5",
         "@zgeoff/chex": "catalog:",
         "@zgeoff/commitlint-config": "0.1.2",
@@ -2027,6 +2027,7 @@
     "@wringer/gunshi": "0.8.0",
     "@wringer/http": "0.2.0",
     "@wringer/stream": "0.1.20",
+    "@zgeoff/agent-hooks": "0.3.37",
     "@zgeoff/bun-test-react": "0.3.0",
     "@zgeoff/chex": "0.10.10",
     "@zgeoff/kysely-bun-sqlite": "0.5.4",
@@ -3092,7 +3093,7 @@
 
     "@wringer/stream": ["@wringer/stream@0.1.20", "", { "dependencies": { "xstate": "5.33.5" }, "peerDependencies": { "@wringer/core": "0.8.0", "zod": "^4.0.0" } }, "sha512-90ob0t1VLAWZuTGLXCrEWWmQNtbjHrnW7RAR44Nks5wRL3wLzxD06bCfFftBpYEIBrnQeX7Rm5FQGDTI90Dhfw=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.22", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-XUB+zDUPdEeuf/kEFSNuszwYrdH154XTCQH1g0GfpJZmwCdnuJ1+cQbeLSveFdIZ3sc7ntJofzewBq465/9P9Q=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.37", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-d/IrLoqhSzo91kgdLcggSe7OC/NukTbnBmGzA/Try0yVktjWX4pTOe4jJhVkZCRpiSn/XimMKY+45UjgJasNEw=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.5", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-ACs3hSj1OgnnGXP9sizH2y9OyCVzzzvfkcWiGv8rK88dkgfrmhjeVl4F/CXeZFTk6huBpz1UHNUFFm+lfiwZxA=="],
 
