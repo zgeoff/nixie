@@ -32,7 +32,7 @@ export interface BenchOptions {
   // The places a step's network goes to.
   readonly reaches?: () => readonly Reach[];
 
-  // What goes on of the bench's threads in a pause of all of nixie, as for a conversation.
+  // What goes on of the bench's threads in a pause of all of nixie, as for a call.
   readonly runsWhileHeld?: RunnerOptions<BenchScope>['runsWhileHeld'];
 }
 

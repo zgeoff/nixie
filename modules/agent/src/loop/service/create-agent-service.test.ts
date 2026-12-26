@@ -814,11 +814,6 @@ test('it tells the model once how long a pause of nixie held its work', async ()
 test.each([
   { title: 'asks the model nothing more for a runner that a hold stops', options: {}, asked: 1 },
   {
-    title: 'goes on asking the model for a runner that answers the user in a hold',
-    options: { runsWhileHeld: 'user' },
-    asked: 2,
-  },
-  {
     title: 'goes on asking the model for a runner that no hold stops',
     options: { runsWhileHeld: true },
     asked: 2,
@@ -839,8 +834,8 @@ test.each([
   });
 });
 
-test('it tries a busy model again for the user while a restored store is held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+test('it tries a busy model again while a restored store is held, for a runner that no hold stops', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } }, { text: 'Hello.' });
 
@@ -858,8 +853,8 @@ test('it tries a busy model again for the user while a restored store is held', 
   });
 });
 
-test('it compacts a full transcript and answers the user while a restored store is held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', contextWindow: 1000 });
+test('it compacts a full transcript and answers while a restored store is held, for a runner that no hold stops', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true, contextWindow: 1000 });
 
   ctx.script(
     {
@@ -882,8 +877,8 @@ test('it compacts a full transcript and answers the user while a restored store 
   });
 });
 
-test('it answers the user while a restored store is held, and sends nothing else outside until they resume', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+test('it sends nothing but its answer while a restored store is held, for a runner that no hold stops, until the user resumes', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true, hasOrdering: true });
 
   ctx.script(
     { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
@@ -907,7 +902,7 @@ test('it answers the user while a restored store is held, and sends nothing else
 });
 
 test('it orders nothing again for an answer whose actions a restored copy lacks, and still makes a change inside nixie', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true, hasPlanting: true });
+  const ctx = await setupTest({ hasOrdering: true, hasPlanting: true });
 
   ctx.script(
     {
@@ -1005,7 +1000,7 @@ test.each([
 );
 
 test('it tells a turn once of the restore that cut it, while nixie is still held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   const cut = ctx.scriptHeld({ text: 'Lost.' });
 
@@ -1030,7 +1025,7 @@ test('it tells a turn once of the restore that cut it, while nixie is still held
 });
 
 test('it orders what the model asks for after a restore', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+  const ctx = await setupTest({ hasOrdering: true });
 
   ctx.script(
     { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
