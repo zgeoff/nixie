@@ -13,6 +13,7 @@ test('it takes keys of the file and fields of its entries', () => {
 
 test.each([
   '',
+  '_path',
   'home_models.attic',
   'home_models..key_path',
   'home_models.attic.key_path.more',

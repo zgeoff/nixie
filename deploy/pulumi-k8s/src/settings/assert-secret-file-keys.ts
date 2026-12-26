@@ -10,13 +10,14 @@ export function assertSecretFileKeys(keys: readonly string[]): void {
   const holders = new Map([[ROOT_KEY_FILE, 'rootKey']]);
 
   for (const key of keys) {
-    if (!SECRET_FILE_KEY.test(key)) {
+    const name = buildSecretFileName(key);
+
+    if (name === '' || !SECRET_FILE_KEY.test(key)) {
       throw new Error(
         `secretFiles can't take ${key}: name a key of config.yaml, such as impd_token_path, or a field of one entry by its ID, such as home_models.attic.key_path`,
       );
     }
 
-    const name = buildSecretFileName(key);
     const holder = holders.get(name);
 
     if (holder !== undefined) {
