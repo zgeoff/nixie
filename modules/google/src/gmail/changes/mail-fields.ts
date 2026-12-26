@@ -33,7 +33,7 @@ const peopleFields = {
 
 const subject = z
   .string()
-  .regex(/^[^\r\n]+$/u, 'write a subject on one line')
+  .min(1, 'write a subject')
   .max(989)
   .describe('The subject, up to 989 characters, such as "Saturday at 10".');
 

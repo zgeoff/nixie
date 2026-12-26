@@ -85,6 +85,30 @@ test.each([
   expect(raw).not.toContain('text/html');
 });
 
+test('it writes a line break in the subject of a draft as a space, in one header that adds nobody', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.act('google.mail-draft', {
+    ...ctx.mail,
+    subject: 'The ladder\nBcc: kim@example.org',
+  });
+
+  const [draft] = ctx.mailbox.drafts.values();
+
+  const [head = ''] = Buffer.from(draft?.raw ?? '')
+    .toString('latin1')
+    .split('\r\n\r\n');
+
+  const lines = head.split(/\r\n|\r|\n/u);
+
+  expect(written.kind).toBe('done');
+
+  expect(lines.filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line))).toStrictEqual([
+    'To: sam@example.org',
+    'Subject: The ladder Bcc: kim@example.org',
+  ]);
+});
+
 test('it says on the card of a new draft that a change of the text drops the HTML', async () => {
   const ctx = await setupTest();
 

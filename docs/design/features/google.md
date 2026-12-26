@@ -244,7 +244,8 @@ that. Every send here gives `price: 0`.
 
 These hold for `gmail_draft`, `gmail_send` and `gmail_reply`, where the tool has the field:
 
-- The subject is one line. The subject and the text can be only spaces, but neither can be empty.
+- The subject and the text can be only spaces, but neither can be empty. A line break in the subject
+  goes out as a space.
 - `html` holds up to 500,000 characters. When it is left out, empty or null, the mail goes as plain
   text.
 - Write `replyWake` in days, hours, minutes, seconds or milliseconds, such as `90s`.

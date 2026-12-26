@@ -411,7 +411,6 @@ test.each([
   ['a quoted address', { to: ['"sam"@example.org'] }],
   ['no address', { to: [] }],
   ['21 addresses', { to: Array.from({ length: 21 }, (_, index) => `a${String(index)}@b.example`) }],
-  ['a subject with a line break', { subject: 'Hi\r\nBcc: eve@example.org' }],
   ['an empty subject', { subject: '' }],
   ['an empty text', { text: '' }],
   ['a wake of 0 minutes', { replyWake: '0m' }],
@@ -472,6 +471,41 @@ test('it sends a mail whose subject and text you changed to spaces on its card',
     { mail: { to: ['sam@example.org'], subject: '', text: '' } },
   ]);
 });
+
+test.each([
+  ['the call', { subject: 'The ladder\nBcc: kim@example.org' }, []],
+  [
+    'your edit on the card',
+    { subject: 'The ladder' },
+    [{ path: ['subject'], value: 'The ladder\r\nBcc: kim@example.org' }],
+  ],
+])(
+  'it sends a line break that %s puts in a subject as a space, in one header that adds nobody',
+  async (_name, words, edits) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+
+    ctx.state.asksFirst = true;
+
+    await ctx.act('mail.send', { to: ['sam@example.org'], text: 'Hi', ...words });
+    await ctx.approveCard(edits);
+    await ctx.advance(1000);
+
+    const [taken] = ctx.service.sent;
+
+    const [head = ''] = Buffer.from(taken?.raw ?? '')
+      .toString('latin1')
+      .split('\r\n\r\n');
+
+    const lines = head.split(/\r\n|\r|\n/u);
+
+    expect(lines.filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line))).toStrictEqual([
+      'To: sam@example.org',
+      'Subject: The ladder Bcc: kim@example.org',
+    ]);
+  },
+);
 
 test.each(['subject', 'text'])(
   'it sends nothing, and keeps the card, when you empty the %s on it',

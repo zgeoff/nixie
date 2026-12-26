@@ -147,7 +147,7 @@ Everything else stays as in v1. A builder could overlook these:
 
 'mail.send': {
   to: string[]; // 1 to 20
-  subject: string; // 1 to 998 characters on one line. Spaces alone are fine
+  subject: string; // 1 to 998 characters. Spaces alone are fine, and a line break goes out as a space
   text: string; // 1 to 100,000 characters. Spaces alone are fine
   files?: FileID[]; // up to 10, and 25 MiB together
   replyWake?: string; // '1m' to '3650d', in minutes, hours or days, or 'off'. 7 days when left out
