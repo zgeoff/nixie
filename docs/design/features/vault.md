@@ -242,7 +242,8 @@ computer makes the fill wait.
   "Add the site".
 - The rule that "Always allow" offers on a sign-in or a password change holds for that entry, its
   group and the host of that site alone. nixie offers none for a password change that gives
-  `passwordRules`.
+  `passwordRules` or for a [card that always asks](rules.md#what-always-asks), such as a sign-in
+  with a locked entry.
 
 ### One fill, from the approval to the entry
 

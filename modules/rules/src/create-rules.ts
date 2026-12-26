@@ -114,7 +114,10 @@ export interface RulesOptions {
 
   // The things that a rule's words call by name in place of the ID, such as each group of accounts.
   // Left out, each thing reads as its ID.
-  readonly readNamedUses?: WiredReadPort<[], readonly NamedUse[]>;
+  readonly readNamedUses?: WiredReadPort<
+    [subjects: readonly SubjectRef[] | null],
+    readonly NamedUse[]
+  >;
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
@@ -174,7 +177,7 @@ export function createRules(options: RulesOptions) {
   });
 
   const readUseNames = kit.policyPort(async (tx): Promise<UseNames> => {
-    const named = await options.readNamedUses?.(tx.wired);
+    const named = await options.readNamedUses?.(tx.wired, null);
 
     return readNamesByShortID(named ?? [], tx.readShortID);
   });
@@ -481,9 +484,11 @@ export function createRules(options: RulesOptions) {
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
     const listed = readListed(tx.wired, input.operation);
-    const named = isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired) : [];
 
-    const names = await readNamesByShortID(named ?? [], tx.readShortID, subjects);
+    const named =
+      isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired, subjects) : [];
+
+    const names = await readNamesByShortID(named ?? [], tx.readShortID);
 
     const ruling = pickConsent(consent, {
       names,

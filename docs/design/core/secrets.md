@@ -329,7 +329,9 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 - `secrets.reveal` is yours alone, takes a fresh tap for that ref, and works only for a use with
   `isRevealable`. It refuses a key pair, and a secret that is gone. A use can also give
-  `readRevealRefusal`, which says why you can't see a secret now. The answer comes before the tap.
+  `readRevealRefusal`, which says why you can't see a secret now. The operation checks before it
+  asks for a tap and again before it opens the value. A separate request for a passkey challenge can
+  still start a tap, which grants no access to a withheld value.
 - The answer is never kept. When it was lost, press again, with a new tap.
 
 ### What arrives in the middle

@@ -18,7 +18,7 @@ export function collectHiddenTexts(
 ): readonly HiddenText[] {
   const parts = shape?.parts;
   const noun = shape?.noun ?? null;
-  const held = parts === undefined ? null : parseFields(value);
+  const held = parts === undefined ? null : parseFields(value, 'scrub');
 
   // The whole comes first, because a cut of one part would leave the others beside it.
   return [
@@ -60,6 +60,8 @@ function collectNestedTexts(field: unknown, noun: string | null): HiddenText[] {
 
     if (typeof item === 'string') {
       texts.push({ text: item, hide: 'as-text', noun });
+    } else if (typeof item === 'number') {
+      texts.push({ text: String(item), hide: 'as-lone-digits', noun });
     } else if (isRecord(item) || Array.isArray(item)) {
       for (const child of Object.values<unknown>(item).toReversed()) {
         pending.push(child);

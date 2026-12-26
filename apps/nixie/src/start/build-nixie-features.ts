@@ -201,7 +201,7 @@ export function buildNixieFeatures(
     },
     placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
-    readNamedUses: (wired) => vault.readNamedGroups(wired),
+    readNamedUses: vault.readNamedGroups,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
