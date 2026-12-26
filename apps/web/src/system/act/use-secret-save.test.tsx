@@ -13,10 +13,10 @@ function setupTest() {
   const queryClient = new QueryClient();
 
   const onSaved = mock<() => void>();
+  const refresh = mock(() => Promise.resolve());
 
   const hook = renderHook(
-    () =>
-      useSecretSave('web.connect', 'connection-1', { onSaved, refresh: () => Promise.resolve() }),
+    () => useSecretSave('web.connect', 'connection-1', { onSaved, refresh }),
     {
       wrapper: (props: PropsWithChildren) => (
         <QueryClientProvider client={queryClient}>
@@ -30,6 +30,7 @@ function setupTest() {
     stub,
     hook,
     onSaved,
+    refresh,
     press: (key: string) => {
       act(() => {
         hook.result.current.mutate({ key });
@@ -49,9 +50,10 @@ function setupTest() {
   };
 }
 
-test('it drops a saved secret while the form still shows', async () => {
+test('it drops a saved secret while the page still reads itself again', async () => {
   const ctx = setupTest();
 
+  ctx.refresh.mockReturnValue(new Promise(() => {}));
   ctx.press('pear-pear-pear');
 
   await waitFor(() => {

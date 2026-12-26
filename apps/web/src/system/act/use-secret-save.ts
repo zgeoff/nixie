@@ -31,7 +31,11 @@ export function useSecretSave<Name extends OperationName>(
     gcTime: 0,
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
     onSuccess: options.onSaved,
-    onSettled: options.refresh,
+
+    // Not awaited: the save would keep the secret until the page had read itself again.
+    onSettled: () => {
+      void options.refresh();
+    },
   });
 
   // Forgets each secret that the form sent, as when you cancel.
