@@ -1208,6 +1208,38 @@ test('it keeps the time that came in a pause of all nixie, and starts once that 
   expect({ during, after: ctx.countTaskRequests('Sow') }).toStrictEqual({ during: 0, after: 1 });
 });
 
+test('it shows a task as paused by nixie in a pause of all nixie, until you resume that task', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const before = await ctx.readTask(taskID);
+
+  await ctx.act('kernel.pause', {});
+
+  const during = await ctx.readTask(taskID);
+
+  await ctx.act('kernel.resume', { only: { type: 'tasks.task', id: taskID } });
+
+  const after = await ctx.readTask(taskID);
+
+  expect(
+    [before, during, after].map((task) => ({
+      state: task.state,
+      isPausedByNixie: task['isPausedByNixie'],
+    })),
+  ).toStrictEqual([
+    { state: 'waiting', isPausedByNixie: false },
+    { state: 'waiting', isPausedByNixie: true },
+    { state: 'waiting', isPausedByNixie: false },
+  ]);
+});
+
 test('it keeps a run open while its question waits, and goes on with the answer', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
 

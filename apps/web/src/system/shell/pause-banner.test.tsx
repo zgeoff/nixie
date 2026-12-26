@@ -104,6 +104,39 @@ test('it pauses under a new ID once the page showed the pause whose answer was l
 });
 
 test.each([
+  {
+    name: 'Pause nixie',
+    isPaused: false,
+    operation: 'kernel.pause',
+    text: 'The pause did not finish.',
+  },
+  {
+    name: 'Resume nixie',
+    isPaused: true,
+    operation: 'kernel.resume',
+    text: 'The resume did not finish.',
+  },
+] as const)('it says so when $name fails, and keeps the button', async (row) => {
+  const ctx = setupTest();
+
+  ctx.updatePause(row.isPaused);
+
+  await ctx.returnToPage();
+
+  ctx.stub.updateResult(row.operation, { kind: 'stopped', hasBegun: false });
+
+  await ctx.press(row.name);
+
+  const alert = await screen.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    `${row.text} nixie is stopping or has not started. Try again in a moment.`,
+  );
+
+  expect(screen.getByRole('button', { name: row.name })).toBeEnabled();
+});
+
+test.each([
   [
     'that you paused nixie',
     'kernel.paused',

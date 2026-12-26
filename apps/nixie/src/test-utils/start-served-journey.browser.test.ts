@@ -668,6 +668,202 @@ test('it brings why an approval was refused into view, on a card taller than a p
   expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
 });
 
+test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  // The menu slides in, and a click on what is still off the screen never lands.
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+
+  await page.signIn();
+
+  const readMenu = (): Promise<unknown> =>
+    page.view.evaluate(`(() => {
+      const menu = document.querySelector('dialog[aria-label="Menu"]');
+      return {
+        isOpen: menu.open,
+        holdsFocus: menu.contains(document.activeElement),
+        isButtonFocused: document.activeElement.matches('button[aria-label="Menu"]'),
+      };
+    })()`);
+
+  await page.view.click('button[aria-label="Menu"]');
+
+  const opened = await readMenu();
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const escaped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="true"]');
+  await page.view.click(370, 400);
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const tapped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.view.click('dialog[aria-label="Menu"] a[href="/activity"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const followed = await readMenu();
+  const path: unknown = await page.view.evaluate('location.pathname');
+
+  const closed = { isOpen: false, holdsFocus: false, isButtonFocused: true };
+
+  expect({ opened, escaped, tapped, followed, path }).toStrictEqual({
+    opened: { isOpen: true, holdsFocus: true, isButtonFocused: false },
+    escaped: closed,
+    tapped: closed,
+    followed: closed,
+    path: '/activity',
+  });
+});
+
+test('it leaves the menu free beside a card that pops up on a phone', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+  await page.waitForSelector('aside[aria-label="Approval"] details summary');
+  await page.waitForPaint();
+
+  const top: unknown = await page.view.evaluate(`(() => {
+    const menu = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+    const hit = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
+    return hit.closest('button, aside')?.getAttribute('aria-label');
+  })()`);
+
+  expect(top).toBe('Menu');
+});
+
+test('it keeps the place of a card that pops up, with room to grow, as you open what it remembers', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 1400,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  const summary = 'aside[aria-label="Approval"] details summary';
+
+  await page.waitForSelector(summary);
+  await page.waitForPaint();
+
+  const readTop = (): Promise<unknown> =>
+    page.view.evaluate(
+      `Math.round(document.querySelector(${JSON.stringify(summary)}).getBoundingClientRect().top)`,
+    );
+
+  const before = await readTop();
+
+  await page.view.click(summary);
+  await page.waitForSelector('aside[aria-label="Approval"] details[open]');
+  await page.waitForPaint();
+
+  const after = await readTop();
+
+  expect({ before, after }).toStrictEqual({ before: expect.any(Number), after: before });
+});
+
+test('it draws the page in the theme of the system before the app has loaded', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  });
+
+  // the app never arrives, as on a slow network
+  await page.view.cdp('Network.setBlockedURLs', { urls: ['*.js'] });
+  await page.view.navigate(`${served.url}/`);
+
+  const shown: unknown = await page.view.evaluate(`({
+    theme: document.documentElement.dataset.theme,
+    isEmpty: document.querySelector('#root').childElementCount === 0,
+  })`);
+
+  expect(shown).toStrictEqual({ theme: 'dark', isEmpty: true });
+});
+
 test('it runs a read that a rule asks about once you approve its card', async () => {
   const ctx = await setupTest();
 

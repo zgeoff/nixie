@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { WebModule } from '../modules/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
@@ -74,6 +74,38 @@ test('it offers the usual times until a module reads the ones nixie is set to', 
   expect({ usual, asked: ctx.onLater.mock.calls }).toStrictEqual({
     usual: expect.any(HTMLElement),
     asked: [[5_400_000]],
+  });
+});
+
+test('it takes a time of your own on the clock of the zone, and none that has passed', async () => {
+  const ctx = setupTest([{ name: 'garden', readZone: () => Promise.resolve('Asia/Tokyo') }]);
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Later' }));
+
+  // userEvent types no date and time, so the input gets the event that a picker sends
+  const custom = await ctx.rendered.findByLabelText('Custom time (Asia/Tokyo)');
+
+  fireEvent.change(custom, { target: { value: '1970-01-01T08:59' } });
+
+  const alert = ctx.rendered.getByRole('alert').textContent;
+  const ask = ctx.rendered.getByRole('button', { name: 'Ask me then' });
+  const isOffInPast = ask.hasAttribute('disabled');
+
+  fireEvent.change(custom, { target: { value: '1970-01-01T11:30' } });
+
+  await ctx.user.click(ask);
+
+  // the clock starts at 9:00 there
+  expect({
+    alert,
+    isOffInPast,
+    left: ctx.rendered.queryByRole('alert'),
+    asked: ctx.onLater.mock.calls,
+  }).toStrictEqual({
+    alert: 'Pick a time from 1 minute to 30 days ahead, before any deadline.',
+    isOffInPast: true,
+    left: null,
+    asked: [[9_000_000]],
   });
 });
 
