@@ -9,6 +9,7 @@ import type { GoogleOptions } from '../../types.ts';
 import type { Gmail, GmailDraft } from '../../wire/gmail/create-gmail.ts';
 import type { GmailMessage, GmailPart } from '../../wire/gmail/parse-gmail-message.ts';
 import { collectTextParts } from '../../words/collect-text-parts.ts';
+import { cutShown } from '../../words/cut-shown.ts';
 import { toShown } from '../../words/to-shown.ts';
 import { DRAFT_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
@@ -61,6 +62,9 @@ const readOutput = z.object({
   draftID: field.id(DRAFT_SUBJECT_TYPE).nullable(),
   threadID: field.id(THREAD_SUBJECT_TYPE).nullable(),
   from: field.outsideText().nullable(),
+
+  // Empty for a draft, as its labels are.
+  replyTo: z.array(field.outsideText()),
   to: z.array(field.outsideText()),
   cc: z.array(field.outsideText()),
   bcc: z.array(field.outsideText()),
@@ -69,8 +73,9 @@ const readOutput = z.object({
   recipients: z.int(),
   subject: field.outsideText(),
   atMs: field.time().nullable(),
+  labels: z.array(field.outsideText()),
 
-  // null, and unsupported true, for HTML alone in a nixie with nothing to read it.
+  // null, and unsupported true, for HTML alone that nixie couldn't read.
   text: field.outsideText().nullable(),
   part: z.int(),
   parts: z.int(),
@@ -99,6 +104,9 @@ interface FoundMail {
   readonly item: FoundItem;
   readonly words: FoundWords;
   readonly files: readonly FoundFile[];
+
+  // By name.
+  readonly labels: readonly string[];
 }
 
 const PART_BYTES = 20_000;
@@ -113,7 +121,7 @@ export function buildMailRead(deps: MailReadDeps) {
   return buildGmailRead<z.output<typeof readInput>, z.output<typeof readOutput>, FoundMail>(deps, {
     toolName: 'gmail_read',
     description:
-      "Opens one message or draft of {{ owner.name }}'s Gmail, and returns its people, subject, text and attachments. Use it for a mail that gmail_search found or that woke you, and for a draft that changed in Gmail before you send it. A long text comes in parts, and parts says how many. A mail with HTML alone can come back with unsupported and no text. gmail_read_attachment opens an attachment, and gmail_reply answers the mail.",
+      "Opens one message or draft of {{ owner.name }}'s Gmail, and returns its people, subject, labels, text and attachments. replyTo holds the addresses that the mail asks for its answers at. Use it for a mail that gmail_search found or that woke you, and for a draft that changed in Gmail before you send it. A long text comes in parts, and parts says how many. A mail with HTML alone can come back with unsupported and no text. gmail_read_attachment opens an attachment, and gmail_reply answers the mail.",
     input: readInput,
     output: readOutput,
     sentence: 'Read a mail',
@@ -150,17 +158,19 @@ export function buildMailRead(deps: MailReadDeps) {
         })
         .exhaustive();
 
-      if (found.words.kind === 'unreadable') {
-        return refuse<GmailRefusal>({ kind: 'unreadable' });
-      }
-
       const unsupported = found.words.kind === 'unsupported';
       const words = found.words.kind === 'read' ? found.words.read : { text: '', links: [] };
 
-      const text =
-        deps.options.tagLinks === null
+      const draftText =
+        item.kind === 'draft' && item.facts.text.trim() !== '' ? item.facts.text : null;
+
+      const linkedText =
+        deps.options.tagLinks === null || draftText !== null
           ? renderLinkAddresses(words)
           : await deps.options.tagLinks(tx.wired, { cause: asked.cause }, words);
+
+      // The words of a draft stay as they are, because the assistant may write them into a new one.
+      const text = draftText ?? linkedText;
 
       if (text === null) {
         return refuse<GmailRefusal>({ kind: 'no-conversation' });
@@ -180,12 +190,14 @@ export function buildMailRead(deps: MailReadDeps) {
         accountID: accountIDSchema.parse(accountID),
         ...ids,
         from: item.kind === 'draft' ? null : toShown(item.facts.from),
+        replyTo: item.kind === 'draft' ? [] : toShownList(item.facts.replyTo),
         to: toShownList(facts.to),
         cc: toShownList(facts.cc),
         bcc: toShownList(bcc),
         recipients: facts.to.length + facts.cc.length + bcc.length,
-        subject: toShown(facts.subject),
+        subject: item.kind === 'draft' ? cutShown(facts.subject) : toShown(facts.subject),
         atMs: item.kind === 'draft' ? null : item.facts.atMs,
+        labels: found.labels.map((name) => toShown(name)),
         text: unsupported ? null : shown,
         part: number,
         parts: parts.length,
@@ -226,6 +238,7 @@ async function readDraft(
       type: file.type,
       bytes: file.bytes,
     })),
+    labels: [],
   };
 }
 
@@ -245,11 +258,15 @@ async function readMessage(
   const html = isPlain ? null : await readPartText(gmail, message, content.htmlPart);
 
   const words = await readWords({ text, html }, signal);
+  const labels = await gmail.readLabels();
+
+  const names = new Map([...labels].map((label) => [label.id, label.name]));
 
   return {
     item: { kind: 'message', googleID, facts: buildMailFacts(message) },
     words,
     files: content.attachments,
+    labels: message.labels.map((id) => names.get(id) ?? id),
   };
 }
 

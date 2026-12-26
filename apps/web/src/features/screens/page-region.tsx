@@ -36,6 +36,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   const waiting = useRef<PageNotice[]>([]);
   const feed = props.feed;
   const shownID = props.page.shownID;
+  const revision = props.page.revision;
   const inputs = props.page.inputs;
   const inputKey = props.page.inputKey;
 
@@ -59,7 +60,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
         );
       })
       .with({ type: 'error' }, (failure) => {
-        feed.reportError(shownID, failure.message);
+        feed.reportError({ shownID, revision }, failure.message);
       })
       .with({ type: 'event' }, props.onSend)
       .exhaustive();
@@ -83,7 +84,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
       if (parsed.kind === 'message') {
         latest.current(parsed.message);
       } else if (parsed.kind === 'refused') {
-        feed.reportError(shownID, parsed.reason);
+        feed.reportError({ shownID, revision }, parsed.reason);
       }
     };
 
@@ -92,7 +93,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
     return () => {
       globalThis.removeEventListener('message', listen);
     };
-  }, [feed, shownID]);
+  }, [feed, shownID, revision]);
 
   useEffect(() => {
     if (readyCount > 0) {
@@ -160,7 +161,11 @@ export function PageRegion(props: PageRegionProps): ReactNode {
       setHasLeft(true);
 
       feed.setView(viewID, null);
-      feed.reportError(shownID, 'The page tried to open another address, so it was closed.');
+
+      feed.reportError(
+        { shownID, revision },
+        'The page tried to open another address, so it was closed.',
+      );
     }, LEFT_AFTER_MS);
   };
 

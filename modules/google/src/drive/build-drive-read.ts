@@ -11,8 +11,7 @@ import type { ServiceDeps } from '../sends/types.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
 import { collectTextParts } from '../words/collect-text-parts.ts';
-import { escapeLinkTags } from '../words/escape-link-tags.ts';
-import { toShown } from '../words/to-shown.ts';
+import { cutShown } from '../words/cut-shown.ts';
 import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { fileIDInput } from './file-id-input.ts';
 import { fileID } from './file-id.ts';
@@ -155,11 +154,8 @@ export function buildDriveRead(deps: DriveReadDeps) {
 
       const charset = parseContentType(reply.type).parameters.get('charset') ?? 'utf8';
 
-      const parts = collectTextParts(
-        escapeLinkTags(decodeCharset(reply.bytes, charset)),
-        PART_BYTES,
-      );
-
+      // The text stays as the file holds it, because the assistant may write it back.
+      const parts = collectTextParts(decodeCharset(reply.bytes, charset), PART_BYTES);
       const text = parts[part - 1];
 
       if (text === undefined) {
@@ -189,7 +185,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
       return {
         accountID: asked.accountID,
         fileID: id,
-        name: toShown(file.facts.name),
+        name: cutShown(file.facts.name),
         type: pickFileType(file.facts.mimeType),
         bytes: found.bytes,
         modifiedAt: file.modifiedAt,

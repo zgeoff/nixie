@@ -2,7 +2,7 @@ import type { CallAccount, CallContext } from '../accounts/make-account-caller.t
 import type { GoogleOptions } from '../types.ts';
 import type { AskGoogle } from '../wire/make-ask-google.ts';
 
-export interface ServiceDeps extends Pick<GoogleOptions, 'ownerName'> {
+export interface ServiceDeps extends Pick<GoogleOptions, 'ownerName' | 'readZone'> {
   readonly callAccount: CallAccount;
 }
 
