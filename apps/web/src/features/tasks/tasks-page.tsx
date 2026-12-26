@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { pickPause } from '../../system/shell/pick-pause.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { useHoldState } from '../../system/timeline/use-hold-state.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { formatTaskState } from './format-task-state.ts';
 import { LoadFailure } from './load-failure.tsx';
 import { OtherWorkSection } from './other-work-section.tsx';
 import { TaskRow } from './task-row.tsx';
@@ -95,7 +97,7 @@ export function TasksPage(props: TasksPageProps): ReactNode {
 
 function ConversationRow(): ReactNode {
   const nixie = useNixieClient();
-  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
+  const hold = useHoldState();
 
   // An open turn always comes back, even when the window excludes every finished turn.
   const turns = useQuery(
@@ -105,9 +107,16 @@ function ConversationRow(): ReactNode {
     }),
   );
 
-  const paused = pickPause(status.data?.holds ?? []);
   const working = turns.data?.some((turn) => turn.endedAtMs === null);
-  const state = working ? 'at work' : 'waiting';
+  const active = working ? 'running' : 'waiting';
+
+  const state = match(hold)
+    .with(null, () => null)
+    .with('paused-by-nixie', () => 'paused by nixie')
+    .with('paused', () => (working ? 'pause requested' : 'paused'))
+    .with('stopped', () => 'stopped')
+    .with('none', () => (working === undefined ? null : formatTaskState(active)))
+    .exhaustive();
 
   return (
     <ul className={pageStyles.list}>
@@ -115,10 +124,7 @@ function ConversationRow(): ReactNode {
         <Link className={pageStyles.link} to="/">
           The conversation
         </Link>
-        {paused === null && working !== undefined ? (
-          <span className={pageStyles.muted}>{state}</span>
-        ) : null}
-        {paused === null ? null : <span className={pageStyles.muted}>paused by nixie</span>}
+        {state === null ? null : <span className={pageStyles.muted}>{state}</span>}
       </li>
     </ul>
   );

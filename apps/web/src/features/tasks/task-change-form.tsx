@@ -65,7 +65,7 @@ const TICKS = [
 ] as const;
 
 const REPORTS = [
-  { mode: 'wake', label: 'Start a turn of the conversation' },
+  { mode: 'wake', label: 'Start a turn of whoever started the task' },
   { mode: 'next-turn', label: 'Wait for the next turn' },
   { mode: 'none', label: 'Stay with the task' },
 ] as const;
@@ -130,7 +130,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
           {REPORTS.map((one) => (
             <option key={one.mode} value={one.mode}>
               {one.mode === 'wake' && task.startedBy !== null
-                ? `Start a turn of ${task.startedBy.name}`
+                ? `Start a turn of ${task.startedBy.name} while it is open`
                 : one.label}
             </option>
           ))}

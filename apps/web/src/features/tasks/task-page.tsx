@@ -1,9 +1,11 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -15,6 +17,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TASK_SUBJECT_TYPE } from './constants.ts';
 import { isStoppable } from './format-task-state.ts';
 import { LoadFailure } from './load-failure.tsx';
+import { OtherTaskLink } from './other-task-link.tsx';
 import { PassedList } from './passed-list.tsx';
 import { PastStart } from './past-start.tsx';
 import { pickPastThread } from './pick-past-thread.ts';
@@ -214,23 +217,65 @@ function TaskView(props: TaskViewProps): ReactNode {
 function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
+  const taskID = props.taskID;
+  const notices = useQuery(buildOperationQuery(nixie, 'tasks.notices', { limit: 100 }));
 
-  const activity = useQuery(
-    buildOperationQuery(nixie, 'kernel.activity', {
-      about: { type: TASK_SUBJECT_TYPE, id: props.taskID },
-      newestFirst: true,
-    }),
+  const undone = notices.data?.notices.some(
+    (notice) => notice.taskID === taskID && notice.kind === 'scheduled' && notice.undo === 'undone',
   );
 
-  // A task can stop another task. Only the target appears in the stop's reads.
-  const stop = activity.data?.records.find(
-    (action) =>
-      action.operation === 'tasks.stop' &&
-      action.result === 'done' &&
-      action.reads.some((read) => read.type === TASK_SUBJECT_TYPE && read.id === props.taskID),
+  const activity = useQuery({
+    queryKey: [...buildOperationKey('kernel.activity'), 'tasks.stop', taskID],
+    enabled: !undone,
+    queryFn: async (context) => {
+      let beforeSeq: number | null = null;
+
+      do {
+        context.signal.throwIfAborted();
+
+        const page: OutputOf<'kernel.activity'> = await runRead(nixie, 'kernel.activity', {
+          about: { type: TASK_SUBJECT_TYPE, id: taskID },
+          newestFirst: true,
+          ...(beforeSeq === null ? {} : { beforeSeq }),
+        });
+
+        const stop = page.records.find(
+          (action) =>
+            action.operation === 'tasks.stop' &&
+            action.result === 'done' &&
+            action.reads.some((read) => read.type === TASK_SUBJECT_TYPE && read.id === taskID),
+        );
+
+        if (stop !== undefined) {
+          return stop;
+        }
+
+        beforeSeq = page.nextBeforeSeq;
+      } while (beforeSeq !== null);
+
+      return null;
+    },
+  });
+
+  if (undone) {
+    return <p className={pageStyles.muted}>You undid the schedule.</p>;
+  }
+
+  const stop = activity.data;
+
+  const sender = stop?.cause.find(
+    (subject) => subject.type === TASK_SUBJECT_TYPE && subject.id !== taskID,
   );
 
-  if (stop === undefined || !actors.isLoaded) {
+  if (sender !== undefined) {
+    return (
+      <p className={pageStyles.muted}>
+        Stopped by <OtherTaskLink taskID={sender.id} place={null} />
+      </p>
+    );
+  }
+
+  if (stop === undefined || stop === null || !actors.isLoaded) {
     return null;
   }
 

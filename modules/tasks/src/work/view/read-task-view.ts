@@ -67,7 +67,7 @@ export async function readTaskView(
   const definition =
     run !== null && task.is_ongoing === 0 ? parseDefinition(run.definition) : task.definition;
 
-  const model = isWorking && !isAsking ? definition.model : null;
+  const model = task.state === 'open' && !isAsking ? definition.model : null;
   const models = model === null ? [] : await parts.options.listModels(tx.wired);
   const missingModel = models.some((one) => one.name === model) ? null : model;
 

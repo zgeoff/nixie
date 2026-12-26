@@ -1,5 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import { CONVERSATION_THREAD_ID } from './constants.ts';
 
 type Hold = OutputOf<'kernel.status'>['holds'][number];
 

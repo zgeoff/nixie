@@ -63,6 +63,7 @@ export async function writeStarterTold(
         wake: told.wake,
         from: { thread: told.run.thread_id },
         value: {
+          isForConversation: true,
           name: news.name,
           state: news.state,
           reason: news.reason,

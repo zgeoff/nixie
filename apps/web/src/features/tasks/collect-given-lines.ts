@@ -3,7 +3,10 @@ import type { WholeTask } from './types.ts';
 
 // What a task was given beside its brief, one line for each thing.
 export function collectGivenLines(task: WholeTask): readonly string[] {
-  const recipient = task.startedBy?.name ?? 'the conversation';
+  const recipient =
+    task.startedBy === null
+      ? 'whoever started it. If that task has ended, the report stays here.'
+      : `${task.startedBy.name} while it is open. Otherwise the report stays here.`;
 
   const reports = match(task.reports)
     .with('wake', () => `Its report starts a turn of ${recipient}`)

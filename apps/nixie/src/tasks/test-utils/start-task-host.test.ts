@@ -2526,6 +2526,8 @@ test.each([
 
   const messages = await ctx.act('conversation.read', {});
 
+  expect(ctx.readConversationInput()).toContain(`The task "Sow" ${end}.`);
+
   expect(messages).toStrictEqual([
     expect.objectContaining({
       text: expect.stringContaining(end),

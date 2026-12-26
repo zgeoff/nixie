@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
@@ -428,9 +429,12 @@ test('it starts again once the conversation sets a broken wait again, with the s
   });
 });
 
-test.each(['before', 'after'])(
+test.each([
+  ['before', ['message', 'interrupt']],
+  ['after', ['interrupt', 'message']],
+] as const)(
   'it resumes with a message sent %s the interrupt without asking for another',
-  async (order) => {
+  async (_, steps) => {
     const ctx = await setupTest();
 
     const never = Promise.withResolvers<void>().promise;
@@ -449,18 +453,18 @@ test.each(['before', 'after'])(
 
     await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
 
-    if (order === 'before') {
-      await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
-    }
+    const actions = {
+      message: () => ctx.act('tasks.post', { to: taskID, text: 'Go on.' }),
+      interrupt: () => ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` }),
+    };
 
-    await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
-
-    if (order === 'after') {
-      await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
+    for (const step of steps) {
+      await actions[step]();
     }
 
     const task = await readTask(ctx, taskID);
 
+    expect(collectTaskInputs(ctx, 'Sow').at(-1)).toContain('Go on.');
     expect([task.state, task.problem]).toStrictEqual(['running', null]);
   },
 );
@@ -1304,6 +1308,10 @@ test('it gives a one-off that waits for a model that is gone the new one at once
   });
 
   ctx.taskModels.shift();
+
+  const resting = await readTask(ctx, taskID);
+
+  expect(resting.problem).toContain('Quick');
 
   ctx.script(
     { text: 'Sown.', when: ctx.isFor('Sow') },

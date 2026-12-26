@@ -1,9 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  buildOperationKey,
-  buildOperationQuery,
-} from '../../../system/act/build-operation-query.ts';
-import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
+import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { pickStandingHold } from './pick-standing-hold.ts';
 import { readHoldState } from './read-hold-state.ts';
 import type { HoldState } from './types.ts';

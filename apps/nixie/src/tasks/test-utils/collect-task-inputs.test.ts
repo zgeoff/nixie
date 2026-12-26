@@ -1559,7 +1559,7 @@ test('it keeps the news of a task for the next start of the one that started it'
   }).toStrictEqual({
     between: 2,
     after: 3,
-    heard: expect.stringContaining('Sown in two rows.'),
+    heard: expect.stringMatching(/"Sow" \(tsk_\w+\)[^\n]*\n\nSown in two rows\./u),
     garden: expect.objectContaining({ report: 'All sown.' }),
   });
 });

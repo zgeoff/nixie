@@ -16,6 +16,13 @@ function setupTest(tasks: readonly Task[]) {
     'tasks.set-wake-limit': null,
     'agent.interrupt': { kind: 'interrupted' },
     'kernel.resume': null,
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
   });
 
   return { stub, user: userEvent.setup() };
@@ -41,6 +48,35 @@ test.each([
   });
 
   expect(within(row).getByRole('link')).toHaveAttribute('href', '/');
+});
+
+test('it shows the conversation paused when its own thread is held', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValue('kernel.status', {
+    holds: [
+      {
+        subject: { type: 'threads.thread', id: 'conversation' },
+        reason: 'kernel.paused',
+        sinceMs: 1000,
+      },
+    ],
+    failing: [],
+    leftOut: [],
+    refusedPlaces: [],
+  });
+
+  const rendered = renderWithRouter(<TasksPage onState={() => {}} state={undefined} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(row).toHaveTextContent('paused');
+  });
 });
 
 test('it says how a task stands, what starts it next and whom it waits for', async () => {

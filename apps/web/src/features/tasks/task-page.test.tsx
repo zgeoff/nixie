@@ -6,6 +6,7 @@ import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
 import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -344,6 +345,59 @@ test('it posts what you write to the task, and says when the task reads it later
       input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss first.' }),
     }),
   );
+});
+
+test('it finds the task that stopped this one beyond the first activity page', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  const stop = buildMockActionRecord({
+    operation: 'tasks.stop',
+    cause: [{ type: 'tasks.task', id: 'task-9' }],
+    reads: [{ type: 'tasks.task', id: 'task-1' }],
+  });
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    const first = isRecord(input) && input['beforeSeq'] === undefined;
+
+    return {
+      records: first ? [buildMockActionRecord()] : [stop],
+      nextAfterSeq: 0,
+      nextBeforeSeq: first ? 12 : null,
+      hasMore: first,
+      isStoppedEarly: false,
+    };
+  });
+
+  const rendered = ctx.render();
+
+  const line = await rendered.findByText('Stopped by');
+
+  expect(within(line).getByRole('link')).toHaveTextContent('Moss watch');
+});
+
+test('it says when undoing the schedule stopped the task', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValue('tasks.notices', {
+    notices: [
+      {
+        changeID: 'schedule',
+        taskID: 'task-1',
+        name: 'Water the ferns',
+        isUnreadable: false,
+        isOngoing: true,
+        atMs: 1_799_000_000_000,
+        kind: 'scheduled',
+        startsWhen: null,
+        nextAtMs: null,
+        undo: 'undone',
+      },
+    ],
+  });
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText('You undid the schedule.')).resolves.toBeInTheDocument();
 });
 
 test('it names the assistant that stopped the task', async () => {

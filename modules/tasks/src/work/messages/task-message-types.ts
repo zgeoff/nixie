@@ -139,12 +139,14 @@ const startedEnded = threads.messages.type({
   value: z.object({
     name: z.string().nullable(),
     state: endedAs,
+    isForConversation: z.literal(true).exactOptional(),
     reason: z.string().nullable(),
 
     // The same news as the page of the task that started it shows.
     text: z.string(),
   }),
-  formatWords: renderStartedEnded,
+  formatWords: (shown) =>
+    shown.isForConversation === true ? shown.text : renderStartedEnded(shown),
 });
 
 const said = threads.messages.type({
@@ -157,8 +159,9 @@ const said = threads.messages.type({
 const told = threads.messages.type({
   hasWords: true,
   pickShownAs,
-  value: named,
-  formatWords: (shown) => `Message from the task "${shown.name}":\n\n${shown.text}`,
+  value: reported,
+  formatWords: (shown) =>
+    `Message from the task "${shown.name}"${formatTaskID(shown.taskID)}:\n\n${shown.text}`,
 });
 
 const ended = threads.messages.type({

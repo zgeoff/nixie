@@ -44,7 +44,7 @@ A message from another task, in a \`<system-message type="task-messages">\` elem
 const ONE_RUN = {
   'task.asks': 'your brief',
   'task.endSentences':
-    'If you need an approval, an answer you asked for or a trigger you set, end your turn and wait. Once nothing is pending, the task ends. If you never replied, it ends with no report.',
+    'If you need an approval, an answer you asked for or a trigger you set, end your turn and wait. When nothing is pending, your work ends. A schedule or trigger can start the task again. If you never replied, it ends with no report.',
 };
 
 // A task that rests between runs reads each new message in its next run.

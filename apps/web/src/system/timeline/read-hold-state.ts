@@ -1,7 +1,7 @@
-import { runRead } from '../../../system/act/run-read.ts';
-import type { ActionRecord } from '../../../system/activity/types.ts';
-import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient } from '../../../system/types.ts';
+import { runRead } from '../act/run-read.ts';
+import type { ActionRecord } from '../activity/types.ts';
+import type { NixieClient } from '../types.ts';
+import { CONVERSATION_THREAD_ID } from './constants.ts';
 import type { StandingHold } from './pick-standing-hold.ts';
 import type { HoldState } from './types.ts';
 
@@ -15,7 +15,7 @@ export async function readHoldState(nixie: NixieClient, hold: StandingHold): Pro
   if (hold.on === 'conversation') {
     const presses = await readPresses(nixie, STOP_WORDS, hold.sinceMs);
 
-    return presses.some((press) => press.operation === 'conversation.stop') ? 'stopped' : 'paused';
+    return presses.some((press) => press.summary?.sentence === STOP_WORDS) ? 'stopped' : 'paused';
   }
 
   const presses = await readPresses(nixie, RESUME_WORDS, hold.sinceMs);
