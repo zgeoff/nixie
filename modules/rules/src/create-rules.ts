@@ -478,7 +478,7 @@ export function createRules(options: RulesOptions) {
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
     const listed = readListed(tx.wired, input.operation);
-    const names = uses.length === 0 ? new Map<string, string>() : await readUseNames(tx.wired);
+    const names: UseNames = uses.length === 0 ? new Map() : await readUseNames(tx.wired);
 
     const ruling = pickConsent(consent, {
       names,

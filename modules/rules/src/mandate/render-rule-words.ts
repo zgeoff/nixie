@@ -24,8 +24,8 @@ const VALUES: Readonly<Record<RuleWording, RenderValue>> = {
 };
 
 // A rule as one sentence, such as "**Allow** `notebook.write` when it can be undone.", built on the
-// host so every client shows the same words. A time reads on the zone's wall clock, and a thing the
-// rule names by ID reads by its name where names has one.
+// host so every client shows the same words. A time reads on the zone's wall clock. Where names has
+// the type of a thing, its ID reads as its name, or as unknown, so an ID never passes for a name.
 export function renderRuleWords(
   rule: WordedRule,
   zone: string,
@@ -34,7 +34,19 @@ export function renderRuleWords(
 ): string {
   const isAllow = rule.ruling === 'allow';
   const renderValue = VALUES[wording];
-  const renderUsed: RenderValue = (id) => renderValue(names.get(id) ?? id);
+
+  const renderUsed = (type: string, id: string): string => {
+    const ofType = names.get(type);
+
+    if (ofType === undefined) {
+      return renderValue(id);
+    }
+
+    const name = ofType.get(id);
+
+    return name === undefined ? `the unknown ID ${renderValue(id)}` : renderValue(name);
+  };
+
   const mark = wording === 'marked' ? '**' : '';
 
   const lead = match(rule.ruling)
@@ -82,8 +94,8 @@ function joinList(items: readonly string[], word: string): string {
 interface Renderers {
   readonly renderValue: RenderValue;
 
-  // for the ID of a thing that the action uses
-  readonly renderUsed: RenderValue;
+  // for a thing that the action uses
+  readonly renderUsed: (type: string, id: string) => string;
 }
 
 function collectPhrases(
@@ -182,7 +194,7 @@ function renderUses(
     const listed = uses.map((used) =>
       used.in === undefined
         ? `any ${renderValue(used.type)}`
-        : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderUsed(id)))}`,
+        : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderUsed(used.type, id)))}`,
     );
 
     return `it uses ${joinOr(listed)}`;
@@ -194,7 +206,7 @@ function renderUses(
 
     return entries.some((entry) => entry.in === undefined)
       ? `it uses any ${renderValue(type)}`
-      : `every ${renderValue(type)} it uses is ${joinOr(ids.map((id) => renderUsed(id)))}`;
+      : `every ${renderValue(type)} it uses is ${joinOr(ids.map((id) => renderUsed(type, id)))}`;
   });
 
   return joinAnd(held);

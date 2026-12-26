@@ -6,7 +6,7 @@ test.each<[string, WordedRule, string]>([
   [
     'an allow',
     { ruling: 'allow', uses: [{ type: 'garden.bed', in: ['bed_1', 'bed_2'] }] },
-    '**Allow** any action when every `garden.bed` it uses is `herbs` or `bed_2`.',
+    '**Allow** any action when every `garden.bed` it uses is `herbs` or the unknown ID `bed_2`.',
   ],
   [
     'a deny with an exception',
@@ -17,8 +17,18 @@ test.each<[string, WordedRule, string]>([
     },
     '**Deny** any action when it uses `garden.bed` `herbs`, except when every `garden.bed` it uses is `herbs`.',
   ],
-])('#renderRuleWords names a used thing that has a name in %s', (_case, rule, expected) => {
-  const names = new Map([['bed_1', 'herbs']]);
+  [
+    'a deny that holds the name in place of the ID',
+    { ruling: 'deny', uses: [{ type: 'garden.bed', in: ['herbs'] }] },
+    '**Deny** any action when it uses `garden.bed` the unknown ID `herbs`.',
+  ],
+  [
+    'a deny on a thing whose type has no names',
+    { ruling: 'deny', uses: [{ type: 'garden.shed', in: ['bed_1'] }] },
+    '**Deny** any action when it uses `garden.shed` `bed_1`.',
+  ],
+])('#renderRuleWords words the things of %s by name', (_case, rule, expected) => {
+  const names = new Map([['garden.bed', new Map([['bed_1', 'herbs']])]]);
 
   expect(renderRuleWords(rule, 'UTC', 'marked', names)).toBe(expected);
 });
