@@ -16,6 +16,7 @@ slow-tests:
   test-e2e: always
   test-browser: always
   images: always
+  pack: always
   # what the preview image copies in, as preview/Dockerfile.dockerignore lists it. The check's own
   # code is in apps/. A lockfile, toolchain or workflow change runs every slow test already.
   preview:

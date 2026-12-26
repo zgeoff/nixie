@@ -37,7 +37,11 @@ test('it leaves the tarballs alone in the folder, and names each with its checks
     contract,
   ]);
 
-  const packed: unknown = JSON.parse(readFileSync(outputPath, 'utf8').replace('packed=', ''));
+  const [release, packages = ''] = readFileSync(outputPath, 'utf8').split('\n');
+
+  expect(release).toBe(`version=${version}`);
+
+  const packed: unknown = JSON.parse(packages.replace('packed=', ''));
 
   expect(packed).toStrictEqual([
     {
