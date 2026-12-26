@@ -14,7 +14,7 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
-import { formatForgetCounts } from './format-forget-counts.ts';
+import { formatForgetStop } from './format-forget-stop.ts';
 import { MemoryTargetFields } from './memory-target-fields.tsx';
 import type { MemoryTarget } from './memory-target-fields.tsx';
 import { runEach } from './run-each.ts';
@@ -259,6 +259,9 @@ function describeLeft(ended: EndedChange): string {
   const left = ended.failed.length;
 
   return ended.change === 'forget'
-    ? `The forget did not finish. ${formatForgetCounts({ forgotten: ended.picked - left, left })}`
+    ? formatForgetStop(
+        { forgotten: ended.picked - left, left },
+        ended.failed.map((one) => one.error),
+      )
     : `${formatCount(left)} did not change. The rest did.`;
 }

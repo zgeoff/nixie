@@ -179,6 +179,9 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
 
   void abortOnStop(command.stopRequested, stop);
 
+  // a stop that came before the reset aborts within this turn of the loop, ahead of the first fact
+  await Promise.resolve();
+
   do {
     if (stop.signal.aborted) {
       return describeStoppedReset(refuseCommand('stopped', 'you stopped it'), {

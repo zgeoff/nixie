@@ -419,6 +419,27 @@ test('it stops a reset after the fact it is on when you ask it to stop, and keep
   });
 });
 
+test('it forgets nothing when you stopped the reset before its first fact', async () => {
+  const ctx = setupTest();
+  const inputs: unknown[] = [];
+
+  const ran = await ctx.runLine(
+    'reset',
+    ['--only', 'memories', '--yes'],
+    (action) => {
+      inputs.push(action.input);
+
+      return Promise.resolve({ kind: 'cut-off', detail: 'no answer in 30 s' });
+    },
+    Promise.resolve(),
+  );
+
+  expect({ ran, inputs }).toStrictEqual({
+    ran: { code: 1, lines: ['refused stopped: you stopped it'] },
+    inputs: [],
+  });
+});
+
 test('it says that one card covers one fact when a rule asks before a reset', async () => {
   const ctx = await setupTest().startNixie();
 

@@ -34,6 +34,25 @@ test('it asks again until nothing is left, each time from when the first answer 
   });
 });
 
+test('it forgets nothing when the signal aborted before the first item', async () => {
+  const inputs: unknown[] = [];
+
+  const forgotten = await runForgetAll(
+    (input) => {
+      inputs.push(input);
+
+      return Promise.resolve({
+        kind: 'forgotten',
+        itemIDs: ['item-1'],
+        left: { items: 0, startedAtMs: 5 },
+      });
+    },
+    { onProgress: () => {}, signal: AbortSignal.abort() },
+  );
+
+  expect({ forgotten, inputs }).toStrictEqual({ forgotten: 0, inputs: [] });
+});
+
 test('it leaves the rest once the signal aborts, and returns how many went', async () => {
   const inputs: unknown[] = [];
 

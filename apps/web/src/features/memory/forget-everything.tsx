@@ -14,7 +14,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
-import { formatForgetCounts } from './format-forget-counts.ts';
+import { formatForgetStop } from './format-forget-stop.ts';
 import { runForgetAll } from './run-forget-all.ts';
 import type { ForgetProgress } from './run-forget-all.ts';
 import { useLeaveSignal } from './use-leave-signal.ts';
@@ -142,7 +142,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
         <p role="alert">
           {progress === null
             ? describePressError('Nothing was forgotten.', forget.error)
-            : `The forget did not finish. ${formatForgetCounts(progress)} ${describeRequestError(forget.error)}`}
+            : `${formatForgetStop(progress, [forget.error])} ${describeRequestError(forget.error)}`}
         </p>
       ) : null}
     </div>

@@ -309,7 +309,7 @@ interface Recall {
 // => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
 
 // NEW: forgets the oldest fact. The caller asks again until left.items is 0, with the startedAtMs of
-// the first answer, so facts saved since then are kept. The first call leaves startedAtMs out
+// the first answer, so a fact with a later time is kept. The first call leaves startedAtMs out
 { all: true, startedAtMs? }
 // => { kind: 'forgotten', itemIDs, left: { items, startedAtMs }, mayLeaveQuotes? }
 

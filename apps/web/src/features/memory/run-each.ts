@@ -26,22 +26,23 @@ export async function runEach<Row>(
   options: RunEachOptions = {},
 ): Promise<readonly FailedRow<Row>[]> {
   const failed: FailedRow<Row>[] = [];
+  let isStopped = false;
 
   for (const [index, row] of rows.entries()) {
+    if (isStopped || options.signal?.aborted === true) {
+      const untried = rows.slice(index).map((left) => ({ row: left, error: null }));
+
+      return [...failed, ...untried];
+    }
+
     const ended = await toSettledResult(run(row));
 
     if (ended.status === 'fulfilled') {
       options.onDone?.(index + 1 - failed.length);
     } else {
       failed.push({ row, error: ended.reason });
-    }
 
-    const isStopped = ended.status === 'rejected' && options.isStop?.(ended.reason) === true;
-
-    if (isStopped || options.signal?.aborted === true) {
-      const untried = rows.slice(index + 1).map((left) => ({ row: left, error: null }));
-
-      return [...failed, ...untried];
+      isStopped = options.isStop?.(ended.reason) === true;
     }
   }
 
