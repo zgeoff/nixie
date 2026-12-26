@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.185.0](https://github.com/zgeoff/nixie/compare/v0.184.1...v0.185.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* transition nixie to v2
+
+### Features
+
+* transition nixie to v2 ([44bbddd](https://github.com/zgeoff/nixie/commit/44bbddd0b768f59761986c8490cf972aa5cf64b9))
+
 ## [0.184.1](https://github.com/zgeoff/nixie/compare/v0.184.0...v0.184.1) (2026-12-26)
 
 
