@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
@@ -6,15 +5,15 @@ import type { Network } from '@heynixie/network';
 import { secrets } from '@heynixie/secrets';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { makeStopHost } from '../../loop/test-utils/make-stop-host.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startTestNixie } from './start-test-nixie.ts';
+import { stopTestNixie } from './stop-test-nixie.ts';
 
 export interface SecretProbePlan {
   readonly store: InstalledStore;
@@ -63,7 +62,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-  onTestFinished(makeStopHost({ nixie: started.nixie }));
+  registerTestCleanup(() => stopTestNixie(started.nixie));
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;
