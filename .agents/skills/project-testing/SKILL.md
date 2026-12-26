@@ -109,8 +109,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Tests on real SQLite
 
-- Run storage code against the real SQLite store, never a stand-in, because a stand-in can't run the
-  SQL that Kysely builds.
+- Run storage code against the real SQLite store, because a stand-in can't run the SQL that Kysely
+  builds.
 - Test a feature with `startTestDistribution` from `@heynixie/test-distribution`, in a test file
   beside the code. Test the kernel or a core service with `startTestHost` from
   `@heynixie/kernel/test-utils`. Both run the migrations on the test's own store, with a manual
@@ -157,8 +157,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   which starts on such a copy.
 - To add an invented feature to the nixie you start, pass `add` to
   [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts). Return the
-  feature, and one row for each of its operations that names every caller the test needs, such as
-  `you` for the user's own client. The start refuses a feature whose operation has no row.
+  feature, and one row for each of its operations. In each row, list every caller the test needs,
+  such as `you` for the user's own client. The start refuses a feature whose operation has no row.
 - Call an added operation from the user's client with `actByName`, because `act` takes only the
   distribution's own operations.
 - Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.
