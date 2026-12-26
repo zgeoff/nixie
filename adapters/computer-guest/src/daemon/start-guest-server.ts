@@ -208,7 +208,13 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
 
     const isNewDisk = await options.takeIsNewDisk();
 
-    sendMessage(connection.socket, { kind: 'ready', guest: options.guestID, isNewDisk });
+    sendMessage(connection.socket, {
+      kind: 'ready',
+      guest: options.guestID,
+      isNewDisk,
+      checksDownloads: true,
+      readsReceipts: true,
+    });
 
     // nixie answers no question before it hears that the guest is ready
     if (sockets.has(connection.socket)) {
@@ -350,6 +356,15 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
     try {
       const reply = await turn.desk.answer(asked.ask, {
         signal: turn.signal,
+        checkDownload: async (origin) => {
+          const answer = await connection.questions.ask({
+            kind: 'check-download',
+            ask: asked.id,
+            origin,
+          });
+
+          return answer?.allowed === true;
+        },
         openFill: async (found) => {
           const answer = await connection.questions.ask({
             kind: 'open-fill',

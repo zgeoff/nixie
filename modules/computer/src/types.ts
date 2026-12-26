@@ -5,6 +5,14 @@ import type { ChallengeSolver } from './challenge/types.ts';
 
 export type PageChecks = SecretsService['unsealing']['pageChecks'];
 
+interface ShownSite {
+  readonly host: string;
+
+  // the thread that would read of it
+  readonly threadID: string;
+  readonly atMs: number;
+}
+
 export interface ComputerOptions {
   // The computer image's name in the sandbox runtime. Null for a nixie with no computer, whose
   // records stay.
@@ -23,6 +31,10 @@ export interface ComputerOptions {
 
   // Whether the user typed the text themselves, in the thread that asks.
   readonly wasTyped: WiredReadPort<[action: Pick<ActionOrigin, 'cause'>, text: string], boolean>;
+
+  // Whether a rule keeps the assistant, in that thread, from reading a site. It answers for a page that
+  // somebody else opened.
+  readonly isSiteDenied: WiredReadPort<[site: ShownSite], boolean>;
 
   // Null hands every challenge over to the user.
   readonly solver: ChallengeSolver | null;

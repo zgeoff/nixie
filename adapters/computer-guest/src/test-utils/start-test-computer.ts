@@ -64,10 +64,14 @@ export async function startTestComputer(): Promise<TestComputer> {
         bridge.kill();
       });
 
-      const client = createWireClient((bytes) => {
-        void bridge.stdin.write(bytes);
-        void bridge.stdin.flush();
-      });
+      const client = createWireClient(
+        (bytes) => {
+          void bridge.stdin.write(bytes);
+          void bridge.stdin.flush();
+        },
+        (question) =>
+          question.kind === 'check-download' ? { kind: 'check-download', allowed: true } : null,
+      );
 
       ignoreRejection(readOutput(bridge.stdout, client), 'the test reads what came before the end');
 

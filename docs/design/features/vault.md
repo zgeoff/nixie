@@ -289,6 +289,8 @@ send: {
 
 - A change of a password answers `changed` in both cases where the page moved. A page that then asks
   for a code from your mail or phone counts as `signed-in`.
+- The result gives the words of the page only while the tab stays on the site that was filled. When
+  a rule denies the site that the submit led to, it also leaves out the address.
 - When the page stayed, `message` says what to do next, and `fields` says what became of each field
   on the page.
 - A change types the old password when the page has a field for it, and the new one in every field

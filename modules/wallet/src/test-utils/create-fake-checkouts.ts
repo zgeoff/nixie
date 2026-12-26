@@ -1,4 +1,4 @@
-import type { StandInFill, createStandInBrowser } from '@heynixie/secrets/test-utils';
+import type { createStandInBrowser } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import type { Checkout, CheckoutField, CheckoutTotal, CheckoutView, Landing } from '../types.ts';
 
@@ -96,10 +96,10 @@ export function createFakeCheckouts(
     close: (viewID: string) => {
       views.delete(viewID);
     },
-    buildCheckout: (fill: StandInFill): Checkout<CheckoutView> => ({
+    buildCheckout: (fill: Checkout<CheckoutView>['fill']): Checkout<CheckoutView> => ({
       viewType: 'purse.view',
       readView: (_wired, viewID) => Promise.resolve(views.get(viewID) ?? null),
-      fill: (request) => fill(request),
+      fill,
       readLanding: (view, asked) => {
         const page = pages.get(view.tab);
 

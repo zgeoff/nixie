@@ -7,6 +7,8 @@ import { openView } from './open-view.ts';
 import type { BrowserView, Landing } from './types.ts';
 
 interface LandingAsk {
+  readonly receiptOrigin?: string;
+
   // the origins of a bank's check that may show over the page
   readonly paymentOrigins: readonly string[];
   readonly signal: AbortSignal;
@@ -42,6 +44,9 @@ export function createPagePorts(plan: DesktopPlan): PagePorts {
             kind: 'read-landing',
             ...opened.on,
             paymentOrigins: [...asked.paymentOrigins],
+            ...(desktop.guest.readsReceipts && asked.receiptOrigin === view.origin
+              ? { receiptOrigin: view.origin }
+              : {}),
             timeLimitMs: BANK_LIMIT_MS,
           },
           { signal: asked.signal },
@@ -58,6 +63,7 @@ export function createPagePorts(plan: DesktopPlan): PagePorts {
           hasPasswordField: reply.hasPasswordField,
           hasCardField: reply.hasCardField,
           bankCheck: reply.bankCheck,
+          ...(reply.origin === view.origin && reply.text !== undefined ? { text: reply.text } : {}),
         };
       }),
     readPageCopy: (view, signal) =>

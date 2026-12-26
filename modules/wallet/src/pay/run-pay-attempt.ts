@@ -55,7 +55,22 @@ export async function runPayAttempt<View extends CheckoutView>(
 
   await context.write((tx) => writePaymentStarted(tx, intent, allowedBy));
 
-  const report = await fillCheckout(plan, request, ready.view);
+  // Read the receipt before secrets scrubs the report and releases the card's values.
+  const state: { landing: Landing | null } = { landing: null };
+
+  const report = await fillCheckout(plan, request, ready.view, async (filled) => {
+    if (filled.kind === 'stopped') {
+      return filled;
+    }
+
+    const landing = await readLanding(plan, ready, context.signal);
+
+    state.landing = landing;
+
+    return landing?.text !== undefined && pickLandingIssue(landing, ready.view.origin) === null
+      ? { ...filled, page: { text: landing.text } }
+      : filled;
+  });
 
   if (report === null) {
     return {
@@ -81,7 +96,7 @@ export async function runPayAttempt<View extends CheckoutView>(
       : { kind: 'unsent', refusal: buildStopRefusal(report.at), page };
   }
 
-  const landing = await readLanding(plan, ready, context.signal);
+  const landing = state.landing;
 
   if (landing === null) {
     return {
@@ -93,9 +108,12 @@ export async function runPayAttempt<View extends CheckoutView>(
     };
   }
 
-  // The page was read before the bank's check ended, so once that passed it still shows the check.
-  const text = landing.bankCheck === 'passed' ? null : report.page.text;
   const issue = pickLandingIssue(landing, ready.view.origin);
+
+  const text =
+    landing.bankCheck === 'passed' && (issue !== null || landing.text === undefined)
+      ? null
+      : report.page.text;
 
   return issue === null
     ? { kind: 'paid', text }
@@ -134,9 +152,10 @@ async function fillCheckout<View extends CheckoutView>(
   plan: Pick<PayPlan<View>, 'checkout'>,
   request: FillRequest,
   view: View,
+  finish: (report: FillReport) => Promise<FillReport>,
 ): Promise<FillReport | null> {
   try {
-    return await plan.checkout.fill(request, view);
+    return await plan.checkout.fill(request, view, finish);
   } catch (error) {
     // Only these prove that nothing was typed, such as a card that needs a fresh tap.
     if (
@@ -148,6 +167,24 @@ async function fillCheckout<View extends CheckoutView>(
 
     return null;
   }
+}
+
+// The browser proves only that its look at the page did nothing. The fill before it may have paid, so
+// a look that fails is no refusal.
+async function readLanding<View extends CheckoutView>(
+  plan: Pick<PayPlan<View>, 'checkout'>,
+  ready: PayTarget<View>,
+  signal: AbortSignal,
+): Promise<Landing | null> {
+  const landing = await toSettledResult(
+    plan.checkout.readLanding(ready.view, {
+      paymentOrigins: ready.fields.frames,
+      receiptOrigin: ready.view.origin,
+      signal,
+    }),
+  );
+
+  return landing.status === 'fulfilled' ? landing.value : null;
 }
 
 // A page that gives no copy never fails the call.
@@ -165,18 +202,4 @@ async function readFailedPage<View extends CheckoutView>(
   );
 
   return staged.status === 'fulfilled' ? staged.value : null;
-}
-
-// The browser proves only that its look at the page did nothing. The fill before it may have paid, so
-// a look that fails is no refusal.
-async function readLanding<View extends CheckoutView>(
-  plan: Pick<PayPlan<View>, 'checkout'>,
-  ready: PayTarget<View>,
-  signal: AbortSignal,
-): Promise<Landing | null> {
-  const landing = await toSettledResult(
-    plan.checkout.readLanding(ready.view, { paymentOrigins: ready.fields.frames, signal }),
-  );
-
-  return landing.status === 'fulfilled' ? landing.value : null;
 }

@@ -94,6 +94,9 @@ const pageSchema = z.strictObject({
   total: totalSchema.nullable(),
   challenge: challengeSchema.nullable(),
 
+  // The origin of every frame that the page held while it was read, nested ones too, each once.
+  frames: z.array(z.string()),
+
   // why a site's bot protection answered in place of the page
   blocked: z.string().nullable(),
   picture: picture.nullable(),
@@ -176,9 +179,19 @@ export const guestReply = z.discriminatedUnion('kind', [
     isAtEnd: z.boolean().nullable(),
     front,
   }),
-  z.strictObject({ kind: z.literal('picture'), picture, front }),
+  z.strictObject({
+    kind: z.literal('picture'),
+    picture,
+    front,
+
+    // The origin of the page and of every frame that it held meanwhile, each once.
+    shown: names,
+  }),
   z.strictObject({
     kind: z.literal('downloaded'),
+
+    // the origin that the file came from in the end, or the text `null` for one that a page made
+    from: z.string(),
 
     // under the desktop's folder
     path: z.string(),
@@ -193,6 +206,10 @@ export const guestReply = z.discriminatedUnion('kind', [
     kind: z.literal('screen'),
     picture: picture.nullable(),
     front,
+
+    // The origin of every page and frame that a browser window showed meanwhile, and of each tab
+    // behind, whose title shows. Each once.
+    shown: names,
   }),
   z.strictObject({
     kind: z.literal('ran'),
@@ -218,6 +235,9 @@ export const guestReply = z.discriminatedUnion('kind', [
     // The words of the page in front, or the last lines that the terminal shows when it is in front.
     // Empty for another window.
     text: z.string(),
+
+    // The origins of the page and the frames that may have given those words, each once.
+    frames: names,
   }),
   z.strictObject({
     kind: z.literal('typed-secrets'),
@@ -227,6 +247,9 @@ export const guestReply = z.discriminatedUnion('kind', [
 
     // from the first key typed
     hasFilled: z.boolean(),
+
+    // The words of the page after, when it is still on the site that was filled, without those of a
+    // frame of another site.
     text: z.string().nullable(),
   }),
   z.strictObject({
@@ -237,6 +260,7 @@ export const guestReply = z.discriminatedUnion('kind', [
     hasPasswordField: z.boolean(),
     hasCardField: z.boolean(),
     bankCheck: z.enum(['none', 'passed', 'timeout']),
+    text: z.string().exactOptional(),
   }),
   z.strictObject({
     kind: z.literal('stopped'),
@@ -245,6 +269,12 @@ export const guestReply = z.discriminatedUnion('kind', [
     // Whether the page, the screen or a file may have changed all the same.
     mayHaveActed: z.boolean(),
     front: front.nullable(),
+
+    // What the browser called a page that never came. It never holds the address.
+    error: z
+      .string()
+      .regex(/^(?:net::ERR_[A-Z0-9_]+|Timeout \d+ms exceeded)$/u)
+      .optional(),
   }),
 ]);
 
