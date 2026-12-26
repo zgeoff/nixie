@@ -7,15 +7,22 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { renderConversation } from './test-utils/render-conversation.tsx';
 
-// A conversation of 250 messages, Row 1 to Row 250, which nixie answers in pages of 100.
 function setupTest() {
-  const rows = Array.from({ length: 250 }, (_, index) =>
-    buildMockMessage({
-      messageID: `msg-${index + 1}`,
-      atMs: 1_800_000_000_000 + index,
-      text: `Row ${index + 1}`,
-    }),
-  );
+  const messageCount = 250;
+
+  const pickPage = (input: unknown) => {
+    const before = isRecord(input) ? input['beforeMessageID'] : undefined;
+    const end = typeof before === 'string' ? Number(before.slice(4)) - 1 : messageCount;
+    const start = Math.max(end - 100, 0);
+
+    return Array.from({ length: end - start }, (_, index) =>
+      buildMockMessage({
+        messageID: `msg-${start + index + 1}`,
+        atMs: 1_800_000_000_000 + start + index,
+        text: `Row ${start + index + 1}`,
+      }),
+    );
+  };
 
   const stub = buildStubNixie({
     'conversation.read': [],
@@ -30,14 +37,6 @@ function setupTest() {
       .filter((call) => call.operation === 'conversation.read')
       .map((call) => (isRecord(call.input) ? call.input['beforeMessageID'] : undefined))
       .filter((messageID) => messageID !== undefined);
-
-  const pickPage = (input: unknown) => {
-    const before = isRecord(input) ? input['beforeMessageID'] : undefined;
-    const found = rows.findIndex((row) => row.messageID === before);
-    const end = found === -1 ? rows.length : found;
-
-    return rows.slice(Math.max(end - 100, 0), end);
-  };
 
   return {
     stub,

@@ -558,7 +558,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await page.holdReplies('beforeMessageID');
   await page.signIn();
-  await page.waitForText('Loading earlier messages…');
+  await page.waitForSelector('ol[aria-label="Conversation"] li[id^=message-]:nth-of-type(3)');
 
   const before: unknown = await page.view.evaluate(`(() => {
     const list = document.querySelector('ol[aria-label="Conversation"]');
@@ -569,6 +569,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
     return Math.round(readTop());
   })()`);
 
+  await page.waitForText('Loading earlier messages…');
   await page.waitForPaint();
   await page.releaseReplies();
   await page.waitForText('The first bed');

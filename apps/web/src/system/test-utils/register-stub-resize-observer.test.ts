@@ -6,11 +6,23 @@ test('it tells an observer that a target it watches changed size', () => {
   const onResize = mock<ResizeObserverCallback>();
   const watched = document.createElement('div');
 
-  new ResizeObserver(onResize).observe(watched);
+  const first = new ResizeObserver(onResize);
+  const second = new ResizeObserver(onResize);
 
+  first.observe(watched);
+  second.observe(watched);
   resizes.resize(watched);
 
-  expect(onResize).toHaveBeenCalledTimes(1);
+  expect(onResize.mock.calls).toStrictEqual([
+    [[], first],
+    [[], second],
+  ]);
+
+  first.unobserve(watched);
+  resizes.resize(watched);
+
+  expect(onResize).toHaveBeenCalledTimes(3);
+  expect(onResize).toHaveBeenLastCalledWith([], second);
 });
 
 test('it tells an observer nothing of a target it does not watch', () => {

@@ -41,6 +41,20 @@ function setupTest() {
   return {
     stub,
     sheets,
+    addPasskey: () => {
+      stub.updateValue('devices.list-passkeys', [
+        {
+          passkeyID: 'passkey-1',
+          label: 'Shed laptop',
+          isSynced: false,
+          allowedBy: 'host-code',
+          addedAtMs: 1_800_000_000_000,
+          lastUsedAtMs: null,
+          endedAtMs: null,
+          neededFor: [],
+        },
+      ]);
+    },
     vault,
     show: () => render(<VaultPage />, { nixie, modules: [vaultModule] }),
     showEntries: async (...entries: readonly VaultEntry[]) => {
@@ -272,10 +286,17 @@ test('it moves an entry and replaces its password in one change, and hides the o
 
   const field = shown.rows.getByLabelText('New password');
 
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    entries: [ctx.buildEntry({ groupID: 'group-2' })],
+  });
+
   await userEvent.type(field, 'heron-and-reed');
   await userEvent.click(shown.rows.getByRole('button', { name: 'Save changes' }));
   await shown.rows.findByRole('button', { name: 'Reveal password' });
+  await shown.rows.findByText(/Group market/u);
 
+  expect(shown.rows.queryByLabelText('Password')).toBeNull();
   expect(field).toHaveValue('');
 
   expect(ctx.listCalls('vault.edit')).toStrictEqual([
@@ -333,17 +354,32 @@ test('it unlocks a locked entry', async () => {
 
   const shown = await ctx.showEntries(ctx.buildEntry({ isLocked: true }));
 
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Unlock' }));
+  ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, entries: [ctx.buildEntry()] });
 
-  await waitFor(() => {
-    expect(ctx.listCalls('vault.unlock')).toStrictEqual([{ entryID: 'entry-1' }]);
-  });
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Unlock' }));
+  await shown.rows.findByRole('button', { name: 'Lock' });
+
+  expect(shown.rows.queryByText(/Locked/u)).toBeNull();
+  expect(ctx.listCalls('vault.unlock')).toStrictEqual([{ entryID: 'entry-1' }]);
 });
 
 test('it locks an entry with no tap once your locks are set up, and hides the password it showed', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('secrets.reveal', { value: 'fern-and-moss' });
+  ctx.addPasskey();
+
+  const lock = {
+    salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+    publicKey: 'cHVibGlj',
+    publicKeyDigest: 'digest-1',
+    copies: [{ passkeyID: 'passkey-1', copy: 'Y29weQ' }],
+    recoveryCopy: 'cmVjb3Zlcnk',
+    recoveryVersion: 1,
+    locked: 0,
+  };
+
+  ctx.stub.updateValue('vault.read-lock', { lock });
   ctx.stub.updateValue('vault.lock', {});
 
   const shown = await ctx.showEntries(ctx.buildEntry());
@@ -356,8 +392,11 @@ test('it locks an entry with no tap once your locks are set up, and hides the pa
     entries: [ctx.buildEntry({ isLocked: true })],
   });
 
+  ctx.stub.updateValue('vault.read-lock', { lock: { ...lock, locked: 1 } });
+
   await userEvent.click(shown.rows.getByRole('button', { name: 'Lock' }));
   await shown.rows.findByRole('button', { name: 'Unlock' });
+  await shown.rendered.findByText(/1 secret is locked\./u);
 
   expect({
     locks: ctx.listCalls('vault.lock'),
@@ -388,19 +427,7 @@ test('it asks for a passkey first when you lock an entry and have none', async (
 test('it sets up your locks at the first lock, shows the recovery code, and then locks the entry', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('devices.list-passkeys', [
-    {
-      passkeyID: 'passkey-1',
-      label: 'Shed laptop',
-      isSynced: false,
-      allowedBy: 'host-code',
-      addedAtMs: 1_800_000_000_000,
-      lastUsedAtMs: null,
-      endedAtMs: null,
-      neededFor: [],
-    },
-  ]);
-
+  ctx.addPasskey();
   ctx.stub.updateValue('vault.set-up-lock', { publicKeyDigest: 'digest-1', recoveryVersion: 1 });
 
   ctx.stub.updateResult('vault.lock', {
@@ -449,6 +476,11 @@ test('it sets up your locks at the first lock, shows the recovery code, and then
   // nixie now has locks, and holds the copy that the page made for the code
   ctx.stub.updateValue('vault.lock', {});
 
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    entries: [ctx.buildEntry({ isLocked: true })],
+  });
+
   ctx.stub.updateValue('vault.read-lock', {
     lock: {
       salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
@@ -464,6 +496,8 @@ test('it sets up your locks at the first lock, shows the recovery code, and then
   gate.resolve();
 
   const code = await shown.rows.findByLabelText('Recovery code');
+
+  await shown.rows.findByRole('button', { name: 'Unlock' });
 
   expect(code.textContent).toMatch(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u);
 
@@ -492,28 +526,6 @@ test('it forgets an entry only once you confirm', async () => {
     expect(confirm).toBeEnabled();
   });
 
-  await userEvent.click(confirm);
-
-  await waitFor(() => {
-    expect(ctx.listCalls('vault.forget')).toStrictEqual([{ entryID: 'entry-1' }]);
-  });
-});
-
-test('it takes the words of an entry off the page once you forget it', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('vault.forget', {});
-
-  const shown = await ctx.showEntries(ctx.buildEntry());
-
-  await userEvent.click(shown.rows.getByRole('button', { name: 'Forget' }));
-
-  const confirm = await shown.rows.findByRole('button', { name: 'Forget for good' });
-
-  await waitFor(() => {
-    expect(confirm).toBeEnabled();
-  });
-
   ctx.stub.updateValue('vault.read-entries', {
     ...ctx.vault,
     entries: [
@@ -524,6 +536,8 @@ test('it takes the words of an entry off the page once you forget it', async () 
   await userEvent.click(confirm);
 
   const row = await shown.rows.findByRole('listitem', { name: 'Forgotten entry entry-1' });
+
+  expect(ctx.listCalls('vault.forget')).toStrictEqual([{ entryID: 'entry-1' }]);
 
   expect({
     row: row.textContent,
@@ -563,7 +577,12 @@ test('it adds an account with the origin of its site, and empties the form', asy
     },
   ]);
 
+  expect(fields.getByLabelText('Label')).toHaveValue('');
+  expect(fields.getByLabelText(/^Site/u)).toHaveValue('');
+  expect(fields.getByLabelText('Username')).toHaveValue('');
   expect(fields.getByLabelText('Password')).toHaveValue('');
+  expect(fields.getByLabelText('Group')).toHaveValue('');
+  expect(fields.getByLabelText('The assistant made this account')).not.toBeChecked();
 });
 
 test('it warns about a password that is too short to keep out of what nixie writes down', async () => {
@@ -612,6 +631,8 @@ test('it keeps what you typed when nixie refuses the entry, and says why', async
     'The entry was not added. nixie refused it: write each site as https:// and its host.',
   );
 
+  expect(fields.getByLabelText('Label')).toHaveValue('Tide shop');
+  expect(fields.getByLabelText(/^Site/u)).toHaveValue('tide');
   expect(fields.getByLabelText('Password')).toHaveValue('fern-and-moss');
 });
 
@@ -677,36 +698,48 @@ test('it adds a group, makes one the default and removes one', async () => {
 
   ctx.stub.updateValue('vault.add-group', { groupID: 'group-3' });
   ctx.stub.updateValue('vault.set-default-group', {});
-
-  ctx.stub.updateResult('vault.remove-group', {
-    kind: 'refused',
-    actionID: 'action-1',
-    refusal: { kind: 'group-holds-entries', message: 'An entry still sits in that group.' },
-    sentence: 'An entry still sits in that group.',
-  });
+  ctx.stub.updateValue('vault.remove-group', {});
 
   const rendered = ctx.show();
 
   const name = await rendered.findByLabelText('Name of the new group');
 
+  const groups = within(rendered.getByRole('list', { name: 'Groups' }));
+  const attic = { groupID: 'group-3', name: 'attic', isDefault: false };
+
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    groups: [...ctx.vault.groups, attic],
+  });
+
   await userEvent.type(name, 'attic');
   await userEvent.click(rendered.getByRole('button', { name: 'Add group' }));
 
+  const added = await groups.findByRole('listitem', { name: 'attic' });
+
+  expect(name).toHaveValue('');
+
+  const updated = ctx.vault.groups.map((group) => ({
+    ...group,
+    isDefault: group.name === 'market',
+  }));
+
+  ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, groups: [...updated, attic] });
+
+  const market = within(groups.getByRole('listitem', { name: 'market' }));
+
+  await userEvent.click(market.getByRole('button', { name: 'Make default' }));
+  await market.findByText('Default · 0 entries');
+
+  expect(market.queryByRole('button', { name: 'Remove' })).toBeNull();
+
+  ctx.stub.updateValue('vault.read-entries', { ...ctx.vault, groups: updated });
+
+  await userEvent.click(within(added).getByRole('button', { name: 'Remove' }));
+
   await waitFor(() => {
-    expect(name).toHaveValue('');
+    expect(groups.queryByRole('listitem', { name: 'attic' })).toBeNull();
   });
-
-  await userEvent.click(rendered.getByRole('button', { name: 'Make default' }));
-
-  await waitFor(() => {
-    expect(rendered.getByRole('button', { name: 'Remove' })).toBeEnabled();
-  });
-
-  await userEvent.click(rendered.getByRole('button', { name: 'Remove' }));
-
-  const alert = await rendered.findByRole('alert');
-
-  expect(alert).toHaveTextContent('Nothing changed. An entry still sits in that group.');
 
   expect({
     added: ctx.listCalls('vault.add-group'),
@@ -715,6 +748,26 @@ test('it adds a group, makes one the default and removes one', async () => {
   }).toStrictEqual({
     added: [{ name: 'attic' }],
     made: [{ groupID: 'group-2' }],
-    removed: [{ groupID: 'group-2' }],
+    removed: [{ groupID: 'group-3' }],
   });
+});
+
+test('it keeps a group and says why nixie refused to remove it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.remove-group', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'group-holds-entries', message: 'An entry still sits in that group.' },
+    sentence: 'An entry still sits in that group.',
+  });
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ groupID: 'group-2' }));
+
+  await userEvent.click(shown.rendered.getByRole('button', { name: 'Remove' }));
+
+  const alert = await shown.rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Nothing changed. An entry still sits in that group.');
+  expect(shown.rendered.getByRole('listitem', { name: 'market' })).toHaveTextContent('1 entry');
 });

@@ -7,22 +7,20 @@ import { ConversationScroller } from './conversation-scroller.tsx';
 interface Layout {
   readonly viewHeight: number;
   readonly listHeight: number;
-
-  // how far message msg-50 stands from the top of the list
   readonly messageTop: number;
+  readonly readingTop?: number;
 }
 
 function setupTest() {
   const resizes = registerStubResizeObserver();
   const onEarlierWanted = mock<(isWanted: boolean) => void>();
-
-  // the unit tests' DOM lays nothing out, so each test says how large the parts are
   let layout: Layout = { viewHeight: 0, listHeight: 0, messageTop: 0 };
 
   const build = (props: Partial<ConversationScrollerProps>) => (
     <ConversationScroller arrivals={1} onEarlierWanted={onEarlierWanted} sends={0} {...props}>
       <ol>
         <li id="message-msg-50" />
+        <li id="message-msg-51" />
       </ol>
     </ConversationScroller>
   );
@@ -35,8 +33,12 @@ function setupTest() {
     scrollHeight: { get: () => layout.listHeight },
   });
 
-  rendered.getByRole('listitem').getBoundingClientRect = () =>
-    new DOMRect(0, layout.messageTop - view.scrollTop, 0, 0);
+  const [first = view, reading = view] = rendered.getAllByRole('listitem');
+
+  first.getBoundingClientRect = () => new DOMRect(0, layout.messageTop - view.scrollTop, 300, 80);
+
+  reading.getBoundingClientRect = () =>
+    new DOMRect(0, (layout.readingTop ?? layout.messageTop + 140) - view.scrollTop, 300, 80);
 
   return {
     view,
@@ -51,6 +53,11 @@ function setupTest() {
       layout = next;
 
       rendered.rerender(build({ startKey: 'msg-50', ...props }));
+    },
+    resizeList: (listHeight: number) => {
+      layout = { ...layout, listHeight };
+
+      resizes.resize(rendered.getByRole('list'));
     },
     resizeView: (next: Layout) => {
       layout = next;
@@ -87,6 +94,21 @@ test('it goes to the end when you send a message from further up', () => {
   expect(ctx.view.scrollTop).toBe(1200);
 });
 
+test('it follows a growing reply only while you read at the end', () => {
+  const ctx = setupTest();
+
+  ctx.scrollTo(600, { viewHeight: 400, listHeight: 1000, messageTop: 0 });
+  ctx.resizeList(1200);
+
+  expect(ctx.view.scrollTop).toBe(1200);
+
+  ctx.scrollTo(100, { viewHeight: 400, listHeight: 1200, messageTop: 0 });
+  ctx.resizeList(1400);
+
+  expect(ctx.view.scrollTop).toBe(100);
+  expect(ctx.onEarlierWanted).toHaveBeenLastCalledWith(true);
+});
+
 test('it keeps the end in view when the keyboard of a phone takes half the screen', () => {
   const ctx = setupTest();
 
@@ -110,7 +132,6 @@ test('it keeps the message you read in place when a new one arrives together wit
 
   ctx.scrollTo(100, { viewHeight: 400, listHeight: 1000, messageTop: 0 });
 
-  // older messages take 700 above, and the new one takes 70 below
   ctx.show(
     { arrivals: 3, startKey: 'msg-1' },
     { viewHeight: 400, listHeight: 1770, messageTop: 700 },
@@ -118,6 +139,27 @@ test('it keeps the message you read in place when a new one arrives together wit
 
   expect(ctx.view.scrollTop).toBe(800);
 });
+
+test.each([100, 300])(
+  'it keeps the visible message in place at scroll offset %i when an earlier row grows as history loads',
+  (offset) => {
+    const ctx = setupTest();
+
+    ctx.scrollTo(offset, {
+      viewHeight: 400,
+      listHeight: 1000,
+      messageTop: 0,
+      readingTop: offset + 40,
+    });
+
+    ctx.show(
+      { startKey: 'msg-1' },
+      { viewHeight: 400, listHeight: 1760, messageTop: 700, readingTop: offset + 800 },
+    );
+
+    expect(ctx.view.scrollTop).toBe(offset + 760);
+  },
+);
 
 test('it asks for older messages near the top alone', () => {
   const ctx = setupTest();

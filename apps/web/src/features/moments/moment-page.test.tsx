@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isRecord } from '@zgeoff/std';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import type { WebModule } from '../../system/modules/types.ts';
@@ -827,14 +828,22 @@ test('it holds the edges you marked when another device moves them', async () =>
 
 test('it marks the edges that another device moved while you have marked none', async () => {
   const ctx = setupTest();
+  const moment = buildMockMomentRead();
 
-  ctx.stub.updateValue('threads.read', {
-    entries: [
-      { messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed first?', isCut: false },
-      { messageID: 'message-3', who: 'user', atMs: 2, text: 'And the roses?', isCut: false },
-    ],
+  const last = {
+    messageID: 'message-3',
+    who: 'user' as const,
+    atMs: Date.UTC(2026, 9, 1, 8, 1),
+    text: 'And the roses?',
+    isCut: false,
+  };
+
+  const messages = [...moment.entries.filter((entry) => 'messageID' in entry), last];
+
+  ctx.stub.updateValueByInput('threads.read', (input) => ({
+    entries: isRecord(input) && 'to' in input ? [] : messages,
     next: null,
-  });
+  }));
 
   const rendered = ctx.open();
 
@@ -848,7 +857,9 @@ test('it marks the edges that another device moved while you have marked none', 
     'moments.read',
     buildMockMomentRead({
       version: 2,
-      last: { subject: { type: 'threads.message', id: 'message-3' }, atMs: 2 },
+      entries: [...moment.entries, last],
+      recordCount: 4,
+      last: { subject: { type: 'threads.message', id: last.messageID }, atMs: last.atMs },
     }),
   );
 
