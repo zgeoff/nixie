@@ -206,6 +206,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isKindNamed: () => true,
       wakeLimit: { times: (wired) => tasks.readWakeLimit(wired), tells: 'conversation' },
       isRecordSearchable: true,
+      scrubText: (text) => text,
       giveFiles: filing.give,
     });
 

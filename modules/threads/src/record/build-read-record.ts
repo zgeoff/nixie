@@ -162,6 +162,7 @@ const MIN_SIMILARITY = 0.3;
 export function buildReadRecord(
   search: SearchQueries,
   listWordTypes: () => readonly string[],
+  scrubText: (text: string) => string,
 ): ReadRecordOperation {
   return {
     description: DESCRIPTION,
@@ -185,12 +186,11 @@ export function buildReadRecord(
       if (request.messageID !== undefined) {
         const start = cursor.kind === 'message' ? cursor.start : 0;
 
-        const read = await readWholeMessage(tx, {
-          messageID: request.messageID,
-          start,
-          readerID,
-          types: listWordTypes(),
-        });
+        const read = await readWholeMessage(
+          tx,
+          { messageID: request.messageID, start, readerID, types: listWordTypes() },
+          scrubText,
+        );
 
         return read.kind === 'page' ? done(read.page) : refuse({ kind: read.kind });
       }
@@ -216,12 +216,17 @@ export function buildReadRecord(
       const limit = request.limit ?? DEFAULT_LIMIT;
 
       if (request.about === undefined && request.query === undefined) {
-        const page = await readRecordPage(tx, filter, {
-          order: request.newestFirst === true ? 'newest' : 'oldest',
-          afterSeq: cursor.kind === 'page' ? cursor.seq : null,
-          limit,
-          readerID,
-        });
+        const page = await readRecordPage(
+          tx,
+          filter,
+          {
+            order: request.newestFirst === true ? 'newest' : 'oldest',
+            afterSeq: cursor.kind === 'page' ? cursor.seq : null,
+            limit,
+            readerID,
+          },
+          scrubText,
+        );
 
         return done(page);
       }
@@ -247,13 +252,18 @@ export function buildReadRecord(
         return refuse({ kind: 'meaning-not-ready' as const });
       }
 
-      const page = await readFoundPage(tx, filter, {
-        hits: found.hits,
-        order: request.about === undefined ? 'newest' : 'best',
-        after: cursor.kind === 'found' ? cursor.place : null,
-        limit,
-        readerID,
-      });
+      const page = await readFoundPage(
+        tx,
+        filter,
+        {
+          hits: found.hits,
+          order: request.about === undefined ? 'newest' : 'best',
+          after: cursor.kind === 'found' ? cursor.place : null,
+          limit,
+          readerID,
+        },
+        scrubText,
+      );
 
       return done(page);
     },

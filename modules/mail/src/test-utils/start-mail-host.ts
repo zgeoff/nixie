@@ -102,6 +102,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
             : Promise.reject(new Error('the reader ended with no answer')),
       },
       tagLinks: null,
+      scrubText: secretsService.scrubText,
       isYours: (_wired, place) => {
         const since = state.yours.has(place.id) ? { sinceSeq: 1 } : null;
 
@@ -213,8 +214,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
     }
   };
 
-  const connect = async (address = 'nixie@mail.example') => {
-    const connected = await act('mail.connect', { address, token: 'pear-pear-pear' });
+  // The secrets service keeps the token, so every read scrubs it from then on.
+  const connect = async (address = 'nixie@mail.example', token = 'pear-pear-pear') => {
+    const connected = await act('mail.connect', { address, token });
 
     await waitForQuiet();
 
