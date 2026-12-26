@@ -118,7 +118,7 @@ export async function startWebJourney(
     stdout: [...files.values()].join('\n'),
   }));
 
-  const runtime = buildJoinedRuntime(setupProcessSandboxes(), programs.runtime);
+  const runtime = buildJoinedRuntime(setupProcessSandboxes(stack), programs.runtime);
 
   const guestScript = await readPageGuest();
 

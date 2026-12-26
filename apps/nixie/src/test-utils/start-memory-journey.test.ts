@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
@@ -12,7 +13,9 @@ import { writeJourneyStore } from './write-journey-store.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-memory-journey-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const stack = createTestStack();
+
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
@@ -23,6 +26,7 @@ async function setupTest() {
       writeJourneyModel(
         folder,
         texts.map((text) => () => ({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })),
+        stack,
       ),
     readTexts: async (journey: MemoryJourney) => {
       const read = await journey.you.act('conversation.read', {});

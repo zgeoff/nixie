@@ -38,7 +38,11 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   const clock = buildJourneyClock(STARTED_AT_MS);
 
-  const model = await writeJourneyModel(folder, buildTurns(plan));
+  const stack = new AsyncDisposableStack();
+
+  registerTestCleanup(() => stack.disposeAsync());
+
+  const model = await writeJourneyModel(folder, buildTurns(plan), stack);
 
   const served = await startNotifiedJourney({
     clock,

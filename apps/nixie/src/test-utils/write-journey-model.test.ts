@@ -3,16 +3,20 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
+import { createTestStack } from './create-test-stack.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-journey-model-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const stack = createTestStack();
+
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   return {
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+    stack,
+    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
     readKey: async (model: JourneyModel) => {
       const key = await Bun.file(model.env['NIXIE_MODEL_KEY_PATH'] ?? '').text();
 
@@ -68,4 +72,22 @@ test('it stops the model listener when the test ends', async () => {
   onTestFinished(async () => {
     await expect(fetch(origin)).rejects.toThrow();
   });
+});
+
+test('it closes the listener even when a later cleanup fails', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+
+  const origin = model.env['NIXIE_MODEL_BASE_URL'];
+
+  invariant(origin !== undefined, 'the server started');
+
+  const failure = new Error('startup failed');
+
+  ctx.stack.defer(() => {
+    throw failure;
+  });
+
+  await expect(ctx.stack.disposeAsync()).rejects.toBe(failure);
+  await expect(fetch(origin)).rejects.toThrow();
 });

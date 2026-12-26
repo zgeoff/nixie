@@ -80,7 +80,7 @@ async function setupTest() {
 
       return started;
     },
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
     readTexts: readModelRequestTexts,
     readConversation: async (you: MemoryJourney['you']) => {
       const read = await you.act('conversation.read', {});
