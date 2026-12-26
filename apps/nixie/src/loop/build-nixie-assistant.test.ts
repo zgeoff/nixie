@@ -2606,7 +2606,7 @@ test.each([
   { name: 'log_read', input: {}, shows: /"text":null.*"text":"Noted\."/u },
   {
     name: 'actions_list',
-    input: { newestFirst: true },
+    input: { newestFirst: true, limit: 10 },
     shows: /"operation":"notebook\.write"/u,
   },
 ])(
@@ -2643,11 +2643,11 @@ test('it keeps no result with the words of a subject that was forgotten, written
 
   await ctx.forgetSubject('models.settings', settingsID);
 
-  const first = await ctx.callTool('actions_list', { newestFirst: true });
+  const first = await ctx.callTool('actions_list', { newestFirst: true, limit: 10 });
 
   await ctx.writeTaskModel('marker-quince');
 
-  const second = await ctx.callTool('actions_list', { newestFirst: true });
+  const second = await ctx.callTool('actions_list', { newestFirst: true, limit: 10 });
   const rewrittenID = await ctx.readModelSettingsID();
 
   await ctx.forgetSubject('models.settings', rewrittenID);
