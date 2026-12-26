@@ -92,7 +92,8 @@ export interface TestDistribution<Features extends readonly Feature[]> {
     readonly reply: (...replies: readonly ScriptedReply[]) => Promise<void>;
   };
 
-  // Moves the clock on to the time, and lets due work finish.
+  // Moves the clock on to the time, and lets due work finish. When the due work waits off the event
+  // loop, wait for its outcome with waitFor from @zgeoff/testing.
   readonly advanceTo: (at: number | string) => Promise<void>;
 
   // Has the rules ask the user before each call of the operation from now on.
