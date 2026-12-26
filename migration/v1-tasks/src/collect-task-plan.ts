@@ -51,16 +51,17 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
   }
 
   const armed = source.triggers.filter((trigger) => trigger.definition_hash !== null);
+  const resting = collectRestingVersions(source);
+  const turnedOff = collectTurnedOffVersions(source);
+  const ongoingCount = armed.length + resting.length + turnedOff.length + kept.length;
 
-  if (armed.length > 0 && options.taskTools === null) {
+  if (ongoingCount > 0 && options.taskTools === null) {
     refusals.push({
       code: 'tasks-not-installed',
-      detail: `v1 holds ${String(armed.length)} armed task schedules, and this nixie build has no tasks feature to run them. Import with a build that has tasks, or withdraw the schedules in v1, stop v1, and import again.`,
+      detail: `v1 holds ${String(ongoingCount)} tasks that go on in v2, and this nixie build has no tasks feature to hold them. Import with a build that has tasks.`,
     });
   }
 
-  const resting = options.taskTools === null ? [] : collectRestingVersions(source);
-  const turnedOff = options.taskTools === null ? [] : collectTurnedOffVersions(source);
   const tasks: PlannedTask[] = [];
 
   const carriedTaskIDs = new Set<string>();
@@ -71,18 +72,19 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
       hash: trigger.definition_hash ?? '',
       planned: pickTask(source, trigger, options),
     })),
-    ...resting.map((version) => ({
-      hash: version.definition_hash,
-      planned: pickRestingTask(source, version, options),
-    })),
-    ...turnedOff.map((version) => ({
-      hash: version.definition_hash,
-      planned: pickTurnedOffTask(source, version, options),
-    })),
-    ...(options.taskTools === null ? [] : kept).map((task) => ({
-      hash: '',
-      planned: pickKeptTask(source, task, options),
-    })),
+    ...(options.taskTools === null
+      ? []
+      : [
+          ...resting.map((version) => ({
+            hash: version.definition_hash,
+            planned: pickRestingTask(source, version, options),
+          })),
+          ...turnedOff.map((version) => ({
+            hash: version.definition_hash,
+            planned: pickTurnedOffTask(source, version, options),
+          })),
+          ...kept.map((task) => ({ hash: '', planned: pickKeptTask(source, task, options) })),
+        ]),
   ];
 
   for (const pick of picks) {

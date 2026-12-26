@@ -381,11 +381,13 @@ test.each([
   expect(plan.refusals).toStrictEqual([{ code, detail: expect.any(String) }]);
 });
 
-test('it refuses armed schedules when the build has no tasks feature', () => {
+test('it refuses an armed schedule and a task that you keep open when the build has no tasks feature', () => {
   const plan = collectTaskPlan(
     buildMockV1TaskSource({
       versions: [buildMockV1VersionRow()],
       triggers: [buildMockV1TaskTriggerRow()],
+      tasks: [buildMockV1TaskRow({ task_id: 'pond-1', state: 'waiting' })],
+      startedTasks: [{ task_id: 'pond-1', options: '{}', is_disposable: false }],
     }),
     {
       taskTools: null,
@@ -395,7 +397,7 @@ test('it refuses armed schedules when the build has no tasks feature', () => {
   );
 
   expect(plan.refusals).toStrictEqual([
-    { code: 'tasks-not-installed', detail: expect.stringContaining('1 armed task schedules') },
+    { code: 'tasks-not-installed', detail: expect.stringContaining('2 tasks that go on in v2') },
   ]);
 });
 
