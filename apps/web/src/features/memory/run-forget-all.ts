@@ -6,11 +6,19 @@ export interface ForgetProgress {
   readonly left: number;
 }
 
-// Forgets every item in an action of its own, so nixie answers other requests in between. Each item
-// that goes is told to onProgress, and a failure throws and leaves the rest. Returns how many went.
+export interface RunForgetAllOptions {
+  // Told after each item that goes.
+  readonly onProgress: (progress: ForgetProgress) => void;
+
+  // Leaves the rest once it aborts.
+  readonly signal: AbortSignal;
+}
+
+// Forgets every item in an action of its own, so nixie answers other requests in between. A failure
+// throws and leaves the rest. Returns how many went.
 export async function runForgetAll(
   forget: (input: InputOf<'memory.forget'>) => Promise<OutputOf<'memory.forget'>>,
-  onProgress: (progress: ForgetProgress) => void,
+  options: RunForgetAllOptions,
 ): Promise<number> {
   let answer = await forget({ all: true });
 
@@ -23,9 +31,9 @@ export async function runForgetAll(
 
     forgotten += answer.itemIDs.length;
 
-    onProgress({ forgotten, left: left.items });
+    options.onProgress({ forgotten, left: left.items });
 
-    if (left.items === 0) {
+    if (left.items === 0 || options.signal.aborted) {
       return forgotten;
     }
 

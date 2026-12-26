@@ -17,6 +17,7 @@ import { ForgettingLine } from './forgetting-line.tsx';
 import { formatForgetCounts } from './format-forget-counts.ts';
 import { runForgetAll } from './run-forget-all.ts';
 import type { ForgetProgress } from './run-forget-all.ts';
+import { useLeaveSignal } from './use-leave-signal.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
@@ -79,6 +80,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
 
   const isCatchingUp = useCatchingUp('memory.list');
   const refresh = useRefreshMemory();
+  const pickLeaveSignal = useLeaveSignal();
   const press = usePress('memory.forget', active.data);
 
   const count =
@@ -93,13 +95,16 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
     mutationFn: () => {
       setProgress(null);
 
-      return runForgetAll(async (input) => {
-        const done = await runOperation(press, input);
+      return runForgetAll(
+        async (input) => {
+          const done = await runOperation(press, input);
 
-        invariant(done.kind === 'ran', 'a forget sends nothing');
+          invariant(done.kind === 'ran', 'a forget sends nothing');
 
-        return done.value;
-      }, setProgress);
+          return done.value;
+        },
+        { onProgress: setProgress, signal: pickLeaveSignal() },
+      );
     },
     onSuccess: (gone) => {
       props.onForgotten(gone);

@@ -20,6 +20,7 @@ import type { MemoryTarget } from './memory-target-fields.tsx';
 import { runEach } from './run-each.ts';
 import type { FailedRow } from './run-each.ts';
 import type { MemoryRow, MemorySubject } from './types.ts';
+import { useLeaveSignal } from './use-leave-signal.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
@@ -66,6 +67,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   const [forgotten, setForgotten] = useState(0);
   const isCatchingUp = useCatchingUp('memory.recall');
   const refresh = useRefreshMemory();
+  const pickLeaveSignal = useLeaveSignal();
   const move = usePress('memory.move-topic', rows);
   const retire = usePress('memory.retire', rows);
   const restore = usePress('memory.restore', rows);
@@ -99,7 +101,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
                 await runOperation(forget, { items: [{ itemID: row.itemID, ...row.held }] });
               }
             },
-            { isStop: isForgetStop, onDone: setForgotten },
+            { isStop: isForgetStop, onDone: setForgotten, signal: pickLeaveSignal() },
           ),
         )
         .exhaustive(),

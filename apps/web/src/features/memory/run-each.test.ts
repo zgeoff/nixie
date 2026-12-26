@@ -32,6 +32,31 @@ test('it stops at a failure that would meet every row, and returns the rows it n
   });
 });
 
+test('it leaves the rows not yet tried once the signal aborts, and returns them', async () => {
+  const ran: string[] = [];
+
+  const controller = new AbortController();
+
+  const failed = await runEach(
+    ['fern', 'moss', 'ivy'],
+    (row) => {
+      ran.push(row);
+      controller.abort();
+
+      return Promise.resolve();
+    },
+    { signal: controller.signal },
+  );
+
+  expect({ ran, failed }).toStrictEqual({
+    ran: ['fern'],
+    failed: [
+      { row: 'moss', error: null },
+      { row: 'ivy', error: null },
+    ],
+  });
+});
+
 test('it runs every row when one fails, and returns the one that failed', async () => {
   const ran: string[] = [];
 

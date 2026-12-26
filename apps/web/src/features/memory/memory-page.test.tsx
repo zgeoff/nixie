@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { focusManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -136,7 +136,7 @@ test('it forgets everything only on a second press, which says how many items go
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
     'memory.forget': {
       kind: 'forgotten',
-      itemIDs: ['item-1', 'item-2'],
+      itemIDs: ['item-1'],
       left: { items: 0, startedAtMs: 5 },
     },
   });
@@ -157,7 +157,7 @@ test('it forgets everything only on a second press, which says how many items go
 
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
 
-  const status = await rendered.findByText('nixie forgot 2 items.');
+  const status = await rendered.findByText('nixie forgot 1 item.');
 
   expect({
     before,
@@ -165,7 +165,7 @@ test('it forgets everything only on a second press, which says how many items go
     after: stub.calls
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
-  }).toStrictEqual({ before: 0, status: 'nixie forgot 2 items.', after: [{ all: true }] });
+  }).toStrictEqual({ before: 0, status: 'nixie forgot 1 item.', after: [{ all: true }] });
 });
 
 test('it says how many items went and how many are left when a forget of everything stops halfway', async () => {
@@ -240,8 +240,105 @@ test('it says how far a forget of everything got while it goes on', async () => 
   const line = await rendered.findByText(/^1 item forgotten/u);
 
   expect(line.textContent).toBe(
-    '1 item forgotten, 3 left. Keep this page open. Closing it leaves the rest in memory.',
+    '1 item forgotten, 3 left. Keep this page open. The forget stops when you leave it.',
   );
+});
+
+test('it stops a forget of everything when you leave the page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 2,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const lefts = [1, 0];
+
+  stub.updateValueByInput('memory.forget', () => ({
+    kind: 'forgotten',
+    itemIDs: ['item-1'],
+    left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
+  }));
+
+  const gate = stub.hold('memory.forget');
+
+  const queryClient = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
+
+  const rendered = renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <MemoryPage onSearch={() => {}} search={{}} />
+    </QueryClientProvider>,
+    { nixie: stub.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(1);
+  });
+
+  rendered.unmount();
+  stub.release('memory.forget');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0);
+  });
+
+  expect(
+    stub.calls.filter((call) => call.operation === 'memory.forget').map((call) => call.input),
+  ).toStrictEqual([{ all: true }]);
+});
+
+test('it holds the ticks still while it forgets the items you ticked', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: ['item-1', 'item-2'].map((itemID, index) => ({
+        itemID,
+        shortID: `m-${String(index + 1)}`,
+        gist: `bean row ${String(index + 1)}`,
+        topic: 'Garden',
+        subject: 'owner',
+        isPinned: false,
+        version: 1,
+      })),
+      total: 2,
+      after: null,
+    },
+  });
+
+  stub.hold('memory.forget');
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const tick = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(tick);
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  expect(tick).toBeDisabled();
 });
 
 test('it reads its lists again once, after the last item of a forget', async () => {
@@ -436,9 +533,18 @@ test('it goes on to the next item you ticked when one changed since', async () =
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert.textContent).toBe(
-    'The forget did not finish. 0 items forgotten, 2 left.m-1: It changed.m-2: It changed.',
-  );
+  expect({
+    alert: alert.textContent,
+    forgets: stub.calls
+      .filter((call) => call.operation === 'memory.forget')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    alert: 'The forget did not finish. 0 items forgotten, 2 left.m-1: It changed.m-2: It changed.',
+    forgets: [
+      { items: [{ itemID: 'item-1', version: 1, state: 'active' }] },
+      { items: [{ itemID: 'item-2', version: 1, state: 'active' }] },
+    ],
+  });
 });
 
 test('it still names the item a forget left once that item is off the list', async () => {

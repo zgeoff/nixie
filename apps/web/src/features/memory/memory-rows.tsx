@@ -1,9 +1,11 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MEMORY_FORGET_KEY } from './constants.ts';
 import { MemoryBulkActions } from './memory-bulk-actions.tsx';
 import type { MemoryRow, MemorySearch } from './types.ts';
 
@@ -25,6 +27,9 @@ const words = css({ display: 'grid', gap: '1', minWidth: '0' });
 export function MemoryRows(props: MemoryRowsProps): ReactNode {
   const [tickedIDs, setTickedIDs] = useState<ReadonlySet<string>>(new Set());
   const [didForget, setForgot] = useState(false);
+
+  // a change of the ticks would take the forget they started off the page
+  const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
   const ticked = props.rows.filter((row) => row.held !== null && tickedIDs.has(row.itemID));
 
   return (
@@ -51,6 +56,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                 <input
                   aria-label={`Pick ${row.shortID}`}
                   checked={tickedIDs.has(row.itemID)}
+                  disabled={isForgetting}
                   onChange={(event) => {
                     const next = new Set(tickedIDs);
 

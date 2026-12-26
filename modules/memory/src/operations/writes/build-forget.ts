@@ -52,15 +52,15 @@ export function buildForget(): Operation<
       if ('all' in input) {
         const startedAtMs = input.startedAtMs ?? tx.nowMs;
 
-        const every = await readItemsUntil(tx, startedAtMs);
+        const oldest = await readOldestItem(tx, startedAtMs);
 
-        const oldest = every.slice(0, 1);
+        const oldestIDs = oldest === null ? [] : [oldest.itemID];
 
-        const forgottenOldest = await writeForgets(tx, oldest);
+        const forgottenOldest = await writeForgets(tx, oldestIDs);
 
         return done({
           ...forgottenOldest,
-          left: { items: every.length - oldest.length, startedAtMs },
+          left: { items: oldest?.itemsAfter ?? 0, startedAtMs },
         });
       }
 
@@ -95,21 +95,27 @@ function formatSentence(input: ForgetInput): string {
     : `Forget ${input.items.length} memory items, for good`;
 }
 
-// The IDs of the items remembered by this time, the oldest first.
-async function readItemsUntil(
+interface OldestItem {
+  readonly itemID: string;
+  readonly itemsAfter: number;
+}
+
+// The oldest item remembered by this time, with how many come after it, or null when there is none.
+async function readOldestItem(
   tx: ReadTx<MemoryScope>,
   untilMs: number,
-): Promise<readonly string[]> {
-  const rows = await tx.db
+): Promise<OldestItem | null> {
+  const row = await tx.db
     .selectFrom('memory_item_items')
-    .select('item_id')
+    .select((eb) => ['item_id', eb.fn.countAll<number>().over().as('items')])
     .where('is_forgotten', '=', 0)
     .where('created_at_ms', '<=', untilMs)
     .orderBy('created_at_ms')
     .orderBy('item_id')
-    .execute();
+    .limit(1)
+    .executeTakeFirst();
 
-  return rows.map((row) => row.item_id);
+  return row === undefined ? null : { itemID: row.item_id, itemsAfter: row.items - 1 };
 }
 
 async function writeForgets(

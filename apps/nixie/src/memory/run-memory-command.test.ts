@@ -15,6 +15,7 @@ function setupTest() {
     command: MemoryCommandName,
     args: readonly string[],
     requestAction: HostActionCommand['requestAction'],
+    stopRequested: Promise<void> = Promise.withResolvers<void>().promise,
   ) => {
     const parsed = parseMemoryArgs(command, args);
 
@@ -29,6 +30,7 @@ function setupTest() {
         lines.push(line);
       },
       requestAction,
+      stopRequested,
     });
 
     return { code, lines };
@@ -375,6 +377,45 @@ test('it says how many facts went and how many are left when a reset stops halfw
       ],
     },
     inputs: [{ all: true }, { all: true, startedAtMs: 5 }],
+  });
+});
+
+test('it stops a reset after the fact it is on when you ask it to stop, and keeps the warning of a damaged one', async () => {
+  const ctx = setupTest();
+  const inputs: unknown[] = [];
+  const stop = Promise.withResolvers<void>();
+
+  const ran = await ctx.runLine(
+    'reset',
+    ['--only', 'memories', '--yes'],
+    (action) => {
+      inputs.push(action.input);
+      stop.resolve();
+
+      return Promise.resolve({
+        kind: 'answered',
+        answer: {
+          kind: 'done',
+          value: {
+            kind: 'forgotten',
+            itemIDs: [`item-${inputs.length}`],
+            left: { items: 2 - inputs.length, startedAtMs: 5 },
+            mayLeaveQuotes: true,
+          },
+        },
+      });
+    },
+    stop.promise,
+  );
+
+  expect({ ran, inputs }).toStrictEqual({
+    ran: {
+      code: 1,
+      lines: [
+        'refused stopped: you stopped it. nixie forgot 1 fact before this, and at most 1 are left. Run nixie reset --only memories --yes again to forget the rest. One of its records was damaged, so a message that quotes it may stay.',
+      ],
+    },
+    inputs: [{ all: true }],
   });
 });
 

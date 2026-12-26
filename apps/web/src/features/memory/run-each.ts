@@ -13,6 +13,9 @@ export interface RunEachOptions {
 
   // Told after each row that is done, with how many are.
   readonly onDone?: (count: number) => void;
+
+  // Leaves the rows not yet tried once it aborts.
+  readonly signal?: AbortSignal;
 }
 
 // Runs one action for each row in turn, so one that fails leaves the rest done. Returns those that
@@ -31,12 +34,14 @@ export async function runEach<Row>(
       options.onDone?.(index + 1 - failed.length);
     } else {
       failed.push({ row, error: ended.reason });
+    }
 
-      if (options.isStop?.(ended.reason) === true) {
-        const untried = rows.slice(index + 1).map((left) => ({ row: left, error: null }));
+    const isStopped = ended.status === 'rejected' && options.isStop?.(ended.reason) === true;
 
-        return [...failed, ...untried];
-      }
+    if (isStopped || options.signal?.aborted === true) {
+      const untried = rows.slice(index + 1).map((left) => ({ row: left, error: null }));
+
+      return [...failed, ...untried];
     }
   }
 

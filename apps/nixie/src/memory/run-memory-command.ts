@@ -7,6 +7,9 @@ import type { MemoryArgs } from './parse-memory-args.ts';
 
 export interface MemoryCommand extends HostActionCommand {
   readonly args: Exclude<MemoryArgs, { kind: 'usage' }>;
+
+  // resolves when you stop the command, which ends a reset after the fact it is on
+  readonly stopRequested: Promise<void>;
 }
 
 const RESET_WARNING = [
@@ -172,14 +175,26 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
   let mayLeaveQuotes = false;
   let left: ForgottenOldest['left'] | null = null;
 
+  const stop = new AbortController();
+
+  void abortOnStop(command.stopRequested, stop);
+
   do {
+    if (stop.signal.aborted) {
+      return describeStoppedReset(refuseCommand('stopped', 'you stopped it'), {
+        itemIDs,
+        mayLeaveQuotes,
+        left: left?.items ?? 0,
+      });
+    }
+
     const outcome = await actThroughHost(command, 'memory.forget', {
       all: true,
       ...(left === null ? {} : { startedAtMs: left.startedAtMs }),
     });
 
     if (outcome.kind === 'refused') {
-      return describeStoppedReset(outcome, itemIDs.length, left?.items ?? 0);
+      return describeStoppedReset(outcome, { itemIDs, mayLeaveQuotes, left: left?.items ?? 0 });
     }
 
     const forgotten: ForgottenOldest = forgottenOldestSchema.parse(outcome.value);
@@ -193,10 +208,25 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
   return { kind: 'done', value: { itemIDs, mayLeaveQuotes } };
 }
 
+async function abortOnStop(stopRequested: Promise<void>, stop: AbortController): Promise<void> {
+  await stopRequested;
+
+  stop.abort();
+}
+
+interface ResetProgress {
+  readonly itemIDs: readonly string[];
+  readonly mayLeaveQuotes: boolean;
+
+  // how many facts it had still to forget
+  readonly left: number;
+}
+
+const MAY_LEAVE_QUOTES = ' One of its records was damaged, so a message that quotes it may stay.';
+
 function describeStoppedReset(
   refused: Extract<HostOutcome, { kind: 'refused' }>,
-  forgotten: number,
-  left: number,
+  progress: ResetProgress,
 ): HostOutcome {
   const stopped =
     refused.reason === 'asked'
@@ -207,11 +237,11 @@ function describeStoppedReset(
       : refused;
 
   // the fact that nixie was on when it stopped answering may be gone too
-  return forgotten === 0
+  return progress.itemIDs.length === 0
     ? stopped
     : {
         ...stopped,
-        line: `${stopped.line.replace(/\.$/u, '')}. nixie forgot ${formatFacts(forgotten)} before this, and at most ${left} are left. Run nixie reset --only memories --yes again to forget the rest.`,
+        line: `${stopped.line.replace(/\.$/u, '')}. nixie forgot ${formatFacts(progress.itemIDs.length)} before this, and at most ${progress.left} are left. Run nixie reset --only memories --yes again to forget the rest.${progress.mayLeaveQuotes ? MAY_LEAVE_QUOTES : ''}`,
       };
 }
 
@@ -230,10 +260,7 @@ function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): strin
 }
 
 function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
-  const quotes =
-    forgotten.mayLeaveQuotes === true
-      ? ' One of its records was damaged, so a message that quotes it may stay.'
-      : '';
+  const quotes = forgotten.mayLeaveQuotes === true ? MAY_LEAVE_QUOTES : '';
 
   return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them.${quotes}`;
 }
