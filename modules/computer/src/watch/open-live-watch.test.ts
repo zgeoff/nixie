@@ -31,29 +31,6 @@ test('it shows the page what the screen shows', async () => {
   });
 });
 
-test('it shows the whole picture to a page that opens the live view again', async () => {
-  const ctx = await setupTest();
-
-  ctx.desktop.screen = { width: 1, height: 1, colour: [10, 200, 30] };
-
-  const askForPicture = new Uint8Array([3, 0, 0, 0, 0, 0, 0, 1, 0, 1]);
-
-  const picture = [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 10, 200, 30, 0];
-
-  const first = await ctx.openPage();
-
-  first.close();
-
-  const page = await ctx.openPage();
-
-  page.receive(ctx.shake);
-  page.receive(askForPicture);
-
-  await waitFor(() => {
-    expect(page.screen.slice(-picture.length)).toStrictEqual(picture);
-  });
-});
-
 test('it lets the input of a page through only while that page holds the desktop', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

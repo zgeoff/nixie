@@ -1,9 +1,6 @@
 export interface FakeScreen {
   readonly width: number;
   readonly height: number;
-
-  // The red, green and blue of every pixel.
-  readonly colour: readonly [number, number, number];
 }
 
 export interface ScreenAnswerer {
@@ -52,6 +49,7 @@ function buildInit(screen: FakeScreen): Uint8Array {
 }
 
 const HEADER_BYTES = 16;
+const GREEN = [10, 200, 30];
 
 function buildPicture(screen: FakeScreen): Uint8Array {
   const update = new Uint8Array(HEADER_BYTES + screen.width * screen.height * 4);
@@ -63,7 +61,7 @@ function buildPicture(screen: FakeScreen): Uint8Array {
   view.setUint16(10, screen.height);
 
   for (let from = HEADER_BYTES; from < update.length; from += 4) {
-    update.set(screen.colour, from);
+    update.set(GREEN, from);
   }
 
   return update;

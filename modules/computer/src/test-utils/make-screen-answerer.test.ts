@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { makeScreenAnswerer } from './make-screen-answerer.ts';
 
 function setupTest() {
-  const answerer = makeScreenAnswerer({ width: 2, height: 1, colour: [10, 200, 30] });
+  const answerer = makeScreenAnswerer({ width: 2, height: 1 });
 
   return {
     answerer,

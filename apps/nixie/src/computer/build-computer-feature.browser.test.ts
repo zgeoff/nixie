@@ -84,7 +84,7 @@ test('it takes over from the notice, and tells the assistant once you hand back'
     { text: 'Thanks, I carry on.' },
   ]);
 
-  ctx.desktop.screen = { width: 40, height: 20, colour: [10, 200, 30] };
+  ctx.desktop.screen = { width: 40, height: 20 };
 
   await ctx.assistant.act('computer.hand-over', { reason: 'the shop wants a code' });
   await ctx.browser.clickButton('Take over');
