@@ -10,7 +10,7 @@ import { openBrowserPage } from './open-browser-page.ts';
 import { parsePushPayload } from './parse-push-payload.ts';
 import { setupBrowserPush } from './setup-browser-push.ts';
 import { startNotifiedJourney } from './start-notified-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 async function setupTest() {
@@ -27,7 +27,7 @@ async function setupTest() {
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
-  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
+  const store = await writeJourneyStore(folder);
   const webDir = await writeWebClientBuild(folder);
   const served = await startNotifiedJourney({ store, webDir, clock });
 

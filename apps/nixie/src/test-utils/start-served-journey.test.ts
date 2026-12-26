@@ -27,9 +27,9 @@ import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-served-journey-'));
@@ -40,7 +40,7 @@ async function setupTest() {
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
-  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
+  const store = await writeJourneyStore(folder);
 
   const writeModel = (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns);
 

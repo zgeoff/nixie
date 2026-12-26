@@ -6,7 +6,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeJourneyStore } from '../test-utils/write-journey-store.ts';
 import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
 import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 
@@ -26,7 +26,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const clock = buildJourneyClock(installedAtMs);
 
   const started = await startComputerJourney({
-    store: await writeInstalledStore(folder, installedAtMs),
+    store: await writeJourneyStore(folder),
     webDir: await writeWebClientBuild(folder),
     clock,
     replies,

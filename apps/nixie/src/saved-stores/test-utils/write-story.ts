@@ -13,7 +13,8 @@ import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { buildCheckoutPage } from '../../computer/test-utils/build-checkout-page.ts';
-import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
+import { writeStoreCopy } from '../../test-utils/write-store-copy.ts';
 import { answerStoryFill } from './answer-story-fill.ts';
 import { buildSignUpPage } from './build-sign-up-page.ts';
 import {
@@ -30,6 +31,9 @@ import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 import { writeRestoredBackup } from './write-restored-backup.ts';
 import { writeStoryBackup } from './write-story-backup.ts';
+
+// Every part starts at the same instant with the key that opens saved stores.
+await readInstalledStore(STORY_START_MS, STORY_ROOT_KEY);
 
 export interface WrittenStory {
   // The part's name, which names its folder in a saved store.
@@ -57,7 +61,7 @@ export async function writeStory(
 
   await mkdir(folder, { recursive: true });
 
-  const store = await writeInstalledStore(folder, STORY_START_MS, STORY_ROOT_KEY);
+  const store = await writeStoreCopy(folder, STORY_START_MS, STORY_ROOT_KEY);
 
   const logged: string[] = [];
 

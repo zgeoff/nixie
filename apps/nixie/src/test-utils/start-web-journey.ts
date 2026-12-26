@@ -8,12 +8,11 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
-import { readInstalledStore } from './read-installed-store.ts';
 import { startNotifiedJourney } from './start-notified-journey.ts';
 import type { NotifiedJourneyPlan } from './start-notified-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 export interface WebJourneyPlan extends Pick<NotifiedJourneyPlan, 'standIns'> {
@@ -28,10 +27,6 @@ const STARTED_AT_MS = Date.UTC(2026, 11, 16, 12);
 
 // what a step marked last, to type in it
 const MARKED = '[data-marked-by-test]';
-
-// The process keeps the first install for every later store. It takes seconds, so it runs while the test
-// file loads, and never lands on whichever test runs first.
-await readInstalledStore(STARTED_AT_MS);
 
 // Runs nixie with a Chrome tab signed in by a passkey, for a test that goes through several pages as a
 // person does. The model answers in this process, because a request from a sandbox takes a second. It
@@ -54,7 +49,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
   const served = await startNotifiedJourney({
     clock,
-    store: await writeInstalledStore(folder, STARTED_AT_MS),
+    store: await writeJourneyStore(folder),
     webDir: await writeWebClientBuild(folder),
     model: model.direct,
     standIns: plan.standIns ?? {},

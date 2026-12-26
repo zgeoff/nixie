@@ -22,14 +22,9 @@ import type { PickedSurfaces } from '../../start/test-utils/start-test-nixie.ts'
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
-import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
-
-// Every journey copies this installation. Building it inside the first scenario makes one test
-// pay for both installation and the first model request, in whichever order the files run.
-await readInstalledStore();
 
 // The standard distribution on a model that answers from the script, with the program that replays
 // scripts in a process sandbox, a service that answers when the test says, and a market that brings
