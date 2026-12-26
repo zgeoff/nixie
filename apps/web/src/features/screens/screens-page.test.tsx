@@ -272,30 +272,42 @@ test('it shows the source of a page as text once you open it', async () => {
   }).toStrictEqual({ text: '<h1>High at noon</h1>', headings: 0 });
 });
 
-test('it closes the file you opened when you turn to the draft', async () => {
+test("it shows the draft's files in place of the published ones when you ask for them", async () => {
   const ctx = setupTest();
-  const shown = ctx.show([], [buildMockListedWidget({ revision: 2, publishedRevision: 1 })]);
+
+  const shown = ctx.show(
+    [],
+    [buildMockListedWidget({ widgetID: 'wdg_tides', revision: 2, publishedRevision: 1 })],
+  );
 
   const title = await shown.rendered.findByRole('button', { name: 'Tides' });
 
   await ctx.user.click(title);
-
-  const file = await shown.rendered.findByRole('button', { name: 'index.html' });
+  await shown.rendered.findByRole('button', { name: 'index.html' });
 
   shown.stub.updateValue('screens.read-widget', {
-    kind: 'file',
-    path: 'index.html',
-    revision: 1,
-    text: '<h1>High at noon</h1>',
-    copiedText: null,
+    kind: 'files',
+    name: 'Tides',
+    revision: 2,
+    manifest: {},
+    files: [{ path: 'tides.html', mediaType: 'text/html', bytes: 95 }],
   });
 
-  await ctx.user.click(file);
-  await shown.rendered.findByLabelText('Text of index.html');
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Show the draft files' }));
-  await shown.rendered.findByRole('button', { name: 'Show the published files' });
+  await shown.rendered.findByRole('button', { name: 'tides.html' });
 
-  expect(shown.rendered.queryByLabelText('Text of index.html')).toBeNull();
+  expect({
+    asked: shown.stub.calls
+      .filter((call) => call.operation === 'screens.read-widget')
+      .map((call) => call.input),
+    published: shown.rendered.queryAllByRole('button', { name: 'index.html' }).length,
+  }).toStrictEqual({
+    asked: [
+      { widgetID: 'wdg_tides', revision: 1 },
+      { widgetID: 'wdg_tides', revision: 2 },
+    ],
+    published: 0,
+  });
 });
 
 test('it keeps a retired widget when you change your mind', async () => {
