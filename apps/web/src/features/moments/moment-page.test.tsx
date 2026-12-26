@@ -825,6 +825,84 @@ test('it holds the edges you marked when another device moves them', async () =>
   expect(within(row).getByRole('radio', { name: 'Last' })).toBeChecked();
 });
 
+test('it marks the edges that another device moved while you have marked none', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs: 2, text: 'And the roses?', isCut: false },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const roses = await rendered.findByText('And the roses?');
+
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({
+      version: 2,
+      last: { subject: { type: 'threads.message', id: 'message-3' }, atMs: 2 },
+    }),
+  );
+
+  await ctx.pushEvent('moments.moment-edited');
+
+  const row = roses.closest('li') ?? rendered.container;
+
+  await waitFor(() => {
+    expect(within(row).getByRole('radio', { name: 'Last' })).toBeChecked();
+  });
+
+  expect(rendered.queryByRole('group', { name: 'The moment changed' })).toBeNull();
+});
+
+test('it says why nixie refuses the edges you marked, and keeps them marked', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      { messageID: 'message-1', who: 'user', atMs: 1, text: 'Which bed first?', isCut: false },
+      { messageID: 'message-3', who: 'user', atMs: 2, text: 'And the roses?', isCut: false },
+    ],
+    next: null,
+  });
+
+  ctx.stub.updateResult('moments.edit', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'wrong-order' },
+    sentence: 'The last one comes before the first.',
+  });
+
+  const rendered = ctx.open();
+
+  const move = await rendered.findByRole('button', { name: 'Move the edges' });
+
+  await ctx.user.click(move);
+
+  const roses = await rendered.findByText('And the roses?');
+
+  const row = roses.closest('li') ?? rendered.container;
+  const first = within(row).getByRole<HTMLInputElement>('radio', { name: 'First' });
+
+  await ctx.user.click(first);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the edges' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({ alert: alert.textContent, isMarked: first.checked }).toStrictEqual({
+    alert: expect.stringContaining('The last one comes before the first.'),
+    isMarked: true,
+  });
+});
+
 test('it forgets one message only after you confirm, and says which moments lose it', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
