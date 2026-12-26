@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
-import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
+import type { ClipboardEvent, ReactNode } from 'react';
 import { use, useEffect, useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -55,9 +55,6 @@ const UNTYPED = /[^\t\n\r -~]/u;
 const LEFT_OUT =
   'Some characters did not reach the computer, such as accented letters. It takes plain ones only.';
 
-// How long the desktop has to answer the keys of a copy with its text.
-const COPY_ANSWER_MS = 2000;
-
 // The assistant's desktop, live. You watch it, and take it over with a press.
 export function ComputerPage(props: ComputerPageProps): ReactNode {
   const nixie = useNixieClient();
@@ -69,10 +66,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
   const [attempt, setAttempt] = useState(0);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
 
-  // when you last pressed the keys of a copy, until the text of that copy came
-  const copyPressedAt = useRef<number | null>(null);
-
-  // the text the desktop copied that is not on your clipboard, for the button
+  // the text the desktop copied that your browser would not put on your clipboard, for the button
   const [uncopied, setUncopied] = useState<string | null>(null);
   const takeOverPress = usePress('computer.take-over', desktop.connectionID);
   const handBackPress = usePress('computer.hand-back', desktop.connectionID);
@@ -114,16 +108,14 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
           return;
         }
 
-        const pressedAt = copyPressedAt.current;
+        const keep = (kept: string | null): void => {
+          // the browser can answer after your hold ended
+          if (isHoldingNow.current) {
+            setUncopied(kept);
+          }
+        };
 
-        copyPressedAt.current = null;
-
-        // A page or a program there can copy by itself, which never touches your clipboard.
-        if (pressedAt !== null && performance.now() - pressedAt < COPY_ANSWER_MS) {
-          ignoreRejection(copyText(text, setUncopied), 'the text shows with a button');
-        } else {
-          setUncopied(text);
-        }
+        ignoreRejection(copyText(text, keep), 'the text shows with a button');
       },
     });
 
@@ -262,12 +254,6 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
       <div
         aria-label="The computer's desktop"
         className={screen}
-        onKeyDownCapture={(event) => {
-          // Heard on the way down, because the viewer inside keeps each key it sends.
-          if (isHolding && isCopyChord(event)) {
-            copyPressedAt.current = performance.now();
-          }
-        }}
         onPaste={handlePaste}
         ref={screenRef}
         role="application"
@@ -331,10 +317,4 @@ function describeDesktop(desktop: LiveDesktop): string {
   }
 
   return desktop.status === 'refused' ? (desktop.refusal ?? '') : SENTENCES[desktop.status];
-}
-
-function isCopyChord(event: KeyboardEvent): boolean {
-  const key = event.key.toLowerCase();
-
-  return (event.ctrlKey || event.metaKey) && (key === 'c' || key === 'x' || key === 'insert');
 }
