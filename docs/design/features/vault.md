@@ -121,6 +121,10 @@ export interface VaultOptions extends LockOptions {
   // Whether a move from one group to another lets nixie do more without asking.
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
+  // Whether an account's mail reaches the assistant. A username that is no address counts, so it does
+  // when the assistant has a mailbox.
+  readonly readGetsMail: WiredReadPort<[username: string | null], boolean>;
+
   readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
   readonly ownerName: string; // what the assistant calls you, for its messages
   // From the settings file, with v1's defaults
@@ -146,6 +150,7 @@ const vault = createVault({
     clearSite: computer.clearSite,
   },
   isWider: rules.isWider,
+  readGetsMail: mail.readGetsMail,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
   takesCards: true,
   ownerName: settings.ownerName,
@@ -220,7 +225,8 @@ computer makes the fill wait.
 
 - Each of the three fills adds `vault.open-locked` when the entry is locked.
 - `list` gives each password entry: its ID, label, group, sites, username, whether it is locked or
-  pending, and its warning. It leaves out cards, which the wallet lists.
+  pending, and its warning. It leaves out cards, which the wallet lists. It also gives the ID and
+  the name of every group, an empty one too, so the assistant can sign up into it.
 - `inspect` answers from the saved view: each frame, each field, the role it would take, and why it
   takes none. With `savePage` it also keeps a copy of the page, so somebody can take a stubborn form
   apart later.
@@ -228,9 +234,13 @@ computer makes the fill wait.
   add it.
 - `posts-elsewhere` means that the form sends to another site than the page's own.
 - `maxLength` is 8 to 64. A made password leaves out characters that look alike.
-- The card of a fill shows the entry's label, its username, the site and a picture of the page with
-  the control marked. Its basis is the entry's version and the view, so a changed entry withdraws an
-  open card.
+- The card of a fill shows the entry's label, its username, its group, the site and a picture of the
+  page with the control marked. Its basis is the entry's version and the view, so a changed entry
+  withdraws an open card.
+- The button that approves a card says what it does: "Sign in", "Sign up", "Change the password" or
+  "Add the site".
+- The rule that "Always allow" offers on a sign-in or a password change holds for that entry, its
+  group and that site alone. nixie offers none for a password change that gives `passwordRules`.
 
 ### One fill, from the approval to the entry
 
@@ -360,8 +370,8 @@ its secret refs and its version. No table and no event holds a value.
 
 - **Entries** show the label, group, sites and username, with a mark for a card, a locked entry and
   a pending one. Each row has Reveal, Lock or Unlock, Forget, a group picker and New password.
-  Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with its ID
-  and no words.
+  Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with no
+  words. A screen reader also hears its short ID.
 - **Reveal** takes one tap and shows the value until you hide it or leave the page. The page keeps
   no copy. A card shows as its number, expiry and code on one line. When what the entry keeps can't
   be read as a card, the page says so and shows none of it.
