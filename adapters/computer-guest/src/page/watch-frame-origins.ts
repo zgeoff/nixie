@@ -50,11 +50,13 @@ export function watchFrameOrigins(page: Page, options: FrameWatchOptions): Frame
         note(frame);
       }
 
-      const pending: (string | Promise<string | null>)[] = [];
+      const pending: Promise<string | null>[] = [];
 
       for (const [frame, origins] of seen) {
         if (!onlyTab || frame === main) {
-          pending.push(...origins);
+          for (const origin of origins) {
+            pending.push(Promise.resolve(origin));
+          }
         }
       }
 

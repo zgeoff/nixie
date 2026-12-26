@@ -87,7 +87,7 @@ export async function checkScreenTarget(
     return refuseStop('terminal');
   }
 
-  return front.kind === 'other' && front.isBrowser ? refuseStop('address-bar') : undefined;
+  return front.kind === 'other' && front.isBrowser === true ? refuseStop('address-bar') : undefined;
 }
 
 export function formatHeldSince(ownerName: string): string {
