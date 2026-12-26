@@ -17,23 +17,25 @@ async function setupTest() {
   };
 }
 
-test('it sends the whole picture to the page that asks for it, while another page is still open', async () => {
+test('it sends each open page the whole picture once, when that page asks for it', async () => {
   const ctx = await setupTest();
 
   ctx.desktop.screen = { width: 1, height: 1 };
 
-  const silent = await ctx.openPage();
-  const asking = await ctx.openPage();
+  const older = await ctx.openPage();
+  const newer = await ctx.openPage();
 
-  asking.receive(ctx.askForPicture);
+  older.receive(ctx.askForPicture);
+  newer.receive(ctx.askForPicture);
 
   const init = [0, 1, 0, 1, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0, 0, 0, 0, 0];
   const picture = [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 10, 200, 30, 0];
+  const whole = [...ctx.version, 1, 1, 0, 0, 0, 0, ...init, ...picture];
 
   await waitFor(() => {
-    expect({ silent: silent.screen, asking: asking.screen }).toStrictEqual({
-      silent: ctx.version,
-      asking: [...ctx.version, 1, 1, 0, 0, 0, 0, ...init, ...picture],
+    expect({ older: older.screen, newer: newer.screen }).toStrictEqual({
+      older: whole,
+      newer: whole,
     });
   });
 });
