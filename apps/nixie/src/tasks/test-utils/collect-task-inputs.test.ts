@@ -29,7 +29,7 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
       expect.stringMatching(/^<owner-message [^>]*>\nCompare two kettles\.\n<\/owner-message>$/u),
     ],
     heard: expect.stringContaining(
-      `\nReport from the task "Compare kettles" (${shortID}):\n\nThe steel one is quieter.\n`,
+      `\nReport from the task "Compare kettles" (\`${shortID}\`):\n\nThe steel one is quieter.\n`,
     ),
     task: expect.objectContaining({ state: 'done', report: 'The steel one is quieter.' }),
   });
@@ -1090,7 +1090,7 @@ test('it brings the report of a task to the task that started it, which goes on 
     }),
     garden: expect.objectContaining({ state: 'waiting', report: 'The garden is done.' }),
     gardenHeard: expect.stringMatching(
-      /Report from the task "Sow" \(tsk_\w+\), which you started:\n\nSown in two rows\./u,
+      /Report from the task "Sow" \(`tsk_\w+`\), which you started:\n\nSown in two rows\./u,
     ),
     isTold: false,
   });
@@ -1559,7 +1559,7 @@ test('it keeps the news of a task for the next start of the one that started it'
   }).toStrictEqual({
     between: 2,
     after: 3,
-    heard: expect.stringMatching(/"Sow" \(tsk_\w+\)[^\n]*\n\nSown in two rows\./u),
+    heard: expect.stringMatching(/"Sow" \(`tsk_\w+`\)[^\n]*\n\nSown in two rows\./u),
     garden: expect.objectContaining({ report: 'All sown.' }),
   });
 });

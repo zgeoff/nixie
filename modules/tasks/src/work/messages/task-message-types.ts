@@ -221,5 +221,5 @@ function pickShownAs(): string {
 }
 
 function formatTaskID(taskID: string | undefined): string {
-  return taskID === undefined ? '' : ` (${taskID})`;
+  return taskID === undefined ? '' : ` (\`${taskID}\`)`;
 }
