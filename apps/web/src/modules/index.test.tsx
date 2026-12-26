@@ -320,7 +320,7 @@ test.each<{
 }>([
   {
     title: 'tasks',
-    page: <TasksPage />,
+    page: <TasksPage onState={() => {}} state={undefined} />,
     updateWords: (stub, words) => {
       stub.updateValue('tasks.list', {
         otherWork: [],

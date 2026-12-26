@@ -18,6 +18,10 @@ export type AskedReply = Extract<GoogleReply, { kind: 'ok' }> | RefusedReply;
 // when nobody can tell what became of the attempt.
 export type AskGoogle = (request: GoogleRequest) => Promise<AskedReply>;
 
+// The sign-in still renews, so a new one may not help, and the account may work again by itself.
+const REFUSED_SIGN_IN_WORDS =
+  'Google refuses the sign-in of this account for now. nixie keeps trying, so try again later.';
+
 // Makes the one way in which an attempt or a look asks Google.
 export function makeAskGoogle(
   callAccount: CallAccount,
@@ -47,8 +51,11 @@ export function makeAskGoogle(
       .with({ kind: 'rate-limited' }, (limited) => {
         throw toLimitError(limited.retryAfterMs, attempt.changed);
       })
-      .with({ kind: 'ended' }, { kind: 'unauthorised' }, () => {
+      .with({ kind: 'ended' }, () => {
         throw new SignInEndedError({ changed: attempt.changed });
+      })
+      .with({ kind: 'unauthorised' }, () => {
+        throw new SendRefusedError(REFUSED_SIGN_IN_WORDS, { changed: attempt.changed });
       })
       .with({ kind: 'server-error' }, (failed) => {
         const words = `Google failed with ${String(failed.status)}.`;

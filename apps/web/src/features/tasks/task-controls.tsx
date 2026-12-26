@@ -1,5 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { pickPause } from '../../system/shell/pick-pause.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TASK_SUBJECT_TYPE } from './constants.ts';
 import { isStoppable } from './format-task-state.ts';
 import { TaskPressButton } from './task-press-button.tsx';
@@ -17,8 +21,18 @@ export interface TaskControlsProps {
 // The buttons of a task that has not ended: pause or resume it, interrupt its turn, and stop it.
 export function TaskControls(props: TaskControlsProps): ReactNode {
   const task = props.task;
+  const nixie = useNixieClient();
   const threadID = props.threadID ?? null;
   const only = { type: TASK_SUBJECT_TYPE, id: task.taskID };
+
+  // A pause of all of nixie lets one task through. A restore lets none, until you resume all of nixie.
+  const status = useQuery({
+    ...buildOperationQuery(nixie, 'kernel.status', {}),
+    enabled: task.isPausedByNixie,
+  });
+
+  const isLetThroughOffered =
+    task.isPausedByNixie && pickPause(status.data?.holds ?? [])?.by === 'you';
 
   if (!isStoppable(task.state)) {
     return null;
@@ -26,7 +40,7 @@ export function TaskControls(props: TaskControlsProps): ReactNode {
 
   return (
     <div className={pageStyles.actions}>
-      {task.state === 'paused' ? (
+      {task.state === 'paused' || isLetThroughOffered ? (
         <TaskPressButton
           failure="The task did not resume."
           input={{ only }}
@@ -36,7 +50,8 @@ export function TaskControls(props: TaskControlsProps): ReactNode {
           shown={task}
           shownBy={props.shownBy}
         />
-      ) : (
+      ) : null}
+      {task.state === 'paused' ? null : (
         <TaskPressButton
           failure="The task did not pause."
           input={{ only }}

@@ -65,7 +65,9 @@ follow [Run nixie with Compose](compose.md).
 
    Set the keys of nixie's `config.yaml` in `settings`. Each key is described in the release's
    `config.schema.json`. When a key holds the path of a secret file, put it in `secretFiles`
-   instead, with the text of the file.
+   instead, with the text of the file. For the key of your own model server, name its entry in
+   `home_models` by ID:
+   `secretFiles: { 'home_models.attic.key_path': config.requireSecret('atticKey') }`.
 
 5. Point your ingress at `nixie.service`, port 8080. Turn on WebSocket upgrades, and HTTP/2 to the
    browser.

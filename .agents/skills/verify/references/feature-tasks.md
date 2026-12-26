@@ -10,6 +10,9 @@ user can read, message, change and stop it on its own page.
   at its foot.
 - task-page: the page of one task has its brief, its thread, and a box to write to it. "Waiting for
   its next start" lists what a one-off was sent between its starts. "Change" opens a form.
+- plain-words: on the task's page, the brief and the user's own message show as they came. A code
+  such as `12*34*56` keeps its stars, and a link shows its address. The page formats the task's
+  replies.
 - past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
   newest.
 - past-runs: `/tasks/ended` lists the task runs that ended, and the start times that came late or

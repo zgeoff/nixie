@@ -2,9 +2,12 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import type { QuestionField } from './types.ts';
 
-export interface CardFieldListProps {
-  readonly fields: readonly QuestionField[];
-  readonly renderField: (field: QuestionField) => ReactNode;
+export interface CardFieldListProps<Field extends Pick<QuestionField, 'label'>> {
+  readonly fields: readonly Field[];
+  readonly renderField: (field: Field) => ReactNode;
+
+  // a line to leave out for now, while the others keep their places and what you type in them
+  readonly isHidden?: (field: Field) => boolean;
 }
 
 const fieldList = css({
@@ -24,15 +27,19 @@ const fieldList = css({
 });
 
 // The lines of a card, each with its label.
-export function CardFieldList(props: CardFieldListProps): ReactNode {
+export function CardFieldList<Field extends Pick<QuestionField, 'label'>>(
+  props: CardFieldListProps<Field>,
+): ReactNode {
   return props.fields.length === 0 ? null : (
     <dl className={fieldList}>
-      {props.fields.map((field, index) => (
-        <div key={index}>
-          <dt>{field.label}</dt>
-          <dd>{props.renderField(field)}</dd>
-        </div>
-      ))}
+      {props.fields.map((field, index) =>
+        props.isHidden?.(field) === true ? null : (
+          <div key={index}>
+            <dt>{field.label}</dt>
+            <dd>{props.renderField(field)}</dd>
+          </div>
+        ),
+      )}
     </dl>
   );
 }

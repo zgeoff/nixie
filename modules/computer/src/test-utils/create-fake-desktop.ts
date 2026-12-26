@@ -19,6 +19,8 @@ import type { ExecStream, Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { FakeRuntime } from '@heynixie/sandboxes/test-utils';
 import invariant from 'tiny-invariant';
+import { makeScreenAnswerer } from './make-screen-answerer.ts';
+import type { FakeScreen, ScreenAnswerer } from './make-screen-answerer.ts';
 
 export interface FakePage extends Partial<GuestPage> {
   // Where a click on each control leads, by the control's name. A control left out keeps the page.
@@ -89,6 +91,10 @@ export interface FakeDesktop {
 
   // Ends the guest, as a sleep or a crash does. The next connection starts another.
   readonly end: () => void;
+
+  // What the screen shows to each page that watches, once that page asks for it. Null leaves the
+  // screen silent, for a test that sends its bytes itself. A watch reads it as it opens.
+  screen: FakeScreen | null;
 
   // Sends bytes of the screen to every page that watches.
   readonly pushScreen: (bytes: Uint8Array) => void;
@@ -328,6 +334,7 @@ export async function createFakeDesktop(
     const exit = Promise.withResolvers<Awaited<ExecStream['exit']>>();
     const ended = { is: false };
     let connection: Connection | null = null;
+    let answerer: ScreenAnswerer | null = null;
 
     const pushBytes = (bytes: Uint8Array<ArrayBuffer>): void => {
       const next = waiting.shift();
@@ -389,6 +396,12 @@ export async function createFakeDesktop(
         if (frame.kind === 'screen') {
           desktop.typed.push(frame.bytes);
 
+          const answer = answerer?.answer(frame.bytes) ?? null;
+
+          if (answer !== null) {
+            connection?.pushScreen(answer);
+          }
+
           return;
         }
 
@@ -432,6 +445,13 @@ export async function createFakeDesktop(
 
         if (message.kind === 'watch' || message.kind === 'unwatch') {
           from.isWatching = message.kind === 'watch';
+          answerer = null;
+        }
+
+        if (message.kind === 'watch' && desktop.screen !== null) {
+          answerer = makeScreenAnswerer(desktop.screen);
+
+          from.pushScreen(answerer.greeting);
         }
 
         if (message.kind === 'give-up') {
@@ -489,6 +509,7 @@ export async function createFakeDesktop(
     hellos: [],
     gaveUp: [],
     typed: [],
+    screen: null,
     connections: new Set(),
     tabs: new Map(),
     isNewDisk: true,

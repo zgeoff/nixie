@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { isDeepStrictEqual } from 'node:util';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -319,4 +320,73 @@ test('it keeps the form and says why when nixie refuses the end', async () => {
   });
 
   expect(rendered.getByLabelText('Title')).toHaveProperty('value', 'Handle my invites');
+});
+
+test('it says that no rule is in force, and lists the retired ones once you ask', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValueByInput('rules.list', (input) =>
+    isDeepStrictEqual(input, { state: 'any' }) ? [buildMockListedRule({ state: 'retired' })] : [],
+  );
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('No rule is in force.');
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show retired rules' }));
+
+  const row = await rendered.findByRole('listitem', { name: 'seed orders' });
+
+  expect({
+    row: row.textContent,
+    empty: rendered.queryByText('No rule is in force.'),
+  }).toStrictEqual({
+    row: 'seed ordersRetired · Asks you firstAsk before wallet.pay.',
+    empty: null,
+  });
+});
+
+test('it says when the rules did not load, and loads them again on a press', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('rules.list', { kind: 'stopped', hasBegun: false });
+
+  const rendered = ctx.renderPage();
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  const alert = rendered.getByRole('alert').textContent;
+  const empty = rendered.queryByText('No rule is in force.');
+
+  ctx.updateValue('rules.list', [buildMockListedRule()]);
+
+  await ctx.user.click(again);
+  await rendered.findByRole('listitem', { name: 'seed orders' });
+
+  expect({ alert, empty, left: rendered.queryByRole('alert') }).toStrictEqual({
+    alert: expect.stringMatching(/^The rules did not load\. /u),
+    empty: null,
+    left: null,
+  });
+});
+
+test('it says that a mandate has already ended when End now comes too late', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list-standing', { mandates: [buildMockListedMandate()], rules: [] });
+
+  ctx.updateResult('rules.end-mandate', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { code: 'ended' },
+  });
+
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'End now' });
+
+  await ctx.user.click(button);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe('This mandate has already ended.');
 });

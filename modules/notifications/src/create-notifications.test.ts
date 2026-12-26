@@ -463,6 +463,33 @@ test('it sends an urgent item through quiet hours, and once only', async () => {
   ]);
 });
 
+test('it sends an urgent item that comes while another alert is held, and nothing more at the end', async () => {
+  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(60);
+  await ctx.addBed({ id: 'the shed is on fire', level: 'urgent' });
+  await ctx.pass(1);
+
+  const during = ctx.listReceived(phone);
+
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(60);
+
+  expect([during, ctx.listReceived(phone).length]).toStrictEqual([
+    [{ text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
+    1,
+  ]);
+});
+
 test('it sends nothing while a call is live, and sends the count once the call ends', async () => {
   const ctx = await startNotificationsHost();
 

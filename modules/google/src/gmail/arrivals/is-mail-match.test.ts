@@ -62,6 +62,29 @@ test.each(['@seeds', 'seeds.example', 'Sam <sam@example.org>', '@owner', '@a@see
   },
 );
 
+test.each([
+  [
+    '21 senders',
+    {
+      from: [
+        ...Array.from({ length: 20 }, (_, index) => `reader-${String(index)}@example.org`),
+        'orders@seeds.example',
+      ],
+    },
+    {},
+  ],
+  [
+    'a subject of 201 characters',
+    { subject: `${'a'.repeat(195)} order` },
+    { subject: `Your ${'a'.repeat(195)} order` },
+  ],
+])('it hears a mail when the wait asks for %s', (_name, asked, mail) => {
+  const ctx = setupTest();
+  const match = mailMatch.parse({ accountID: 'account-1', ...asked });
+
+  expect(isMailMatch(match, { ...ctx.mail, ...mail })).toBe(true);
+});
+
 test('it refuses a wait that names no account', () => {
   expect(mailMatch.safeParse({ subject: 'order' }).success).toBe(false);
 });

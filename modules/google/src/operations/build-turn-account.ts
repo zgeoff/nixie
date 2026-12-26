@@ -3,6 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildAccountNews } from '../accounts/build-account-news.ts';
 import type { BreakParts } from '../accounts/types.ts';
+import { writeEndedAccounts } from '../accounts/write-ended-accounts.ts';
 import { writeMissedNews } from '../accounts/write-missed-news.ts';
 import { ACCOUNT_KINDS, ACCOUNT_SUBJECT_TYPE } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
@@ -27,7 +28,7 @@ const TURN_WORDS = {
 // google.turn-off and google.turn-on. An account that stands so already changes nothing.
 export function buildTurnAccount(
   to: 'off' | 'on',
-  parts: Pick<BreakParts, 'breakNoticeMs' | 'desk'>,
+  parts: BreakParts,
 ): Operation<GoogleScope, z.infer<typeof accountInput>, null, z.infer<typeof noAccount>> {
   const words = TURN_WORDS[to];
   const desk = parts.desk;
@@ -67,6 +68,11 @@ export function buildTurnAccount(
 
       if (account.isOn === (to === 'on')) {
         return done(null);
+      }
+
+      // While the account is still off, so turning it on tells of its end, and nothing tells of it again.
+      if (to === 'on') {
+        await writeEndedAccounts(tx, parts);
       }
 
       const event = await tx.append({

@@ -120,9 +120,9 @@ function formatResult(result: AnsweredResult): string {
 
 function formatHeld(choice: string): string {
   return match(choice)
-    .with('retry', () => 'nixie tries it again once the pause or the limit is lifted.')
-    .with('drop', 'happened', () => 'nixie settles it once the pause or the limit is lifted.')
-    .otherwise(() => 'Approved. nixie runs it once the pause or the limit is lifted.');
+    .with('retry', () => 'nixie tries it again once the hold ends.')
+    .with('drop', 'happened', () => 'nixie settles it once the hold ends.')
+    .otherwise(() => 'Approved. nixie runs it once the hold ends.');
 }
 
 function formatLaterTime(atMs: number): string {

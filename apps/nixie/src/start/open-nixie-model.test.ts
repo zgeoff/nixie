@@ -364,6 +364,20 @@ test('it runs the conversation and a task on two providers at once, each with it
   });
 });
 
+test('it has connected each provider whose key the deployment holds by the time a new nixie has started', async () => {
+  const ctx = await setupTest([]);
+  const read = await ctx.you.act('models.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect(
+    read.value.providers.map((provider) => ({ id: provider.id, state: provider.state })),
+  ).toIncludeAllMembers([
+    { id: 'home', state: 'connected' },
+    { id: 'shed', state: 'connected' },
+  ]);
+});
+
 test('it makes a turn wait and say so when the provider refuses the key, and goes on once another model is chosen', async () => {
   const ctx = await setupTest(
     ['Sow the peas in March.'],

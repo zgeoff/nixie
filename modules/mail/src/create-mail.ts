@@ -151,7 +151,7 @@ interface RecentQuery {
 // The mails that a wait set now has just missed, newest first.
 async function readRecent(
   tx: ReadTx<MailScope>,
-  options: Pick<MailOptions, 'isYours'>,
+  options: Pick<MailOptions, 'isYours' | 'scrubText'>,
   query: RecentQuery,
 ) {
   const found = [];
@@ -174,7 +174,7 @@ async function readRecent(
 
       const matched = {
         from: mail.words.from,
-        subject: mail.words.subject,
+        subject: options.scrubText(mail.words.subject),
         threadID: mail.row.thread_id,
       };
 
@@ -187,7 +187,7 @@ async function readRecent(
           value: {
             mailID: toMailID(mail.row.mail_id),
             threadID: toThreadID(matched.threadID),
-            from: matched.from.slice(0, MOST_SHOWN_CHARS),
+            from: options.scrubText(matched.from).slice(0, MOST_SHOWN_CHARS),
             subject: matched.subject.slice(0, MOST_SHOWN_CHARS),
           },
           copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],

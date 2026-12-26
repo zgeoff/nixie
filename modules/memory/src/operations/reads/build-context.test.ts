@@ -56,6 +56,34 @@ test('it brings every pinned item and each item whose phrase matches the turn cl
   });
 });
 
+test.each([1, 11, 21])(
+  'it scrubs the text of an item without a gist before it cuts it for the index, %i characters into a secret',
+  async (shown) => {
+    const ctx = await setupTest();
+    const letter = await ctx.writeLetter();
+
+    const start = 'a'.repeat(80 - shown);
+
+    await ctx.writeItemWithoutGist(`${start}marrow-bean-51-trellis by the old shed`, letter);
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const context = await readDoneValue(
+      ctx.assistant.act('memory.context', {
+        threadID: 'thread-1',
+        opens: true,
+        text: 'Hello',
+        given: [],
+        told: [],
+      }),
+    );
+
+    expect(context.index.flatMap((topic) => topic.gists.map((item) => item.gist))).toStrictEqual([
+      `${start}[secret removed] by the old shed`.slice(0, 80),
+    ]);
+  },
+);
+
 test("it keeps none of the turn's text in the log, though an item matches it", async () => {
   const ctx = await setupTest();
   const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
