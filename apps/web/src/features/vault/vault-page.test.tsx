@@ -163,6 +163,7 @@ test('it shows each entry with its group and its marks, and names a forgotten on
     ctx.buildEntry({ isLocked: true, isPending: true }),
     ctx.buildEntry({
       entryID: 'entry-2',
+      shortID: 'acc_m4n8',
       kind: 'card',
       groupID: 'group-2',
       label: 'Garden card',
@@ -687,7 +688,13 @@ test('it lists a card with no buttons while nixie takes no cards, and leaves a p
     takesCards: false,
     entries: [
       ctx.buildEntry(),
-      ctx.buildEntry({ entryID: 'entry-2', kind: 'card', label: 'Garden card', sites: [] }),
+      ctx.buildEntry({
+        entryID: 'entry-2',
+        shortID: 'acc_m4n8',
+        kind: 'card',
+        label: 'Garden card',
+        sites: [],
+      }),
     ],
   });
 
@@ -713,8 +720,8 @@ test('it counts the entries of each group, and removes no default group', async 
 
   const shown = await ctx.showEntries(
     ctx.buildEntry(),
-    ctx.buildEntry({ entryID: 'entry-2', isForgotten: true, label: null }),
-    ctx.buildEntry({ entryID: 'entry-3', groupID: 'group-2' }),
+    ctx.buildEntry({ entryID: 'entry-2', shortID: 'acc_m4n8', isForgotten: true, label: null }),
+    ctx.buildEntry({ entryID: 'entry-3', shortID: 'acc_p7w2', groupID: 'group-2' }),
   );
 
   const groups = within(shown.rendered.getByRole('list', { name: 'Groups' }))
