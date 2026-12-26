@@ -15,13 +15,14 @@ import { describePressError } from '../../../system/errors/describe-press-error.
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import type { HoldState } from '../../../system/timeline/types.ts';
+import { useHoldState } from '../../../system/timeline/use-hold-state.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { collectOfferedControls } from './collect-offered-controls.ts';
 import { runStop } from './run-stop.ts';
 import { StopConfirmation } from './stop-confirmation.tsx';
-import type { ConversationControl, HoldState } from './types.ts';
-import { useHoldState } from './use-hold-state.ts';
+import type { ConversationControl } from './types.ts';
 
 export interface ConversationControlsProps {
   // a turn is open, which a pause waits for

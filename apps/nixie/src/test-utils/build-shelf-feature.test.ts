@@ -22,6 +22,7 @@ test('it offers one operation, which locks a password', () => {
       clearSite: () => Promise.resolve(),
     },
     isWider: () => Promise.resolve(false),
+    readGetsMail: () => Promise.resolve(false),
     takesCards: true,
     ownerName: 'marlow',
     pendingNoticeAfterMs: 60_000,

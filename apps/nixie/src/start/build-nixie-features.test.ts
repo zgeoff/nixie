@@ -23,6 +23,7 @@ import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
+import { startAccountNixie } from './test-utils/start-account-nixie.ts';
 import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
 
 async function setupTest() {
@@ -224,6 +225,114 @@ test('it gives the vault no passkey reads of devices until devices is given the 
 
   expectTypeOf(alone).not.toExtend<PasskeyReads>();
   expectTypeOf(connected).toExtend<PasskeyReads>();
+});
+
+test.each([
+  ['a sign-in', 'vault.sign-in', '/sign-in', 'E3'],
+  ['a password change', 'vault.change-password', '/change', 'E4'],
+] as const)(
+  'it offers a rule for %s that holds only for that account, its group and that site',
+  async (_name, operation, path, submit) => {
+    const accounts = await startAccountNixie();
+    const groupID = await accounts.addGroup('shops');
+    const entryID = await accounts.addAccount('marlow');
+    const otherID = await accounts.addAccount('moss');
+
+    await accounts.retireRule('allow-account-sign-in');
+
+    const url = `https://library.example${path}`;
+
+    const first = await accounts.act(operation, url, { entryID, submit });
+
+    await accounts.alwaysAllow();
+
+    const again = await accounts.act(operation, url, { entryID, submit });
+    const otherAccount = await accounts.act(operation, url, { entryID: otherID, submit });
+
+    const otherSite = await accounts.act(operation, `https://login.library.example${path}`, {
+      entryID,
+      submit,
+    });
+
+    await accounts.you.act('vault.edit', { entryID, groupID });
+
+    const otherGroup = await accounts.act(operation, url, { entryID, submit });
+
+    expect(
+      [first, again, otherAccount, otherSite, otherGroup].map((result) => result.kind),
+    ).toStrictEqual(['asked', 'done', 'asked', 'asked', 'asked']);
+  },
+);
+
+test('it lists both saved rules with the group each account belongs to', async () => {
+  const accounts = await startAccountNixie();
+  const shops = await accounts.addGroup('shops');
+  const clubs = await accounts.addGroup('clubs');
+  const first = await accounts.addAccount('marlow');
+  const second = await accounts.addAccount('moss');
+
+  await accounts.you.act('vault.edit', { entryID: first, groupID: shops });
+  await accounts.you.act('vault.edit', { entryID: second, groupID: clubs });
+  await accounts.retireRule('allow-account-sign-in');
+
+  const page = 'https://library.example/sign-in';
+
+  await accounts.act('vault.sign-in', page, { entryID: first, submit: 'E3' });
+  await accounts.alwaysAllow();
+  await accounts.act('vault.sign-in', page, { entryID: second, submit: 'E3' });
+  await accounts.alwaysAllow();
+
+  const rules = await accounts.readRules();
+
+  expect(rules.map((rule) => rule.words?.words)).toStrictEqual(
+    expect.arrayContaining([
+      expect.stringContaining('every `vault.group` it uses is `shops`'),
+      expect.stringContaining('every `vault.group` it uses is `clubs`'),
+    ]),
+  );
+});
+
+test('it names the group of accounts in the words of a rule, on the card, in the list and in a test', async () => {
+  const accounts = await startAccountNixie();
+  const groupID = await accounts.addGroup('shops');
+  const entryID = await accounts.addAccount('marlow');
+
+  await accounts.you.act('vault.edit', { entryID, groupID });
+  await accounts.retireRule('allow-account-sign-in');
+  await accounts.act('vault.sign-in', 'https://library.example/sign-in', { entryID, submit: 'E3' });
+
+  const offered = await accounts.alwaysAllow();
+  const rules = await accounts.readRules();
+
+  const written = rules.find((rule) => rule.words?.words.includes('vault.group') === true);
+
+  invariant(written?.body, 'the rule for the group is listed');
+
+  const tested = await accounts.you.act('rules.test', {
+    draft: { body: written.body },
+    action: {
+      operation: 'vault.sign-in',
+      actorID: 'assistant',
+      input: {},
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  const offersLongID = offered.includes(entryID);
+
+  expect({ offered, offersLongID, listed: written.words, tested }).toMatchObject({
+    offered: expect.stringContaining('every `vault.group` it uses is `shops`'),
+    offersLongID: false,
+    listed: { words: expect.stringContaining('every `vault.group` it uses is `shops`') },
+    tested: {
+      kind: 'done',
+      value: {
+        draft: {
+          words: { words: expect.stringContaining('every `vault.group` it uses is `shops`') },
+        },
+      },
+    },
+  });
 });
 
 test('it pays with a locked card once one tap approves the payment, and not before', async () => {

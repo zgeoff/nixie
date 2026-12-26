@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { collectTaskInputs } from './collect-task-inputs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
@@ -428,31 +429,45 @@ test('it starts again once the conversation sets a broken wait again, with the s
   });
 });
 
-test('it shows an interrupted task at work again as soon as it reads your next message', async () => {
-  const ctx = await setupTest();
+test.each([
+  ['before', ['message', 'interrupt']],
+  ['after', ['interrupt', 'message']],
+] as const)(
+  'it resumes with a message sent %s the interrupt without asking for another',
+  async (_, steps) => {
+    const ctx = await setupTest();
 
-  const never = Promise.withResolvers<void>().promise;
+    const never = Promise.withResolvers<void>().promise;
 
-  ctx.script(
-    { text: 'one two', gate: never, when: ctx.isFor('Sow') },
-    { text: 'three', gate: never, when: ctx.isFor('Sow') },
-  );
+    ctx.script(
+      { text: 'one two', gate: never, when: ctx.isFor('Sow') },
+      { text: 'three', gate: never, when: ctx.isFor('Sow') },
+    );
 
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    ongoing: true,
-    actions: [],
-  });
+    const taskID = await ctx.createTask({
+      name: 'Sow',
+      brief: 'Sow peas.',
+      ongoing: true,
+      actions: [],
+    });
 
-  await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
-  await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
-  await ctx.act('tasks.post', { to: taskID, text: 'Go on.' });
+    await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
 
-  const task = await readTask(ctx, taskID);
+    const actions = {
+      message: () => ctx.act('tasks.post', { to: taskID, text: 'Go on.' }),
+      interrupt: () => ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` }),
+    };
 
-  expect([task.state, task.problem]).toStrictEqual(['running', null]);
-});
+    for (const step of steps) {
+      await actions[step]();
+    }
+
+    const task = await readTask(ctx, taskID);
+
+    expect(collectTaskInputs(ctx, 'Sow').at(-1)).toContain('Go on.');
+    expect([task.state, task.problem]).toStrictEqual(['running', null]);
+  },
+);
 
 test('it tells you once that an ongoing task missed its only start while you had it paused, across a restart', async () => {
   const ctx = await setupTest();
@@ -1294,6 +1309,10 @@ test('it gives a one-off that waits for a model that is gone the new one at once
 
   ctx.taskModels.shift();
 
+  const resting = await readTask(ctx, taskID);
+
+  expect(resting.problem).toContain('Quick');
+
   ctx.script(
     { text: 'Sown.', when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
@@ -1302,6 +1321,8 @@ test('it gives a one-off that waits for a model that is gone the new one at once
   await ctx.pass(3_600_000);
 
   const held = await readTask(ctx, taskID);
+
+  expect(held.problem).toContain('Quick');
 
   // Any other part of the run stays as it opened, so a change of one would reach nothing.
   const refused = await ctx.attempt('tasks.change', {
@@ -1325,7 +1346,7 @@ test('it gives a one-off that waits for a model that is gone the new one at once
     again: again.kind,
     after: { state: after.state, report: after.report },
   }).toStrictEqual({
-    held: 'running',
+    held: 'waiting',
     refused: expect.objectContaining({ refusal: { kind: 'no-next-start' } }),
     again: 'refused',
     after: { state: 'done', report: 'Sown.' },

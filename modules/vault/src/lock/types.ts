@@ -22,6 +22,8 @@ export type Entries = SealableHandle;
 
 // What a distribution gives the vault for its locks.
 export interface LockOptions {
+  readonly takesCards: boolean;
+
   // A copy of the lock's key goes to a live passkey alone.
   readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 

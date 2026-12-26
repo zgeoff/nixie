@@ -2169,6 +2169,26 @@ test('it gives the connected address as a place of your own, in any case', async
   });
 });
 
+test('it gets the mail of an account under its own address, or under a name that is no address', async () => {
+  const ctx = await startMailHost();
+  const before = await ctx.readGetsMail('nixie@mail.example');
+
+  await ctx.connect();
+
+  const own = await ctx.readGetsMail('Nixie@Mail.example');
+  const named = await ctx.readGetsMail('nixie-reads');
+  const unnamed = await ctx.readGetsMail(null);
+  const other = await ctx.readGetsMail('sam@example.org');
+
+  expect({ before, own, named, unnamed, other }).toStrictEqual({
+    before: false,
+    own: true,
+    named: true,
+    unnamed: true,
+    other: false,
+  });
+});
+
 test('it shows the assistant the real address of a link whose words name another', async () => {
   const ctx = await startMailHost();
 

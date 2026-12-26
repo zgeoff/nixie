@@ -183,6 +183,28 @@ test('it keeps the report of a run through its later replies, and none for anoth
   }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
 
+test('it keeps a forgotten trigger after a wake until a new wait is set', async () => {
+  const ctx = await setupTest();
+
+  const task = { isOngoing: true, definition: { ...buildMockDefinition() }, startedBy: null };
+
+  await ctx.appendTask(TASK_KINDS.created, 'task-1', task, 1000);
+  await ctx.appendTask(TASK_KINDS.waitBroken, 'task-1', { reason: 'forgotten' }, 2000);
+  await ctx.appendTask(TASK_KINDS.woken, 'task-1', {}, 3000);
+
+  const before = await ctx.readLiveAndRebuilt();
+
+  await ctx.appendTask(TASK_KINDS.waitSet, 'task-1', { waitID: 'wait-2' }, 4000);
+
+  const after = await ctx.readLiveAndRebuilt();
+
+  expect(
+    [before.live, before.rebuilt, after.live, after.rebuilt].map(
+      (rows) => rows[0]?.tasks[0]?.wait_break,
+    ),
+  ).toStrictEqual(['forgotten', 'forgotten', null, null]);
+});
+
 test('it keeps a forgotten task and its runs gone live and after a rebuild, and keeps another task', async () => {
   const ctx = await setupTest();
 

@@ -111,6 +111,26 @@ test('it sends a key again under its ID after no answer, and another key under a
   });
 });
 
+test('it saves no key, and keeps what you pasted, when you close the passkey sheet', async () => {
+  const ctx = setupTest({});
+
+  ctx.stub.updateResult('models.connect', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(connect);
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'a-key-to-paste');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the key' }));
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'The key was not saved. You closed the passkey sheet, so nothing changed.',
+  );
+
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('a-key-to-paste');
+});
+
 test('it warns before it saves a key for a place on plain http', async () => {
   const ctx = setupTest({ providers: [buildMockProvider({ isPlainHTTP: true })] });
 

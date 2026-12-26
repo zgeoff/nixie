@@ -123,6 +123,83 @@ test('it takes a screen off the list whose sign-in has ended', async () => {
   });
 });
 
+test('it signs no screen out when you keep it', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  await ctx.user.click(remove);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Keep it' }));
+
+  expect({
+    offers: shown.rendered.queryAllByRole('button', { name: 'Remove Hall tablet' }).length,
+    signOuts: shown.stub.calls.filter((call) => call.operation === 'devices.revoke'),
+  }).toStrictEqual({ offers: 1, signOuts: [] });
+});
+
+test('it asks nixie again on another press after it said that a screen is still there', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([buildMockListedScreen()], []);
+
+  shown.stub.updateResult('devices.revoke', { kind: 'invalid', issues: [] });
+
+  const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  await ctx.user.click(remove);
+  await shown.rendered.findByText(/Morning/u);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove it' }));
+  await shown.rendered.findByText(/^Hall tablet is still there\./u);
+
+  shown.stub.updateValue('devices.revoke', { ended: [] });
+
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove it' }));
+
+  await waitFor(() => {
+    expect({
+      signOuts: shown.stub.calls.filter((call) => call.operation === 'devices.revoke').length,
+      alert: shown.rendered.queryByRole('alert'),
+    }).toStrictEqual({ signOuts: 2, alert: null });
+  });
+});
+
+test('it tells two screens with one name apart by their IDs', async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [
+      buildMockListedScreen({ screenID: 'scn_up' }),
+      buildMockListedScreen({ screenID: 'scn_down' }),
+    ],
+    [],
+  );
+
+  const removals = await shown.rendered.findAllByRole('button', { name: /^Remove/u });
+
+  expect(removals.map((button) => button.getAttribute('aria-label'))).toStrictEqual([
+    'Remove Hall tablet (scn_up)',
+    'Remove Hall tablet (scn_down)',
+  ]);
+});
+
+test('it says that the screens did not load, and loads them again', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], []);
+
+  shown.stub.updateResult('screens.list', { kind: 'invalid', issues: [] });
+
+  const again = await shown.rendered.findByRole('button', { name: 'Load them again' });
+
+  const text = shown.rendered.getByRole('alert').textContent;
+
+  shown.stub.updateValue('screens.list', [buildMockListedScreen()]);
+
+  await ctx.user.click(again);
+  await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
+
+  expect(text).toStartWith('The screens did not load.');
+});
+
 test('it gives a code that signs in a wall screen and no browser', async () => {
   const ctx = setupTest();
   const shown = ctx.show([], []);
@@ -168,6 +245,112 @@ test('it opens a widget down to its inputs and its files', async () => {
     files: ['index.html', 'moon.png image/png, 512 bytes'],
     isForgettable: false,
   });
+});
+
+test('it shows the source of a page as text once you open it', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], [buildMockListedWidget()]);
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+
+  const file = await shown.rendered.findByRole('button', { name: 'index.html' });
+
+  shown.stub.updateValue('screens.read-widget', {
+    kind: 'file',
+    path: 'index.html',
+    revision: 1,
+    text: '<h1>High at noon</h1>',
+    copiedText: null,
+  });
+
+  await ctx.user.click(file);
+
+  const source = await shown.rendered.findByLabelText('Text of index.html');
+
+  expect({
+    text: source.textContent,
+    headings: shown.rendered.queryAllByRole('heading', { name: 'High at noon' }).length,
+  }).toStrictEqual({ text: '<h1>High at noon</h1>', headings: 0 });
+});
+
+test("it shows the draft's files in place of the published ones when you ask for them", async () => {
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    [],
+    [buildMockListedWidget({ widgetID: 'wdg_tides', revision: 2, publishedRevision: 1 })],
+  );
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+  await shown.rendered.findByRole('button', { name: 'index.html' });
+
+  shown.stub.updateValue('screens.read-widget', {
+    kind: 'files',
+    name: 'Tides',
+    revision: 2,
+    manifest: {},
+    files: [{ path: 'tides.html', mediaType: 'text/html', bytes: 95 }],
+  });
+
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Show the draft files' }));
+  await shown.rendered.findByRole('button', { name: 'tides.html' });
+
+  expect({
+    asked: shown.stub.calls
+      .filter((call) => call.operation === 'screens.read-widget')
+      .map((call) => call.input),
+    published: shown.rendered.queryAllByRole('button', { name: 'index.html' }).length,
+  }).toStrictEqual({
+    asked: [
+      { widgetID: 'wdg_tides', revision: 1 },
+      { widgetID: 'wdg_tides', revision: 2 },
+    ],
+    published: 0,
+  });
+});
+
+test('it keeps a retired widget when you change your mind', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], [buildMockListedWidget({ isRetired: true })]);
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Forget' }));
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Keep it' }));
+
+  expect({
+    offers: shown.rendered.queryAllByRole('button', { name: 'Forget' }).length,
+    forgets: shown.stub.calls.filter((call) => call.operation === 'screens.forget-widget'),
+  }).toStrictEqual({ offers: 1, forgets: [] });
+});
+
+test('it says to look again when a widget changed since you looked', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], [buildMockListedWidget({ isRetired: true })]);
+
+  shown.stub.updateResult('screens.forget-widget', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'list-changed' },
+    sentence: 'The widget changed since you looked. Look again.',
+  });
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Forget' }));
+  await ctx.user.click(shown.rendered.getByRole('button', { name: 'Forget it for good' }));
+
+  const alert = await shown.rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'Tides is still there. The widget changed since you looked. Look again.',
+  );
 });
 
 test('it forgets a retired widget with exactly the instances you saw', async () => {

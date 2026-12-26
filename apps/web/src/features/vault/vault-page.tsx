@@ -57,6 +57,7 @@ export function VaultPage(): ReactNode {
                     groups={vault.data.groups}
                     key={entry.entryID}
                     onForgotten={setMayLeaveQuotes}
+                    takesCards={vault.data.takesCards}
                   />
                 ))}
               </ul>

@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
+import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { writeStarterTold } from '../started/write-starter-told.ts';
@@ -53,7 +54,7 @@ export async function writeReport(
 
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'report', {
     key: `report/${replyID}`,
-    value: { name, text: words.text },
+    value: { name, text: words.text, taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE) },
     copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: isWaking,
     from: { thread: run.thread_id },

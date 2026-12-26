@@ -49,11 +49,11 @@ type CreateTaskOutput = z.infer<typeof createTaskOutput>;
 
 const DESCRIPTION = [
   'Creates a task that works on its own from your brief, and returns its taskID.',
-  'Its report reaches you as a message after this turn.',
+  'The report includes the task ID and goes to whoever started the task, unless report is none. If the task that started it has ended, the report stays on its own page.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile.",
-  'To change a task that has not ended, use tasks_change.',
+  "When you schedule a task, {{ owner.name }} gets a notice with Undo. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile.",
+  'With the same name and brief as an open task, you can set its trigger again by passing when. Without when, the repeat is refused. Use tasks_change for other changes. You can reuse the name once the task ends.',
 ].join(' ');
 
 export function buildCreateTask(

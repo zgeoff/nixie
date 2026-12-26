@@ -11,7 +11,7 @@ import type { TaskItem } from '../types.ts';
 
 const endTaskInput = z.strictObject({
   reason: messageTextField.describe(
-    'Why the task is over. It reaches the conversation in place of a report.',
+    'Why the task is over. It replaces the report and goes to the task that started you if still open, otherwise to the conversation.',
   ),
 });
 

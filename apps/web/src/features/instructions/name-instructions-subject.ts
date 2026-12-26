@@ -1,4 +1,5 @@
 import type { SubjectRef } from '../../system/modules/types.ts';
+import { formatPartName } from './format-part-name.ts';
 import { formatPromptName } from './format-prompt-name.ts';
 
 // A stored persona or prompt is named by an ID that says nothing, and one part of it by its names.
@@ -13,5 +14,5 @@ export function nameInstructionsSubject(subject: SubjectRef): Promise<string> {
     return Promise.resolve('the instructions');
   }
 
-  return Promise.resolve(`the part “${part}” of “${formatPromptName(prompt)}”`);
+  return Promise.resolve(`the part “${formatPartName(part)}” of “${formatPromptName(prompt)}”`);
 }

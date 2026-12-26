@@ -14,7 +14,7 @@ export function RemoveKeyControl(props: RemoveKeyControlProps): ReactNode {
   const connection = props.connection;
   const [isOpen, setOpen] = useState(false);
 
-  const remove = useConnectionChange('web.disconnect', connection, () => {
+  const remove = useConnectionChange(connection, () => {
     setOpen(false);
   });
 

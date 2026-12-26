@@ -26,7 +26,7 @@ const changeTaskOutput = z.object({
 const DESCRIPTION = [
   'Changes a task that has not ended, and keeps its ID, its thread and all that you leave out.',
   'Use it to give a task a new brief, another time or trigger, other tools, or another way to report.',
-  'An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start.',
+  '{{ owner.name }} gets a notice with Undo for changes to scheduled tasks. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start.',
   "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile.",
   'To give a task one more piece of work, use tasks_message.',
 ].join(' ');

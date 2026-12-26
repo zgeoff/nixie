@@ -4,10 +4,10 @@ export interface BrokenWaitWords {
   // The trigger's ID as the thread's model writes it.
   readonly triggerID: string;
   readonly on: string;
-  readonly reason: WaitBreak;
+  readonly reason: Exclude<WaitBreak, 'forgotten'>;
 }
 
-const REASONS: Readonly<Record<WaitBreak, string>> = {
+const REASONS: Readonly<Record<BrokenWaitWords['reason'], string>> = {
   match:
     'what it asks for no longer fits. It goes on by itself if that fits again. To go on sooner, set a new trigger.',
   'source-gone':

@@ -250,7 +250,13 @@ test('it lists each password, card and group of an earlier nixie, and shows what
       .map((ref) => opened.you.act('secrets.reveal', { ref })),
   );
 
-  const kept = { groupID: 'shed', isPending: false, isLocked: false, isForgotten: false };
+  const kept = {
+    shortID: expect.any(String),
+    groupID: 'shed',
+    isPending: false,
+    isLocked: false,
+    isForgotten: false,
+  };
 
   expect(vault).toStrictEqual({
     groups: [{ groupID: 'shed', name: 'garden', isDefault: true }],
@@ -259,6 +265,7 @@ test('it lists each password, card and group of an earlier nixie, and shows what
       {
         ...kept,
         entryID: 'gone',
+        shortID: 'a0q2m9x4kz',
         kind: 'password',
         label: null,
         username: null,
@@ -365,7 +372,11 @@ test.each([
     sites: ['https://shop.test'],
     seal: (earlier: ReturnType<typeof buildEarlierLock>) => earlier.sealed,
     value: 'sow-deep-at-dawn-7',
-    kept: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
+    kept: {
+      origins: ['https://shop.test'],
+      methods: [],
+      placement: { kind: 'typed', noun: 'password' },
+    },
   },
   {
     holds: 'card' as const,

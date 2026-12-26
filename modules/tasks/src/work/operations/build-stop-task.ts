@@ -39,7 +39,7 @@ export function buildStopTask(
 > {
   return {
     description:
-      'Stops a task for good: it does no more work, sends no report, and nothing starts it again. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended. A task can stop any other task that rests and has no when.',
+      'Stops a task and cancels its future starts. A run in progress ends as stopped. {{ owner.name }} can undo your stop of a scheduled task from its notice. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended. A task can stop any other task that rests and has no when.',
     toolName: 'tasks_stop',
     input: taskIDInput,
     output: stopTaskOutput,

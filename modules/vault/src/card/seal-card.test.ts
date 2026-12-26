@@ -143,12 +143,24 @@ test('it scrubs the number, the code and the whole of an open card, and nothing 
   const text = `paid 4242424242424242, code 737, until 04/29: ${whole}`;
   const open = ctx.service.scrubText(text);
 
+  const entry = await ctx.readEntry(entryID);
+
   await ctx.lockEntry(entryID);
 
   expect({ open, locked: ctx.service.scrubText(text) }).toStrictEqual({
-    open: expect.stringMatching(/^paid \[.+\], code \[.+\], until 04\/29: \[[^[\]]+\]$/u),
+    open: `paid [card number removed: ${entry?.shortID}], code [card code removed: ${entry?.shortID}], until 04/29: [card removed: ${entry?.shortID}]`,
     locked: text,
   });
+});
+
+test('it says that a password was cut out of a text, and whose it was', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+  const entry = await ctx.readEntry(entryID);
+
+  expect(ctx.service.scrubText('typed low-tide-at-dawn')).toBe(
+    `typed [password removed: ${entry?.shortID}]`,
+  );
 });
 
 test('it lists the cards that you keep, each with its label and whether it is locked, and no password', async () => {

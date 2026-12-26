@@ -1,10 +1,19 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import invariant from 'tiny-invariant';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ComputerPage } from './computer-page.tsx';
+import { ComputerProvider } from './computer-provider.tsx';
+import { HandOverNotice } from './hand-over-notice.tsx';
 import { MOVING_RETRY_MS } from './start-live-desktop.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
 import { buildStubViewer } from './test-utils/build-stub-viewer.ts';
@@ -91,6 +100,158 @@ test('it says so when your hold ends without your press', () => {
   ctx.tell('nobody');
 
   expect(rendered.getAllByText('Your hold on the computer ended.')).toHaveLength(1);
+});
+
+test('it says why nixie refused the take-over, and offers it again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.take-over', {
+    kind: 'refused',
+    actionID: 'action-2',
+    refusal: { kind: 'held' },
+    sentence: 'Another open page holds the computer. Hand it back there first.',
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  fireEvent.click(rendered.getByRole('button', { name: 'Take over' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not take over the computer. Another open page holds the computer. Hand it back there first.',
+  );
+
+  expect(rendered.getByRole('button', { name: 'Take over' })).toBeEnabled();
+});
+
+test('it says that the assistant is mid-action when its action outlasts the take-over', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.take-over', {
+    kind: 'sent',
+    actionID: 'action-2',
+    outcome: { kind: 'failed', reason: 'the time to send it had passed', tooLate: true },
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  fireEvent.click(rendered.getByRole('button', { name: 'Take over' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not take over the computer. The assistant is mid-action. Try again in a moment.',
+  );
+});
+
+test('it says so when a hand-back finds that this page no longer holds the desktop', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('computer.hand-back', {
+    kind: 'refused',
+    actionID: 'action-3',
+    refusal: { kind: 'not-held' },
+    sentence: 'This page does not hold the computer.',
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+  fireEvent.click(rendered.getByRole('button', { name: 'Hand back' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'You did not hand the computer back. This page does not hold the computer.',
+  );
+});
+
+test('it takes over once for a press of the banner, and not again after you hand back', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('computer.read', {
+    hold: null,
+    ask: { reason: 'the shop wants a code', askedAtMs: 1, lapsesAtMs: 3_600_001 },
+  });
+
+  const rendered = render(
+    <ComputerProvider>
+      <RouterProvider
+        router={createRouter({
+          routeTree: createRootRoute({
+            component: () => (
+              <>
+                <HandOverNotice />
+                <ComputerPage startViewer={ctx.viewers.startViewer} />
+              </>
+            ),
+          }),
+          history: createMemoryHistory({ initialEntries: ['/computer'] }),
+        })}
+      />
+    </ComputerProvider>,
+    ctx,
+  );
+
+  const reason = await rendered.findByText(/the shop wants a code/u);
+
+  invariant(reason.parentElement !== null, 'the banner holds its reason');
+
+  ctx.showDesktop();
+  fireEvent.click(within(reason.parentElement).getByRole('button', { name: 'Take over' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('computer.take-over');
+  });
+
+  ctx.tell('here');
+
+  const handBack = await rendered.findByRole('button', { name: 'Hand back' });
+
+  fireEvent.click(handBack);
+  ctx.tell('nobody');
+
+  const page = rendered.getByRole('main');
+
+  await waitFor(() => {
+    expect(within(page).getByRole('button', { name: 'Take over' })).toBeEnabled();
+  });
+
+  expect(
+    ctx.stub.calls.map((call) => call.operation).filter((name) => name !== 'computer.read'),
+  ).toStrictEqual(['computer.take-over', 'computer.hand-back']);
+});
+
+test('it drops the take-over of the banner when you leave before the desktop shows', async () => {
+  const ctx = setupTest();
+  const cleared = { count: 0 };
+
+  const request = {
+    isAsked: true,
+    ask: () => {},
+    clear: () => {
+      cleared.count += 1;
+    },
+  };
+
+  const rendered = render(
+    <TakeOverRequestContext value={request}>
+      <ComputerPage startViewer={ctx.viewers.startViewer} />
+    </TakeOverRequestContext>,
+    ctx,
+  );
+
+  const before = cleared.count;
+
+  rendered.unmount();
+
+  await waitFor(() => {
+    expect({ before, after: cleared.count }).toStrictEqual({ before: 0, after: 1 });
+  });
 });
 
 test('it says that another page holds the desktop, and offers no take-over', () => {

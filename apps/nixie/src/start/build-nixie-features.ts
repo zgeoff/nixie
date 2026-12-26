@@ -132,6 +132,7 @@ export function buildNixieFeatures(
       clearSite: (wired, origins) => computer.clearSite(wired, origins),
     },
     isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    readGetsMail: (wired, username) => mail.readGetsMail(wired, username),
     takesCards: true,
     opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
@@ -201,6 +202,10 @@ export function buildNixieFeatures(
     },
     placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
+    readNamedUses: (wired, subjects) =>
+      wired.readInstalled().subjectTypes.has('vault.group')
+        ? vault.readNamedGroups(wired, subjects)
+        : Promise.resolve([]),
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },

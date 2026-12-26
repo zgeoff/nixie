@@ -8,7 +8,7 @@ import { collectHiddenTexts } from '../parts/collect-hidden-texts.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { SecretParts, SecretScrub } from '../types.ts';
+import type { SecretScrub, ValueShape } from '../types.ts';
 import type { SecretOptions } from './attach-use.ts';
 import { readAllOwnSites, readOwnSites, writeSitesDrop } from './own-sites.ts';
 import type { SitesRead } from './own-sites.ts';
@@ -24,8 +24,8 @@ export interface ValueWritesPlan {
   // Why a secret with these sites of its own can't be sealed, or null.
   readonly findSealRefusal: (ref: SecretRef, own: SitesRead) => string | null;
 
-  // The parts of a secret's value now, or undefined for one that has none.
-  readonly findParts: (ref: string, own: SitesRead | undefined) => SecretParts | undefined;
+  // The noun and the parts of a secret's value now, or undefined for one that no page takes.
+  readonly findShape: (ref: string, own: SitesRead | undefined) => ValueShape | undefined;
 
   // Adds the kept value to the scrub as a start would.
   readonly readKeptIntoScrub: (wired: WiredRead, ref: SecretRef) => Promise<void>;
@@ -61,7 +61,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
 
     const listTexts = (held: ReadonlyMap<SecretRef, string>): readonly string[] =>
       [...held].flatMap(([ref, value]) =>
-        collectHiddenTexts(value, plan.findParts(ref, sites.get(ref))).map((hidden) => hidden.text),
+        collectHiddenTexts(value, plan.findShape(ref, sites.get(ref))).map((hidden) => hidden.text),
       );
 
     const sealed = listTexts(secrets);

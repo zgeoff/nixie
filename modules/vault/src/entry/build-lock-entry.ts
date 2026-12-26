@@ -1,6 +1,6 @@
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ENTRY_SUBJECT_TYPE, ERASES_VAULT } from '../constants.ts';
+import { CARDS_OFF_MESSAGE, ENTRY_SUBJECT_TYPE, ERASES_VAULT } from '../constants.ts';
 import { readEntry } from '../state/read-entry.ts';
 import type { Entry, VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
 import { buildEntryUses } from './build-entry-uses.ts';
@@ -70,7 +70,7 @@ async function readLockable(
   }
 
   if (entry.kind === 'card' && !plan.takesCards) {
-    return refuseVault('cards-off', 'A card takes no change while the wallet is off.');
+    return refuseVault('cards-off', CARDS_OFF_MESSAGE);
   }
 
   const isLocked = await readIsLocked(tx, plan.secrets, entry);

@@ -97,7 +97,7 @@ export function buildReadTask(
       return done({
         ...view,
         brief: words?.brief ?? null,
-        when: words?.when ?? null,
+        when: task.wait_break === 'forgotten' ? null : (words?.when ?? null),
         actions: definition.actions?.map((action) => action.name) ?? null,
         places: definition.places,
         reports: definition.report,
