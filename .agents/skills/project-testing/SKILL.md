@@ -55,18 +55,20 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Resource lifetime
 
-- Register cleanup as soon as you acquire a resource, so a later setup failure still releases it. If
-  a helper such as
-  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts)
-  already stops the host, leave that stop to the helper.
-- Use the fixture's existing cleanup registry, such as `registerTestCleanup` from `@zgeoff/testing`.
-  For a test without one, see how
+- Register cleanup as soon as you acquire a resource, so a later setup failure still releases it.
+  Leave shutdown to a helper that registers it, such as
+  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts).
+- Keep dependent cleanups on the same registry or stack. If the fixture uses
+  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-task-run.test.ts) from `@zgeoff/testing`,
+  use it too. Otherwise, see how
   [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
-  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts) in `apps/nixie`.
-- Register folder removal first, then host shutdown. Both the registry and the stack run cleanup in
-  reverse order, stopping the host first. Both release their callbacks afterward.
-- Keep fixtures out of `onTestFinished`. Bun 1.5 runs those callbacks in registration order and
-  keeps everything they can reach, including recorded model requests, until exit.
+  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts).
+- Register folder removal first, then host shutdown. Within either registry or stack, cleanup runs
+  in reverse, stopping the host first and releasing the callbacks afterward.
+- Keep fixtures out of
+  [`onTestFinished`](../../../apps/nixie/src/test-utils/create-test-stack.test.ts). Bun 1.5 runs
+  those callbacks in registration order and keeps everything they can reach, including model
+  requests, until exit.
 
 ## Test commands
 
