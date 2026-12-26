@@ -700,9 +700,9 @@ await parts.work.begin(tx.wired, threadID, {
 - Its buttons pause, resume, interrupt and stop. After a pause, the page says "Pause requested"
   while a request to the model is out, which `readTurnState` tells it, or while an action that has
   begun still runs. After that it says "Paused". In a pause of all of nixie it says "Paused by
-  nixie", and Resume lets this task work through that pause. A restore holds all of nixie until you
-  resume it, so the page then offers Resume only on a task that you paused yourself, to end that
-  pause. Change opens a form for every field of `tasks.change`.
+  nixie", and Resume lets this task work through that pause. After a restore, no task works until
+  you resume all of nixie. Until then, the page offers Resume only on a task that you paused
+  yourself, to end that pause. Change opens a form for every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
@@ -713,8 +713,8 @@ await parts.work.begin(tx.wired, threadID, {
   nixie can't read what you set, the page says that 20 holds until you set it again.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
-- A task's page says "At work…" while the task works, and draws the [working line](./activity.md) in
-  its place, with `useWorkingLine(threadID)`. In an app with no working line, "At work…" stays.
+- A task's page says "At work…" while the task works. Once a [working line](./activity.md) comes,
+  the page draws it there instead, with `useWorkingLine(threadID)`.
 - The pages, the card and the notices show a trigger in words.
   [What the core gains](#what-the-core-gains) has the call. A trigger with no words of its own shows
   its description.
