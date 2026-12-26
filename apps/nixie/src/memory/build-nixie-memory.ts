@@ -3,7 +3,8 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { MemoryOptions } from '@heynixie/memory';
-import type { ReadLinksTo } from '@heynixie/notebook';
+import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
+import type { CountLinksTo, ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import type { NixieMemorySettings } from '../start/types.ts';
@@ -15,11 +16,18 @@ export interface NixieMemoryNeeds
   extends
     Pick<
       MemoryOptions,
-      'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readTranscript'
+      | 'isOwner'
+      | 'ownerName'
+      | 'describeRecord'
+      | 'readThreadModel'
+      | 'readTranscript'
+      | 'scrubText'
     >,
     OwnTurnReads {
   readonly readRecord: ThreadsService['readRecord'];
   readonly readLinksTo: ReadLinksTo;
+  readonly countLinksTo: CountLinksTo;
+  readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
 
   // Whether the task on a thread was given notes about the assistant itself.
@@ -34,6 +42,7 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     isOwner: needs.isOwner,
     ownerName: needs.ownerName,
     describeRecord: needs.describeRecord,
+    scrubText: needs.scrubText,
     readThreadModel: needs.readThreadModel,
     readTranscript: needs.readTranscript,
     readLinksTo: async (wired, action, items) => {
@@ -46,8 +55,26 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
             ...linked,
             notes: linked.notes.map((link) => ({
               note: { type: 'notebook.note', id: link.noteID },
+              title: link.title,
               item: link.item,
               type: link.type,
+            })),
+          },
+        ]),
+      );
+    },
+    countLinksTo: needs.countLinksTo,
+    readMomentsOf: async (wired, action, items) => {
+      const linking = await needs.readMomentsOf(wired, action, items);
+
+      return new Map(
+        [...linking].map(([itemID, linked]) => [
+          itemID,
+          {
+            ...linked,
+            moments: linked.moments.map((link) => ({
+              moment: { type: 'moments.moment', id: link.momentID },
+              title: link.title,
             })),
           },
         ]),

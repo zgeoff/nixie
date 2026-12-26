@@ -18,6 +18,8 @@ export type FoundFill = Omit<Extract<GuestQuestion, { kind: 'open-fill' }>, 'kin
 
 // What the daemon gives the work of one ask.
 export interface AskContext {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
+
   // aborted once nobody waits for the reply
   readonly signal: AbortSignal;
 

@@ -11,8 +11,12 @@ export async function startPlacesHost() {
   // Whether the assistant acts in a browser now.
   const browser = { isActing: false };
 
+  const secrets = new Set<string>();
+
   const places = createPlaces({
     isYou: (actor) => actor.id === 'you',
+    scrubText: (text) =>
+      [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
     own: [() => Promise.resolve([{ place: 'Robin@home.example', sinceSeq: 7 }])],
     readIsActing: () => Promise.resolve(browser.isActing),
     hostKinds: ['host', 'repository-host'],
@@ -69,6 +73,9 @@ export async function startPlacesHost() {
       'places.remove',
     ]),
     readList,
+    writeSecret: (secret: string) => {
+      secrets.add(secret);
+    },
 
     // Each entry of the list in short, your own ones left out.
     readEntries: async (input = {}) => {

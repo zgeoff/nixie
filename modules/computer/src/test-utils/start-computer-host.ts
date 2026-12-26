@@ -103,6 +103,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         findPictureRefusal: () => null,
       },
       wasTyped: threading.wasTyped,
+      isSiteDenied: () => Promise.resolve(false),
       solver: null,
       passwordFieldText: 'This control takes a password, so ask a person for it.',
       handBackAfterMs: 30 * 60_000,

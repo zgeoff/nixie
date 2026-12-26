@@ -1,4 +1,11 @@
-import type { ActionID, InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  ActionID,
+  InstalledUse,
+  SealedSecret,
+  WiredRead,
+  WiredReadPort,
+  WiredTx,
+} from '@heynixie/kernel';
 import type { ValueKey } from '../key-holder/types.ts';
 import type {
   BeginSignIn,
@@ -36,7 +43,7 @@ export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & {
 export type KeptSignIn = SignIn & { readonly clientRef?: string };
 
 export interface SecretOptions {
-  // What this secret is to the feature, such as card. Each type of one feature is its own.
+  // What this secret is to the feature, such as token. Each type of one feature is its own.
   readonly type: string;
 
   // For each secret that put gives none of its own.
@@ -45,6 +52,9 @@ export interface SecretOptions {
 
   // Whether you may see a value on a page, with secrets.reveal. Left out, nobody sees one.
   readonly isRevealable?: boolean;
+
+  // Why you may not see this one now, as a sentence for the page, or null. It is asked before the tap.
+  readonly readRevealRefusal?: WiredReadPort<[ref: string], string | null>;
 }
 
 export interface PutSites {
@@ -177,8 +187,9 @@ export interface SecretHandle {
   // worker or a send calls it, never a transaction.
   readonly sign: (ref: string, bytes: Uint8Array) => Promise<Uint8Array>;
 
-  // What a fetch, a socket or a page takes in place of the secret.
-  readonly seal: (ref: string) => SealedSecret;
+  // What a fetch, a socket or a page takes in place of the secret. For a value with parts, a page
+  // takes one part alone, by its name.
+  readonly seal: (ref: string, part?: string) => SealedSecret;
 }
 
 // Which of a feature's secrets are sealed.

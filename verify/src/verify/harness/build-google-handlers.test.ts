@@ -5,7 +5,7 @@ import { buildGoogleHandlers } from './build-google-handlers.ts';
 function setupTest() {
   const google = startStandInGoogle();
 
-  onTestFinished(() => google.stop());
+  onTestFinished(google.stop);
 
   return { google, handlers: buildGoogleHandlers({ google }) };
 }
@@ -140,4 +140,15 @@ test('it refuses a read where nixie reaches the real Google', () => {
   const handlers = buildGoogleHandlers(null);
 
   expect(() => handlers.gmailSent({})).toThrow('this target reaches the real Google');
+});
+
+test('it stops the Google stand-in when the test ends', () => {
+  const ctx = setupTest();
+  const url = ctx.google.url;
+
+  onTestFinished(async () => {
+    await expect(fetch(url)).rejects.toMatchObject({
+      code: expect.stringMatching(/^(?:ECONNREFUSED|ConnectionRefused)$/u),
+    });
+  });
 });

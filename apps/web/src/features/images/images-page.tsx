@@ -102,7 +102,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && images.length === 0 ? (
+      {listed.isSuccess && !listed.hasNextPage && images.length === 0 ? (
         <p className={pageStyles.muted}>
           {isAll
             ? 'No images yet. Images appear here when the assistant draws or imports one.'

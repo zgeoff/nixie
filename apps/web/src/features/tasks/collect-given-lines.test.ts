@@ -11,7 +11,7 @@ test('it says what a task has when it was given nothing by name', () => {
     'Skills: none',
     'Connected accounts: none',
     'It reads the persona and the pinned memory',
-    'Its report waits for the next turn of the conversation',
+    'Its report waits for the next turn of the conversation. If a forgotten task started this one, the report stays here.',
   ]);
 });
 
@@ -40,4 +40,17 @@ test('it names each thing that a task was given', () => {
     "It may write the assistant's own notes about itself",
     'Its report stays here',
   ]);
+});
+
+test.each([
+  ['wake', 'Its report starts a turn of Garden while it is open. Otherwise the report stays here.'],
+  [
+    'next-turn',
+    'Its report waits for the next turn of Garden while it is open. Otherwise the report stays here.',
+  ],
+  ['none', 'Its report stays here'],
+] as const)('it names the report destination for a child task with %s', (reports, line) => {
+  const task = buildMockWholeTask({ reports, startedBy: { taskID: 'garden', name: 'Garden' } });
+
+  expect(collectGivenLines(task)).toContain(line);
 });

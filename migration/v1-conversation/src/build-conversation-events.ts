@@ -16,10 +16,13 @@ import type {
 } from '@heynixie/threads/import';
 import { match } from 'ts-pattern';
 import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from './constants.ts';
-import type { ConversationPlan, PlannedMessage } from './types.ts';
+import type { ConversationPlan, MessageFiles, PlannedMessage } from './types.ts';
 
 interface BuildOptions {
   readonly systemID: string;
+
+  // By message ID, for each message that brought any.
+  readonly files: ReadonlyMap<string, MessageFiles>;
   readonly newID: () => string;
   readonly newShortID: () => string;
 }
@@ -27,9 +30,9 @@ interface BuildOptions {
 // How many messages one event takes, so no statement names too many.
 const TAKEN_AT_ONCE = 1000;
 
-// The conversation's thread first, then each message in v1 order, each taking the next seq above the
-// history. A message v1 had forgotten imports as erased, at the time v1 forgot it. The thread has
-// taken each one, so the first start answers nothing that v1 already did.
+// The conversation's thread first, then each message in v1 order behind the files it brought. A
+// message v1 had forgotten imports as erased, at the time v1 forgot it. The thread has taken each
+// one, so the first start answers nothing that v1 already did.
 export function buildConversationEvents(
   plan: ConversationPlan,
   options: BuildOptions,
@@ -67,10 +70,11 @@ export function buildConversationEvents(
     references: plan.sessionEventIDs.map((eventID) => buildCopiedFrom(eventID)),
   };
 
-  const messages = plan.messages.map((message): ImportRecord => {
+  const messages = plan.messages.flatMap((message): ImportRecord[] => {
     const parts = pickMessageParts(message, threadID);
+    const files = options.files.get(message.messageID);
 
-    return {
+    const delivered: ImportRecord = {
       eventID: options.newID(),
       atMs: message.atMs,
       actorID: message.actorID,
@@ -84,9 +88,20 @@ export function buildConversationEvents(
           ? message.content
           : {
               kind: 'present',
-              payload: { ...parts.payload, value: { text: message.content.text } },
+              payload: {
+                ...parts.payload,
+                value: {
+                  text: message.content.text,
+                  ...(message.content.pasted.length === 0
+                    ? {}
+                    : { pasted: message.content.pasted }),
+                  ...(files === undefined ? {} : { fileIDs: [...files.fileIDs] }),
+                },
+              },
             },
     };
+
+    return [...(files?.records ?? []), delivered];
   });
 
   const delivered = plan.messages
@@ -131,7 +146,7 @@ interface MessageParts {
   readonly payload: JsonObject;
 }
 
-// The sender a task's message arrives from, so an imported one reads as a live one does.
+// The sender a task's message arrives from, so an imported one has the same speaker as a live one.
 const TASK_SENDER = 'tasks';
 
 function pickMessageParts(message: PlannedMessage, threadID: string): MessageParts {

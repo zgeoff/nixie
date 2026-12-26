@@ -56,6 +56,38 @@ export interface TimelineNotes {
   readonly render: (notes: readonly TimelineNote[]) => ReactNode;
 }
 
+// Something of a module's that a turn showed the model, as it was then.
+export interface ShownItem {
+  readonly id: string;
+  readonly version: number;
+}
+
+export interface ShownItemsProps {
+  readonly items: readonly ShownItem[];
+  readonly threadID: string;
+
+  // when the turn ended, or null while it still works
+  readonly untilMs: number | null;
+}
+
+// How a module shows what a turn showed the model of its own.
+export interface ShownItemsView {
+  // what the module's items start with in a turn's shownItems, such as memory
+  readonly namespace: string;
+
+  // such as: 2 memories
+  readonly formatCount: (count: number) => string;
+  readonly View: ComponentType<ShownItemsProps>;
+}
+
+export interface ModelRequestProps {
+  readonly threadID: string;
+  readonly requestID: string;
+
+  // when it went to the model
+  readonly atMs: number;
+}
+
 export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
@@ -251,6 +283,10 @@ export interface WebModule<Feature extends string> {
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
 
+  // The triggers of this module's feature that a time fires. A stop of the conversation ends the waits
+  // for them, and leaves every other wait.
+  readonly timerTriggers?: readonly NameFor<Feature>[];
+
   // The times that a card offers when you put it off. One module at most. Until it answers, or with
   // none, a card offers the client's own.
   readonly readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
@@ -314,6 +350,15 @@ export interface WebModule<Feature extends string> {
 
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
+
+  // Whether this module's feature can listen to a recording now, which the conversation then offers to
+  // attach. Left out: it can't.
+  readonly useCanListen?: () => boolean;
+  readonly shownItems?: ShownItemsView;
+
+  // Opens what this module kept of a request to a model. It draws nothing for a request of which it
+  // kept nothing.
+  readonly ModelRequest?: ComponentType<ModelRequestProps>;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other.

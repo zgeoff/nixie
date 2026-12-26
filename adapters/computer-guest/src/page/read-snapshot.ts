@@ -5,6 +5,8 @@ import { readWithin } from '../screen/read-within.ts';
 import { buildSnapshotScript } from './build-snapshot-script.ts';
 import type { FrameSnapshot } from './join-frames.ts';
 import { readFrameAddress } from './read-frame-address.ts';
+import { readFrameSite } from './read-frame-site.ts';
+import { toOrigin } from './to-origin.ts';
 
 export interface SnapshotAsk {
   // the number of the next new control name
@@ -12,12 +14,15 @@ export interface SnapshotAsk {
 
   // Reads no control and none of the words that a person can edit, such as those of a rich-text box.
   readonly isWordsOnly?: boolean;
+
+  // the origins whose frames are left out, each with the frames inside it
+  readonly withheld?: readonly string[];
 }
 
 export interface PageSnapshot {
   readonly frames: readonly Frame[];
 
-  // of each frame in turn, and null for one that closed or never answered
+  // of each frame in turn, and null for one that closed, never answered or is left out
   readonly snapshots: readonly (FrameSnapshot | null)[];
 
   // the number of the next new control name
@@ -38,7 +43,19 @@ export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSn
   const taken: string[] = [];
   let next = ask.firstNew;
 
+  const withheld = new Set(ask.withheld);
+  const left = new Set<Frame>();
+
+  // the frame around another comes before it
   for (const frame of frames) {
+    const around = frame.parentFrame();
+
+    if (around !== null && left.has(around)) {
+      left.add(frame);
+      snapshots.push(null);
+      continue;
+    }
+
     const isWordsOnly = ask.isWordsOnly === true;
     const limit = isWordsOnly ? 0 : CONTROL_LIMIT - taken.length;
     const script = buildSnapshotScript({ next, taken, limit, isWordsOnly });
@@ -49,13 +66,23 @@ export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSn
         ? await evaluateSnapshot(frame, script)
         : await readWithin(evaluateInnerSnapshot(frame, script));
 
-    snapshots.push(snapshot);
-
-    if (snapshot !== null) {
-      taken.push(...snapshot.controls.map((control) => control.control));
-
-      next = snapshot.next;
+    if (snapshot === null) {
+      snapshots.push(null);
+      continue;
     }
+
+    next = snapshot.next;
+
+    const isWithheld = await probeWithheld(frame, snapshot, withheld);
+
+    if (isWithheld) {
+      left.add(frame);
+      snapshots.push(null);
+      continue;
+    }
+
+    snapshots.push(snapshot);
+    taken.push(...snapshot.controls.map((control) => control.control));
   }
 
   return { frames, snapshots, nextControl: next };
@@ -132,4 +159,26 @@ async function evaluateInnerSnapshot(frame: Frame, script: string): Promise<Fram
   const address = await readFrameAddress(frame);
 
   return address === snapshot.address ? snapshot : null;
+}
+
+// Whether the words of a frame inside the page come from an origin that is left out. A frame of no
+// origin is asked for the site that it came from, and counts as left out when nobody can tell.
+async function probeWithheld(
+  frame: Frame,
+  snapshot: FrameSnapshot,
+  withheld: ReadonlySet<string>,
+): Promise<boolean> {
+  if (withheld.size === 0 || frame.parentFrame() === null) {
+    return false;
+  }
+
+  const origin = toOrigin(snapshot.address);
+
+  if (origin !== 'null') {
+    return withheld.has(origin);
+  }
+
+  const site = await readWithin(readFrameSite(frame));
+
+  return site === null || withheld.has(site);
 }

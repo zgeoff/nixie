@@ -54,6 +54,7 @@ function setupTest() {
     },
     buildEntry: (entry: Partial<VaultEntry> = {}): VaultEntry => ({
       entryID: 'entry-1',
+      shortID: 'acc_k3m9',
       kind: 'password',
       groupID: 'group-1',
       label: 'Tide shop',
@@ -112,7 +113,7 @@ test('it still shows the locks when the entries did not load', async () => {
   expect(rendered.getByRole('heading', { name: 'Locked secrets' })).toBeInTheDocument();
 });
 
-test('it shows each entry with its group and its marks, and a forgotten one with its ID alone', async () => {
+test('it shows each entry with its group and its marks, and names a forgotten one by its short ID alone', async () => {
   const ctx = setupTest();
 
   const shown = await ctx.showEntries(
@@ -124,10 +125,11 @@ test('it shows each entry with its group and its marks, and a forgotten one with
       label: 'Garden card',
       username: null,
       sites: [],
-      refs: ['number-1', 'expiry-1', 'code-1'],
+      refs: ['card-1'],
     }),
     ctx.buildEntry({
       entryID: 'entry-3',
+      shortID: 'acc_p7w2',
       label: null,
       username: null,
       sites: [],
@@ -146,7 +148,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
       'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
     ],
     ['Garden card', 'Group market · Card'],
-    ['Forgotten entry entry-3', 'entry-3'],
+    ['Forgotten entry acc_p7w2', undefined],
   ]);
 });
 
@@ -168,22 +170,44 @@ test('it shows a password until you hide it', async () => {
   expect(shown.rendered.container).not.toHaveTextContent('fern-and-moss');
 });
 
-test('it reveals the three parts of a card as one line', async () => {
+test.each([
+  ['is no JSON', '4000001234567899'],
+  ['misses a part', '{"number":"4000001234567899","expiry":"11/31"}'],
+  ['has a part that is no text', '{"number":4000001234567899,"expiry":"11/31","code":"907"}'],
+])('it shows nothing of a card whose value %s, and says so', async (_name, value) => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('secrets.reveal', { value: '123' });
+  ctx.stub.updateValue('secrets.reveal', { value });
 
-  const shown = await ctx.showEntries(
-    ctx.buildEntry({ kind: 'card', refs: ['number-1', 'expiry-1', 'code-1'] }),
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card' }));
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal card' }));
+
+  const alert = await shown.rows.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'Nothing is shown. What this entry keeps can’t be read as a card.',
   );
+
+  expect(shown.rendered.container).not.toHaveTextContent('4000001234567899');
+});
+
+test('it reveals a whole card as one line, and asks once', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('secrets.reveal', {
+    value: '{"number":"4000001234567899","expiry":"11/31","code":"907"}',
+  });
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: 'card', refs: ['card-1'] }));
 
   await userEvent.click(shown.rows.getByRole('button', { name: 'Reveal card' }));
 
   const value = await shown.rows.findByLabelText('Card');
 
   expect({ text: value.textContent, asked: ctx.listCalls('secrets.reveal') }).toStrictEqual({
-    text: '123 · 123 · 123',
-    asked: [{ ref: 'number-1' }, { ref: 'expiry-1' }, { ref: 'code-1' }],
+    text: '4000001234567899 · 11/31 · 907',
+    asked: [{ ref: 'card-1' }],
   });
 });
 
@@ -501,6 +525,35 @@ test('it offers no card form while nixie takes no cards', async () => {
   await rendered.findByRole('form', { name: 'Add an entry' });
 
   expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
+});
+
+test('it lists a card with no buttons while nixie takes no cards, and leaves a password as it is', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    takesCards: false,
+    entries: [
+      ctx.buildEntry(),
+      ctx.buildEntry({ entryID: 'entry-2', kind: 'card', label: 'Garden card', sites: [] }),
+    ],
+  });
+
+  const rendered = ctx.show();
+
+  const card = await rendered.findByRole('listitem', { name: 'Garden card' });
+
+  const password = rendered.getByRole('listitem', { name: 'Tide shop' });
+
+  expect({
+    card: card.textContent,
+    cardButtons: within(card).queryAllByRole('button').length,
+    passwordForget: within(password).queryByRole('button', { name: 'Forget' }) !== null,
+  }).toStrictEqual({
+    card: 'Garden cardGroup default · Card · marlow',
+    cardButtons: 0,
+    passwordForget: true,
+  });
 });
 
 test('it counts the entries of each group, and removes no default group', async () => {

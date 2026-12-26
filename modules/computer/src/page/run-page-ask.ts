@@ -9,6 +9,7 @@ import type { ChallengeSolver } from '../challenge/types.ts';
 import type { Desktop } from '../session/open-desktop.ts';
 import type { ComputerScope } from '../types.ts';
 import { findSiteHost } from './find-site-host.ts';
+import { describeLeftOut, judgePage, readDenied } from './judge-page.ts';
 import { stagePage, stagePicture } from './stage-page.ts';
 import type { OpenedBy, PageRead } from './types.ts';
 
@@ -33,6 +34,10 @@ export async function runPageAsk(
 ): Promise<ActRefused | PageRead> {
   const guest = request.desktop.guest;
 
+  if (request.ask.kind === 'download' && !guest.checksDownloads) {
+    return buildRefused('failed', 'This desktop cannot check the site before saving a download.');
+  }
+
   const opened: OpenedBy = {
     guest: guest.guest,
     isNewDisk: guest.isNewDisk,
@@ -48,12 +53,38 @@ export async function runPageAsk(
     return toActRefused(pictured);
   }
 
-  const reply = await guest.ask(request.ask, { signal: context.signal });
+  const download: { origin: string | null; reason: string | null } = { origin: null, reason: null };
+
+  const reply = await guest.ask(request.ask, {
+    signal: context.signal,
+    checkDownload: async (origin) => {
+      download.reason = await readDenied(context, origin);
+
+      download.origin = origin;
+
+      return download.reason === null;
+    },
+  });
+
+  if (download.reason !== null) {
+    return refuseDownload(download.reason);
+  }
+
+  // Check again if the file came from a different site than the guest asked about.
+  const denied =
+    reply.kind === 'downloaded' && reply.from !== download.origin
+      ? await discardDenied(context, guest, reply)
+      : null;
+
+  if (denied !== null) {
+    return denied;
+  }
 
   if (reply.kind === 'page' || reply.kind === 'downloaded') {
     const read = await finishPage(plan, context, { ...request, reply, opened });
 
-    return read.kind === 'page' && pictured?.kind === 'picture'
+    // the control may show through a frame that was left out
+    return read.kind === 'page' && read.leftOut === null && pictured?.kind === 'picture'
       ? withControlPicture(plan, context, read, pictured)
       : read;
   }
@@ -63,6 +94,37 @@ export async function runPageAsk(
   }
 
   return toActRefused(reply);
+}
+
+function refuseDownload(reason: string): ActRefused {
+  return buildRefused(
+    'site-denied',
+    `The file came from a site that a rule denies, so it was not kept: ${reason}`,
+  );
+}
+
+// Removes a download that came from a denied site, or gives null for one that stays.
+async function discardDenied(
+  context: AttemptContext<ComputerScope>,
+  guest: Desktop['guest'],
+  reply: Extract<GuestReply, { kind: 'downloaded' }>,
+): Promise<ActRefused | null> {
+  const reason = await readDenied(context, reply.from);
+
+  if (reason === null) {
+    return null;
+  }
+
+  const discarded = await guest.ask(
+    { kind: 'discard-download', path: reply.path },
+    { signal: context.signal },
+  );
+
+  if (discarded.kind !== 'done') {
+    throw new Error(`the desktop answered discard-download with ${discarded.kind}`);
+  }
+
+  return refuseDownload(reason);
 }
 
 type PageReply = Extract<GuestReply, { kind: 'downloaded' | 'page' }>;
@@ -77,62 +139,49 @@ async function finishPage(
   context: AttemptContext<ComputerScope>,
   request: FinishRequest,
 ): Promise<ActRefused | PageRead> {
+  const guest = request.desktop.guest;
   const reply = request.reply;
 
-  const denied = await readDenied(context, reply.page);
+  const judged = await judgePage(context, guest, {
+    page: reply.page,
+    mayHaveActed: request.ask.kind !== 'read',
+  });
 
-  if (denied !== null) {
+  if (judged.kind === 'refused') {
     await closeOpened(context, request, reply.page);
 
-    return denied;
+    return judged;
   }
 
   const solved = await solveChallenge({
     solver: plan.solver,
     context,
-    guest: request.desktop.guest,
-    page: reply.page,
+    guest,
+    page: judged.page,
   });
 
   // The page that follows a solved challenge may be on another site.
-  const deniedNext = solved.page === reply.page ? null : await readDenied(context, solved.page);
+  const next =
+    solved.page === judged.page
+      ? judged
+      : await judgePage(context, guest, { page: solved.page, mayHaveActed: true });
 
-  if (deniedNext !== null) {
+  if (next.kind === 'refused') {
     await closeOpened(context, request, solved.page);
 
-    return deniedNext;
+    return next;
   }
 
   return {
     kind: 'page',
     opened: request.opened,
-    staged: await stagePage(plan.files, context, solved.page),
+    staged: await stagePage(plan.files, context, next.page),
     front: reply.front,
     isAtEnd: reply.kind === 'page' ? reply.isAtEnd : null,
     challenge: solved.note,
+    leftOut: next.leftOut,
     ...(reply.kind === 'downloaded' ? { saved: { path: reply.path, bytes: reply.bytes } } : {}),
   };
-}
-
-// The refusal for a page of a site that a rule denies, or null.
-async function readDenied(
-  context: AttemptContext<ComputerScope>,
-  page: GuestPage,
-): Promise<ActRefused | null> {
-  if (findSiteHost(page.address) === null) {
-    return null;
-  }
-
-  const ruling = await context.checkDestination(page.address);
-
-  return ruling.kind === 'deny' ? toSiteDenied(ruling.reason) : null;
-}
-
-export function toSiteDenied(reason: string): ActRefused {
-  return buildRefused(
-    'site-denied',
-    `The page is on a site that a rule denies, so nothing of it was returned: ${reason}`,
-  );
 }
 
 // Closes the tab that the ask opened, because the assistant never hears its name.
@@ -158,9 +207,32 @@ async function withControlPicture(
     pictured.front.tab === read.staged.page.tab &&
     pictured.front.page === read.staged.page.page;
 
-  const shown = isSamePage
-    ? await stagePicture(plan.files, context, pictured.picture.base64)
-    : null;
+  if (!isSamePage) {
+    return read;
+  }
+
+  // a frame that lay over the control may have gone since
+  const host = findSiteHost(read.staged.page.address);
+
+  const gone = pictured.shown.filter(
+    (origin) => !read.staged.page.frames.includes(origin) && findSiteHost(origin) !== host,
+  );
+
+  for (const origin of gone) {
+    const reason = await readDenied(context, origin);
+
+    if (reason !== null) {
+      const files = { ...read.staged.files, picture: null };
+
+      return {
+        ...read,
+        staged: { ...read.staged, files },
+        leftOut: describeLeftOut([reason]),
+      };
+    }
+  }
+
+  const shown = await stagePicture(plan.files, context, pictured.picture.base64);
 
   return shown === null ? read : { ...read, shown };
 }

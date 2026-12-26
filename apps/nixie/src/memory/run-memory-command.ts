@@ -7,6 +7,7 @@ import type { MemoryArgs } from './parse-memory-args.ts';
 
 export interface MemoryCommand extends HostActionCommand {
   readonly args: Exclude<MemoryArgs, { kind: 'usage' }>;
+  readonly print: (line: string, stream?: 'stderr') => void;
 
   // resolves when you stop the command, which ends a reset after the fact it is on
   readonly stopRequested: Promise<void>;
@@ -15,8 +16,14 @@ export interface MemoryCommand extends HostActionCommand {
 const RESET_WARNING = [
   'This forgets every fact in memory, with every version, and keeps the conversation, the notes and all the rest.',
   'Only a restore from a backup undoes it.',
+  'The model provider keeps anything nixie already sent it.',
   'Run nixie reset --only memories --yes to forget them.',
 ].join('\n');
+
+const forgottenSchema = z.object({
+  itemIDs: z.array(z.string()),
+  mayLeaveQuotes: z.boolean().optional(),
+});
 
 // Reads or changes one fact of the running nixie and prints what came of it as JSON, or forgets every
 // fact. Returns the exit code.
@@ -49,6 +56,11 @@ export async function runMemoryCommand(command: MemoryCommand): Promise<number> 
     .with({ kind: 'pin' }, (pin) => resolvePin(command, pin.itemID, pin.isPinned))
     .with({ kind: 'forget-all' }, () => resolveForgetAll(command))
     .exhaustive();
+
+  // Keep the single-item command's JSON on stdout.
+  if (args.kind === 'forget' && outcome.kind === 'done') {
+    command.print(formatForgotten(forgottenSchema.parse(outcome.value)), 'stderr');
+  }
 
   // a fact, a quote or a rule's name may hold text from outside
   command.print(escapeControls(formatOutcome(args, outcome)));
@@ -157,11 +169,6 @@ async function resolvePin(
       });
 }
 
-const forgottenSchema = z.object({
-  itemIDs: z.array(z.string()),
-  mayLeaveQuotes: z.boolean().optional(),
-});
-
 const forgottenOldestSchema = forgottenSchema.extend({
   left: z.object({ items: z.int(), startedAtMs: z.int() }),
 });
@@ -252,6 +259,12 @@ function formatFacts(count: number): string {
   return `${count} ${count === 1 ? 'fact' : 'facts'}`;
 }
 
+function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
+  const quotes = forgotten.mayLeaveQuotes === true ? MAY_LEAVE_QUOTES : '';
+
+  return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.${quotes}`;
+}
+
 function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {
   if (outcome.kind === 'refused') {
     return outcome.line;
@@ -260,10 +273,4 @@ function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): strin
   return args.kind === 'forget-all'
     ? formatForgotten(forgottenSchema.parse(outcome.value))
     : JSON.stringify(outcome.value);
-}
-
-function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
-  const quotes = forgotten.mayLeaveQuotes === true ? MAY_LEAVE_QUOTES : '';
-
-  return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them.${quotes}`;
 }

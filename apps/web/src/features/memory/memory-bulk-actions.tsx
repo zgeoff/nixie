@@ -9,7 +9,10 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
@@ -250,7 +253,7 @@ function describeChange(change: BulkChange, picked: PickedRows): string {
     .with(
       'forget',
       () =>
-        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
+        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
     )
     .exhaustive();
 }

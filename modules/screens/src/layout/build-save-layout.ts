@@ -16,14 +16,17 @@ const input = z.strictObject({
   name: z.string().trim().min(1).max(64).describe('A name for it, such as Evening.'),
 });
 
+const outputSchema = z.object({ layoutID: field.id(LAYOUT_TYPE) });
+const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.noLayout]);
+
 export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.',
     input,
     content: ['name'],
-    output: z.object({ layoutID: field.id(LAYOUT_TYPE) }),
-    refusal: z.discriminatedUnion('kind', [refusals.noScreen, refusals.noLayout]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     impact: (given) => ({
       ...CHANGE_IMPACT,

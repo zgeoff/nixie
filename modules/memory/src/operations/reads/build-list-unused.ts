@@ -38,7 +38,7 @@ export function buildListUnused(
 ): Operation<MemoryScope, ListUnusedInput, z.infer<typeof listUnusedOutput>> {
   return {
     description:
-      'Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. sinceMs says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.',
+      'Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. since says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.',
     toolName: 'memory_list_unused',
     input: listUnusedInput,
     output: listUnusedOutput,

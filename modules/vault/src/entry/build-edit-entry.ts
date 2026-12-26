@@ -2,6 +2,7 @@ import { done } from '@heynixie/kernel';
 import type { Effect } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
+  CARDS_OFF_MESSAGE,
   CHANGES_VAULT,
   ENTRY_SUBJECT_TYPE,
   GROUP_SUBJECT_TYPE,
@@ -126,7 +127,7 @@ async function readEditable(
   }
 
   if (entry.kind === 'card' && !plan.takesCards) {
-    return refuseVault('cards-off', 'A card takes no change while the wallet is off.');
+    return refuseVault('cards-off', CARDS_OFF_MESSAGE);
   }
 
   if (entry.kind === 'card' && input.password !== undefined) {

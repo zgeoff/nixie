@@ -38,6 +38,41 @@ test('it seals a value under the key it is given, and the scrub knows it no more
   });
 });
 
+test('it scrubs nothing of a sealed value with parts, but what another kept secret still holds', async () => {
+  const ctx = await setupTest();
+
+  const parts = { serial: { hide: 'as-text' }, pin: { hide: 'as-lone-digits' } } as const;
+
+  const door = await ctx.write((tx) =>
+    ctx.passwords.put(tx, {
+      value: '{"serial":"shed-pass-71","pin":"4821"}',
+      label: 'door',
+      sites: {
+        origins: ['https://shed.test'],
+        methods: [],
+        placement: { kind: 'typed', parts },
+      },
+    }),
+  );
+
+  await ctx.put('shed-pass-71');
+
+  const text = 'shed-pass-71, PIN 4821, {"serial":"shed-pass-71","pin":"4821"}';
+  const before = ctx.service.scrubText(text);
+
+  await ctx.write((tx) => ctx.passwords.sealUnder(tx, [door.ref], ctx.first));
+
+  expect({
+    before,
+    after: ctx.service.scrubText(text),
+    isInStore: await ctx.readIsInStore('4821'),
+  }).toStrictEqual({
+    before: '[secret removed], PIN [secret removed], [secret removed]',
+    after: '[secret removed], PIN 4821, {"serial":"[secret removed]","pin":"4821"}',
+    isInStore: false,
+  });
+});
+
 test('it seals none of several secrets when one of them goes in a request', async () => {
   const ctx = await setupTest();
   const door = await ctx.put('sow-deep-at-dawn');

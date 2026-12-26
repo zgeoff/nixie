@@ -45,6 +45,11 @@ interface DeliveredMail extends RawMail {
   readonly receivedAtMs?: number;
 }
 
+interface CardEdit {
+  readonly path: readonly string[];
+  readonly value: string;
+}
+
 const START_MS = Date.parse('2026-12-20T09:00:00.000Z');
 const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
@@ -102,6 +107,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
             : Promise.reject(new Error('the reader ended with no answer')),
       },
       tagLinks: null,
+      scrubText: secretsService.scrubText,
       isYours: (_wired, place) => {
         const since = state.yours.has(place.id) ? { sinceSeq: 1 } : null;
 
@@ -213,8 +219,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
     }
   };
 
-  const connect = async (address = 'nixie@mail.example') => {
-    const connected = await act('mail.connect', { address, token: 'pear-pear-pear' });
+  // The secrets service keeps the token, so every read scrubs it from then on.
+  const connect = async (address = 'nixie@mail.example', token = 'pear-pear-pear') => {
+    const connected = await act('mail.connect', { address, token });
 
     await waitForQuiet();
 
@@ -300,6 +307,28 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
 
       return questions.value;
     },
+
+    // Approves the one card that waits, with your edits, and gives what became of the answer.
+    approveCard: async (edits: readonly CardEdit[] = []) => {
+      const questions = await running.host.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      const [card] = questions.value;
+
+      invariant(card?.description.kind === 'drawn', 'a card waits');
+
+      const answered = await running.host.capability().act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.description.version,
+        ...(edits.length === 0 ? {} : { edits }),
+      });
+
+      invariant(answered.kind === 'done', () => `the answer ended ${answered.kind}`);
+
+      return answered.value;
+    },
     countEvents: async (kind: string) => {
       const payloads = await running.host.readKindPayloads(kind);
 
@@ -319,6 +348,8 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       running.host.host.readPorts((wired) =>
         current.parts.mail.isOwnAddress(wired, { kind: 'address', id }),
       ),
+    readGetsMail: (username: string | null) =>
+      running.host.host.readPorts((wired) => current.parts.mail.readGetsMail(wired, username)),
     writeRestored: () =>
       running.host.writeRestored({ copyID: 'copy-1', takenAtMs: started.clock.now() }),
     crash: async () => {

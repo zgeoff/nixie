@@ -94,7 +94,7 @@ test('it reports a click done with no picture when the desktop cannot be capture
     expect: { kind: 'other', window: '0x1' },
   });
 
-  expect(reply).toStrictEqual({ kind: 'screen', picture: null });
+  expect(reply).toStrictEqual({ kind: 'screen', picture: null, shown: [] });
   expect(ctx.driver.inputs).toHaveLength(1);
 });
 

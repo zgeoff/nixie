@@ -1,11 +1,12 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { WebModule } from '../../system/modules/types.ts';
+import type { ShownItemsProps, WebModule } from '../../system/modules/types.ts';
 import { MEMORY_READS } from './constants.ts';
 import { describeMemoryCitations } from './describe-memory-citations.ts';
 import { MemoryPage } from './memory-page.tsx';
 import { readMemorySearch } from './read-memory-search.ts';
+import { ShownMemoryList } from './shown-memory-list.tsx';
 import { useMemoryNotes } from './use-memory-notes.tsx';
 
 export const memoryModule: WebModule<'memory'> = {
@@ -29,6 +30,11 @@ export const memoryModule: WebModule<'memory'> = {
   ],
   describeForget: describeMemoryCitations,
   erasingOperations: ['memory.forget'],
+  shownItems: {
+    namespace: 'memory',
+    formatCount: (count) => (count === 1 ? '1 memory' : `${count} memories`),
+    View: MemoryShownItems,
+  },
   useTimelineNotes: useMemoryNotes,
 };
 
@@ -41,6 +47,16 @@ function MemoryRoute(): ReactNode {
         void navigate({ to: '/memory', search });
       }}
       search={readMemorySearch(useSearch({ strict: false }))}
+    />
+  );
+}
+
+function MemoryShownItems(props: ShownItemsProps): ReactNode {
+  return (
+    <ShownMemoryList
+      threadID={props.threadID}
+      untilMs={props.untilMs}
+      versions={props.items.map((item) => ({ itemID: item.id, version: item.version }))}
     />
   );
 }

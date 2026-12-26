@@ -42,7 +42,7 @@ and wait for the first reply. Then approve the card, which opens the passkey she
 ```wringer
 bun verify browser goto /approvals
 bun verify browser click --role button --name 'Sign in on tide-shop.example'
-bun verify browser click --role button --name Approve
+bun verify browser click --role button --name 'Sign in'
 bun verify model received --text 'Welcome, marlow'
 bun verify model received --text low-tide-at-dawn
 ```

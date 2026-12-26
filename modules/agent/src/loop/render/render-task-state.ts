@@ -1,5 +1,6 @@
 import type { ActionResult } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
+import { formatHeldBack } from '../../words/render/format-held-back.ts';
 import { CUT_ACTION_TEXTS, LOST_RESULT_TEXTS } from '../constants.ts';
 
 // The family of an action that waits for the user's answer.
@@ -104,7 +105,7 @@ function renderActionStatus(result: ActionResult, owner: string): string | null 
         .with({ mayHaveGone: true }, { kind: 'unknown' }, () => UNKNOWN)
         .with({ kind: 'failed' }, () => FAILED)
         .with({ kind: 'abandoned', by: 'owner' }, () => `cancelled, because ${owner} dropped it`)
-        .with({ kind: 'abandoned', by: 'ruling' }, () => 'cancelled, because a rule refused it')
+        .with({ kind: 'abandoned', by: 'ruling' }, () => formatHeldBack(owner))
         .with(
           { kind: 'abandoned', by: 'forget' },
           () => 'cancelled, because something it was about was forgotten',

@@ -19,7 +19,7 @@ export interface MemoryView {
 }
 
 // One item as the assistant reads it: its words between two tags, then the line that says what it is,
-// such as "mem_7k2p v2 · 3 May · edited 8 May · you noted it · from a message".
+// such as "mem_7k2p v2 · 3 May · edited 8 May · you noted it · from a message · Robin approved".
 export function renderMemoryItem(item: RecalledItem, view: MemoryView): readonly string[] {
   const kinds = formatSourceKinds(item.sources);
 
@@ -28,10 +28,11 @@ export function renderMemoryItem(item: RecalledItem, view: MemoryView): readonly
     formatDays(item, view),
     pickWriterLabel(item, view),
     ...(kinds === null ? [] : [`from ${kinds}`]),
+    ...(item.isApproved ? [`${view.ownerName} approved`] : []),
   ];
 
   return [
-    `- ${renderWords('memory-text', item.text, view.newFence())}`,
+    `- ${renderWords('memory-text', item.text, view.newFence())}${formatLinkCounts(item)}`,
     `  ${facts.join(' · ')}`,
     ...(item.quote === undefined
       ? []
@@ -63,4 +64,18 @@ function pickWriterLabel(
     item.threadID === view.conversationThreadID;
 
   return isOwn ? 'you noted it' : 'a task noted it';
+}
+
+// The notes that argue with the item, such as " (disputed by 1 note · superseded by 2 notes)".
+function formatLinkCounts(item: Pick<RecalledItem, 'linkCounts'>): string {
+  const counts = [
+    { verb: 'disputed', count: item.linkCounts?.disputes ?? 0 },
+    { verb: 'superseded', count: item.linkCounts?.supersedes ?? 0 },
+  ].filter((entry) => entry.count > 0);
+
+  const words = counts.map(
+    (entry) => `${entry.verb} by ${entry.count} ${entry.count === 1 ? 'note' : 'notes'}`,
+  );
+
+  return words.length === 0 ? '' : ` (${words.join(' · ')})`;
 }

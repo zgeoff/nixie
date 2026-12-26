@@ -11,6 +11,7 @@ export {
 export { notebook, type NotebookFeature } from './notebook.ts';
 
 export type {
+  CountLinksTo,
   DescribeRecord,
   LinkTargets,
   LinkType,

@@ -7,6 +7,7 @@ import type { DoneReply } from '../call/types.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import { toReason } from '../servers/to-reason.ts';
 import type { ProtocolForm, ServerLine } from '../types.ts';
+import { UnusableAnswerError } from '../unusable-answer-error.ts';
 import { buildStatusReason } from './build-status-reason.ts';
 import { openSession } from './open-session.ts';
 import { sendRequest } from './send-request.ts';
@@ -65,7 +66,7 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneRe
   }
 
   if (reply.kind === 'broken') {
-    throw new ServerFaultError(reply.reason);
+    throw new UnusableAnswerError(reply.fault);
   }
 
   return reply;

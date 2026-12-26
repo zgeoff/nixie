@@ -21,6 +21,7 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     writtenBy: 'owner',
     threadID: null,
     model: null,
+    isApproved: false,
     usage: 'never came up',
     sources: [],
     ...overrides,

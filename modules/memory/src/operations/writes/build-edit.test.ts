@@ -7,6 +7,35 @@ function setupTest() {
   return startMemoryHost({ startMs: 1_000_000 });
 }
 
+test('it points the assistant at a note for a text that is too long, and not you', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const long = { itemID: written.itemID, version: 1, text: 'x'.repeat(2001) };
+
+  const yours = await ctx.owner.act('memory.edit', long);
+  const seen = await ctx.assistant.act('memory.edit', long);
+
+  expect([yours, seen]).toMatchObject([
+    {
+      kind: 'refused',
+      refusal: {
+        message: 'text is 1 characters over. Shorten it to at most 2000 for subject owner.',
+      },
+    },
+    {
+      kind: 'refused',
+      refusal: {
+        message:
+          'text is 1 characters over. Shorten it to at most 2000 for subject owner. If you can write notes, use one for longer text.',
+      },
+    },
+  ]);
+});
+
 test('it writes a new version that keeps the fields the edit leaves out, and marks an assistant edit untrusted', async () => {
   const ctx = await setupTest();
 

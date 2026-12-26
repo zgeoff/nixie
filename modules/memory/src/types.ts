@@ -27,6 +27,12 @@ export interface MemoryClear {
 
   // The last version that changed the text or the end time.
   readonly wordsVersion?: number | undefined;
+
+  // The version of the last edit, when a restore dropped a passed end time after it.
+  readonly editedVersion?: number | undefined;
+
+  // Whether the owner approved the words on a card.
+  readonly isApproved?: true | undefined;
   readonly byOwner?: boolean | undefined;
   readonly threadID?: string | null | undefined;
   readonly lapse?: true | undefined;
@@ -42,6 +48,10 @@ export interface FactsTable {
   readonly provenance: Provenance;
   readonly until_ms: number | null;
   readonly words_version: number;
+
+  // The version whose time dates the last edit.
+  readonly edited_version: number;
+  readonly is_approved: 0 | 1;
   readonly is_by_owner: 0 | 1;
   readonly thread_id: string | null;
   readonly model: string | null;
@@ -132,18 +142,32 @@ export interface TriggerSettings {
   readonly minSimilarity: number;
 }
 
-interface LinkedNotes {
-  // The first of them, each with its checklist item, when the link starts from one, and how it links.
+// How many notes dispute an item, and how many replace it.
+interface LinkCounts {
+  readonly disputes: number;
+  readonly supersedes: number;
+}
+
+interface LinkedNotes extends LinkCounts {
+  // The first of them, each with its title, its checklist item, when the link starts from one, and how
+  // it links. The title is null for a note that won't open.
   readonly notes: readonly {
     readonly note: SubjectRef;
+    readonly title: string | null;
     readonly item: number | null;
     readonly type: string;
   }[];
 
-  // How many link to it, and how many of those dispute it or replace it.
+  // How many link to it in all.
   readonly total: number;
-  readonly disputes: number;
-  readonly supersedes: number;
+}
+
+interface LinkedMoments {
+  // The first of them, each with its title, or null when it can't be read.
+  readonly moments: readonly { readonly moment: SubjectRef; readonly title: string | null }[];
+
+  // How many link to it in all.
+  readonly total: number;
 }
 
 export interface MemoryOptions {
@@ -157,6 +181,9 @@ export interface MemoryOptions {
   readonly pinnedCoreTokens?: number;
   readonly index?: Partial<IndexSettings>;
   readonly triggers?: Partial<TriggerSettings>;
+
+  // Takes every known secret out of a text. A read scrubs the text of an item before it shortens it.
+  readonly scrubText: (text: string) => string;
 
   // The model of a thread, which each version keeps with who wrote it.
   readonly readThreadModel: (
@@ -185,6 +212,21 @@ export interface MemoryOptions {
     action: ActionOrigin,
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkedNotes>>;
+
+  // The counts alone, by the item's ID, for a turn's context, which may not read a note. Left out: a
+  // turn shows none.
+  readonly countLinksTo?: (
+    wired: WiredRead,
+    items: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, LinkCounts>>;
+
+  // The moments that link to each item, by the item's ID, for an action that may read them. Left out:
+  // a recall shows none.
+  readonly readMomentsOf?: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    items: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, LinkedMoments>>;
 
   // Whether a message is the owner's own, for an action that cites it.
   readonly probeOwnMessage: (
@@ -247,6 +289,7 @@ export type {
   ItemSearch,
   RecalledItem,
   ShownSource,
+  StateChange,
 } from './operations/recalled-item-output.ts';
 
 export type MemoryChange = 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';

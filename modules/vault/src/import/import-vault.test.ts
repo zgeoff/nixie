@@ -17,7 +17,9 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
+import { buildCardSites } from '../entry/build-card-sites.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
+import { sealEarlierValue } from '../lock/cipher/test-utils/seal-earlier-value.ts';
 import { buildVaultParts } from '../test-utils/build-vault-parts.ts';
 import { importVault } from './import-vault.ts';
 import { buildEarlierLock } from './test-utils/build-earlier-lock.ts';
@@ -27,6 +29,9 @@ interface EarlierEntry extends Partial<Omit<ImportedEntry, 'label' | 'value'>> {
   readonly label: string;
   readonly password?: string;
   readonly sealed?: ReturnType<typeof buildEarlierLock>['sealed'];
+
+  // What a sealed entry holds, which is a password unless it says so.
+  readonly holds?: 'card' | 'password';
   readonly card?: { readonly number: string; readonly expiry: string; readonly code: string };
 }
 
@@ -83,7 +88,7 @@ async function setupTest() {
           { groupID: 'shed', shortID: 'g7k2m9x4qd', name: 'garden', isDefault: true, added },
         ],
         entries: given.kept.map((kept, index) => {
-          const { password, sealed, card, ...entry } = kept;
+          const { password, sealed, holds = 'password', card, ...entry } = kept;
 
           const open: ImportedEntry['value'] =
             card === undefined
@@ -101,7 +106,7 @@ async function setupTest() {
             sites: ['https://shop.test'],
             pending: null,
             ...entry,
-            value: sealed === undefined ? open : { ...sealed, kind: 'locked' },
+            value: sealed === undefined ? open : { ...sealed, kind: 'locked', holds },
           };
         }),
         forgotten: given.forgotten ?? [],
@@ -245,7 +250,13 @@ test('it lists each password, card and group of an earlier nixie, and shows what
       .map((ref) => opened.you.act('secrets.reveal', { ref })),
   );
 
-  const kept = { groupID: 'shed', isPending: false, isLocked: false, isForgotten: false };
+  const kept = {
+    shortID: expect.any(String),
+    groupID: 'shed',
+    isPending: false,
+    isLocked: false,
+    isForgotten: false,
+  };
 
   expect(vault).toStrictEqual({
     groups: [{ groupID: 'shed', name: 'garden', isDefault: true }],
@@ -254,6 +265,7 @@ test('it lists each password, card and group of an earlier nixie, and shows what
       {
         ...kept,
         entryID: 'gone',
+        shortID: 'a0q2m9x4kz',
         kind: 'password',
         label: null,
         username: null,
@@ -282,7 +294,7 @@ test('it lists each password, card and group of an earlier nixie, and shows what
         username: null,
         sites: [],
         isAssistantOwned: false,
-        refs: [expect.any(String), expect.any(String), expect.any(String)],
+        refs: [expect.any(String)],
         warning: null,
       },
     ],
@@ -290,9 +302,7 @@ test('it lists each password, card and group of an earlier nixie, and shows what
 
   expect(shown.map((one) => (one.kind === 'done' ? one.value : one.kind))).toStrictEqual([
     { value: 'low-tide-at-dawn' },
-    { value: '4000111122223333' },
-    { value: '11/31' },
-    { value: '907' },
+    { value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}' },
   ]);
 });
 
@@ -356,18 +366,40 @@ test('it opens a password that an earlier nixie locked with the copy of its pass
   expect(client.openSealedKey(needs.opens.sealedKey, privateKey)).toBeString();
 });
 
-test('it opens a password that an earlier nixie locked, after its recovery code', async () => {
+test.each([
+  {
+    holds: 'password' as const,
+    sites: ['https://shop.test'],
+    seal: (earlier: ReturnType<typeof buildEarlierLock>) => earlier.sealed,
+    value: 'sow-deep-at-dawn-7',
+    kept: {
+      origins: ['https://shop.test'],
+      methods: [],
+      placement: { kind: 'typed', noun: 'password' },
+    },
+  },
+  {
+    holds: 'card' as const,
+    sites: [],
+    seal: (earlier: ReturnType<typeof buildEarlierLock>) =>
+      sealEarlierValue(earlier.lock, '{"number":"4000111122223333","expiry":"11/31","code":"907"}'),
+    value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
+    kept: buildCardSites(),
+  },
+])('it opens a $holds that an earlier nixie locked, after its recovery code', async (row) => {
   const ctx = await setupTest();
 
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
 
   await ctx.bringIn({
-    kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
+    kept: [{ label: 'Tide shop', holds: row.holds, sites: row.sites, sealed: row.seal(earlier) }],
     lock: earlier.lock,
   });
 
   const opened = await ctx.open();
+  const secretsKept = await opened.host.readPorts((wired) => opened.vault.entries.list({ wired }));
+  const listed = await opened.readVault();
   const ref = await opened.readFirstRef();
   const before = await opened.you.act('secrets.reveal', { ref });
   const read = await opened.you.act('vault.read-lock', {});
@@ -414,7 +446,16 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
     },
   );
 
-  expect({ before, copies: view.copies, added, shown: shown.result }).toStrictEqual({
+  expect({
+    entries: listed.entries.map((entry) => [entry.kind, entry.isLocked, entry.refs.length]),
+    sites: secretsKept.kept.map((secret) => secret.sites),
+    before,
+    copies: view.copies,
+    added,
+    shown: shown.result,
+  }).toStrictEqual({
+    entries: [[row.holds, true, 1]],
+    sites: [row.kept],
     before: {
       kind: 'refused',
       actionID: expect.any(String),
@@ -431,7 +472,7 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
     shown: {
       kind: 'done',
       actionID: expect.any(String),
-      value: { value: 'sow-deep-at-dawn-7' },
+      value: { value: row.value },
       sources: [{ type: 'secrets.secret', id: expect.any(String) }],
     },
   });

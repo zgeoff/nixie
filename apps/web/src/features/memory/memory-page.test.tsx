@@ -1,7 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
@@ -12,6 +13,7 @@ import { pickField } from '../../system/utils/pick-field.ts';
 import { memoryModule } from './memory-module.tsx';
 import { MemoryPage } from './memory-page.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
+import type { MemorySearch } from './types.ts';
 
 test('it opens with the pinned items, how full their space is, and the topics', async () => {
   const stub = buildStubNixie({
@@ -150,7 +152,7 @@ test('it forgets everything only on a second press, which says how many items go
   await user.click(ask);
 
   await rendered.findByText(
-    'Forget everything in memory? 14 items will go, with every version. Only a backup can bring them back.',
+    'Forget everything in memory? 14 items will go, with every version. Only a backup can bring them back. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.',
   );
 
   const before = stub.calls.filter((call) => call.operation === 'memory.forget').length;
@@ -688,6 +690,7 @@ test("it shows each module's line after you forget the items you ticked", async 
   );
 
   const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const question = rendered.getByText(/^Forget 1 item for good\?/u).textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
@@ -695,6 +698,27 @@ test("it shows each module's line after you forget the items you ticked", async 
 
   expect(early).toBeNull();
   expect(shown).toBeInTheDocument();
+
+  expect(question).toBe(
+    "Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Backups you've already made keep it until you delete them. The model provider keeps anything nixie already sent it.",
+  );
+});
+
+test('it says of an empty list of unused items only what holds for a store of any age', async () => {
+  const stub = buildStubNixie({
+    'memory.list-unused': { items: [], total: 0, sinceMs: null, after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'unused' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const empty = await rendered.findByText(
+    'No unpinned item in use has gone more than 60 days without coming up.',
+  );
+
+  expect(empty).toBeInTheDocument();
 });
 
 test('it asks whose the items are before it moves items of more than one kind', async () => {
@@ -874,6 +898,293 @@ test('it saves no export once this browser is locked', async () => {
 
   expect(alert.textContent).toBe(
     'The export saved nothing. This browser locked before it was ready.',
+  );
+});
+
+test('it saves the export under the day, with what nixie remembers in it', async () => {
+  const user = userEvent.setup();
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+  const saved = spyOn(URL, 'createObjectURL');
+
+  onTestFinished(() => {
+    click.mockRestore();
+    saved.mockRestore();
+  });
+
+  const item = buildMockMemoryItem();
+
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  stub.updateValueByInput('memory.list', (input) => ({
+    items: pickField(input, 'state') === 'active' ? [{ kind: 'item', item }] : [],
+    total: 1,
+    after: null,
+    core: { items: 0, tokens: 0, budgetTokens: 2000 },
+  }));
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const save = await rendered.findByRole('button', { name: 'Export' });
+
+  await user.click(save);
+  await rendered.findByText('nixie saved all of memory as a file.');
+
+  const blob = saved.mock.calls[0]?.[0];
+
+  invariant(blob instanceof Blob);
+
+  const text = await blob.text();
+
+  const file: unknown = JSON.parse(text);
+
+  expect({ links: click.mock.contexts, file }).toStrictEqual({
+    links: [expect.objectContaining({ download: 'nixie-memory-2027-01-15.json' })],
+    file: {
+      exportedAtMs: 1_800_000_000_000,
+      active: [{ kind: 'item', item }],
+      retired: [],
+      forgotten: [],
+    },
+  });
+});
+
+test('it saves nothing and says so when the export fails', async () => {
+  const user = userEvent.setup();
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+
+  onTestFinished(() => {
+    click.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const save = await rendered.findByRole('button', { name: 'Export' });
+
+  await user.click(save);
+
+  const alert = await rendered.findByText(/The export saved nothing/u);
+
+  expect({ said: alert.textContent, clicks: click.mock.calls.length }).toStrictEqual({
+    said: 'The export saved nothing. This nixie runs no feature for this, so nothing changed.',
+    clicks: 0,
+  });
+});
+
+test('it searches for the words you type, without the spaces around them', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={onSearch} search={{}} />, {
+    nixie: buildStubNixie({}).nixie,
+  });
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await user.type(words, ' ferns {Enter}');
+
+  expect(onSearch.mock.calls).toStrictEqual([[{ query: 'ferns' }]]);
+});
+
+test('it goes back to the whole of memory when you empty the box and search', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'recalled', items: [], missing: [], after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ query: 'ferns' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await user.clear(words);
+  await user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  expect(onSearch.mock.calls).toStrictEqual([[{}]]);
+});
+
+test("it finds items by your words, and marks nixie's own notes among them", async () => {
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'recalled',
+      items: [
+        buildMockMemoryItem(),
+        buildMockMemoryItem({
+          itemID: 'item-2',
+          shortID: 'm-8',
+          subject: 'self',
+          gist: 'answers about ferns too long',
+        }),
+      ],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ query: 'ferns' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const matches = await rendered.findByRole('list', { name: 'Matches' });
+
+  expect({
+    rows: within(matches)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+    asked: stub.calls.map((call) => call.input),
+  }).toStrictEqual({
+    rows: [
+      expect.stringMatching(/^fern watering.*about you/u),
+      expect.stringMatching(/^answers about ferns too long.*nixie's self-note/u),
+    ],
+    asked: [{ query: 'ferns', limit: 50 }],
+  });
+});
+
+test.each<[string, MemorySearch, string]>([
+  ['a search with no match', { query: 'ferns' }, 'No active item matches.'],
+  ['a list with nothing in it', { view: 'retired' }, 'No item is retired.'],
+  ['a memory with no topic', {}, 'nixie remembers nothing about you yet.'],
+])('it says so for %s', async (_case, search, sentence) => {
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 0,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+  });
+
+  stub.updateValueByInput('memory.recall', (input) =>
+    pickField(input, 'topics') === true
+      ? { kind: 'topics', topics: [], total: 0, after: null }
+      : { kind: 'recalled', items: [], missing: [], after: null },
+  );
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={search} />, {
+    nixie: stub.nixie,
+  });
+
+  const said = await rendered.findByText(sentence);
+
+  expect(said).toBeInTheDocument();
+});
+
+test.each<[string, MemorySearch, string]>([
+  ['a search', { query: 'ferns' }, 'The search did not finish.'],
+  ['a list', { view: 'retired' }, 'The list did not load.'],
+  ['an opened item', { view: 'retired', item: 'item-1' }, 'The item did not load.'],
+])('it says that %s did not load, and never that nothing is there', async (_case, search, lead) => {
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={search} />, {
+    nixie: buildStubNixie({}).nixie,
+  });
+
+  const said = await rendered.findByText((words) => words.startsWith(lead));
+
+  expect(said).toHaveAttribute('role', 'alert');
+  expect(rendered.queryByText(/^No |is forgotten, or/u)).toBeNull();
+});
+
+test('it shows a forgotten item as a gap with its date, with nothing to open or tick', async () => {
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [
+        {
+          kind: 'forgotten',
+          itemID: 'item-1',
+          shortID: 'm-1',
+          createdAtMs: new Date(2027, 2, 4, 12).getTime(),
+          changedAtMs: new Date(2027, 2, 6, 12).getTime(),
+        },
+      ],
+      total: 1,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ view: 'forgotten' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const row = await rendered.findByRole('listitem', { name: 'm-1' });
+
+  const day = new Date(2027, 2, 4).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+  expect({
+    text: row.textContent,
+    controls: row.querySelectorAll('a, button, input').length,
+  }).toStrictEqual({ text: `Forgottenm-1 · first saved ${day}`, controls: 0 });
+});
+
+test('it shows the item that a link opens above the lists, and closes it onto the same list', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.list': {
+      items: [],
+      total: 0,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ view: 'retired', item: 'item-1' }} />,
+    { nixie: stub.nixie },
+  );
+
+  await rendered.findByText('Waters the ferns on Mondays', { selector: 'p' });
+
+  const regions = rendered
+    .getAllByRole('region')
+    .map((region) => region.getAttribute('aria-label'));
+
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect({ regions, searches: onSearch.mock.calls }).toStrictEqual({
+    regions: ['Opened item', 'Retired'],
+    searches: [[{ view: 'retired' }]],
+  });
+});
+
+test('it says so when the item that a link opens is gone', async () => {
+  const stub = buildStubNixie({
+    'memory.recall': { kind: 'recalled', items: [], missing: ['item-1'], after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ item: 'item-1', view: 'self' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    "This item is forgotten, or nixie can't read its words. Tick it in its list to forget it.",
   );
 });
 

@@ -83,17 +83,29 @@ test.each(['wss://mail.test', 'http://192.168.1.20:8080', 'ws://localhost:9000']
   },
 );
 
-test.each([
-  ['a card that goes where the approved action says', 'security-code'],
-  ['a card number that does', 'number'],
-])('it keeps %s', (_name, cardPart) => {
-  const sites = { approvedByAction: true, placement: { kind: 'typed', cardPart } };
+test('it keeps a value with parts that goes where the approved action says', () => {
+  const parts = {
+    serial: { hide: 'as-text' },
+    pin: { hide: 'as-lone-digits' },
+    shelf: { hide: 'never' },
+  };
+
+  const sites = {
+    approvedByAction: true,
+    placement: { kind: 'typed', noun: 'gate pass', parts, whileTyped: 'hold-tab' },
+  };
 
   expect(parseSites(sites)).toMatchObject(sites);
 });
 
-test('it refuses a password that goes where the approved action says', () => {
-  const sites = { approvedByAction: true, placement: { kind: 'typed' } };
+test.each([
+  ['no parts', {}],
+  ['an empty list of parts', { parts: {} }],
+  ['a part whose name is no plain word', { parts: { 'the pin': { hide: 'as-text' } } }],
+  ['a part that says nothing of how logs hide it', { parts: { pin: {} } }],
+  ['a part hidden in a way that nixie doesn’t know', { parts: { pin: { hide: 'sometimes' } } }],
+])('it refuses a value with %s that goes where the approved action says', (_name, change) => {
+  const sites = { approvedByAction: true, placement: { kind: 'typed', ...change } };
 
   expect(() => parseSites(sites)).toThrow();
 });
@@ -120,15 +132,15 @@ test.each([
   expect(() => parseSites([ctx.given, other])).toThrow('never sent');
 });
 
-test('it refuses a list that calls a value two parts of a card, and an empty list', () => {
+test('it refuses a list that gives one value two lists of parts, and an empty list', () => {
   const shop = { origins: ['https://shop.test'], methods: [] };
 
   expect(() =>
     parseSites([
-      { ...shop, placement: { kind: 'typed', cardPart: 'number' } },
-      { ...shop, placement: { kind: 'typed', cardPart: 'expiry' } },
+      { ...shop, placement: { kind: 'typed', parts: { serial: { hide: 'as-text' } } } },
+      { ...shop, placement: { kind: 'typed', parts: { serial: { hide: 'never' } } } },
     ]),
-  ).toThrow('one part');
+  ).toThrow('one list of parts');
 
   expect(() => parseSites([])).toThrow('name a site');
 });

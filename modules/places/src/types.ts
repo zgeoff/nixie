@@ -55,6 +55,9 @@ export interface PlacesOptions {
   // Your own places, read live from each feature that has some.
   readonly own: readonly WiredReadPort<[], readonly OwnPlace[]>[];
 
+  // Takes every known secret out of a text. A query compares with the scrubbed text of each place.
+  readonly scrubText: (text: string) => string;
+
   // Whether the assistant acts in a browser now, which could be showing your page. Left out: never.
   readonly readIsActing?: WiredReadPort<[], boolean>;
 

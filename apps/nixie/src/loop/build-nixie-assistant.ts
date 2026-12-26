@@ -35,6 +35,7 @@ import type {
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
+import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
@@ -45,13 +46,15 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
-import { pickTaskTools, pickToolName } from '@heynixie/tasks';
+import { pickTaskTools, pickToolName, toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
 import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
+import { buildLinkedMemory } from '../moments/build-linked-memory.ts';
+import { buildNixieMoments } from '../moments/build-nixie-moments.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import { makeReadShortID } from '../notebook/make-read-short-id.ts';
@@ -175,6 +178,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       recentCount: 20,
     },
     isRecordSearchable: true,
+    scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -248,6 +252,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
       : {
@@ -282,6 +287,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,
+    scrubText: needs.secretsService.scrubText,
     maxNotes: parts.maxNotes,
     noteChars: parts.noteChars,
   });
@@ -291,7 +297,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     describeRecord,
     readLinksTo: keeping.readLinksTo,
+    countLinksTo: keeping.countLinksTo,
+    readMomentsOf: (wired, action, items): ReturnType<ReadMomentsOf> =>
+      momentKeeping.readLinksTo(wired, action, items),
     settings: parts.memory ?? {},
+    scrubText: needs.secretsService.scrubText,
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
@@ -300,6 +310,20 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readTranscript(wired, action),
     readTaskOwnNotes: (wired, threadID): Promise<boolean> =>
       tasked.readOwnNotesGrant(wired, threadID),
+  });
+
+  const momentKeeping = buildNixieMoments({
+    ownerName,
+    readRecord: threading.readRecord,
+    readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
+    readTask: async (wired, threadID) => {
+      const name = await tasked.readTaskName(wired, threadID);
+
+      return name === null ? null : { name, task: { type: 'tasks.task', id: toTaskID(threadID) } };
+    },
+    wordForUser: (wired, message, threadID) => running.wordForUser(wired, message, threadID),
+    linked: buildLinkedMemory({ isUser, words, memory: remembering }),
   });
 
   const telling = createTime({
@@ -449,6 +473,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readSkills: (query, signal) =>
         hostReads.read((wired) => skilling.catalog(wired, query, signal)),
       readTaskContext: tasked.readTaskContext,
+      readWeekLine: momentKeeping.readWeekLine,
     }),
     listContextOperations,
     onTranscriptOpened: needs.onTranscriptOpened,
@@ -497,6 +522,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       await host.writePorts((wired) => chatting.open(wired));
     },
 
+    // What keeps a send that the user stopped from going.
+    guardPolicy: chatting.guardPolicy,
+
     // The tools a task may hold, each with the operation it runs, which an import checks each
     // carried task against.
     listTaskTools: () =>
@@ -506,6 +534,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       skilling.feature,
       keeping.feature,
       remembering.feature,
+      momentKeeping.feature,
       instructing.feature,
       telling.feature,
       reminding.feature,

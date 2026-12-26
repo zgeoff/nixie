@@ -7,6 +7,7 @@ import type { VaultKit, VaultPlan } from '../types.ts';
 
 const entry = z.object({
   entryID: z.string(),
+  shortID: z.string().nullable(),
   kind: z.enum(['card', 'password']),
   groupID: z.string(),
 
@@ -19,7 +20,7 @@ const entry = z.object({
   isLocked: z.boolean(),
   isForgotten: z.boolean(),
 
-  // What secrets.reveal takes: the password, or the number, the expiry and the code of a card.
+  // What secrets.reveal takes: one for a password, or for a card as JSON of its parts.
   refs: z.array(z.string()).readonly(),
   warning: z.string().nullable(),
 });
@@ -44,6 +45,7 @@ export function buildReadEntries(kit: VaultKit, plan: Pick<VaultPlan, 'secrets' 
       return done({
         entries: listed.map((one) => ({
           entryID: one.entryID,
+          shortID: one.shortID,
           kind: one.kind,
           groupID: one.groupID,
           label: one.words?.label ?? null,

@@ -1,6 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { CallsRead } from './types.ts';
@@ -13,10 +16,18 @@ export interface KeySectionProps {
 // The key of the speech service: the field for one, and the way to erase it.
 export function KeySection(props: KeySectionProps): ReactNode {
   const read = props.read;
-  const connect = useCallsChange('calls.connect', read);
-  const disconnect = useCallsChange('calls.disconnect', read);
+  const queryClient = useQueryClient();
   const [key, setKey] = useState('');
   const [isAsking, setAsking] = useState(false);
+
+  const connect = useSecretSave('calls.connect', read, {
+    onSaved: () => {
+      setKey('');
+    },
+    refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('calls.read') }),
+  });
+
+  const disconnect = useCallsChange('calls.disconnect', read);
 
   return (
     <section aria-label="Speech service" className={pageStyles.stack}>
@@ -30,15 +41,7 @@ export function KeySection(props: KeySectionProps): ReactNode {
         className={pageStyles.form}
         onSubmit={(event) => {
           event.preventDefault();
-
-          connect.change.mutate(
-            { key },
-            {
-              onSuccess: () => {
-                setKey('');
-              },
-            },
-          );
+          connect.mutate({ key });
         }}
       >
         <input
@@ -52,16 +55,16 @@ export function KeySection(props: KeySectionProps): ReactNode {
         />
         <button
           className={pageStyles.button}
-          disabled={connect.change.isPending || key.trim() === ''}
+          disabled={connect.isPending || key.trim() === ''}
           type="submit"
         >
           {read.isConnected ? 'Replace the key' : 'Save the key'}
         </button>
       </form>
       <PressWait press={connect.press} />
-      {connect.change.isError ? (
-        <p role="alert">{describePressError('The key was not saved.', connect.change.error)}</p>
-      ) : null}
+      {connect.error === null ? null : (
+        <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>
+      )}
       {read.isConnected && !isAsking ? (
         <button
           className={pageStyles.button}

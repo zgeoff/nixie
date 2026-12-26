@@ -238,6 +238,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     listTaskModels,
     findPrice,
     noteRequestEnded,
+
+    // For a start, so no turn hears that a provider isn't connected while nixie still takes its key.
+    waitForFirstKeys: keyTaker.waitForFirstRound,
     check,
     copies: copyPorts,
   };

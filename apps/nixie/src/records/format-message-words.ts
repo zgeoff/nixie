@@ -1,6 +1,7 @@
 import type { ThreadsService } from '@heynixie/threads';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { isTimeZone } from '../start/is-time-zone.ts';
 
 type RecordedMessage = Awaited<ReturnType<ThreadsService['readRecord']>>[number];
 
@@ -11,7 +12,12 @@ export interface MessageWording {
 }
 
 const MAX_SHOWN_CHARS = 120;
-const saidText = z.object({ text: z.string() });
+
+const saidText = z.object({
+  text: z.string(),
+  zone: z.string().optional(),
+  writtenAtMs: z.number().min(-8_640_000_000_000_000).max(8_640_000_000_000_000).optional(),
+});
 
 // Who wrote a message, when, and its first words. Null for a message that a feature delivered,
 // because it can hold a stranger's words, and for one that is forgotten or damaged.
@@ -31,7 +37,15 @@ export function formatMessageWords(
   const shown =
     text.length > MAX_SHOWN_CHARS ? `${text.slice(0, MAX_SHOWN_CHARS).toWellFormed()}…` : text;
 
-  return `${writer}, ${formatWhen(message.atMs, wording.zone)}: "${shown}"`;
+  const zone = said.data.zone;
+  const atMs = said.data.writtenAtMs ?? message.atMs;
+
+  const when =
+    zone !== undefined && isTimeZone(zone)
+      ? `${formatWhen(atMs, zone)} ${zone}`
+      : formatWhen(atMs, wording.zone);
+
+  return `${writer}, ${when}: "${shown}"`;
 }
 
 function pickWriter(from: RecordedMessage['from'], wording: MessageWording): string | null {

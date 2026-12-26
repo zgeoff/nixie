@@ -15,7 +15,7 @@ import type {
   ToGuest,
 } from '@heynixie/computer-wire';
 import type { ExecStream, Guest } from '@heynixie/sandbox';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { PageChecks } from '../types.ts';
 import type { AskOptions, GuestConnection, ScreenListener } from './types.ts';
@@ -31,10 +31,11 @@ interface OpenAsk {
   readonly page: string | null;
   readonly reply: PromiseWithResolvers<GuestReply>;
   readonly openFill: AskOptions['openFill'];
+  readonly checkDownload: AskOptions['checkDownload'];
 
   // of the page that a fill typed into
   readonly left: PromiseWithResolvers<void>;
-  readonly cardGone: PromiseWithResolvers<void>;
+  readonly secretGone: PromiseWithResolvers<void>;
 }
 
 interface ConnectionState {
@@ -86,6 +87,8 @@ export async function connectGuest(
     return {
       guest: ready.guest,
       isNewDisk: ready.isNewDisk,
+      checksDownloads: ready.checksDownloads === true,
+      readsReceipts: ready.readsReceipts === true,
       ask: (ask, askOptions) => sendAsk(state, ask, askOptions),
       watch: async (listener) => {
         state.screen = listener;
@@ -152,7 +155,7 @@ async function readMessages(state: ConnectionState): Promise<void> {
 
     // The guest is gone, and its pages with it.
     open.left.resolve();
-    open.cardGone.resolve();
+    open.secretGone.resolve();
   }
 
   state.asks.clear();
@@ -181,10 +184,10 @@ function hearMessage(state: ConnectionState, message: FromGuest): void {
 
       if (heard.news === 'left') {
         fill?.left.resolve();
-        fill?.cardGone.resolve();
+        fill?.secretGone.resolve();
         state.fills.delete(page);
       } else {
-        fill?.cardGone.resolve();
+        fill?.secretGone.resolve();
       }
     })
     .with({ kind: 'watch-ended' }, () => {
@@ -199,6 +202,16 @@ async function sendAnswer(
   id: number,
   question: GuestQuestion,
 ): Promise<void> {
+  if (question.kind === 'check-download') {
+    const check = state.asks.get(question.ask)?.checkDownload;
+    const result = check === undefined ? null : await toSettledResult(check(question.origin));
+    const allowed = result?.status === 'fulfilled' && result.value;
+
+    await sendMessage(state, { kind: 'answer', id, answer: { kind: 'check-download', allowed } });
+
+    return;
+  }
+
   const answer: NixieAnswer =
     question.kind === 'check-request'
       ? {
@@ -211,6 +224,10 @@ async function sendAnswer(
       : { kind: 'open-fill', values: await openFill(state, question) };
 
   await sendMessage(state, { kind: 'answer', id, answer });
+}
+
+function sendMessage(state: ConnectionState, message: ToGuest): Promise<void> {
+  return state.stream.send(encodeMessage(message));
 }
 
 // Null for a fill that nobody waits for, and for one whose opening failed.
@@ -231,7 +248,7 @@ async function openFill(
       origin: question.origin,
       controls: question.controls,
       left: open.left.promise,
-      cardGone: open.cardGone.promise,
+      secretGone: open.secretGone.promise,
     });
 
     return values === null ? null : [...values];
@@ -240,10 +257,6 @@ async function openFill(
 
     return null;
   }
-}
-
-function sendMessage(state: ConnectionState, message: ToGuest): Promise<void> {
-  return state.stream.send(encodeMessage(message));
 }
 
 interface TabPage {
@@ -270,8 +283,9 @@ async function sendAsk(
     page: 'page' in ask ? nameTabPage(ask) : null,
     reply: Promise.withResolvers(),
     openFill: options.openFill,
+    checkDownload: options.checkDownload,
     left: Promise.withResolvers(),
-    cardGone: Promise.withResolvers(),
+    secretGone: Promise.withResolvers(),
   };
 
   const onAbort = (): void => {

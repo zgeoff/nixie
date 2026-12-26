@@ -121,8 +121,8 @@ test('it creates a task with an added operation under the tool name the operatio
       kind: 'created',
       taskID: expect.any(String),
 
-      // a task gets memory, so the tool that reads it joins the list by itself
-      tools: ['memory_recall', 'open_garden_shed'],
+      // a task gets memory, so the tools that read it join the list by themselves
+      tools: ['memory_recall', 'memory_list_unused', 'open_garden_shed'],
       isRepeat: false,
       firstAtMs: null,
       rules: null,

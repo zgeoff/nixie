@@ -34,7 +34,7 @@ interface LiveTab {
   page: StandInPage;
   readonly values: Map<string, string>;
   readonly left: PromiseWithResolvers<undefined>;
-  readonly cardGone: PromiseWithResolvers<undefined>;
+  readonly secretGone: PromiseWithResolvers<undefined>;
 }
 
 // What a browser adapter gives features.
@@ -126,7 +126,7 @@ export function createStandInBrowser(): StandInBrowser {
         origin: live.page.origin,
         controls: found,
         left: live.left.promise,
-        cardGone: live.cardGone.promise,
+        secretGone: live.secretGone.promise,
       });
 
       if (opening.kind === 'stopped') {
@@ -181,13 +181,13 @@ export function createStandInBrowser(): StandInBrowser {
     },
     goTo: (tab, page) => {
       tabs.get(tab)?.left.resolve(undefined);
-      tabs.get(tab)?.cardGone.resolve(undefined);
+      tabs.get(tab)?.secretGone.resolve(undefined);
 
       tabs.set(tab, {
         page,
         values: new Map(),
         left: Promise.withResolvers<undefined>(),
-        cardGone: Promise.withResolvers<undefined>(),
+        secretGone: Promise.withResolvers<undefined>(),
       });
     },
     changePage: (tab, change) => {
@@ -199,7 +199,7 @@ export function createStandInBrowser(): StandInBrowser {
     },
     clearFields: (tab) => {
       tabs.get(tab)?.values.clear();
-      tabs.get(tab)?.cardGone.resolve(undefined);
+      tabs.get(tab)?.secretGone.resolve(undefined);
     },
     act: (tab) => held.checks?.findTabRefusal(tab) ?? 'done',
     takePicture: (tab) => held.checks?.findPictureRefusal(tab) ?? 'a picture',

@@ -4,10 +4,11 @@ import { sealValue } from '../key-holder/seal-value.ts';
 import type { SecretsKit, Stored, ValueKey } from '../key-holder/types.ts';
 import { createKeyPair } from '../made/create-key-pair.ts';
 import { signBytes } from '../made/sign-bytes.ts';
+import { collectHiddenTexts } from '../parts/collect-hidden-texts.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { SecretScrub } from '../types.ts';
+import type { SecretScrub, ValueShape } from '../types.ts';
 import type { SecretOptions } from './attach-use.ts';
 import { readAllOwnSites, readOwnSites, writeSitesDrop } from './own-sites.ts';
 import type { SitesRead } from './own-sites.ts';
@@ -22,6 +23,9 @@ export interface ValueWritesPlan {
 
   // Why a secret with these sites of its own can't be sealed, or null.
   readonly findSealRefusal: (ref: SecretRef, own: SitesRead) => string | null;
+
+  // The noun and the parts of a secret's value now, or undefined for one that no page takes.
+  readonly findShape: (ref: string, own: SitesRead | undefined) => ValueShape | undefined;
 
   // Adds the kept value to the scrub as a start would.
   readonly readKeptIntoScrub: (wired: WiredRead, ref: SecretRef) => Promise<void>;
@@ -47,23 +51,34 @@ export function createValueWrites(plan: ValueWritesPlan) {
   const stored = plan.stored;
   const getRunning = plan.getRunning;
 
-  // Takes each value off the scrub's list once the write commits, but for one that nixie still holds
-  // elsewhere.
-  const unscrub = async (tx: WriteTx<ServiceScope>, values: readonly string[]): Promise<void> => {
-    const kept = await stored.readValues(tx);
+  // Takes each value and its parts off the scrub's list once the write commits, but for a text that
+  // nixie still holds elsewhere.
+  const unscrub = async (
+    tx: WriteTx<ServiceScope>,
+    secrets: ReadonlyMap<SecretRef, string>,
+  ): Promise<void> => {
     const sites = await readAllOwnSites(tx);
 
+    const listTexts = (held: ReadonlyMap<SecretRef, string>): readonly string[] =>
+      [...held].flatMap(([ref, value]) =>
+        collectHiddenTexts(value, plan.findShape(ref, sites.get(ref))).map((hidden) => hidden.text),
+      );
+
+    const sealed = listTexts(secrets);
+
+    const kept = await stored.readValues(tx);
+
     const known = new Set([
-      ...kept,
+      ...listTexts(kept),
       ...[...sites.values()].map((own) =>
         own.kind === 'own' ? own.signIn?.clientSecret : undefined,
       ),
     ]);
 
     tx.afterCommit(() => {
-      for (const value of values) {
-        if (!known.has(value)) {
-          plan.scrub.remove(value);
+      for (const text of sealed) {
+        if (!known.has(text)) {
+          plan.scrub.remove(text);
         }
       }
     });
@@ -115,10 +130,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
       }
     }
 
-    await unscrub(
-      tx,
-      secrets.map((secret) => secret.value),
-    );
+    await unscrub(tx, new Map(secrets.map((secret) => [secret.ref, secret.value])));
 
     tx.afterCommit(() => {
       for (const ref of refs) {

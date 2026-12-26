@@ -860,6 +860,15 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'notebook_edit',
       'notebook_edit_checklist',
       'notebook_find',
@@ -879,6 +888,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'places_propose',
       'places_propose_contact',
       'places_remove',
+      'recordings_ask',
       'reminders_cancel',
       'reminders_edit',
       'reminders_list',
@@ -947,6 +957,15 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'notebook_edit',
       'notebook_edit_checklist',
       'notebook_find',
@@ -1016,6 +1035,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'coding_message',
       'coding_read',
       'coding_stop',
+      'conversation_forget',
       'files_look',
       'files_send',
       'google_list_accounts',
@@ -1041,6 +1061,15 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_restore',
       'memory_retire',
       'models_list_for_tasks',
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_read',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
       'nixie_status',
       'notebook_edit',
       'notebook_edit_checklist',
@@ -1409,7 +1438,7 @@ test('it refuses a task its call to a tool it was not given', async () => {
   expect(result).toMatchObject({ name: 'tasks_create', isError: true });
 });
 
-test('it runs a task the model starts under your ask rule, once you approve, with the tools it names and the one that reads memory, and reports to you', async () => {
+test('it runs a task the model starts under your ask rule, once you approve, with the tools it names and those that read memory, and reports to you', async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -1461,6 +1490,7 @@ test('it runs a task the model starts under your ask rule, once you approve, wit
       ?.tools.map((tool) => tool.name)
       .toSorted(),
   ).toStrictEqual([
+    'memory_list_unused',
     'memory_recall',
     'proposals_withdraw',
     'results_read',
@@ -1496,6 +1526,7 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'log_read',
     'memory_edit',
     'memory_remember',
+    'moments_find',
     'notebook_edit',
     'notebook_write',
     'reminders_edit',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toOrigin } from '../page/to-origin.ts';
 import { findWindowAt } from './find-window-at.ts';
 import { hasSameBrowserWindows } from './has-same-browser-windows.ts';
 import type { ReadTab } from './pick-shown-tab.ts';
@@ -94,13 +95,16 @@ const pageSchema = z.object({
 });
 
 async function readTab(id: string, page: ScreenPage): Promise<ReadTab | null> {
+  const url = page.url();
+
   try {
     const [isVisible, json] = await Promise.all([
       page.probeShown(),
       readWithin(page.evaluate(READ_PAGE_SCRIPT)),
     ]);
 
-    return typeof json === 'string'
+    // a title read while the page went to another site may be of either
+    return typeof json === 'string' && toOrigin(page.url()) === toOrigin(url)
       ? { id, url: page.url(), isVisible, ...pageSchema.parse(JSON.parse(json)) }
       : null;
   } catch {

@@ -26,7 +26,7 @@ test.each([
   [
     'a list',
     '["marker-larkspur"]',
-    'must map each tool, such as garden.water, to what you correct of it, as JSON',
+    'must map each tool, such as garden.water, to what you correct of it',
   ],
   [
     'text that is no JSON',
@@ -36,7 +36,7 @@ test.each([
   [
     'a wrong value',
     '{"garden.water":{"changes_data":"marker-larkspur"}}',
-    'must map each tool, such as garden.water, to what you correct of it, as JSON: at garden.water.changes_data, Invalid input: expected boolean, received string',
+    'must map each tool, such as garden.water, to what you correct of it: at garden.water.changes_data, Invalid input: expected boolean, received string',
   ],
 ])('it names the place that is wrong in %s, and never the value', (_name, text, message) => {
   expect(parseToolOverrides(text)).toStrictEqual({ kind: 'invalid', message });

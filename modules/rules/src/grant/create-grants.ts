@@ -9,7 +9,7 @@ import { collectGrantChanges } from '../propose/collect-grant-changes.ts';
 import type { GrantChange, GrantChangeInput } from '../propose/collect-grant-changes.ts';
 import { collectRefusedPlaces } from '../propose/collect-refused-places.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
-import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
+import type { RuleBody, StoredRule, UseNames, WrittenRule } from '../types.ts';
 import { collectPlaceReaches } from './collect-place-reaches.ts';
 import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import type { takeBackGrantOutputSchema } from './constants.ts';
@@ -30,6 +30,7 @@ export interface GrantsDeps {
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
   readonly readEffects: (wired: WiredRead, operation: string) => readonly string[];
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
@@ -231,8 +232,9 @@ export function createGrants(deps: GrantsDeps): Grants {
     readProposal: async (tx, subject, grant) => {
       const proposed = await readChanges(tx, subject, grant);
       const zone = await deps.readZone(tx.wired);
+      const names = await deps.readUseNames(tx.wired);
 
-      const reader = { subject, zone };
+      const reader = { subject, zone, names };
 
       return {
         changes: proposed.changes.map((change) => renderGrantChange(change, reader)),

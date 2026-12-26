@@ -19,10 +19,17 @@ import type { ExecStream, Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { FakeRuntime } from '@heynixie/sandboxes/test-utils';
 import invariant from 'tiny-invariant';
+import { isExpected } from './is-expected.ts';
+import { isInFront } from './is-in-front.ts';
+import { makeScreenAnswerer } from './make-screen-answerer.ts';
+import type { FakeScreen, ScreenAnswerer } from './make-screen-answerer.ts';
 
 export interface FakePage extends Partial<GuestPage> {
   // Where a click on each control leads, by the control's name. A control left out keeps the page.
   readonly leadsTo?: Readonly<Record<string, string>>;
+
+  // The frames in the page, whose words come after its own.
+  readonly framed?: readonly { readonly origin: string; readonly text: string }[];
 }
 
 interface FakeTab {
@@ -63,6 +70,9 @@ export interface FakeDesktop {
   // The window in front. Null shows the newest tab.
   front: Front | null;
 
+  // The origins that the browser's windows show, the one in front left out.
+  shown: string[];
+
   // Everything nixie asked, oldest first.
   readonly asked: GuestAsk[];
   readonly hellos: Hello[];
@@ -74,6 +84,7 @@ export interface FakeDesktop {
 
   // Whether nothing was ever on the disk. The first hello takes it.
   isNewDisk: boolean;
+  isEarlierGuest: boolean;
 
   // Answers an ask in the guest's place, or null to let the guest answer. A promise that never
   // settles is a silent guest.
@@ -89,6 +100,10 @@ export interface FakeDesktop {
 
   // Ends the guest, as a sleep or a crash does. The next connection starts another.
   readonly end: () => void;
+
+  // What the screen shows to each page that watches, once that page asks for it. Null leaves the
+  // screen silent, for a test that sends its bytes itself. A watch reads it as it opens.
+  screen: FakeScreen | null;
 
   // Sends bytes of the screen to every page that watches.
   readonly pushScreen: (bytes: Uint8Array) => void;
@@ -112,12 +127,17 @@ export async function createFakeDesktop(
   const base64 = picture.toBase64();
   const state: FakeState = { guest: 1, firstTab: null, nextQuestion: 1, last: null };
 
-  const buildPage = (tab: FakeTab, withPicture: boolean): GuestPage => {
+  const buildPage = (
+    tab: FakeTab,
+    withPicture: boolean,
+    withheld: readonly string[] = [],
+  ): GuestPage => {
     const found = desktop.web.get(tab.address);
 
     invariant(found !== undefined, () => `no page is made up for ${tab.address}`);
 
-    const { leadsTo: _leadsTo, ...page } = found;
+    const { leadsTo: _leadsTo, framed = [], text = 'words', ...page } = found;
+    const read = framed.filter((frame) => !withheld.includes(frame.origin));
 
     return {
       tab: tab.tab,
@@ -125,7 +145,8 @@ export async function createFakeDesktop(
       address: tab.address,
       status: 200,
       title: 'A page',
-      text: 'words',
+      text: [text, ...read.map((frame) => frame.text)].join('\n'),
+      frames: framed.map((frame) => frame.origin),
       fields: [],
       total: null,
       challenge: null,
@@ -202,6 +223,7 @@ export async function createFakeDesktop(
         hasRestarted: false,
         front: readFront(),
         text: 'what the window says',
+        frames: [],
       };
     }
 
@@ -225,7 +247,12 @@ export async function createFakeDesktop(
       const front = readFront();
 
       return ask.kind === 'screen' || isInFront(front, ask.expect)
-        ? { kind: 'screen', picture: { base64, width: 1280, height: 800 }, front }
+        ? {
+            kind: 'screen',
+            picture: { base64, width: 1280, height: 800 },
+            front,
+            shown: [...desktop.shown],
+          }
         : stop('moved');
     }
 
@@ -262,7 +289,12 @@ export async function createFakeDesktop(
     }
 
     if (ask.kind === 'read') {
-      return answerPage(tab, ask.withPicture);
+      return {
+        kind: 'page',
+        page: buildPage(tab, ask.withPicture, ask.withheld),
+        isAtEnd: null,
+        front: buildFront(tab),
+      };
     }
 
     if (ask.kind === 'scroll') {
@@ -295,12 +327,14 @@ export async function createFakeDesktop(
         kind: 'picture',
         picture: { base64, width: 100, height: 20 },
         front: buildFront(tab),
+        shown: [new URL(tab.address).origin, ...page.frames],
       };
     }
 
     if (ask.kind === 'download') {
       return {
         kind: 'downloaded',
+        from: new URL(control.address ?? tab.address).origin,
         path: 'downloads/tides.csv',
         bytes: 12,
         page: buildPage(tab, true),
@@ -328,6 +362,7 @@ export async function createFakeDesktop(
     const exit = Promise.withResolvers<Awaited<ExecStream['exit']>>();
     const ended = { is: false };
     let connection: Connection | null = null;
+    let answerer: ScreenAnswerer | null = null;
 
     const pushBytes = (bytes: Uint8Array<ArrayBuffer>): void => {
       const next = waiting.shift();
@@ -389,6 +424,12 @@ export async function createFakeDesktop(
         if (frame.kind === 'screen') {
           desktop.typed.push(frame.bytes);
 
+          const answer = answerer?.answer(frame.bytes) ?? null;
+
+          if (answer !== null) {
+            connection?.pushScreen(answer);
+          }
+
           return;
         }
 
@@ -417,6 +458,7 @@ export async function createFakeDesktop(
             kind: 'ready',
             guest: `guest-${String(state.guest)}`,
             isNewDisk: desktop.isNewDisk,
+            ...(desktop.isEarlierGuest ? {} : { checksDownloads: true, readsReceipts: true }),
           });
 
           desktop.isNewDisk = false;
@@ -432,6 +474,13 @@ export async function createFakeDesktop(
 
         if (message.kind === 'watch' || message.kind === 'unwatch') {
           from.isWatching = message.kind === 'watch';
+          answerer = null;
+        }
+
+        if (message.kind === 'watch' && desktop.screen !== null) {
+          answerer = makeScreenAnswerer(desktop.screen);
+
+          from.pushScreen(answerer.greeting);
         }
 
         if (message.kind === 'give-up') {
@@ -485,13 +534,16 @@ export async function createFakeDesktop(
     web: new Map(),
     files: new Map(),
     front: null,
+    shown: [],
     asked: [],
     hellos: [],
     gaveUp: [],
     typed: [],
+    screen: null,
     connections: new Set(),
     tabs: new Map(),
     isNewDisk: true,
+    isEarlierGuest: false,
     reply: () => null,
     question: (question) => {
       const to = state.last;
@@ -568,34 +620,9 @@ function stop(
   };
 }
 
-type ExpectedFront = Extract<GuestAsk, { kind: 'screen-click' }>['expect'];
-
-function isInFront(front: Front, expect: ExpectedFront): boolean {
-  if (front.kind === 'browser') {
-    return expect.kind === 'browser' && expect.tab === front.tab && expect.page === front.page;
-  }
-
-  return front.kind === 'other'
-    ? expect.kind === 'other' && expect.window === front.window
-    : expect.kind === 'terminal';
-}
-
 function goTo(tab: FakeTab, address: string): void {
   tab.address = address;
   tab.page += 1;
 
   tab.values.clear();
-}
-
-function isExpected(
-  control: PageControl,
-  name: string,
-  expect: Pick<PageControl, 'address' | 'name' | 'role'>,
-): boolean {
-  return (
-    control.control === name &&
-    control.role === expect.role &&
-    control.name === expect.name &&
-    control.address === expect.address
-  );
 }

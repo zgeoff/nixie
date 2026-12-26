@@ -3,11 +3,13 @@ import type { Feature, JsonObject, JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
 import { toServerContact } from '../address/to-server-contact.ts';
 import { buildToolSend } from '../call/build-tool-send.ts';
+import { pickChangeSince } from '../call/pick-change-since.ts';
 import type { CallParts, ServerOperation, ToolOutput, Unavailable } from '../call/types.ts';
 import { SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { buildCorrectedFacts } from '../corrections/build-corrected-facts.ts';
 import { unavailableSchema } from '../schema/unavailable-schema.ts';
-import type { ConnectedServer, OfferedTool, ToolVersion } from '../types.ts';
+import type { ConnectedServer, OfferedTool } from '../types.ts';
+import { buildCanonicalJSON } from './build-canonical-json.ts';
 import { buildInputFields } from './build-input-fields.ts';
 import { buildToolVersion } from './build-tool-version.ts';
 import { collectTextArguments } from './collect-text-arguments.ts';
@@ -47,7 +49,7 @@ function buildTool(
   const data = tool.outputSchema === null ? null : toOutputSchema(tool.outputSchema);
 
   return {
-    ...buildFacts(server, tool, version),
+    ...buildFacts(server, tool),
     input,
     output: buildOutputSchema(data),
     refusal: unavailableSchema,
@@ -66,12 +68,22 @@ function buildTool(
             nextTryAtMs: trouble.nextTryAtMs,
           });
     },
-    apply: (tx, given) => tx.send({ version, input: given, actionID: tx.action.id }),
+    apply: (tx, given) => {
+      const current = parts.findServer(server.id);
+
+      return tx.send({
+        version,
+        changed:
+          current === null ? null : pickChangeSince(current, tool.name, tx.action.startedSeq),
+        input: given,
+        actionID: tx.action.id,
+      });
+    },
     send: buildToolSend(server, tool, parts),
   };
 }
 
-function buildFacts(server: ConnectedServer, tool: OfferedTool, version: ToolVersion) {
+function buildFacts(server: ConnectedServer, tool: OfferedTool) {
   return {
     description: tool.description,
 
@@ -96,7 +108,14 @@ function buildFacts(server: ConnectedServer, tool: OfferedTool, version: ToolVer
     describe: (input: JsonObject) => ({
       sentence: `Run ${tool.name} on ${server.name}`,
       fields: buildInputFields(input),
-      basis: version,
+
+      // It leaves the tool out, because an attempt tells the user what the server changed of it and asks
+      // again. A stale card would ask once more without saying what changed.
+      basis: buildCanonicalJSON([
+        server.id,
+        { ...server.address },
+        tool.correction === null ? null : { ...tool.correction },
+      ]),
     }),
   };
 }

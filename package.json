@@ -11,6 +11,7 @@
   "workspaces": {
     "packages": [
       "modules/*",
+      "testing/*",
       "libs/*",
       "adapters/*",
       "apps/*",
@@ -25,8 +26,8 @@
       "@cfworker/json-schema": "4.1.8",
       "@earendil-works/pi-ai": "1.11.0",
       "@huggingface/tokenizers": "0.2.0",
-      "@impz/client": "9.0.0-rc.4",
-      "@impz/testing": "9.0.0-rc.6",
+      "@impz/client": "9.0.0-rc.9",
+      "@impz/testing": "9.0.0-rc.9",
       "@marcbachmann/cel-js": "8.0.0",
       "@novnc/novnc": "1.7.0",
       "@orpc/client": "2.0.0-beta.55",
@@ -83,6 +84,7 @@
   "type": "module",
   "scripts": {
     "audit": "bun audit",
+    "bench": "rig bench",
     "boundaries": "turbo boundaries && bun scripts/boundaries/run-package-check.ts",
     "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run check:name-leaks && bun run test && bun run test:browser && bun run test:docker && bun run test:e2e",
     "check:docs": "chex prose length links readmes skill",
@@ -103,6 +105,7 @@
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
     "ci:images:copy-encoder": "bun scripts/images/copy-image-encoder.ts",
+    "ci:images:rehearse-release": "bun scripts/images/rehearse-release.ts",
     "ci:install-browser": "bun run --cwd adapters/computer-guest playwright-core install --with-deps chromium",
     "ci:preview:check": "bun apps/nixie/src/image/run-preview-check.ts",
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",

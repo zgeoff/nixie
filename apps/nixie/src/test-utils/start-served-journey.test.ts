@@ -11,11 +11,17 @@ import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sql
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { NixieHost } from '../start/open-nixie-host.ts';
+import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
@@ -28,14 +34,9 @@ import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-served-journey-'));
 
-  const running: ServedJourney[] = [];
+  const stack = createTestStack();
 
-  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
-  onTestFinished(async () => {
-    await Promise.all(running.map((served) => served.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
@@ -243,8 +244,25 @@ async function setupTest() {
       });
     },
 
+    startOnDisk: async (model: JourneyModel['direct'], deviceName: string) => {
+      const started = await startNixieHost(
+        { ...store, homeZone: 'UTC' },
+        { clock, ids: systemIDs, log: () => {}, model },
+      );
+
+      invariant(started.kind === 'started', 'nixie started');
+
+      const stop = makeStopHost({ nixie: started.nixie });
+
+      stack.defer(stop);
+
+      const device = await signInDevice(started.nixie, deviceName);
+
+      return { you: started.nixie.youOn(device.sessionID), stop };
+    },
+
     // Waits until the conversation holds as many messages.
-    waitForMessages: (you: ReturnType<ServedJourney['client']>, count: number) =>
+    waitForMessages: (you: NixieHost['you'], count: number) =>
       waitFor(async () => {
         const read = await you.act('conversation.read', {});
 
@@ -299,7 +317,9 @@ async function setupTest() {
     start: async (port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
-      running.push(served);
+      stack.defer(async () => {
+        await served.stop();
+      });
 
       return served;
     },
@@ -1143,31 +1163,30 @@ test('it begins no model request while one of your rules denies models.step, and
   });
 });
 
-test('it answers you in the conversation while a restored store waits for you to resume', async () => {
+test('it answers you in the conversation once you resume a restored store, and asks the model nothing before', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
     () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
   ]);
 
-  const first = await ctx.start(0, { model });
-
-  await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.start(0, { model });
-  const laptop = await second.enrol('Laptop');
+  const restored = await ctx.start(0, { model });
+  const laptop = await restored.enrol('Laptop');
 
-  const you = second.client(laptop.token);
+  const you = restored.client(laptop.token);
 
   await you.act('conversation.post', { text: 'When do I sow the peas?' });
 
-  await waitFor(
-    () => {
-      expect(model.requests).toHaveLength(1);
-    },
-    { timeoutMs: 1500, label: 'the model request of the conversation' },
-  );
+  const status = await you.act('kernel.status', {});
+
+  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+  const holds = status.value.holds.map((hold) => hold.reason);
+  const held = model.requests.length;
+
+  await you.act('kernel.resume', {});
 
   const texts = await waitFor(async () => {
     const read = await you.act('conversation.read', {});
@@ -1179,22 +1198,17 @@ test('it answers you in the conversation while a restored store waits for you to
     return messages.map((message) => (message.state === 'present' ? message.text : null));
   });
 
-  const status = await you.act('kernel.status', {});
-
-  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
-
-  const holds = status.value.holds.map((hold) => hold.reason);
-
-  expect({ texts, holds }).toStrictEqual({
+  expect({ texts, holds, held }).toStrictEqual({
     texts: ['When do I sow the peas?', 'Sow them in April.'],
     holds: ['kernel.restored'],
+    held: 0,
   });
 });
 
 test('it tells the assistant once that nixie was restored, at your next message, and asks the model nothing before it', async () => {
   const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
+  const model = createJourneyResponder([
     () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'We spoke of peas.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'You are welcome.' }], stopReason: 'end_turn' }),
@@ -1205,20 +1219,23 @@ test('it tells the assistant once that nixie was restored, at your next message,
       expect(model.requests).toHaveLength(count);
     });
 
-  const first = await ctx.start(0, { model });
-  const laptop = await first.enrol('Laptop');
+  const direct = model.buildDirect('https://model.example.test');
 
-  const before = first.client(laptop.token);
+  const first = await ctx.startOnDisk(direct, 'Laptop');
+
+  const before = first.you;
 
   await before.act('conversation.post', { text: 'When do I sow the peas?' });
   await ctx.waitForMessages(before, 2);
   await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.start(0, { model });
-  const tablet = await second.enrol('Tablet');
+  const second = await ctx.startOnDisk(direct, 'Tablet');
 
-  const you = second.client(tablet.token);
+  const you = second.you;
+
+  await you.act('kernel.resume', {});
+
   const asked = model.requests.length;
 
   await you.act('conversation.post', { text: 'Where were we?' });
@@ -1227,9 +1244,21 @@ test('it tells the assistant once that nixie was restored, at your next message,
 
   await waitForRequests(3);
 
+  await ctx.waitForMessages(you, 6);
+
   const told = model.requests.map(
     (request) => JSON.stringify(request).split('nixie was restored from a backup').length - 1,
   );
 
-  expect({ asked, told }).toStrictEqual({ asked: 1, told: [0, 1, 1] });
+  const messages = model.requests.map((request) => readModelRequestTexts(request).join('\n'));
+
+  expect({ asked, told, messages }).toStrictEqual({
+    asked: 1,
+    told: [0, 1, 1],
+    messages: [
+      expect.stringMatching(/session="Laptop"[^]*When do I sow the peas/u),
+      expect.stringMatching(/session="Tablet"[^]*Where were we/u),
+      expect.stringMatching(/session="Tablet"[^]*Thanks/u),
+    ],
+  });
 });

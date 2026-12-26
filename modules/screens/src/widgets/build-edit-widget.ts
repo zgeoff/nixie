@@ -23,13 +23,15 @@ const input = z.strictObject({
     .describe('The changes, each to the result of the one before it. All of them apply, or none.'),
 });
 
+const outputSchema = z.object({ revision: z.int() });
+
 export function buildEditWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Changes parts of a widget, and returns the new revision. Use it to replace a passage of a file, or to add, move or remove one. To replace every file, use screens_write_widget. Screens keep the published revision until you publish the new one with screens_publish_widget.',
     input,
     content: ['changes'],
-    output: z.object({ revision: z.int() }),
+    output: outputSchema,
     refusal: editRefusal,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {

@@ -25,13 +25,29 @@ const hostSuffix = z.string().refine((text) => {
 
 const header = z.string().min(1);
 const scheme = z.literal('bearer').exactOptional();
-const cardPart = z.enum(['number', 'expiry', 'security-code']).exactOptional();
+
+export const partsSchema = z
+  .record(
+    z.string().regex(/^[a-z][a-z0-9-]*$/u),
+    z.strictObject({ hide: z.enum(['as-text', 'as-lone-digits', 'never']) }),
+  )
+  .refine((parts) => Object.keys(parts).length > 0, 'name a part of the value');
+
+// Without its parts, which some sites need and others may leave out.
+export const typedPlacement = z.strictObject({
+  kind: z.literal('typed'),
+  noun: z
+    .string()
+    .regex(/^[a-z]+(?: [a-z]+)*$/u)
+    .exactOptional(),
+  whileTyped: z.literal('hold-tab').exactOptional(),
+});
 
 const placement = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('header'), header, scheme }),
   z.strictObject({ kind: z.literal('query'), name: z.string().min(1) }),
   z.strictObject({ kind: z.literal('basic'), user: z.string() }),
-  z.strictObject({ kind: z.literal('typed'), cardPart }),
+  typedPlacement.extend({ parts: partsSchema.exactOptional() }),
   z.strictObject({ kind: z.literal('client') }),
   z.strictObject({ kind: z.literal('stand-in'), header, standIn: z.string().min(1), scheme }),
 ]);

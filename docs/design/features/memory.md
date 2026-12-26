@@ -139,6 +139,7 @@ const remembering = memory({
 
   // NEW, memory: read ports, each owned by the feature or service that it names
   readLinksTo: notes.readLinksTo, // the notes that link to a fact
+  countLinksTo: notes.countLinksTo, // how many dispute or replace it, for a turn's context
   readMomentsOf: moments.readLinksTo, // the moments that link to it
   readThreadModel: running.readThreadModel, // the model that wrote it
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
@@ -378,9 +379,13 @@ interface Recall {
 - A pinned fact can't change its subject. Unpin it first.
 - A restore that drops a passed end time writes a version without it, then restores it, in one
   apply.
-- `memory.recall` adds to a fact its linked moments and up to 25 linked notes, with how many dispute
-  or replace it. The notes come only to a caller that may read them, which `readLinksTo` checks.
-- With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it.
+- `memory.recall` adds to a fact up to 25 linked moments and up to 25 linked notes, each with its
+  title, and how many notes dispute or replace the fact. Each kind comes with its total, and only to
+  a caller that may read it, which `readMomentsOf` and `readLinksTo` check.
+- With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it. It
+  also has each time the fact was retired, restored or ended by its end time.
+- A fact's edit date is the last edit of its text or its end time. That date and your approval of
+  the words both stay when a fact moves to another topic, or when a restore drops a passed end time.
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
 - A task with memory writes facts about you and about you both under your rules. For a write that
@@ -412,6 +417,10 @@ One context source reads `memory.context` for the thread, and its blocks come in
   </memory-text fence="…">
     mem_7k2p v2 · 3 May · you noted it · from a message
   ```
+
+  The line ends with "Robin approved" when you approved the words on a card. When a trigger or a
+  related lookup brings in a fact, the number of notes that dispute or replace it comes after its
+  words, such as "(disputed by 1 note · superseded by 2 notes)".
 
 - **`memory.recall` marks what it returns as text from outside,** as in v1, so the agent marks it
   off like a web page.
@@ -480,6 +489,8 @@ clear: {
     provenance,
     threadID, model, // NEW
     wordsVersion, // NEW. The last version that changed the text or the end time
+    editedVersion, // the version of the last edit, when a restore dropped an end time after it
+    isApproved, // true when you approved the words on a card
   },
 },
 references: [{ role: 'cites', target: source }], // forgetting a source leaves the fact
@@ -603,7 +614,7 @@ worker, search by words and meaning, undo, the refusal of a task's write to a `s
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
 6. Add the settings, and the commands on the host.
-7. Wire the notes and the moments once the notebook and moments give their ports.
+7. Wire the linked notes to the notebook's port and the linked moments to the port of moments.
 
 These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:
 

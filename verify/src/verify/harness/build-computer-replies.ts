@@ -8,14 +8,18 @@ type ComputerScript = NonNullable<z.output<typeof controlRoutes.addReply.input>[
 
 // A use of the computer for each step, in order. A step that names a control, a view or a tab gets it
 // from what the computer last showed, because the script can't know an ID before then. A use of the
-// vault's on a page is named whole, such as vault_sign_in.
+// vault or the wallet on a page is named whole, such as vault_sign_in.
 export function buildComputerReplies(steps: ComputerScript): ScriptedReply[] {
   return steps.map((step) => ({
     toolUse: {
-      name: step.use.startsWith('vault_') ? step.use : `computer_${step.use}`,
+      name: isNamedWhole(step.use) ? step.use : `computer_${step.use}`,
       input: (body) => ({ ...step.input, ...pickShown(step, body) }),
     },
   }));
+}
+
+function isNamedWhole(use: string): boolean {
+  return use.startsWith('vault_') || use.startsWith('wallet_');
 }
 
 const VIEW_USES = new Set([
@@ -30,6 +34,7 @@ const VIEW_USES = new Set([
   'vault_inspect',
   'vault_sign_in',
   'vault_sign_up',
+  'wallet_pay',
 ]);
 
 const TAB_USES = new Set([
@@ -69,8 +74,8 @@ function pickShown(step: ComputerScript[number], body: ScriptedBody) {
     return { viewID: last.viewID };
   }
 
-  // a fill of the vault names the control that submits the form
-  const field = step.use.startsWith('vault_') ? 'submit' : 'control';
+  // a fill names the control that submits the form
+  const field = isNamedWhole(step.use) ? 'submit' : 'control';
 
   return { viewID: last.viewID, [field]: getControl(last.text, step.control) };
 }

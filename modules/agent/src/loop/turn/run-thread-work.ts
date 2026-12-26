@@ -527,8 +527,7 @@ async function runIdle(run: StepRun): Promise<Moved> {
     return 'wait';
   }
 
-  // In a pause, an idle wake starts nothing.
-  if (idleWake === undefined || run.thread.step.isForUser) {
+  if (idleWake === undefined) {
     return runUnreadTurn(run);
   }
 

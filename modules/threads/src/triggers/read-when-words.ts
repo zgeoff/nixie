@@ -19,12 +19,20 @@ export async function readWhenWords(
   }
 
   const match: unknown = parsed.data;
+  const options = offer.offering.options;
+  const own = offer.offering.getBinding().enterRead(tx.wired);
+  const asked = { name: toOfferedName(offer), match };
 
-  const words = await offer.offering.options.readMatchWords?.(
-    offer.offering.getBinding().enterRead(tx.wired),
-    { name: toOfferedName(offer), match },
-    zone,
-  );
+  // A notice about an old schedule can outlive its wait. Don't describe a forgotten match.
+  const copies = await options.readCopies?.(own, asked);
+
+  for (const copy of copies ?? []) {
+    if ((await tx.readSubjectState(copy)) === 'erased') {
+      return null;
+    }
+  }
+
+  const words = await options.readMatchWords?.(own, asked, zone);
 
   return words ?? null;
 }

@@ -89,9 +89,21 @@ interface KeptSecret {
 
 type Sites =
   | Binding
-  | readonly Binding[] // the first that fits the request is used. All have the same cardPart, or none
-  | { approvedByAction: true; placement: { kind: 'typed'; cardPart: CardPart } }; // a card
+  | readonly Binding[] // the first that fits the request is used. When one is typed, all are, with the same placement
+  | { approvedByAction: true; placement: TypedPlacement }; // always with parts
+
+interface TypedPlacement {
+  kind: 'typed';
+  noun?: string; // what a mark calls the value, such as 'password'
+  parts?: Record<string, { hide: 'as-text' | 'as-lone-digits' | 'never' }>;
+  whileTyped?: 'hold-tab'; // the tab takes no click, scroll, picture or download while the page holds the value
+}
 ```
+
+A value with `parts` is one secret whose text is a JSON object, with one text under each listed
+name. Its feature names the parts, and says how the scrub looks for each. Secrets doesn't know what
+a part is. A [page fill](page-fills.md#one-part-to-a-field) types one part into a field, and
+`secrets.reveal` shows the whole text.
 
 ### Making the service
 
@@ -258,17 +270,28 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - When a reply ends partway through a form, the scrub passes on the bytes it held back, because the
   service cut the value short.
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
-  characters isn't looked for unless it is a card's code, and `put` says so at once.
-- A card's code is scrubbed only where no digit stands beside it, and never inside a whole random
-  ID, because an operation given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case,
-  and a nixie short ID with a letter after its prefix count as a random ID when no letter or digit
-  stands beside them. An escape beside them counts as the character it stands for.
+  characters isn't looked for, and `put` says so at once.
+- Of a value with parts, the scrub looks for the whole text, and for each part as `hide` says. It
+  looks for an `as-text` part as for any other value, and never for a `never` part. When the value
+  isn't exactly its listed parts, a fill refuses it, but the scrub still looks for each text in it.
+  It treats a text that no part names as `as-text`. When nixie has lost the value's sites, it treats
+  every text in the value as `as-text`.
+- Sealing a value makes the scrub forget the whole and each part, unless another secret that nixie
+  can open holds the same text.
+- While a page shows a typed part, the scrub looks for that part at any length, unless it is
+  `never`.
+- The scrub looks for an `as-lone-digits` part, such as a card's code, at any length. It scrubs that
+  part only where no digit stands beside it, and never inside a whole random ID, because an
+  operation given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case, and a nixie short
+  ID with a letter after its prefix count as a random ID when no letter or digit stands beside them.
+  An escape beside them counts as the character it stands for.
   - `CVV472`, `cvv-472` and `472USD` are scrubbed, and so is `cvc_4821`, which could be a label and
     its code. About 1 short ID in 1.7 million is cut that way.
   - A code that sits inside one of those shapes is left, as in `cvc_472x`.
   - A service's ID in mixed letters can still be cut, because it looks the same as words run
     together.
-- A card's number is also found with marks between its digits, and as a JSON number.
+- A value or an `as-text` part of 12 to 19 digits, such as a card's number, is also found with marks
+  between its digits, and as a JSON number.
 - When a whole number of 8 digits or more in a result holds a secret, the number becomes the mark as
   text, even where the operation's output is typed as a number. A shorter number or a fraction is
   left alone, because a card's code would match an ordinary count.
@@ -281,8 +304,9 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - nixie scrubs a request's own secret from the reply at any length, also inside a picture. It looks
   for no other value in a picture, because a cut would break the picture. A picture is PNG, JPEG,
   WebP or GIF by its type and by its first bytes.
-- The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
-  `[secret removed]`.
+- The mark names what was hidden and its short ID, when its feature gave one. Any other reads
+  `[secret removed]`. The words are the `noun` that a typed value's sites give, or else the type of
+  its use. The mark of a part adds the part's name, as in `[card number removed: acc_7k2d]`.
 - What a sandbox sends out is also scanned for the public shapes of keys. Page traffic is scanned
   for kept values only.
 - A host name leaves in lower case, with wide letters made plain and letters outside ASCII encoded.
@@ -304,21 +328,24 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 ### Showing a value
 
 - `secrets.reveal` is yours alone, takes a fresh tap for that ref, and works only for a use with
-  `isRevealable`. It refuses a key pair, and a secret that is gone.
+  `isRevealable`. It refuses a key pair, and a secret that is gone. A use can also give
+  `readRevealRefusal`, which says why you can't see a secret now. The operation checks before it
+  asks for a tap and again before it opens the value. A separate request for a passkey challenge can
+  still start a tap, which grants no access to a withheld value.
 - The answer is never kept. When it was lost, press again, with a new tap.
 
 ### What arrives in the middle
 
-| Arrives                | A request with a secret                                                          | A reveal                         |
-| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------- |
-| a forget               | of the secret: the request goes on                                               | of the secret: refused as gone   |
-| a pause                | The kernel stops new attempts. One under way ends                                | is your own action, so it runs   |
-| a crash or restart     | The send's own rules hold                                                        | The value is lost. Press again   |
-| a restore              | A key you disconnected since the copy may be back, until you disconnect it again | nothing to restore               |
-| a silent service       | The request's own limit ends it                                                  | reaches nothing                  |
-| the same request twice | The kernel's keys decide                                                         | says that nixie has no copy      |
-| an older store         | A single binding reads as a list of one, and a missing field as its usual value  | the same                         |
-| a rule that now denies | The pass refuses it                                                              | The rules judge it as any action |
+| Arrives                | A request with a secret                                                          | A reveal                       |
+| ---------------------- | -------------------------------------------------------------------------------- | ------------------------------ |
+| a forget               | of the secret: the request goes on                                               | of the secret: refused as gone |
+| a pause                | The kernel stops new attempts. One under way ends                                | is your own action, so it runs |
+| a crash or restart     | The send's own rules hold                                                        | The value is lost. Press again |
+| a restore              | A key you disconnected since the copy may be back, until you disconnect it again | nothing to restore             |
+| a silent service       | The request's own limit ends it                                                  | reaches nothing                |
+| the same request twice | The kernel's keys decide                                                         | says that nixie has no copy    |
+| an older store         | A single binding reads as a list of one, and a missing field as its usual value  | the same                       |
+| a rule that now denies | The pass refuses it                                                              | is your own action, so it runs |
 
 ## Contracts shared with other pieces
 
@@ -358,10 +385,6 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - The order of the forms in the scrub, and how a stream is searched.
 - The table layout, the wording of each refusal, and the names of internal functions, files and
   tests.
-
-## Not built yet
-
-- No feature drives a browser, so what the assistant opens or types there isn't scanned yet.
 
 ## Out of scope
 

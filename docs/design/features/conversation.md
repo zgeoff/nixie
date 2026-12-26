@@ -73,7 +73,7 @@ export function createConversation(options: CreateConversationOptions) {
 - **Start fresh replaces the reset.** This was asked for. The assistant starts again with no memory
   of the talk, and you can still scroll back and read it. v1's reset erased it.
 - **Only the conversation can ask to forget a message or a tool call.** In v1 a task can ask it of
-  its own thread too. You still forget anything from a task's page or the task as a whole.
+  its own thread too. You still forget a task as a whole from its page.
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
@@ -249,8 +249,9 @@ if (turn !== null && !calls.some(isAtWork)) {
 - The cut turn counts as interrupted. The page says "Your message cut in" there when your message
   came within 5 seconds of the turn's end. Without that limit, the page would mislabel a turn that
   you interrupted after your message had waited for a tool.
-- A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
-  interrupted. The assistant may ask for it again.
+- When your message arrives just before the assistant's request for a tool is stored, the tool
+  doesn't run and reads as interrupted. The assistant may ask for it again. Once the request is
+  stored, your message waits for the tool, even if the tool hasn't begun.
 - A message that comes during a summary makes the summary start over.
 - The [cases below](#how-its-built) prove it.
 
@@ -305,7 +306,9 @@ loaded, and "Keep it running" leaves everything as it was.
 - Stop ends the turn, cancels each queued send, and ends each timer that the assistant set to wake
   the conversation. A wait for something else, such as a mail, stays.
 - The conversation then stays stopped. Messages still arrive, from you too, and wait. **Restart**
-  starts a turn when something waits to be read. You can't close the conversation.
+  starts a turn when something waits to be read. You can't close the conversation. After a Stop in
+  the wait before a retry, v1's Restart tries the same turn again, and v2's doesn't, because Stop
+  ended that turn.
 - A send that has begun finishes, and the assistant hears how it went once you restart.
 - A cancelled send never goes. The hold keeps it waiting while the conversation is stopped. After
   Restart its next try is denied. The kernel ends the send with no reason, for a rule and a stop
@@ -327,7 +330,9 @@ loaded, and "Keep it running" leaves everything as it was.
 
 **Pause and Resume** hold the conversation without canceling anything, through `kernel.pause` and
 `kernel.resume` with `only`. A pause waits for the step that runs. A pause of all of nixie holds the
-conversation too, and Resume here lets it through that pause, as a task's button does.
+conversation too, and Resume here lets it through that pause, as a task's button does. After a
+restore, only the banner's resume of all of nixie lets the conversation go on, so the conversation
+offers no Resume of its own.
 
 ### The composer
 
@@ -393,16 +398,22 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 - A message to or from a task is one line, such as 'Received a message from the task "Seed prices"',
   which links to it on the task's page. Such a message carries the ID of the task's thread, which
   sent it or got it, and any web module can say what page a thread has. Tasks does that for its own
-  threads:
+  threads. News that a feature tells of a thread, such as a start that a task missed, keeps its
+  words and has the link beside them:
 
   ```ts
   // conversation.read, on a message from a task. One that went to a task gives threadID in the same way
   { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it, got it or that it tells of
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…', isAbout: true } // NEW: isAbout, on news that only tells of the thread
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
   describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }
   ```
 
+- The page formats only words that the model wrote: a reply, and what a task says of its work. Any
+  other message shows as it came, so a code such as `12*34*56` keeps its stars, and a link shows its
+  address. A task's message that quotes something from outside, such as a provider's error, shows as
+  it came too.
 - A line from any other feature, such as a saved memory, stands at the end of the turn it happened
   in.
 - The switch "Show what the model was sent" draws the records of `agent.transcript` in their places.

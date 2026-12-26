@@ -130,6 +130,7 @@ export interface ComputerOptions {
   readonly pageChecks: PageChecks;
 
   readonly wasTyped: WiredReadPort<[asked: Pick<ActionOrigin, 'cause'>, text: string], boolean>; // you typed the address
+  readonly isSiteDenied: WiredReadPort<[site: ShownSite], boolean>; // whether a rule keeps the site from the assistant
   readonly solver: ChallengeSolver | null; // null hands every challenge over to you
   readonly passwordFieldText: string; // the app's sentence for a password field. With a vault, it names vault.sign-in
   readonly locale?: string; // the language that sites see
@@ -152,6 +153,7 @@ const computer = createComputer({
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
   wasTyped: threads.wasTyped,
+  isSiteDenied, // by your rules and your places, for the assistant in that thread
   solver, // the adapter's createCapsolver, or null when captcha_solver is unset
   timeZone,
   locale, // computer_locale, such as en-AU. Unset keeps Chromium's own
@@ -301,18 +303,18 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 
 ### The browser
 
-| Operation            | Input                                                    | What to know                                                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browser-open`       | `url`                                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                                                                                                                      |
-| `browser-navigate`   | `tabID`, `url`                                           | The same, in an open tab                                                                                                                                                                                |
-| `browser-reload`     | `tabID`                                                  | Never asks                                                                                                                                                                                              |
-| `browser-read`       | `tabID`, `as: 'text' or 'controls'`, or `viewID`, `part` | Saves a view, or gives another part of one that is saved                                                                                                                                                |
-| `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                                                         |
-| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                                                         |
-| `browser-close`      | `tabID`                                                  |                                                                                                                                                                                                         |
-| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most. The result gives its path. A read                                                                                                               |
-| `browser-click`      | `viewID`, `control`                                      | A plain link has a web address and no `onclick`. nixie opens the address itself, so no script of the page sees a click                                                                                  |
-| `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
+| Operation            | Input                                                    | What to know                                                                                                                                                                                                                        |
+| -------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser-open`       | `url`                                                    | Opens a new tab, 5 at most. Refuses an address that holds a secret                                                                                                                                                                  |
+| `browser-navigate`   | `tabID`, `url`                                           | The same, in an open tab                                                                                                                                                                                                            |
+| `browser-reload`     | `tabID`                                                  | Never asks                                                                                                                                                                                                                          |
+| `browser-read`       | `tabID`, `as: 'text' or 'controls'`, or `viewID`, `part` | Saves a view, or gives another part of one that is saved                                                                                                                                                                            |
+| `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                                                                                     |
+| `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                                                                                     |
+| `browser-close`      | `tabID`                                                  |                                                                                                                                                                                                                                     |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most, and replaces an earlier download of the same name. The result gives its path. A read                                                                                        |
+| `browser-click`      | `viewID`, `control`                                      | A plain link has a web address and no `onclick`. nixie opens the address itself, so no script of the page sees a click                                                                                                              |
+| `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field, with a value of any length. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
 
 - The words mark each control in its place, as in v1, such as `[E4 textbox "Search"]`, and
   `as: 'text'` leaves the marks out. When the page's own words, or a control's name or value, hold
@@ -335,25 +337,41 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 - nixie judges the page's address again after each read and act. It keeps the text and the picture
   of a denied site from the assistant, and names the rule. It also closes a tab that `browser-open`
   opened for the page.
+- nixie judges the address of each frame too, at any depth. It leaves out the words and the controls
+  of a denied frame, and the picture of the page. `leftOut` says so and names the rule, and the rest
+  of the page stays readable.
+- nixie judges a page or a frame with no web address, such as a blank one, by the site it came from.
+- nixie judges the site that a download came from after its redirects. It removes a file from a
+  denied site, and refuses with `site-denied`. A download that fails leaves an earlier file of its
+  name as it was.
+- When a page can't be opened, the refusal gives the browser's own name for the error, such as
+  `net::ERR_NAME_NOT_RESOLVED`, or the time limit that passed. It leaves out the rest of the
+  browser's message, which can hold the address and a login in it.
 
 ### The screen
 
 The desktop is 1280 by 800. `screenshot` saves a view of the whole screen, and the other three name
 it.
 
-| Operation       | Input                          | What to know                                              |
-| --------------- | ------------------------------ | --------------------------------------------------------- |
-| `screen-click`  | `viewID`, `x`, `y`, `button?`  | The card shows the picture with the point marked          |
-| `screen-type`   | `viewID`, and `text` or `keys` | Up to 1,000 characters, or one key press such as `ctrl+s` |
-| `screen-scroll` | `viewID`, `x`, `y`, `by`       | 50 steps at most, up or down                              |
+| Operation       | Input                          | What to know                                                              |
+| --------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| `screen-click`  | `viewID`, `x`, `y`, `button?`  | The card shows the picture with the point marked, and names a right click |
+| `screen-type`   | `viewID`, and `text` or `keys` | Up to 1,000 characters, or one key press such as `ctrl+s`                 |
+| `screen-scroll` | `viewID`, `x`, `y`, `by`       | 50 steps at most, up or down                                              |
 
 They are refused with `screen-changed` when another window or page is in front, or when you held the
-computer after the view was saved, and with `use-run` in the terminal. A click or a key press into
-the address bar gets `use-browser-open`, so an address is always judged as one. The rule that a card
-offers for a click or typing holds for both on that site, so `viewID`, the point and the text have
-`pins: 'any'`. When a page of a denied site is in front, in a tab or a popup, a screenshot is
-refused and says so. The guest gives no picture when it can't tell which page a browser window
-shows, such as when the page is too busy to answer within 3 seconds.
+computer after the view was saved, and with `use-run` in the terminal. A click on the tabs or the
+address bar, and a key press that reaches them, such as `ctrl+l`, get `use-browser-open`, so an
+address is always judged as one. So does an act on a browser window that shows no tab, such as a
+popup. A key that the desktop doesn't know gets `unknown-keys`. The saved view shows all but
+`screen-changed`, so nixie refuses the others before any card. The rule that a card offers for a
+click or typing holds for both on that site, so `viewID`, the point and the text have `pins: 'any'`.
+
+A screenshot is refused, and names the rule, when a window on the screen shows a page or a frame of
+a denied site, or when a tab of the browser is on one, because the window shows its title. The guest
+gives no picture when it can't tell which page a browser window shows, such as when the page is too
+busy to answer within 3 seconds. It gives none of the browser's own pages either, such as its
+history, which can name any site.
 
 Text, plain keys and each chord with Enter go to the page itself, so none lands in the address bar.
 Any other chord with ctrl, alt or a function key goes through the display, where the browser hears
@@ -361,12 +379,12 @@ it too.
 
 ### Commands and files
 
-| Operation     | Input                        | What to know                                                                                    |
-| ------------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `run`         | `command`, `timeoutSeconds?` | 1 to 300 seconds, 60 when left out. Gives 64 KiB of each output. A rule can pin its first words |
-| `read-file`   | `path`, `part?`              | Text in parts. Refuses other files, pictures too, with `not-text`, which names `export-file`    |
-| `write-file`  | `path`, `text`               | Replaces the file. The card shows the text                                                      |
-| `export-file` | `path`                       | Gives a `fileID` that the assistant can send you, 25 MiB at most                                |
+| Operation     | Input                        | What to know                                                                                                                                       |
+| ------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`         | `command`, `timeoutSeconds?` | 1 to 300 seconds, 60 when left out. Gives 64 KiB of each output. A rule can pin its first words                                                    |
+| `read-file`   | `path`, `part?`              | Text in parts. Refuses other files, pictures too, with `not-text`, which names `export-file`                                                       |
+| `write-file`  | `path`, `text`               | Replaces the file, and gives its size in bytes. The card shows the text                                                                            |
+| `export-file` | `path`                       | Gives a `fileID` that the assistant can send you, 25 MiB at most. A PNG, JPEG, GIF or WebP is known by its bytes, and any other file by its ending |
 
 A command you approve can read files that changed while its card was open. So each download, write
 and command appends `computer.files-changed`, and a take-over and a hand-back count as one too. A
@@ -452,9 +470,9 @@ const takeOver = kit.operation({
   text. Its `record` releases the hold, however the send ended.
 - **It ends by itself** after 30 minutes with no input, or the minutes you set, or when nixie
   restarts. The worker `stay-awake` ends the first kind, and tells the assistant the same as a
-  hand-back does. It leaves out the text of a web page in front, because a worker can't ask whether
-  a rule denies the site. After a restart the desktop has slept, so there is nothing to read. The
-  assistant can end it with `take-back`.
+  hand-back does. It leaves out the text of a web page in front, whatever its site, because you
+  didn't hand that page back. After a restart the desktop has slept, so there is nothing to read.
+  The assistant can end it with `take-back`.
 - **A reload or a closed page** leaves the take-over for a minute, in which any page of yours can
   take over again. That page goes on with the same take-over, and the assistant hears nothing new.
   After the minute the take-over ends by itself.
@@ -467,7 +485,8 @@ const takeOver = kit.operation({
   for. A hand-back tells the sites you visited, the tabs, the window in front with up to 4,000
   characters of its text, and whether the browser restarted. A message goes to the thread that
   asked, and otherwise to the conversation. The message never holds your key presses or what is in a
-  field.
+  field. It says "a site that a rule denies" in place of a denied site's name, and leaves out the
+  words of the window in front when its page or a frame in it is denied.
 - **A hand-back, an ask that lapsed, and the start or the end of a watch each start a turn,** as in
   v1. Their messages show as `computer`. Your taking over starts none. It shows as `events`, and the
   assistant reads it with its next message.
@@ -592,8 +611,10 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 - **Take over**, **Hand back** and **Watch again** are the buttons. A link or a refresh only
   watches.
 - On a phone, a tap is a click, a long press is a right click, and two fingers scroll.
-- While you hold the computer you can paste up to 2,000 characters. When the browser refuses the
-  clipboard, a button copies what you copied on the desktop.
+- While you hold the computer you can paste up to 2,000 characters. The desktop takes plain
+  characters only, so the page says when it left some out, such as accented letters.
+- What you copy on the desktop goes to your clipboard at once, whether you use the keys or a menu.
+  When the browser refuses the clipboard, a button copies it.
 - While the computer moves, the page tries again every 2 seconds. It stops when the desktop shows,
   when nixie refuses the watch, or when the session locks or ends.
 - An ask to take over shows as a banner on every page of nixie, with the reason and a Take over
@@ -655,8 +676,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
 guest, its page with the banner, and the solver are built. [Notifications](notifications.md) count
 the open ask to take over, and the [places](places.md) page asks whether the assistant acts in the
-browser. The [vault](vault.md) has [its ports](#what-other-features-get). The step left is to hand
-the [wallet](wallet.md) its own.
+browser. The [vault](vault.md) and the [wallet](wallet.md) have
+[their ports](#what-other-features-get).
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).

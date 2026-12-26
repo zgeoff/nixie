@@ -650,6 +650,134 @@ test('it shows only the field for a key without one, and says where your voice g
   expect(shown).toStrictEqual({ note: 1, buttons: ['Save the key'] });
 });
 
+test('it offers a call of your own once you have read that your answer came too late', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  ctx.stub.updateResult('calls.answer', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'ring-over' },
+  });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring="call-7" />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  await ctx.user.click(answer);
+
+  await rendered.findByText(
+    'This call is no longer ringing. Another device answered it, or it ended.',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  expect(start).toBeInTheDocument();
+  expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
+});
+
+test('it tells a screen reader whether the microphone is muted', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  await ctx.user.click(start);
+
+  const mute = await rendered.findByRole('button', { name: 'Mute', pressed: false });
+
+  await ctx.user.click(mute);
+
+  expect(rendered.getByRole('button', { name: 'Unmute', pressed: true })).toBeInTheDocument();
+});
+
+test('it hangs up on another press after it said that a hang-up did not finish', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  await ctx.user.click(start);
+  await rendered.findByRole('button', { name: 'Mute' });
+
+  ctx.stub.updateResult('calls.hang-up', { kind: 'invalid', issues: [] });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+  await rendered.findByText('The hang up did not finish. Try again.');
+
+  ctx.stub.updateValue('calls.hang-up', { endedBy: 'you' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
+
+  const ended = await rendered.findByText('You hung up.');
+
+  expect(ended).toBeInTheDocument();
+});
+
+test('it says that your calls did not load, and loads them again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('calls.read', { kind: 'invalid', issues: [] });
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const again = await rendered.findByRole('button', { name: 'Load it again' });
+
+  const text = rendered.getByRole('alert').textContent;
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead());
+
+  await ctx.user.click(again);
+  await rendered.findByRole('button', { name: 'Start a call' });
+
+  expect(text).toStartWith('Your calls did not load.');
+});
+
 test('it asks before it erases the key', async () => {
   const ctx = setupTest();
 

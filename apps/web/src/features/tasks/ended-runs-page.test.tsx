@@ -112,6 +112,80 @@ test('it adds the earlier runs below when you ask for them', async () => {
   }).toStrictEqual({ listed: 2, asked: { cursor: 'older' }, more: null });
 });
 
+test('it says why a run failed', async () => {
+  const stub = buildStubNixie({
+    'tasks.runs': {
+      runs: [buildMockRun({ outcome: 'failed', failure: 'The hose burst.', report: null })],
+      passed: [],
+      cursor: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<EndedRunsPage />, { nixie: stub.nixie });
+
+  await rendered.findByText('The hose burst.');
+
+  expect(rendered.getByRole('list', { name: 'Past runs' })).toHaveTextContent(
+    /^Water the ferns · failed · .*The hose burst\.$/u,
+  );
+});
+
+test('it shows the whole of a long report once you ask for it', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'tasks.runs': {
+      runs: [buildMockRun({ report: 'Watered 9 ferns,', isReportCut: true })],
+      passed: [],
+      cursor: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<EndedRunsPage />, { nixie: stub.nixie });
+
+  const more = await rendered.findByRole('button', { name: 'Show the whole report' });
+
+  stub.updateValue('tasks.runs', {
+    runs: [buildMockRun({ report: 'Watered 9 ferns, and 2 need a new pot.' })],
+    passed: [],
+    cursor: null,
+  });
+
+  await user.click(more);
+
+  await expect(
+    rendered.findByText('Watered 9 ferns, and 2 need a new pot.'),
+  ).resolves.toBeInTheDocument();
+
+  expect(stub.calls.at(-1)?.input).toStrictEqual({ runID: 'run-1' });
+});
+
+test('it keeps the start of a long report, and says so, when the rest does not load', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'tasks.runs': {
+      runs: [buildMockRun({ report: 'Watered 9 ferns,', isReportCut: true })],
+      passed: [],
+      cursor: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<EndedRunsPage />, { nixie: stub.nixie });
+
+  const more = await rendered.findByRole('button', { name: 'Show the whole report' });
+
+  stub.updateResult('tasks.runs', { kind: 'stopped', hasBegun: false });
+
+  await user.click(more);
+
+  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
+    'The whole report did not load.',
+  );
+
+  expect(rendered.getByText('Watered 9 ferns,')).toBeInTheDocument();
+});
+
 test('it loads the runs again after a failure', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({});

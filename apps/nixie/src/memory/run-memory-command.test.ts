@@ -53,6 +53,7 @@ function setupTest() {
       invariant(act, 'the host takes actions');
 
       return {
+        nixie,
         run: (command: MemoryCommandName, ...args: readonly string[]) =>
           runLine(command, args, async (action) => {
             const answer = await act(action);
@@ -144,6 +145,11 @@ test('it forgets an active fact and a retired one, and asks you nothing', async 
   const second = await ctx.run('memory-forget', `${retired.shortID}@1`);
   const shown = await ctx.run('memory-show', active.shortID);
 
+  expect(first.lines).toStrictEqual([
+    expect.stringContaining('The model provider keeps anything nixie already sent it.'),
+    expect.stringContaining('"itemIDs"'),
+  ]);
+
   expect({ codes: [first.code, second.code], left: await ctx.countItems(), shown }).toStrictEqual({
     codes: [0, 0],
     left: 0,
@@ -179,6 +185,35 @@ test("it prints memory's own words for a change that it refuses", async () => {
   });
 });
 
+test('it takes a chat message and another forget between the facts of a reset', async () => {
+  const ctx = await setupTest().startNixie();
+
+  await ctx.remember('Likes jazz');
+  await ctx.remember('Likes blues');
+
+  const first = await ctx.nixie.you.act('memory.forget', { all: true });
+
+  invariant(first.kind === 'done' && first.value.left, 'the first forget counted what remains');
+
+  const posted = await ctx.nixie.you.act('conversation.post', { text: 'Hello' });
+  const other = await ctx.run('reset', '--only', 'memories', '--yes');
+
+  const last = await ctx.nixie.you.act('memory.forget', {
+    all: true,
+    startedAtMs: first.value.left.startedAtMs,
+  });
+
+  invariant(last.kind === 'done', 'the first reset finished');
+
+  expect({
+    left: first.value.left.items,
+    chat: posted.kind,
+    other: other.code,
+    forgotten: last.value.itemIDs,
+    remaining: last.value.left?.items,
+  }).toStrictEqual({ left: 1, chat: 'done', other: 0, forgotten: [], remaining: 0 });
+});
+
 test('it says what a reset forgets and does nothing without --yes, then forgets every fact', async () => {
   const ctx = await setupTest().startNixie();
 
@@ -196,6 +231,7 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
         [
           'This forgets every fact in memory, with every version, and keeps the conversation, the notes and all the rest.',
           'Only a restore from a backup undoes it.',
+          'The model provider keeps anything nixie already sent it.',
           'Run nixie reset --only memories --yes to forget them.',
         ].join('\n'),
       ],
@@ -203,7 +239,9 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
     kept: 2,
     forgotten: {
       code: 0,
-      lines: ["nixie forgot 2 facts. Backups you've already made keep them until you delete them."],
+      lines: [
+        "nixie forgot 2 facts. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.",
+      ],
     },
     left: 0,
   });
@@ -339,7 +377,7 @@ test('it says after a reset that a damaged record may have left a quote', async 
   expect(ran).toStrictEqual({
     code: 0,
     lines: [
-      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. One of its records was damaged, so a message that quotes it may stay.",
+      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it. One of its records was damaged, so a message that quotes it may stay.",
     ],
   });
 });

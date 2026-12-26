@@ -49,6 +49,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
   const failures: SearchFailure[] = [];
 
   const held = new Set<string>();
+  const secrets = new Set<string>();
 
   const createParts = () => {
     const bench = buildBench({});
@@ -83,6 +84,8 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       isOwner: (actor) => actor.id === OWNER.id,
       threadID: HOME.id,
       ownerName: 'robin',
+      scrubText: (text) =>
+        [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
       describeRecord: (_wired, action, subject) => {
         const recordName =
           subject.type === 'letters.letter' && action?.mayUse('letters.forget') !== true
@@ -171,6 +174,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
   return {
     clock: testHost.clock,
+    writeSecret: (secret: string) => {
+      secrets.add(secret);
+    },
     failures,
     owner,
     assistant,
@@ -269,6 +275,13 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
           ids.map((id) => ({ type, id })),
         );
       }),
+    countLinksTo: (ids: readonly string[], type: string) =>
+      writePort((wired) =>
+        parts.notes.countLinksTo(
+          wired,
+          ids.map((id) => ({ type, id })),
+        ),
+      ),
     readText: (actor: 'owner' | 'assistant', noteID: string) =>
       writePort((wired) => {
         const reader = actor === 'owner' ? OWNER : ASSISTANT;

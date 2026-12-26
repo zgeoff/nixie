@@ -11,6 +11,10 @@ export interface VersionFacts {
   // Who wrote the words, which a change of the labels alone leaves as they were.
   readonly writer: VersionWriter;
   readonly wordsVersion: number;
+  readonly editedVersion: number;
+
+  // Whether the owner approved the words on a card.
+  readonly isApproved: boolean;
 
   // Who made the change, or null for one that is part of another, which gives no notice and no news.
   readonly maker: VersionWriter | null;
@@ -30,6 +34,10 @@ export function buildVersionOptions(facts: VersionFacts): ChangeOptions {
         provenance: facts.provenance,
         untilMs: body.untilMs,
         wordsVersion: facts.wordsVersion,
+        ...(facts.editedVersion === facts.wordsVersion
+          ? {}
+          : { editedVersion: facts.editedVersion }),
+        ...(facts.isApproved ? { isApproved: true } : {}),
         writer: { ...facts.writer },
         ...(facts.maker === null
           ? {}

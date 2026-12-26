@@ -4,6 +4,8 @@ import { renderWaitBreak } from '../triggers/render-wait-break.ts';
 import type { TaskAction } from '../types.ts';
 
 export interface TaskProblemFacts {
+  readonly missingModel: string | null;
+
   // Its run was interrupted, and waits for a message.
   readonly isInterrupted: boolean;
 
@@ -18,6 +20,11 @@ export interface TaskProblemFacts {
 // What keeps a task from working and what to do about it, or null.
 export function renderTaskProblem(facts: TaskProblemFacts): string | null {
   const problems = [
+    ...(facts.missingModel === null
+      ? []
+      : [
+          `The model "${facts.missingModel}" is gone. Bring it back or choose another model for this task.`,
+        ]),
     ...(facts.isInterrupted ? ['It was interrupted. Send it a message to let it go on.'] : []),
     ...(facts.isUnheard
       ? [

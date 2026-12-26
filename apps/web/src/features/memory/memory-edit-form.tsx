@@ -9,6 +9,8 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildMemoryEdit, toMemoryDraft } from './build-memory-edit.ts';
+import { MAX_GIST_LENGTH, MAX_TOPIC_LENGTH } from './constants.ts';
+import { cutText } from './cut-text.ts';
 import type { MemoryItem } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
@@ -83,9 +85,8 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       <label className={field}>
         In one line
         <input
-          maxLength={80}
           onChange={(event) => {
-            setDraft({ ...draft, gist: event.target.value });
+            setDraft({ ...draft, gist: cutText(event.target, MAX_GIST_LENGTH) });
           }}
           value={draft.gist}
         />
@@ -93,9 +94,8 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       <label className={field}>
         Topic
         <input
-          maxLength={40}
           onChange={(event) => {
-            setDraft({ ...draft, topic: event.target.value });
+            setDraft({ ...draft, topic: cutText(event.target, MAX_TOPIC_LENGTH) });
           }}
           value={draft.topic}
         />

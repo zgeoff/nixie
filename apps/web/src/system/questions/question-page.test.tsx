@@ -49,6 +49,22 @@ test('it shows a card that had closed before you opened the page, with no button
   });
 });
 
+test('it says when the card did not load, and not that nixie has none', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.questions', { kind: 'stopped', hasBegun: false });
+
+  const rendered = renderWithRouter(<QuestionPage questionID="question-7" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'The action did not load. nixie is stopping or has not started. Try again in a moment.',
+  );
+});
+
 test('it says so when nixie has no such card', async () => {
   const ctx = setupTest();
 

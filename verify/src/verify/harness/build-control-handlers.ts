@@ -1,3 +1,4 @@
+import type { StandInGemini } from '@heynixie/listener-gemini/test-utils';
 import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
 import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
@@ -38,6 +39,9 @@ export interface ControlParts {
 
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for the service that listens to recordings, or null where the real one answers.
+  readonly listener: StandInGemini | null;
 
   // The stand-in for the coding service that the user connects.
   readonly coding: CodingAPI;
@@ -199,6 +203,20 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    answerRecording: (answer) => {
+      requireListener(parts.listener).answerWith(answer.text);
+
+      return answer;
+    },
+    listenerReceived: () => ({
+      questions: requireListener(parts.listener).questions.map((question) => ({
+        model: question.model,
+        prompt: question.prompt,
+        from: question.part.from,
+        to: question.part.to,
+        bytes: question.bytes.length,
+      })),
+    }),
     updateCodingService: (change) => {
       parts.coding.update(change);
 
@@ -300,6 +318,14 @@ function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
   }
 
   return parts.backupJob;
+}
+
+function requireListener(listener: StandInGemini | null): StandInGemini {
+  if (listener === null) {
+    throw new Error('on this target the real service listens to recordings');
+  }
+
+  return listener;
 }
 
 function requireMailAPI(parts: Pick<ControlParts, 'mail'>): MailAPI {

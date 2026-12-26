@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { editInput } from './edit-input.ts';
 
+test('it says how to work out an end time such as until Friday', () => {
+  expect(editInput.shape.until.description).toContain(
+    'a named day, such as until Friday, at the end of the next such day',
+  );
+});
+
 test('it takes the records an edit cites as sourceIDs', () => {
   const parsed = editInput.parse({
     itemID: 'i7k2q',

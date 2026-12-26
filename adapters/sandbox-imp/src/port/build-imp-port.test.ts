@@ -10,9 +10,10 @@ async function setupTest() {
 
   return {
     impd: imp.impd,
+    startImpd: startHostImpd,
     buildPort: (token: string) => buildImpPort({ url: imp.impd.url, token }),
-    createImp: (name: string) =>
-      imp.port.createImp({
+    createImp: (name: string, port = imp.port) =>
+      port.createImp({
         name,
         image: 'guest',
         vcpus: 1,
@@ -32,6 +33,53 @@ async function setupTest() {
     },
   };
 }
+
+test('it reports the boot failure when impd accepts a create but lacks memory', async () => {
+  const ctx = await setupTest();
+  const limited = await ctx.startImpd({ env: { IMP_RAM_BUDGET_MIB: '128' } });
+
+  await limited.impd.seedImage('guest');
+
+  await expect(ctx.createImp('shed', limited.port)).rejects.toThrow(
+    'impd refused the create: RAM_BUDGET_EXCEEDED',
+  );
+});
+
+test('it keeps the token out of the operation returned with a failed boot', async () => {
+  const ctx = await setupTest();
+
+  await ctx.impd.seedImage('guest');
+
+  ctx.impd.fail('operations/wait', {
+    status: 200,
+    body: {
+      json: {
+        id: 'boot',
+        state: 'failed',
+        revision: 1,
+        steps: [],
+        error: { code: `CREATE_FAILED_${TEST_TOKEN}`, message: `refused ${TEST_TOKEN}` },
+      },
+    },
+  });
+
+  const [result] = await Promise.allSettled([ctx.createImp('shed')]);
+
+  const error: unknown = result.status === 'rejected' ? result.reason : null;
+
+  expect(error).toMatchObject({
+    message: 'impd refused the create: CREATE_FAILED_[secret removed] refused [secret removed]',
+  });
+
+  const cause = error instanceof Error ? error.cause : null;
+
+  expect(cause).toMatchObject({
+    code: 'CREATE_FAILED_[secret removed]',
+    message: 'refused [secret removed]',
+  });
+
+  expect(JSON.stringify(cause)).not.toInclude(TEST_TOKEN);
+});
 
 interface QuotingCall {
   readonly title: string;
@@ -79,8 +127,8 @@ test.each<QuotingCall>([
     message: 'Bearer [secret removed] may not do this',
   },
   {
-    title: 'a destroy',
-    procedure: 'imps/destroy',
+    title: 'a removal',
+    procedure: 'imps/remove',
     call: (port) => port.removeImp('shed'),
     message: 'Bearer [secret removed] may not do this',
   },

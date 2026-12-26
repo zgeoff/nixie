@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { refuseAct } from '../act/refuse-act.ts';
+import { refuseStop } from '../act/refuse-stop.ts';
 import { toSentenceStart } from '../control/tell-thread.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
 import { readControl } from '../state/read-control.ts';
@@ -29,7 +30,11 @@ export async function readScreenTarget(
 ): Promise<ScreenTarget | null> {
   const view = await readView(tx, viewID);
 
-  if (view?.kind !== 'screen') {
+  if (
+    view?.kind !== 'screen' ||
+    (view.front.kind === 'browser' && view.front.pageTop === undefined) ||
+    (view.front.kind === 'other' && view.front.isBrowser === undefined)
+  ) {
     return null;
   }
 
@@ -76,9 +81,13 @@ export async function checkScreenTarget(
     return refuseAct('screen-changed', formatHeldSince(ownerName));
   }
 
-  return target.view.front.kind === 'terminal'
-    ? refuseAct('use-run', 'The terminal is in front. Run a command with computer_run instead.')
-    : undefined;
+  const front = target.view.front;
+
+  if (front.kind === 'terminal') {
+    return refuseStop('terminal');
+  }
+
+  return front.kind === 'other' && front.isBrowser === true ? refuseStop('address-bar') : undefined;
 }
 
 export function formatHeldSince(ownerName: string): string {

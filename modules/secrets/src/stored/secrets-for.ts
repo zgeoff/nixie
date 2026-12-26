@@ -1,4 +1,5 @@
 import type { ReadTx, Scope } from '@heynixie/kernel';
+import { collectHiddenTexts } from '../parts/collect-hidden-texts.ts';
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import { buildSecretMark } from './build-secret-mark.ts';
@@ -249,7 +250,7 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
 
         return withdrawn === undefined ? row.version : null;
       },
-      readIntoScrub: async (tx, findCardPart, only) => {
+      readIntoScrub: async (tx, findShape, only) => {
         const all = toTableReader<SecretAuditRow>(tx.db)
           .selectFrom(names.audit)
           .select(['event_id', 'ref'])
@@ -263,10 +264,11 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           const value = sealed?.value ?? null;
 
           if (value !== null) {
-            spec.scrub.add(value, {
-              cardPart: findCardPart?.(parseSecretRef(row.ref)),
-              mark: buildSecretMark(row.ref, sealed?.shortID ?? null),
-            });
+            for (const hidden of collectHiddenTexts(value, findShape?.(parseSecretRef(row.ref)))) {
+              const mark = buildSecretMark(row.ref, sealed?.shortID ?? null, hidden.noun);
+
+              spec.scrub.add(hidden.text, { hide: hidden.hide, mark });
+            }
           }
         }
       },
@@ -278,14 +280,19 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
       readValues: async (tx) => {
         const rows = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)
-          .select('event_id')
+          .select(['event_id', 'ref'])
           .where('key_id', 'is', null)
           .execute();
 
         const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-        return rows.flatMap(
-          (row) => findSecretPayload(context.kind, payloads.get(row.event_id))?.value ?? [],
+        return new Map(
+          rows.flatMap((row) => {
+            const value =
+              findSecretPayload(context.kind, payloads.get(row.event_id))?.value ?? null;
+
+            return value === null ? [] : [[parseSecretRef(row.ref), value] as const];
+          }),
         );
       },
       readValue: (tx, ref) => readSecretValue(tx, context, ref),

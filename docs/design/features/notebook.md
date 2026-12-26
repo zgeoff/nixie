@@ -55,7 +55,7 @@ export function notebook(options: NotebookOptions) {
     workers: [retireDue], // NEW, notebook
   });
 
-  return { feature, readLinksTo, readText };
+  return { feature, readLinksTo, countLinksTo, readText };
 }
 ```
 
@@ -119,7 +119,9 @@ const notes = notebook({
   noteChars: env.NIXIE_NOTEBOOK_NOTE_CHARS, // NEW, the same
 });
 
-memory({ readLinksTo: notes.readLinksTo }); // NEW: a recalled fact shows the notes that link to it
+// NEW: a recalled fact shows the notes that link to it. A fact in a turn's context comes with
+// the number of notes that dispute or replace it
+memory({ readLinksTo: notes.readLinksTo, countLinksTo: notes.countLinksTo });
 code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // a note as an input file
 
 // The other notebook tools wait for a search.
@@ -393,11 +395,18 @@ type ReadLinksTo = WiredReadPort<
 >;
 
 interface LinksTo {
-  notes: readonly { noteID: string; item: number | null; type: LinkType }[]; // up to 25, no title
+  // up to 25, with a null title for a note that won't open
+  notes: readonly { noteID: string; title: string | null; item: number | null; type: LinkType }[];
   total: number;
   disputes: number;
   supersedes: number;
 }
+
+// For memory.context, which holds no notebook.read. The counts include private notes and name none.
+type CountLinksTo = WiredReadPort<
+  [items: readonly SubjectRef[]],
+  ReadonlyMap<string, { disputes: number; supersedes: number }>
+>;
 
 // For a code run that takes a note as a file. CodeText belongs to the code feature.
 const readText = kit.readPort(

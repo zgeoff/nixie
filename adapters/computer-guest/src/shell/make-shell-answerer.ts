@@ -1,5 +1,4 @@
-import { lstat } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -14,7 +13,10 @@ import { resolveFilesPath } from './resolve-files-path.ts';
 import { runShellCommand } from './run-shell-command.ts';
 import type { TerminalAccount } from './terminal-account.ts';
 
-export type ShellAsk = Extract<GuestAsk, { kind: 'run' | 'read-file' | 'write-file' }>;
+export type ShellAsk = Extract<
+  GuestAsk,
+  { kind: 'discard-download' | 'read-file' | 'run' | 'write-file' }
+>;
 
 export interface ShellAnswererOptions {
   // the desktop's folder, which `~/files` names
@@ -31,7 +33,7 @@ export interface ShellAnswererOptions {
 export interface ShellAnswerer {
   readonly answer: (ask: ShellAsk, signal: AbortSignal) => Promise<TabReply>;
 
-  // Saves a file under a name that no file has yet, and gives its path in the folder.
+  // Saves a file in place of any that has its name, and gives its path in the folder.
   readonly writeDownload: WriteDownload;
 }
 
@@ -61,6 +63,7 @@ export function makeShellAnswerer(options: ShellAnswererOptions): ShellAnswerer 
         )
         .with({ kind: 'read-file' }, (read) => readFilesFile(options, read.path, read.maxBytes))
         .with({ kind: 'write-file' }, (write) => writeFilesFile(options, write.path, write.text))
+        .with({ kind: 'discard-download' }, (discard) => removeDownload(options, discard.path))
         .exhaustive(),
     writeDownload: (name, bytes) => writeDownload(options, name, bytes),
   };
@@ -125,40 +128,45 @@ async function writeAsAccount(
   return stderr.includes('No space left') ? 'disk-full' : 'failed';
 }
 
-// With -C the shell writes no file that is there already, not even through a link.
-const NEW_FILE_SCRIPT = 'mkdir -p "$(dirname "$1")" && set -C && cat > "$1"';
-const NAME_LIMIT = 50;
+// Removes one file straight in the folder of the downloads.
+async function removeDownload(options: ShellAnswererOptions, path: string): Promise<TabReply> {
+  const folder = await resolveFilesPath(options.root, 'downloads');
+
+  if (folder === null || dirname(path) !== 'downloads') {
+    return buildStop('outside');
+  }
+
+  const script = 'rm -f "$1"';
+  const target = join(folder, basename(path));
+
+  const outcome = await writeAsAccount(options, script, target, new Uint8Array());
+
+  return outcome === 'written' ? { kind: 'done' } : buildStop('failed');
+}
+
+// The file is whole before it takes the name, so a write that fails leaves an earlier one as it was.
+// The move replaces a link itself, and never what it names.
+const REPLACE_SCRIPT = `
+  mkdir -p "$(dirname "$1")" &&
+  part=$(mktemp "$(dirname "$1")/.part-XXXXXX") || exit 1
+  trap 'rm -f "$part"' EXIT
+  cat > "$part" && chmod 644 "$part" && mv -fT "$part" "$1"
+`;
 
 async function writeDownload(
   options: ShellAnswererOptions,
   name: string,
   bytes: Uint8Array,
 ): Promise<WrittenDownload> {
-  const ending = extname(name);
-  const stem = name.slice(0, name.length - ending.length);
+  const folder = await resolveFilesPath(options.root, 'downloads');
 
-  for (let number = 1; number <= NAME_LIMIT; number += 1) {
-    const path = `downloads/${number === 1 ? name : `${stem}-${String(number)}${ending}`}`;
-
-    const resolved = await resolveFilesPath(options.root, path);
-
-    if (resolved === null) {
-      break;
-    }
-
-    // a link takes its name too, wherever it points
-    const isTaken = await lstat(resolved)
-      .then(() => true)
-      .catch(() => false);
-
-    if (isTaken) {
-      continue;
-    }
-
-    const outcome = await writeAsAccount(options, NEW_FILE_SCRIPT, resolved, bytes);
-
-    return outcome === 'written' ? { kind: 'written', path } : { kind: 'failed', reason: outcome };
+  if (folder === null) {
+    return { kind: 'failed', reason: 'failed' };
   }
 
-  return { kind: 'failed', reason: 'failed' };
+  const outcome = await writeAsAccount(options, REPLACE_SCRIPT, join(folder, name), bytes);
+
+  return outcome === 'written'
+    ? { kind: 'written', path: `downloads/${name}` }
+    : { kind: 'failed', reason: outcome };
 }

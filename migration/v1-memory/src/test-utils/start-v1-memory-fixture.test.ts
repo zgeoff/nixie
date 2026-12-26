@@ -37,6 +37,7 @@ test('it imports the store v1 wrote, and accounts for every memory row', async (
     counts: {
       'conversation.contextRecords': 0,
       'conversation.discarded': 0,
+      'conversation.files': 0,
       'conversation.forgotten': 0,
       'conversation.lost': 0,
       'conversation.messages': 1,
@@ -106,6 +107,7 @@ test('it recalls the imported items by name and by query after a restart, and fi
           writtenBy: 'owner',
           threadID: null,
           model: null,
+          isApproved: false,
           usage: 'never came up',
           text: 'The shed padlock code is 9902 since the spring',
           gist: 'Shed padlock code, changed in spring',
@@ -134,6 +136,7 @@ test('it recalls the imported items by name and by query after a restart, and fi
           writtenBy: 'owner',
           threadID: null,
           model: null,
+          isApproved: false,
           usage: 'never came up',
           text: 'Prefers the kettle filled only to the two-cup line',
           gist: 'Kettle fill line',
@@ -142,7 +145,9 @@ test('it recalls the imported items by name and by query after a restart, and fi
           isPinned: false,
           untilMs: null,
           createdAtMs: 1_797_437_864_059,
-          editedAtMs: 1_797_437_864_078,
+
+          // version 2 changed the labels alone
+          editedAtMs: 1_797_437_864_059,
           sources: [],
         },
         {
@@ -156,6 +161,7 @@ test('it recalls the imported items by name and by query after a restart, and fi
           writtenBy: 'owner',
           threadID: null,
           model: null,
+          isApproved: false,
           usage: 'never came up',
           text: 'The fern on the landing gets water every Thursday',
           gist: 'Fern watering day',
@@ -186,6 +192,7 @@ test('it recalls the imported items by name and by query after a restart, and fi
           writtenBy: 'owner',
           threadID: null,
           model: null,
+          isApproved: false,
           usage: 'never came up',
           text: 'The fern on the landing gets water every Thursday',
           gist: 'Fern watering day',

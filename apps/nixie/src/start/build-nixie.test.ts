@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixie } from './build-nixie.ts';
-import { LONG_QUESTION_OPERATIONS } from './constants.ts';
+import { LONG_QUESTION_OPERATIONS, TASK_SETTING_TOOLS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
@@ -25,7 +25,7 @@ function setupTest() {
         ...(mountedSecrets === undefined ? {} : { mountedSecrets }),
       }),
 
-    // Starts a host under the distribution's own policy that installs the rules beside one feature,
+    // Starts a host under the rules' own policy that installs the rules beside one feature,
     // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
@@ -102,7 +102,9 @@ function setupTest() {
 
         // The rules tell the conversation about its mandates, through the threads.
         services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
-        policy: nixie.plan.policy,
+
+        // The plan's policy also asks the conversation what you stopped, which this host leaves out.
+        policy: nixie.built.ruling.policy,
         actors: Object.values(actors),
       });
 
@@ -272,6 +274,15 @@ test('it gives the conversation and a task the activity, and only you what a pas
       built.capabilities.forKind(kind).includes('kernel.result'),
     ),
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
+});
+
+test('it knows each memory tool that a task may hold, so a task without memory gets none', () => {
+  const ctx = setupTest();
+  const tasks = ctx.build().built.assistant.listTaskTools();
+
+  expect(
+    tasks.map((tool) => tool.operation).filter((operation) => operation.startsWith('memory.')),
+  ).toIncludeSameMembers([...TASK_SETTING_TOOLS.memoryReads, ...TASK_SETTING_TOOLS.memoryWrites]);
 });
 
 test('it installs every operation the consent config sets a longer wait for', () => {

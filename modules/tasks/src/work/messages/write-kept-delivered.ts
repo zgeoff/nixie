@@ -1,5 +1,6 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { toSubjectID } from '../../to-subject-id.ts';
 import type { TasksScope } from '../../types.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
@@ -53,7 +54,15 @@ export async function writeKeptDelivered(
     if (sender !== null) {
       await parts.messages.deliver(tx.wired, delivery.threadID, 'told', {
         ...shared,
-        value: { name: await readTaskName(tx, sender), text: words.text },
+        value: {
+          name: await readTaskName(tx, sender),
+          text: words.text,
+
+          // A report between starts has no sending action.
+          ...(message.row.action_id === null
+            ? { taskID: toSubjectID(sender.task_id, TASK_SUBJECT_TYPE) }
+            : {}),
+        },
       });
 
       continue;

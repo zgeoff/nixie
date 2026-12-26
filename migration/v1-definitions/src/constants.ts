@@ -33,6 +33,7 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['task.list', 'tasks_list'],
   ['tasks.list', 'tasks_list'],
   ['time.now', 'time_now'],
+  ['audio.listen', 'recordings_ask'],
   ['call.ring', 'calls_ring'],
   ['call.hang_up', 'calls_goodbye'],
   ['proposal.list_pending', 'proposals_list'],

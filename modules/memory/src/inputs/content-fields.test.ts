@@ -15,6 +15,10 @@ test.each([
   expect(contentFields.triggers.safeParse(row.triggers).success).toBe(false);
 });
 
+test('it counts an emoji as one character of a trigger', () => {
+  expect(contentFields.triggers.safeParse(['🌧'.repeat(60)]).success).toBe(true);
+});
+
 test('it trims each trigger', () => {
   expect(contentFields.triggers.parse(['  dentist  '])).toStrictEqual(['dentist']);
 });
