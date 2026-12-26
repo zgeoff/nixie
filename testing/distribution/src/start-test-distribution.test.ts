@@ -1,4 +1,5 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import type { PassNetwork } from '@heynixie/kernel';
 import { defineFeature } from '@heynixie/kernel';
 import { createTestPassNetwork } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -439,6 +440,14 @@ test('it keeps the supplied network and log across restart and crash', async () 
   const authenticated: boolean[] = [];
   const origin = 'https://rain.example.test';
 
+  const answerRequest: PassNetwork['fetch'] = (pass, url, init) => {
+    authenticated.push(
+      new Headers(init?.headers).has('authorization') && init?.secret === undefined,
+    );
+
+    return net.network.fetch(pass, url, init);
+  };
+
   net.answers.set(origin, () => new Response('drizzle'));
 
   const ctx = await startTestDistribution(
@@ -476,7 +485,9 @@ test('it keeps the supplied network and log across restart and crash', async () 
           });
 
           const reading = await reply.text();
+          const socket = await context.network.connect('wss://rain.example.test/live');
 
+          socket.close();
           context.log('weather.report', { reading }, 'info');
         },
       });
@@ -486,13 +497,7 @@ test('it keeps the supplied network and log across restart and crash', async () 
     {
       network: {
         ...net.network,
-        fetch: (pass, url, init) => {
-          authenticated.push(
-            new Headers(init?.headers).has('authorization') && init?.secret === undefined,
-          );
-
-          return net.network.fetch(pass, url, init);
-        },
+        fetch: answerRequest,
       },
       log: (event, fields) => {
         if (event === 'weather.report') {
@@ -505,9 +510,37 @@ test('it keeps the supplied network and log across restart and crash', async () 
   await ctx.restart();
   await ctx.crash();
 
-  expect({ requests: net.requests, readings, authenticated }).toStrictEqual({
+  const sockets = net.sockets.map((socket) => socket.url);
+
+  expect({ requests: net.requests, readings, authenticated, sockets }).toStrictEqual({
+    sockets: Array.from({ length: 3 }, () => 'wss://rain.example.test/live'),
     authenticated: [true, true, true],
     requests: [`${origin}/today`, `${origin}/today`, `${origin}/today`],
     readings: ['drizzle', 'drizzle', 'drizzle'],
   });
+});
+
+test('it answers a worker on the default test network', async () => {
+  const readings: string[] = [];
+  const origin = 'https://rain.example.test';
+
+  await startTestDistribution(() => {
+    const kit = defineFeature<object>()({ name: 'weather', subjects: {}, migrations: [] });
+
+    const worker = kit.worker({
+      name: 'rain',
+      everyMs: 60_000,
+      reaches: () => [{ origin }],
+      work: async (context) => {
+        const reply = await context.network.fetch(origin);
+        const reading = await reply.text();
+
+        readings.push(reading);
+      },
+    });
+
+    return { features: [kit.feature({ operations: {}, workers: [worker] })] as const };
+  });
+
+  expect(readings).toStrictEqual(['fine']);
 });

@@ -4,14 +4,12 @@ import { startTestDistribution } from '@heynixie/test-distribution';
 import { createSpending } from '../create-spending.ts';
 import type { DayRates } from '../types.ts';
 
-async function setupTest() {
+async function setupTest(startsAt: string, rates: DayRates) {
   const net = createTestPassNetwork();
   const logged: string[] = [];
 
   // What the site says, or null when it fails.
-  const site: { rates: DayRates | null } = {
-    rates: { dollars: { EUR: '1.084' }, date: '2026-11-03' },
-  };
+  const site: { rates: DayRates | null } = { rates };
 
   const ctx = await startTestDistribution(
     () => {
@@ -41,7 +39,7 @@ async function setupTest() {
       return { features: [spending.feature] as const };
     },
     {
-      startsAt: '2026-11-04T10:00:00Z',
+      startsAt,
       network: net.network,
       log: (event) => {
         logged.push(event);
@@ -63,7 +61,11 @@ async function setupTest() {
 }
 
 test('it reads the rate of the second currency as nixie starts', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest('2026-11-04T10:00:00Z', {
+    dollars: { EUR: '1.084' },
+    date: '2026-11-03',
+  });
+
   const shown = await ctx.readShown();
 
   expect(shown).toStrictEqual({
@@ -73,7 +75,10 @@ test('it reads the rate of the second currency as nixie starts', async () => {
 });
 
 test('it asks the site once a day, and then shows the new rate', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest('2026-11-04T10:00:00Z', {
+    dollars: { EUR: '1.084' },
+    date: '2026-11-03',
+  });
 
   ctx.site.rates = { dollars: { EUR: '1.1' }, date: '2026-11-04' };
 
@@ -95,7 +100,10 @@ test('it asks the site once a day, and then shows the new rate', async () => {
 });
 
 test('it keeps the last rate when the site fails, logs it, and tries again a day later', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest('2026-11-04T10:00:00Z', {
+    dollars: { EUR: '1.084' },
+    date: '2026-11-03',
+  });
 
   ctx.site.rates = null;
 
@@ -125,7 +133,10 @@ test('it keeps the last rate when the site fails, logs it, and tries again a day
 });
 
 test('it keeps the last rate when the site no longer lists the currency', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest('2026-11-04T10:00:00Z', {
+    dollars: { EUR: '1.084' },
+    date: '2026-11-03',
+  });
 
   ctx.site.rates = { dollars: { NZD: '0.6' }, date: '2026-11-04' };
 

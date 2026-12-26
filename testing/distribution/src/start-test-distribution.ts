@@ -85,8 +85,8 @@ export async function startTestDistribution<const Features extends readonly Feat
 
   const network: PassNetwork = withSecrets(
     {
-      fetch: (...args) => transport.fetch(...args),
-      connect: (...args) => transport.connect(...args),
+      fetch: transport.fetch.bind(transport),
+      connect: transport.connect.bind(transport),
       localOrigins: new Set(),
     },
     {

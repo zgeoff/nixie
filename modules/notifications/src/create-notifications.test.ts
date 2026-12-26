@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { defineFeature } from '@heynixie/kernel';
-import type { SubjectRef } from '@heynixie/kernel';
+import type { PassNetwork, SubjectRef } from '@heynixie/kernel';
 import { createTestPassNetwork, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { createNotifications } from './create-notifications.ts';
 import { HOUR_MS, NIXIE_ORIGIN, OTHER_PUSH_ORIGIN, PUSH_ORIGIN } from './test-utils/constants.ts';
 import { createTestBrowser } from './test-utils/create-test-browser.ts';
+import { readDeliveryState } from './test-utils/read-delivery-state.ts';
 import type { CallPorts, Ring, WaitingItem } from './types.ts';
 
 interface NotificationsOptions {
@@ -132,6 +133,20 @@ async function setupTest(options: NotificationsOptions = {}) {
 
   const current: { value: ReturnType<typeof createParts> | null } = { value: null };
 
+  const answerRequest: PassNetwork['fetch'] = async (pass, url, init) => {
+    const reply = await passNetwork.network.fetch(pass, url, init);
+
+    posted.push({
+      url,
+      body: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),
+      headers: new Headers(init?.headers),
+    });
+
+    await world.beforeAnswer();
+
+    return reply;
+  };
+
   const ctx = await startTestDistribution(
     () => {
       const parts = createParts();
@@ -143,19 +158,7 @@ async function setupTest(options: NotificationsOptions = {}) {
     {
       startsAt: options.startMs ?? '2031-03-05T12:00:00Z',
       network: {
-        fetch: async (pass, url, init) => {
-          const reply = await passNetwork.network.fetch(pass, url, init);
-
-          posted.push({
-            url,
-            body: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),
-            headers: new Headers(init?.headers),
-          });
-
-          await world.beforeAnswer();
-
-          return reply;
-        },
+        fetch: answerRequest,
         connect: passNetwork.network.connect,
       },
       log: (event, fields) => {
@@ -187,6 +190,9 @@ async function setupTest(options: NotificationsOptions = {}) {
 
     return result;
   };
+
+  const readDelivery = () =>
+    ctx.kernel.read(readParts().notifications.feature, (tx) => readDeliveryState(tx.db));
 
   return {
     world,
@@ -299,23 +305,15 @@ async function setupTest(options: NotificationsOptions = {}) {
       ),
     readOpenedLog: () => ctx.kernel.readOpenedLog(),
     readActionPayloads: (actionID: string) => ctx.kernel.readActionPayloads(actionID),
-    readPushes: () =>
-      ctx.kernel.read(readParts().notifications.feature, (tx) =>
-        tx.db.selectFrom('notifications_pushes').select('state').orderBy('notice_seq').execute(),
-      ),
+    readPushes: async () => {
+      const delivery = await readDelivery();
 
-    // Whether the store says that an alert is held.
+      return delivery.pushes;
+    },
     readIsAlertHeld: async () => {
-      const notice = await ctx.kernel.read(readParts().notifications.feature, (tx) =>
-        tx.db
-          .selectFrom('notifications_notices')
-          .select('is_alert_held')
-          .orderBy('seq', 'desc')
-          .limit(1)
-          .executeTakeFirst(),
-      );
+      const delivery = await readDelivery();
 
-      return notice?.is_alert_held === 1;
+      return delivery.isAlertHeld;
     },
   };
 }
@@ -1065,24 +1063,7 @@ test('it sends a push at the next start when nixie stops between the notice and 
   expect([posted, ctx.posted.length, pushes]).toStrictEqual([0, 1, [{ state: 'sent' }]]);
 });
 
-test.each([
-  {
-    title: 'a page is on screen',
-    hold: (ctx: Awaited<ReturnType<typeof setupTest>>) => {
-      ctx.world.shownAtMs = ctx.now();
-    },
-    lift: () => {},
-  },
-  {
-    title: 'a call is live',
-    hold: (ctx: Awaited<ReturnType<typeof setupTest>>) => {
-      ctx.world.isCallLive = true;
-    },
-    lift: (ctx: Awaited<ReturnType<typeof setupTest>>) => {
-      ctx.world.isCallLive = false;
-    },
-  },
-])('it sends no second try while $title, and tells the browser afterwards', async (row) => {
+test('it sends no second try while a page is on screen, and tells the browser afterwards', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -1095,13 +1076,39 @@ test.each([
   await ctx.pass(30);
 
   ctx.answers.delete(PUSH_ORIGIN);
-  row.hold(ctx);
+
+  ctx.world.shownAtMs = ctx.now();
 
   await ctx.pass(90);
 
   const during = ctx.posted.length;
 
-  row.lift(ctx);
+  await ctx.pass(90);
+
+  expect([during, ctx.posted.length]).toStrictEqual([1, 2]);
+});
+
+test('it sends no second try while a call is live, and tells the browser afterwards', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  ctx.world.isCallLive = true;
+
+  await ctx.pass(90);
+
+  const during = ctx.posted.length;
+
+  ctx.world.isCallLive = false;
 
   await ctx.pass(90);
 
