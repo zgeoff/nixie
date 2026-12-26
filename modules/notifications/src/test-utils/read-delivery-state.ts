@@ -1,7 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { NotificationsScope } from '../types.ts';
 
-// Keep every attempt, including those for older notices, and the last alert flag as stored.
 export async function readDeliveryState(db: ReadTx<NotificationsScope>['db']) {
   const pushes = await db
     .selectFrom('notifications_pushes')
