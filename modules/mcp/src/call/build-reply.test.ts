@@ -162,7 +162,7 @@ test.each([
     buildReply({ content: [{ type: 'text', text: 'x' }], ...answer }, ctx.counting),
   ).toStrictEqual({
     kind: 'broken',
-    reason: "the server's data doesn't fit the form that it lists",
+    fault: "answered, but its answer doesn't fit the form that it lists",
   });
 });
 

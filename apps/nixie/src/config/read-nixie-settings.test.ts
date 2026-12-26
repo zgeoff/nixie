@@ -376,6 +376,11 @@ test.each([
   [
     'NIXIE_MCP_TOOL_OVERRIDES',
     '[]',
+    'must map each tool, such as garden.water, to what you correct of it',
+  ],
+  [
+    'NIXIE_MCP_TOOL_OVERRIDES',
+    'garden.water: {}',
     'must map each tool, such as garden.water, to what you correct of it, as JSON',
   ],
   ['NIXIE_NOTICE_PRESENCE_SECONDS', '2m', 'must be a whole number of seconds, 1 or more'],
