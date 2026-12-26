@@ -49,6 +49,22 @@ test('it makes an event with no guests, emails nobody and says that it reaches n
   });
 });
 
+test('it makes an event whose title holds only spaces, and keeps them', async () => {
+  const ctx = await setupTest();
+  const made = await ctx.act('google.calendar-create-event', { ...ctx.picnic, title: '   ' });
+
+  expect(made.kind).toBe('done');
+  expect(ctx.calendar.listEvents(ctx.address)).toMatchObject([{ summary: '   ' }]);
+});
+
+test('it refuses an event with an empty title', async () => {
+  const ctx = await setupTest();
+  const made = await ctx.act('google.calendar-create-event', { ...ctx.picnic, title: '' });
+
+  expect(made.kind).toBe('invalid');
+  expect(ctx.listWrites()).toStrictEqual([]);
+});
+
 test('it makes an all-day event from two dates', async () => {
   const ctx = await setupTest();
 

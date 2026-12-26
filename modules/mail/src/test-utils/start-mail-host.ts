@@ -45,6 +45,11 @@ interface DeliveredMail extends RawMail {
   readonly receivedAtMs?: number;
 }
 
+interface CardEdit {
+  readonly path: readonly string[];
+  readonly value: string;
+}
+
 const START_MS = Date.parse('2026-12-20T09:00:00.000Z');
 const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
@@ -301,6 +306,28 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       invariant(questions.kind === 'done', 'the questions read');
 
       return questions.value;
+    },
+
+    // Approves the one card that waits, with your edits, and gives what became of the answer.
+    approveCard: async (edits: readonly CardEdit[] = []) => {
+      const questions = await running.host.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      const [card] = questions.value;
+
+      invariant(card?.description.kind === 'drawn', 'a card waits');
+
+      const answered = await running.host.capability().act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.description.version,
+        ...(edits.length === 0 ? {} : { edits }),
+      });
+
+      invariant(answered.kind === 'done', () => `the answer ended ${answered.kind}`);
+
+      return answered.value;
     },
     countEvents: async (kind: string) => {
       const payloads = await running.host.readKindPayloads(kind);
