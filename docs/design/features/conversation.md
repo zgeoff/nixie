@@ -318,8 +318,8 @@ loaded, and "Keep it running" leaves everything as it was.
   went. A rule refused it, or Robin stopped the conversation." A send of a task goes on, because the
   guard looks at sends of the conversation alone.
 - Stop cancels approvals of this conversation that still wait to run, including one given after the
-  list loaded. Threads checks that the conversation owns the thread and rejects those approvals in
-  the same commit that ends the turn. Restart cannot run them. A task keeps its own approvals.
+  list loaded. Threads checks that the conversation owns the thread. The Stop commit rejects those
+  approvals even when no turn is running. Restart cannot run them. A task keeps its own approvals.
 - **Unanswered cards stay open.** v1 takes them back. The kernel withdraws the cards of a piece of
   work only when that work ends for good, and the conversation goes on after a restart. When you
   approve one while the conversation is stopped, the action waits for Restart.

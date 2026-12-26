@@ -88,16 +88,11 @@ its place in the log. The card opens again when it reads differently by then, wh
 behind the tap has ended, or when a deny that changed after the answer matches the action. A
 rejection sends nothing, so it counts at once.
 
-A feature can call `tx.rejectHeldApprovals(cause, note)` for a cause it owns. The same commit
-rejects held approvals when the last subject of that type in the action's cause matches. This keeps
-a child thread's approvals separate from its starter's. The rejection names the calling action and
-carries the note. It leaves unanswered cards and work already under way alone. This cancellation
-gives the rules no new user choice to learn from.
-
-The conversation calls `interrupt(tx, threadID, { rejectHeldApprovals: note })` on Stop. Threads
-checks who owns the thread before passing its cause to the kernel. An approval that arrives after
-the preview but before Stop commits is cancelled too. An ordinary interrupt, Pause or Resume keeps
-the approval.
+A feature can call `tx.rejectHeldApprovals(cause, note)` for a cause it owns. In the same commit,
+the kernel rejects a held approval only if the last subject of that type in the action's cause
+matches the supplied subject. That keeps a child thread's approvals separate from its starter's.
+Unanswered cards stay open and work under way continues. The rules skip these cancellations when
+learning from user choices.
 
 A restore from a backup drops every held answer, because the store can't say what happened outside
 since the backup. nixie asks again.
