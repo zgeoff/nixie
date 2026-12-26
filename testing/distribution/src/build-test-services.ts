@@ -129,6 +129,7 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
     files: filing,
     threads: threading,
     agent: running,
+    search: searching,
     readZone,
     all: [devices, secretsService, timing, filing, searching, boxes, threading, running] as const,
   };

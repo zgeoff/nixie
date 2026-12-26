@@ -1,4 +1,5 @@
-import { expect, expectTypeOf, test } from 'bun:test';
+import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import { search } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { startTestDistribution } from './start-test-distribution.ts';
 import { buildGarden } from './test-utils/build-garden.ts';
@@ -123,6 +124,51 @@ test('it finds "planting" when a test searches for "plant"', async () => {
   const found = await ctx.owner.act('garden.find', { words: 'plant' });
 
   expect(found).toBe(1);
+});
+
+test('it closes the search index that a crashed host leaves open, when the test ends', async () => {
+  const create = search.create;
+
+  const open = new Set<object>();
+
+  const counts = { opened: 0 };
+
+  const spy = spyOn(search, 'create').mockImplementation((options) =>
+    create({
+      ...options,
+      openKeywordIndex: () => {
+        const index = options.openKeywordIndex();
+
+        open.add(index);
+
+        counts.opened += 1;
+
+        return {
+          ...index,
+          close: () => {
+            open.delete(index);
+            index.close();
+          },
+        };
+      },
+    }),
+  );
+
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+
+  const ctx = await startTestDistribution(buildGarden);
+
+  await ctx.crash();
+
+  // Registered after the helper's own cleanup, so it looks once that has run.
+  onTestFinished(() => {
+    expect({ hasOpened: counts.opened > 0, open: [...open] }).toStrictEqual({
+      hasOpened: true,
+      open: [],
+    });
+  });
 });
 
 test('it holds an operation on a card, which the user answers', async () => {

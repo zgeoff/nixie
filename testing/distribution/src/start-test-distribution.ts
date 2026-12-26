@@ -38,6 +38,9 @@ export async function startTestDistribution<const Features extends readonly Feat
     guestProxies: createFakeProxies().guestProxies,
   };
 
+  // The search of every host, because a crashed host never closes its own.
+  const searches: { readonly close: () => Promise<void> }[] = [];
+
   const createParts = () => {
     const talk = buildTalkFeature();
     const operations: string[] = [];
@@ -62,6 +65,7 @@ export async function startTestDistribution<const Features extends readonly Feat
       agent: services.agent,
     });
 
+    searches.push(services.search);
     operations.push(...built.features.flatMap((feature) => Object.keys(feature.operations)));
 
     return { talk, services, operations, features: [...built.features, talk.feature] };
@@ -102,7 +106,8 @@ export async function startTestDistribution<const Features extends readonly Feat
     }),
   };
 
-  // Registered after the host, so the host has stopped when this looks.
+  // Registered after the host, so the host has stopped when these run.
+  onTestFinished(makeCloseSearches(searches));
   onTestFinished(outside.model.checkReplies);
 
   const settle = async (): Promise<void> => {
@@ -254,6 +259,18 @@ export async function startTestDistribution<const Features extends readonly Feat
 
 function toMs(at: number | string): number {
   return typeof at === 'number' ? at : Date.parse(at);
+}
+
+// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
+// cleanup empties the list, and is made out here, where it can reach nothing else of its test.
+function makeCloseSearches(
+  searches: { readonly close: () => Promise<void> }[],
+): () => Promise<void> {
+  return async () => {
+    for (const search of searches.splice(0)) {
+      await search.close();
+    }
+  };
 }
 
 // A test host of any features.
