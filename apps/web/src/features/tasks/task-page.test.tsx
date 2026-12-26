@@ -149,10 +149,20 @@ test.each([
 });
 
 test.each([
-  { state: 'running', shown: true },
-  { state: 'paused', shown: false },
-] as const)('it shows an open turn at work in a task that is $state: $shown', async (row) => {
-  const ctx = setupTest(buildMockWholeTask({ state: row.state }));
+  { title: 'at work', task: { state: 'running' }, shown: true },
+  { title: 'paused', task: { state: 'paused' }, shown: false },
+  {
+    title: 'held by a pause of all of nixie',
+    task: { state: 'running', isPausedByNixie: true },
+    shown: false,
+  },
+  {
+    title: 'held so while a request to the model is out',
+    task: { state: 'running', isPausedByNixie: true, isAsking: true },
+    shown: true,
+  },
+] as const)('it shows an open turn at work in a task that is $title: $shown', async (row) => {
+  const ctx = setupTest(buildMockWholeTask(row.task));
 
   ctx.stub.updateValue('agent.turns', [
     buildMockTurn({

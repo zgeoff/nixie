@@ -223,21 +223,27 @@ test('it keeps the button, and says nothing went wrong, when you close the promp
   expect([page.queryByRole('alert'), ctx.readPresses()]).toStrictEqual([null, []]);
 });
 
-test('it offers to turn notices on when you come back after you unblocked nixie', async () => {
-  const ctx = setupTest();
+test.each([
+  ['another tab', () => globalThis.document.dispatchEvent(new Event('visibilitychange'))],
+  ['a popover beside the page', () => globalThis.dispatchEvent(new Event('focus'))],
+] as const)(
+  'it offers to turn notices on once you unblocked nixie in %s',
+  async (_name, comeBack) => {
+    const ctx = setupTest();
 
-  ctx.browser.held = { kind: 'blocked' };
+    ctx.browser.held = { kind: 'blocked' };
 
-  const page = ctx.open();
+    const page = ctx.open();
 
-  await page.findByText(/^This browser blocks notices/u);
+    await page.findByText(/^This browser blocks notices/u);
 
-  ctx.browser.held = { kind: 'off' };
+    ctx.browser.held = { kind: 'off' };
 
-  await act(() => Promise.resolve(globalThis.dispatchEvent(new Event('visibilitychange'))));
+    await act(() => Promise.resolve(comeBack()));
 
-  await expect(page.findByRole('button', { name: 'Turn on notices' })).resolves.toBeEnabled();
-});
+    await expect(page.findByRole('button', { name: 'Turn on notices' })).resolves.toBeEnabled();
+  },
+);
 
 test('it shows your notices once you load a failed read again', async () => {
   const ctx = setupTest();

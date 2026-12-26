@@ -30,6 +30,12 @@ test.each(['agent.turn-ended', 'agent.input', 'threads.delivered'])(
   },
 );
 
+test('it reads the tasks again once one is resumed by itself, which may happen in another browser', () => {
+  expect(
+    collectWatchedOperations(tasksModule.watches ?? [], 'kernel.let-through'),
+  ).toIncludeAllMembers(['tasks.list', 'tasks.read']);
+});
+
 test('it opens the start and the message that a link in an address names', async () => {
   const user = userEvent.setup();
 

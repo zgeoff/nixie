@@ -539,19 +539,21 @@ test('it opens the menu over a phone, and gives the focus back on Escape, a tap 
   await page.view.click('dialog[aria-label="Menu"] a[href="/activity"]');
   await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
 
-  const followed: unknown = await page.view.evaluate('location.pathname');
+  const followed = await readMenu();
+  const path: unknown = await page.view.evaluate('location.pathname');
 
   const closed = { isOpen: false, holdsFocus: false, isButtonFocused: true };
 
-  expect({ opened, escaped, tapped, followed }).toStrictEqual({
+  expect({ opened, escaped, tapped, followed, path }).toStrictEqual({
     opened: { isOpen: true, holdsFocus: true, isButtonFocused: false },
     escaped: closed,
     tapped: closed,
-    followed: '/activity',
+    followed: closed,
+    path: '/activity',
   });
 });
 
-test('it leaves the menu free beside a card that pops up on a phone, and keeps its place as you open what it remembers', async () => {
+test('it leaves the menu free beside a card that pops up on a phone', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -589,6 +591,56 @@ test('it leaves the menu free beside a card that pops up on a phone, and keeps i
 
   await page.signIn();
   await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+  await page.waitForSelector('aside[aria-label="Approval"] details summary');
+  await page.waitForPaint();
+
+  const top: unknown = await page.view.evaluate(`(() => {
+    const menu = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+    const hit = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
+    return hit.closest('button, aside')?.getAttribute('aria-label');
+  })()`);
+
+  expect(top).toBe('Menu');
+});
+
+test('it keeps the place of a card that pops up, with room to grow, as you open what it remembers', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 1400,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
 
   const summary = 'aside[aria-label="Approval"] details summary';
 
@@ -607,9 +659,6 @@ test('it leaves the menu free beside a card that pops up on a phone, and keeps i
   await page.waitForPaint();
 
   const after = await readTop();
-
-  await page.view.click('button[aria-label="Menu"]');
-  await page.waitForSelector('dialog[aria-label="Menu"][open]');
 
   expect({ before, after }).toStrictEqual({ before: expect.any(Number), after: before });
 });

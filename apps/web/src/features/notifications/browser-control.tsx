@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { P, match } from 'ts-pattern';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
@@ -32,11 +33,33 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     // Each visit asks the browser once, because each ask writes to nixie.
     staleTime: Number.POSITIVE_INFINITY,
 
-    // You unblock nixie in the browser's settings, away from this page.
-    refetchOnWindowFocus: (query) => (query.state.data === 'blocked' ? 'always' : false),
+    refetchOnWindowFocus: false,
     gcTime: 0,
     retry: false,
   });
+
+  const isBlocked = state.data === 'blocked';
+  const refetch = state.refetch;
+
+  // You unblock nixie in the browser's settings: in another tab, which hides this one, or in a popover
+  // beside the page, which only takes the focus.
+  useEffect(() => {
+    if (!isBlocked) {
+      return;
+    }
+
+    const readState = (): void => {
+      void refetch();
+    };
+
+    globalThis.addEventListener('focus', readState);
+    globalThis.document.addEventListener('visibilitychange', readState);
+
+    return () => {
+      globalThis.removeEventListener('focus', readState);
+      globalThis.document.removeEventListener('visibilitychange', readState);
+    };
+  }, [isBlocked, refetch]);
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: stateKey });
 

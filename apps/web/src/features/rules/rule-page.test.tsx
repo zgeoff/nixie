@@ -356,7 +356,16 @@ test('it takes one check out of the rule and keeps the others', async () => {
   await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
   await rendered.findByText('Saved as version 4.');
 
-  expect(ctx.readChanges()).toMatchObject([
-    { body: { checks: [{ arg: 'shop', op: 'eq', value: 'seeds' }] } },
+  expect(ctx.readChanges()).toStrictEqual([
+    {
+      kind: 'edit',
+      rule: 'rul_4k2p',
+      base: 3,
+      body: {
+        name: 'seed orders',
+        ruling: 'ask',
+        checks: [{ arg: 'shop', op: 'eq', value: 'seeds' }],
+      },
+    },
   ]);
 });
