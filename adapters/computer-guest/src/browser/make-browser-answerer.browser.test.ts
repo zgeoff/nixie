@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
 import { waitFor } from '@zgeoff/testing';
+import { buildFramePage } from '../test-utils/build-frame-page.ts';
 import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import { readShownPage, startTestBrowser } from '../test-utils/start-test-browser.ts';
 import type { TestPages } from '../test-utils/start-test-site.ts';
@@ -117,6 +118,46 @@ test('it reads the frames of a page where they stand, and goes on with the numbe
       skipped: null,
     },
   ]);
+});
+
+test('it names the site of every frame, nested ones and one that the page wrote too, and leaves out those it is told to', async () => {
+  const ctx = await setupTest({
+    '/outer': buildFramePage((port) => `https://shed.example:${port}/middle`),
+    '/middle': (_, port) =>
+      new Response(
+        `<button>middle</button><iframe src="https://reef.example:${String(port)}/inner"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/inner': (_, port) =>
+      new Response(
+        `<button>inner</button><iframe src="https://kelp.example:${String(port)}/last"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/last': `<button>last</button><iframe srcdoc="<p>written</p>"></iframe>`,
+  });
+
+  const page = await ctx.open('/outer');
+
+  const read = await ctx.answer({
+    kind: 'read',
+    tab: page.tab,
+    withPicture: false,
+    withheld: [`https://reef.example:${String(ctx.site.port)}`],
+  });
+
+  const toSite = (host: string) => `https://${host}.example:${String(ctx.site.port)}`;
+
+  expect(page.frames).toIncludeSameMembers([toSite('shed'), toSite('reef'), toSite('kelp')]);
+  expect(page.text).toContain('written');
+
+  expect(read).toMatchObject({
+    kind: 'page',
+    page: {
+      text: expect.not.stringMatching(/inner|last|written/u),
+      controls: [{ name: 'middle' }],
+      fields: [],
+    },
+  });
 });
 
 test('it shows no value of a password or a card field', async () => {

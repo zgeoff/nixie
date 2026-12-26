@@ -23,7 +23,14 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('open'), url: z.string(), withPicture }),
   z.strictObject({ kind: z.literal('navigate'), tab, url: z.string(), withPicture }),
   z.strictObject({ kind: z.literal('reload'), tab, withPicture }),
-  z.strictObject({ kind: z.literal('read'), tab, withPicture }),
+  z.strictObject({
+    kind: z.literal('read'),
+    tab,
+    withPicture,
+
+    // The origins whose frames the page is read without, each with the frames inside it.
+    withheld: names.optional(),
+  }),
 
   // A picture of one control of the page, cut to what the window shows of it.
   z.strictObject({ kind: z.literal('picture-control'), ...onControl }),

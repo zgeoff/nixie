@@ -13,7 +13,7 @@ import type { ActPlan, AskedPage, AskedSaved } from '../page/build-page-operatio
 import { collectTextParts } from '../page/collect-text-parts.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
 import { formatPageText } from '../page/format-page-text.ts';
-import { toSiteDenied } from '../page/run-page-ask.ts';
+import { readDenied, toSiteDenied } from '../page/judge-page.ts';
 import { readTab } from '../state/read-tab.ts';
 import { readView } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';
@@ -106,11 +106,11 @@ async function readSavedPart(
     return buildRefused('no-page', 'The view is gone. Read the tab again.');
   }
 
-  if (findSiteHost(view.address) !== null) {
-    const ruling = await context.checkDestination(view.address);
+  for (const address of [view.address, ...view.frames]) {
+    const reason = await readDenied(context, address);
 
-    if (ruling.kind === 'deny') {
-      return toSiteDenied(ruling.reason);
+    if (reason !== null) {
+      return toSiteDenied(reason);
     }
   }
 

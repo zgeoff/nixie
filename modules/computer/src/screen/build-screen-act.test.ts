@@ -56,6 +56,23 @@ test('it refuses the picture of a popup on a denied site', async () => {
   expect(shot).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
 });
 
+test('it refuses the picture of a screen that shows a denied site in a frame or behind the window in front', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+
+  ctx.desktop.shown = ['https://tide.example', 'https://reef.example'];
+
+  const shot = await ctx.assistant.act('computer.screenshot', {});
+
+  expect(shot).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'site-denied',
+      message:
+        'The screen shows part of a site that a rule denies, so nothing of it was returned: you blocked reef.example',
+    },
+  });
+});
+
 test('it clicks the point in the window that the view showed', async () => {
   const ctx = await setupTest();
   const view = await ctx.shoot();

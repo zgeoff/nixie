@@ -75,7 +75,7 @@ async function answerFill(tab: Tab, ask: FillAsk, options: FillWork): Promise<Ta
     return buildStop(refusal, { mayHaveActed: true });
   }
 
-  const page = await toSettledResult(readPage(tab, false));
+  const page = await toSettledResult(readPage(tab, { withPicture: false }));
 
   const text = page.status === 'fulfilled' ? (page.value?.text ?? null) : null;
 

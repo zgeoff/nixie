@@ -15,6 +15,7 @@ import { isBrowserWithoutTab, pickScreenRefusal } from './pick-screen-refusal.ts
 import type { Screen } from './read-front.ts';
 import { describeFront, readTarget } from './read-front.ts';
 import type { Chord, ScreenSelection, ScreenTarget } from './types.ts';
+import { watchShownOrigins } from './watch-shown-origins.ts';
 
 export type ScreenAsk = Extract<
   GuestAsk,
@@ -43,17 +44,32 @@ export function makeScreenAnswerer(options: ScreenAnswererOptions): AnswerScreen
     }
 
     if (ask.kind === 'screen') {
-      return { kind: 'screen', picture: await takeScreen(options) };
+      const taken = await takeScreen(options);
+
+      return { kind: 'screen', ...taken };
     }
 
     return actOnScreen(options, ask, signal);
   };
 }
 
-async function takeScreen(options: ScreenAnswererOptions): Promise<Picture> {
-  const bytes = await options.driver.capture();
+interface TakenScreen {
+  readonly picture: Picture;
 
-  return readPicture(bytes);
+  // the origin of every page and frame that a browser window showed meanwhile, each once
+  readonly shown: string[];
+}
+
+async function takeScreen(options: ScreenAnswererOptions): Promise<TakenScreen> {
+  const watch = await watchShownOrigins(options);
+  const bytes = await toSettledResult(options.driver.capture());
+  const shown = await watch.end();
+
+  if (bytes.status === 'rejected') {
+    throw bytes.reason;
+  }
+
+  return { picture: await readPicture(bytes.value), shown };
 }
 
 type ScreenActAsk = Exclude<ScreenAsk, { kind: 'screen' }>;
@@ -107,9 +123,12 @@ async function actOnScreen(
   await options.clock.sleep(options.settleMs);
 
   // the input has landed by now, so a picture that can't be taken never fails the act
-  const picture = await toSettledResult(takeScreen(options));
+  const taken = await toSettledResult(takeScreen(options));
 
-  return { kind: 'screen', picture: picture.status === 'fulfilled' ? picture.value : null };
+  return {
+    kind: 'screen',
+    ...(taken.status === 'fulfilled' ? taken.value : { picture: null, shown: [] }),
+  };
 }
 
 interface PlannedAct {

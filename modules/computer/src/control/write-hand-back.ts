@@ -105,6 +105,7 @@ function collectShownHosts(read: HandBackRead): readonly string[] {
     ...read.origins,
     ...read.tabs.map((tab) => tab.origin ?? ''),
     getFrontAddress(read),
+    ...read.frames,
   ];
 
   const hosts = addresses.map((address) => findSiteHost(address)).filter((host) => host !== null);

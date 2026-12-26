@@ -574,6 +574,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
       kind: 'screen',
       picture: null,
       front: { kind: 'other', window: expect.any(String), title: '' },
+      shown: ['http://garden.example'],
     });
   },
 );

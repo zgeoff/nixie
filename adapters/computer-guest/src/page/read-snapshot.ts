@@ -5,6 +5,7 @@ import { readWithin } from '../screen/read-within.ts';
 import { buildSnapshotScript } from './build-snapshot-script.ts';
 import type { FrameSnapshot } from './join-frames.ts';
 import { readFrameAddress } from './read-frame-address.ts';
+import { toOrigin } from './to-origin.ts';
 
 export interface SnapshotAsk {
   // the number of the next new control name
@@ -12,12 +13,15 @@ export interface SnapshotAsk {
 
   // Reads no control and none of the words that a person can edit, such as those of a rich-text box.
   readonly isWordsOnly?: boolean;
+
+  // the origins whose frames are left out, each with the frames inside it
+  readonly withheld?: readonly string[];
 }
 
 export interface PageSnapshot {
   readonly frames: readonly Frame[];
 
-  // of each frame in turn, and null for one that closed or never answered
+  // of each frame in turn, and null for one that closed, never answered or is left out
   readonly snapshots: readonly (FrameSnapshot | null)[];
 
   // the number of the next new control name
@@ -38,7 +42,19 @@ export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSn
   const taken: string[] = [];
   let next = ask.firstNew;
 
+  const withheld = new Set(ask.withheld);
+  const left = new Set<Frame>();
+
+  // the frame around another comes before it
   for (const frame of frames) {
+    const around = frame.parentFrame();
+
+    if (around !== null && left.has(around)) {
+      left.add(frame);
+      snapshots.push(null);
+      continue;
+    }
+
     const isWordsOnly = ask.isWordsOnly === true;
     const limit = isWordsOnly ? 0 : CONTROL_LIMIT - taken.length;
     const script = buildSnapshotScript({ next, taken, limit, isWordsOnly });
@@ -48,6 +64,14 @@ export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSn
       frame === page.mainFrame()
         ? await evaluateSnapshot(frame, script)
         : await readWithin(evaluateInnerSnapshot(frame, script));
+
+    if (around !== null && snapshot !== null && withheld.has(toOrigin(snapshot.address))) {
+      left.add(frame);
+      snapshots.push(null);
+
+      next = snapshot.next;
+      continue;
+    }
 
     snapshots.push(snapshot);
 

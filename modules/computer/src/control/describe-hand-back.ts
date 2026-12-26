@@ -26,6 +26,10 @@ export function describeHandBack(
 
   const words = pickFrontWords(read);
 
+  const areWordsDenied = [getFrontAddress(read), ...read.frames].some((address) =>
+    isDenied(address),
+  );
+
   return {
     hasRestarted: read.hasRestarted,
     ...(read.origins.length === 0 ? {} : { sites: read.origins.map(nameSite).join(', then ') }),
@@ -39,7 +43,7 @@ export function describeHandBack(
             .join(', '),
         }),
     front: words.front,
-    ...(words.text === '' || isDenied(getFrontAddress(read)) ? {} : { text: words.text }),
+    ...(words.text === '' || areWordsDenied ? {} : { text: words.text }),
   };
 }
 

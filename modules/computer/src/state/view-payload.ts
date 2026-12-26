@@ -31,6 +31,8 @@ const total = z.object({
   currency: z.string().nullable(),
 });
 
+const origins = z.array(z.string());
+
 // The window in front of a view of the whole screen.
 const frontWindow = z.discriminatedUnion('kind', [
   z.object({
@@ -53,6 +55,9 @@ export const viewPayload = z.discriminatedUnion('kind', [
     controls: z.array(control),
     fields: z.array(pageField),
     total: total.nullable(),
+
+    // the origins of the frames whose words the view holds, which an older view doesn't say
+    frames: origins.default([]),
   }),
   z.object({ kind: z.literal('screen'), front: frontWindow }),
 ]);

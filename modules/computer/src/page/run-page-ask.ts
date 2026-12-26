@@ -1,14 +1,13 @@
 import type { GuestAsk, GuestPage, GuestReply } from '@heynixie/computer-wire';
 import type { Files } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
-import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { solveChallenge } from '../challenge/solve-challenge.ts';
 import type { ChallengeSolver } from '../challenge/types.ts';
 import type { Desktop } from '../session/open-desktop.ts';
 import type { ComputerScope } from '../types.ts';
-import { findSiteHost } from './find-site-host.ts';
+import { judgePage } from './judge-page.ts';
 import { stagePage, stagePicture } from './stage-page.ts';
 import type { OpenedBy, PageRead } from './types.ts';
 
@@ -53,7 +52,8 @@ export async function runPageAsk(
   if (reply.kind === 'page' || reply.kind === 'downloaded') {
     const read = await finishPage(plan, context, { ...request, reply, opened });
 
-    return read.kind === 'page' && pictured?.kind === 'picture'
+    // the control may show through a frame that was left out
+    return read.kind === 'page' && read.leftOut === null && pictured?.kind === 'picture'
       ? withControlPicture(plan, context, read, pictured)
       : read;
   }
@@ -77,62 +77,43 @@ async function finishPage(
   context: AttemptContext<ComputerScope>,
   request: FinishRequest,
 ): Promise<ActRefused | PageRead> {
+  const guest = request.desktop.guest;
   const reply = request.reply;
 
-  const denied = await readDenied(context, reply.page);
+  const judged = await judgePage(context, guest, reply.page);
 
-  if (denied !== null) {
+  if (judged.kind === 'refused') {
     await closeOpened(context, request, reply.page);
 
-    return denied;
+    return judged;
   }
 
   const solved = await solveChallenge({
     solver: plan.solver,
     context,
-    guest: request.desktop.guest,
-    page: reply.page,
+    guest,
+    page: judged.page,
   });
 
   // The page that follows a solved challenge may be on another site.
-  const deniedNext = solved.page === reply.page ? null : await readDenied(context, solved.page);
+  const next = solved.page === judged.page ? judged : await judgePage(context, guest, solved.page);
 
-  if (deniedNext !== null) {
+  if (next.kind === 'refused') {
     await closeOpened(context, request, solved.page);
 
-    return deniedNext;
+    return next;
   }
 
   return {
     kind: 'page',
     opened: request.opened,
-    staged: await stagePage(plan.files, context, solved.page),
+    staged: await stagePage(plan.files, context, next.page),
     front: reply.front,
     isAtEnd: reply.kind === 'page' ? reply.isAtEnd : null,
     challenge: solved.note,
+    leftOut: next.leftOut,
     ...(reply.kind === 'downloaded' ? { saved: { path: reply.path, bytes: reply.bytes } } : {}),
   };
-}
-
-// The refusal for a page of a site that a rule denies, or null.
-async function readDenied(
-  context: AttemptContext<ComputerScope>,
-  page: GuestPage,
-): Promise<ActRefused | null> {
-  if (findSiteHost(page.address) === null) {
-    return null;
-  }
-
-  const ruling = await context.checkDestination(page.address);
-
-  return ruling.kind === 'deny' ? toSiteDenied(ruling.reason) : null;
-}
-
-export function toSiteDenied(reason: string): ActRefused {
-  return buildRefused(
-    'site-denied',
-    `The page is on a site that a rule denies, so nothing of it was returned: ${reason}`,
-  );
 }
 
 // Closes the tab that the ask opened, because the assistant never hears its name.

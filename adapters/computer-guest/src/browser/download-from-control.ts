@@ -184,7 +184,7 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
       return buildStop(written.reason, { mayHaveActed: true });
     }
 
-    const page = await readPage(tab, false);
+    const page = await readPage(tab, { withPicture: false });
 
     return page === null
       ? buildStop('gone', { mayHaveActed: true })

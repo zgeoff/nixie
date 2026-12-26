@@ -125,7 +125,11 @@ function runTabAsk(
       goTab(tab, { address: null, withPicture: reload.withPicture }),
     )
     .with({ kind: 'read' }, (read) =>
-      readTabReply(tab, { withPicture: read.withPicture, hasActed: false }),
+      readTabReply(tab, {
+        withPicture: read.withPicture,
+        withheld: read.withheld ?? [],
+        hasActed: false,
+      }),
     )
     .with({ kind: 'picture-control' }, (picture) => pictureControl(tab, picture))
     .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll, context.runAct))

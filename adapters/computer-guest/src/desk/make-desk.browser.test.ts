@@ -41,6 +41,35 @@ test('it takes the picture of the desktop and names the window in front', async 
   });
 });
 
+test('it names the site of every page and frame that the picture of the desktop shows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/tools');
+  await ctx.open('/order');
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    kind: 'screen',
+    shown: [ctx.shop, `https://pay.example:${String(ctx.site.port)}`],
+  });
+});
+
+test('it names at a hand-back the sites that the words in front come from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/order');
+  await ctx.ask({ kind: 'take-over', isGoingOn: false });
+
+  const reply = await ctx.ask({ kind: 'hand-back' });
+
+  expect(reply).toMatchObject({
+    kind: 'handed-back',
+    text: expect.stringContaining('Paid in full'),
+    frames: [ctx.shop, `https://pay.example:${String(ctx.site.port)}`],
+  });
+});
+
 test('it clicks the point and returns the picture with the window in front', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/');

@@ -23,6 +23,9 @@ import invariant from 'tiny-invariant';
 export interface FakePage extends Partial<GuestPage> {
   // Where a click on each control leads, by the control's name. A control left out keeps the page.
   readonly leadsTo?: Readonly<Record<string, string>>;
+
+  // The frames in the page, whose words come after its own.
+  readonly framed?: readonly { readonly origin: string; readonly text: string }[];
 }
 
 interface FakeTab {
@@ -62,6 +65,9 @@ export interface FakeDesktop {
 
   // The window in front. Null shows the newest tab.
   front: Front | null;
+
+  // The origins that the browser's windows show, the one in front left out.
+  shown: string[];
 
   // Everything nixie asked, oldest first.
   readonly asked: GuestAsk[];
@@ -112,12 +118,17 @@ export async function createFakeDesktop(
   const base64 = picture.toBase64();
   const state: FakeState = { guest: 1, firstTab: null, nextQuestion: 1, last: null };
 
-  const buildPage = (tab: FakeTab, withPicture: boolean): GuestPage => {
+  const buildPage = (
+    tab: FakeTab,
+    withPicture: boolean,
+    withheld: readonly string[] = [],
+  ): GuestPage => {
     const found = desktop.web.get(tab.address);
 
     invariant(found !== undefined, () => `no page is made up for ${tab.address}`);
 
-    const { leadsTo: _leadsTo, ...page } = found;
+    const { leadsTo: _leadsTo, framed = [], text = 'words', ...page } = found;
+    const read = framed.filter((frame) => !withheld.includes(frame.origin));
 
     return {
       tab: tab.tab,
@@ -125,7 +136,8 @@ export async function createFakeDesktop(
       address: tab.address,
       status: 200,
       title: 'A page',
-      text: 'words',
+      text: [text, ...read.map((frame) => frame.text)].join('\n'),
+      frames: framed.map((frame) => frame.origin),
       fields: [],
       total: null,
       challenge: null,
@@ -202,6 +214,7 @@ export async function createFakeDesktop(
         hasRestarted: false,
         front: readFront(),
         text: 'what the window says',
+        frames: [],
       };
     }
 
@@ -225,7 +238,12 @@ export async function createFakeDesktop(
       const front = readFront();
 
       return ask.kind === 'screen' || isInFront(front, ask.expect)
-        ? { kind: 'screen', picture: { base64, width: 1280, height: 800 }, front }
+        ? {
+            kind: 'screen',
+            picture: { base64, width: 1280, height: 800 },
+            front,
+            shown: [...desktop.shown],
+          }
         : stop('moved');
     }
 
@@ -262,7 +280,12 @@ export async function createFakeDesktop(
     }
 
     if (ask.kind === 'read') {
-      return answerPage(tab, ask.withPicture);
+      return {
+        kind: 'page',
+        page: buildPage(tab, ask.withPicture, ask.withheld),
+        isAtEnd: null,
+        front: buildFront(tab),
+      };
     }
 
     if (ask.kind === 'scroll') {
@@ -485,6 +508,7 @@ export async function createFakeDesktop(
     web: new Map(),
     files: new Map(),
     front: null,
+    shown: [],
     asked: [],
     hellos: [],
     gaveUp: [],

@@ -1,4 +1,5 @@
 import { toSettledResult } from '@zgeoff/std';
+import type { PageAsk } from '../page/read-page.ts';
 import { readPage } from '../page/read-page.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
@@ -75,9 +76,7 @@ async function stopTrip(tab: Tab, reason: unknown): Promise<TabReply> {
   return buildStop(tab.gate.takeRefusal(tab.frameID) ?? 'unreachable');
 }
 
-export interface ReadFacts {
-  readonly withPicture: boolean;
-
+export interface ReadFacts extends PageAsk {
   // whether the ask did something on the page before it read it
   readonly hasActed: boolean;
 
@@ -96,7 +95,7 @@ export async function readTabReply(tab: Tab, facts: ReadFacts): Promise<TabReply
     return buildStop(refusal, stopped);
   }
 
-  const page = await readPage(tab, facts.withPicture);
+  const page = await readPage(tab, facts);
 
   if (page !== null) {
     return { kind: 'page', page, isAtEnd: facts.isAtEnd ?? null };

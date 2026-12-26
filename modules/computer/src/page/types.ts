@@ -32,6 +32,9 @@ export interface PageRead {
   // Why a challenge on the page still stands, or null when the page has none.
   readonly challenge: string | null;
 
+  // Why part of the page was left out, or null for a page that is whole.
+  readonly leftOut: string | null;
+
   // The picture of one control, which the answer shows in place of the page's.
   readonly shown?: StagedFile;
 

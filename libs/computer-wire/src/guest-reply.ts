@@ -94,6 +94,9 @@ const pageSchema = z.strictObject({
   total: totalSchema.nullable(),
   challenge: challengeSchema.nullable(),
 
+  // The origin of every frame that the page held while it was read, nested ones too, each once.
+  frames: z.array(z.string()),
+
   // why a site's bot protection answered in place of the page
   blocked: z.string().nullable(),
   picture: picture.nullable(),
@@ -193,6 +196,9 @@ export const guestReply = z.discriminatedUnion('kind', [
     kind: z.literal('screen'),
     picture: picture.nullable(),
     front,
+
+    // The origin of every page and frame that a browser window showed meanwhile, each once.
+    shown: names,
   }),
   z.strictObject({
     kind: z.literal('ran'),
@@ -218,6 +224,9 @@ export const guestReply = z.discriminatedUnion('kind', [
     // The words of the page in front, or the last lines that the terminal shows when it is in front.
     // Empty for another window.
     text: z.string(),
+
+    // The origins of the page and the frames that may have given those words, each once.
+    frames: names,
   }),
   z.strictObject({
     kind: z.literal('typed-secrets'),
