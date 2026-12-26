@@ -112,7 +112,10 @@ export function buildSendOperation<Input>(
     tx: ReadTx<GoogleScope> & { readonly action: ActionOrigin },
     input: Input,
   ): Promise<OutgoingRead> => {
-    const found = await readOutgoing(tx, shape.toAsk(input), tx.action.onlyUses);
+    const found = await readOutgoing(tx, shape.toAsk(input), {
+      isChange: true,
+      onlyUses: tx.action.onlyUses,
+    });
 
     if (found.kind === 'refused') {
       return found;
@@ -390,12 +393,13 @@ export function buildSendOperation<Input>(
 }
 
 // The mail that a card shows, or null for one that can't go any more. A card can't tell which accounts
-// the work may use, so with several it says that the work has only one.
+// the work may use, so with several it says that the work has only one. Drawing it changes nothing, so a
+// sign-in that ended meanwhile hides none of the mail that you decide on.
 export async function readShownMail(
   tx: ReadTx<GoogleScope>,
   ask: OutgoingAsk,
 ): Promise<Outgoing | null> {
-  const found = await readOutgoing(tx, ask, []);
+  const found = await readOutgoing(tx, ask, { isChange: false, onlyUses: [] });
 
   if (found.kind === 'ready') {
     return found.mail;

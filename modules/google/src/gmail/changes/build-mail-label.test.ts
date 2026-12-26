@@ -52,6 +52,14 @@ test('it puts labels on a thread, makes a missing one, and archives it as read',
   expect(ctx.readLabels()).toStrictEqual(['Label_9', 'Label_2', 'STARRED']);
 });
 
+test('it makes a label whose name holds only spaces, and keeps them', async () => {
+  const ctx = await setupTest();
+  const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], add: ['   '] });
+
+  expect(changed).toMatchObject({ kind: 'done', value: { createdLabels: ['   '] } });
+  expect([...ctx.mailbox.labels.keys()]).toContain('   ');
+});
+
 test('it asks you about a change of labels while Google stays silent', async () => {
   const ctx = await setupTest();
 
@@ -73,6 +81,8 @@ test.each([
   ['no label', {}],
   ['one label twice', { add: ['Garden'], remove: ['GARDEN'] }],
   ['the trash', { add: ['Trash'] }],
+  ['the trash with spaces around it', { add: [' Trash '] }],
+  ['an empty name', { add: [''] }],
 ])('it refuses %s', async (_name, change) => {
   const ctx = await setupTest();
   const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], ...change });
@@ -106,7 +116,7 @@ test.each([
   });
 });
 
-test('it says that you have to sign in again when Google ended the sign-in', async () => {
+test('it asks to try again later when Google refuses a sign-in that still renews', async () => {
   const ctx = await setupTest();
 
   ctx.google.answers.set('https://gmail.googleapis.com/gmail/v1/users/me/labels', () =>
@@ -119,6 +129,6 @@ test('it says that you have to sign in again when Google ended the sign-in', asy
   });
 
   expect(changed).toMatchObject({
-    outcome: { kind: 'failed', reason: expect.stringContaining('sign in') },
+    outcome: { kind: 'failed', reason: expect.stringContaining('try again later') },
   });
 });

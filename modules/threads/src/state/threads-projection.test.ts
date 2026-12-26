@@ -16,7 +16,6 @@ async function setupTest() {
         .select([
           'thread.thread_id',
           'thread.is_stepping',
-          'thread.is_user_turn',
           'thread.is_turn_open',
           'message.message_id',
           'message.state',
@@ -95,7 +94,6 @@ test.each([
         {
           thread_id: 'home',
           is_stepping: 0,
-          is_user_turn: 0,
           is_turn_open: 0,
           message_id: 'late-1',
           state,
@@ -105,7 +103,6 @@ test.each([
         {
           thread_id: 'home',
           is_stepping: 0,
-          is_user_turn: 0,
           is_turn_open: 0,
           message_id: 'late-1',
           state,
@@ -155,7 +152,6 @@ test.each([
         {
           thread_id: 'home',
           is_stepping: 0,
-          is_user_turn: 0,
           is_turn_open: 0,
           message_id: 'letter-1',
           state: 'unread',
@@ -165,7 +161,6 @@ test.each([
         {
           thread_id: 'home',
           is_stepping: 0,
-          is_user_turn: 0,
           is_turn_open: 0,
           message_id: 'letter-1',
           state: 'unread',
@@ -211,7 +206,6 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
       {
         thread_id: 'home',
         is_stepping: 0,
-        is_user_turn: 0,
         is_turn_open: 0,
         message_id: 'letter-1',
         state: 'dropped',
@@ -221,7 +215,6 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
       {
         thread_id: 'home',
         is_stepping: 0,
-        is_user_turn: 0,
         is_turn_open: 0,
         message_id: 'letter-1',
         state: 'dropped',
@@ -231,12 +224,17 @@ test('it drops the news a window holds on a thread that ends, live and rebuilt a
 });
 
 test.each([
-  ['a time of its open turn', { nextAtMs: 9000, isTurnOpen: true }, 1 as const],
-  ['a time of its own, such as an idle wake', { nextAtMs: 9000, isTurnOpen: false }, 0 as const],
-  ['no time', { nextAtMs: null, isTurnOpen: false }, 0 as const],
+  ['open', 'a time of its open turn', { nextAtMs: 9000, isTurnOpen: true }, 1 as const],
+  [
+    'closed',
+    'a time of its own, such as an idle wake',
+    { nextAtMs: 9000, isTurnOpen: false },
+    0 as const,
+  ],
+  ['closed', 'no time', { nextAtMs: null, isTurnOpen: false }, 0 as const],
 ])(
-  'it keeps the turn of the user open by %s, live and rebuilt',
-  async (_case, ended, isUserTurn) => {
+  'it leaves the turn %s when the step ends with %s, live and rebuilt',
+  async (_state, _case, ended, isTurnOpen) => {
     const ctx = await setupTest();
 
     await ctx.appendToThread('threads.opened', 'home', {
@@ -268,8 +266,8 @@ test.each([
     const rows = await ctx.readLiveAndRebuilt();
 
     expect({
-      live: rows.live.map((row) => [row.is_user_turn, row.is_turn_open]),
-      rebuilt: rows.rebuilt.map((row) => [row.is_user_turn, row.is_turn_open]),
-    }).toStrictEqual({ live: [[isUserTurn, isUserTurn]], rebuilt: [[isUserTurn, isUserTurn]] });
+      live: rows.live.map((row) => row.is_turn_open),
+      rebuilt: rows.rebuilt.map((row) => row.is_turn_open),
+    }).toStrictEqual({ live: [isTurnOpen], rebuilt: [isTurnOpen] });
   },
 );

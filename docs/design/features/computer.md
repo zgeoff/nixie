@@ -676,8 +676,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
 guest, its page with the banner, and the solver are built. [Notifications](notifications.md) count
 the open ask to take over, and the [places](places.md) page asks whether the assistant acts in the
-browser. The [vault](vault.md) has [its ports](#what-other-features-get). The step left is to hand
-the [wallet](wallet.md) its own.
+browser. The [vault](vault.md) and the [wallet](wallet.md) have
+[their ports](#what-other-features-get).
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).

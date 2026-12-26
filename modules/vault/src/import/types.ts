@@ -61,9 +61,11 @@ type ImportedValue =
   | { readonly kind: 'password'; readonly password: string }
   | {
       readonly kind: 'locked';
+      readonly holds: 'card' | 'password';
       readonly key: string | null;
 
-      // Under the entry's own key: a 12-byte IV, then the AES-GCM ciphertext and tag, as base64url.
+      // The password, or a card as JSON of its number, expiry and code. It is sealed under the entry's
+      // own key: a 12-byte IV, then the AES-GCM ciphertext and tag, as base64url.
       readonly value: string;
 
       // The ID that the earlier nixie bound the value to.

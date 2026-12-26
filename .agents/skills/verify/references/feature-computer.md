@@ -29,8 +29,8 @@ back.
 Build the image from the repo root with
 `docker build -f guests/computer/Dockerfile -t computer:local .`. Run
 `NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart`, and set the variable again on each
-later restart. Open only `http://tide-shop.example/`, a shop that the test build serves. Any other
-address goes out to the internet.
+later restart. Open only `tide-shop.example`, a shop that the test build serves over http and https.
+Any other address goes out to the internet.
 
 Queue 5 replies first, because each of these starts a turn, in this order: your message, your answer
 to the card, the live view opening, the hand-back, and the live view closing. In each step of

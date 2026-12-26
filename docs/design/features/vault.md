@@ -93,7 +93,7 @@ const kit = defineFeature<VaultTables>()({
   },
   migrations: VAULT_MIGRATIONS, // the locks' first, which is built
   uses: {
-    // Passwords and cards. A card's number, expiry and code are three secrets.
+    // Passwords and cards. A card is one secret: { number, expiry, code } as JSON.
     entries: secrets.sealable.use({ type: 'entry', isRevealable: true }), // built
     files: files.use(), // the pages of failed fills
     timers: timers.use({ onDue: noteLongPending }),
@@ -317,8 +317,7 @@ card's values never change after the add, as in v1. You forget the entry and add
 the three operations that set them up. This page adds what you press.
 
 - `vault.lock` calls `vault.entries.lock(tx, refs)`, and `vault.unlock` calls
-  `vault.entries.unlock(tx, ref)`. A card's three values go under one lock, so one tap opens all
-  three.
+  `vault.entries.unlock(tx, ref)`. A card is one secret, so one tap opens all of it.
 - Give `opens` a line for `vault.unlock`, `vault.sign-in` and `vault.change-password`, and one for
   an `edit` that replaces a locked password. An operation with no line opens nothing. The vault adds
   these itself, as it does for `secrets.reveal`. The app adds only the wallet's.
@@ -365,7 +364,9 @@ its secret refs and its version. No table and no event holds a value.
   a pending one. Each row has Reveal, Lock or Unlock, Forget, a group picker and New password.
   Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with its ID
   and no words.
-- **Reveal** shows the value until you hide it or leave the page. The page keeps no copy.
+- **Reveal** takes one tap and shows the value until you hide it or leave the page. The page keeps
+  no copy. A card shows as its number, expiry and code on one line. When what the entry keeps can't
+  be read as a card, the page says so and shows none of it.
 - **Add an entry** and **Add a card** are two forms. The first has a box for "The assistant made
   this account". The card form asks for a label, the number, the expiry and the code, and says to
   set a spending limit at your bank.
@@ -400,13 +401,18 @@ interface Card {
   readonly label: string;
   readonly version: number;
   readonly isLocked: boolean;
-  readonly refs: readonly string[]; // names its three secrets, and opens none
+  readonly refs: readonly string[]; // names its one secret, and opens nothing
 }
 
 vault.readCard; // WiredReadPort<[entryID], Card | null>
 vault.listCards; // WiredReadPort<[], readonly Card[]>
-vault.sealCard; // (card) => its three secrets, still closed. A fill opens them at the approved shop
+vault.sealCard; // (card) => { number, expiry, code }, each still closed. A fill opens them at the approved shop
 ```
+
+Each of the three closed handles names the card's one secret and
+[one part of it](../core/page-fills.md#one-part-to-a-field). The scrub looks for the number, and for
+the code where its digits stand alone. It never looks for the expiry, because a date matches too
+many other texts.
 
 ## How it's built
 

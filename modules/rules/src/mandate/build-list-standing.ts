@@ -26,6 +26,8 @@ export interface ListStandingDeps extends NoteWriterDeps {
 
 type ListStandingOutput = z.output<typeof listStandingOutputSchema>;
 
+const inputSchema = z.strictObject({});
+
 // What the caller may already do without asking: the newest mandates, whoever started them, and the
 // standing allow and ask rules that apply to it. A mandate's rules show under the mandate while it is
 // in force.
@@ -36,7 +38,7 @@ export function buildListStanding(
     description:
       'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written, and noteBy says who wrote its note: you for {{ owner.name }}, nixie for any other. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.',
     toolName: 'rules_list',
-    input: z.strictObject({}),
+    input: inputSchema,
     output: listStandingOutputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the mandates and standing rules', fields: [] }),

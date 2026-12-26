@@ -74,12 +74,14 @@ const instanceRead = z.object({
   errors: z.array(pageError),
 });
 
+const outputSchema = z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]);
+
 export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors of its published revision. Each open page has its screen, its region, its revision, the inputs that it last received, its handlers and the time when it last reported. Each error has its screen, its region and its time. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
     input,
-    output: z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]),
+    output: outputSchema,
     refusal: refusals.missing,
     describeRefusal: describeScreensRefusal,
     check: (given) =>

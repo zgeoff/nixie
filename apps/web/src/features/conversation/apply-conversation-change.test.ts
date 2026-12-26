@@ -111,56 +111,11 @@ test("it keeps the preview text when only the owner's own message arrives", () =
   expect(state.turn).toStrictEqual({ turnID: 'turn-1', text: 'Hm', calls: [] });
 });
 
-test('it ends the turn after the newest message, with the tool uses it made', () => {
+test('it ends the turn after the newest message, with the words of the reply it was writing', () => {
   const previews = [
     { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
-    { kind: 'tool-use', threadID: 'conversation', turnID: 'turn-1', name: 'garden_water' },
-    {
-      kind: 'tool-use-ended',
-      threadID: 'conversation',
-      turnID: 'turn-1',
-      name: 'garden_water',
-      outcome: 'denied',
-    },
-  ] as const;
-
-  const running = previews.reduce(
-    (current, preview) => applyConversationChange(current, { kind: 'preview', preview }, null),
-    emptyLiveConversation,
-  );
-
-  const state = applyConversationChange(
-    running,
-    {
-      kind: 'preview',
-      preview: {
-        kind: 'turn-ended',
-        threadID: 'conversation',
-        turnID: 'turn-1',
-        outcome: 'failed',
-      },
-    },
-    'msg-2',
-  );
-
-  expect([state.turn, state.endedTurns]).toStrictEqual([
-    null,
-    [
-      {
-        turnID: 'turn-1',
-        outcome: 'failed',
-        calls: [{ name: 'garden_water', outcome: 'denied' }],
-        afterMessageID: 'msg-2',
-      },
-    ],
-  ]);
-});
-
-test('it ends a turn whose tool use it never saw end with that use as unseen', () => {
-  const previews = [
-    { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
-    { kind: 'tool-use', threadID: 'conversation', turnID: 'turn-1', name: 'garden_water' },
-    { kind: 'turn-ended', threadID: 'conversation', turnID: 'turn-1', outcome: 'finished' },
+    { kind: 'text-delta', threadID: 'conversation', turnID: 'turn-1', text: 'The ferns need' },
+    { kind: 'turn-ended', threadID: 'conversation', turnID: 'turn-1', outcome: 'interrupted' },
   ] as const;
 
   const state = previews.reduce(
@@ -168,13 +123,16 @@ test('it ends a turn whose tool use it never saw end with that use as unseen', (
     emptyLiveConversation,
   );
 
-  expect(state.endedTurns).toStrictEqual([
-    {
-      turnID: 'turn-1',
-      outcome: 'finished',
-      calls: [{ name: 'garden_water', outcome: 'unseen' }],
-      afterMessageID: 'msg-2',
-    },
+  expect([state.turn, state.endedTurns]).toStrictEqual([
+    null,
+    [
+      {
+        turnID: 'turn-1',
+        outcome: 'interrupted',
+        text: 'The ferns need',
+        afterMessageID: 'msg-2',
+      },
+    ],
   ]);
 });
 

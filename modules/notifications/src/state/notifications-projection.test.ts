@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { NOTIFICATIONS_MIGRATIONS } from '../schema/notifications-migrations.ts';
+import { readDeliveryState } from '../test-utils/read-delivery-state.ts';
 import type { NotificationsTables } from '../types.ts';
 import { NOTIFICATIONS_PROJECTION } from './notifications-projection.ts';
 
@@ -9,6 +10,7 @@ function setupTest() {
   return createProjectionStore<
     NotificationsTables,
     {
+      readonly delivery: Awaited<ReturnType<typeof readDeliveryState>>;
       readonly browsers: readonly unknown[];
       readonly notices: readonly unknown[];
       readonly pushes: readonly unknown[];
@@ -18,6 +20,7 @@ function setupTest() {
     projection: NOTIFICATIONS_PROJECTION,
     readRows: async (db) => [
       {
+        delivery: await readDeliveryState(db),
         browsers: await db
           .selectFrom('notifications_browsers')
           .select(['browser_id', 'session_id', 'registrations'])
@@ -102,6 +105,10 @@ test('it builds the same rows live and after a rebuild, without the browser that
 
   const rows = [
     {
+      delivery: {
+        pushes: [{ state: 'asked' }, { state: 'sent' }],
+        isAlertHeld: true,
+      } satisfies Awaited<ReturnType<typeof readDeliveryState>>,
       browsers: [{ browser_id: 'phone', session_id: 'ses-1', registrations: 2 }],
       notices: [{ notice_id: 'n1', told_count: 2, is_alert_held: 1 }],
       pushes: [

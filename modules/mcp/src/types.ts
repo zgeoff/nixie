@@ -2,6 +2,7 @@ import type { ActionID, FeatureNetwork, JsonObject, SealedSecret } from '@heynix
 import type { SignInHandle } from '@heynixie/secrets';
 import type { z } from 'zod';
 import type { toolOverridesSchema } from './corrections/tool-overrides-schema.ts';
+import type { callAskSchema } from './schema/call-ask-schema.ts';
 import type { leftOutToolSchema } from './schema/left-out-tool-schema.ts';
 import type { listedToolSchema } from './schema/listed-tool-schema.ts';
 import type { protocolFormSchema } from './schema/protocol-form-schema.ts';
@@ -74,6 +75,9 @@ export interface SignInAccess {
   // The reference of its token, or null until you have signed in. It stays after the site ended the
   // sign-in, so that signing in again renews it.
   readonly tokenRef: string | null;
+
+  // The user was signed in before and has to sign in again, because the site or a change of the server
+  // ended the sign-in.
   readonly isEnded: boolean;
 }
 
@@ -83,6 +87,9 @@ export interface ConnectedServer {
   readonly about: string | null;
   readonly id: string;
   readonly address: ServerAddress;
+
+  // The place in the log of the event that put it at that address.
+  readonly addressSeq: number;
   readonly access: SignInAccess;
 
   // The latest action of yours that let nixie go to the address, or null for a server that an import
@@ -93,10 +100,17 @@ export interface ConnectedServer {
   readonly listing: Listing | null;
   readonly listingID: string | null;
 
+  // The place in the log of the listing since which each tool, by the server's own name for it, stands as
+  // it does now.
+  readonly toolSeqs: ReadonlyMap<string, number>;
+
   // Each tool that it listed once and has dropped.
   readonly gone: readonly string[];
   readonly isUnhealthy: boolean;
 }
+
+// What an attempt of a call last asked the user.
+export type CallAsk = z.output<typeof callAskSchema>;
 
 export type SignIns = Pick<SignInHandle, 'begin' | 'remove' | 'seal'>;
 

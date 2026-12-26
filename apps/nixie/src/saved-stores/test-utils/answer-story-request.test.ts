@@ -16,6 +16,16 @@ test('it answers a path again after the answer before it was read', async () => 
   ]);
 });
 
+test('it answers for the exchange rates of the day that the story starts on', async () => {
+  const answer = await answerStoryRequest(
+    new Request('https://rates.orchard.test/v1/latest?base=USD'),
+  );
+
+  const body: unknown = await answer.json();
+
+  expect(body).toStrictEqual({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } });
+});
+
 test('it refuses a path that the story gives no answer for', async () => {
   const asked = answerStoryRequest(new Request('https://accounts.orchard.test/other'));
 

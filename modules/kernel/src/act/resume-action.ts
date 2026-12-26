@@ -124,6 +124,8 @@ async function runApproval(
   }
 
   if (judged.kind === 'failed') {
+    request.answerer.reads?.push(...judged.reads);
+
     return {
       kind: 'not-run',
       result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },

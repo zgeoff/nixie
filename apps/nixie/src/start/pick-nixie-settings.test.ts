@@ -190,6 +190,22 @@ test('it starts with the second currency and where its rate comes from', () => {
   });
 });
 
+test.each([
+  ['0.05', 0.05],
+  ['0', 0],
+])('it starts with a conversion margin of %s for the wallet', (written, margin) => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WALLET_CONVERSION_MARGIN: written,
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { walletConversionMargin: margin } });
+});
+
 test('it starts with how many minutes off are an outage to tell of', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

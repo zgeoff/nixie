@@ -52,6 +52,25 @@ test('it names the control that a fill of the vault presses', () => {
   });
 });
 
+test('it names the control that a payment presses', () => {
+  const [reply] = buildComputerReplies([
+    { use: 'wallet_pay', control: 'Pay now', input: { item: 'a tide table' } },
+  ]);
+
+  const body = buildScriptedBody([
+    {
+      name: 'computer_browser_open',
+      input: {},
+      result: '{"tabID":"t1","viewID":"v1"}\n[E7 button "Pay now"]',
+    },
+  ]);
+
+  expect(reply && getReplyContent(reply, body)).toStrictEqual({
+    name: 'wallet_pay',
+    input: { item: 'a tide table', viewID: 'v1', submit: 'E7' },
+  });
+});
+
 test('it says which control the page lacks', () => {
   const [reply] = buildComputerReplies([{ use: 'browser_click', control: 'Continue' }]);
 

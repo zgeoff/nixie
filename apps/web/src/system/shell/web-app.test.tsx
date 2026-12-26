@@ -178,6 +178,33 @@ test('it keeps form input when the user switches back before the deadline', asyn
   expect(field.closest('[inert]')).toBeNull();
 });
 
+test('it offers another try, and no enrolment, while it cannot reach nixie as it opens', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('session.current');
+  const rendered = ctx.show();
+
+  gate.reject(new TypeError('Failed to fetch'));
+
+  const alert = await rendered.findByRole('alert');
+
+  const unreachable = {
+    alert: alert.textContent,
+    form: rendered.queryByRole('heading', { name: 'Enrol this browser' }),
+  };
+
+  ctx.stub.release('session.current');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Try now' }));
+  await rendered.findByRole('link', { name: 'Garden' });
+
+  expect({ unreachable, after: rendered.queryByRole('button', { name: 'Try now' }) }).toStrictEqual(
+    {
+      unreachable: { alert: expect.stringMatching(/^nixie could not be reached/u), form: null },
+      after: null,
+    },
+  );
+});
+
 test('it asks nothing but its session when it opens in a locked browser', async () => {
   const ctx = setupTest();
 

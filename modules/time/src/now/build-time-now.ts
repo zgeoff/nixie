@@ -15,6 +15,7 @@ const timeNowOutputSchema = z.strictObject({
 });
 
 const timeNowRefusalSchema = z.strictObject({ code: z.literal('unknown-zone'), zone: z.string() });
+const inputSchema = z.strictObject({});
 
 // The time now, in UTC and in the user's zone, for a model that has no clock of its own.
 export function buildTimeNow(
@@ -28,7 +29,7 @@ export function buildTimeNow(
   return {
     description:
       "Returns the current time in UTC and in local time, with the weekday and the time zone. Use it whenever an answer depends on the date or the time, such as today, tomorrow or how long until a time. The zone is the one from {{ owner.name }}'s newest message, so it follows them when they travel. When timeZoneFrom is settings, no message carried a zone, so {{ owner.name }} may be elsewhere.",
-    input: z.strictObject({}),
+    input: inputSchema,
     output: timeNowOutputSchema,
     refusal: timeNowRefusalSchema,
     describeRefusal: (refusal) =>

@@ -29,7 +29,7 @@ export function assembleNixie(
     features: tables.features,
     services,
     capabilities,
-    policy: built.ruling.policy,
+    policy: built.assistant.guardPolicy(built.ruling.policy),
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     yourActorID: actors.owner.id,

@@ -39,8 +39,8 @@ async function runCLI(): Promise<void> {
   // firewall on this machine, only impd's own policy can keep a guest from it, which the tests check.
   await $`sudo bash ${bootstrapPath} --yes --loop-file /srv/imp.xfs --loop-size 20 --host-firewall none --ipv6 off --skip-health`;
   await $`curl -fsS --retry 60 --retry-delay 1 --retry-all-errors ${`http://127.0.0.1:${IMPD_PORT}/health`}`;
-  await $`sudo podman exec imp-host impz image add ${GUEST_IMAGE} --name ${IMAGE_NAME}`;
-  await $`sudo podman exec imp-host impz image add ${GUEST_IMAGE} --name ${NEXT_IMAGE_NAME}`;
+  await $`sudo podman exec imp-host impz images add ${GUEST_IMAGE} --name ${IMAGE_NAME}`;
+  await $`sudo podman exec imp-host impz images add ${GUEST_IMAGE} --name ${NEXT_IMAGE_NAME}`;
 
   const printedToken = await $`sudo cat /var/lib/imp/token`.text();
 

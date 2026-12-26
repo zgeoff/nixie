@@ -9,6 +9,7 @@ test('it gives a message a new ID and session, and forgets its tries and its upl
     about: null,
     sessionID: 'session-1',
     text: 'What is this?',
+    pasted: [],
     zone: 'Australia/Melbourne',
     writtenAtMs: 1000,
     filesID: 'press-1',

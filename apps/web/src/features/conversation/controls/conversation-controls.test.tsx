@@ -1,0 +1,340 @@
+import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
+import { waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import type { ActionRecord } from '../../../system/activity/types.ts';
+import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
+import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../../system/test-utils/render.tsx';
+import { ConversationControls } from './conversation-controls.tsx';
+
+function setupTest() {
+  const stub = buildStubNixie({
+    'kernel.pause': null,
+    'kernel.resume': null,
+    'conversation.stop': { stopped: [] },
+    'threads.list-waits': [],
+    'threads.stop-wait': { stopped: true },
+  });
+
+  const updateHolds = (holds: OutputOf<'kernel.status'>['holds']): void => {
+    stub.updateValue('kernel.status', { holds, failing: [], leftOut: [], refusedPlaces: [] });
+  };
+
+  const updateActivity = (records: readonly ActionRecord[]): void => {
+    stub.updateValue('kernel.activity', {
+      records,
+      nextAfterSeq: 9,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    });
+  };
+
+  updateHolds([]);
+  updateActivity([]);
+
+  return {
+    stub,
+    updateHolds,
+    updateActivity,
+    user: userEvent.setup(),
+    conversation: { type: 'threads.thread', id: 'conversation' },
+    render: (hasTurn = false) =>
+      render(<ConversationControls hasTurn={hasTurn} />, {
+        nixie: stub.nixie,
+        modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
+      }),
+
+    // each press that changed something, in order
+    readPresses: () =>
+      stub.calls
+        .filter((call) => call.clientActionID !== undefined)
+        .map((call) => ({ operation: call.operation, input: call.input })),
+  };
+}
+
+test('it offers Pause and Stop while nothing holds the conversation', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'Pause',
+    'Stop',
+  ]);
+});
+
+test('it offers only Restart once a stop holds the conversation', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateActivity([buildMockActionRecord({ operation: 'conversation.stop' })]);
+
+  const rendered = ctx.render();
+
+  const status = await rendered.findByRole('status');
+
+  expect({
+    status: status.textContent,
+    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
+  }).toStrictEqual({ status: 'Stopped', buttons: ['Restart'] });
+});
+
+test.each([
+  ['Paused', false],
+  ['Pause requested', true],
+] as const)('it says %s under a pause of the conversation', async (words, hasTurn) => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+  const rendered = ctx.render(hasTurn);
+
+  const status = await rendered.findByRole('status');
+
+  expect({
+    status: status.textContent,
+    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
+  }).toStrictEqual({ status: words, buttons: ['Resume', 'Stop'] });
+});
+
+test('it restarts a stopped conversation', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+  ctx.updateActivity([buildMockActionRecord({ operation: 'conversation.stop' })]);
+
+  const rendered = ctx.render();
+
+  const restart = await rendered.findByRole('button', { name: 'Restart' });
+
+  ctx.updateHolds([]);
+
+  await ctx.user.click(restart);
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.resume', input: { only: ctx.conversation } },
+  ]);
+});
+
+test('it offers no Resume in a restored store that is paused too', async () => {
+  const ctx = setupTest();
+  const everything = { type: 'kernel.everything', id: 'everything' };
+
+  ctx.updateHolds([
+    { subject: everything, reason: 'kernel.paused', sinceMs: 1000 },
+    { subject: everything, reason: 'kernel.restored', sinceMs: 2000 },
+  ]);
+
+  const rendered = ctx.render();
+
+  await rendered.findByRole('button', { name: 'Stop' });
+
+  expect(rendered.queryByRole('button', { name: 'Resume' })).toBeNull();
+});
+
+test('it lets the conversation through a pause of all of nixie with its own Resume', async () => {
+  const ctx = setupTest();
+
+  ctx.updateHolds([
+    {
+      subject: { type: 'kernel.everything', id: 'everything' },
+      reason: 'kernel.paused',
+      sinceMs: 1000,
+    },
+  ]);
+
+  const rendered = ctx.render();
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  // nixie keeps the pause, and its record tells that the conversation was let through
+  ctx.updateActivity([
+    buildMockActionRecord({
+      operation: 'kernel.resume',
+      summary: { sentence: 'Resume threads.thread conversation.', fields: [] },
+    }),
+  ]);
+
+  await ctx.user.click(resume);
+
+  await waitFor(() => {
+    expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Pause',
+      'Stop',
+    ]);
+  });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.resume', input: { only: ctx.conversation } },
+  ]);
+});
+
+test('it says that a control did not finish', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.pause', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the disk is full',
+  });
+
+  const rendered = ctx.render();
+
+  const pause = await rendered.findByRole('button', { name: 'Pause' });
+
+  await ctx.user.click(pause);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(/^The pause did not finish\./u);
+});
+
+test('it holds the stop until the actions it cancels load, and loads them again after a failure', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.activity', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the disk is full',
+  });
+
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+
+  const reload = await rendered.findByRole('button', { name: 'Load them again' });
+
+  const wasOff = rendered
+    .getByRole('button', { name: 'Stop the conversation' })
+    .hasAttribute('disabled');
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      operation: 'mail.send',
+      cause: [ctx.conversation],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+  ]);
+
+  await ctx.user.click(reload);
+  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+
+  expect(wasOff).toBeTrue();
+  expect(rendered.getByRole('button', { name: 'Stop the conversation' })).toBeEnabled();
+});
+
+test('it holds the conversation, stops its own sends that it listed, and ends each timer that would wake it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      id: 'action-1',
+      operation: 'mail.send',
+      cause: [ctx.conversation],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+    buildMockActionRecord({
+      id: 'action-2',
+      operation: 'calendar.create',
+      cause: [{ type: 'threads.thread', id: 'task-1' }],
+      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued', sources: [] }],
+    }),
+  ]);
+
+  const wait = {
+    match: {},
+    windowMinutes: 0,
+    until: null,
+    setAtMs: 1000,
+    lastWakeAtMs: null,
+    canFire: true,
+    broken: null,
+  } as const;
+
+  ctx.stub.updateValue('threads.list-waits', [
+    { ...wait, triggerID: 'timer-1', threadID: 'conversation', on: 'garden.dawn' },
+    { ...wait, triggerID: 'timer-2', threadID: 'conversation', on: 'garden.dusk' },
+    { ...wait, triggerID: 'mail-1', threadID: 'conversation', on: 'mail.arrived' },
+    { ...wait, triggerID: 'timer-3', threadID: 'task-1', on: 'garden.dawn' },
+  ]);
+
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'conversation.stop', input: { sendIDs: ['send-1'] } },
+    { operation: 'threads.stop-wait', input: { triggerID: 'timer-1' } },
+    { operation: 'threads.stop-wait', input: { triggerID: 'timer-2' } },
+  ]);
+});
+
+test('it finishes a stop when a timer ended in the meantime', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('threads.list-waits', [
+    {
+      triggerID: 'timer-1',
+      threadID: 'conversation',
+      on: 'garden.dawn',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 1000,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+    },
+  ]);
+
+  ctx.stub.updateResult('threads.stop-wait', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-wait', sentence: 'No such trigger.' },
+  });
+
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  });
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
+test('it keeps the conversation running when you turn the stop down', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+
+  const keep = await rendered.findByRole('button', { name: 'Keep it running' });
+
+  await ctx.user.click(keep);
+
+  expect(rendered.queryByRole('group', { name: 'Stop the conversation' })).toBeNull();
+  expect(ctx.readPresses()).toStrictEqual([]);
+});

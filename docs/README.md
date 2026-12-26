@@ -40,6 +40,8 @@
 - [Give the assistant a phone number](guides/texts.md): texts through Twilio.
 - [Talk with the assistant on a call](guides/voice-calls.md): the speech key, a first call, and
   rings.
+- [Ask about a recording, and talk instead of typing](guides/recordings.md): a Gemini key for
+  recordings, and the microphone for voice typing.
 - [Get notices on your phone and computer](guides/notices.md): each browser, the iPhone's extra
   steps, and quiet hours.
 - [Put nixie on a wall screen](guides/wall-screen.md): a tablet that shows what the assistant puts
@@ -47,6 +49,8 @@
 - [Connect a coding service](guides/coding-service.md): coding sessions on your own machines.
 - [Connect a tool server](guides/tool-servers.md): the tools of another program, over MCP.
 - [Bring in a skill](guides/bring-in-a-skill.md): what a skill's folder holds, and how to add it.
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
+  reflection each night on the moments that have none.
 
 ### Examples to copy
 

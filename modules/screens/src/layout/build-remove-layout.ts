@@ -8,12 +8,15 @@ import type { ScreensRead } from '../types.ts';
 import { readSavedLayouts } from './read-saved-layouts.ts';
 import type { SavedLayout } from './read-saved-layouts.ts';
 
+const inputSchema = z.strictObject({ layoutID: layoutIDField });
+const outputSchema = z.null();
+
 export function buildRemoveLayout(kit: ScreensKit) {
   return kit.operation({
     description:
       'Deletes a saved layout. The widgets in it stay, and so does what the screen shows now.',
-    input: z.strictObject({ layoutID: layoutIDField }),
-    output: z.null(),
+    input: inputSchema,
+    output: outputSchema,
     refusal: refusals.missing,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {

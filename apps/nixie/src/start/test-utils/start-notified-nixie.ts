@@ -45,6 +45,11 @@ export async function startNotifiedNixie() {
     fetch: (pass, url, init) => {
       checkNetworkPass(pass, url);
 
+      // nixie also asks for the exchange rates, which are no push
+      if (new URL(url).origin !== PUSH_ORIGIN) {
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }
+
       posted.push({
         url,
         body: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),

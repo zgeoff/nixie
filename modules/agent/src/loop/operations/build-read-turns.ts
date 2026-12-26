@@ -40,7 +40,13 @@ export function buildReadTurns(kit: FeatureKit<LoopScope>) {
       threadID: THREAD_INPUT,
       sinceMs: field
         .time()
-        .describe('Reads only the turns that ended after this time, and one that is still open.'),
+        .describe(
+          'Reads only the turns that ended after this time or began at it, and one that is still open.',
+        ),
+      untilMs: field
+        .time()
+        .describe('Reads only the turns that began before this time. Leave it out for all since.')
+        .exactOptional(),
     }),
     output: z.array(TURN).readonly(),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),

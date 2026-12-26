@@ -1,5 +1,5 @@
 import type { Files } from '@heynixie/files';
-import { NeedsUserError, SendRefusedError, done } from '@heynixie/kernel';
+import { SendRefusedError, done } from '@heynixie/kernel';
 import type { AttemptContext, FeatureNetwork, JsonObject, ProbeResult } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -11,9 +11,11 @@ import { buildToolVersion } from '../tools/build-tool-version.ts';
 import { toInputSchema } from '../tools/to-input-schema.ts';
 import { toOutputSchema } from '../tools/to-output-schema.ts';
 import type { ConnectedServer, OfferedTool, ToolVersion } from '../types.ts';
+import { UnusableAnswerError } from '../unusable-answer-error.ts';
 import { callTool } from '../wire/call-tool.ts';
 import { addLeftOutLine } from './add-left-out-line.ts';
 import type { Picture } from './build-reply.ts';
+import { CallAskError } from './call-ask-error.ts';
 import { pickCallStep } from './pick-call-step.ts';
 import { pickCheckResult } from './pick-check-result.ts';
 import type { PictureType } from './pick-picture-type.ts';
@@ -52,29 +54,16 @@ export function buildToolSend(
     // The kernel's own limit starts again with each byte, so the attempt keeps one over the whole call,
     // which ends first.
     timeLimitMs: CALL_LIMIT_MS + 5000,
-    attempt: (intent, context) =>
-      withCallLimit(parts, context.signal, async (signal) => {
-        const asked = { server, tool, intent, context, signal };
+    attempt: (intent, context) => {
+      // The user says that the call did its work, so it never goes again.
+      if (context.given !== null && parts.findAsk(intent.actionID)?.kind === 'answered') {
+        return Promise.resolve(null);
+      }
 
-        const current = await readCallable(parts, asked);
-
-        const reply = await sendCall(parts, {
-          ...current,
-          input: buildSentInput(current.tool, intent.input, context.key),
-          network: context.network,
-          signal,
-
-          // The tool can change while a handshake is under way, even back to one that was allowed before.
-          // The answer is read by the form of the tool that the call began with.
-          checkAgain: () => {
-            if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
-              throw buildUnsentError(`${server.name}.${tool.name} changed as the call was leaving`);
-            }
-          },
-        });
-
-        return stageReply(parts.files, tool.name, reply, context);
-      }),
+      return withAskKept(parts, { server, intent, context }, (signal) =>
+        sendAllowedCall(parts, { server, tool, intent, context, signal }),
+      );
+    },
     ...(check === null
       ? {}
       : {
@@ -90,16 +79,49 @@ export function buildToolSend(
               }),
             ),
         }),
-    record: (tx, intent, outcome) => {
-      parts.asked.delete(intent.actionID);
+    record: async (tx, intent, outcome) => {
+      const actionID = intent.actionID;
+
+      if (parts.findAsk(actionID) !== null) {
+        await parts.writeAsk(tx.wired, { serverID: server.id, actionID, ask: null });
+      }
 
       const sent = outcome.kind === 'done' ? outcome.sent : null;
 
-      return sent === null
-        ? Promise.resolve()
-        : writeReply(parts.files, tx.wired, intent.actionID, sent);
+      return sent === null ? undefined : writeReply(parts.files, tx.wired, actionID, sent);
     },
   };
+}
+
+interface AskingCall {
+  readonly server: ConnectedServer;
+  readonly intent: CallIntent;
+  readonly context: AttemptContext<ServerScope>;
+}
+
+// Runs an attempt within the limit of a call, and keeps what it asks the user before the card shows.
+async function withAskKept<T>(
+  parts: Pick<CallParts, 'clock' | 'writeAsk'>,
+  call: AskingCall,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const context = call.context;
+
+  try {
+    return await withCallLimit(parts, context.signal, work);
+  } catch (error) {
+    if (error instanceof CallAskError) {
+      await context.write((tx) =>
+        parts.writeAsk(tx.wired, {
+          serverID: call.server.id,
+          actionID: call.intent.actionID,
+          ask: error.ask,
+        }),
+      );
+    }
+
+    throw error;
+  }
 }
 
 function withCallLimit<T>(
@@ -127,6 +149,36 @@ interface CallAttempt extends Callable {
   readonly intent: CallIntent;
   readonly context: AttemptContext<ServerScope>;
   readonly signal: AbortSignal;
+}
+
+// Sends the call to the tool as it stands, once the user or their rules let it go there.
+async function sendAllowedCall(parts: CallParts, asked: CallAttempt): Promise<SentReply> {
+  const context = asked.context;
+
+  const current = await readCallable(parts, asked);
+
+  try {
+    const reply = await sendCall(parts, {
+      ...current,
+      input: buildSentInput(current.tool, asked.intent.input, context.key),
+      network: context.network,
+      signal: asked.signal,
+
+      // The tool can change while a handshake is under way, even back to one that was allowed before.
+      // The answer is read by the form of the tool that the call began with.
+      checkAgain: () => {
+        if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
+          throw buildUnsentError(
+            `${asked.server.name}.${asked.tool.name} changed as the call was leaving`,
+          );
+        }
+      },
+    });
+
+    return await stageReply(parts.files, asked.tool.name, reply, context);
+  } catch (error) {
+    throw error instanceof UnusableAnswerError ? toAnsweredError(error, current, asked) : error;
+  }
 }
 
 // The tool as it stands, once a call may go to it. The server is listed first when no listing worked since
@@ -166,7 +218,10 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
   const step = pickCallStep({
     tool: `${server.name}.${asked.tool.name}`,
     made: intent.version,
-    approved: parts.asked.get(intent.actionID) ?? null,
+    changed: intent.changed,
+
+    // An attempt that was cut off can have kept what it never came to ask.
+    approved: asked.context.given === null ? null : findToldVersion(parts, intent),
     current,
     isFitting:
       found !== null &&
@@ -183,9 +238,9 @@ function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
   );
 
   if (step.kind === 'ask') {
-    parts.asked.set(intent.actionID, current);
+    throw new CallAskError(step.sentence, {
+      ask: { kind: 'changed', version: current },
 
-    throw new NeedsUserError(step.sentence, {
       // An attempt that was lost before this one may have arrived.
       changed: asked.context.attempt > 1 && asked.context.given === null ? 'unknown' : 'nothing',
       fields: [
@@ -210,6 +265,16 @@ function findCallable(parts: CallParts, serverID: string, name: string): Callabl
 
 function toVersion(callable: Callable): ToolVersion {
   return buildToolVersion(callable.server, callable.tool);
+}
+
+// The changed tool that the call last asked the user about, or null.
+function findToldVersion(
+  parts: Pick<CallParts, 'findAsk'>,
+  intent: CallIntent,
+): ToolVersion | null {
+  const ask = parts.findAsk(intent.actionID);
+
+  return ask?.kind === 'changed' ? ask.version : null;
 }
 
 // A changed hint shows nowhere else on the question.
@@ -292,6 +357,37 @@ function buildPictureName(toolName: string, index: number, picture: Picture): st
   return `${toolName}-${index + 1}.${EXTENSIONS[picture.mediaType]}`;
 }
 
+// How often a call with a repeat key goes to a tool whose answers nixie can't use, before it asks the user.
+const MAX_UNUSABLE_ANSWERS = 3;
+
+// What becomes of a call that the server answered with something that nixie can't use. A read fails, and
+// whoever asked can read again. A change is settled by the user's correction, or else by the user.
+function toAnsweredError(error: UnusableAnswerError, current: Callable, asked: CallAttempt): Error {
+  const correction = current.tool.correction;
+  const words = `${current.server.name}.${current.tool.name} ${error.fault}`;
+
+  if (current.tool.isReadOnly) {
+    return new SendRefusedError(words, { changed: 'unknown' });
+  }
+
+  const isRepeatable = (correction?.repeatKey ?? null) !== null;
+  const hasTriesLeft = isRepeatable && asked.context.attempt < MAX_UNUSABLE_ANSWERS;
+
+  if ((correction?.check ?? null) !== null || hasTriesLeft) {
+    return error;
+  }
+
+  return new CallAskError(`${words}. Did it happen?`, {
+    changed: 'unknown',
+    ask: { kind: 'answered' },
+    fields: [
+      { label: 'If it happened', value: 'Answer, and nixie counts it as done.' },
+      { label: 'If not', value: 'Reject. nixie never sends it again by itself.' },
+      ...buildInputFields(asked.intent.input),
+    ],
+  });
+}
+
 interface AskedCheck {
   readonly server: ConnectedServer;
 
@@ -355,11 +451,14 @@ function findCheck(parts: CallParts, asked: AskedCheck): FoundCheck | null {
 }
 
 function isAllowed(
-  parts: Pick<CallParts, 'asked'>,
+  parts: Pick<CallParts, 'findAsk'>,
   intent: CallIntent,
   current: ToolVersion,
 ): boolean {
-  return current === intent.version || current === parts.asked.get(intent.actionID);
+  return (
+    current === findToldVersion(parts, intent) ||
+    (current === intent.version && intent.changed === null)
+  );
 }
 
 // Keeps the pictures with the call, so forgetting the call forgets them.

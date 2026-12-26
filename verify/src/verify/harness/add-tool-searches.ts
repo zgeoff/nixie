@@ -8,6 +8,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'calls_brief',
   'calls_ring',
   'code_run',
+  'conversation_forget',
   'drive_create',
   'files_send',
   'gmail_reply',
@@ -21,9 +22,13 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'memory_move_topic',
   'instructions_edit',
   'instructions_read',
+  'moments_keep',
+  'moments_read',
+  'moments_reflect',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
+  'recordings_ask',
   'places_block',
   'places_propose',
   'places_propose_contact',
@@ -62,7 +67,7 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
-    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
+    const isOnPage = /^(?:computer|vault|wallet)_/u.test(name);
 
     if ((!waiting.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];
