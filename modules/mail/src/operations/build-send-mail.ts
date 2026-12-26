@@ -18,7 +18,7 @@ export function buildSendMail(deps: SendDeps) {
         .describe('Up to 20 addresses to send to, such as ["sam@example.org"].'),
       subject: z
         .string()
-        .regex(/^[^\r\n]*\S[^\r\n]*$/u, 'write a subject on one line')
+        .regex(/^[^\r\n]+$/u, 'write a subject on one line')
         .max(998)
         .describe('The subject, up to 998 characters, such as "Saturday at 10".'),
       ...buildSendFields(deps.options.settings.replyExpiryMs),
