@@ -1,8 +1,9 @@
-import type { ServiceContext } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
+import { buildOwner } from '@heynixie/storage';
+import type { Store } from '@heynixie/storage';
 import { z } from 'zod';
+import { TIMERS_MIGRATIONS } from '../schema/timers-migrations.ts';
 import { TIMERS_SERVICE } from '../service/attach-key.ts';
-import { timers } from '../service/timers.ts';
+import type { TimersTables } from '../types.ts';
 
 // One timer as a test reads it. Its key starts with the feature that set it.
 export interface TimerLine {
@@ -21,28 +22,19 @@ const LINE = z.object({
   state: z.enum(['pending', 'fired']),
 });
 
-type Owner = NonNullable<ReturnType<typeof timers.create>['owner']>;
-
-// A read of any owner's tables, as a service reads its own.
-type OwnerReadTx = Parameters<Parameters<ServiceContext['read']>[0]>[0];
+// The timers tables as the store holds them, so a read builds no second service.
+const TIMERS_OWNER = buildOwner<TimersTables>(TIMERS_SERVICE, TIMERS_MIGRATIONS);
 
 // What a read needs of the test host that started the timers service.
 export interface TimerReadHost {
-  readonly read: (
-    feature: Owner,
-    work: (tx: OwnerReadTx) => Promise<TimerLine[]>,
-  ) => Promise<TimerLine[]>;
+  readonly store: Pick<Store, 'withReadTransaction'>;
 }
 
 // Every timer of a test host that runs the timers service, soonest due first, for a test that did
 // not build the service itself.
 export function readTimers(host: TimerReadHost): Promise<TimerLine[]> {
-  const owner = timers.create().owner;
-
-  invariant(owner, 'the timers service owns its tables');
-
-  return host.read(owner, async (tx) => {
-    const rows = await tx.db
+  return host.store.withReadTransaction(async (tx) => {
+    const rows = await TIMERS_OWNER.toTables(tx)
       .selectFrom(`${TIMERS_SERVICE}_timers`)
       .select(['key', 'due_at_ms as dueAtMs', 'next_try_at_ms as nextTryAtMs', 'attempts', 'state'])
       .orderBy('due_at_ms')
