@@ -45,10 +45,12 @@ test("it imports a test's own v1 rules in place of the combined ones, and leaves
   const shared = await copyCombinedV1Import(ctx.second);
 
   invariant(own.outcome.kind === 'imported', () => `no import: ${JSON.stringify(own.outcome)}`);
+  invariant(shared.outcome.kind === 'imported', 'the shared import failed');
 
   expect({
+    sharedInForce: shared.outcome.manifest.counts['rules.inForce'],
     inForce: own.outcome.manifest.counts['rules.inForce'],
     ownRules: own.fixture.rules.length,
     sharedRules: shared.fixture.rules.length,
-  }).toStrictEqual({ inForce: 1, ownRules: 1, sharedRules: 7 });
+  }).toStrictEqual({ sharedInForce: 7, inForce: 1, ownRules: 1, sharedRules: 7 });
 });
