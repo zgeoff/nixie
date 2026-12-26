@@ -49,7 +49,9 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
 
     // the note was forgotten elsewhere, so its words leave the page before it reads the note again
     if (readNoteRefusal(loaded.error) === 'not-found') {
-      await queryClient.resetQueries({ queryKey: buildOperationKey('notebook.read') });
+      await queryClient.resetQueries({
+        queryKey: [...buildOperationKey('notebook.read'), { noteID: props.noteID }],
+      });
     }
   };
 
