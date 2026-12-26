@@ -48,6 +48,27 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
           ],
         ] as const,
     ),
+
+    // v1 starts each task as one that it closes, so one that stays open was marked later.
+    ...data.startedTasks.flatMap((row) => {
+      const task = data.tasks.find((one) => one.task_id === row.task_id);
+      const created = `{"disposable":true,"options":${row.options}}`;
+
+      return [
+        [
+          'records (sequence, recorded_at, kind, thread, snapshot_hash, payload)',
+          [task?.created_sequence ?? 0, 0, 'task.created', row.task_id, 'snapshot', created],
+        ] as const,
+        ...(row.is_disposable
+          ? []
+          : [
+              [
+                'records (recorded_at, kind, thread, snapshot_hash, payload)',
+                [0, 'task.mark_set', row.task_id, 'snapshot', '{"disposable":false}'],
+              ] as const,
+            ]),
+      ];
+    }),
     ...data.runs.map(
       (row) => ['task_runs (task_id, ended_sequence)', [row.task_id, row.ended_sequence]] as const,
     ),

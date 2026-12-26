@@ -86,8 +86,32 @@ interface V1CodingTaskRow {
   readonly is_open: boolean;
 }
 
+// A task that someone started for one piece of work, with no definition.
+export interface V1StartedTaskRow {
+  readonly task_id: string;
+
+  // What it was started with, as JSON text: its model, its tools and how it reports.
+  readonly options: string;
+
+  // Whether v1 closes it when it reports. You can keep one open.
+  readonly is_disposable: boolean;
+}
+
+// What a task heard in v1 and last reported, as far as v1 still holds it.
+export interface TaskStory {
+  // null for a task that a definition runs as, whose form holds both.
+  readonly name: string | null;
+  readonly brief: string | null;
+  readonly entries: readonly {
+    readonly atMs: number;
+    readonly from: string;
+    readonly text: string;
+  }[];
+}
+
 export interface V1TaskSource {
   readonly tasks: readonly V1TaskRow[];
+  readonly startedTasks: readonly V1StartedTaskRow[];
   readonly runs: readonly V1RunRow[];
   readonly messages: readonly V1MessageRow[];
   readonly waits: readonly V1WaitRow[];
@@ -124,6 +148,8 @@ export interface ToolOptions {
 // One armed task schedule, or one definition that is turned off or that only a message starts, as the task
 // it becomes.
 export interface PlannedTask {
+  // The task's own ID for one that someone started, which no definition runs as. Its name and its brief
+  // are empty until the conversion reads them from the staged history.
   readonly definitionID: string;
 
   // The newest v1 task the schedule ran as, or null when it never ran. The task keeps its ID when

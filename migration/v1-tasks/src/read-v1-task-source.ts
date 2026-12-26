@@ -22,6 +22,26 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         read_cursor: readInteger(row, 'read_cursor'),
         started_by: readOptionalText(row, 'started_by'),
       })),
+    startedTasks: source
+      .all(
+        `SELECT tasks.task_id, created.payload, (SELECT marked.payload FROM records AS marked
+            WHERE marked.thread = tasks.task_id AND marked.kind = 'task.mark_set'
+            ORDER BY marked.sequence DESC LIMIT 1) AS mark
+          FROM tasks JOIN records AS created ON created.sequence = tasks.created_sequence
+          WHERE tasks.started_by IS NOT NULL AND created.kind = 'task.created'
+          ORDER BY tasks.created_sequence`,
+      )
+      .map((row) => {
+        const created = parseJson(readText(row, 'payload'));
+        const mark = parseJson(readOptionalText(row, 'mark') ?? 'null') ?? created;
+        const options: unknown = isRecord(created) ? created['options'] : null;
+
+        return {
+          task_id: readText(row, 'task_id'),
+          options: JSON.stringify(options ?? {}),
+          is_disposable: isRecord(mark) && mark['disposable'] === true,
+        };
+      }),
     runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => ({
       task_id: readText(row, 'task_id'),
       ended_sequence: readOptionalInteger(row, 'ended_sequence'),

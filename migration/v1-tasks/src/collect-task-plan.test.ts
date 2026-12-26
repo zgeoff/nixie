@@ -131,7 +131,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
       {
         table: 'tasks',
         reason:
-          "a scheduled task's row; the task made from it takes its ID, and its runs stay in imported history",
+          'the row of a task that goes on in v2; the task made from it takes its ID, and its runs stay in imported history',
         rows: 1,
       },
       {
@@ -184,6 +184,42 @@ test('it lets the task of an open coding session wait with its run open', () => 
     excluded: [
       { table: 'tasks', reason: expect.stringContaining("a coding session's task"), rows: 1 },
       { table: 'task_runs', reason: expect.any(String), rows: 1 },
+    ],
+  });
+});
+
+test('it plans a started task that you keep open as an ongoing one under its own ID', () => {
+  const source = buildMockV1TaskSource({
+    tasks: [buildMockV1TaskRow({ task_id: 'pond-1', state: 'waiting' })],
+    startedTasks: [
+      {
+        task_id: 'pond-1',
+        options: '{"tools":["notes.list"],"report":"wake","persona":"none","memory":"read"}',
+        is_disposable: false,
+      },
+    ],
+    runs: [{ task_id: 'pond-1', ended_sequence: 5 }],
+  });
+
+  const plan = collectTaskPlan(source, {
+    taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
+    ownerZone: null,
+    toolRenames: {},
+  });
+
+  expect({ refusals: plan.refusals, tasks: plan.tasks }).toStrictEqual({
+    refusals: [],
+    tasks: [
+      expect.objectContaining({
+        definitionID: 'pond-1',
+        v1TaskID: 'pond-1',
+        tools: ['notes.list'],
+        report: 'wake',
+        context: { persona: false, memory: true },
+        isOngoing: true,
+        trigger: null,
+        definedBy: 'assistant',
+      }),
     ],
   });
 });
@@ -792,7 +828,11 @@ test.each([
 test('it names the messages a turned-off task never read, and refuses nothing for them', () => {
   const plan = collectTaskPlan(
     buildMockV1TaskSource({
-      versions: [buildMockV1VersionRow({ form: '{"name":"Tides","brief":"b","enabled":false}' })],
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Tides","brief":"b","enabled":false,"trigger":{"at":"2026-03-02T07:30:00Z"}}',
+        }),
+      ],
       tasks: [
         buildMockV1TaskRow({
           task_id: 'tides-1',

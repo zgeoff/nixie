@@ -4,6 +4,7 @@ import type { V1TaskSource } from '../types';
 export function buildMockV1TaskSource(tables: Partial<V1TaskSource> = {}): V1TaskSource {
   return {
     tasks: [],
+    startedTasks: [],
     runs: [],
     messages: [],
     waits: [],
