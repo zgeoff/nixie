@@ -10,8 +10,9 @@ import type { Account, GoogleOptions, GoogleScope } from '../types.ts';
 
 const statusInput = z.strictObject({});
 
-// isNew: this stretch of background work hears of the account for the first time.
-const statusAccount = accountFacts.extend({ isNew: z.boolean() });
+// isNew: this stretch of background work hears of the account for the first time. isPastEnd: the time at
+// which its sign-in ends is over.
+const statusAccount = accountFacts.extend({ isNew: z.boolean(), isPastEnd: z.boolean() });
 
 export const statusOutput = z.object({ accounts: z.array(statusAccount) });
 
@@ -40,7 +41,7 @@ export function buildReadStatus(
       const fresh = run === undefined ? new Set<string>() : await writeTold(tx, run.id, accounts);
 
       return done({
-        accounts: accounts.map((account) => toStatusAccount(account, fresh)),
+        accounts: accounts.map((account) => toStatusAccount(account, fresh, tx.nowMs)),
       });
     },
   };
@@ -82,6 +83,11 @@ async function writeTold(
 function toStatusAccount(
   account: Account,
   fresh: ReadonlySet<string>,
+  nowMs: number,
 ): z.infer<typeof statusAccount> {
-  return { ...toAccountFacts(account), isNew: fresh.has(account.accountID) };
+  return {
+    ...toAccountFacts(account),
+    isNew: fresh.has(account.accountID),
+    isPastEnd: account.endsAtMs !== null && account.endsAtMs <= nowMs,
+  };
 }

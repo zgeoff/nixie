@@ -2,15 +2,22 @@ import { done, isUseAllowed } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { ReadAccountShortID } from '../accounts/make-short-id-read.ts';
 import { ACCOUNT_SUBJECT_TYPE, READS_ACCOUNTS } from '../constants.ts';
 import { accountFacts } from '../state/account-facts.ts';
 import { permissionsSchema } from '../state/permissions-schema.ts';
 import { readAccounts } from '../state/read-accounts.ts';
 import { toAccountFacts } from '../state/to-account-facts.ts';
-import type { Account, GoogleScope, GoogleSignIns } from '../types.ts';
+import type { GoogleScope, GoogleSignIns } from '../types.ts';
 
 const listInput = z.strictObject({});
-const listedAccount = accountFacts.extend({ permissions: permissionsSchema });
+
+const listedAccount = accountFacts.extend({
+  // The ID that the assistant reads for it, which the page and the health of nixie show.
+  shortID: z.string(),
+  permissions: permissionsSchema,
+});
+
 const googleAnswer = z.enum(['confirmed', 'waiting', 'refused', 'unknown', 'never-asked']);
 
 const listOutput = z.object({
@@ -20,9 +27,16 @@ const listOutput = z.object({
   forgotten: z.array(z.object({ googleAnswer })),
 });
 
+interface ListParts {
+  readonly signIns: Pick<GoogleSignIns, 'list'>;
+  readonly readShortID: ReadAccountShortID;
+
+  // From memory, or null for an account not used since nixie started.
+  readonly readLastWorkedAtMs: (accountID: string) => number | null;
+}
+
 export function buildListAccounts(
-  signIns: Pick<GoogleSignIns, 'list'>,
-  readLastWorkedAtMs: (accountID: string) => number | null,
+  parts: ListParts,
 ): Operation<GoogleScope, z.infer<typeof listInput>, z.infer<typeof listOutput>> {
   return {
     description:
@@ -34,9 +48,22 @@ export function buildListAccounts(
     apply: async (tx) => {
       const accounts = await readAccounts(tx);
 
-      const listed = accounts.filter((account) =>
-        isUseAllowed(tx.action.onlyUses, { type: ACCOUNT_SUBJECT_TYPE, id: account.accountID }),
-      );
+      const listed: z.infer<typeof listedAccount>[] = [];
+
+      for (const account of accounts) {
+        const subject = { type: ACCOUNT_SUBJECT_TYPE, id: account.accountID };
+
+        if (isUseAllowed(tx.action.onlyUses, subject)) {
+          const shortID = await parts.readShortID(tx, account.accountID);
+
+          listed.push({
+            ...toAccountFacts(account),
+            shortID,
+            lastWorkedAtMs: parts.readLastWorkedAtMs(account.accountID) ?? account.lastWorkedAtMs,
+            permissions: account.permissions,
+          });
+        }
+      }
 
       const forgotten = await tx.db
         .selectFrom('google_accounts')
@@ -46,12 +73,10 @@ export function buildListAccounts(
 
       const refs = new Set(forgotten.map((row) => row.sign_in_ref));
 
-      const signedOut = await signIns.list(tx);
+      const signedOut = await parts.signIns.list(tx);
 
       return done({
-        accounts: listed.map((account) =>
-          toListedAccount(account, readLastWorkedAtMs(account.accountID)),
-        ),
+        accounts: listed,
         forgotten: signedOut.removed
           .filter((removed) => refs.has(removed.ref))
           .map((removed) => ({
@@ -63,17 +88,5 @@ export function buildListAccounts(
           })),
       });
     },
-  };
-}
-
-// lastWorkedAtMs is from memory, or null for an account not used since nixie started.
-function toListedAccount(
-  account: Account,
-  lastWorkedAtMs: number | null,
-): z.infer<typeof listedAccount> {
-  return {
-    ...toAccountFacts(account),
-    lastWorkedAtMs: lastWorkedAtMs ?? account.lastWorkedAtMs,
-    permissions: account.permissions,
   };
 }

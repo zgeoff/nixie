@@ -12,6 +12,10 @@ export function formatAccountState(account: AccountStanding, nowMs: number): str
     return 'Off: you turned it off, and nixie keeps its sign-in';
   }
 
+  if (account.state !== 'ended' && account.endsAtMs !== null && account.endsAtMs <= nowMs) {
+    return 'Its sign-in ended. Sign in again.';
+  }
+
   const isEnding = account.endsAtMs !== null && account.endsAtMs - nowMs <= ENDING_MS;
 
   return match(account)
@@ -31,6 +35,10 @@ export function formatAccountState(account: AccountStanding, nowMs: number): str
     .with(
       { state: 'failing', why: 'no-answer' },
       () => "Failing: Google doesn't answer. nixie keeps trying.",
+    )
+    .with(
+      { state: 'failing', why: 'unauthorised' },
+      () => 'Failing: Google refuses its sign-in. nixie keeps trying.',
     )
     .with({ state: 'failing', why: null }, () => 'Failing. nixie keeps trying.')
     .exhaustive();

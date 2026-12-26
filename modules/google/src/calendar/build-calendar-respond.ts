@@ -10,6 +10,7 @@ import { EVENT_GONE, INVITE_EFFECT, PRIMARY } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { isSamePeople } from './is-same-people.ts';
+import { listEventFields } from './list-event-fields.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
 import { readEvent } from './read-event.ts';
@@ -29,9 +30,9 @@ const respondInput = z.strictObject({
 const respondPlan = z.object({ calendarID: z.string(), eventID: z.string(), answer });
 
 const ANSWER_WORDS = {
-  accepted: 'Accept',
-  declined: 'Decline',
-  tentative: 'Say maybe to',
+  accepted: 'accepted',
+  declined: 'declined',
+  tentative: 'tentatively accepted',
 } as const;
 
 export function buildCalendarRespond(deps: ServiceDeps) {
@@ -54,7 +55,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
         return { kind: 'refused', refusal: { kind: 'cancelled' } };
       }
 
-      if (!facts.isInvited || facts.isOurs || facts.organizer === asked.account.address) {
+      if (!facts.isInvited) {
         return { kind: 'refused', refusal: { kind: 'not-invited' } };
       }
 
@@ -73,21 +74,27 @@ export function buildCalendarRespond(deps: ServiceDeps) {
               answer: asked.input.answer,
             },
             destinations: [facts.organizer],
+            ...(facts.organizer === asked.account.address ? { isEmailing: false } : {}),
             effect: INVITE_EFFECT,
             undoable: false,
           };
     },
-    describe: (asked, planned) => {
+    describe: (asked, planned, zone) => {
       const facts = parseEventFacts(asked.item);
+      const organizer = planned.destinations.join(', ');
+      const start = formatEventTime(facts.start, 'start', zone);
+      const tells = planned.isEmailing === false ? 'Note that' : `Tell ${organizer}`;
 
       return {
-        sentence: `${ANSWER_WORDS[planned.plan.answer]} the invitation to ${facts.title}`,
+        sentence: `${tells} you ${ANSWER_WORDS[planned.plan.answer]} "${facts.title}" on ${start}`,
         fields: [
-          { label: 'Organizer', value: planned.destinations.join(', ') },
-          { label: 'Starts', value: formatEventTime(facts.start, 'start') },
-          { label: 'Ends', value: formatEventTime(facts.end, 'end') },
+          ...listEventFields(facts, { address: asked.account.address, zone }),
+          ...(facts.guests.length === 0
+            ? []
+            : [{ label: 'Guests', value: facts.guests.join(', ') }]),
+          { label: 'Organizer', value: organizer },
         ],
-        approveLabel: 'Send the answer',
+        approveLabel: 'Send response',
       };
     },
     attempt: (plan, line): Promise<ChangedEvent> =>
@@ -96,8 +103,10 @@ export function buildCalendarRespond(deps: ServiceDeps) {
           throw new SendRefusedError(EVENT_GONE, { changed: 'nothing' });
         }
 
+        const isOurs = event.organizer === line.address;
+
         if (event.ownAnswer === plan.answer) {
-          return { kind: 'end', end: toChangedEvent(event, false) };
+          return { kind: 'end', end: toChangedEvent(event, isOurs) };
         }
 
         if (event.status === 'cancelled') {
@@ -125,7 +134,9 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             line.ask({
               url: buildEventsURL(plan.calendarID, plan.eventID),
               method: 'PATCH',
-              query: { sendUpdates: 'all' },
+
+              // Google emails an organizer's own change to every guest, and none of them was checked.
+              query: { sendUpdates: isOurs ? 'none' : 'all' },
               headers: { 'if-match': event.etag },
               json: buildAnswer(event, line.address, plan.answer),
             }),
@@ -133,7 +144,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             parseChangedEvent(
               reply.body,
               { calendarID: plan.calendarID, address: line.address },
-              false,
+              isOurs,
             ),
         };
       }),
@@ -141,7 +152,7 @@ export function buildCalendarRespond(deps: ServiceDeps) {
       const event = await readEvent(line, plan);
 
       return event !== null && event.ownAnswer === plan.answer
-        ? toChangedEvent(event, false)
+        ? toChangedEvent(event, event.organizer === line.address)
         : null;
     },
     record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),

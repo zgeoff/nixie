@@ -2,6 +2,7 @@ import type { WriteTransaction } from '@heynixie/storage';
 import { isStoreFailure } from '@heynixie/storage';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
+import type { SealedRecord } from '../log/read-envelope.ts';
 import { readEnvelope, readSealedRecords } from '../log/read-envelope.ts';
 import type { BoundProjection, EventEnvelope, KeyRing } from '../types.ts';
 import { forgetInProjection } from './forget-in-projections.ts';
@@ -66,8 +67,17 @@ async function replayWhole(
   let page = await readReplayPage(tx, projection.kinds, throughSeq);
 
   while (page.length > 0) {
+    const records = await readSealedRecords(
+      tx,
+      page.map((envelope) => envelope.eventID),
+    );
+
     for (const envelope of page) {
-      await replayEvent(tx, keyRing, projection, { envelope, forget: forgetInProjection });
+      await replayEvent(tx, keyRing, projection, {
+        envelope,
+        record: records.get(envelope.eventID),
+        forget: forgetInProjection,
+      });
 
       throughSeq = envelope.seq;
     }
@@ -80,6 +90,7 @@ async function replayWhole(
 
 interface ReplayedEvent {
   readonly envelope: EventEnvelope;
+  readonly record: SealedRecord | undefined;
   readonly forget: typeof forgetInProjection;
 }
 
@@ -90,11 +101,7 @@ async function replayEvent(
   replayed: ReplayedEvent,
 ): Promise<void> {
   const envelope = replayed.envelope;
-  const eventID = envelope.eventID;
-
-  const records = await readSealedRecords(tx, [eventID]);
-
-  const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
+  const payload = openReplayPayload(keyRing, envelope.eventID, replayed.record);
 
   try {
     await (payload.kind === 'present'
@@ -142,9 +149,12 @@ async function replaySkipping(
         const envelope = await readEnvelope(inner, row.event_id);
 
         if (envelope !== null) {
+          const records = await readSealedRecords(inner, [row.event_id]);
+
           // Each fault counts here, also one over lost clear fields, so the mark says what is missing.
           await replayEvent(inner, keyRing, projection, {
             envelope,
+            record: records.get(row.event_id),
             forget: (forgetTx) => projection.forget(forgetTx, envelope),
           });
         }
