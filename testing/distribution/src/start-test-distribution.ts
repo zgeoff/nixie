@@ -90,24 +90,35 @@ export async function startTestDistribution<const Features extends readonly Feat
     },
   );
 
-  const running = {
-    host: await startTestHost<readonly Feature[], readonly Service[]>({
-      features: current.parts.features,
-      services: current.parts.services.all,
-      actors: [OWNER, ASSISTANT],
-      policy,
-      workers: 'running',
-      startMs: toMs(options.startsAt ?? 0),
-      network,
-      outbox: (wired, notice) => current.parts.services.threads.outbox(wired, notice),
-      scrubText: (text) => current.parts.services.secrets.scrubText(text),
-      scrubPayload: (event) => current.parts.services.secrets.scrubPayload(event),
-      readFileFacts: (wired, file) => current.parts.services.files.readFileFacts(wired, file),
-    }),
+  const closeSearches = makeCloseSearches(searches);
+
+  // A refused start has opened the search indexes, and no cleanup is registered for them yet.
+  const startFirstHost = async () => {
+    try {
+      return await startTestHost<readonly Feature[], readonly Service[]>({
+        features: current.parts.features,
+        services: current.parts.services.all,
+        actors: [OWNER, ASSISTANT],
+        policy,
+        workers: 'running',
+        startMs: toMs(options.startsAt ?? 0),
+        network,
+        outbox: (wired, notice) => current.parts.services.threads.outbox(wired, notice),
+        scrubText: (text) => current.parts.services.secrets.scrubText(text),
+        scrubPayload: (event) => current.parts.services.secrets.scrubPayload(event),
+        readFileFacts: (wired, file) => current.parts.services.files.readFileFacts(wired, file),
+      });
+    } catch (error) {
+      await closeSearches();
+
+      throw error;
+    }
   };
 
+  const running = { host: await startFirstHost() };
+
   // Registered after the host, so the host has stopped when these run.
-  onTestFinished(makeCloseSearches(searches));
+  onTestFinished(closeSearches);
   onTestFinished(outside.model.checkReplies);
 
   const settle = async (): Promise<void> => {
@@ -260,10 +271,6 @@ export async function startTestDistribution<const Features extends readonly Feat
   };
 }
 
-function toMs(at: number | string): number {
-  return typeof at === 'number' ? at : Date.parse(at);
-}
-
 // Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
 // cleanup empties the list, and is made out here, where it can reach nothing else of its test.
 function makeCloseSearches(
@@ -274,6 +281,10 @@ function makeCloseSearches(
       await search.close();
     }
   };
+}
+
+function toMs(at: number | string): number {
+  return typeof at === 'number' ? at : Date.parse(at);
 }
 
 // A test host of any features.

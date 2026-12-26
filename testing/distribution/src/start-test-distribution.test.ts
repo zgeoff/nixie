@@ -1,4 +1,5 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import { defineFeature } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
@@ -6,6 +7,42 @@ import { buildKey } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestDistribution } from './start-test-distribution.ts';
 import { buildGarden } from './test-utils/build-garden.ts';
+
+// Counts the keyword indexes that the search service of each host opens, and those still open.
+function setupTest() {
+  const create = search.create;
+
+  const open = new Set<object>();
+
+  const counts = { opened: 0 };
+
+  const spy = spyOn(search, 'create').mockImplementation((options) =>
+    create({
+      ...options,
+      openKeywordIndex: () => {
+        const index = options.openKeywordIndex();
+
+        open.add(index);
+
+        counts.opened += 1;
+
+        return {
+          ...index,
+          close: () => {
+            open.delete(index);
+            index.close();
+          },
+        };
+      },
+    }),
+  );
+
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+
+  return { readIndexes: () => ({ hasOpened: counts.opened > 0, open: open.size }) };
+}
 
 test('it keeps a message and waits while no reply was queued', async () => {
   const ctx = await startTestDistribution(buildGarden);
@@ -130,36 +167,7 @@ test('it finds "planting" when a test searches for "plant"', async () => {
 });
 
 test('it closes the search index that a crashed host leaves open, when the test ends', async () => {
-  const create = search.create;
-
-  const open = new Set<object>();
-
-  const counts = { opened: 0 };
-
-  const spy = spyOn(search, 'create').mockImplementation((options) =>
-    create({
-      ...options,
-      openKeywordIndex: () => {
-        const index = options.openKeywordIndex();
-
-        open.add(index);
-
-        counts.opened += 1;
-
-        return {
-          ...index,
-          close: () => {
-            open.delete(index);
-            index.close();
-          },
-        };
-      },
-    }),
-  );
-
-  onTestFinished(() => {
-    spy.mockRestore();
-  });
+  const indexes = setupTest();
 
   const ctx = await startTestDistribution(buildGarden);
 
@@ -167,11 +175,23 @@ test('it closes the search index that a crashed host leaves open, when the test 
 
   // Registered after the helper's own cleanup, so it looks once that has run.
   onTestFinished(() => {
-    expect({ hasOpened: counts.opened > 0, open: [...open] }).toStrictEqual({
-      hasOpened: true,
-      open: [],
-    });
+    expect(indexes.readIndexes()).toStrictEqual({ hasOpened: true, open: 0 });
   });
+});
+
+test('it closes the search indexes of a start that the kernel refuses', async () => {
+  const indexes = setupTest();
+
+  // The kernel keeps this name for itself.
+  const reserved = defineFeature<object>()({ name: 'system', subjects: {}, migrations: [] });
+
+  const started = startTestDistribution((given) => ({
+    features: [...buildGarden(given).features, reserved.feature({ operations: {} })],
+  }));
+
+  await expect(started).rejects.toThrow('system');
+
+  expect(indexes.readIndexes()).toStrictEqual({ hasOpened: true, open: 0 });
 });
 
 test('it keeps a write in flight on the services of its own host through a restart', async () => {
