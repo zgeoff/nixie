@@ -35,6 +35,8 @@ interface Brought {
 // Asks the bringers for their features on each call, so one that came with a commit is there for
 // the next read, and one that went is gone.
 export function createInstalledOperations(plan: InstalledOperationsPlan): InstalledOperations {
+  // Nothing may list tools, or ask for anything else here, before the kernel has opened, because the
+  // names of the kernel's own operations would then stay missing.
   let fixedToolNames: ReadonlySet<string> | null = null;
 
   const collectNow = (): Brought => {

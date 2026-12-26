@@ -62,6 +62,12 @@ export const TOOL_WORDING = {
       'reminders.set': 'For a note to {{ owner.name }} at a time, use reminders_set.',
     },
   },
+  'coding.start': {
+    alongside: {
+      'tasks.create':
+        'For a task that starts sessions itself, name the host of each repository in the places of tasks_create, such as "repository-host code.example".',
+    },
+  },
   'tasks.list': {
     alongside: {
       'time.skip':
@@ -125,6 +131,26 @@ export const TOOL_WORDING = {
   },
   'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'memory.retire': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
+  'mail.read': {
+    alongside: {
+      'web.fetch':
+        'Each link in the text shows as an ID, such as [L12 · example.org/…]. To open it, pass that ID as linkID to web_fetch.',
+    },
+  },
+
+  // The Gmail tools show only while an account may use them, and google_list_accounts always shows.
+  'mail.list': {
+    alongside: {
+      'google.list-accounts':
+        'For the mail of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
+  'mail.send': {
+    alongside: {
+      'google.list-accounts':
+        'To write from an address of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
   'moments.keep': {
     alongside: {
       'threads.read':

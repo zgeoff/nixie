@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 // the events that the rows name.
 export const CODING_MIGRATIONS: readonly Migration[] = [
   { name: 'create-coding', up: createCodingTables },
+  { name: 'create-coding-messages', up: createCodingMessages },
 ];
 
 async function createCodingTables(db: Kysely<unknown>): Promise<void> {
@@ -82,4 +83,18 @@ async function createCodingTables(db: Kysely<unknown>): Promise<void> {
     message_id TEXT,
     has_written INTEGER NOT NULL CHECK (has_written IN (0, 1)),
     PRIMARY KEY (session_id, thread_id)) STRICT`.execute(db);
+}
+
+async function createCodingMessages(db: Kysely<unknown>): Promise<void> {
+  await sql`CREATE TABLE coding_messages (
+    action_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    at_ms INTEGER NOT NULL,
+    words_event_id TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'failed', 'unsure'))) STRICT`.execute(
+    db,
+  );
+
+  await sql`CREATE INDEX coding_messages_session ON coding_messages (session_id, seq)`.execute(db);
 }

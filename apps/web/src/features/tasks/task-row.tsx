@@ -29,7 +29,7 @@ export function TaskRow(props: TaskRowProps): ReactNode {
       {task.report === null ? null : (
         <p className={about}>Last report: {formatOutsideText(task.report)}</p>
       )}
-      <TaskControls shownBy="tasks.list" task={task} />
+      <TaskControls shownBy="tasks.list" task={task} threadID={task.run?.threadID ?? null} />
     </li>
   );
 }

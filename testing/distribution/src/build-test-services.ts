@@ -74,6 +74,7 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: options.threadID },
     isRecordSearchable: true,
+    scrubText: secretsService.scrubText,
     giveFiles: filing.give,
     homeZone: options.zone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>

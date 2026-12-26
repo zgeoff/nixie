@@ -293,7 +293,10 @@ interface WorkRow {
   subject: SubjectRef; // coding's session, as a codingID
   name: string;
   how: 'started' | 'joined'; // by nixie, or by somebody else and then followed
-  state: string | null; // in words, such as 'Waiting for you'. null for a joined one
+  // let-go: nixie stopped following it, and it may still run
+  // unsure: nixie never learned whether it started
+  standing: 'open' | 'let-go' | 'ended' | 'unsure';
+  state: string | null; // in words, such as 'Waiting for you'. null for one nixie joined or let go
   waitsForYou: boolean; // these come first
   lastEventAtMs: number | null;
   href: string; // its own page
@@ -676,8 +679,8 @@ await parts.work.begin(tx.wired, threadID, {
   for "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
   events, so they change on the open page. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
-  next time, how late this start came, whom it waits for, who waits for it, which task started it,
-  and how many of its actions are open. Its buttons are there too.
+  next time unless you paused it, how late this start came, whom it waits for, who waits for it,
+  which task started it, and how many of its actions are open. Its buttons are there too.
 - **`/tasks/ended`** lists past task runs: the task, how it ended, its turns and dollars, when, and
   the time that started it. Above them are the times that came late or were skipped, for every task,
   with why.
@@ -694,13 +697,16 @@ await parts.work.begin(tx.wired, threadID, {
 - The page asks `threads.read` for you, the assistant and others, so what another task said shows as
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
-  message from nixie.
+  message from nixie. The page formats only words that the model wrote, by the same rule as
+  [the conversation](./conversation.md), so the brief and what you wrote show as they came.
 - What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
   above the message box, under "Waiting for its next start".
 - Its buttons pause, resume, interrupt and stop. After a pause, the page says "Pause requested"
   while a request to the model is out, which `readTurnState` tells it, or while an action that has
-  begun still runs. After that it says "Paused". Change opens a form for every field of
-  `tasks.change`.
+  begun still runs. After that it says "Paused". In a pause of all of nixie it says "Paused by
+  nixie", and Resume lets this task work through that pause. After a restore, no task works until
+  you resume all of nixie. Until then, the page offers Resume only on a task that you paused
+  yourself, to end that pause. Change opens a form for every field of `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
@@ -711,8 +717,8 @@ await parts.work.begin(tx.wired, threadID, {
   nixie can't read what you set, the page says that 20 holds until you set it again.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
-- A task's page draws the [working line](./activity.md) beside its spinner while the task works,
-  with `useWorkingLine(threadID)`. In an app with no working line, it draws the spinner alone.
+- A task's page says "At work…" while the task works. Once a [working line](./activity.md) comes,
+  the page draws it there instead, with `useWorkingLine(threadID)`.
 - The pages, the card and the notices show a trigger in words.
   [What the core gains](#what-the-core-gains) has the call. A trigger with no words of its own shows
   its description.

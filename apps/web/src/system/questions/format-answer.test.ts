@@ -182,7 +182,7 @@ test.each<[AnswerResult, string]>([
         },
       ],
     },
-    'Approved. nixie runs it once the pause or the limit is lifted.',
+    'Approved. nixie runs it once the hold ends.',
   ],
   [
     { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } },
@@ -257,12 +257,8 @@ test.each<[string, AnswerResult, string]>([
     },
     'Dropped. nixie will not try to send it again.',
   ],
-  [
-    'retry',
-    { kind: 'held', by: [] },
-    'nixie tries it again once the pause or the limit is lifted.',
-  ],
-  ['happened', { kind: 'held', by: [] }, 'nixie settles it once the pause or the limit is lifted.'],
+  ['retry', { kind: 'held', by: [] }, 'nixie tries it again once the hold ends.'],
+  ['happened', { kind: 'held', by: [] }, 'nixie settles it once the hold ends.'],
 ])('it never calls a %p of a send an approval: %o', (choice, answer, expected) => {
   expect(formatAnswer(answer, choice)).toBe(expected);
 });

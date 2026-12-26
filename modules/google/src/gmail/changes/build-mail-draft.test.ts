@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Buffer } from 'node:buffer';
 import { parseMail } from '@heynixie/mail-text';
 import { startGoogleHost } from '../../test-utils/start-google-host.ts';
 
@@ -56,6 +57,56 @@ test.each([
   const written = await ctx.act('google.mail-draft', { text: 'Is it free?', ...input });
 
   expect(written.kind).toBe('invalid');
+});
+
+test.each([
+  ['subject', { subject: '   ' }],
+  ['text', { text: '   ' }],
+])('it writes a draft whose %s holds only spaces', async (_name, words) => {
+  const ctx = await setupTest();
+  const written = await ctx.act('google.mail-draft', { ...ctx.mail, ...words });
+
+  expect(written.kind).toBe('done');
+  expect(ctx.readDrafts()).toHaveLength(1);
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it writes a draft in plain text alone for %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+  const written = await ctx.act('google.mail-draft', { ...ctx.mail, html });
+
+  const [draft] = ctx.mailbox.drafts.values();
+  const raw = Buffer.from(draft?.raw ?? '').toString('latin1');
+
+  expect(written.kind).toBe('done');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
+});
+
+test('it writes a line break in the subject of a draft as a space, in one header that adds nobody', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.act('google.mail-draft', {
+    ...ctx.mail,
+    subject: 'The ladder\nBcc: kim@example.org',
+  });
+
+  const [draft] = ctx.mailbox.drafts.values();
+
+  const [head = ''] = Buffer.from(draft?.raw ?? '')
+    .toString('latin1')
+    .split('\r\n\r\n');
+
+  const lines = head.split(/\r\n|\r|\n/u);
+
+  expect(written.kind).toBe('done');
+
+  expect(lines.filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line))).toStrictEqual([
+    'To: sam@example.org',
+    'Subject: The ladder Bcc: kim@example.org',
+  ]);
 });
 
 test('it says on the card of a new draft that a change of the text drops the HTML', async () => {

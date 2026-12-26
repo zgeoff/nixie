@@ -61,7 +61,7 @@ export function buildListCiting(
                 {
                   itemID: toItemID(lookup.item.item.id),
                   shortID: lookup.item.shortID,
-                  gist: cutLine(lookup.item.body.gist || lookup.item.body.text),
+                  gist: cutLine(parts.scrubText(lookup.item.body.gist || lookup.item.body.text)),
                 },
               ]
             : [],

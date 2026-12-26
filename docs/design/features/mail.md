@@ -147,10 +147,10 @@ Everything else stays as in v1. A builder could overlook these:
 
 'mail.send': {
   to: string[]; // 1 to 20
-  subject: string; // up to 998 characters
-  text: string; // up to 100,000 characters
+  subject: string; // 1 to 998 characters. Spaces alone are fine, and a line break goes out as a space
+  text: string; // 1 to 100,000 characters. Spaces alone are fine
   files?: FileID[]; // up to 10, and 25 MiB together
-  replyWake?: string; // '1m' to '3650d', or 'off'. 7 days when left out
+  replyWake?: string; // '1m' to '3650d', in minutes, hours or days, or 'off'. 7 days when left out
 } → { mailID; threadID; replyTriggerID: string | null; replyWakesUntilMs: number | null }
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send
@@ -199,7 +199,7 @@ impact: async (input, tx) => ({
   widensAccess: false,
   destinations: input.to.map((id) => ({ kind: 'address', id: id.toLowerCase() })),
   contacts: await readOrigins(tx), // the service's own, and each it reported later
-  uses: [await readMailbox(tx)], // so a disconnected mailbox holds the mail
+  uses: [await readMailboxToSendFrom(tx)], // if none is connected, the one you disconnected last, so its hold keeps the mail
   price: 0,
   effects: ['mail.send'], // for a reply too, so one rule covers both
 }),
@@ -348,6 +348,10 @@ mail that is past its 24 hours by then is dropped.
 
 Another address is a new mailbox. Connecting it releases the old one too, and each mail that the old
 one had queued is refused, because an attempt sends only from the mailbox its mail was written for.
+nixie also withdraws each card that asks for your yes to a mail from the old one, even a card that
+you approved while the old one was disconnected. Connecting the old one again brings back none of
+those mails or cards. Only a mail that was already tried once can still go from it, such as when you
+choose "Send it again".
 
 ### What is stored
 

@@ -6,7 +6,7 @@ import { startStandInGoogle } from './start-stand-in-google.ts';
 function setupTest() {
   const google = startStandInGoogle();
 
-  onTestFinished(() => google.stop());
+  onTestFinished(google.stop);
 
   const gmailURL = 'https://gmail.googleapis.com/gmail/v1/users/me/labels';
 
@@ -113,4 +113,15 @@ test('it follows no redirect', async () => {
   await expect(asked).rejects.toThrow('a redirect');
 
   expect(ctx.google.requests).toHaveLength(1);
+});
+
+test('it stops the Google stand-in when the test ends', () => {
+  const ctx = setupTest();
+  const url = ctx.google.url;
+
+  onTestFinished(async () => {
+    await expect(fetch(url)).rejects.toMatchObject({
+      code: expect.stringMatching(/^(?:ECONNREFUSED|ConnectionRefused)$/u),
+    });
+  });
 });

@@ -182,6 +182,9 @@ export interface MemoryOptions {
   readonly index?: Partial<IndexSettings>;
   readonly triggers?: Partial<TriggerSettings>;
 
+  // Takes every known secret out of a text. A read scrubs the text of an item before it shortens it.
+  readonly scrubText: (text: string) => string;
+
   // The model of a thread, which each version keeps with who wrote it.
   readonly readThreadModel: (
     wired: WiredRead,

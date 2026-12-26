@@ -22,6 +22,7 @@ import { readWork } from './read/read-work.ts';
 import { CODING_MIGRATIONS } from './schema/coding-migrations.ts';
 import { buildStart } from './start/build-start.ts';
 import { historyProjection } from './state/history-projection.ts';
+import { messagesProjection } from './state/messages-projection.ts';
 import { questionsProjection } from './state/questions-projection.ts';
 import { readService } from './state/read-service.ts';
 import { roundsProjection } from './state/rounds-projection.ts';
@@ -112,6 +113,7 @@ export function createCoding(options: CodingOptions) {
       kit.projection(serviceProjection),
       kit.projection(sessionsProjection),
       kit.projection(historyProjection),
+      kit.projection(messagesProjection),
       kit.projection(questionsProjection),
       kit.projection(roundsProjection),
     ],

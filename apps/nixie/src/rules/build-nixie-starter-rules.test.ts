@@ -190,6 +190,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     testRuling: (
       row: Pick<RulingRow, 'operation' | 'effects' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
+        readonly price?: number | null;
       },
     ) =>
       nixie.you.act('rules.test', {
@@ -206,7 +207,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
-            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
+            ...(row.price === undefined ? {} : { price: row.price }),
           },
         },
       }),
@@ -1488,6 +1489,59 @@ test.each([
   });
 
   expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test.each([
+  { title: 'at a price that nixie knows', effects: ['wallet.pay'], price: 900, kind: 'allow' },
+  {
+    title: 'with no exchange rate',
+    effects: ['wallet.pay', 'wallet.unclear-total'],
+    price: null,
+    kind: 'ask',
+  },
+  {
+    title: 'that may be the second for one purchase',
+    effects: ['wallet.pay', 'wallet.repeat-unconfirmed'],
+    price: 9,
+    kind: 'ask',
+  },
+  {
+    title: 'whose total nobody can read',
+    effects: ['wallet.pay', 'wallet.unclear-total'],
+    price: 9,
+    kind: 'ask',
+  },
+  {
+    title: 'with a locked card',
+    effects: ['wallet.pay', 'wallet.open-locked'],
+    price: 9,
+    kind: 'ask',
+  },
+])('it answers $kind to a payment $title', async (row) => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: 'wallet.pay',
+    changesData: true,
+    undoable: false,
+    effects: [...row.effects],
+    destinations: [{ kind: 'host', id: 'shop.example' }],
+    price: row.price,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: row.kind } } });
+});
+
+test('it lets the assistant mark a purchase that repeats as cancelled with no question', async () => {
+  const ctx = await setupTest();
+
+  const tested = await ctx.testRuling({
+    operation: 'wallet.cancel',
+    changesData: true,
+    undoable: false,
+  });
+
+  expect(tested).toMatchObject({ kind: 'done', value: { current: { kind: 'allow' } } });
 });
 
 test('it lets the assistant keep a copy of a page that it looks at with no question', async () => {

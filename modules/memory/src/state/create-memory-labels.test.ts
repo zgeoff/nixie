@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createMemoryLabels } from './create-memory-labels.ts';
 
 test('it goes by the first 80 characters of the text for an item with no gist, and counts an emoji as one', () => {
-  const labels = createMemoryLabels();
+  const labels = createMemoryLabels((text) => text);
 
   labels.projection.apply({
     eventID: 'event-1',

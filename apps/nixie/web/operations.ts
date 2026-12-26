@@ -706,7 +706,11 @@ declare module '@heynixie/contract' {
             | 'decision'
             | 'answered'
             | 'unanswered'
-            | 'lost';
+            | 'lost'
+            | 'message-waiting'
+            | 'message-sent'
+            | 'message-failed'
+            | 'message-unsure';
 
           // field: time
           readonly atMs: number;
@@ -6415,6 +6419,51 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Changes the model that listens to recordings, or what it costs.
+    // effects: recordings.change
+    readonly 'recordings.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly dollarsPerSecond?: number;
+        readonly dollarsPerQuestion?: number;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.
+    // effects: recordings.connect
+    readonly 'recordings.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Erases your key for Gemini. nixie then takes no more recordings.
+    // effects: recordings.disconnect
+    readonly 'recordings.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Tells whether nixie can listen to recordings, with which model, and at what price.
+    // effects: recordings.read
+    readonly 'recordings.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly listener: string;
+        readonly origin: string;
+        readonly model: string;
+        readonly dollarsPerSecond: number;
+        readonly dollarsPerQuestion: number;
+      };
+      readonly refusal: never;
+    };
+
     // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
     // effects: reminders.cancel
     readonly 'reminders.cancel': {
@@ -9398,6 +9447,7 @@ declare module '@heynixie/contract' {
             | 'ended'
             | 'skipped';
           readonly isAsking: boolean;
+          readonly isPausedByNixie: boolean;
           readonly tools: readonly string[];
           readonly startsOn: string | null;
           readonly startsWhen: string | null;
@@ -9408,6 +9458,7 @@ declare module '@heynixie/contract' {
           readonly run: {
             // field: id of tasks.run
             readonly runID: string;
+            readonly threadID: string;
 
             // field: time
             readonly openedAtMs: number;
@@ -9455,6 +9506,7 @@ declare module '@heynixie/contract' {
             };
             readonly name: string;
             readonly how: 'started' | 'joined';
+            readonly standing: 'open' | 'let-go' | 'ended' | 'unsure';
             readonly state: string | null;
             readonly waitsForYou: boolean;
             readonly lastEventAtMs: number | null;
@@ -9558,6 +9610,7 @@ declare module '@heynixie/contract' {
           | 'ended'
           | 'skipped';
         readonly isAsking: boolean;
+        readonly isPausedByNixie: boolean;
         readonly tools: readonly string[];
         readonly startsOn: string | null;
         readonly startsWhen: string | null;
@@ -9568,6 +9621,7 @@ declare module '@heynixie/contract' {
         readonly run: {
           // field: id of tasks.run
           readonly runID: string;
+          readonly threadID: string;
 
           // field: time
           readonly openedAtMs: number;
@@ -10743,6 +10797,126 @@ declare module '@heynixie/contract' {
           | 'wrong-site';
         readonly message: string;
       };
+    };
+
+    // Forgets what a purchase bought, with the page that nixie kept of it. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
+    // effects: wallet.forget
+    readonly 'wallet.forget': {
+      readonly input: {
+        // field: id of wallet.purchase
+        readonly purchaseID: string;
+      };
+      readonly output: {
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-amount'
+          | 'card-changed'
+          | 'no-card-field'
+          | 'not-repeating'
+          | 'not-unconfirmed'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'total-changed'
+          | 'total-mismatch'
+          | 'unconfirmed-repeat'
+          | 'unknown-purchase'
+          | 'which-card';
+        readonly message: string;
+      };
+    };
+
+    // Marks an unconfirmed purchase as one that the bank never charged. No total counts it any more, and an equal payment no longer asks because of it.
+    // effects: wallet.mark-not-charged
+    readonly 'wallet.mark-not-charged': {
+      readonly input: {
+        // field: id of wallet.purchase
+        readonly purchaseID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-amount'
+          | 'card-changed'
+          | 'no-card-field'
+          | 'not-repeating'
+          | 'not-unconfirmed'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'total-changed'
+          | 'total-mismatch'
+          | 'unconfirmed-repeat'
+          | 'unknown-purchase'
+          | 'which-card';
+        readonly message: string;
+      };
+    };
+
+    // Lists the payment cards in the vault with what you spent with each this month, the purchases that you made with them, and the ones that repeat and that you have not cancelled. Use it to see which card to pay with and what you bought. What a card spent is an estimate in dollars. unconfirmed means that nixie could not tell whether the money left. When next is not null, older purchases are left. To mark a repeating purchase as cancelled after you cancelled it on the shop's site, use wallet_cancel.
+    // effects: wallet.read
+    readonly 'wallet.read': {
+      readonly input: {
+        readonly limit?: number;
+
+        // field: id of wallet.purchase
+        readonly before?: string;
+        readonly month?: string;
+      };
+      readonly output: {
+        readonly month: string;
+        readonly purchases: readonly {
+          // field: id of wallet.purchase
+          readonly purchaseID: string;
+
+          // field: time
+          readonly atMs: number;
+          readonly shop: string;
+          readonly amount: string;
+          readonly charged: string | null;
+          readonly status: 'paid' | 'unconfirmed' | 'not-charged';
+          readonly item: string | null;
+          readonly allowedBy: 'approval' | 'rule';
+          readonly repeats: 'monthly' | 'yearly' | null;
+        }[];
+        readonly repeating: readonly {
+          // field: id of wallet.purchase
+          readonly purchaseID: string;
+          readonly shop: string;
+          readonly item: string | null;
+          readonly repeats: 'monthly' | 'yearly' | null;
+          readonly charged: string | null;
+        }[];
+        readonly next: string | null;
+        readonly page?: {
+          readonly shops: readonly {
+            readonly shop: string;
+            readonly spent: string;
+            readonly purchases: number;
+          }[];
+          readonly forgottenCards: string;
+          readonly unpriced: number;
+          readonly details: readonly {
+            // field: id of wallet.purchase
+            readonly purchaseID: string;
+            readonly pageTotal: string | null;
+            readonly actionID: string;
+            readonly threadID: string | null;
+          }[];
+        };
+        readonly cards: readonly {
+          readonly label: string;
+          readonly isLocked: boolean;
+          readonly spent: string;
+
+          // field: id of vault.entry
+          readonly entryID: string;
+
+          // field: id of vault.group
+          readonly groupID: string;
+        }[];
+      };
+      readonly refusal: never;
     };
 
     // Sets the key that web search uses, or replaces it.

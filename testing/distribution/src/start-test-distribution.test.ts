@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import type { PassNetwork } from '@heynixie/kernel';
 import { defineFeature } from '@heynixie/kernel';
+import { createTestPassNetwork } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
@@ -300,7 +302,10 @@ test('it holds an operation on a card, which the user answers', async () => {
     card: {
       operation: 'garden.water',
       expiresAtMs: null,
-      description: { sentence: 'Water the peas bed', fields: [] },
+      description: {
+        sentence: 'Water the peas bed',
+        fields: [{ label: 'Bed', value: 'peas', edit: { kind: 'text', path: ['bed'] } }],
+      },
     },
     watered: ['peas'],
     after: [],
@@ -358,4 +363,184 @@ test('it fails a test whose model is asked for more replies than were queued', a
   });
 
   await expect(replied).rejects.toThrow('queue one with model.reply');
+});
+
+test('it lets the user act after release and leaves the earlier card open', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  ctx.release('garden.water');
+
+  await ctx.owner.act('garden.water', { bed: 'onions' });
+
+  const cards = await ctx.readOpenCards();
+
+  expect({
+    open: cards.map((card) => card.operation),
+    watered: await ctx.owner.act('garden.watered', {}),
+  }).toStrictEqual({ open: ['garden.water'], watered: ['onions'] });
+});
+
+test('it waters the bed the user chose on the card', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'a card opened');
+
+  await ctx.answerCard(card, { choice: 'approve', edits: [{ path: ['bed'], value: 'onions' }] });
+
+  const watered = await ctx.owner.act('garden.watered', {});
+
+  expect(watered).toStrictEqual(['onions']);
+});
+
+test('it reports a refused change on an approved card without watering the bed', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'a card opened');
+
+  const answer = await ctx.answerCard(card, {
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'covered' }],
+  });
+
+  const watered = await ctx.owner.act('garden.watered', {});
+
+  expect({ answer, watered }).toStrictEqual({
+    answer: {
+      kind: 'not-run',
+      result: {
+        kind: 'refused',
+        refusal: 'covered',
+        actionID: expect.any(String),
+        sentence: 'The bed is covered.',
+      },
+    },
+    watered: [],
+  });
+});
+
+test('it keeps the supplied network and log across restart and crash', async () => {
+  const net = createTestPassNetwork();
+  const readings: string[] = [];
+  const authenticated: boolean[] = [];
+  const origin = 'https://rain.example.test';
+
+  const answerRequest: PassNetwork['fetch'] = (pass, url, init) => {
+    authenticated.push(
+      new Headers(init?.headers).has('authorization') && init?.secret === undefined,
+    );
+
+    return net.network.fetch(pass, url, init);
+  };
+
+  net.answers.set(origin, () => new Response('drizzle'));
+
+  const ctx = await startTestDistribution(
+    () => {
+      const kit = defineFeature<object>()({
+        name: 'weather',
+        subjects: {},
+        migrations: [],
+        uses: {
+          station: secrets.use({
+            type: 'station',
+            sites: {
+              origins: [origin],
+              methods: ['GET'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+            },
+          }),
+        },
+      });
+
+      const worker = kit.worker({
+        name: 'rain',
+        everyMs: 60_000,
+        reaches: () => [{ origin }],
+        work: async (context) => {
+          const station = kit.uses.station;
+
+          const saved = await context.write((tx) =>
+            station.put(tx, { label: 'Rain gauge', make: { maxLength: 24 } }),
+          );
+
+          const reply = await context.network.fetch(`${origin}/today`, {
+            signal: context.signal,
+            secret: station.seal(saved.ref),
+          });
+
+          const reading = await reply.text();
+          const socket = await context.network.connect('wss://rain.example.test/live');
+
+          socket.close();
+          context.log('weather.report', { reading }, 'info');
+        },
+      });
+
+      return { features: [kit.feature({ operations: {}, workers: [worker] })] as const };
+    },
+    {
+      network: {
+        ...net.network,
+        fetch: answerRequest,
+      },
+      log: (event, fields) => {
+        if (event === 'weather.report') {
+          readings.push(String(fields?.['reading']));
+        }
+      },
+    },
+  );
+
+  await ctx.restart();
+  await ctx.crash();
+
+  const sockets = net.sockets.map((socket) => socket.url);
+
+  expect({ requests: net.requests, readings, authenticated, sockets }).toStrictEqual({
+    sockets: Array.from({ length: 3 }, () => 'wss://rain.example.test/live'),
+    authenticated: [true, true, true],
+    requests: [`${origin}/today`, `${origin}/today`, `${origin}/today`],
+    readings: ['drizzle', 'drizzle', 'drizzle'],
+  });
+});
+
+test('it answers a worker on the default test network', async () => {
+  const readings: string[] = [];
+  const origin = 'https://rain.example.test';
+
+  await startTestDistribution(() => {
+    const kit = defineFeature<object>()({ name: 'weather', subjects: {}, migrations: [] });
+
+    const worker = kit.worker({
+      name: 'rain',
+      everyMs: 60_000,
+      reaches: () => [{ origin }],
+      work: async (context) => {
+        const reply = await context.network.fetch(origin);
+        const reading = await reply.text();
+
+        readings.push(reading);
+      },
+    });
+
+    return { features: [kit.feature({ operations: {}, workers: [worker] })] as const };
+  });
+
+  expect(readings).toStrictEqual(['fine']);
 });

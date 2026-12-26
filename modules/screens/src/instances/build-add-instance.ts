@@ -17,20 +17,24 @@ const input = z.strictObject({
   inputs: inputsField.describe('Its inputs, such as { "port": "North" }, as the manifest asks.'),
 });
 
+const outputSchema = z.object({ instanceID: field.id(INSTANCE_TYPE) });
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.missing,
+  refusals.retired,
+  refusals.notPublished,
+  refusals.nameTaken,
+  refusals.inputsDoNotFit,
+]);
+
 export function buildAddInstance(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Makes one instance of a published widget, with inputs of its own, and returns its instanceID. Use it to show the same widget for two things, such as two ports. Put it on a screen with screens_place.',
     input,
     content: ['name', 'inputs'],
-    output: z.object({ instanceID: field.id(INSTANCE_TYPE) }),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.missing,
-      refusals.retired,
-      refusals.notPublished,
-      refusals.nameTaken,
-      refusals.inputsDoNotFit,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: (given) =>
       Buffer.byteLength(JSON.stringify(given.inputs)) > WIDGET_LIMITS.inputBytes

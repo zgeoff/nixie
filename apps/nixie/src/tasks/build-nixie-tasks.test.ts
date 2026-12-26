@@ -888,6 +888,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'places_propose',
       'places_propose_contact',
       'places_remove',
+      'recordings_ask',
       'reminders_cancel',
       'reminders_edit',
       'reminders_list',

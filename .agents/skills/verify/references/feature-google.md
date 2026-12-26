@@ -17,7 +17,9 @@ account's Gmail, Calendar and Drive. `local` stands in for Google, with the inve
 - forget: "Forget" opens a question, and "Forget for good" erases the account. The page then says
   under "Forgotten accounts" whether Google ended the sign-in.
 - answer-mail: a reply to somebody the user doesn't know waits on a card with the whole mail. "Edit"
-  changes its text. An edited mail goes without its HTML.
+  changes its text. An edited mail goes without its HTML, and the card hides the line "As HTML"
+  while the text differs and after the user approves. To bring the line back, the user puts the old
+  text back or presses "Cancel edit".
 - wait-for-mail: the assistant waits for a sender, and a mail from that sender starts a turn. Other
   mail stays silent.
 - calendar: an event with a guest whom the user doesn't know waits on a card, and Google mails the

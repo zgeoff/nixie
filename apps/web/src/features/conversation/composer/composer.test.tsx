@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { MicrophoneContext } from '../../../system/microphone/microphone-context.ts';
+import { buildStubMicrophone } from '../../../system/test-utils/build-stub-microphone.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
 import type { StatefulComposerProps } from './test-utils/stateful-composer.tsx';
@@ -298,4 +300,26 @@ test('it offers no picker for a recording when nothing can listen to one', () =>
   const ctx = setupTest({ canListen: false });
 
   expect(ctx.rendered.queryByLabelText('Recording')).toBeNull();
+});
+
+test('it has the voice typing control beside the pickers, which sends no message when you press it', async () => {
+  const microphone = buildStubMicrophone({ permission: 'prompt', answer: 'allow' });
+  const onSend = mock<(message: ComposedMessage) => void>();
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <MicrophoneContext value={microphone.microphone}>
+      <StatefulComposer canListen={false} onSend={onSend} />
+    </MicrophoneContext>,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Half a thought');
+
+  const turnOn = await rendered.findByRole('button', { name: 'Turn on voice typing' });
+
+  await user.click(turnOn);
+  await rendered.findByText('Voice typing on');
+
+  expect(onSend).not.toHaveBeenCalled();
 });

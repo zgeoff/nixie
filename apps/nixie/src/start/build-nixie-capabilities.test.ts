@@ -655,6 +655,9 @@ test('it lets a task be granted its tools in the table order, the code and compu
     'vault_sign_up',
     'vault_change_password',
     'vault_add_site',
+    'wallet_pay',
+    'wallet_read',
+    'wallet_cancel',
     'execute',
     'tasks_create',
     'tasks_list',
@@ -695,6 +698,7 @@ test('it lets a task be granted its tools in the table order, the code and compu
     'drive_create',
     'drive_change',
     'drive_trash',
+    'recordings_ask',
     'calls_ring',
     'calls_list',
     'web_fetch',
@@ -897,6 +901,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'google.drive-change',
       'google.drive-trash',
       'agent.read-results',
+      'recordings.ask',
       'mcp.list-servers',
       'calls.ring',
       'calls.brief',
@@ -1047,6 +1052,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'google.drive-change',
       'google.drive-trash',
       'agent.read-results',
+      'recordings.ask',
       'calls.ring',
       'calls.list',
       'web.fetch',
@@ -1108,7 +1114,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, a question about a recording, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -1162,6 +1168,8 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'computer.hand-over',
     'computer.cancel-hand-over',
     'computer.take-back',
+    'wallet.pay',
+    'wallet.cancel',
     'scripts.run',
     'models.list-for-tasks',
     'tasks.message',
@@ -1201,6 +1209,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'google.read-status',
     'agent.read-results',
     'devices.rename',
+    'recordings.ask',
     'notifications.push',
     'calls.ring',
     'calls.brief',

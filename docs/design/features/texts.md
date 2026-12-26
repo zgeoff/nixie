@@ -161,15 +161,15 @@ texts_provider_url: https://api.twilio.com
 
 ### Operations
 
-| Operation           | Input                                                                                                              | Refused when                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `texts.send`        | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, or too long, all before a card                     |
-| `texts.list`        | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | the text that `before` names is unknown                                                  |
-| `texts.read`        | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
-| `texts.forget`      | `textID`                                                                                                           | the text is unknown or forgotten                                                         |
-| `texts.connect`     | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key |
-| `texts.disconnect`  | none                                                                                                               | no number is connected                                                                   |
-| `texts.read-number` | none                                                                                                               | never. It returns null while no number is connected                                      |
+| Operation           | Input                                                                                                              | Refused when                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `texts.send`        | `to`: one number such as `+15550100001` (`^\+[1-9]\d{6,14}$`). `body`: 1 to 640 characters as a reader counts them | no number is connected, a bad number, an empty body, or too long, all before a card. Spaces alone go to the provider |
+| `texts.list`        | `from`: a whole number or sender name, in any case. `limit`: 1 to 50 (20). `before`: the last `next`               | no number is connected, or the text that `before` names is unknown                                                   |
+| `texts.read`        | `textID`                                                                                                           | no number is connected, or the text is unknown or forgotten                                                          |
+| `texts.forget`      | `textID`                                                                                                           | no number is connected, or the text is unknown or forgotten                                                          |
+| `texts.connect`     | the number, the account's ID, and an API key's ID and secret                                                       | a malformed one, or another number is connected. The same number again takes the new key                             |
+| `texts.disconnect`  | none                                                                                                               | no number is connected                                                                                               |
+| `texts.read-number` | none                                                                                                               | never. It returns null while no number is connected                                                                  |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
   its contact. Its `uses` names the connected number, and its price is null, because nixie doesn't
@@ -181,8 +181,9 @@ texts_provider_url: https://api.twilio.com
 - **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
   and the results that opened it. The provider's ID stays, so the poll knows the text.
 - `isOffered` hides the assistant's four tools while no number is connected, also after a
-  disconnect. The texts are kept, and the tools come back with a number. The page is there for
-  whoever may use `texts.connect`.
+  disconnect. Each also refuses then, because a conversation can still call a tool that it loaded.
+  The texts are kept, and the tools come back with a number. The page is there for whoever may use
+  `texts.connect`.
 
 ### Sending once
 
