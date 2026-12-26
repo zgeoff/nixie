@@ -91,9 +91,9 @@ ID in what the model received. Then queue
 `--tool-calls '{"calls":[{"name":"wallet_cancel","input":{"purchaseID":"<purchase>"}}]}'`, and check
 `cancelled_at_ms` in `wallet_purchases`.
 
-To forget, stay on the conversation after a payment, open "wallet_pay" in its group of tools, and
-press "Forget", then "Forget for good". "Wallet" then lists the purchase as "Something you forgot",
-with its amounts.
+To forget, stay on the conversation after a payment. Open the turn's line of tools, then the tool
+that starts with "Pay 8.00 EUR". Press "Forget" below its result, then "Forget for good". "Wallet"
+then lists the purchase as "Something you forgot", with its amounts.
 
 For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
 money and asks for a card again, so the payment ends as unconfirmed. Press "Never charged" on the
