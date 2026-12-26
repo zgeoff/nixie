@@ -99,6 +99,24 @@ test.each([
   }).toStrictEqual({ says: row.says, buttons: [...row.buttons] });
 });
 
+test('it counts down the seconds to the next try of a message that nixie did not answer', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show('waiting', { failures: 1, retryAtMs: 7_208_000 });
+
+  const status = await rendered.findByRole('status');
+
+  const first = status.textContent;
+
+  act(() => {
+    ctx.timer.advance(3000);
+  });
+
+  expect([first, status.textContent]).toStrictEqual([
+    'No answer yet · next try in 8 s',
+    'No answer yet · next try in 5 s',
+  ]);
+});
+
 test('it says that nixie may have a message of another session already', async () => {
   const ctx = setupTest();
   const rendered = ctx.show('held', {}, { isFromOtherSession: true });
