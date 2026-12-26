@@ -147,6 +147,20 @@ test.each([
 test.each([
   ['an empty', ''],
   ['a null', null],
+])('it sends the text that you changed on the card of a mail with %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html });
+  await ctx.approve([{ path: ['text'], value: 'Is it free on Sunday?' }]);
+
+  expect(ctx.readSent()).toMatchObject([{ text: 'Is it free on Sunday?' }]);
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
 ])('it answers a mail in plain text alone for %s HTML', async (_name, html) => {
   const ctx = await setupTest();
   const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
