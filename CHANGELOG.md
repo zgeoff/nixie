@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.184.1](https://github.com/zgeoff/nixie/compare/v0.184.0...v0.184.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** keep the stickybeak cli release age exception ([#2747](https://github.com/zgeoff/nixie/issues/2747)) ([621487f](https://github.com/zgeoff/nixie/commit/621487f2db8a84fd6d3f8d9b24a23d3eff75f40d))
+
 ## [0.184.0](https://github.com/zgeoff/nixie/compare/v0.183.1...v0.184.0) (2026-12-25)
 
 
