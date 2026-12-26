@@ -63,7 +63,7 @@ test('it stops the model listener when the test ends', async () => {
 
   const origin = model.env['NIXIE_MODEL_BASE_URL'];
 
-  invariant(origin, 'the server started');
+  invariant(origin !== undefined && origin.length > 0, 'the server started');
 
   onTestFinished(async () => {
     await expect(fetch(origin)).rejects.toThrow();
