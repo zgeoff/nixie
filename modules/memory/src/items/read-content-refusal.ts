@@ -13,6 +13,9 @@ export interface ContentCheck {
 
   // the pinned core the text joins, or null for an item outside it
   readonly core: { readonly budgetTokens: number; readonly itemID: string | null } | null;
+
+  // whether the writer could write a note in place of a text that is too long
+  readonly pointsToNote: boolean;
 }
 
 // The first reason a version's content can't be written, in the order the model can fix them.
@@ -21,7 +24,10 @@ export async function readContentRefusal(
   items: MemoryItems,
   check: ContentCheck,
 ): Promise<MemoryRefusal | null> {
-  const contentRefusal = pickContentRefusal(check.body, tx.nowMs);
+  const contentRefusal = pickContentRefusal(check.body, {
+    nowMs: tx.nowMs,
+    pointsToNote: check.pointsToNote,
+  });
 
   if (contentRefusal !== null) {
     return contentRefusal;

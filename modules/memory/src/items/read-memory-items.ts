@@ -10,6 +10,9 @@ export interface FoundItem {
   readonly facts: FactsTable;
   readonly createdAtMs: number;
   readonly changedAtMs: number;
+
+  // When the text or the end time was last edited.
+  readonly editedAtMs: number;
 }
 
 export type ItemLookup =
@@ -47,8 +50,17 @@ function readCurrentFacts(tx: ReadTx<MemoryScope>, itemIDs: readonly string[]) {
         .onRef('memory_item_items.item_id', '=', 'memory_facts.item_id')
         .onRef('memory_item_items.version', '=', 'memory_facts.version'),
     )
+    .leftJoin('memory_item_versions', (join) =>
+      join
+        .onRef('memory_item_versions.item_id', '=', 'memory_facts.item_id')
+        .onRef('memory_item_versions.version', '=', 'memory_facts.edited_version'),
+    )
     .selectAll('memory_facts')
-    .select(['memory_item_items.created_at_ms', 'memory_item_items.changed_at_ms'])
+    .select([
+      'memory_item_items.created_at_ms',
+      'memory_item_items.changed_at_ms',
+      'memory_item_versions.at_ms',
+    ])
     .where('memory_facts.item_id', 'in', itemIDs)
     .execute();
 }
@@ -73,7 +85,10 @@ function toItemLookup(
     return { kind: 'damaged', detail: `item ${read.item.shortID} lacks its facts` };
   }
 
-  const { created_at_ms: createdAtMs, changed_at_ms: changedAtMs, ...facts } = row;
+  const { created_at_ms: createdAtMs, changed_at_ms: changedAtMs, at_ms: atMs, ...facts } = row;
 
-  return { kind: 'found', item: read.item, facts, createdAtMs, changedAtMs };
+  // An imported item may not have brought the version of its last edit.
+  const editedAtMs = atMs ?? createdAtMs;
+
+  return { kind: 'found', item: read.item, facts, createdAtMs, changedAtMs, editedAtMs };
 }

@@ -297,6 +297,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     describeRecord,
     readLinksTo: keeping.readLinksTo,
+    countLinksTo: keeping.countLinksTo,
     readMomentsOf: (wired, action, items): ReturnType<ReadMomentsOf> =>
       momentKeeping.readLinksTo(wired, action, items),
     settings: parts.memory ?? {},

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { MAX_CITED_SOURCES, MAX_MERGED_ITEMS } from '../constants.ts';
-import { contentFields, itemIDField, sourceField, versionField } from './content-fields.ts';
+import {
+  UNTIL_CONVENTIONS,
+  contentFields,
+  itemIDField,
+  sourceField,
+  versionField,
+} from './content-fields.ts';
 
 // Each field left out keeps the item's current value.
 export const editInput = z
@@ -21,7 +27,7 @@ export const editInput = z
     until: contentFields.until
       .optional()
       .describe(
-        'When the fact stops being true. After it, the item no longer comes to mind or shows in a search. Pass null when the fact no longer ends.',
+        `When the fact stops being true. After it, the item no longer comes to mind or shows in a search. Pass null when the fact no longer ends. ${UNTIL_CONVENTIONS}`,
       ),
     gist: contentFields.gist.optional(),
     topic: contentFields.topic.optional(),

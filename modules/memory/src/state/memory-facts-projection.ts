@@ -22,7 +22,7 @@ const MEMORY_ITEM_KINDS = [
 // already happened elsewhere, so it is no news and gives no notice.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 4,
+  version: 5,
   kinds: MEMORY_ITEM_KINDS,
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -76,6 +76,8 @@ async function writeVersionFacts(
       provenance: clear.provenance,
       until_ms: clear.untilMs,
       words_version: clear.wordsVersion,
+      edited_version: clear.editedVersion,
+      is_approved: clear.isApproved ? 1 : 0,
       is_by_owner: clear.writer.byOwner ? 1 : 0,
       thread_id: clear.writer.threadID,
       model: clear.writer.model,

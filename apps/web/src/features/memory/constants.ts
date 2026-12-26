@@ -13,5 +13,9 @@ export const MEMORY_READS = [
 export const MAX_MOVED = 200;
 export const MAX_FORGOTTEN = 100;
 
+// The most characters a gist and a topic take.
+export const MAX_GIST_LENGTH = 80;
+export const MAX_TOPIC_LENGTH = 40;
+
 // A list of the unused holds what did not come up in this many days.
 export const UNUSED_DAYS = 60;
