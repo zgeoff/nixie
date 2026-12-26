@@ -46,24 +46,26 @@ async function setupTest() {
 
     return {
       spending,
+      search,
+      drawing: spending.paidFor('orchard.draw'),
       orchard: kit.feature({ operations: { 'orchard.search': orchardSearch } }),
     };
   };
 
-  const current: { value: ReturnType<typeof createFeatures>['spending'] | null } = { value: null };
+  const current: { value: ReturnType<typeof createFeatures> | null } = { value: null };
 
   const ctx = await startTestDistribution(
     () => {
       const built = createFeatures();
 
-      current.value = built.spending;
+      current.value = built;
 
       return { features: [built.spending.feature, built.orchard] as const };
     },
     { startsAt: '2026-11-04T10:00:00Z' },
   );
 
-  const spending = () => {
+  const readParts = () => {
     invariant(current.value, 'spending started');
 
     return current.value;
@@ -76,20 +78,14 @@ async function setupTest() {
   return Object.assign(ctx, {
     user,
     charge: (charge: Charge) =>
-      ctx.kernel.host.writePorts((wired) =>
-        spending().paidFor('orchard.search').charge(wired, charge),
-      ),
+      ctx.kernel.host.writePorts((wired) => readParts().search.charge(wired, charge)),
     draw: (charge: Charge) =>
-      ctx.kernel.host.writePorts((wired) =>
-        spending().paidFor('orchard.draw').charge(wired, charge),
-      ),
+      ctx.kernel.host.writePorts((wired) => readParts().drawing.charge(wired, charge)),
     settle: (key: string, mayBeBilled: boolean) =>
-      ctx.kernel.host.writePorts((wired) =>
-        spending().paidFor('orchard.search').settle(wired, key, mayBeBilled),
-      ),
+      ctx.kernel.host.writePorts((wired) => readParts().search.settle(wired, key, mayBeBilled)),
     record: (end: Partial<PricedRequest>) =>
       ctx.kernel.host.writePorts((wired) =>
-        spending().recordRequest(wired, {
+        readParts().spending.recordRequest(wired, {
           feature: 'conversation',
           purpose: 'turn',
           threadID: 'thread-1',
