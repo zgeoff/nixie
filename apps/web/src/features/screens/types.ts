@@ -28,6 +28,8 @@ export type DataAnswer =
     }
   | { readonly kind: 'refused'; readonly code: string };
 
+export type ReportingPage = Pick<ScenePage, 'shownID' | 'revision'>;
+
 // The screen of this browser, over the one connection that its tab holds.
 export interface ScreenFeed {
   readonly subscribe: (onChange: () => void) => () => void;
@@ -42,7 +44,7 @@ export interface ScreenFeed {
 
   // An open page says what it listens to, and null once it is gone.
   readonly setView: (viewID: string, view: Omit<PageView, 'viewID'> | null) => void;
-  readonly reportError: (shownID: string, message: string) => void;
+  readonly reportError: (page: ReportingPage, message: string) => void;
 
   // The last reply that nixie holds for an address the page declared.
   readonly readData: (shownID: string, url: string) => Promise<DataAnswer>;

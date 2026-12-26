@@ -2,6 +2,9 @@
 export interface PageSourceTarget {
   readonly screenID: string;
   readonly shownID: string;
+
+  // the revision of the widget that declared it
+  readonly revision: number;
   readonly url: string;
 
   // null for one that is read once

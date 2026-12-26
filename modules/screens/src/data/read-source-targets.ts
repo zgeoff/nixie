@@ -26,6 +26,7 @@ export async function readSourceTargets(
         ...(revision?.body.manifest.sources ?? []).map((source) => ({
           screenID: row.screen_id,
           shownID: page.shownID,
+          revision: instance.revision,
           url: source.url,
           refreshMinutes: source.refreshMinutes ?? null,
           coveredBy: page.seq > instance.publishSeq ? page.actionID : instance.publishActionID,
