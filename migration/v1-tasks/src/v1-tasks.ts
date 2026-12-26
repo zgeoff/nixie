@@ -307,13 +307,13 @@ async function runConversion(
     const lostStory =
       story === undefined || madeID === null ? null : await writeStory(session, madeID, story);
 
-    const isHeld = task.isOff || task.lostHolds.length > 0;
+    const isHeld = task.isOff || given.lostHolds.length > 0;
     const held = isHeld ? await writeTaskHeld(session, result) : HELD;
 
     if (held.kind === 'loose') {
       refusals.push({
         code: 'task-not-paused',
-        detail: `${what} ${formatLoose(task, held.detail)}, stop v1, and import again.`,
+        detail: `${what} ${formatLoose(given.lostHolds, held.detail)}, stop v1, and import again.`,
       });
     }
 
@@ -337,6 +337,7 @@ async function runConversion(
         context: task.context,
         model: given.model,
         skills: given.skills,
+        accounts: given.accounts,
         report: task.report,
         hasOwnNotes: task.hasOwnNotes,
         wait,
@@ -346,7 +347,7 @@ async function runConversion(
     }
 
     const detail = isHeld
-      ? formatHeldDetail(outcome, task, options.readNowMs())
+      ? formatHeldDetail(outcome, { ...task, lostHolds: given.lostHolds }, options.readNowMs())
       : formatOutcomeDetail(outcome, {
           wait,
           afterMs: task.afterMs,
@@ -459,9 +460,9 @@ function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
 }
 
 // Why a task that has to arrive paused can't come over, and what to do in v1 first.
-function formatLoose(task: PlannedTask, detail: string): string {
-  return task.lostHolds.length > 0
-    ? `could do more in v2 than v1 let it, and the import couldn't pause it: ${detail}. Take ${task.lostHolds.join(' and ')} out of its definition in v1, or withdraw it`
+function formatLoose(lostHolds: readonly string[], detail: string): string {
+  return lostHolds.length > 0
+    ? `has accounts in v1 that v2 can't hold it to, and the import couldn't pause it: ${detail}. Take the accounts out of its definition in v1, or withdraw it`
     : `was turned off in v1, and the import couldn't pause it: ${detail}. Remove its definition in v1`;
 }
 

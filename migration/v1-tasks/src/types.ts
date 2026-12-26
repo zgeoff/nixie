@@ -109,7 +109,14 @@ export interface TaskStory {
   }[];
 }
 
+// An account that v1 connected to, which a definition names by its short ID.
+interface V1ConnectionRow {
+  readonly short_id: string;
+  readonly connection_id: string;
+}
+
 export interface V1TaskSource {
+  readonly connections: readonly V1ConnectionRow[];
   readonly tasks: readonly V1TaskRow[];
   readonly startedTasks: readonly V1StartedTaskRow[];
   readonly runs: readonly V1RunRow[];
@@ -143,6 +150,16 @@ export interface ToolOptions {
   // The v2 tool name of each v1 tool that v2 renamed, by its v1 name without the SDK prefix, such as
   // reminder.set to reminders_set.
   readonly toolRenames: Readonly<Record<string, string>>;
+}
+
+// The accounts that one tool of a task could use in v1.
+export interface AccountPin {
+  readonly tool: string;
+
+  // null for a tool that could use any. An accountID is null when v1 holds no such account any more.
+  readonly accounts:
+    | readonly { readonly shortID: string; readonly accountID: string | null }[]
+    | null;
 }
 
 // One armed task schedule, or one definition that is turned off or that only a message starts, as the task
@@ -185,8 +202,8 @@ export interface PlannedTask {
   // What the v1 definition set and the import leaves out, each as a phrase for the report.
   readonly dropped: readonly string[];
 
-  // What v1 held it to and v2 can't yet, each as a phrase. A task with any arrives paused.
-  readonly lostHolds: readonly string[];
+  // The accounts that v1 held its tools to, or none for a task that v1 held to none.
+  readonly accountPins: readonly AccountPin[];
 
   // null for one that only a message starts.
   readonly trigger: unknown;

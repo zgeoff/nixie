@@ -32,6 +32,10 @@ type SQLValue = string | number | null;
 // reads, then one insert per row. Each fired definition gets one schedule fire key.
 export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
   const rows: (readonly [string, readonly SQLValue[]])[] = [
+    ...data.connections.map(
+      (row) =>
+        ['connections (short_id, connection_id)', [row.short_id, row.connection_id]] as const,
+    ),
     ...data.tasks.map(
       (row) =>
         [
@@ -160,7 +164,13 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
       ? []
       : ['CREATE TABLE coding_sessions (task_id TEXT PRIMARY KEY, unbound_at INTEGER)'];
 
-  return { extraSQL: [...v1Tables, ...codingTables, ...inserts] };
+  // The Google importer reads more of this table, so a source with none of its rows leaves it out.
+  const connectionTables =
+    data.connections.length === 0
+      ? []
+      : ['CREATE TABLE connections (short_id TEXT, connection_id TEXT)'];
+
+  return { extraSQL: [...v1Tables, ...codingTables, ...connectionTables, ...inserts] };
 }
 
 function toSeedPayload(tasks: NonNullable<V1TaskSource['folderTasks']>): string {

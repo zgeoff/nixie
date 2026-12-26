@@ -5,6 +5,7 @@ test('it builds an empty source with the given tables in place', () => {
   expect(
     buildMockV1TaskSource({ waits: [{ task_id: 'task-1', wait_state: 'woken' }] }),
   ).toStrictEqual({
+    connections: [],
     tasks: [],
     startedTasks: [],
     runs: [],

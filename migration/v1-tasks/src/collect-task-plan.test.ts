@@ -108,7 +108,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         report: 'next-turn',
         hasOwnNotes: false,
         dropped: [],
-        lostHolds: [],
+        accountPins: [],
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -218,7 +218,7 @@ test('it plans a started task that you keep open as an ongoing one under its own
         context: { persona: false, memory: true },
         isOngoing: true,
         trigger: null,
-        definedBy: 'assistant',
+        definedBy: 'owner',
       }),
     ],
   });
@@ -556,7 +556,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         report: 'wake',
         hasOwnNotes: false,
         dropped: [],
-        lostHolds: [],
+        accountPins: [],
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
         definedBy: null,
@@ -685,11 +685,10 @@ test('it carries the model and the skills a v1 definition named, and no tool tha
       skills: task.skills,
       tools: task.tools,
       dropped: task.dropped,
-      lostHolds: task.lostHolds,
     })),
   }).toStrictEqual({
     refusals: [],
-    tasks: [{ model: 'heron', skills: ['knots', 'tides'], tools: [], dropped: [], lostHolds: [] }],
+    tasks: [{ model: 'heron', skills: ['knots', 'tides'], tools: [], dropped: [] }],
   });
 });
 
@@ -1081,26 +1080,46 @@ test.each([
 
 test.each([
   [
-    'connections',
-    { connections: { 'mail.send': ['k7'], 'mail.find': [] } },
-    ['the connections of each tool (mail.send: k7; mail.find: none)'],
-  ],
-  ['skills, and caps on its calls', { skills: ['tides'], maxCalls: { 'mail.send': 1 } }, []],
-  ['no hold of its own', { skills: [], connections: {} }, []],
-])('it names what v2 could not hold a task to for a definition with %s', (_case, setting, lost) => {
-  const form = JSON.stringify({ name: 'Tides', brief: 'b', ...setting });
-
-  const plan = collectTaskPlan(
-    buildMockV1TaskSource({
-      versions: [buildMockV1VersionRow({ form })],
-      triggers: [buildMockV1TaskTriggerRow()],
-    }),
+    'accounts for some tools',
     {
-      taskTools: [{ name: 'skills_read', operation: 'skills.read' }],
-      ownerZone: null,
-      toolRenames: {},
+      tools: ['gmail.read', 'mcp__nixie__drive.read', 'notes.list'],
+      connections: { 'gmail.read': ['k7', 'p9'], 'gmail.send': [] },
     },
-  );
+    [
+      {
+        tool: 'gmail.read',
+        accounts: [
+          { shortID: 'k7', accountID: 'conn-work' },
+          { shortID: 'p9', accountID: null },
+        ],
+      },
+      { tool: 'gmail.send', accounts: [] },
+      { tool: 'drive.read', accounts: null },
+    ],
+  ],
+  ['a tool that uses any account', { tools: ['gmail.read'], connections: {} }, []],
+])(
+  'it plans a task with the accounts of each tool for a definition with %s',
+  (_case, set, pins) => {
+    const form = JSON.stringify({ name: 'Tides', brief: 'b', ...set });
 
-  expect(plan.tasks.map((task) => task.lostHolds)).toStrictEqual([lost]);
-});
+    const plan = collectTaskPlan(
+      buildMockV1TaskSource({
+        connections: [{ short_id: 'k7', connection_id: 'conn-work' }],
+        versions: [buildMockV1VersionRow({ form })],
+        triggers: [buildMockV1TaskTriggerRow()],
+      }),
+      {
+        taskTools: [
+          { name: 'gmail_read', operation: 'google.gmail-read' },
+          { name: 'drive_read', operation: 'google.drive-read' },
+          { name: 'notes_list', operation: 'notes.list' },
+        ],
+        ownerZone: null,
+        toolRenames: {},
+      },
+    );
+
+    expect(plan.tasks.map((task) => task.accountPins)).toStrictEqual([pins]);
+  },
+);

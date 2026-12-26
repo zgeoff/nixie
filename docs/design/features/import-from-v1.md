@@ -185,7 +185,7 @@ doesn't know stays in the history, and the report lists it too.
 | Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
 | Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
 | Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | built                                              |
-| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built, but for the transcript                      |
+| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built                                              |
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
@@ -207,10 +207,8 @@ The gaps in the importers that exist:
 
 - The conversation importer leaves pictures and recordings in the history, where nothing shows them.
   Save each as a file, opened to the conversation, and name it on its message.
-- The tasks importer brings over no accounts. Bring Google and the other accounts over first, then
-  pass `accounts` as every account that the task's tools were held to, by its new ID.
-- The transcript of a task that you keep open starts empty. Its brief, its messages and its last
-  report stay in the history.
+- Bring Google and the other accounts over before the tasks. A task's `accounts` is every account
+  that its tools were held to.
 - v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
   names each one.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
@@ -225,10 +223,9 @@ The gaps in the importers that exist:
   in v1.
 - The report says once how many code runs from v1 have no record of what they read. When you later
   forget a file that one of them read, what it printed stays until you forget that code run too.
-- The memory importer reads the quote that an older fact was saved with, then drops it. Write it
-  with the fact, as in [memory](memory.md).
-- The notebook importer drops links to memories and moments, and refuses one that starts at an item
-  of a list.
+- The memory importer writes the quote that an older fact was saved with beside the fact, as in
+  [memory](memory.md).
+- The notebook importer drops links to moments.
 - The definitions importer writes each part of a prompt with an `instructions.edit` of its own.
 - It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. A
   task's skills come over with it, and `devices:widgets` in its list becomes `screens:widgets`,

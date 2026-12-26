@@ -7,6 +7,7 @@ import type { V1TaskSource } from './types';
 // tables the reminders importer claims.
 export function readV1TaskSource(source: V1Source): V1TaskSource {
   return {
+    connections: readConnections(source),
     tasks: source
       .all(
         `SELECT task_id, is_conversation, state, definition_id, definition_hash, created_sequence,
@@ -106,6 +107,22 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
   };
 }
 
+// A v1 from before it connected to accounts has no table of them.
+function readConnections(source: V1Source): V1TaskSource['connections'] {
+  return hasTable(source, 'connections')
+    ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
+        short_id: readText(row, 'short_id'),
+        connection_id: readText(row, 'connection_id'),
+      }))
+    : [];
+}
+
+function hasTable(source: V1Source, name: 'connections' | 'coding_sessions'): boolean {
+  const tables = source.all("SELECT name FROM sqlite_master WHERE type = 'table'");
+
+  return tables.some((row) => isRecord(row) && row['name'] === name);
+}
+
 function readText(row: unknown, column: string): string {
   const value = readValue(row, column);
 
@@ -147,16 +164,12 @@ function readOptionalInteger(row: unknown, column: string): number | null {
 
 // A v1 from before coding sessions has no table of them.
 function readCodingTasks(source: V1Source): V1TaskSource['codingTasks'] {
-  const [table] = source.all(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'coding_sessions'",
-  );
-
-  return table === undefined
-    ? []
-    : source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
+  return hasTable(source, 'coding_sessions')
+    ? source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
         task_id: readText(row, 'task_id'),
         is_open: readOptionalInteger(row, 'unbound_at') === null,
-      }));
+      }))
+    : [];
 }
 
 // What v1 recorded as it last read its definitions folder. A record from before it listed the tasks says

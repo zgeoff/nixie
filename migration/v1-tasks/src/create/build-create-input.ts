@@ -28,6 +28,7 @@ export function buildCreateInput(task: PlannedTask, facts: CreateFacts): Record<
     actions: facts.actions,
     ...(given.model === null ? {} : { model: given.model }),
     ...(given.skills.length === 0 ? {} : { skills: given.skills }),
+    ...(given.accounts === null ? {} : { accounts: given.accounts }),
     ...(facts.wait === null ? {} : { when: facts.wait }),
     report: task.report,
     ...(task.hasOwnNotes ? { ownNotes: true } : {}),

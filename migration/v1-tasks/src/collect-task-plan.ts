@@ -1,7 +1,7 @@
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { collectKeptTasks } from './collect-kept-tasks';
-import { collectLostHolds } from './definition/collect-lost-holds';
+import { collectAccountPins } from './definition/collect-account-pins';
 import { collectRestingVersions } from './definition/collect-resting-versions';
 import { collectTurnedOffVersions } from './definition/collect-turned-off-versions';
 import { parseForm } from './definition/parse-form';
@@ -378,7 +378,7 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
               `${String(unread)} ${unread === 1 ? 'message' : 'messages'} it had not read, which only imported history keeps`,
             ]),
       ],
-      lostHolds: collectLostHolds(form.stored),
+      accountPins: collectAccountPins(form, source.connections),
       trigger: found.trigger,
       afterMs: found.afterMs,
       definedBy: pickDefinedBy(change?.caller),
@@ -468,7 +468,8 @@ function pickTurnedOffTask(
   );
 }
 
-// A started task goes on as its own v1 task, with what its creation gave it.
+// A started task goes on as its own v1 task, with what its creation gave it. It comes over as yours, since
+// you kept it open, so no card stands in for it and what it heard has a task to go to.
 function pickKeptTask(
   source: V1TaskSource,
   task: V1StartedTaskRow,
@@ -500,7 +501,7 @@ function pickKeptTask(
 
   return pick.kind === 'refused'
     ? pick
-    : { kind: 'planned', task: { ...pick.task, v1TaskID: id, definedBy: 'assistant' } };
+    : { kind: 'planned', task: { ...pick.task, v1TaskID: id, definedBy: 'owner' } };
 }
 
 // A message a scheduled task never read would be lost, since v2 starts the task's inbox empty.
