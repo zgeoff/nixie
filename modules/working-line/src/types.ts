@@ -13,6 +13,10 @@ export interface WorkingLineOptions {
   // The newest calls of a thread's open turn, with known secrets already out.
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
+  // What the model may read of a call that still runs, from the tool's name and its input as JSON
+  // text, or null for its name alone. nixie knows a new secret only once the call has kept it.
+  readonly pickRunningInput: (toolName: string, input: string) => string | null;
+
   // Every card that waits for the user.
   readonly readWaitingQuestions: (
     wired: WiredRead,

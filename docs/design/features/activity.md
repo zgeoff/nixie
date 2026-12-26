@@ -57,7 +57,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
     const answered = await asks.ask({
       role: 'small',
       system: `${seen.persona}\n\n${INSTRUCTIONS}`,
-      prompt: formatCalls(seen.calls),
+      prompt: formatCalls(seen.calls, options.pickRunningInput),
       maxTokens: 256,
       signal, // ends after 10 seconds, with the turn, and when the last watcher leaves
     });
@@ -88,9 +88,9 @@ The line is off until you pick the small model on [the models page](./models.md)
   This was asked for.
 - **The working line uses the model that you pick for all small requests.** In v1 the line has a
   model of its own. In v2 every feature asks the small model through the agent.
-- **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
-  given, so it can say more about a long one. In v2 that input may hold a secret that nixie doesn't
-  know yet.
+- **The line knows only the name and the ending of a call that failed or was refused.** v1's line
+  also reads what the call was given. In v2 that input may hold a secret that nixie doesn't know
+  yet.
 - **No spending stop silences the line,** because nixie
   [stops nothing because of a price](../../decisions/0012-spending-stop.md).
 
@@ -186,8 +186,12 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
   result. Make the cut after `readToolUses` has taken out known secrets.
-- A call that still runs shows its name alone. A call that was refused or failed shows its name and
-  how it ended. Neither shows its input, which may hold a secret that nixie doesn't know yet.
+- A call that still runs shows its name and its input, without the fields that its operation marks
+  as `secret`, because nixie knows a new secret only once the call has kept it. The distribution
+  leaves those fields out, in the `pickRunningInput` that it passes in. A tool of an MCP server
+  marks no field, so each of its fields can show.
+- A call that was refused or failed shows its name and how it ended, and never its input, which may
+  hold a secret that nixie doesn't know yet.
 - The working line asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.

@@ -92,7 +92,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
     const answered = await asks.ask({
       role: 'small',
       system: `${seen.persona}\n\n${INSTRUCTIONS}`.trim(),
-      prompt: formatCalls(read.calls),
+      prompt: formatCalls(read.calls, options.pickRunningInput),
       maxTokens: 256,
       signal,
     });

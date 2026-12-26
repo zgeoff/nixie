@@ -6,6 +6,50 @@ function setupTest(options: GardenOptions = {}) {
   return startGarden(options);
 }
 
+test('it leaves queued calls out of the open turn until they start', async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'diary_write',
+        description: 'Writes in the diary.',
+        inputSchema: { type: 'object' },
+        answer: async () => {
+          entered.resolve();
+
+          await release.promise;
+
+          return { kind: 'done', text: 'Saved.', isError: false, sources: [] };
+        },
+      },
+    ],
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'diary_write', input: { text: 'Started.' } },
+        { name: 'garden_dig', input: { bed: 'north' } },
+      ],
+    },
+    { text: 'Done.' },
+  );
+
+  await ctx.say('Write then dig.');
+
+  await entered.promise;
+
+  const read = await ctx.readToolUses({ threadID: 'bed', limit: 1, turn: 'open' });
+
+  release.resolve();
+
+  await ctx.settle();
+
+  expect(read.calls.map((call) => call.input)).toStrictEqual(['{"text":"Started."}']);
+});
+
 test('it reads each call of the open turn, oldest first, with what the model read', async () => {
   const ctx = await setupTest();
 

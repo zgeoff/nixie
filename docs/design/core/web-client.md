@@ -105,8 +105,9 @@ interface WebModule<Feature extends string> {
   Notice?: ComponentType;
 
   // The notes to draw in the timeline of the thread on show, the conversation's or a task's. A module
-  // whose notes belong to one thread gives none for the others.
-  useTimelineNotes?: (threadID: string) => TimelineNotes;
+  // whose notes belong to one thread gives none for the others. sinceMs is when the oldest message
+  // shown came, or null while none shows.
+  useTimelineNotes?: (threadID: string, sinceMs: number | null) => TimelineNotes;
 
   // One line under a forget that is done, such as whether a backup still holds what you forgot.
   AfterForget?: ComponentType;

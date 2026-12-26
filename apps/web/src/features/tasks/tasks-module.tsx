@@ -14,7 +14,7 @@ import { readTasksSearch } from './read-tasks-search.ts';
 import { RestoredTasks } from './restored-tasks.tsx';
 import { TaskPage } from './task-page.tsx';
 import { TasksPage } from './tasks-page.tsx';
-import { useTaskNotices } from './use-task-notices.tsx';
+import { useTaskNotes } from './use-task-notes.tsx';
 
 // The distribution also watches each feature that a task can wait for.
 const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
@@ -79,7 +79,7 @@ export const tasksModule: WebModule<'tasks'> = {
   ruleSubject: TASK_SUBJECT_TYPE,
   forgets: (subject) => ({ operation: 'tasks.forget', input: { taskID: subject.id } }),
   describeForget: describeTaskForget,
-  useTimelineNotes: useTaskNotices,
+  useTimelineNotes: useTaskNotes,
   Notice: RestoredTasks,
 };
 

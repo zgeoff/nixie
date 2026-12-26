@@ -29,3 +29,19 @@ export type ThreadEntry = OutputOf<'threads.read'>['entries'][number];
 export type TaskTurn = OutputOf<'agent.turns'>[number];
 
 export type OfferedRules = NonNullable<OutputOf<'tasks.change'>['rules']>;
+
+// A message that the assistant sent to a task from the conversation.
+export interface SentMessage {
+  readonly actionID: string;
+
+  // when the assistant called the tool
+  readonly atMs: number;
+  readonly taskID: string;
+
+  // the task's name as the message went
+  readonly taskName: string;
+
+  readonly sentAtMs: number;
+  readonly messageID: string | null;
+  readonly threadID: string | null;
+}

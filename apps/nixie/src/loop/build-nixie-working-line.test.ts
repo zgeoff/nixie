@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
@@ -8,9 +9,11 @@ import { startAssistantTestHost } from './test-utils/start-assistant-test-host.t
 // A whole nixie with one page on the conversation, which keeps each line that nixie sends it.
 async function setupTest() {
   const lines: unknown[] = [];
+  const code = createFakeCodeRuntime(runFakeLines);
 
   const testHost = await startAssistantTestHost([], {
     isStoreInMemory: true,
+    codeRunner: { runtime: code.runtime, image: 'code-test' },
     live: {
       watchers: {
         read: (threadID) => (threadID === 'conversation' ? 1 : 0),
@@ -29,6 +32,7 @@ async function setupTest() {
 
   return {
     lines,
+    codeGate: code.gate,
     advanceClock: testHost.advanceClock,
     requests: testHost.scripted.requests,
     script: (...replies: readonly ScriptedReply[]) => {
@@ -118,6 +122,51 @@ test('it writes a line in a long turn of the conversation, in the voice of the p
     }),
     texts: ['Any pelicans?', 'No pelicans.'],
   });
+});
+
+test('it tells the small model what a tool that still runs was given', async () => {
+  const ctx = await setupTest();
+
+  ctx.codeGate.isHeld = true;
+
+  await ctx.chooseSmallModel();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'code_run', input: { language: 'bash', program: 'write plan.txt peas' } }],
+    },
+    { text: 'Planned.' },
+  );
+
+  ctx.scriptLine('Writing the plan…');
+
+  await ctx.post('Plan the peas.');
+
+  await waitFor(() => {
+    expect(ctx.codeGate.waiting).toHaveLength(1);
+  });
+
+  ctx.advanceClock(6000);
+
+  await waitFor(() => {
+    expect(ctx.lines).toHaveLength(1);
+  });
+
+  ctx.codeGate.isHeld = false;
+
+  for (const release of ctx.codeGate.waiting) {
+    release.resolve();
+  }
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
+
+    expect(texts).toContain('Planned.');
+  });
+
+  expect(ctx.listAsks()[0]?.messages).toStrictEqual([
+    { role: 'user', text: 'code_run {"language":"bash","program":"write plan.txt peas"}' },
+  ]);
 });
 
 test('it takes the line away when you forget something, and writes none until the next turn', async () => {
