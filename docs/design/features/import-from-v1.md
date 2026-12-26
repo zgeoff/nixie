@@ -205,8 +205,9 @@ doesn't know stays in the history, and the report lists it too.
 
 The gaps in the importers that exist:
 
-- The conversation importer leaves pictures and recordings in the history, where nothing shows them.
-  Save each as a file, opened to the conversation, and name it on its message.
+- The conversation importer saves each picture and recording as a file, opened to the conversation,
+  and names it on its message. An attachment that v1 recorded no known type for stays in the
+  history, and the report lists it.
 - Bring Google and the other accounts over before the tasks. In a task's `accounts`, list every
   account that its tools were held to.
 - v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
@@ -367,7 +368,6 @@ The tests of converted v1 rules go with that code. Add these:
 - `it reads an imported file from the files folder after a start`
 - `it removes the files it wrote when the import refuses`
 - `it lists each v1 rule in force and writes none`
-- `it shows a v1 picture in the message that brought it`
 - `it brings over a skill that v1 kept from the conversation, turned off, and a task that names it`
 - `it brings over a repeating reminder with a skipped next time, and it comes at the one after`
 - `it shows the quote of an older fact`

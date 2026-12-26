@@ -278,7 +278,10 @@ async function readStaged(
   for await (const envelope of readAllEvents(tx, log)) {
     try {
       if (envelope.kind === THREAD_KINDS.opened) {
-        sessionCopies = collectCopiedFrom(envelope);
+        // Each task that v1 kept open has a thread of its own beside the conversation's.
+        if (envelope.subject.id === plan.threadID) {
+          sessionCopies = collectCopiedFrom(envelope);
+        }
       } else if (envelope.kind === THREAD_KINDS.taken) {
         for (const messageID of pickTakenIDs(envelope)) {
           taken.add(messageID);
