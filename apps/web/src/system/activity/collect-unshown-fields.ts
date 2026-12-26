@@ -15,17 +15,36 @@ export function collectUnshownFields(
   fields: readonly SummaryField[],
   shown: ShownWords,
 ): readonly SummaryField[] {
-  const texts = new Set(shown.values.flatMap((value) => collectTexts(value)));
+  const texts = shown.values.flatMap((value) => collectTexts(value, null));
 
-  return fields.filter(
-    (field) => !texts.has(field.value.trim()) && !isQuoted(shown.sentence, field.value.trim()),
-  );
+  return fields.filter((field) => {
+    const value = field.value.trim();
+
+    return (
+      !texts.some(
+        (shownText) => shownText.text === value && isNamed(field.label, shownText.name),
+      ) && !isQuoted(shown.sentence, value)
+    );
+  });
 }
 
-// Each text and number inside a value. A summary writes a list as one line, so a list counts whole too.
-function collectTexts(value: unknown): readonly string[] {
-  if (typeof value === 'string' || typeof value === 'number') {
-    return [String(value).trim()];
+interface ShownText {
+  readonly text: string;
+
+  // The field that a number or a yes or no came from, as another one can be equal and mean something
+  // else. null for a text, a list or an object, which says enough by itself.
+  readonly name: string | null;
+}
+
+// Each value inside a value, in the ways that a summary writes it: a list as one line, and a list or an
+// object as JSON.
+function collectTexts(value: unknown, name: string | null): readonly ShownText[] {
+  if (typeof value === 'string') {
+    return [{ text: value.trim(), name: null }];
+  }
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return name === null ? [] : [{ text: String(value), name }];
   }
 
   if (Array.isArray(value)) {
@@ -33,14 +52,29 @@ function collectTexts(value: unknown): readonly string[] {
     const texts = items.filter((item) => typeof item === 'string');
 
     const joined =
-      texts.length === items.length
-        ? [', ', ' ', '\n'].map((separator) => texts.join(separator).trim())
-        : [];
+      texts.length === items.length ? [', ', ' ', '\n'].map((between) => texts.join(between)) : [];
 
-    return [...joined, ...items.flatMap((item) => collectTexts(item))];
+    return [
+      ...[...joined, JSON.stringify(value)].map((text) => ({ text: text.trim(), name: null })),
+      ...items.flatMap((item) => collectTexts(item, name)),
+    ];
   }
 
-  return isRecord(value) ? Object.values(value).flatMap((item) => collectTexts(item)) : [];
+  return isRecord(value)
+    ? [
+        { text: JSON.stringify(value), name: null },
+        ...Object.entries(value).flatMap(([field, item]) => collectTexts(item, field)),
+      ]
+    : [];
+}
+
+// Whether the label holds the name of the field, such as Times for times and Input dryRun for dryRun.
+function isNamed(label: string, name: string | null): boolean {
+  return name === null || toPlainName(label).includes(toPlainName(name));
+}
+
+function toPlainName(text: string): string {
+  return text.toLowerCase().replaceAll(/[\s_-]/gu, '');
 }
 
 // Whether the sentence holds the value as words of their own. An address that goes on, such as with a

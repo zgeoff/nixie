@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import type { QuestionField } from './types.ts';
 
-export interface CardFieldListProps {
-  readonly fields: readonly QuestionField[];
-  readonly renderField: (field: QuestionField) => ReactNode;
+export interface CardFieldListProps<Field extends Pick<QuestionField, 'label'>> {
+  readonly fields: readonly Field[];
+  readonly renderField: (field: Field) => ReactNode;
 }
 
 const fieldList = css({
@@ -24,7 +24,9 @@ const fieldList = css({
 });
 
 // The lines of a card, each with its label.
-export function CardFieldList(props: CardFieldListProps): ReactNode {
+export function CardFieldList<Field extends Pick<QuestionField, 'label'>>(
+  props: CardFieldListProps<Field>,
+): ReactNode {
   return props.fields.length === 0 ? null : (
     <dl className={fieldList}>
       {props.fields.map((field, index) => (

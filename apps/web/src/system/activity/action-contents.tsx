@@ -112,10 +112,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
 
   return (
     <div className={contents}>
-      <CardFieldList
-        fields={fields}
-        renderField={(field) => ('value' in field ? field.value : null)}
-      />
+      <CardFieldList fields={fields} renderField={(field) => field.value} />
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (

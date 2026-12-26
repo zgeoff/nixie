@@ -45,9 +45,24 @@ test.each([
     shown: { sentence: 'Sow a bed', values: [{ plan: { note: 'Two rows of peas\n' } }] },
   },
   {
-    name: 'a number of the input',
+    name: 'a number that the label names',
     value: '3',
-    shown: { sentence: 'Sow some rows', values: [{ rows: 3 }] },
+    shown: { sentence: 'Sow a bed', values: [{ rows: 3 }] },
+  },
+  {
+    name: 'a yes or no that the label names',
+    value: 'true',
+    shown: { sentence: 'Sow a bed', values: [{ rows: true }] },
+  },
+  {
+    name: 'an object of the input written as JSON',
+    value: '{"peas":3}',
+    shown: { sentence: 'Sow a bed', values: [{ plan: { peas: 3 } }] },
+  },
+  {
+    name: 'a list of numbers of the input written as JSON',
+    value: '[3,4]',
+    shown: { sentence: 'Sow a bed', values: [{ plan: [3, 4] }] },
   },
   {
     name: 'a list of the input written as one line',
@@ -63,7 +78,15 @@ test.each([
     shown: { sentence: 'Sow a bed', values: [{}, { bed: 'Bed 4' }] },
   },
 ])('it leaves out $name', (row) => {
-  expect(collectUnshownFields([{ label: 'Line', value: row.value }], row.shown)).toStrictEqual([]);
+  expect(collectUnshownFields([{ label: 'Rows', value: row.value }], row.shown)).toStrictEqual([]);
+});
+
+test('it keeps a number that another field of the input happens to equal', () => {
+  const field = { label: 'Links that go', value: '3' };
+
+  expect(
+    collectUnshownFields([field], { sentence: 'Forget a bed', values: [{ version: 3 }] }),
+  ).toStrictEqual([field]);
 });
 
 test('it keeps each of several lines with one label', () => {
