@@ -18,6 +18,7 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
   );
 
   const taskID = await ctx.createTask({ name: 'Compare kettles', brief: 'Compare two kettles.' });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   expect({
     brief: collectTaskInputs(ctx, 'Compare kettles'),
@@ -27,8 +28,8 @@ test('it starts a one-off now, reports to the conversation and ends', async () =
     brief: [
       expect.stringMatching(/^<owner-message [^>]*>\nCompare two kettles\.\n<\/owner-message>$/u),
     ],
-    heard: expect.stringMatching(
-      /^<system-message type="task-messages"[^>]*>\nReport from the task "Compare kettles":\n\nThe steel one is quieter\.\n/u,
+    heard: expect.stringContaining(
+      `\nReport from the task "Compare kettles" (${shortID}):\n\nThe steel one is quieter.\n`,
     ),
     task: expect.objectContaining({ state: 'done', report: 'The steel one is quieter.' }),
   });
@@ -1088,8 +1089,8 @@ test('it brings the report of a task to the task that started it, which goes on 
       tools: ['yard_plant'],
     }),
     garden: expect.objectContaining({ state: 'waiting', report: 'The garden is done.' }),
-    gardenHeard: expect.stringContaining(
-      'Report from the task "Sow", which you started:\n\nSown in two rows.',
+    gardenHeard: expect.stringMatching(
+      /Report from the task "Sow" \(tsk_\w+\), which you started:\n\nSown in two rows\./u,
     ),
     isTold: false,
   });

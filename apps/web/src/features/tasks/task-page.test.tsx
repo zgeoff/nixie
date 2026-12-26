@@ -346,6 +346,33 @@ test('it posts what you write to the task, and says when the task reads it later
   );
 });
 
+test('it names the assistant that stopped the task', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValue('kernel.actors', [
+    { id: 'assistant-1', role: 'assistant', label: 'the assistant' },
+  ]);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      {
+        ...buildMockAction({ id: 'stop-1', result: 'done', sentence: 'Stop a task' }),
+        operation: 'tasks.stop',
+        actorID: 'assistant-1',
+        reads: [{ type: 'tasks.task', id: 'task-1' }],
+      },
+    ],
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText('Stopped by the assistant')).resolves.toBeInTheDocument();
+});
+
 test('it offers only a forget of a task that ended, and says that it takes no more messages', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
 

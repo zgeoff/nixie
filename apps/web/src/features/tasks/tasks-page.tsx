@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { pickPause } from '../../system/shell/pick-pause.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LoadFailure } from './load-failure.tsx';
 import { OtherWorkSection } from './other-work-section.tsx';
@@ -43,9 +45,6 @@ export function TasksPage(props: TasksPageProps): ReactNode {
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Tasks</h1>
       <div className={pageStyles.actions}>
-        <Link className={pageStyles.link} to="/">
-          The conversation
-        </Link>
         <Link className={pageStyles.link} to="/tasks/ended">
           Past runs
         </Link>
@@ -65,6 +64,7 @@ export function TasksPage(props: TasksPageProps): ReactNode {
           </button>
         ))}
       </div>
+      <ConversationRow />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the tasks…</p> : null}
       {listed.isError ? (
         <LoadFailure
@@ -90,6 +90,37 @@ export function TasksPage(props: TasksPageProps): ReactNode {
       />
       <WakeLimitSetting />
     </main>
+  );
+}
+
+function ConversationRow(): ReactNode {
+  const nixie = useNixieClient();
+  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
+
+  // An open turn always comes back, even when the window excludes every finished turn.
+  const turns = useQuery(
+    buildOperationQuery(nixie, 'agent.turns', {
+      threadID: CONVERSATION_THREAD_ID,
+      sinceMs: Number.MAX_SAFE_INTEGER,
+    }),
+  );
+
+  const paused = pickPause(status.data?.holds ?? []);
+  const working = turns.data?.some((turn) => turn.endedAtMs === null);
+  const state = working ? 'at work' : 'waiting';
+
+  return (
+    <ul className={pageStyles.list}>
+      <li aria-label="The conversation" className={pageStyles.row}>
+        <Link className={pageStyles.link} to="/">
+          The conversation
+        </Link>
+        {paused === null && working !== undefined ? (
+          <span className={pageStyles.muted}>{state}</span>
+        ) : null}
+        {paused === null ? null : <span className={pageStyles.muted}>paused by nixie</span>}
+      </li>
+    </ul>
   );
 }
 

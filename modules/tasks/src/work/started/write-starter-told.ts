@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksClosed } from '../asks/write-asks-closed.ts';
@@ -119,7 +120,11 @@ export async function writeStarterTold(
     .with({ kind: 'report' }, (news) =>
       parts.messages.deliver(tx.wired, threadID, 'startedReport', {
         ...delivery,
-        value: { name: news.name, text: news.text },
+        value: {
+          name: news.name,
+          text: news.text,
+          taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE),
+        },
       }),
     )
     .with({ kind: 'failed' }, (news) =>

@@ -10,6 +10,31 @@ function setupTest(
   return startTaskHost(policy);
 }
 
+test('it lists the assistant stop among actions that read the task', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+
+  const about = { type: 'tasks.task', id: taskID };
+
+  const shortID = await ctx.readShortID(about);
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const activity = await ctx.act('kernel.activity', { about, newestFirst: true });
+
+  const reads = expect.arrayContaining([about]);
+
+  expect(activity).toMatchObject({
+    records: expect.arrayContaining([
+      expect.objectContaining({
+        operation: 'tasks.stop',
+        result: 'done',
+        reads,
+      }),
+    ]),
+  });
+});
+
 test('it names the thread of the task that a report in the conversation came from', async () => {
   const ctx = await setupTest();
 

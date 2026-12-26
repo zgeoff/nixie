@@ -6,6 +6,7 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
+import { buildMockTurn } from './test-utils/build-mock-turn.ts';
 import type { Task } from './types.ts';
 
 function setupTest(tasks: readonly Task[]) {
@@ -19,6 +20,28 @@ function setupTest(tasks: readonly Task[]) {
 
   return { stub, user: userEvent.setup() };
 }
+
+test.each([
+  ['at work', [buildMockTurn({ endedAtMs: null, outcome: null })]],
+  ['waiting', [buildMockTurn()]],
+] as const)('it shows the conversation %s above the tasks', async (state, turns) => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('agent.turns', turns);
+  ctx.stub.updateValue('kernel.status', { holds: [], failing: [], leftOut: [], refusedPlaces: [] });
+
+  const rendered = renderWithRouter(<TasksPage onState={() => {}} state={undefined} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(row).toHaveTextContent(state);
+  });
+
+  expect(within(row).getByRole('link')).toHaveAttribute('href', '/');
+});
 
 test('it says how a task stands, what starts it next and whom it waits for', async () => {
   const ctx = setupTest([
