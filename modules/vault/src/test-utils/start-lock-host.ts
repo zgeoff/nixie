@@ -49,6 +49,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
   // The passkeys whose record nixie can't read now, so it can't tell whether they ended.
   const unread = new Set<string>();
   const asks = new Set<string>();
+
+  // The hosts that a rule denies.
+  const deniedHosts = new Set<string>();
   const namedAs = new Map<string, string | null>();
 
   // Runs once, as the service next reads the work behind an action.
@@ -168,6 +171,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
     policy: (_wired, input) => {
       ruled.push({ operation: input.operation, effects: input.effects });
 
+      if (input.impact.destinations.some((place) => deniedHosts.has(place.id))) {
+        return Promise.resolve({ kind: 'deny', reason: { text: 'you blocked it', credits: [] } });
+      }
+
       const ruling: Ruling =
         asks.has(input.operation) && input.check.kind === 'new'
           ? { kind: 'ask', reason: { text: 'you said so', credits: [] } }
@@ -251,6 +258,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     live,
     unread,
     asks,
+    deniedHosts,
 
     // What the distribution calls a ref that a sign-in opens, or null where it names none.
     namedAs,

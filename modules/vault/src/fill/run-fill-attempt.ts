@@ -105,13 +105,14 @@ export async function runFillAttempt<View extends PageView>(
   const fields = buildFields(view, ready.controls);
 
   const landing = await readLanding(parts.browser, view, intent.purpose, context.signal);
+  const isDenied = await probeDenied(context, landing.address);
 
   return {
     kind: 'pressed',
     hasMoved: landing.hasMoved,
     hasPasswordField: landing.hasPasswordField,
-    address: landing.address,
-    text: report.page.text,
+    address: isDenied ? 'a site that a rule denies' : landing.address,
+    text: isDenied ? '' : report.page.text,
     fields,
     page: landing.hasMoved ? null : await readFailedPage(parts, view, fields, context),
   };
@@ -187,4 +188,18 @@ async function readLanding<View extends PageView>(
       { changed: 'unknown' },
     );
   }
+}
+
+// Whether a rule denies the site that the submit led to. A page of no web address is on none.
+async function probeDenied(
+  context: Pick<AttemptContext<VaultScope>, 'checkDestination'>,
+  address: string,
+): Promise<boolean> {
+  if (!/^https?:/u.test(address)) {
+    return false;
+  }
+
+  const ruling = await context.checkDestination(address);
+
+  return ruling.kind === 'deny';
 }
