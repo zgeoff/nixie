@@ -603,28 +603,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_remember",
-          "digest": "e960f639f576",
+          "digest": "9f6d2ab2375d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_edit",
-          "digest": "2ef5a68afb1b",
+          "digest": "35164b8e072c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_recall",
-          "digest": "bf578f1238d3",
+          "digest": "0a1b0ed48a9f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_retire",
-          "digest": "3114db0ee6b2",
+          "digest": "90fffdad0d48",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -652,7 +652,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool memory_list_unused",
-          "digest": "1f73b692ef77",
+          "digest": "b0bcf4d5a529",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1281,7 +1281,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "aa8ad9b2ffcf",
+          "digest": "2feb7e7f483c",
           "steps": [4]
         }
       ]
@@ -1564,28 +1564,28 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_remember",
-          "digest": "e960f639f576",
+          "digest": "9f6d2ab2375d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_edit",
-          "digest": "2ef5a68afb1b",
+          "digest": "35164b8e072c",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_recall",
-          "digest": "bf578f1238d3",
+          "digest": "0a1b0ed48a9f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_retire",
-          "digest": "3114db0ee6b2",
+          "digest": "90fffdad0d48",
           "steps": [6]
         },
         {
@@ -1697,7 +1697,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool memory_list_unused",
-          "digest": "1f73b692ef77",
+          "digest": "b0bcf4d5a529",
           "steps": [6]
         }
       ]

@@ -27,6 +27,31 @@ test('it counts the notes that link to each item, disputes and supersedes apart,
   ).toStrictEqual([{ id: letter.id, notes: 25, total: 26, disputes: 1, supersedes: 1 }]);
 });
 
+test('it shows the title of a private note to the assistant, as its notebook does, and nothing of it to you', async () => {
+  const ctx = await startNotebookTestHost();
+  const letter = await ctx.writeLetter();
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'A surprise',
+    body: 'The letter was a gift.',
+    isPrivate: true,
+  });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: note.noteID,
+    to: letter,
+    type: 'disputes',
+  });
+
+  const forAssistant = await ctx.readLinksTo('assistant', [letter.id], 'letters.letter');
+  const forYou = await ctx.readLinksTo('owner', [letter.id], 'letters.letter');
+
+  expect([forAssistant.get(letter.id)?.notes, forYou.get(letter.id)]).toStrictEqual([
+    [{ noteID: note.noteID, title: 'A surprise', item: null, type: 'disputes' }],
+    undefined,
+  ]);
+});
+
 test('it gives each note that links to an item with its title', async () => {
   const ctx = await startNotebookTestHost();
   const letter = await ctx.writeLetter();

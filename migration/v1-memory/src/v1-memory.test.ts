@@ -173,6 +173,7 @@ test('it imports an item with its short ID, versions, labels, subject, pin and t
       writtenBy: 'assistant',
       threadID: null,
       model: null,
+      isApproved: false,
       usage: 'never came up',
       text: 'Walks the dog at eight',
       gist: 'dog walks',
