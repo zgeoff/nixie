@@ -130,7 +130,7 @@ export interface ComputerOptions {
   readonly pageChecks: PageChecks;
 
   readonly wasTyped: WiredReadPort<[asked: Pick<ActionOrigin, 'cause'>, text: string], boolean>; // you typed the address
-  readonly isSiteDenied: WiredReadPort<[site: ShownSite], boolean>; // the write of a hand-back asks it
+  readonly isSiteDenied: WiredReadPort<[site: ShownSite], boolean>; // whether a rule keeps the site from the assistant
   readonly solver: ChallengeSolver | null; // null hands every challenge over to you
   readonly passwordFieldText: string; // the app's sentence for a password field. With a vault, it names vault.sign-in
   readonly locale?: string; // the language that sites see
@@ -312,7 +312,7 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
 | `browser-screenshot` | `tabID`, `control?`                                      | Saves a view. Refused while a filled card or a locked password is on the page, with that reason                                                                                                                                     |
 | `browser-scroll`     | `tabID`, `to: 'up', 'down' or a control`                 | Saves a view with its picture, and returns no words of the page                                                                                                                                                                     |
 | `browser-close`      | `tabID`                                                  |                                                                                                                                                                                                                                     |
-| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most, over an earlier download of its name. The result gives its path. A read                                                                                                     |
+| `browser-download`   | `viewID`, `control`                                      | Saves the file in the desktop's folder, 25 MiB at most, and replaces an earlier download of the same name. The result gives its path. A read                                                                                        |
 | `browser-click`      | `viewID`, `control`                                      | A plain link has a web address and no `onclick`. nixie opens the address itself, so no script of the page sees a click                                                                                                              |
 | `browser-fill`       | `viewID`, `control`, `value`, `submit?: true`            | One field, with a value of any length. An empty value clears it, and `submit` presses Enter in it. Refuses a value that holds a secret, and a control that takes a password with `password-field` and the app's `passwordFieldText` |
 
@@ -341,8 +341,8 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   of a denied frame, and the picture of the page. `leftOut` says so and names the rule, and the rest
   of the page stays readable.
 - When a page can't be opened, the refusal gives the browser's own name for the error, such as
-  `net::ERR_NAME_NOT_RESOLVED`. It gives nothing else of the browser's message, which can hold the
-  address and a login in it.
+  `net::ERR_NAME_NOT_RESOLVED`, or the time limit that passed. It leaves out the rest of the
+  browser's message, which can hold the address and a login in it.
 
 ### The screen
 
@@ -359,9 +359,9 @@ They are refused with `screen-changed` when another window or page is in front, 
 computer after the view was saved, and with `use-run` in the terminal. A click on the tabs or the
 address bar, and a key press that reaches them, such as `ctrl+l`, get `use-browser-open`, so an
 address is always judged as one. So does an act on a browser window that shows no tab, such as a
-popup. A key that the desktop doesn't know gets `unknown-keys`. nixie decides these on the saved
-view, so it refuses them before any card. The rule that a card offers for a click or typing holds
-for both on that site, so `viewID`, the point and the text have `pins: 'any'`.
+popup. A key that the desktop doesn't know gets `unknown-keys`. The saved view shows all but
+`screen-changed`, so nixie refuses the others before any card. The rule that a card offers for a
+click or typing holds for both on that site, so `viewID`, the point and the text have `pins: 'any'`.
 
 A screenshot is refused, and names the rule, when a window on the screen shows a page or a frame of
 a denied site. The guest gives no picture when it can't tell which page a browser window shows, such
@@ -479,8 +479,8 @@ const takeOver = kit.operation({
   for. A hand-back tells the sites you visited, the tabs, the window in front with up to 4,000
   characters of its text, and whether the browser restarted. A message goes to the thread that
   asked, and otherwise to the conversation. The message never holds your key presses or what is in a
-  field. It names no denied site: it says "a site that a rule denies" in its place, and leaves out
-  the words of the window in front when its page or a frame of it is denied.
+  field. It says "a site that a rule denies" in place of a denied site's name, and leaves out the
+  words of the window in front when its page or a frame in it is denied.
 - **A hand-back, an ask that lapsed, and the start or the end of a watch each start a turn,** as in
   v1. Their messages show as `computer`. Your taking over starts none. It shows as `events`, and the
   assistant reads it with its next message.
