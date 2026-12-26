@@ -1,6 +1,8 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import { sandboxes } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
+import { buildKey } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestDistribution } from './start-test-distribution.ts';
 import { buildGarden } from './test-utils/build-garden.ts';
@@ -224,6 +226,38 @@ test('it keeps a write in flight on the services of its own host through a resta
   await Promise.all([write, restarted]);
 
   expect(scrubbedBy[0]).toBe(1);
+});
+
+test('it scans what a guest sends, with the public key shapes off for a page', async () => {
+  const create = sandboxes.create;
+  const scans: Parameters<typeof create>[0]['scan'][] = [];
+
+  const spy = spyOn(sandboxes, 'create').mockImplementation((options) => {
+    scans.push(options.scan);
+
+    return create(options);
+  });
+
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+
+  await startTestDistribution(buildGarden);
+
+  const [scan] = scans;
+
+  invariant(scan, 'the sandboxes service was created');
+
+  const request = {
+    url: 'https://pages.test/',
+    headers: '',
+    body: `token=ghp_${buildKey('alphanumeric', 36)}`,
+  };
+
+  expect({
+    program: scan({ ...request, isPage: false }),
+    page: scan({ ...request, isPage: true }),
+  }).toStrictEqual({ program: { rule: expect.any(String) }, page: null });
 });
 
 test('it holds an operation on a card, which the user answers', async () => {

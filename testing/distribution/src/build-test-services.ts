@@ -14,6 +14,7 @@ import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
 import { TALK_MODEL_SUBJECT } from './build-talk-feature.ts';
 import type { createTestModel } from './create-test-model.ts';
+import { makeTestGuestScan } from './make-test-guest-scan.ts';
 
 // What outlives a host, as what is outside nixie does.
 export interface TestOutside {
@@ -97,7 +98,10 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
   const boxes = sandboxes.create({
     runtime: outside.runtime,
     guestProxies: outside.guestProxies,
-    scan: () => null,
+    scan: makeTestGuestScan(
+      secretsService.scanText,
+      secretsService.unsealing.pageChecks.findRequestRefusal,
+    ),
     onFailure: (failure) => {
       throw new Error(`a sandbox failed: ${String(failure.error)}`);
     },
