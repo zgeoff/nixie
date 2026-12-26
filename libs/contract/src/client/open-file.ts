@@ -13,6 +13,9 @@ export type OpenedFile =
 export interface OpenFileOptions {
   // A small WebP of a picture. A file that has none is missing.
   readonly size?: 'thumbnail';
+
+  // One of a feature's own downloads, by its name. The ID is then the download's, and not a file's.
+  readonly download?: string;
 }
 
 // Fetches a file's bytes from nixie's file route, which opens it as an action of yours first. Anything
@@ -27,6 +30,7 @@ export async function openFile(
 
   const request = await readFileRequest(options, {
     fileID,
+    ...(opening.download === undefined ? {} : { download: opening.download }),
     query: opening.size === undefined ? {} : { size: opening.size },
     path: ['files', 'open'],
     input: { file: fileID },

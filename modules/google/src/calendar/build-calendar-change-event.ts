@@ -1,5 +1,6 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { DescriptionField } from '@heynixie/kernel';
+import { pick, toExactOptional } from '@zgeoff/std';
 import { z } from 'zod';
 import { getSentAddress } from '../addresses/get-sent-address.ts';
 import { toReachedAddress } from '../addresses/to-reached-address.ts';
@@ -19,6 +20,7 @@ import type { EventFacts } from './event-facts.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { findTimeFault } from './find-time-fault.ts';
+import { formatCalendar } from './format-calendar.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
@@ -91,13 +93,15 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
     planSchema: changePlan,
     sentence: 'Change a calendar event',
     planChange,
-    describe: (asked, planned) => {
+    describe: (asked, planned, zone) => {
       const facts = parseEventFacts(asked.item);
+      const what = `Change "${facts.title}" on ${formatEventTime(facts.start, 'start', zone)}`;
+      const fields = listChangedFields(facts, planned.plan, asked.account.address, zone);
+      const everyone = planned.destinations.join(', ');
 
-      return {
-        sentence: `Change the event ${facts.title}`,
-        fields: listChangedFields(facts, planned.plan),
-      };
+      return everyone === ''
+        ? { sentence: what, fields, approveLabel: 'Change event' }
+        : { sentence: `${what} and email ${everyone}`, fields, approveLabel: 'Send changes' };
     },
     attempt: (plan, line): Promise<ChangedEvent> =>
       runOnLatestEvent(line, plan, async (event) => {
@@ -122,6 +126,13 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
           throw new SendRefusedError('Another account organizes the event now.', {
             changed: 'nothing',
           });
+        }
+
+        if (isAsAsked(event, plan)) {
+          throw new SendRefusedError(
+            'The event already stands as you asked, so nixie changed nothing and emailed nobody.',
+            { changed: 'nothing' },
+          );
         }
 
         const sendUpdates = checkReached(event, plan.addGuests, line);
@@ -189,25 +200,25 @@ function planChange(asked: AskedChange<ChangeInput>) {
     return fault;
   }
 
-  const known = new Set(facts.guests);
-
-  const plan: EventChangePlan = {
-    calendarID: facts.calendarID,
-    eventID: facts.eventID,
-    ...pickChanged(input, facts),
-    addGuests: added.guests.filter((address) => !known.has(address)),
-    removeGuests: removed.guests.filter((address) => known.has(address)),
-  };
-
-  const changes = [plan.title, plan.start, plan.location, plan.description];
+  const fields = pick(input, ['title', 'start', 'end', 'location', 'description']);
 
   if (
-    changes.every((change) => change === undefined) &&
-    plan.addGuests.length === 0 &&
-    plan.removeGuests.length === 0
+    Object.values(fields).every((value) => value === undefined) &&
+    added.guests.length === 0 &&
+    removed.guests.length === 0
   ) {
     return { kind: 'refused', refusal: { kind: 'nothing-to-change' } } as const;
   }
+
+  // Somebody may have changed the event since nixie last saw it. So a value that the saved copy has
+  // already stays in the plan, and the attempt compares it with Google's.
+  const plan: EventChangePlan = {
+    calendarID: facts.calendarID,
+    eventID: facts.eventID,
+    ...toExactOptional(fields),
+    addGuests: [...added.guests],
+    removeGuests: [...removed.guests],
+  };
 
   if (facts.hasUnreadGuest) {
     return { kind: 'refused', refusal: { kind: 'unwritable-guest' } } as const;
@@ -225,74 +236,45 @@ function planChange(asked: AskedChange<ChangeInput>) {
   } as const;
 }
 
-// The fields whose new value differs from what nixie last saw.
-function pickChanged(
-  input: ChangeInput,
+// The event as it is, with the old and the new value of each field that changes.
+function listChangedFields(
   facts: EventFacts,
-): Partial<Pick<EventChangePlan, 'description' | 'end' | 'location' | 'start' | 'title'>> {
-  const title = input.title;
-  const start = input.start;
-  const end = input.end;
-  const location = input.location;
-  const description = input.description;
-
-  const isMoved =
-    start !== undefined &&
-    end !== undefined &&
-    !(isSameTime(start, facts.start) && isSameTime(end, facts.end));
-
-  return {
-    ...(title === undefined || title === facts.title ? {} : { title }),
-    ...(isMoved ? { start, end } : {}),
-    ...(location === undefined || location === facts.location ? {} : { location }),
-    ...(description === undefined || description === facts.notes ? {} : { description }),
-  };
-}
-
-// The same moment on two clocks is the same time, and a whole day is never the same as a time.
-function isSameTime(left: string, right: string): boolean {
-  return left.includes('T') === right.includes('T') && Date.parse(left) === Date.parse(right);
-}
-
-function listChangedFields(facts: EventFacts, plan: EventChangePlan): DescriptionField[] {
+  plan: EventChangePlan,
+  address: string,
+  zone: string,
+): DescriptionField[] {
   const kept = collectReached(facts.guests, []).filter(
-    (address) => !plan.removeGuests.includes(address),
+    (guest) => !plan.removeGuests.includes(guest),
   );
 
+  const added = plan.addGuests.filter((guest) => !facts.guests.includes(guest));
+  const place = formatChange(facts.location, plan.location ?? facts.location);
+
   return [
-    ...(plan.title === undefined
-      ? []
-      : [{ label: 'Title', value: formatChange(facts.title, plan.title) }]),
-    ...(plan.start === undefined || plan.end === undefined
-      ? [{ label: 'Starts', value: formatEventTime(facts.start, 'start') }]
-      : [
-          {
-            label: 'Starts',
-            value: formatChange(
-              formatEventTime(facts.start, 'start'),
-              formatEventTime(plan.start, 'start'),
-            ),
-          },
-          {
-            label: 'Ends',
-            value: formatChange(
-              formatEventTime(facts.end, 'end'),
-              formatEventTime(plan.end, 'end'),
-            ),
-          },
-        ]),
-    ...(plan.location === undefined
-      ? []
-      : [{ label: 'Place', value: formatChange(facts.location, plan.location) }]),
-    ...(plan.description === undefined
+    { label: 'Title', value: formatChange(facts.title, plan.title ?? facts.title) },
+    {
+      label: 'Starts',
+      value: formatChange(
+        formatEventTime(facts.start, 'start', zone),
+        formatEventTime(plan.start ?? facts.start, 'start', zone),
+      ),
+    },
+    {
+      label: 'Ends',
+      value: formatChange(
+        formatEventTime(facts.end, 'end', zone),
+        formatEventTime(plan.end ?? facts.end, 'end', zone),
+      ),
+    },
+    { label: 'Calendar', value: formatCalendar(facts.calendarID, address) },
+    ...(place === '' ? [] : [{ label: 'Place', value: place }]),
+    ...(plan.description === undefined || plan.description === facts.notes
       ? []
       : [
           { label: 'Notes before', value: facts.notes === '' ? 'none' : facts.notes },
           { label: 'Notes after', value: plan.description === '' ? 'none' : plan.description },
         ]),
-    ...(plan.addGuests.length === 0
-      ? []
-      : [{ label: 'New guests', value: plan.addGuests.join(', ') }]),
+    ...(added.length === 0 ? [] : [{ label: 'New guests', value: added.join(', ') }]),
     ...(plan.removeGuests.length === 0
       ? []
       : [{ label: 'Guests taken off', value: plan.removeGuests.join(', ') }]),
@@ -301,7 +283,38 @@ function listChangedFields(facts: EventFacts, plan: EventChangePlan): Descriptio
 }
 
 function formatChange(before: string, after: string): string {
+  if (before === after) {
+    return after;
+  }
+
   return `${before === '' ? 'none' : before} → ${after === '' ? 'none' : after}`;
+}
+
+// Whether Google's event has every value that the plan asks for, so nobody has to hear of a change.
+function isAsAsked(event: CalendarEvent, plan: EventChangePlan): boolean {
+  const guests = new Set<string | null>(event.guests.map((guest) => guest.address));
+
+  // A guest that Google left out of the list may still be on it.
+  const isGuestUnsure = plan.removeGuests.length > 0 && event.isGuestLeftOut;
+
+  return (
+    !isGuestUnsure &&
+    (plan.title ?? event.title) === event.title &&
+    isSameTime(plan.start ?? event.start, event.start) &&
+    isSameTime(plan.end ?? event.end, event.end) &&
+    (plan.location ?? event.location) === event.location &&
+    (plan.description ?? event.description) === event.description &&
+    plan.addGuests.every((address) => guests.has(address)) &&
+    !plan.removeGuests.some((address) => guests.has(address))
+  );
+}
+
+// The same moment on two clocks is the same time, and a whole day is never the same as a time.
+function isSameTime(left: string, right: string): boolean {
+  return (
+    left === right ||
+    (left.includes('T') === right.includes('T') && Date.parse(left) === Date.parse(right))
+  );
 }
 
 // Google takes a list of guests whole, so each entry that stays goes back as it came.

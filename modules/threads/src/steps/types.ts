@@ -74,10 +74,6 @@ export interface Step<S extends Scope = AnyScope> {
   // aborts once the step returns, so a runner that kept the step hears it.
   readonly interrupted: AbortSignal;
 
-  // A pause leaves the thread to the user. The step finishes the turn that a message of theirs opened,
-  // and opens one only for another of theirs that is due.
-  readonly isForUser: boolean;
-
   // Aborts at the first forget after this place in the log, at once when one has already come. It
   // tells that something went, not what. Take the place from readLastForgetSeq, in the read that
   // gave the words.
@@ -98,7 +94,7 @@ export interface OverLimit {
 }
 
 // When a step asks to look again. isTurnOpen: the time belongs to a turn that isn't finished, such as
-// a retry. A pause under runsWhileHeld 'user' holds any other time, such as an idle wake.
+// a retry, where an idle wake has a time of its own.
 export interface StepEnd {
   readonly nextAtMs: number;
   readonly isTurnOpen?: boolean;

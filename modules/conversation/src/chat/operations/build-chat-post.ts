@@ -3,6 +3,7 @@ import { done, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { isPastedPlaced } from '../schema/is-pasted-placed.ts';
 import {
   FILES_ISSUE,
   TEXT_ISSUE,
@@ -13,6 +14,7 @@ import {
 import type { PostOutput } from '../schema/post-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
+import { writeCutIn } from './write-cut-in.ts';
 
 // Each file is checked as the message is delivered and not as a field, so a file that can't be given is
 // a refusal that names it. A message needs words or a file.
@@ -33,7 +35,7 @@ const input = postInput
 export function buildChatPost(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readDeviceName'>,
+  options: Pick<CreateConversationOptions, 'readDeviceName' | 'readToolUses'>,
 ) {
   return kit.operation({
     description: 'Posts a message in the conversation.',
@@ -58,6 +60,7 @@ export function buildChatPost(
     }),
     apply: async (tx, asked) => {
       const fileIDs = asked.files ?? [];
+      const pasted = asked.pasted ?? [];
 
       const session = await options.readDeviceName?.(tx.wired, tx.action.cause);
 
@@ -67,6 +70,7 @@ export function buildChatPost(
         key: tx.action.id,
         value: {
           text: asked.text,
+          ...(pasted.length > 0 && isPastedPlaced(asked.text, pasted) ? { pasted } : {}),
           ...(fileIDs.length === 0 ? {} : { fileIDs }),
           ...(session === undefined || session === null ? {} : { session }),
           ...(asked.zone === undefined ? {} : { zone: asked.zone }),
@@ -82,6 +86,8 @@ export function buildChatPost(
       }
 
       invariant(delivered.kind === 'accepted', 'the conversation never ends');
+
+      await writeCutIn(tx.wired, chat, options);
 
       return done<PostOutput>({ messageID: delivered.messageID });
     },

@@ -6,7 +6,6 @@ import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import { collectTextParts } from '../../words/collect-text-parts.ts';
-import { escapeLinkTags } from '../../words/escape-link-tags.ts';
 import { toShown } from '../../words/to-shown.ts';
 import { MESSAGE_SUBJECT_TYPE, MOST_FILE_BYTES } from '../constants.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
@@ -136,10 +135,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       });
 
       const content = found.content;
-
-      const parts =
-        content.kind === 'text' ? collectTextParts(escapeLinkTags(content.text), PART_BYTES) : [''];
-
+      const parts = content.kind === 'text' ? collectTextParts(content.text, PART_BYTES) : [''];
       const number = asked.input.part ?? 1;
       const text = parts[number - 1];
 

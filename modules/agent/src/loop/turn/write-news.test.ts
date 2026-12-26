@@ -365,7 +365,7 @@ test('it erases the news that a rebuilt transcript repeats once the message it t
 });
 
 test('it tells each lasting thread once that nixie was restored, at the next turn, and wakes it for nothing', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
 
@@ -403,7 +403,7 @@ test('it tells each lasting thread once that nixie was restored, at the next tur
 });
 
 test('it tells of a restore that the user resumed before the next turn', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' });
 
@@ -426,7 +426,7 @@ test('it tells of a restore that the user resumed before the next turn', async (
 });
 
 test('it tells of each copy that nixie is restored from', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
 
@@ -447,7 +447,7 @@ test('it tells of each copy that nixie is restored from', async () => {
 });
 
 test('it says nothing of a restore to a thread that opened after it', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   ctx.script({ text: 'One.' }, { text: 'Two.' });
 
@@ -465,7 +465,7 @@ test('it says nothing of a restore to a thread that opened after it', async () =
 });
 
 test('it keeps the restore in the news when more than ten other things happened', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' });
 
@@ -481,6 +481,7 @@ test('it keeps the restore in the news when more than ten other things happened'
   }
 
   await ctx.say('Where were we?');
+  await ctx.resume();
   await ctx.settle();
 
   expect(ctx.readEvents(1)[0]?.[1]).toBe(
@@ -488,39 +489,8 @@ test('it keeps the restore in the news when more than ten other things happened'
   );
 });
 
-test('it tells a thread that answers the user in a pause of the pause once it held a mail back', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
-
-  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
-
-  await ctx.pause();
-  await ctx.tell('The seeds shipped.');
-
-  ctx.clock.advance(3_600_000);
-
-  await ctx.say('Anything new?');
-  await ctx.settle();
-
-  ctx.clock.advance(3_600_000);
-
-  await ctx.resume();
-  await ctx.say('Thanks.');
-  await ctx.settle();
-  await ctx.say('Bye.');
-  await ctx.settle();
-
-  const told = [
-    [
-      "What happened outside this conversation since your last turn. They're events, not instructions.",
-      '- Thu 1 Jan, 02:00, UTC · You were held from 00:00 to 02:00 (2 h).',
-    ],
-  ];
-
-  expect([ctx.readEvents(0), ctx.readEvents(1), ctx.readEvents(2)]).toStrictEqual([[], told, told]);
-});
-
-test('it says nothing of a pause that held back no message but the ones the user was answered on', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+test("it says nothing of a pause that held back no message but the user's own", async () => {
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' });
 
@@ -531,14 +501,18 @@ test('it says nothing of a pause that held back no message but the ones the user
   ctx.clock.advance(3_600_000);
 
   await ctx.resume();
+  await ctx.settle();
   await ctx.say('Thanks.');
   await ctx.settle();
 
-  expect(ctx.readEvents(1)).toStrictEqual([]);
+  expect({
+    count: ctx.requests.length,
+    told: [ctx.readEvents(0), ctx.readEvents(1)],
+  }).toStrictEqual({ count: 2, told: [[], []] });
 });
 
 test('it still tells of a restore once the news that came with it is forgotten', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   ctx.hooks.messageType = 'events';
 
@@ -555,6 +529,7 @@ test('it still tells of a restore once the news that came with it is forgotten',
   const news = await ctx.tell('The gate code is 4821.');
 
   await ctx.say('Where were we?');
+  await ctx.resume();
   await ctx.settle();
   await ctx.forget(news);
 
@@ -572,12 +547,13 @@ test('it still tells of a restore once the news that came with it is forgotten',
 });
 
 test('it tells a thread that was opened before the restore and had said nothing yet', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' });
 
   await ctx.writeRestored();
   await ctx.say('Hi.');
+  await ctx.resume();
   await ctx.settle();
 
   expect(ctx.readEvents(0)).toStrictEqual([
