@@ -13,6 +13,175 @@ function setupTest() {
   };
 }
 
+test.each([
+  {
+    name: 'London skips an hour',
+    schedule: {
+      repeat: { frequency: 'daily', at: ['02:00', '01:30', '01:15'] },
+      zone: 'Europe/London',
+    },
+    after: '2026-03-28T00:00:00Z',
+    expected: [
+      ['2026-03-28T01:15:00.000Z', 'bell|2026-03-28T01:15'],
+      ['2026-03-28T01:30:00.000Z', 'bell|2026-03-28T01:30'],
+      ['2026-03-28T02:00:00.000Z', 'bell|2026-03-28T02:00'],
+      ['2026-03-29T01:00:00.000Z', 'bell|2026-03-29T01:15'],
+    ],
+  },
+  {
+    name: 'London repeats an hour',
+    schedule: { repeat: { frequency: 'daily', at: ['01:30'] }, zone: 'Europe/London' },
+    after: '2026-10-24T00:00:00Z',
+    expected: [
+      ['2026-10-24T00:30:00.000Z', 'bell|2026-10-24T01:30'],
+      ['2026-10-25T00:30:00.000Z', 'bell|2026-10-25T01:30'],
+      ['2026-10-26T01:30:00.000Z', 'bell|2026-10-26T01:30'],
+      ['2026-10-27T01:30:00.000Z', 'bell|2026-10-27T01:30'],
+    ],
+  },
+  {
+    name: 'Lord Howe skips half an hour',
+    schedule: { repeat: { frequency: 'daily', at: ['02:15'] }, zone: 'Australia/Lord_Howe' },
+    after: '2026-10-02T00:00:00Z',
+    expected: [
+      ['2026-10-02T15:45:00.000Z', 'bell|2026-10-03T02:15'],
+      ['2026-10-03T15:30:00.000Z', 'bell|2026-10-04T02:15'],
+      ['2026-10-04T15:15:00.000Z', 'bell|2026-10-05T02:15'],
+      ['2026-10-05T15:15:00.000Z', 'bell|2026-10-06T02:15'],
+    ],
+  },
+  {
+    name: 'Lord Howe repeats half an hour',
+    schedule: { repeat: { frequency: 'daily', at: ['01:45'] }, zone: 'Australia/Lord_Howe' },
+    after: '2026-04-03T00:00:00Z',
+    expected: [
+      ['2026-04-03T14:45:00.000Z', 'bell|2026-04-04T01:45'],
+      ['2026-04-04T14:45:00.000Z', 'bell|2026-04-05T01:45'],
+      ['2026-04-05T15:15:00.000Z', 'bell|2026-04-06T01:45'],
+      ['2026-04-06T15:15:00.000Z', 'bell|2026-04-07T01:45'],
+    ],
+  },
+  {
+    name: 'Apia skips a day',
+    schedule: { repeat: { frequency: 'daily', at: ['00:00', '09:00'] }, zone: 'Pacific/Apia' },
+    after: '2011-12-29T00:00:00Z',
+    expected: [
+      ['2011-12-29T10:00:00.000Z', 'bell|2011-12-29T00:00'],
+      ['2011-12-29T19:00:00.000Z', 'bell|2011-12-29T09:00'],
+      ['2011-12-30T10:00:00.000Z', 'bell|2011-12-30T00:00'],
+      ['2011-12-30T19:00:00.000Z', 'bell|2011-12-31T09:00'],
+    ],
+  },
+  {
+    name: 'minutes cross a gap',
+    schedule: { repeat: { frequency: 'minutely', interval: 30 }, zone: 'Europe/London' },
+    after: '2026-03-29T00:00:00Z',
+    expected: [
+      ['2026-03-29T00:30:00.000Z', 'bell|2026-03-29T00:30:00.000Z'],
+      ['2026-03-29T01:00:00.000Z', 'bell|2026-03-29T01:00:00.000Z'],
+      ['2026-03-29T01:30:00.000Z', 'bell|2026-03-29T01:30:00.000Z'],
+      ['2026-03-29T02:00:00.000Z', 'bell|2026-03-29T02:00:00.000Z'],
+    ],
+  },
+  {
+    name: 'hours cross a fold',
+    schedule: { repeat: { frequency: 'hourly' }, zone: 'Europe/London' },
+    after: '2026-10-25T00:00:00Z',
+    expected: [
+      ['2026-10-25T01:00:00.000Z', 'bell|2026-10-25T01:00:00.000Z'],
+      ['2026-10-25T02:00:00.000Z', 'bell|2026-10-25T02:00:00.000Z'],
+      ['2026-10-25T03:00:00.000Z', 'bell|2026-10-25T03:00:00.000Z'],
+      ['2026-10-25T04:00:00.000Z', 'bell|2026-10-25T04:00:00.000Z'],
+    ],
+  },
+  {
+    name: 'weekly times outside hours',
+    schedule: {
+      repeat: {
+        frequency: 'weekly',
+        at: ['20:00', '11:00', '09:00'],
+        starts: '2026-04-01',
+        byDay: ['thu', 'mon'],
+      },
+      zone: 'UTC',
+      hours: { from: '10:00', until: '18:00' },
+    },
+    after: '2026-03-01T00:00:00Z',
+    expected: [
+      ['2026-04-02T11:00:00.000Z', 'bell|2026-04-02T11:00'],
+      ['2026-04-06T11:00:00.000Z', 'bell|2026-04-06T11:00'],
+      ['2026-04-09T11:00:00.000Z', 'bell|2026-04-09T11:00'],
+      ['2026-04-13T11:00:00.000Z', 'bell|2026-04-13T11:00'],
+    ],
+  },
+  {
+    name: 'second Tuesday',
+    schedule: {
+      repeat: { frequency: 'monthly', byDay: [{ day: 'tue', nth: 2 }], starts: '2025-01-01' },
+      zone: 'UTC',
+    },
+    after: '2026-03-01T00:00:00Z',
+    expected: [
+      ['2026-03-10T00:00:00.000Z', 'bell|2026-03-10T00:00'],
+      ['2026-04-14T00:00:00.000Z', 'bell|2026-04-14T00:00'],
+      ['2026-05-12T00:00:00.000Z', 'bell|2026-05-12T00:00'],
+      ['2026-06-09T00:00:00.000Z', 'bell|2026-06-09T00:00'],
+    ],
+  },
+  {
+    name: 'months with a 31st',
+    schedule: { repeat: { frequency: 'monthly', byMonthDay: [31] }, zone: 'UTC' },
+    after: '2026-03-01T00:00:00Z',
+    expected: [
+      ['2026-03-31T00:00:00.000Z', 'bell|2026-03-31T00:00'],
+      ['2026-05-31T00:00:00.000Z', 'bell|2026-05-31T00:00'],
+      ['2026-07-31T00:00:00.000Z', 'bell|2026-07-31T00:00'],
+      ['2026-08-31T00:00:00.000Z', 'bell|2026-08-31T00:00'],
+    ],
+  },
+  {
+    name: 'last day',
+    schedule: { repeat: { frequency: 'monthly', byMonthDay: [-1] }, zone: 'UTC' },
+    after: '2026-01-01T00:00:00Z',
+    expected: [
+      ['2026-01-31T00:00:00.000Z', 'bell|2026-01-31T00:00'],
+      ['2026-02-28T00:00:00.000Z', 'bell|2026-02-28T00:00'],
+      ['2026-03-31T00:00:00.000Z', 'bell|2026-03-31T00:00'],
+      ['2026-04-30T00:00:00.000Z', 'bell|2026-04-30T00:00'],
+    ],
+  },
+  {
+    name: 'leap years',
+    schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [29] }, zone: 'UTC' },
+    after: '2026-01-01T00:00:00Z',
+    expected: [
+      ['2028-02-29T00:00:00.000Z', 'bell|2028-02-29T00:00'],
+      ['2032-02-29T00:00:00.000Z', 'bell|2032-02-29T00:00'],
+      ['2036-02-29T00:00:00.000Z', 'bell|2036-02-29T00:00'],
+      ['2040-02-29T00:00:00.000Z', 'bell|2040-02-29T00:00'],
+    ],
+  },
+  {
+    name: 'no matching date',
+    schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30] }, zone: 'UTC' },
+    after: '2026-01-01T00:00:00Z',
+    expected: [],
+  },
+])('it keeps the instant and slot when $name', (row) => {
+  const fires = collectNextFires('bell', buildTiming({ schedule: row.schedule }), {
+    afterMs: Date.parse(row.after),
+    zone: row.schedule.zone,
+    count: 4,
+  });
+
+  const slots: readonly (readonly string[])[] = fires.map((fire) => [
+    new Date(fire.scheduledFor).toISOString(),
+    fire.dedupeKey,
+  ]);
+
+  expect(slots).toStrictEqual(row.expected);
+});
+
 test('it fires hourly only from 09:00 to 17:00 on weekdays, across a night and a weekend', () => {
   const ctx = setupTest();
 
