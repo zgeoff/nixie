@@ -179,9 +179,19 @@ export const guestReply = z.discriminatedUnion('kind', [
     isAtEnd: z.boolean().nullable(),
     front,
   }),
-  z.strictObject({ kind: z.literal('picture'), picture, front }),
+  z.strictObject({
+    kind: z.literal('picture'),
+    picture,
+    front,
+
+    // The origin of the page and of every frame that it held meanwhile, each once.
+    shown: names,
+  }),
   z.strictObject({
     kind: z.literal('downloaded'),
+
+    // the origin that the file came from in the end, or the text `null` for one that a page made
+    from: z.string(),
 
     // under the desktop's folder
     path: z.string(),
@@ -197,7 +207,8 @@ export const guestReply = z.discriminatedUnion('kind', [
     picture: picture.nullable(),
     front,
 
-    // The origin of every page and frame that a browser window showed meanwhile, each once.
+    // The origin of every page and frame that a browser window showed meanwhile, and of each tab
+    // behind, whose title shows. Each once.
     shown: names,
   }),
   z.strictObject({
@@ -236,6 +247,9 @@ export const guestReply = z.discriminatedUnion('kind', [
 
     // from the first key typed
     hasFilled: z.boolean(),
+
+    // The words of the page after, when it is still on the site that was filled, without those of a
+    // frame of another site.
     text: z.string().nullable(),
   }),
   z.strictObject({

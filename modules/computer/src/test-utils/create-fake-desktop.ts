@@ -318,12 +318,14 @@ export async function createFakeDesktop(
         kind: 'picture',
         picture: { base64, width: 100, height: 20 },
         front: buildFront(tab),
+        shown: [new URL(tab.address).origin, ...page.frames],
       };
     }
 
     if (ask.kind === 'download') {
       return {
         kind: 'downloaded',
+        from: new URL(control.address ?? tab.address).origin,
         path: 'downloads/tides.csv',
         bytes: 12,
         page: buildPage(tab, true),

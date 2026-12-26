@@ -15,7 +15,7 @@ import { systemClock } from '@zgeoff/std';
 import type { ShellAsk } from './make-shell-answerer.ts';
 import { makeShellAnswerer } from './make-shell-answerer.ts';
 
-async function setupTest() {
+async function setupTest(around: readonly string[] = []) {
   const made = await mkdtemp(join(tmpdir(), 'shell-files-'));
   const base = await realpath(made);
 
@@ -34,7 +34,7 @@ async function setupTest() {
       wrap: (argv) => {
         wrapped.push([...argv]);
 
-        return [...argv];
+        return [...around, ...argv];
       },
     },
     bridge: { script: 'bridge.js', socketPath: 'proxy.sock' },
@@ -144,6 +144,41 @@ test('it replaces an earlier download of the same name', async () => {
     names: ['list.txt'],
     text: 'second',
   });
+});
+
+test('it keeps the earlier download when the next one of its name is cut off', async () => {
+  // the shell stops a write past 1 KiB
+  const ctx = await setupTest(['sh', '-c', 'ulimit -f 2; exec "$@"', 'sh']);
+
+  await ctx.writeDownload('list.txt', Buffer.from('the first list'));
+
+  const written = await ctx.writeDownload('list.txt', Buffer.from('second'.repeat(1000)));
+  const names = await readdir(join(ctx.root, 'downloads'));
+  const text = await readFile(join(ctx.root, 'downloads/list.txt'), 'utf8');
+
+  expect({ written, names, text }).toStrictEqual({
+    written: { kind: 'failed', reason: 'failed' },
+    names: ['list.txt'],
+    text: 'the first list',
+  });
+});
+
+test('it removes a download that nixie does not keep, and no other file', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeDownload('list.txt', Buffer.from('coral'));
+
+  await writeFile(join(ctx.root, 'notes.txt'), 'held');
+
+  const replies = [
+    await ctx.answer({ kind: 'discard-download', path: 'downloads/list.txt' }),
+    await ctx.answer({ kind: 'discard-download', path: 'notes.txt' }),
+  ];
+
+  const names = await readdir(ctx.root, { recursive: true });
+
+  expect(replies).toMatchObject([{ kind: 'done' }, { kind: 'stopped', reason: 'outside' }]);
+  expect(names).toIncludeSameMembers(['downloads', 'notes.txt']);
 });
 
 test('it puts a download in the place of a link, and leaves the file that the link names', async () => {

@@ -1,13 +1,15 @@
 import type { GuestAsk, GuestPage, GuestReply } from '@heynixie/computer-wire';
 import type { Files } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
+import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { solveChallenge } from '../challenge/solve-challenge.ts';
 import type { ChallengeSolver } from '../challenge/types.ts';
 import type { Desktop } from '../session/open-desktop.ts';
 import type { ComputerScope } from '../types.ts';
-import { judgePage } from './judge-page.ts';
+import { findSiteHost } from './find-site-host.ts';
+import { describeLeftOut, judgePage, readDenied } from './judge-page.ts';
 import { stagePage, stagePicture } from './stage-page.ts';
 import type { OpenedBy, PageRead } from './types.ts';
 
@@ -49,6 +51,12 @@ export async function runPageAsk(
 
   const reply = await guest.ask(request.ask, { signal: context.signal });
 
+  const denied = reply.kind === 'downloaded' ? await discardDenied(context, guest, reply) : null;
+
+  if (denied !== null) {
+    return denied;
+  }
+
   if (reply.kind === 'page' || reply.kind === 'downloaded') {
     const read = await finishPage(plan, context, { ...request, reply, opened });
 
@@ -63,6 +71,33 @@ export async function runPageAsk(
   }
 
   return toActRefused(reply);
+}
+
+// Removes a download that came from a denied site, or gives null for one that stays.
+async function discardDenied(
+  context: AttemptContext<ComputerScope>,
+  guest: Desktop['guest'],
+  reply: Extract<GuestReply, { kind: 'downloaded' }>,
+): Promise<ActRefused | null> {
+  const reason = await readDenied(context, reply.from);
+
+  if (reason === null) {
+    return null;
+  }
+
+  const discarded = await guest.ask(
+    { kind: 'discard-download', path: reply.path },
+    { signal: context.signal },
+  );
+
+  if (discarded.kind !== 'done') {
+    throw new Error(`the desktop answered discard-download with ${discarded.kind}`);
+  }
+
+  return buildRefused(
+    'site-denied',
+    `The file came from a site that a rule denies, so it was not kept: ${reason}`,
+  );
 }
 
 type PageReply = Extract<GuestReply, { kind: 'downloaded' | 'page' }>;
@@ -80,7 +115,10 @@ async function finishPage(
   const guest = request.desktop.guest;
   const reply = request.reply;
 
-  const judged = await judgePage(context, guest, reply.page);
+  const judged = await judgePage(context, guest, {
+    page: reply.page,
+    mayHaveActed: request.ask.kind !== 'read',
+  });
 
   if (judged.kind === 'refused') {
     await closeOpened(context, request, reply.page);
@@ -96,7 +134,10 @@ async function finishPage(
   });
 
   // The page that follows a solved challenge may be on another site.
-  const next = solved.page === judged.page ? judged : await judgePage(context, guest, solved.page);
+  const next =
+    solved.page === judged.page
+      ? judged
+      : await judgePage(context, guest, { page: solved.page, mayHaveActed: true });
 
   if (next.kind === 'refused') {
     await closeOpened(context, request, solved.page);
@@ -139,9 +180,32 @@ async function withControlPicture(
     pictured.front.tab === read.staged.page.tab &&
     pictured.front.page === read.staged.page.page;
 
-  const shown = isSamePage
-    ? await stagePicture(plan.files, context, pictured.picture.base64)
-    : null;
+  if (!isSamePage) {
+    return read;
+  }
+
+  // a frame that lay over the control may have gone since
+  const host = findSiteHost(read.staged.page.address);
+
+  const gone = pictured.shown.filter(
+    (origin) => !read.staged.page.frames.includes(origin) && findSiteHost(origin) !== host,
+  );
+
+  for (const origin of gone) {
+    const reason = await readDenied(context, origin);
+
+    if (reason !== null) {
+      const files = { ...read.staged.files, picture: null };
+
+      return {
+        ...read,
+        staged: { ...read.staged, files },
+        leftOut: describeLeftOut([reason]),
+      };
+    }
+  }
+
+  const shown = await stagePicture(plan.files, context, pictured.picture.base64);
 
   return shown === null ? read : { ...read, shown };
 }

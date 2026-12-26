@@ -65,6 +65,109 @@ test.each([
   },
 );
 
+test('it gives no picture of a control that a frame of a denied site lay over', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set('https://shore.example/', { controls: [buildControl()] });
+
+  await ctx.assistant.act('computer.browser-open', { url: 'https://shore.example/' });
+
+  const [picture, front] = [
+    { base64: '', width: 100, height: 20 },
+    { kind: 'browser', tab: 't1', page: 1, address: 'https://shore.example/', title: 'A page' },
+  ] as const;
+
+  ctx.desktop.reply = (ask) =>
+    ask.kind === 'picture-control'
+      ? {
+          kind: 'picture',
+          picture,
+          front,
+          shown: ['https://shore.example', 'https://reef.example'],
+        }
+      : null;
+
+  const shot = await ctx.assistant.act('computer.browser-screenshot', {
+    tabID: 't1',
+    control: 'E1',
+  });
+
+  invariant(shot.kind === 'done', 'the page is read');
+
+  expect(shot.value).toMatchObject({ leftOut: expect.stringContaining('you blocked reef') });
+  expect(shot.value).not.toHaveProperty('picture');
+});
+
+test('it refuses a blank page that a denied site wrote', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set('https://tide.example/', { text: 'high at six' });
+
+  await ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  const shown = ctx.desktop.readPage('t1');
+
+  ctx.desktop.reply = (ask) =>
+    ask.kind === 'read'
+      ? {
+          kind: 'page',
+          page: { ...shown, address: 'about:blank', frames: ['https://reef.example'] },
+          isAtEnd: null,
+          front: { kind: 'terminal' },
+        }
+      : null;
+
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+
+  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
+});
+
+test('it keeps no download that came from a denied site', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set('https://shore.example/', { controls: [buildControl()] });
+
+  const opened = await ctx.assistant.act('computer.browser-open', {
+    url: 'https://shore.example/',
+  });
+
+  invariant(opened.kind === 'done', 'the page opens');
+
+  // the site sends the browser on to another one for the file
+  const shown = ctx.desktop.readPage('t1');
+
+  ctx.desktop.reply = (ask) =>
+    ask.kind === 'download'
+      ? {
+          kind: 'downloaded',
+          from: 'https://reef.example',
+          path: 'downloads/tides.csv',
+          bytes: 12,
+          page: shown,
+          front: { kind: 'terminal' },
+        }
+      : null;
+
+  const saved = await ctx.assistant.act('computer.browser-download', {
+    viewID: opened.value.viewID,
+    control: 'E1',
+  });
+
+  expect(saved).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'site-denied',
+      message:
+        'The file came from a site that a rule denies, so it was not kept: you blocked reef.example',
+    },
+  });
+
+  expect(ctx.desktop.asked.at(-1)).toStrictEqual({
+    kind: 'discard-download',
+    path: 'downloads/tides.csv',
+  });
+});
+
 test('it leaves nothing out of a page whose frames no rule denies', async () => {
   const ctx = await setupTest();
 

@@ -19,17 +19,24 @@ export interface JudgedPage {
 // a page that shows a new site each time it is read is given up on
 const READ_LIMIT = 4;
 
+export interface FirstRead {
+  readonly page: GuestPage;
+
+  // Whether the ask that gave the page can have changed something.
+  readonly mayHaveActed: boolean;
+}
+
 // The page without what a rule denies. A page of a denied site is refused whole. One that shows a
 // denied site in a frame is read again without that frame, and has no picture.
 export async function judgePage(
   context: AttemptContext<ComputerScope>,
   guest: Pick<GuestConnection, 'ask'>,
-  first: GuestPage,
+  first: FirstRead,
 ): Promise<ActRefused | JudgedPage> {
   const reasons = new Map<string, string | null>();
   const withheld = new Map<string, string>();
 
-  let page = first;
+  let page = first.page;
 
   for (let read = 0; read < READ_LIMIT; read += 1) {
     const reason = await readDenied(context, page.address);
@@ -40,12 +47,18 @@ export async function judgePage(
 
     const found = await readDeniedFrames(context, page, reasons);
 
+    // A page of no web address, such as a blank one, has its own site among the frames.
+    if (findSiteHost(page.address) === null && found.size > 0) {
+      return toSiteDenied([...found.values()][0] ?? '');
+    }
+
     const next = [...found].filter(([origin]) => !withheld.has(origin));
 
     if (next.length === 0) {
       const frames = page.frames.filter((origin) => !withheld.has(origin));
+      const leftOut = withheld.size === 0 ? null : describeLeftOut([...withheld.values()]);
 
-      return { kind: 'judged', page: { ...page, frames }, leftOut: buildLeftOut(withheld) };
+      return { kind: 'judged', page: { ...page, frames }, leftOut };
     }
 
     for (const [origin, denied] of next) {
@@ -58,7 +71,7 @@ export async function judgePage(
     );
 
     if (reply.kind === 'stopped') {
-      return toActRefused({ ...reply, mayHaveActed: true });
+      return toActRefused({ ...reply, mayHaveActed: first.mayHaveActed });
     }
 
     if (reply.kind !== 'page') {
@@ -87,7 +100,11 @@ export async function readDenied(
     return null;
   }
 
-  const ruling = await context.checkDestination(address);
+  const url = new URL(address);
+
+  const site = url.protocol === 'blob:' ? url.origin : address;
+
+  const ruling = await context.checkDestination(site);
 
   return ruling.kind === 'deny' ? ruling.reason : null;
 }
@@ -116,10 +133,6 @@ async function readDeniedFrames(
   return denied;
 }
 
-function buildLeftOut(withheld: ReadonlyMap<string, string>): string | null {
-  const reasons = [...new Set(withheld.values())];
-
-  return reasons.length === 0
-    ? null
-    : `Part of the page is from a site that a rule denies, so its words and the picture were left out: ${reasons.join('; ')}`;
+export function describeLeftOut(reasons: readonly string[]): string {
+  return `Part of the page is from a site that a rule denies, so its words and the picture were left out: ${[...new Set(reasons)].join('; ')}`;
 }

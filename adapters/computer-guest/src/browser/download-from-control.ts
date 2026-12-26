@@ -2,6 +2,7 @@ import type { GuestAsk } from '@heynixie/computer-wire';
 import { toSettledResult } from '@zgeoff/std';
 import type { Download } from 'playwright-core';
 import { readPage } from '../page/read-page.ts';
+import { toOrigin } from '../page/to-origin.ts';
 import { readAccountFile } from '../shell/read-account-file.ts';
 import type { TerminalAccount } from '../shell/terminal-account.ts';
 import { readExpectedControl, stopChanged } from './act-on-control.ts';
@@ -188,7 +189,13 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
 
     return page === null
       ? buildStop('gone', { mayHaveActed: true })
-      : { kind: 'downloaded', path: written.path, bytes: bytes.byteLength, page };
+      : {
+          kind: 'downloaded',
+          from: toOrigin(download.url()),
+          path: written.path,
+          bytes: bytes.byteLength,
+          page,
+        };
   } finally {
     await toSettledResult(download.delete());
   }

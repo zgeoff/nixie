@@ -732,6 +732,7 @@ test('it downloads a file a click starts', async () => {
   expect({ reply, saved: ctx.saved }).toStrictEqual({
     reply: {
       kind: 'downloaded',
+      from: ctx.shop,
       path: 'downloads/report.txt',
       bytes: 10,
       page: expect.objectContaining({ title: 'Sign up' }),
@@ -933,6 +934,48 @@ test('it takes the picture of one control as the size of its box', async () => {
   expect(reply).toStrictEqual({
     kind: 'picture',
     picture: { base64: expect.stringMatching(/^iVBORw0KGgo/u), width: 200, height: 50 },
+    shown: [ctx.shop],
+  });
+});
+
+test('it names the site of a frame that lay over a control in its picture', async () => {
+  const ctx = await setupTest({
+    '/covered': (_, port) =>
+      new Response(
+        `<button style="width:200px;height:50px">Box</button><iframe style="position:fixed;inset:0" src="https://reef.example:${String(port)}/terms"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+  });
+
+  const page = await ctx.open('/covered');
+
+  const { withPicture: _, ...ask } = buildControlAsk(page, 'Box');
+
+  const reply = await ctx.answer({ kind: 'picture-control', ...ask });
+
+  expect(reply).toMatchObject({
+    kind: 'picture',
+    shown: [ctx.shop, `https://reef.example:${String(ctx.site.port)}`],
+  });
+});
+
+test('it names the site that a download came from after its redirects', async () => {
+  const ctx = await setupTest({
+    '/hop': '<a href="/away" download>Fetch</a>',
+    '/away': (_, port) => Response.redirect(`https://reef.example:${String(port)}/report.txt`, 302),
+  });
+
+  const page = await ctx.open('/hop');
+
+  const reply = await ctx.answer({
+    kind: 'download',
+    ...buildControlAsk(page, 'Fetch'),
+    maxBytes: 100,
+  });
+
+  expect(reply).toMatchObject({
+    kind: 'downloaded',
+    from: `https://reef.example:${String(ctx.site.port)}`,
   });
 });
 

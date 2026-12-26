@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -13,7 +13,10 @@ import { resolveFilesPath } from './resolve-files-path.ts';
 import { runShellCommand } from './run-shell-command.ts';
 import type { TerminalAccount } from './terminal-account.ts';
 
-export type ShellAsk = Extract<GuestAsk, { kind: 'run' | 'read-file' | 'write-file' }>;
+export type ShellAsk = Extract<
+  GuestAsk,
+  { kind: 'discard-download' | 'read-file' | 'run' | 'write-file' }
+>;
 
 export interface ShellAnswererOptions {
   // the desktop's folder, which `~/files` names
@@ -60,6 +63,7 @@ export function makeShellAnswerer(options: ShellAnswererOptions): ShellAnswerer 
         )
         .with({ kind: 'read-file' }, (read) => readFilesFile(options, read.path, read.maxBytes))
         .with({ kind: 'write-file' }, (write) => writeFilesFile(options, write.path, write.text))
+        .with({ kind: 'discard-download' }, (discard) => removeDownload(options, discard.path))
         .exhaustive(),
     writeDownload: (name, bytes) => writeDownload(options, name, bytes),
   };
@@ -124,9 +128,30 @@ async function writeAsAccount(
   return stderr.includes('No space left') ? 'disk-full' : 'failed';
 }
 
-// Whatever has the name goes first, a link too, and with -C the shell writes through no link that a
-// command puts there meanwhile.
-const REPLACE_SCRIPT = 'mkdir -p "$(dirname "$1")" && rm -f "$1" && set -C && cat > "$1"';
+// Removes one file straight in the folder of the downloads.
+async function removeDownload(options: ShellAnswererOptions, path: string): Promise<TabReply> {
+  const folder = await resolveFilesPath(options.root, 'downloads');
+
+  if (folder === null || dirname(path) !== 'downloads') {
+    return buildStop('outside');
+  }
+
+  const script = 'rm -f "$1"';
+  const target = join(folder, basename(path));
+
+  const outcome = await writeAsAccount(options, script, target, new Uint8Array());
+
+  return outcome === 'written' ? { kind: 'done' } : buildStop('failed');
+}
+
+// The file is whole before it takes the name, so a write that fails leaves an earlier one as it was.
+// The move replaces a link itself, and never what it names.
+const REPLACE_SCRIPT = `
+  mkdir -p "$(dirname "$1")" &&
+  part=$(mktemp "$(dirname "$1")/.part-XXXXXX") || exit 1
+  trap 'rm -f "$part"' EXIT
+  cat > "$part" && chmod 644 "$part" && mv -fT "$part" "$1"
+`;
 
 async function writeDownload(
   options: ShellAnswererOptions,
