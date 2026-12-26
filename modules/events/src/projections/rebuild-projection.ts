@@ -25,13 +25,13 @@ export async function rebuildProjection(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  mode: 'whole' | 'skipping',
+  mode: 'whole' | 'skipping' | 'empty',
 ): Promise<Rebuilt> {
   stopTransactionMemory(tx);
 
   const rebuilt =
-    mode === 'whole'
-      ? { throughSeq: await replayWhole(tx, keyRing, projection), skipped: null }
+    mode === 'whole' || mode === 'empty'
+      ? { throughSeq: await replayWhole(tx, keyRing, projection, mode), skipped: null }
       : await replaySkipping(tx, keyRing, projection);
 
   await EVENTS_OWNER.toTables(tx)
@@ -59,8 +59,13 @@ async function replayWhole(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
+  mode: 'whole' | 'empty',
 ): Promise<number> {
   await projection.reset(tx);
+
+  if (mode === 'empty') {
+    return 0;
+  }
 
   let throughSeq = 0;
 

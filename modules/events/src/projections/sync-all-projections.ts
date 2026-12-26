@@ -26,20 +26,35 @@ export async function syncAllProjections(
 
   const rebuilt: { owner: string; name: string; throughSeq: number }[] = [];
 
+  if (projections.length === 0) {
+    return { kind: 'synced', rebuilt };
+  }
+
+  const rows = await EVENTS_OWNER.toTables(tx)
+    .selectFrom('events_projections')
+    .select(['owner', 'name', 'version', 'stale'])
+    .execute();
+
+  const ledger = new Map(rows.map((row) => [JSON.stringify([row.owner, row.name]), row]));
+
+  const isEmpty =
+    rows.length === 0 &&
+    (await EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('seq')
+      .limit(1)
+      .executeTakeFirst()) === undefined;
+
   for (const projection of projections) {
-    const recorded = await EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_projections')
-      .select(['version', 'stale'])
-      .where('owner', '=', projection.owner)
-      .where('name', '=', projection.name)
-      .executeTakeFirst();
+    const recorded = ledger.get(JSON.stringify([projection.owner, projection.name]));
 
     const isSameVersion =
       recorded !== undefined && parseRecordedVersion(recorded.version) === projection.version;
 
     if (!isSameVersion || recorded.stale === 1) {
       try {
-        const mode = isSameVersion && !projection.mustForget ? 'skipping' : 'whole';
+        const replay = isSameVersion && !projection.mustForget ? 'skipping' : 'whole';
+        const mode = isEmpty ? 'empty' : replay;
 
         const replayed = await tx.withSavepoint((inner) =>
           rebuildProjection(inner, keyRing, projection, mode),
