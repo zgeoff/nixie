@@ -1246,11 +1246,14 @@ test.each([
     },
   },
   {
-    named: 'card number',
+    named: 'card',
     secret: {
-      value: '4242424242424242',
+      value: '{"number":"4242424242424242"}',
       label: 'gate',
-      sites: { approvedByAction: true, placement: { kind: 'typed', cardPart: 'number' } },
+      sites: {
+        approvedByAction: true,
+        placement: { kind: 'typed', parts: { number: { hide: 'as-text' } } },
+      },
     },
   },
 ] as const)('it locks a new $named under the lock of another', async (row) => {

@@ -109,7 +109,7 @@ test.each([
   { name: 'with dots', text: '4000.0012.3456.7899' },
   { name: 'as a form encodes it', text: 'n=4000+0012%203456%207899' },
   { name: 'in one run as base64', text: Buffer.from('4000001234567899').toString('base64') },
-])('it finds a card number $name', (row) => {
+])('it finds a long run of digits $name', (row) => {
   const scrubbed = scrubText(row.text, buildValueForms('4000001234567899'));
 
   expect(scrubbed).toContain('[secret removed]');
@@ -118,7 +118,7 @@ test.each([
 test.each([
   { name: 'rounds', digits: '6200001234567890123' },
   { name: 'strips of leading zeros', digits: '0012345678901234' },
-])('it finds a card number that a JSON number $name', (row) => {
+])('it finds a long run of digits that a JSON number $name', (row) => {
   const text = String(Number(row.digits));
 
   expect(scrubText(text, buildValueForms(row.digits))).toBe('[secret removed]');
@@ -134,40 +134,40 @@ test.each([
 });
 
 test.each([
-  { text: 'code 123.', scrubbed: 'code [secret removed].' },
+  { text: 'PIN 123.', scrubbed: 'PIN [secret removed].' },
   { text: 'c=%3123', scrubbed: 'c=[secret removed]' },
   { text: 'order 412399', scrubbed: 'order 412399' },
-])('it scrubs a card code only where it stands alone, in $text', (row) => {
-  const scrubbed = scrubText(row.text, buildValueForms('123', 'security-code'));
+])('it scrubs a PIN only where it stands alone, in $text', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('123', 'as-lone-digits'));
 
   expect(scrubbed).toBe(row.scrubbed);
 });
 
 test.each([
-  { name: 'a record', code: '472', id: '7c1e472a-90bd-4f16-8a2c-d35be0f6a1bc' },
+  { name: 'a record', pin: '472', id: '7c1e472a-90bd-4f16-8a2c-d35be0f6a1bc' },
   {
-    name: 'a record with a group that is the code',
-    code: '4821',
+    name: 'a record with a group that is the PIN',
+    pin: '4821',
     id: '7c1ea2fa-4821-4f16-8a2c-d35be0f6a1bc',
   },
   {
-    name: 'a record that ends in the code',
-    code: '472',
+    name: 'a record that ends in the PIN',
+    pin: '472',
     id: '7c1ea2fa-90bd-4f16-8a2c-d35be0f6a472',
   },
-  { name: 'a record named in short, code first', code: '472', id: 'nte_472k' },
-  { name: 'a record named in short, code last', code: '472', id: 'nte_k472' },
-  { name: 'a mail', code: '472', id: '18f472ab90cd3e5f' },
-  { name: 'a mail in capitals', code: '472', id: '18F472AB90CD3E5F' },
-  { name: 'a record in capitals', code: '472', id: '7C1E472A-90BD-4F16-8A2C-D35BE0F6A1BC' },
-  { name: 'a record with its underscore escaped', code: '472', id: 'nte%5F472k' },
+  { name: 'a record named in short, PIN first', pin: '472', id: 'nte_472k' },
+  { name: 'a record named in short, PIN last', pin: '472', id: 'nte_k472' },
+  { name: 'a mail', pin: '472', id: '18f472ab90cd3e5f' },
+  { name: 'a mail in capitals', pin: '472', id: '18F472AB90CD3E5F' },
+  { name: 'a record in capitals', pin: '472', id: '7C1E472A-90BD-4F16-8A2C-D35BE0F6A1BC' },
+  { name: 'a record with its underscore escaped', pin: '472', id: 'nte%5F472k' },
   {
     name: 'a record with its hyphens escaped',
-    code: '472',
+    pin: '472',
     id: '7c1e472a%2D90bd%2D4f16%2D8a2c%2Dd35be0f6a1bc',
   },
-])('it leaves the ID of $name whole when it holds the digits of a card code', (row) => {
-  const forms = buildValueForms(row.code, 'security-code');
+])('it leaves the ID of $name whole when it holds the digits of a PIN', (row) => {
+  const forms = buildValueForms(row.pin, 'as-lone-digits');
 
   const texts = [
     row.id,
@@ -182,13 +182,13 @@ test.each([
 });
 
 test.each([
-  { text: 'CVV472', scrubbed: 'CVV[secret removed]' },
-  { text: 'cvv-472', scrubbed: 'cvv-[secret removed]' },
-  { text: 'cvc_472', scrubbed: 'cvc_[secret removed]' },
+  { text: 'PIN472', scrubbed: 'PIN[secret removed]' },
+  { text: 'pin-472', scrubbed: 'pin-[secret removed]' },
+  { text: 'pin_472', scrubbed: 'pin_[secret removed]' },
   { text: '472USD', scrubbed: '[secret removed]USD' },
   { text: 'c=%34%37%32', scrubbed: 'c=[secret removed]' },
-  { text: '{"code":"472"}', scrubbed: '{"code":"[secret removed]"}' },
-  { text: 'Expires0930CVC472Edit', scrubbed: 'Expires0930CVC[secret removed]Edit' },
+  { text: '{"pin":"472"}', scrubbed: '{"pin":"[secret removed]"}' },
+  { text: 'Planted0930PIN472Edit', scrubbed: 'Planted0930PIN[secret removed]Edit' },
   { text: 'nte_472k 472', scrubbed: 'nte_472k [secret removed]' },
   { text: 'nte_472k-472', scrubbed: 'nte_472k-[secret removed]' },
   { text: 'abcdef472', scrubbed: 'abcdef[secret removed]' },
@@ -203,27 +203,38 @@ test.each([
   { text: 'AbCdEf472aBcDeF', scrubbed: 'AbCdEf[secret removed]aBcDeF' },
   { text: 'abcdef012347%32', scrubbed: 'abcdef012347%32' },
   { text: 'abcdefabcd47%32', scrubbed: 'abcdefabcd[secret removed]' },
-])('it still scrubs a card code that no whole ID holds, in $text', (row) => {
-  const scrubbed = scrubText(row.text, buildValueForms('472', 'security-code'));
+])('it still scrubs a PIN that no whole ID holds, in $text', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms('472', 'as-lone-digits'));
 
   expect(scrubbed).toBe(row.scrubbed);
 });
 
-test('it scrubs a card code of 4 digits that is all of a short ID after its prefix', () => {
-  const scrubbed = scrubText('cvc_4821', buildValueForms('4821', 'security-code'));
+test('it scrubs a PIN of 4 digits that is all of a short ID after its prefix', () => {
+  const scrubbed = scrubText('pin_4821', buildValueForms('4821', 'as-lone-digits'));
 
-  expect(scrubbed).toBe('cvc_[secret removed]');
+  expect(scrubbed).toBe('pin_[secret removed]');
 });
 
-test('it never takes a short value for a card code, so it still finds its base64', () => {
+test.each([
+  { pin: '47 2', text: 'PIN 47 2.' },
+  { pin: '(47)2', text: 'PIN (47)2.' },
+  { pin: '4.72', text: 'PIN 4.72.' },
+  { pin: '47é2', text: 'PIN 47é2.' },
+])('it scrubs the PIN $pin, which holds more than digits, as it is written', (row) => {
+  const scrubbed = scrubText(row.text, buildValueForms(row.pin, 'as-lone-digits'));
+
+  expect(scrubbed).toBe('PIN [secret removed].');
+});
+
+test('it never takes a short value for lone digits, so it still finds its base64', () => {
   const header = `Basic ${Buffer.from('garden:4821').toString('base64')}`;
   const scrubbed = scrubText(header, buildValueForms('4821'));
 
   expect(scrubbed).not.toBe(header);
 });
 
-test('it looks for nothing in a card’s expiry', () => {
-  const forms = buildValueForms('09/30', 'expiry');
+test('it looks for nothing of a text that logs never hide', () => {
+  const forms = buildValueForms('09/30', 'never');
 
   expect(forms).toStrictEqual([]);
 });

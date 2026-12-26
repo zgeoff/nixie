@@ -45,6 +45,7 @@ export type V1Value =
   | { readonly kind: 'password'; readonly password: string }
   | {
       readonly kind: 'locked';
+      readonly holds: 'card' | 'password';
       readonly key: string | null;
       readonly value: string;
       readonly boundTo: string;
