@@ -66,6 +66,26 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
   const records = actions.isError ? undefined : actions.data?.records;
   const approvals = actions.data?.approvals ?? [];
 
+  const confirmStop = async (): Promise<void> => {
+    const latest = await actions.refetch();
+
+    if (!latest.isSuccess) {
+      return;
+    }
+
+    const sends = collectQueuedSendIDs(records ?? []);
+    const added = collectQueuedSendIDs(latest.data.records).some((id) => !sends.includes(id));
+
+    const newApproval = latest.data.approvals.some(
+      (current) =>
+        !approvals.some((old) => old.id === current.id && old.askedAtMs === current.askedAtMs),
+    );
+
+    if (!added && !newApproval) {
+      props.onConfirm(collectQueuedSendIDs(latest.data.records), latest.data.approvals);
+    }
+  };
+
   return (
     <div aria-label="Stop the conversation" className={group} role="group">
       {actions.isPending ? <p>Reading the actions the stop cancels…</p> : null}
@@ -92,29 +112,8 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
         <button
           className={pageStyles.button}
           disabled={props.isPending || actions.isFetching || records === undefined}
-          onClick={async () => {
-            const latest = await actions.refetch();
-
-            if (!latest.isSuccess) {
-              return;
-            }
-
-            const sends = collectQueuedSendIDs(records ?? []);
-
-            const added = collectQueuedSendIDs(latest.data.records).some(
-              (id) => !sends.includes(id),
-            );
-
-            const newApproval = latest.data.approvals.some(
-              (current) =>
-                !approvals.some(
-                  (old) => old.id === current.id && old.askedAtMs === current.askedAtMs,
-                ),
-            );
-
-            if (!added && !newApproval) {
-              props.onConfirm(collectQueuedSendIDs(latest.data.records), latest.data.approvals);
-            }
+          onClick={() => {
+            void confirmStop();
           }}
           type="button"
         >
