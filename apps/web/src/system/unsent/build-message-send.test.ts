@@ -18,6 +18,7 @@ test('it posts the operation with its own input under the ID, and answers the va
     {
       about: { type: 'tasks.task', id: 'task-7' },
       text: 'Plant the beans first.',
+      pasted: [],
       files: [],
       zone: 'UTC',
       writtenAtMs: 1_800_000_000_000,

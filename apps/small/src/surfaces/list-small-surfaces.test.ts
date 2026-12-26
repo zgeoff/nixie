@@ -77,6 +77,7 @@ test('it gives a model the regular tools alone, with nothing of execute', async 
     isSet: small.readWords().includes('Ferns'),
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
@@ -181,6 +182,7 @@ test('it gives a model both, and the search of the regular tools finds none of e
     unknown,
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',
@@ -243,6 +245,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     results: small.readResults(),
   }).toStrictEqual({
     tools: [
+      'conversation_forget',
       'parcels_redirect',
       'parcels_track',
       'proposals_withdraw',

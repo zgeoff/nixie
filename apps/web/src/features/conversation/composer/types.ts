@@ -1,0 +1,48 @@
+import type { PastedSpan } from '../../../system/unsent/types.ts';
+
+export type SpanSource = 'typed' | PastedSpan['source'];
+
+// One part of the text, in the units that the browser counts a selection in.
+export interface Span {
+  readonly start: number;
+  readonly end: number;
+  readonly source: SpanSource;
+}
+
+// A text with how each part of it came in.
+export interface SpanState {
+  readonly text: string;
+  readonly spans: readonly Span[];
+}
+
+// What the browser said it is about to do, just before the text changed.
+export interface PendingInput {
+  readonly source: SpanSource;
+  readonly selection: InputSelection;
+}
+
+export interface InputSelection {
+  readonly start: number;
+  readonly end: number;
+
+  // a delete to the left of the cursor
+  readonly backward: boolean;
+}
+
+export interface AttachedFile {
+  readonly id: string;
+  readonly kind: 'picture' | 'recording';
+  readonly file: File;
+}
+
+// A message that you have not sent yet.
+export interface Draft extends SpanState {
+  readonly files: readonly AttachedFile[];
+}
+
+// A message as it goes out, with no blank space that you typed around it.
+export interface ComposedMessage {
+  readonly text: string;
+  readonly pasted: readonly PastedSpan[];
+  readonly files: readonly File[];
+}

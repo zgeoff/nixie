@@ -8,6 +8,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'calls_brief',
   'calls_ring',
   'code_run',
+  'conversation_forget',
   'drive_create',
   'files_send',
   'gmail_reply',

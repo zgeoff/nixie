@@ -7,7 +7,7 @@ import { StartFreshControl } from './start-fresh-control.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 
 test.each([
-  { name: 'the conversation has no messages', messages: [], canStop: false },
+  { name: 'the conversation has no messages', messages: [], hasTurn: false },
   {
     name: 'nothing came since the last fresh start',
     messages: [
@@ -19,13 +19,13 @@ test.each([
         state: 'fresh-start',
       } as const,
     ],
-    canStop: false,
+    hasTurn: false,
   },
-  { name: 'Stop shows', messages: [buildMockMessage()], canStop: true },
+  { name: 'a turn is open', messages: [buildMockMessage()], hasTurn: true },
 ])('it is off while $name', (row) => {
   const rendered = render(
     <StartFreshControl
-      canStop={row.canStop}
+      hasTurn={row.hasTurn}
       messages={row.messages}
       onStarted={() => Promise.resolve()}
     />,
@@ -42,7 +42,7 @@ test('it starts fresh once, and stays off while the page still lacks the line af
 
   const rendered = render(
     <StartFreshControl
-      canStop={false}
+      hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => {
         reading.resolve();
@@ -73,7 +73,7 @@ test('it says so when the fresh start does not go through, and can be pressed ag
 
   const rendered = render(
     <StartFreshControl
-      canStop={false}
+      hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => Promise.resolve()}
     />,
@@ -99,7 +99,7 @@ test('it says so at once when you press it offline', async () => {
 
   const rendered = render(
     <StartFreshControl
-      canStop={false}
+      hasTurn={false}
       messages={[buildMockMessage()]}
       onStarted={() => Promise.resolve()}
     />,
