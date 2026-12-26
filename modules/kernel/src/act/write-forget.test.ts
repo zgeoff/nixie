@@ -9,6 +9,7 @@ import { refuse } from '../authoring/refuse.ts';
 import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { forgetAndReadTraces } from '../test-utils/forget-and-read-traces.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult, Edit } from '../types.ts';
 import { runTestThread } from './test-utils/run-test-thread.ts';
@@ -244,6 +245,41 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  // How many more times the impact of a staking works, before it fails with the name it read.
+  const staking = { impactsLeft: Number.POSITIVE_INFINITY };
+
+  // Asks first, with a card that never opens the bed.
+  const stake = kit.operation({
+    description: 'Stakes the bed a garden event names.',
+    input: z.object({ eventID: z.string(), stake: z.string() }),
+    output: z.null(),
+    impact: async (input, tx) => {
+      staking.impactsLeft -= 1;
+
+      if (staking.impactsLeft < 0) {
+        const read = await tx.readPayload(input.eventID);
+
+        throw new Error(`no stake holds ${JSON.stringify(read)}`);
+      }
+
+      return { changesData: true, undoable: true, destinations: [], widensAccess: false };
+    },
+    describe: (input) => ({
+      sentence: 'Stake a bed.',
+      fields: [{ label: 'Stake', value: input.stake, edit: { path: ['stake'], kind: 'text' } }],
+    }),
+    check: async (input, tx) => {
+      if (input.stake === 'glass') {
+        const read = await tx.readPayload(input.eventID);
+
+        throw new Error(`glass can not hold ${JSON.stringify(read)}`);
+      }
+
+      return [];
+    },
+    apply: () => Promise.resolve(done(null)),
+  });
+
   // Orders seeds for a bed, which its card names, from a shop that is busy, or that never answers.
   // Only an order from the busy shop reads the bed in its apply too.
   const buildOrder = (isShopSilent: boolean) =>
@@ -302,6 +338,7 @@ async function setupTest() {
       'garden.tend': tend,
       'garden.uproot': uproot,
       'garden.prune': prune,
+      'garden.stake': stake,
       'garden.weed': weed,
       'garden.water': water,
     },
@@ -324,7 +361,9 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [garden],
     policy: (_wired, input) => {
-      const held = ['garden.plant', 'garden.label', 'garden.prune'].includes(input.operation);
+      const held = ['garden.plant', 'garden.label', 'garden.prune', 'garden.stake'].includes(
+        input.operation,
+      );
 
       if (held && input.check.kind === 'new') {
         return Promise.resolve({
@@ -500,6 +539,34 @@ async function setupTest() {
         seenDescriptionVersion: question.description.version,
         edits,
       });
+    },
+    askToStake: async (eventID: string) => {
+      const asked = await testHost.capability().act('garden.stake', { eventID, stake: 'bamboo' });
+
+      invariant(asked.kind === 'asked', `the staking ended ${asked.kind}`);
+    },
+    approveStake: async (edits: readonly Edit[], impactsLeft: number) => {
+      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
+
+      const question = listed.value.find((open) => open.operation === 'garden.stake');
+
+      invariant(question?.description.kind === 'drawn', 'the staking waits, with a description');
+
+      staking.impactsLeft = impactsLeft;
+
+      const answered = await testHost.capability().act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+        edits,
+      });
+
+      invariant(
+        answered.kind === 'done' && answered.value.kind === 'not-run',
+        `the answer ended ${JSON.stringify(answered)}`,
+      );
     },
     readSummaries: async (operation: string) => {
       const page = await testHost.capability().act('kernel.activity', {});
@@ -1605,6 +1672,44 @@ test.each(['garden.inspect', 'garden.fence'] as const)(
     });
   },
 );
+
+test('#forget erases the reason why the check of an edited card failed, when the check read the subject', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('marigolds');
+
+  await ctx.askToStake(planted.eventID);
+  await ctx.approveStake([{ path: ['stake'], value: 'glass' }], Number.POSITIVE_INFINITY);
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'marigolds',
+    forget: () => ctx.forget(planted.subject.id),
+  });
+
+  expect(traces).toStrictEqual({
+    before: ['log: garden.named', 'log: kernel.action-settled'],
+    after: [],
+  });
+});
+
+test('#forget erases the reason why an approval could not be judged, when the judging read the subject', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.plantBed('marigolds');
+
+  await ctx.askToStake(planted.eventID);
+
+  // Enough for both looks at the answer and the card drawn again, and none for the approval's look.
+  await ctx.approveStake([], 3);
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'marigolds',
+    forget: () => ctx.forget(planted.subject.id),
+  });
+
+  expect(traces).toStrictEqual({
+    before: ['log: garden.named', 'log: kernel.action-settled'],
+    after: [],
+  });
+});
 
 test('#forget erases the copy of an erased result that the answer which approved it holds', async () => {
   const ctx = await setupTest();
