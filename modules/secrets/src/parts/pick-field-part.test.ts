@@ -24,7 +24,7 @@ test('it reads the whole of a value with no parts', () => {
   const part = pickFieldPart({}, undefined);
 
   expect([part.hide, part.readText('sow-deep-at-dawn')]).toStrictEqual([
-    'as-text',
+    undefined,
     'sow-deep-at-dawn',
   ]);
 });

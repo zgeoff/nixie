@@ -1,7 +1,6 @@
 import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
 import { createSealedReads } from '../key-holder/create-sealed-reads.ts';
-import { findTypedPlacement } from '../parts/find-typed-placement.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { createSealedSecret } from '../sealed/create-sealed-secret.ts';
@@ -25,6 +24,7 @@ import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
+import { findParts } from './find-parts.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
 import { isWithinKept } from './is-within-kept.ts';
 import { listClientOrigins } from './list-client-origins.ts';
@@ -99,19 +99,15 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return withdrawn.filter((ref) => !done.has(ref));
   };
 
-  // The parts of a secret's value now, from the sites a page fill reads it by.
-  const findParts = (ref: string, own: SitesRead | undefined): SecretParts | undefined => {
-    const holder = holders.get(toHolderPrefix(ref));
-
-    return findTypedPlacement(pickSites(own, holder?.sites))?.parts;
-  };
+  const findPartsOf = (ref: string, own: SitesRead | undefined): SecretParts | undefined =>
+    findParts(own, holders.get(toHolderPrefix(ref))?.sites);
 
   // Adds the kept value as a start would, once a put's sites are written. New sites may give the
   // value parts, which are scrubbed each on its own too.
   const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
     const own = await readOwnSites(tx, ref);
 
-    await stored.readIntoScrub(tx, (each) => findParts(each, own), ref);
+    await stored.readIntoScrub(tx, (each) => findPartsOf(each, own), ref);
   });
 
   const keyHolder = options.keyHolder ?? null;
@@ -130,7 +126,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrub,
     getRunning,
     findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(toHolderPrefix(ref))),
-    findParts,
+    findParts: findPartsOf,
     readKeptIntoScrub,
   });
 
@@ -467,7 +463,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         await context.read(async (tx) => {
           const sites = await readEveryOwnSites(tx.wired);
 
-          await stored.readIntoScrub(tx, (ref) => findParts(ref, sites.get(ref)));
+          await stored.readIntoScrub(tx, (ref) => findPartsOf(ref, sites.get(ref)));
 
           await readSignIns(tx.wired);
         });

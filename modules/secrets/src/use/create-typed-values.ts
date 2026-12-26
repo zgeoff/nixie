@@ -6,7 +6,9 @@ import type { PageChecks } from './types.ts';
 interface TypedOnPage {
   readonly tab: string;
   readonly value: string;
-  readonly hide: PartHiding;
+
+  // undefined for a value with no parts
+  readonly hide: PartHiding | undefined;
 
   // the tab takes no click, scroll, picture or download while the page holds it
   readonly holdsTab: boolean;

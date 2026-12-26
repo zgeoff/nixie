@@ -271,9 +271,13 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for, and `put` says so at once.
 - Of a value with parts, the scrub looks for the whole text, and for each part as `hide` says. It
-  looks for an `as-text` part as for any other value, and never for a `never` part. When the value
-  isn't exactly the listed parts, it looks for the whole text alone. Sealing the value makes the
-  scrub forget the whole and each part.
+  looks for an `as-text` part as for any other value, and never for a `never` part. It also looks
+  for the parts of a value that no fill would type, and for a text there that no part names, as
+  `as-text`. When nixie has lost a value's sites, it looks for every text in it that way. Sealing
+  the value makes the scrub forget the whole and each part, unless another secret that nixie can
+  open holds the same text.
+- While a page shows a typed part, the scrub looks for that part at any length, unless it is
+  `never`.
 - It looks for an `as-lone-digits` part at any length, such as a card's code. That part is scrubbed
   only where no digit stands beside it, and never inside a whole random ID, because an operation
   given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case, and a nixie short ID with a

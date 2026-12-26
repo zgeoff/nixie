@@ -2,7 +2,6 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
 import { toUnsentError } from '../fetch/to-unsent-error.ts';
 import { collectHiddenTexts } from '../parts/collect-hidden-texts.ts';
@@ -148,7 +147,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
     const placement = findTypedPlacement(use.sites);
 
-    if (use.grant !== undefined || !isTyped(use.sites) || placement === undefined) {
+    if (use.grant !== undefined || placement === undefined) {
       throw new SecretRefusedError('this secret is never typed into a page');
     }
 
@@ -189,7 +188,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
 interface OpenedValue {
   readonly control: string;
-  readonly hide: PartHiding;
+  readonly hide: PartHiding | undefined;
   readonly holdsTab: boolean;
   readonly isSealed: boolean;
 

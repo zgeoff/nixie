@@ -21,6 +21,9 @@ export interface StandInField {
   // The parts of a value that is given whole, and the one that the field names.
   readonly parts?: SecretParts;
   readonly part?: string | undefined;
+
+  // The parts don't hold the tab while one of them is typed.
+  readonly isTabFree?: boolean;
 }
 
 const ONLY_PART = 'serial';
@@ -51,18 +54,15 @@ export function buildTypedField(field: StandInField): HeldFill['fields'][number]
 
 function buildSites(field: StandInField, isWrapped: boolean): Sites {
   const parts = isWrapped ? { [ONLY_PART]: { hide: field.hide ?? 'as-text' } } : field.parts;
+  const held = field.isTabFree === true ? {} : ({ whileTyped: 'hold-tab' } as const);
 
   if (field.origins === null) {
-    return {
-      approvedByAction: true,
-      placement: { kind: 'typed', parts: parts ?? {}, whileTyped: 'hold-tab' },
-    };
+    return { approvedByAction: true, placement: { kind: 'typed', parts: parts ?? {}, ...held } };
   }
 
   return {
     origins: field.origins,
     methods: [],
-    placement:
-      parts === undefined ? { kind: 'typed' } : { kind: 'typed', parts, whileTyped: 'hold-tab' },
+    placement: parts === undefined ? { kind: 'typed' } : { kind: 'typed', parts, ...held },
   };
 }

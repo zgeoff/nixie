@@ -22,7 +22,11 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
         type: 'card',
         sites: {
           approvedByAction: true,
-          placement: { kind: 'typed', parts: { number: { hide: 'as-text' } } },
+          placement: {
+            kind: 'typed',
+            parts: { number: { hide: 'as-text' } },
+            whileTyped: 'hold-tab',
+          },
         },
       }),
     },

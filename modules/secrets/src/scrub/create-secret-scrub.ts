@@ -113,7 +113,8 @@ export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): Secret
     remove,
     buildForms,
     hold: (value, hide) => {
-      if (value === '' || isTooShortToScrub(value, hide)) {
+      // A part is held at any length, because it is on a page now.
+      if (value === '' || (hide === undefined && isTooShortToScrub(value))) {
         return () => {};
       }
 

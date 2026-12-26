@@ -114,7 +114,8 @@ export interface SecretScrub {
   readonly buildForms: (value: string, hide?: PartHiding) => readonly ValueForm[];
 
   // Scrubs a value until the function it returns is called, for one that nixie must not go on
-  // knowing, such as a value on a page that the tab has left.
+  // knowing, such as a value on a page that the tab has left. hide is for a part of a value alone,
+  // which is scrubbed at any length.
   readonly hold: (value: string, hide?: PartHiding) => () => void;
   readonly scrubText: (text: string) => string;
 

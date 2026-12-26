@@ -57,7 +57,7 @@ function setupTest() {
       drive,
     );
 
-  return { scrub, browser, door, asked, locked, buildPassField, fillPage: fill };
+  return { scrub, browser, door, asked, locked, fillPage: fill };
 }
 
 test('it types nothing when the browser reports another site for the tab', async () => {
@@ -311,6 +311,16 @@ test.each(['as-text', 'never', 'as-lone-digits'] as const)(
     ]);
   },
 );
+
+test('it lets a tab be clicked while it holds a part whose secret does not ask to hold the tab', async () => {
+  const ctx = setupTest();
+
+  ctx.browser.goTo('t1', { origin: 'https://shop.test', text: 'Next step' });
+
+  await ctx.fillPage([{ ...buildPassField('E4', 'serial'), isTabFree: true }]);
+
+  expect(ctx.browser.act('t1')).toBe('done');
+});
 
 test('it lets a tab that holds only a password be clicked', async () => {
   const ctx = setupTest();

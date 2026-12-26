@@ -4,7 +4,8 @@ import { parseParts } from './parse-parts.ts';
 
 // What one field of a fill takes of a secret's value.
 export interface FieldPart {
-  readonly hide: PartHiding;
+  // undefined for a value with no parts, which the field takes whole
+  readonly hide: PartHiding | undefined;
 
   // Throws for a value that isn't exactly the listed parts, and says nothing of what it holds.
   readonly readText: (value: string) => string;
@@ -22,7 +23,7 @@ export function pickFieldPart(
       throw new SecretRefusedError('this secret has no parts, so a field can’t name one');
     }
 
-    return { hide: 'as-text', readText: (value) => value };
+    return { hide: undefined, readText: (value) => value };
   }
 
   const part = name !== undefined && Object.hasOwn(parts, name) ? parts[name] : undefined;

@@ -174,6 +174,15 @@ test('it scrubs a held PIN of 3 digits, which no other value of that length is',
   expect(scrub.scrubText('PIN 123, order 41239')).toBe('PIN [secret removed], order 41239');
 });
 
+test('it scrubs a held part at any length, and a held value only when it is long enough', () => {
+  const scrub = createSecretScrub();
+
+  scrub.hold('7041225', 'as-text');
+  scrub.hold('pea7');
+
+  expect(scrub.scrubText('serial 7041225 of pea7')).toBe('serial [secret removed] of pea7');
+});
+
 test('it scrubs an added PIN of 3 digits only where it stands alone', () => {
   const scrub = createSecretScrub();
 
