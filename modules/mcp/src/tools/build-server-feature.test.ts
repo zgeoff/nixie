@@ -824,7 +824,36 @@ test('it returns the data of a tool that lists an output form, by the names of t
   });
 });
 
-test('it asks what became of a change whose answer breaks the output form', async () => {
+test('it fails a read whose answer breaks the output form, and says that the server answered', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        listing: {
+          name: 'count',
+          inputSchema: { type: 'object' },
+          outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
+          annotations: { readOnlyHint: true },
+        },
+        answer: () => ({ content: [], structuredContent: { trees: 'three' } }),
+      },
+    ],
+  });
+
+  const counted = await ctx.you().actByName('orchard.count', {});
+
+  expect({ counted, asked: await ctx.readAsked() }).toMatchObject({
+    counted: {
+      kind: 'sent',
+      outcome: {
+        kind: 'failed',
+        reason: "orchard.count answered, but its answer doesn't fit the form that it lists",
+      },
+    },
+    asked: [],
+  });
+});
+
+test('it asks whether a change happened when its answer breaks the output form, and takes a yes after a restart', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -838,11 +867,83 @@ test('it asks what became of a change whose answer breaks the output form', asyn
     ],
   });
 
-  const felled = await ctx.you().actByName('orchard.fell', {});
+  const felling = ctx.you().actByName('orchard.fell', { tree: 'pear' });
 
-  expect({ felled, asked: await ctx.readAsked() }).toMatchObject({
-    felled: { kind: 'sent', outcome: { kind: 'unknown' } },
-    asked: [{ reason: { kind: 'unknown-send' } }],
+  await waitForQuiet();
+
+  const asked = await ctx.readAsked();
+
+  await ctx.advance(10_000);
+
+  const felled = await felling;
+
+  await ctx.restart();
+  await ctx.approve();
+
+  // The kernel gives the service a minute before it goes on after a question that came midway.
+  await ctx.advance(60_000);
+
+  expect({
+    asked,
+    ended: await ctx.readOutcome(felled),
+    left: await ctx.readAsked(),
+    inputs: ctx.inputs,
+  }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence:
+              "orchard.fell answered, but its answer doesn't fit the form that it lists. Did it happen?",
+            fields: [
+              { label: 'If it happened', value: 'Answer, and nixie counts it as done.' },
+              { label: 'If not', value: 'Reject. nixie never sends it again by itself.' },
+              { label: 'Input tree', value: 'pear' },
+            ],
+          },
+        },
+      },
+    ],
+    ended: { value: { result: { outcome: { kind: 'done' } } } },
+    left: [],
+    inputs: [{ tree: 'pear' }],
+  });
+});
+
+test('it sends a call with a repeat key 3 times to a tool whose answers break the form, then asks', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        listing: {
+          name: 'fell',
+          inputSchema: { type: 'object', properties: { requestID: { type: 'string' } } },
+          outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
+        },
+        answer: () => ({ content: [], structuredContent: { trees: 'three' } }),
+      },
+    ],
+    corrections: { 'orchard.fell': { changes_data: true, repeat_key: 'requestID' } },
+  });
+
+  void ctx.you().actByName('orchard.fell', {});
+
+  await waitForQuiet();
+
+  await ctx.advance(60_000);
+  await ctx.advance(180_000);
+
+  expect({ asked: await ctx.readAsked(), inputs: ctx.inputs.length }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence:
+              "orchard.fell answered, but its answer doesn't fit the form that it lists. Did it happen?",
+          },
+        },
+      },
+    ],
+    inputs: 3,
   });
 });
 

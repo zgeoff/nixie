@@ -11,6 +11,7 @@ import { buildToolVersion } from '../tools/build-tool-version.ts';
 import { toInputSchema } from '../tools/to-input-schema.ts';
 import { toOutputSchema } from '../tools/to-output-schema.ts';
 import type { ConnectedServer, OfferedTool, ToolVersion } from '../types.ts';
+import { UnusableAnswerError } from '../unusable-answer-error.ts';
 import { callTool } from '../wire/call-tool.ts';
 import { addLeftOutLine } from './add-left-out-line.ts';
 import type { Picture } from './build-reply.ts';
@@ -53,10 +54,16 @@ export function buildToolSend(
     // The kernel's own limit starts again with each byte, so the attempt keeps one over the whole call,
     // which ends first.
     timeLimitMs: CALL_LIMIT_MS + 5000,
-    attempt: (intent, context) =>
-      withAskKept(parts, { server, intent, context }, (signal) =>
+    attempt: (intent, context) => {
+      // The user says that the call did its work, so it never goes again.
+      if (context.given !== null && parts.findAsk(intent.actionID)?.kind === 'answered') {
+        return Promise.resolve(null);
+      }
+
+      return withAskKept(parts, { server, intent, context }, (signal) =>
         sendAllowedCall(parts, { server, tool, intent, context, signal }),
-      ),
+      );
+    },
     ...(check === null
       ? {}
       : {
@@ -148,24 +155,28 @@ async function sendAllowedCall(parts: CallParts, asked: CallAttempt): Promise<Se
 
   const current = await readCallable(parts, asked);
 
-  const reply = await sendCall(parts, {
-    ...current,
-    input: buildSentInput(current.tool, asked.intent.input, context.key),
-    network: context.network,
-    signal: asked.signal,
+  try {
+    const reply = await sendCall(parts, {
+      ...current,
+      input: buildSentInput(current.tool, asked.intent.input, context.key),
+      network: context.network,
+      signal: asked.signal,
 
-    // The tool can change while a handshake is under way, even back to one that was allowed before.
-    // The answer is read by the form of the tool that the call began with.
-    checkAgain: () => {
-      if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
-        throw buildUnsentError(
-          `${asked.server.name}.${asked.tool.name} changed as the call was leaving`,
-        );
-      }
-    },
-  });
+      // The tool can change while a handshake is under way, even back to one that was allowed before.
+      // The answer is read by the form of the tool that the call began with.
+      checkAgain: () => {
+        if (toVersion(resolveCallable(parts, asked)) !== toVersion(current)) {
+          throw buildUnsentError(
+            `${asked.server.name}.${asked.tool.name} changed as the call was leaving`,
+          );
+        }
+      },
+    });
 
-  return stageReply(parts.files, asked.tool.name, reply, context);
+    return await stageReply(parts.files, asked.tool.name, reply, context);
+  } catch (error) {
+    throw error instanceof UnusableAnswerError ? toAnsweredError(error, current, asked) : error;
+  }
 }
 
 // The tool as it stands, once a call may go to it. The server is listed first when no listing worked since
@@ -261,7 +272,7 @@ function findToldVersion(
 ): ToolVersion | null {
   const ask = parts.findAsk(intent.actionID);
 
-  return ask?.version ?? null;
+  return ask?.kind === 'changed' ? ask.version : null;
 }
 
 // A changed hint shows nowhere else on the question.
@@ -342,6 +353,37 @@ const EXTENSIONS: Readonly<Record<PictureType, string>> = {
 
 function buildPictureName(toolName: string, index: number, picture: Picture): string {
   return `${toolName}-${index + 1}.${EXTENSIONS[picture.mediaType]}`;
+}
+
+// How often a call with a repeat key goes to a tool whose answers nixie can't use, before it asks the user.
+const MAX_UNUSABLE_ANSWERS = 3;
+
+// What becomes of a call that the server answered with something that nixie can't use. A read fails, and
+// whoever asked can read again. A change is settled by the user's correction, or else by the user.
+function toAnsweredError(error: UnusableAnswerError, current: Callable, asked: CallAttempt): Error {
+  const correction = current.tool.correction;
+  const words = `${current.server.name}.${current.tool.name} ${error.fault}`;
+
+  if (current.tool.isReadOnly) {
+    return new SendRefusedError(words, { changed: 'unknown' });
+  }
+
+  const isRepeatable = (correction?.repeatKey ?? null) !== null;
+  const hasTriesLeft = isRepeatable && asked.context.attempt < MAX_UNUSABLE_ANSWERS;
+
+  if ((correction?.check ?? null) !== null || hasTriesLeft) {
+    return error;
+  }
+
+  return new CallAskError(`${words}. Did it happen?`, {
+    changed: 'unknown',
+    ask: { kind: 'answered' },
+    fields: [
+      { label: 'If it happened', value: 'Answer, and nixie counts it as done.' },
+      { label: 'If not', value: 'Reject. nixie never sends it again by itself.' },
+      ...buildInputFields(asked.intent.input),
+    ],
+  });
 }
 
 interface AskedCheck {

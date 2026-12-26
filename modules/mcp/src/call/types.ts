@@ -33,6 +33,7 @@ export interface SentReply {
   readonly staged: readonly string[];
 }
 
+// It sends null for a call whose answer nixie can't use, once the user said that it did its work.
 export type ServerOperation = Operation<
   ServerScope,
   JsonObject,
@@ -40,7 +41,7 @@ export type ServerOperation = Operation<
   Unavailable,
   undefined,
   CallIntent,
-  SentReply
+  SentReply | null
 >;
 
 export type ToolSend = NonNullable<ServerOperation['send']>;
