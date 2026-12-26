@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setImmediate } from 'node:timers/promises';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { startComputerJourney } from './start-computer-journey.ts';
 
@@ -36,9 +36,9 @@ test('it releases the host after a journey opens the browser and stops', async (
 
   expect(ctx.opened).toBe('done');
 
-  await setImmediate();
+  await waitFor(() => {
+    Bun.gc(true);
 
-  Bun.gc(true);
-
-  expect(ctx.host.deref() === undefined).toBe(true);
+    expect(ctx.host.deref() === undefined).toBe(true);
+  });
 });
