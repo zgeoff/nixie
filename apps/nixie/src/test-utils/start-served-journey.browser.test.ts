@@ -624,7 +624,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them. It applies to version 1.",
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them. The model provider keeps anything nixie already sent it. It applies to version 1.",
   },
   {
     change: 'Retire',
