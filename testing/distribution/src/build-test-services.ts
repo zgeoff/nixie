@@ -103,7 +103,11 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
 
   const running = agent.create({
     harness: outside.model.harness,
-    model: { readModel: outside.model.readModel, wakesOn: [TALK_MODEL_SUBJECT] },
+    model: {
+      readModel: outside.model.readModel,
+      wakesOn: [TALK_MODEL_SUBJECT],
+      asks: { readModel: outside.model.readAskedModel },
+    },
     scrubber: secretsService,
     watchedThreadID: options.threadID,
     readContext: () => Promise.resolve([]),

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { startTestDistribution } from './start-test-distribution.ts';
 import { buildGarden } from './test-utils/build-garden.ts';
@@ -11,7 +11,52 @@ test('it keeps a message and waits while no reply was queued', async () => {
 
   const messages = await ctx.readMessages();
 
-  expect(messages).toMatchObject([{ state: 'present', value: { words: 'The beans are up' } }]);
+  // Each message also carries its type under a symbol, which a test can't name.
+  const fields = messages.map((message) => Object.fromEntries(Object.entries(message)));
+
+  expect(fields).toStrictEqual([
+    {
+      id: expect.any(String),
+      seq: expect.any(Number),
+      type: 'garden.note',
+      value: { words: 'The beans are up' },
+      atMs: 0,
+      wakesAtMs: 0,
+      from: { kind: 'feature', name: 'garden' },
+      threadID: 'talk',
+      sender: 'garden',
+      state: 'present',
+    },
+  ]);
+});
+
+test('it reads every message of a thread that holds more than 100', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  const words = Array.from({ length: 101 }, (_value, index) => `Note ${String(index)}`);
+
+  await Promise.all(words.map((note) => ctx.owner.act('garden.note', { words: note })));
+
+  const messages = await ctx.readMessages();
+
+  expect(messages).toHaveLength(101);
+});
+
+test('it answers a question that a feature asks a model once a reply is queued', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  await ctx.model.reply({ text: 'Plant leeks.' });
+
+  const advice = await ctx.owner.act('garden.advise', { bed: 'peas' });
+
+  expect(advice).toBe('Plant leeks.');
+});
+
+test('it answers a question with no model while no reply was queued', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+  const advice = await ctx.owner.act('garden.advise', { bed: 'peas' });
+
+  expect(advice).toBe('no-model');
 });
 
 test('it runs a tool call of a model turn once a reply is queued', async () => {
@@ -35,6 +80,16 @@ test('it gives the value of an act, and any outcome of an attempt', async () => 
   const outcome = await ctx.owner.attempt('garden.water', { bed: '' });
 
   expect({ value, kind: outcome.kind }).toStrictEqual({ value: 'peas', kind: 'invalid' });
+});
+
+test('it types each caller by the operations of the features alone', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  type Named = 'garden.water' | 'garden.note' | 'garden.watered' | 'garden.advise';
+
+  expectTypeOf<Parameters<typeof ctx.owner.act>[0]>().toEqualTypeOf<Named>();
+  expectTypeOf<Parameters<typeof ctx.assistant.attempt>[0]>().toEqualTypeOf<Named>();
+  expectTypeOf<Parameters<typeof ctx.hold>[0]>().toEqualTypeOf<Named>();
 });
 
 test('it holds an operation on a card, which the user answers', async () => {

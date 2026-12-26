@@ -222,7 +222,9 @@ export async function startTestDistribution<const Features extends readonly Feat
     },
     readMessages: () =>
       running.host.host.readPorts((wired) =>
-        current.parts.services.threads.readRecord(wired, THREAD_ID, { limit: 100 }),
+        current.parts.services.threads.readRecord(wired, THREAD_ID, {
+          limit: Number.MAX_SAFE_INTEGER,
+        }),
       ),
     restart: async () => {
       current.parts = createParts();

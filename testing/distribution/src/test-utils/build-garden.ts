@@ -1,3 +1,4 @@
+import { agent } from '@heynixie/agent';
 import { defineFeature, done } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { sql } from 'kysely';
@@ -8,13 +9,20 @@ interface GardenTables {
   garden_beds: { seq: number; bed: string };
 }
 
+interface GardenScope {
+  readonly name: 'garden';
+  readonly tables: GardenTables;
+  readonly subjects: 'garden.bed';
+}
+
 const BED = z.object({ bed: z.string().min(1) });
 const NOTE = z.object({ words: z.string() });
 
-// An invented feature: it waters beds, keeps which ones, and sends a note to the thread that the
-// distribution gives it.
+// An invented feature: it waters beds, keeps which ones, sends a note to the thread that the
+// distribution gives it, and asks a model about a bed.
 export function buildGarden(given: Given) {
   const note = threads.messages.type({ value: NOTE });
+  const questions = agent.asks.use<GardenScope>();
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
@@ -29,7 +37,7 @@ export function buildGarden(given: Given) {
         },
       },
     ],
-    uses: { messages: threads.messages.use({ note }) },
+    uses: { messages: threads.messages.use({ note }), questions },
   });
 
   const water = kit.operation({
@@ -80,6 +88,27 @@ export function buildGarden(given: Given) {
     },
   });
 
+  const advise = kit.operation({
+    description: 'Asks a model what to plant in a bed.',
+    input: BED,
+    output: z.string(),
+    impact: pickImpact,
+    describe: () => ({ sentence: 'Ask what to plant', fields: [] }),
+    prepare: (input, context) =>
+      kit.uses.questions.ask({
+        role: 'small',
+        system: 'You know gardens.',
+        prompt: `What goes in the ${input.bed} bed?`,
+        maxTokens: 100,
+        signal: context.signal,
+      }),
+    apply: (_tx, _input, answered) => {
+      const advice = answered.kind === 'answered' ? answered.text : answered.reason;
+
+      return done(advice);
+    },
+  });
+
   const beds = kit.projection({
     name: 'beds',
     version: 1,
@@ -97,7 +126,12 @@ export function buildGarden(given: Given) {
   });
 
   const feature = kit.feature({
-    operations: { 'garden.water': water, 'garden.note': send, 'garden.watered': watered },
+    operations: {
+      'garden.water': water,
+      'garden.note': send,
+      'garden.watered': watered,
+      'garden.advise': advise,
+    },
     projections: [beds],
   });
 

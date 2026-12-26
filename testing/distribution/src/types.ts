@@ -48,15 +48,21 @@ type SentInput<Input> = Input extends string
       ? { readonly [Key in keyof Input]?: SentInput<Input[Key]> }
       : Input;
 
+// An operation of the features, and none of the kernel's own.
+export type FeatureOperationName<Features extends readonly Feature[]> = Exclude<
+  keyof OperationsOf<Features> & string,
+  keyof OperationsOf<[]>
+>;
+
 export interface Caller<Features extends readonly Feature[]> {
   // Returns the value, and fails the test on any other outcome.
-  readonly act: <Name extends keyof OperationsOf<Features> & string>(
+  readonly act: <Name extends FeatureOperationName<Features>>(
     operation: Name,
     input: SentInput<InputOf<OperationsOf<Features>[Name]>>,
   ) => Promise<OutputOf<OperationsOf<Features>[Name]>>;
 
   // Returns any outcome.
-  readonly attempt: <Name extends keyof OperationsOf<Features> & string>(
+  readonly attempt: <Name extends FeatureOperationName<Features>>(
     operation: Name,
     input: SentInput<InputOf<OperationsOf<Features>[Name]>>,
   ) => Promise<ResultOf<OperationsOf<Features>[Name]>>;
@@ -90,7 +96,7 @@ export interface TestDistribution<Features extends readonly Feature[]> {
   readonly advanceTo: (at: number | string) => Promise<void>;
 
   // Has the rules ask the user before each call of the operation from now on.
-  readonly hold: (operation: keyof OperationsOf<Features> & string) => void;
+  readonly hold: (operation: FeatureOperationName<Features>) => void;
   readonly readOpenCards: () => Promise<readonly OpenCard[]>;
 
   // Answers a card that readOpenCards returned, as the user.

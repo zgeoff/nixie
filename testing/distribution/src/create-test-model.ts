@@ -15,27 +15,36 @@ export function createTestModel() {
       }),
   });
 
-  const readModel = (): Promise<ChosenModel<unknown> | ModelWait> => {
-    if (!state.isChosen) {
-      return Promise.resolve({ kind: 'model', provider: null, text: 'No model is chosen yet.' });
-    }
+  const chosen: ChosenModel<unknown> = {
+    kind: 'ready',
+    provider: 'scripted',
+    choice: { provider: 'scripted', model: 'scripted', effort: 'high' },
+    profile: null,
+    model: 'scripted',
+    contextWindow: 200_000,
+    isPriced: true,
+    reaches: [],
+    send: () => Promise.resolve(new Response('{}')),
+  };
 
-    return Promise.resolve({
-      kind: 'ready',
-      provider: 'scripted',
-      choice: { provider: 'scripted', model: 'scripted', effort: 'high' },
-      profile: null,
-      model: 'scripted',
-      contextWindow: 200_000,
-      isPriced: true,
-      reaches: [],
-      send: () => Promise.resolve(new Response('{}')),
-    });
+  const readModel = (): Promise<ChosenModel<unknown> | ModelWait> => {
+    const wait: ModelWait = { kind: 'model', provider: null, text: 'No model is chosen yet.' };
+    const read = state.isChosen ? chosen : wait;
+
+    return Promise.resolve(read);
+  };
+
+  // The model for a feature's question, whichever role it names.
+  const readAskedModel = (): Promise<ChosenModel<unknown> | null> => {
+    const read = state.isChosen ? chosen : null;
+
+    return Promise.resolve(read);
   };
 
   return {
     harness,
     readModel,
+    readAskedModel,
     queueReplies: (replies: readonly ScriptedReply[]) => {
       scripted.push(...replies);
 
